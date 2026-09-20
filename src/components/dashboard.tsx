@@ -30,6 +30,7 @@ import { displayDate, money, number, shortDate, today } from "@/lib/format";
 import { units } from "@/lib/models";
 import { DateRange } from "./filters";
 import { Badge, PageHeading, Stat } from "./ui";
+import { customMetricSummaries } from "@/lib/custom-tracking";
 export function InventoryPage({ projectId }: { projectId: string }) {
   const { db } = useStore();
   return (
@@ -105,6 +106,10 @@ export function Dashboard({ projectId }: { projectId: string }) {
     [db, projectId, from, to],
   );
   const stock = useMemo(() => inventory(db, projectId), [db, projectId]);
+  const customMetrics = useMemo(
+    () => customMetricSummaries(db, projectId, from, to),
+    [db, projectId, from, to],
+  );
   const multi = from !== to;
   const project = db.projects.find((p) => p.id === projectId);
   const daily = multi
@@ -187,6 +192,34 @@ export function Dashboard({ projectId }: { projectId: string }) {
           icon={<Users size={17} />}
         />
       </div>
+      {!!customMetrics.length && (
+        <>
+          <div className="section-heading custom-metrics-heading">
+            <div>
+              <h2>Custom site metrics</h2>
+              <span>Sum of recorded values · selected dashboard period</span>
+            </div>
+            <Link href="/custom-tracking">
+              Open custom tracking <ArrowUpRight size={15} />
+            </Link>
+          </div>
+          <div className="stats-grid custom-metric-stats">
+            {customMetrics.map(({ definition, count, total }) => (
+              <Stat
+                key={definition.id}
+                label={definition.name}
+                value={
+                  <>
+                    {number(total)}{" "}
+                    {definition.unit && <em>{definition.unit}</em>}
+                  </>
+                }
+                detail={`${count} ${count === 1 ? "entry" : "entries"} · sum · ${displayDate(from)}${from === to ? "" : ` – ${displayDate(to)}`}`}
+              />
+            ))}
+          </div>
+        </>
+      )}
       <div className="section-heading">
         <h2>Materials at a glance</h2>
         <Link href="/inventory">

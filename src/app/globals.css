@@ -620,6 +620,85 @@ main {
   color: #666;
   font-size: 10px;
 }
+.custom-metrics-heading > div,
+.tracking-section-heading > div {
+  min-width: 0;
+}
+.custom-metrics-heading span,
+.tracking-section-heading p {
+  display: block;
+  margin-top: 4px;
+  color: #777;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.custom-metric-stats {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+.tracking-section {
+  margin-top: 29px;
+}
+.tracking-section-heading select {
+  min-width: 180px;
+  font-size: 11px;
+}
+.tracking-definition-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 150px;
+}
+.tracking-definition-cell small {
+  max-width: 300px;
+  color: #777;
+  font-size: 10px;
+  line-height: 1.45;
+}
+.tracking-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.tracking-row-actions .btn {
+  min-height: 30px;
+  padding: 5px 9px;
+  font-size: 9px;
+}
+.tracking-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.tracking-checkbox input {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+.tracking-checkbox span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.tracking-checkbox strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+.tracking-checkbox small {
+  color: #777;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.tracking-guidance {
+  margin-top: -5px;
+}
+.tracking-empty-note {
+  margin-bottom: 24px;
+}
 .panel {
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -1433,6 +1512,17 @@ td strong {
   }
   .section-heading a {
     font-size: 9px;
+  }
+  .tracking-section-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .tracking-section-heading select,
+  .tracking-section-heading .btn {
+    min-height: 40px;
+  }
+  .tracking-section-heading select {
+    width: 100%;
   }
   .stock-stats .stat strong {
     font-size: 23px;

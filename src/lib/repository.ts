@@ -13,6 +13,10 @@ import {
   emptyDatabase,
 } from "./models";
 import { inventory } from "./statistics";
+import type {
+  CustomTrackingDefinition,
+  CustomTrackingEntry,
+} from "./custom-tracking";
 
 export interface StorageAdapter {
   read(): string | null;
@@ -201,6 +205,41 @@ export class Repository {
     this.assertRecord(record);
     const oldRecord = this.db[collection].find((r) => r.id === record.id);
     if (oldRecord) this.assertRecord(oldRecord);
+    if (collection === "customTrackingDefinitions" && oldRecord) {
+      const previous = oldRecord as CustomTrackingDefinition;
+      const definition = record as CustomTrackingDefinition;
+      const hasHistory = this.db.customTrackingEntries.some(
+        (entry) => entry.definitionId === definition.id,
+      );
+      if (
+        hasHistory &&
+        (previous.dataType !== definition.dataType ||
+          previous.unit !== definition.unit.trim())
+      )
+        throw new Error(
+          "The type and unit cannot change after values have been recorded. Deactivate this definition and create another one instead.",
+        );
+    }
+    if (collection === "customTrackingEntries") {
+      const entry = record as CustomTrackingEntry;
+      const previous = oldRecord as CustomTrackingEntry | undefined;
+      if (previous && previous.definitionId !== entry.definitionId)
+        throw new Error(
+          "The parameter cannot change on an existing entry. Create a new entry instead.",
+        );
+      const definition = this.db.customTrackingDefinitions.find(
+        (row) =>
+          row.id === entry.definitionId && row.projectId === entry.projectId,
+      );
+      if (!definition)
+        throw new Error(
+          "Choose a custom tracking parameter belonging to this project.",
+        );
+      if (!previous && definition.status !== "Active")
+        throw new Error(
+          "This custom tracking parameter is inactive and cannot accept new entries.",
+        );
+    }
     const next = structuredClone(this.db);
     if (collection === "accounts") {
       const entry = record as RecordFor<"accounts">;
@@ -282,6 +321,13 @@ export class Repository {
     )
       throw new Error(
         "This category has account entries. Deactivate it instead.",
+      );
+    if (
+      collection === "customTrackingDefinitions" &&
+      next.customTrackingEntries.some((r) => r.definitionId === id)
+    )
+      throw new Error(
+        "This parameter has historical entries. Deactivate it instead.",
       );
     if (collection === "employees")
       next.attendance = next.attendance.filter((r) => r.employeeId !== id);

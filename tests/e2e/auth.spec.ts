@@ -118,7 +118,8 @@ test("setup request, demo card, OTP and payment receipt persist safely", async (
   ).toBeVisible();
   const heroImage = page.locator(".hero-construction-visual img").first();
   await expect(heroImage).toBeVisible();
-  await expect(heroImage).toHaveAttribute("src", /constat-crane-building\.png/);
+  await expect(heroImage).toHaveAttribute("src", /constat-hero-building\.png/);
+  await expect(page.locator(".hero-construction-visual img")).toHaveCount(6);
   await expect(page.locator(".hero-construction-visual svg")).toHaveCount(0);
   await expect(page.getByText("LIVE SITE OVERVIEW")).toHaveCount(0);
   await expect(page.getByText("Numbers that build progress")).toHaveCount(0);
@@ -137,12 +138,9 @@ test("setup request, demo card, OTP and payment receipt persist safely", async (
   await expect(
     page
       .getByRole("navigation", { name: "Public navigation" })
-      .getByRole("link", { name: "Sign Up" }),
+      .getByRole("link", { name: "Register" }),
   ).toBeVisible();
-  await page
-    .getByRole("link", { name: "Buy ConStat", exact: true })
-    .first()
-    .click();
+  await page.goto("/buy");
   await expect(page).toHaveURL(/buy$/);
   await expect(page.getByText("₹25,999")).toBeVisible();
   await expect(

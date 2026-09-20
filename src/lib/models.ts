@@ -34,6 +34,10 @@ import {
   issueSchema,
   concreteSchema,
 } from "./operations-models";
+import {
+  customTrackingDefinitionSchema,
+  customTrackingEntrySchema,
+} from "./custom-tracking";
 export { daySchema, photoSchema, consumptionAreas } from "./schema-fields";
 export const companySchema = z.object({ ...base, name: required });
 export const projectSchema = z.object({
@@ -129,7 +133,7 @@ export const materialSchema = z
       });
   });
 export const databaseSchema = z.object({
-  version: z.literal(2),
+  version: z.literal(3),
   companies: z.array(companySchema),
   projects: z.array(projectSchema),
   machines: z.array(machineSchema),
@@ -146,6 +150,8 @@ export const databaseSchema = z.object({
   accounts: z.array(accountSchema),
   issues: z.array(issueSchema),
   concrete: z.array(concreteSchema),
+  customTrackingDefinitions: z.array(customTrackingDefinitionSchema),
+  customTrackingEntries: z.array(customTrackingEntrySchema),
 });
 export type Database = z.infer<typeof databaseSchema>;
 export type Company = z.infer<typeof companySchema>;
@@ -175,9 +181,11 @@ export const schemas = {
   accounts: accountSchema,
   issues: issueSchema,
   concrete: concreteSchema,
+  customTrackingDefinitions: customTrackingDefinitionSchema,
+  customTrackingEntries: customTrackingEntrySchema,
 };
 export const emptyDatabase = (): Database => ({
-  version: 2,
+  version: 3,
   companies: [],
   projects: [],
   machines: [],
@@ -194,4 +202,6 @@ export const emptyDatabase = (): Database => ({
   accounts: [],
   issues: [],
   concrete: [],
+  customTrackingDefinitions: [],
+  customTrackingEntries: [],
 });

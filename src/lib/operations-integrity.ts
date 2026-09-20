@@ -1,4 +1,5 @@
 import { Database } from "./models";
+import { validateCustomTrackingValue } from "./custom-tracking";
 export const projectCollections = [
   "machines",
   "diesel",
@@ -14,6 +15,8 @@ export const projectCollections = [
   "accounts",
   "issues",
   "concrete",
+  "customTrackingDefinitions",
+  "customTrackingEntries",
 ] as const;
 export function validateOperations(db: Database) {
   const sameProject = (
@@ -37,6 +40,18 @@ export function validateOperations(db: Database) {
       db[key].map((r) => `${r.projectId}:${r.name.toLowerCase()}`),
       "This configuration name already exists in the project.",
     );
+  unique(
+    db.customTrackingDefinitions.map(
+      (r) => `${r.projectId}:${r.name.toLowerCase()}`,
+    ),
+    "This custom tracking name already exists in the project.",
+  );
+  unique(
+    db.customTrackingEntries.map(
+      (r) => `${r.projectId}:${r.definitionId}:${r.date}`,
+    ),
+    "A value already exists for this parameter and date. Edit the existing record.",
+  );
   for (const r of db.storeUsage) {
     if (!sameProject(db.storeItems, r.storeItemId, r.projectId))
       throw new Error("Store item must belong to the selected project.");
@@ -62,5 +77,16 @@ export function validateOperations(db: Database) {
       !sameProject(db.storeItems, r.storeItemId, r.projectId)
     )
       throw new Error("Related store item must belong to this project.");
+  }
+  for (const entry of db.customTrackingEntries) {
+    const definition = db.customTrackingDefinitions.find(
+      (row) =>
+        row.id === entry.definitionId && row.projectId === entry.projectId,
+    );
+    if (!definition)
+      throw new Error(
+        "Custom tracking definition must belong to the selected project.",
+      );
+    validateCustomTrackingValue(definition, entry.value);
   }
 }

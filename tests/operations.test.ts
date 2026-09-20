@@ -48,7 +48,7 @@ describe("Extended V1 operations", () => {
       })),
     };
     const result = validateDatabase(old);
-    expect(result.version).toBe(2);
+    expect(result.version).toBe(3);
     expect(result.diesel[0].billPhoto).toBe("");
     expect(result.diesel[0].legacyMissingBill).toBe(true);
     expect(
@@ -57,6 +57,8 @@ describe("Extended V1 operations", () => {
       )?.legacyAreaMissing,
     ).toBe(true);
     expect(result.storeItems).toEqual([]);
+    expect(result.customTrackingDefinitions).toEqual([]);
+    expect(result.customTrackingEntries).toEqual([]);
     expect(result.diesel).toHaveLength(db.diesel.length);
   });
   it("requires a diesel bill and steel area on new records", () => {

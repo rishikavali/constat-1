@@ -25,6 +25,7 @@ import {
   Weight,
   Boxes,
   ShoppingBag,
+  SlidersHorizontal,
 } from "lucide-react";
 import { useStore } from "./store";
 import { Dashboard, InventoryPage } from "./dashboard";
@@ -37,6 +38,7 @@ import { MySites, UserManagement } from "./site-access";
 import { PurchaseRequestsPage } from "./purchase-requests";
 import { PublicBrand } from "./public-brand";
 import { Empty } from "./ui";
+import { CustomTrackingPage } from "./custom-tracking";
 const groups = [
   {
     label: "",
@@ -73,6 +75,11 @@ const groups = [
       { href: "/work", label: "Daily Work", icon: NotebookPen },
       { href: "/accounts", label: "Site Accounts", icon: Wallet },
       { href: "/issues", label: "Reports / Issues", icon: CircleAlert },
+      {
+        href: "/custom-tracking",
+        label: "Custom Tracking",
+        icon: SlidersHorizontal,
+      },
     ],
   },
   {
@@ -159,6 +166,8 @@ export function AppShell() {
       <InventoryPage projectId={projectId} />
     ) : pathname === "/attendance" ? (
       <AttendancePage projectId={projectId} />
+    ) : pathname === "/custom-tracking" ? (
+      <CustomTrackingPage projectId={projectId} />
     ) : pathname === "/diesel" ? (
       <RecordsPage kind="diesel" {...props} />
     ) : pathname === "/machinery" ? (

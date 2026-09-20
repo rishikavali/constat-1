@@ -25,13 +25,12 @@ export function LandingNav() {
         <Link href="/" onClick={() => setOpen(false)}>
           Home
         </Link>
-        <a href="#features" onClick={() => setOpen(false)}>
+        <Link href="/#features" onClick={() => setOpen(false)}>
           Features
-        </a>
+        </Link>
         <Link href="/login">Login</Link>
-        <Link href="/signup">Sign Up</Link>
-        <Link href="/buy" className="btn btn-primary">
-          Buy ConStat <ArrowRight size={16} />
+        <Link href="/pricing" className="btn btn-primary">
+          View pricing <ArrowRight size={16} />
         </Link>
       </nav>
     </header>
