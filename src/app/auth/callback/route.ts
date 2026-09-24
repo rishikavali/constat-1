@@ -1,18 +1,22 @@
 import { createServerClient } from "@supabase/ssr";
 import type { EmailOtpType } from "@supabase/supabase-js";
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
+import {
+  safeSameOriginPath,
+  sameOriginRedirect,
+} from "@/lib/same-origin-redirect";
 import type { Database } from "@/lib/supabase/database.types";
 
 function safeDestination(value: string | null) {
   return value?.startsWith("/") && !value.startsWith("//")
-    ? value
+    ? safeSameOriginPath(value, "/onboarding/company")
     : "/onboarding/company";
 }
 
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const destination = safeDestination(url.searchParams.get("next"));
-  let response = NextResponse.redirect(new URL(destination, request.url));
+  let response = sameOriginRedirect(request, destination);
   const supabase = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
@@ -41,8 +45,9 @@ export async function GET(request: NextRequest) {
       : { error: new Error("Missing confirmation parameters.") };
 
   if (result.error) {
-    response = NextResponse.redirect(
-      new URL("/login?message=confirmation-failed", request.url),
+    response = sameOriginRedirect(
+      request,
+      "/login?message=confirmation-failed",
     );
   }
   return response;

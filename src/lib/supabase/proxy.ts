@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { DEMO_MODE_COOKIE } from "@/lib/auth-mode";
+import { sameOriginRedirect } from "@/lib/same-origin-redirect";
 import type { Database } from "./database.types";
 
 const PUBLIC_ROUTES = new Set(["/", "/login", "/signup", "/pricing"]);
@@ -17,9 +18,9 @@ function isPublicRoute(pathname: string) {
 function redirectWithSessionCookies(
   request: NextRequest,
   response: NextResponse,
-  pathname: string,
+  destination: string,
 ) {
-  const redirect = NextResponse.redirect(new URL(pathname, request.url));
+  const redirect = sameOriginRedirect(request, destination);
   response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
   for (const header of ["cache-control", "expires", "pragma"]) {
     const value = response.headers.get(header);
@@ -61,11 +62,12 @@ export async function updateSession(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
   if (!isPublicRoute(pathname) && !isAuthenticated && !isDemo) {
-    const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("next", pathname);
-    const redirect = redirectWithSessionCookies(request, response, loginUrl.pathname);
-    redirect.headers.set("location", loginUrl.toString());
-    return redirect;
+    const search = new URLSearchParams({ next: pathname });
+    return redirectWithSessionCookies(
+      request,
+      response,
+      `/login?${search.toString()}`,
+    );
   }
 
   if ((pathname === "/login" || pathname === "/signup") && (isAuthenticated || isDemo)) {
