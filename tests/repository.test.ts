@@ -117,6 +117,12 @@ describe("Repository and derived statistics", () => {
     );
     expect(repo.getSnapshot()).toBe(before);
   });
+  it("starts empty when switching to a new unseeded storage namespace", () => {
+    const { repo } = setup();
+    expect(repo.getSnapshot().projects).not.toHaveLength(0);
+    repo.useStorage(new MemoryStorage());
+    expect(repo.getSnapshot()).toEqual(emptyDatabase());
+  });
   it("validates imports and project references", () => {
     const db = createSeed(photo);
     expect(() => validateDatabase({ ...db, version: 9 })).toThrow();

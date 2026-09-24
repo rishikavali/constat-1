@@ -66,6 +66,8 @@ export type SiteRequest = z.infer<typeof requestSchema>;
 export type Access = {
   role: "Super Admin" | "Employee";
   projectIds: string[];
+  allProjects?: boolean;
+  organizationId?: string;
 } | null;
 export const publicUser = ({
   passwordHash: _hash,

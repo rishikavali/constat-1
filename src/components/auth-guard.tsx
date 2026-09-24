@@ -3,17 +3,26 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useStore } from "./store";
 export function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { ready, user, authError } = useStore();
+  const { ready, user, mode, workspace, authError } = useStore();
   const router = useRouter();
   const path = usePathname();
+  const hasOrganization = workspace.organizationMemberships.some(
+    (membership) =>
+      membership.profile_id === workspace.authUser?.id &&
+      membership.status === "approved",
+  );
   const target = !user
     ? "/login"
-    : user.status !== "approved"
+    : mode === "demo" && user.status !== "approved"
       ? "/account-status"
-      : user.role !== "super_admin" &&
-          ["/users", "/purchase-requests", "/projects", "/data"].includes(path)
-        ? "/dashboard"
-        : null;
+      : mode === "supabase" && !hasOrganization && path !== "/onboarding/company"
+        ? "/onboarding/company"
+        : mode === "supabase" && hasOrganization && path === "/onboarding/company"
+          ? "/projects"
+          : user.role !== "super_admin" &&
+              ["/users", "/purchase-requests", "/projects", "/data"].includes(path)
+            ? "/dashboard"
+            : null;
   useEffect(() => {
     if (ready && !authError && target) router.replace(target);
   }, [ready, authError, target, router]);

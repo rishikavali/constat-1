@@ -101,7 +101,8 @@ export class Repository {
     const access = this.access();
     if (
       !access ||
-      (access.role !== "Super Admin" && !access.projectIds.includes(projectId))
+      (!(access.allProjects ?? access.role === "Super Admin") &&
+        !access.projectIds.includes(projectId))
     )
       throw new Error("You do not have access to this construction site.");
   }
@@ -119,15 +120,17 @@ export class Repository {
       this.visible = emptyDatabase();
       return;
     }
-    if (access.role === "Super Admin") {
+    if (access.allProjects ?? access.role === "Super Admin") {
       this.visible = this.db;
       return;
     }
     const ids = new Set(access.projectIds);
     const next = { ...this.db };
     next.projects = this.db.projects.filter((p) => ids.has(p.id));
-    next.companies = this.db.companies.filter((c) =>
-      next.projects.some((p) => p.companyId === c.id),
+    next.companies = this.db.companies.filter(
+      (company) =>
+        company.id === access.organizationId ||
+        next.projects.some((project) => project.companyId === company.id),
     );
     const filter = <K extends (typeof projectCollections)[number]>(key: K) => {
       next[key] = this.db[key].filter((r) =>
@@ -157,9 +160,52 @@ export class Repository {
       ""
     );
   }
+  syncWorkspaceCatalog(
+    companies: Array<{
+      id: string;
+      name: string;
+      createdAt: string;
+      updatedAt: string;
+    }>,
+    projects: Array<{
+      id: string;
+      companyId: string;
+      name: string;
+      siteName: string;
+      location: string;
+      description: string;
+      startDate: string;
+      status: "Active" | "On Hold" | "Completed";
+      createdAt: string;
+      updatedAt: string;
+    }>,
+  ) {
+    const next = structuredClone(this.db);
+    for (const company of companies) {
+      const index = next.companies.findIndex((row) => row.id === company.id);
+      if (index === -1) next.companies.push(company);
+      else next.companies[index] = company;
+    }
+    for (const project of projects) {
+      const record = { ...project, nextAccountNumber: 1 };
+      const index = next.projects.findIndex((row) => row.id === project.id);
+      if (index === -1) {
+        next.projects.push(record);
+        addProjectDefaults(next, project.id);
+      } else {
+        record.nextAccountNumber = next.projects[index].nextAccountNumber;
+        next.projects[index] = record;
+      }
+    }
+    this.commit(next);
+  }
   private db: Database = emptyDatabase();
   private listeners = new Set<() => void>();
   constructor(private storage: StorageAdapter) {}
+  useStorage(storage: StorageAdapter, seed?: () => Database) {
+    this.storage = storage;
+    return this.hydrate(seed);
+  }
   getSnapshot = () => this.visible;
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -175,6 +221,7 @@ export class Repository {
     const raw = this.storage.read();
     if (raw) this.db = validateDatabase(JSON.parse(raw));
     else if (seed) this.commit(seed());
+    else this.db = emptyDatabase();
     this.emit();
     return !!raw;
   }

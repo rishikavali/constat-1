@@ -597,6 +597,18 @@
   line-height: 1.9;
   margin: 16px 0;
 }
+.onboarding-card form {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0 12px;
+  text-align: left;
+}
+.onboarding-card form .btn {
+  justify-self: start;
+}
+.onboarding-card > .btn-ghost {
+  margin-top: 6px;
+}
 .inline-actions {
   display: flex;
   gap: 8px;

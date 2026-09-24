@@ -1,6 +1,6 @@
 # ConStat — Construction Statistics Tracker
 
-A local V1 beta built with Next.js App Router, TypeScript, Tailwind CSS, Radix accessible dialogs, React Hook Form, Zod, Lucide, and Recharts. Includes local demo authentication and explicit site permissions. No external backend, production authentication, cloud storage, or paid API is configured.
+A V1 beta built with Next.js App Router, TypeScript, Supabase Auth/PostgreSQL, React Hook Form, Zod, Lucide, and Recharts. Registered accounts, companies, memberships and projects use Supabase with Row Level Security. Operational site records remain browser-local during Phase 2, and the published demo accounts remain an isolated local demo.
 
 ## Run locally
 
@@ -26,7 +26,8 @@ The end-to-end suite expects a running local server at port 3000 and installed G
 ## Pages
 
 - `/`: public construction landing page
-- `/login`, `/signup`, `/account-status`: local account workflows
+- `/login`, `/signup`: Supabase email/password account workflows plus the explicit local demo login
+- `/onboarding/company`: atomic first-company setup for a registered account
 - `/buy`: ₹25,999 setup summary and low-friction request form
 - `/buy/payment`: clearly labeled demo card, OTP and receipt flow
 - `/dashboard`: authorized project dashboard, date filters, diesel and workforce charts, material stock
@@ -65,18 +66,18 @@ The database is a versioned JSON document under `constat.database.v1` in localSt
 
 Open Data Management to export, restore a previous ConStat JSON export, load sample data, or reset. Destructive replacements require confirmation.
 
-## V2 boundary
+## Supabase Phase 2 boundary
 
-Replace the storage/repository implementation with a cloud service while keeping the typed models, forms, and calculations. Appwrite production authentication, server-side permissions, remote image storage, multi-device sync and realtime collaboration are intentionally left for V2. See [Appwrite migration plan](docs/APPWRITE_MIGRATION.md).
+Supabase now owns production identity and the company/project access boundary. The operational repository, forms and calculations still use per-account browser storage. Remote image storage, multi-device operational sync, realtime collaboration and the operational cutover are intentionally deferred. See [Phase 2 architecture](docs/supabase-phase2.md) and the [database schema](docs/supabase-schema.md).
 
 ## Deploy through GitHub to Vercel
 
-1. In Vercel, choose **Add New → Project**, connect GitHub, and import `dingdong-vamshi/constat`.
+1. In Vercel, choose **Add New → Project**, connect GitHub, and import `rishikavali/constat-1`.
 2. Use the **Next.js** framework preset and repository root (`./`). Keep the default install and output settings. Build command: `npm run build`.
-3. No environment variables or database connections are required. Click **Deploy**.
+3. Configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the approved Supabase project. Never expose a service-role key. Then click **Deploy**.
 4. Open the production URL. A new browser starts with sample data. To transfer existing localhost records, export from localhost Data Management and import the JSON on the production URL.
 
-Vercel hosts the application code, not the user's operational database. Records and photos remain in the visiting browser's localStorage. They survive refresh and normal redeploys on the same origin, but do not sync across devices, browsers, preview URLs, or custom domains. Clearing browser site data removes them. Use JSON backups to move or protect records.
+Vercel hosts the application code, while Supabase owns registered identity, companies, memberships and projects. Operational records and photos still remain in the visiting browser's localStorage. They survive refresh and normal redeploys on the same origin, but do not sync across devices, browsers, preview URLs, or custom domains. Clearing browser site data removes them. Use JSON backups to protect records.
 
 ## Expanded V1 modules
 
@@ -87,7 +88,7 @@ The local beta now includes `/stores` (owned equipment and daily usage), `/work`
 - **Accounts:** `SITE-0001`-style numbers are generated per project. A persisted project counter prevents reusing deleted numbers. Accounts are entered independently; recording diesel or a material receipt does not automatically add an account entry or double-count expenses.
 - **Issues:** resolution dates are set when resolved, and cleared when reopened. Related machines/items must belong to the project.
 - **Work:** quantities are optional; measured totals are grouped by activity and unit to avoid adding unlike units. New projects get Earthwork, Blasting and default account categories. Existing projects can load defaults in the configuration tabs or create custom ones.
-- **Roles:** derive from the logged-in account. Approved employees can record operations only in explicitly assigned sites; master configuration, User Management and Data Management require Super Admin. The old testing role selector is removed. This is local workflow simulation, not a production security boundary.
+- **Roles:** derive from the selected organization membership. Supabase RLS enforces company and project access; approved employees receive only assigned projects, while Super Admins can configure their organization. Operational records themselves are still browser-local and are not yet a production server-side data boundary.
 
 ### Saved-data compatibility
 
@@ -102,9 +103,9 @@ A shared `PhotoUpload` component compresses meter photos, diesel bills, optional
 | Super Admin | admin@constat.in / superadmin      | Admin@123    |
 | Employee    | employee@constat.in / siteemployee | Employee@123 |
 
-Use the same browser for the entire flow: sign up → pending status → log in as admin → approve under User Management → optionally assign sites → log back in as employee. Approved users with no sites can request access through My Sites. Admins can approve requests, directly grant/revoke sites, reject or deactivate signup accounts. Both demo accounts remain available; test deactivation with a new signup.
+The two listed accounts open the isolated local demo and never create Supabase users. A registered account uses email/password Supabase Auth, creates its company, becomes that company’s Super Admin, and can create projects. Approved organization employees already present in the database can be granted or revoked project access under User Management; invitations and membership approval UI are deferred.
 
-Accounts, memberships and requests live in independently versioned `constat.accounts.v1`; the session uses `constat.session.v1`. Existing operational data is retained and never reset by account setup. Data Management operational imports/resets preserve accounts and access history. Signup passwords use salted PBKDF2 through Web Crypto; public snapshots exclude hashes. These are browser-local simulations, NOT production security: DevTools can bypass them. Accounts/approvals do not sync between devices. HTTPS or localhost is required for Web Crypto (plain HTTP LAN phone login is not supported).
+Registered credentials and sessions remain in Supabase Auth; company and project access is enforced by PostgreSQL RLS. The local demo accounts, memberships and requests still use `constat.accounts.v1` and `constat.session.v1`. Registered operational records are stored in a per-user browser namespace and are not server-synced or server-secured yet. Clearing browser data removes those operational records, so export backups regularly.
 
 Purchase intent submissions are stored separately under `constat.purchase-requests.v1`. `/buy` records the customer's essential contact details, then `/buy/payment` runs a clearly labeled card and OTP simulation before storing only the safe payment status and generated reference. Card number, CVV and OTP are never persisted or exported. Super Admin can review payment and setup status under Purchase Requests. This demo does not charge money, send email/SMS or send data across devices; a server-side payment provider such as Razorpay can replace `DemoPaymentProvider` later.
 

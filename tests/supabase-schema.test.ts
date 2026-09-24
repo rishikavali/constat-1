@@ -134,8 +134,10 @@ describe("Supabase Phase 1 schema security assertions", () => {
     );
   });
 
-  it("keeps hand-maintained types and documentation aligned with remediation", () => {
-    expect(databaseTypes).not.toContain("Relationships: []");
+  it("keeps generated types and documentation aligned with remediation", () => {
+    expect(databaseTypes).toContain(
+      "Generated from the locally applied Supabase schema",
+    );
     expect(databaseTypes).toContain(
       '"project_memberships_organization_membership_fk"',
     );

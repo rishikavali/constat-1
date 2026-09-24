@@ -53,6 +53,7 @@ export class AuthRepository {
           projectIds: this.db.memberships
             .filter((m) => m.userId === u.id && m.status === "active")
             .map((m) => m.projectId),
+          allProjects: u.role === "super_admin",
         }
       : null;
   };

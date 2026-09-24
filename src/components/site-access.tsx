@@ -6,6 +6,7 @@ import { useStore } from "./store";
 import { Badge, Button, Field, Modal, PageHeading, Table, Confirm } from "./ui";
 import { PublicUser } from "@/lib/auth-models";
 import { displayDate } from "@/lib/format";
+import { CloudMySites, CloudUserManagement } from "./cloud-workspace";
 const date = (value: string) => displayDate(value.slice(0, 10));
 const run = (action: () => void, message: string) => {
   try {
@@ -18,6 +19,12 @@ const run = (action: () => void, message: string) => {
   }
 };
 export function MySites() {
+  const { mode } = useStore();
+  if (mode === "supabase") return <CloudMySites />;
+  return <LocalMySites />;
+}
+
+function LocalMySites() {
   const { db, repo, user, requests, auth, selectWorkspace } = useStore();
   const sites = repo.getSiteDirectory();
   const [request, setRequest] = useState<string | null>(null);
@@ -142,6 +149,12 @@ export function MySites() {
   );
 }
 export function UserManagement() {
+  const { mode } = useStore();
+  if (mode === "supabase") return <CloudUserManagement />;
+  return <LocalUserManagement />;
+}
+
+function LocalUserManagement() {
   const { users, memberships, requests, db, auth } = useStore();
   const [tab, setTab] = useState("Pending Approvals");
   const [editing, setEditing] = useState<{

@@ -12,10 +12,19 @@ import { Button, Field } from "./ui";
 import { signupSchema } from "@/lib/auth-models";
 import { demoAccounts } from "@/lib/auth-seed";
 type FormData = z.infer<typeof signupSchema> & { identifier: string };
+
+function loginDestination() {
+  const value = new URLSearchParams(window.location.search).get("next");
+  return value?.startsWith("/") && !value.startsWith("//")
+    ? value
+    : "/dashboard";
+}
+
 export function AuthPage({ signup = false }: { signup?: boolean }) {
-  const { auth, ready, authError } = useStore();
+  const { login, signup: registerAccount, ready, authError } = useStore();
   const router = useRouter();
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const {
     register,
     handleSubmit,
@@ -24,6 +33,7 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
   } = useForm<FormData>();
   async function submit(values: FormData) {
     setError("");
+    setNotice("");
     try {
       if (signup) {
         const parsed = signupSchema.safeParse(values);
@@ -34,13 +44,17 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
             });
           return;
         }
-        await auth.signup(parsed.data);
-        router.replace("/account-status");
+        const result = await registerAccount(parsed.data);
+        if (result.confirmationRequired) {
+          setNotice(
+            "Account created. Check your email to confirm it, then log in to create your company.",
+          );
+          return;
+        }
+        router.replace("/onboarding/company");
       } else {
-        const user = await auth.login(values.identifier, values.password);
-        router.replace(
-          user.status === "approved" ? "/dashboard" : "/account-status",
-        );
+        await login(values.identifier, values.password);
+        router.replace(loginDestination());
       }
     } catch (e) {
       setError(
@@ -80,7 +94,7 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
           <h1>{signup ? "Join your site team." : "Welcome back."}</h1>
           <p>
             {signup
-              ? "Create your account. Your administrator will approve access."
+              ? "Create your account, then set up your company."
               : "Sign in to see what’s happening on site."}
           </p>
           <form onSubmit={handleSubmit(submit)} noValidate>
@@ -117,14 +131,14 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
               </>
             ) : (
               <Field
-                label="Email or Username"
+                label="Email Address"
                 required
                 error={errors.identifier?.message}
               >
                 <input
                   autoComplete="username"
                   {...register("identifier", {
-                    required: "Enter your email or username.",
+                    required: "Enter your email address.",
                   })}
                 />
               </Field>
@@ -157,6 +171,11 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
             {(error || authError) && (
               <p className="error-message" role="alert">
                 {error || authError}
+              </p>
+            )}
+            {notice && (
+              <p className="notice-message" role="status">
+                {notice}
               </p>
             )}
             <Button
@@ -194,9 +213,9 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
             </details>
           )}
           <p className="demo-disclaimer">
-            <ShieldCheck size={16} /> Local demo only. Accounts and records stay
-            in this browser. This is not production authentication or
-            cross-device access.
+            <ShieldCheck size={16} /> Registered accounts and project access use
+            Supabase. The demo accounts and operational sample records stay in
+            this browser; operational records are not synced yet.
           </p>
         </div>
       </section>
@@ -204,14 +223,15 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
   );
 }
 export function AccountStatus() {
-  const { user, ready, auth, authError } = useStore();
+  const { user, ready, mode, logout, authError } = useStore();
   const router = useRouter();
   useEffect(() => {
     if (ready && !authError) {
       if (!user) router.replace("/login");
+      else if (mode === "supabase") router.replace("/onboarding/company");
       else if (user.status === "approved") router.replace("/dashboard");
     }
-  }, [ready, user, authError, router]);
+  }, [ready, user, mode, authError, router]);
   const [error, setError] = useState("");
   if (!ready || !user)
     return (
@@ -247,9 +267,9 @@ export function AccountStatus() {
         </p>
         <div className="inline-actions">
           <Button
-            onClick={() => {
+            onClick={async () => {
               try {
-                auth.logout();
+                await logout();
                 router.replace("/login");
               } catch {
                 setError("Could not clear the session. Please try again.");

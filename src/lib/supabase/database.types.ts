@@ -1,6 +1,5 @@
-// Hand-maintained from supabase/migrations/20260919000100_initial_constat_schema.sql.
-// Regenerate this file with the Supabase CLI after the migration is applied to
-// an approved local/remote project; no CLI or remote project is used in Phase 1.
+// Generated from the locally applied Supabase schema with the Supabase CLI.
+// Regenerate after every applied migration; do not hand-edit table metadata.
 
 export type Json =
   | string
@@ -8,902 +7,1576 @@ export type Json =
   | boolean
   | null
   | { [key: string]: Json | undefined }
-  | Json[];
-
-type MembershipRole = "super_admin" | "employee";
-type MembershipStatus = "pending" | "approved" | "rejected" | "inactive";
-type AssignmentStatus = "active" | "revoked";
-type RequestStatus = "pending" | "approved" | "rejected";
-type ActiveStatus = "active" | "inactive";
-type ProjectStatus = "active" | "on_hold" | "completed";
-type MachineType = "excavator" | "concrete_mixer" | "tractor";
-type MachineStatus = "active" | "maintenance" | "inactive";
-type AttendanceStatus = "present" | "absent";
-type MaterialKind =
-  | "steel"
-  | "cement"
-  | "coarse_aggregate"
-  | "fine_aggregate";
-type MaterialTransactionType = "received" | "consumed";
-type ConsumptionArea = "foundation" | "structural" | "super_structural";
-type WorkStatus = "started" | "ongoing" | "completed";
-type AccountEntryType = "expense" | "receipt";
-type PaymentMode = "cash" | "upi" | "bank_transfer" | "cheque" | "other";
-type IssueType =
-  | "machinery_breakdown"
-  | "store_equipment_breakdown"
-  | "safety"
-  | "quality"
-  | "material"
-  | "site_condition"
-  | "other";
-type IssueSeverity = "low" | "medium" | "high" | "critical";
-type IssueStatus = "open" | "in_progress" | "resolved";
-type CustomTrackingDataType = "number" | "text" | "yes_no" | "date";
-type AuditAction = "insert" | "update" | "delete";
-
-type AuditRow = {
-  created_at: string;
-  updated_at: string;
-  created_by: string | null;
-  updated_by: string | null;
-};
-
-type AuditInsert = {
-  created_at?: string;
-  updated_at?: string;
-  created_by?: string | null;
-  updated_by?: string | null;
-};
-
-type AuditUpdate = Partial<AuditInsert>;
-
-type ProjectRow = {
-  id: string;
-  organization_id: string;
-  project_id: string;
-};
-
-type ProjectInsert = {
-  id?: string;
-  organization_id: string;
-  project_id: string;
-};
-
-type ForeignKey<
-  Name extends string,
-  Columns extends string[],
-  ReferencedRelation extends string,
-  ReferencedColumns extends string[],
-  IsOneToOne extends boolean = false,
-> = {
-  foreignKeyName: Name;
-  columns: Columns;
-  isOneToOne: IsOneToOne;
-  referencedRelation: ReferencedRelation;
-  referencedColumns: ReferencedColumns;
-};
-
-type AuditRelationships<Table extends string> = [
-  ForeignKey<`${Table}_created_by_fkey`, ["created_by"], "users", ["id"]>,
-  ForeignKey<`${Table}_updated_by_fkey`, ["updated_by"], "users", ["id"]>,
-];
-
-type ProjectRelationships<Table extends string> = [
-  ForeignKey<
-    `${Table}_project_fk`,
-    ["organization_id", "project_id"],
-    "projects",
-    ["organization_id", "id"]
-  >,
-  ...AuditRelationships<Table>,
-];
-
-type TableDefinition<Row, Insert, Update, Relationships = []> = {
-  Row: Row;
-  Insert: Insert;
-  Update: Update;
-  Relationships: Relationships;
-};
-
-type ProfileRow = {
-  id: string;
-  full_name: string;
-  username: string;
-  created_at: string;
-  updated_at: string;
-};
-type ProfileInsert = {
-  id: string;
-  full_name: string;
-  username: string;
-  created_at?: string;
-  updated_at?: string;
-};
-
-type OrganizationRow = AuditRow & {
-  id: string;
-  name: string;
-  status: ActiveStatus;
-};
-type OrganizationInsert = AuditInsert & {
-  id?: string;
-  name: string;
-  status?: ActiveStatus;
-};
-
-type OrganizationMembershipRow = AuditRow & {
-  id: string;
-  organization_id: string;
-  profile_id: string;
-  role: MembershipRole;
-  status: MembershipStatus;
-  approved_at: string | null;
-  approved_by: string | null;
-};
-type OrganizationMembershipInsert = AuditInsert & {
-  id?: string;
-  organization_id: string;
-  profile_id: string;
-  role: MembershipRole;
-  status?: MembershipStatus;
-  approved_at?: string | null;
-  approved_by?: string | null;
-};
-
-type SiteProjectRow = AuditRow & {
-  id: string;
-  organization_id: string;
-  name: string;
-  site_name: string;
-  location: string;
-  description: string | null;
-  start_date: string;
-  status: ProjectStatus;
-  next_account_number: number;
-};
-type SiteProjectInsert = AuditInsert & {
-  id?: string;
-  organization_id: string;
-  name: string;
-  site_name: string;
-  location: string;
-  description?: string | null;
-  start_date: string;
-  status?: ProjectStatus;
-  next_account_number?: number;
-};
-
-type ProjectMembershipRow = AuditRow & {
-  id: string;
-  organization_id: string;
-  project_id: string;
-  profile_id: string;
-  status: AssignmentStatus;
-  granted_at: string;
-  granted_by: string | null;
-};
-type ProjectMembershipInsert = AuditInsert & {
-  id?: string;
-  organization_id: string;
-  project_id: string;
-  profile_id: string;
-  status?: AssignmentStatus;
-  granted_at?: string;
-  granted_by?: string | null;
-};
-
-type ProjectAccessRequestRow = AuditRow & {
-  id: string;
-  organization_id: string;
-  project_id: string;
-  requested_by: string;
-  status: RequestStatus;
-  optional_message: string;
-  resolved_at: string | null;
-  resolved_by: string | null;
-};
-type ProjectAccessRequestInsert = AuditInsert & {
-  id?: string;
-  organization_id: string;
-  project_id: string;
-  requested_by: string;
-  status?: RequestStatus;
-  optional_message?: string;
-  resolved_at?: string | null;
-  resolved_by?: string | null;
-};
-
-type MachineRowShape = AuditRow &
-  ProjectRow & {
-    name: string;
-    type: MachineType;
-    identification: string | null;
-    status: MachineStatus;
-  };
-type MachineInsertShape = AuditInsert &
-  ProjectInsert & {
-    name: string;
-    type: MachineType;
-    identification?: string | null;
-    status?: MachineStatus;
-  };
-
-type DieselLogRow = AuditRow &
-  ProjectRow & {
-    machine_id: string;
-    record_date: string;
-    litres: number;
-    cost_per_litre: number;
-    meter_reading: number;
-    meter_photo: string;
-    bill_photo: string | null;
-    legacy_missing_bill: boolean;
-    notes: string | null;
-  };
-type DieselLogInsert = AuditInsert &
-  ProjectInsert & {
-    machine_id: string;
-    record_date: string;
-    litres: number;
-    cost_per_litre: number;
-    meter_reading: number;
-    meter_photo: string;
-    bill_photo?: string | null;
-    legacy_missing_bill?: boolean;
-    notes?: string | null;
-  };
-
-type TechnicalEmployeeRow = AuditRow &
-  ProjectRow & {
-    name: string;
-    designation: string;
-    employee_code: string | null;
-    status: ActiveStatus;
-  };
-type TechnicalEmployeeInsert = AuditInsert &
-  ProjectInsert & {
-    name: string;
-    designation: string;
-    employee_code?: string | null;
-    status?: ActiveStatus;
-  };
-
-type TechnicalAttendanceRow = AuditRow &
-  ProjectRow & {
-    employee_id: string;
-    record_date: string;
-    status: AttendanceStatus;
-    notes: string | null;
-  };
-type TechnicalAttendanceInsert = AuditInsert &
-  ProjectInsert & {
-    employee_id: string;
-    record_date: string;
-    status: AttendanceStatus;
-    notes?: string | null;
-  };
-
-type LabourAttendanceRow = AuditRow &
-  ProjectRow & {
-    record_date: string;
-    labour_count: number;
-    notes: string | null;
-  };
-type LabourAttendanceInsert = AuditInsert &
-  ProjectInsert & {
-    record_date: string;
-    labour_count: number;
-    notes?: string | null;
-  };
-
-type MaterialTransactionRow = AuditRow &
-  ProjectRow & {
-    material: MaterialKind;
-    transaction_type: MaterialTransactionType;
-    quantity: number;
-    record_date: string;
-    supplier: string | null;
-    reference: string | null;
-    vehicle: string | null;
-    consumption_area: ConsumptionArea | null;
-    legacy_area_missing: boolean;
-    notes: string | null;
-  };
-type MaterialTransactionInsert = AuditInsert &
-  ProjectInsert & {
-    material: MaterialKind;
-    transaction_type: MaterialTransactionType;
-    quantity: number;
-    record_date: string;
-    supplier?: string | null;
-    reference?: string | null;
-    vehicle?: string | null;
-    consumption_area?: ConsumptionArea | null;
-    legacy_area_missing?: boolean;
-    notes?: string | null;
-  };
-
-type StoreItemRow = AuditRow &
-  ProjectRow & {
-    name: string;
-    category: string | null;
-    specification: string | null;
-    total_quantity: number;
-    unit: string;
-    status: ActiveStatus;
-    notes: string | null;
-  };
-type StoreItemInsert = AuditInsert &
-  ProjectInsert & {
-    name: string;
-    category?: string | null;
-    specification?: string | null;
-    total_quantity: number;
-    unit: string;
-    status?: ActiveStatus;
-    notes?: string | null;
-  };
-
-type StoreUsageRow = AuditRow &
-  ProjectRow & {
-    store_item_id: string;
-    record_date: string;
-    used: boolean;
-    quantity: number | null;
-    team: string | null;
-    work_area: string | null;
-    notes: string | null;
-  };
-type StoreUsageInsert = AuditInsert &
-  ProjectInsert & {
-    store_item_id: string;
-    record_date: string;
-    used: boolean;
-    quantity?: number | null;
-    team?: string | null;
-    work_area?: string | null;
-    notes?: string | null;
-  };
-
-type WorkActivityRow = AuditRow &
-  ProjectRow & {
-    name: string;
-    default_unit: string | null;
-    status: ActiveStatus;
-  };
-type WorkActivityInsert = AuditInsert &
-  ProjectInsert & {
-    name: string;
-    default_unit?: string | null;
-    status?: ActiveStatus;
-  };
-
-type WorkLogRow = AuditRow &
-  ProjectRow & {
-    activity_id: string;
-    record_date: string;
-    location: string | null;
-    quantity: number | null;
-    unit: string | null;
-    description: string;
-    status: WorkStatus;
-    notes: string | null;
-  };
-type WorkLogInsert = AuditInsert &
-  ProjectInsert & {
-    activity_id: string;
-    record_date: string;
-    location?: string | null;
-    quantity?: number | null;
-    unit?: string | null;
-    description: string;
-    status: WorkStatus;
-    notes?: string | null;
-  };
-
-type AccountCategoryRow = AuditRow &
-  ProjectRow & {
-    name: string;
-    status: ActiveStatus;
-  };
-type AccountCategoryInsert = AuditInsert &
-  ProjectInsert & {
-    name: string;
-    status?: ActiveStatus;
-  };
-
-type AccountEntryRow = AuditRow &
-  ProjectRow & {
-    entry_number: string;
-    record_date: string;
-    entry_type: AccountEntryType;
-    category_id: string;
-    description: string;
-    amount: number;
-    payment_mode: PaymentMode;
-    party: string;
-    reference: string | null;
-    photo: string | null;
-    notes: string | null;
-  };
-type AccountEntryInsert = AuditInsert &
-  ProjectInsert & {
-    entry_number?: string;
-    record_date: string;
-    entry_type: AccountEntryType;
-    category_id: string;
-    description: string;
-    amount: number;
-    payment_mode: PaymentMode;
-    party: string;
-    reference?: string | null;
-    photo?: string | null;
-    notes?: string | null;
-  };
-
-type SiteIssueRow = AuditRow &
-  ProjectRow & {
-    record_date: string;
-    recorded_time: string | null;
-    type: IssueType;
-    title: string;
-    description: string;
-    severity: IssueSeverity;
-    status: IssueStatus;
-    machine_id: string | null;
-    store_item_id: string | null;
-    location: string | null;
-    reported_by_name: string | null;
-    photo: string | null;
-    resolution_notes: string | null;
-    resolved_date: string | null;
-  };
-type SiteIssueInsert = AuditInsert &
-  ProjectInsert & {
-    record_date: string;
-    recorded_time?: string | null;
-    type: IssueType;
-    title: string;
-    description: string;
-    severity: IssueSeverity;
-    status: IssueStatus;
-    machine_id?: string | null;
-    store_item_id?: string | null;
-    location?: string | null;
-    reported_by_name?: string | null;
-    photo?: string | null;
-    resolution_notes?: string | null;
-    resolved_date?: string | null;
-  };
-
-type ConcreteConsumptionRow = AuditRow &
-  ProjectRow & {
-    record_date: string;
-    quantity: number;
-    consumption_area: ConsumptionArea;
-    grade: string | null;
-    pour_location: string | null;
-    notes: string | null;
-  };
-type ConcreteConsumptionInsert = AuditInsert &
-  ProjectInsert & {
-    record_date: string;
-    quantity: number;
-    consumption_area: ConsumptionArea;
-    grade?: string | null;
-    pour_location?: string | null;
-    notes?: string | null;
-  };
-
-type CustomTrackingDefinitionRow = AuditRow &
-  ProjectRow & {
-    name: string;
-    description: string | null;
-    data_type: CustomTrackingDataType;
-    unit: string | null;
-    show_on_dashboard: boolean;
-    status: ActiveStatus;
-    has_recorded_history: boolean;
-  };
-type CustomTrackingDefinitionInsert = AuditInsert &
-  ProjectInsert & {
-    name: string;
-    description?: string | null;
-    data_type: CustomTrackingDataType;
-    unit?: string | null;
-    show_on_dashboard?: boolean;
-    status?: ActiveStatus;
-    has_recorded_history?: boolean;
-  };
-
-type CustomTrackingEntryRow = AuditRow &
-  ProjectRow & {
-    definition_id: string;
-    record_date: string;
-    number_value: number | null;
-    text_value: string | null;
-    boolean_value: boolean | null;
-    date_value: string | null;
-  };
-type CustomTrackingEntryInsert = AuditInsert &
-  ProjectInsert & {
-    definition_id: string;
-    record_date: string;
-    number_value?: number | null;
-    text_value?: string | null;
-    boolean_value?: boolean | null;
-    date_value?: string | null;
-  };
-
-type AuditEventRow = {
-  id: string;
-  organization_id: string | null;
-  project_id: string | null;
-  table_name: string;
-  record_id: string;
-  action: AuditAction;
-  actor_id: string | null;
-  changed_fields: string[];
-  before_data: Json | null;
-  after_data: Json | null;
-  transaction_id: number;
-  occurred_at: string;
-};
-
-type AuditEventInsert = {
-  id?: string;
-  organization_id?: string | null;
-  project_id?: string | null;
-  table_name: string;
-  record_id: string;
-  action: AuditAction;
-  actor_id?: string | null;
-  changed_fields?: string[];
-  before_data?: Json | null;
-  after_data?: Json | null;
-  transaction_id?: number;
-  occurred_at?: string;
-};
-
-type UpdateFor<Row> = Partial<Omit<Row, keyof AuditRow>> & AuditUpdate;
+  | Json[]
 
 export type Database = {
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
-      profiles: TableDefinition<
-        ProfileRow,
-        ProfileInsert,
-        Partial<ProfileInsert>,
-        [ForeignKey<"profiles_id_fkey", ["id"], "users", ["id"], true>]
-      >;
-      organizations: TableDefinition<
-        OrganizationRow,
-        OrganizationInsert,
-        UpdateFor<OrganizationRow>,
-        AuditRelationships<"organizations">
-      >;
-      organization_memberships: TableDefinition<
-        OrganizationMembershipRow,
-        OrganizationMembershipInsert,
-        UpdateFor<OrganizationMembershipRow>,
-        [
-          ForeignKey<
-            "organization_memberships_organization_id_fkey",
-            ["organization_id"],
-            "organizations",
-            ["id"]
-          >,
-          ForeignKey<
-            "organization_memberships_profile_id_fkey",
-            ["profile_id"],
-            "profiles",
-            ["id"]
-          >,
-          ForeignKey<
-            "organization_memberships_approved_by_fkey",
-            ["approved_by"],
-            "users",
-            ["id"]
-          >,
-          ...AuditRelationships<"organization_memberships">,
+      account_categories: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          organization_id: string
+          project_id: string
+          status: Database["public"]["Enums"]["active_status"]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          organization_id: string
+          project_id: string
+          status?: Database["public"]["Enums"]["active_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          organization_id?: string
+          project_id?: string
+          status?: Database["public"]["Enums"]["active_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_categories_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
         ]
-      >;
-      projects: TableDefinition<
-        SiteProjectRow,
-        SiteProjectInsert,
-        UpdateFor<SiteProjectRow>,
-        [
-          ForeignKey<
-            "projects_organization_id_fkey",
-            ["organization_id"],
-            "organizations",
-            ["id"]
-          >,
-          ...AuditRelationships<"projects">,
+      }
+      account_entries: {
+        Row: {
+          amount: number
+          category_id: string
+          created_at: string
+          created_by: string | null
+          description: string
+          entry_number: string
+          entry_type: Database["public"]["Enums"]["account_entry_type"]
+          id: string
+          notes: string | null
+          organization_id: string
+          party: string
+          payment_mode: Database["public"]["Enums"]["payment_mode"]
+          photo: string | null
+          project_id: string
+          record_date: string
+          reference: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          amount: number
+          category_id: string
+          created_at?: string
+          created_by?: string | null
+          description: string
+          entry_number?: string
+          entry_type: Database["public"]["Enums"]["account_entry_type"]
+          id?: string
+          notes?: string | null
+          organization_id: string
+          party: string
+          payment_mode: Database["public"]["Enums"]["payment_mode"]
+          photo?: string | null
+          project_id: string
+          record_date: string
+          reference?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          amount?: number
+          category_id?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          entry_number?: string
+          entry_type?: Database["public"]["Enums"]["account_entry_type"]
+          id?: string
+          notes?: string | null
+          organization_id?: string
+          party?: string
+          payment_mode?: Database["public"]["Enums"]["payment_mode"]
+          photo?: string | null
+          project_id?: string
+          record_date?: string
+          reference?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_entries_category_fk"
+            columns: ["organization_id", "project_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "account_categories"
+            referencedColumns: ["organization_id", "project_id", "id"]
+          },
+          {
+            foreignKeyName: "account_entries_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
         ]
-      >;
-      project_memberships: TableDefinition<
-        ProjectMembershipRow,
-        ProjectMembershipInsert,
-        UpdateFor<ProjectMembershipRow>,
-        [
-          ForeignKey<
-            "project_memberships_project_fk",
-            ["organization_id", "project_id"],
-            "projects",
-            ["organization_id", "id"]
-          >,
-          ForeignKey<
-            "project_memberships_organization_membership_fk",
-            ["organization_id", "profile_id"],
-            "organization_memberships",
-            ["organization_id", "profile_id"]
-          >,
-          ForeignKey<
-            "project_memberships_profile_id_fkey",
-            ["profile_id"],
-            "profiles",
-            ["id"]
-          >,
-          ForeignKey<
-            "project_memberships_granted_by_fkey",
-            ["granted_by"],
-            "users",
-            ["id"]
-          >,
-          ...AuditRelationships<"project_memberships">,
+      }
+      audit_events: {
+        Row: {
+          action: Database["public"]["Enums"]["audit_action"]
+          actor_id: string | null
+          after_data: Json | null
+          before_data: Json | null
+          changed_fields: string[]
+          id: string
+          occurred_at: string
+          organization_id: string | null
+          project_id: string | null
+          record_id: string
+          table_name: string
+          transaction_id: number
+        }
+        Insert: {
+          action: Database["public"]["Enums"]["audit_action"]
+          actor_id?: string | null
+          after_data?: Json | null
+          before_data?: Json | null
+          changed_fields?: string[]
+          id?: string
+          occurred_at?: string
+          organization_id?: string | null
+          project_id?: string | null
+          record_id: string
+          table_name: string
+          transaction_id?: number
+        }
+        Update: {
+          action?: Database["public"]["Enums"]["audit_action"]
+          actor_id?: string | null
+          after_data?: Json | null
+          before_data?: Json | null
+          changed_fields?: string[]
+          id?: string
+          occurred_at?: string
+          organization_id?: string | null
+          project_id?: string | null
+          record_id?: string
+          table_name?: string
+          transaction_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_events_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
         ]
-      >;
-      project_access_requests: TableDefinition<
-        ProjectAccessRequestRow,
-        ProjectAccessRequestInsert,
-        UpdateFor<ProjectAccessRequestRow>,
-        [
-          ForeignKey<
-            "project_access_requests_project_fk",
-            ["organization_id", "project_id"],
-            "projects",
-            ["organization_id", "id"]
-          >,
-          ForeignKey<
-            "project_access_requests_organization_membership_fk",
-            ["organization_id", "requested_by"],
-            "organization_memberships",
-            ["organization_id", "profile_id"]
-          >,
-          ForeignKey<
-            "project_access_requests_requested_by_fkey",
-            ["requested_by"],
-            "profiles",
-            ["id"]
-          >,
-          ForeignKey<
-            "project_access_requests_resolved_by_fkey",
-            ["resolved_by"],
-            "users",
-            ["id"]
-          >,
-          ...AuditRelationships<"project_access_requests">,
+      }
+      concrete_consumption: {
+        Row: {
+          consumption_area: Database["public"]["Enums"]["consumption_area"]
+          created_at: string
+          created_by: string | null
+          grade: string | null
+          id: string
+          notes: string | null
+          organization_id: string
+          pour_location: string | null
+          project_id: string
+          quantity: number
+          record_date: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          consumption_area: Database["public"]["Enums"]["consumption_area"]
+          created_at?: string
+          created_by?: string | null
+          grade?: string | null
+          id?: string
+          notes?: string | null
+          organization_id: string
+          pour_location?: string | null
+          project_id: string
+          quantity: number
+          record_date: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          consumption_area?: Database["public"]["Enums"]["consumption_area"]
+          created_at?: string
+          created_by?: string | null
+          grade?: string | null
+          id?: string
+          notes?: string | null
+          organization_id?: string
+          pour_location?: string | null
+          project_id?: string
+          quantity?: number
+          record_date?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "concrete_consumption_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
         ]
-      >;
-      machines: TableDefinition<
-        MachineRowShape,
-        MachineInsertShape,
-        UpdateFor<MachineRowShape>,
-        ProjectRelationships<"machines">
-      >;
-      diesel_logs: TableDefinition<
-        DieselLogRow,
-        DieselLogInsert,
-        UpdateFor<DieselLogRow>,
-        [
-          ...ProjectRelationships<"diesel_logs">,
-          ForeignKey<
-            "diesel_logs_machine_fk",
-            ["organization_id", "project_id", "machine_id"],
-            "machines",
-            ["organization_id", "project_id", "id"]
-          >,
+      }
+      custom_tracking_definitions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          data_type: Database["public"]["Enums"]["custom_tracking_data_type"]
+          description: string | null
+          has_recorded_history: boolean
+          id: string
+          name: string
+          organization_id: string
+          project_id: string
+          show_on_dashboard: boolean
+          status: Database["public"]["Enums"]["active_status"]
+          unit: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          data_type: Database["public"]["Enums"]["custom_tracking_data_type"]
+          description?: string | null
+          has_recorded_history?: boolean
+          id?: string
+          name: string
+          organization_id: string
+          project_id: string
+          show_on_dashboard?: boolean
+          status?: Database["public"]["Enums"]["active_status"]
+          unit?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          data_type?: Database["public"]["Enums"]["custom_tracking_data_type"]
+          description?: string | null
+          has_recorded_history?: boolean
+          id?: string
+          name?: string
+          organization_id?: string
+          project_id?: string
+          show_on_dashboard?: boolean
+          status?: Database["public"]["Enums"]["active_status"]
+          unit?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "custom_tracking_definitions_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
         ]
-      >;
-      technical_employees: TableDefinition<
-        TechnicalEmployeeRow,
-        TechnicalEmployeeInsert,
-        UpdateFor<TechnicalEmployeeRow>,
-        ProjectRelationships<"technical_employees">
-      >;
-      technical_attendance: TableDefinition<
-        TechnicalAttendanceRow,
-        TechnicalAttendanceInsert,
-        UpdateFor<TechnicalAttendanceRow>,
-        [
-          ...ProjectRelationships<"technical_attendance">,
-          ForeignKey<
-            "technical_attendance_employee_fk",
-            ["organization_id", "project_id", "employee_id"],
-            "technical_employees",
-            ["organization_id", "project_id", "id"]
-          >,
+      }
+      custom_tracking_entries: {
+        Row: {
+          boolean_value: boolean | null
+          created_at: string
+          created_by: string | null
+          date_value: string | null
+          definition_id: string
+          id: string
+          number_value: number | null
+          organization_id: string
+          project_id: string
+          record_date: string
+          text_value: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          boolean_value?: boolean | null
+          created_at?: string
+          created_by?: string | null
+          date_value?: string | null
+          definition_id: string
+          id?: string
+          number_value?: number | null
+          organization_id: string
+          project_id: string
+          record_date: string
+          text_value?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          boolean_value?: boolean | null
+          created_at?: string
+          created_by?: string | null
+          date_value?: string | null
+          definition_id?: string
+          id?: string
+          number_value?: number | null
+          organization_id?: string
+          project_id?: string
+          record_date?: string
+          text_value?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "custom_tracking_entries_definition_fk"
+            columns: ["organization_id", "project_id", "definition_id"]
+            isOneToOne: false
+            referencedRelation: "custom_tracking_definitions"
+            referencedColumns: ["organization_id", "project_id", "id"]
+          },
+          {
+            foreignKeyName: "custom_tracking_entries_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
         ]
-      >;
-      labour_attendance: TableDefinition<
-        LabourAttendanceRow,
-        LabourAttendanceInsert,
-        UpdateFor<LabourAttendanceRow>,
-        ProjectRelationships<"labour_attendance">
-      >;
-      material_transactions: TableDefinition<
-        MaterialTransactionRow,
-        MaterialTransactionInsert,
-        UpdateFor<MaterialTransactionRow>,
-        ProjectRelationships<"material_transactions">
-      >;
-      store_items: TableDefinition<
-        StoreItemRow,
-        StoreItemInsert,
-        UpdateFor<StoreItemRow>,
-        ProjectRelationships<"store_items">
-      >;
-      store_usage: TableDefinition<
-        StoreUsageRow,
-        StoreUsageInsert,
-        UpdateFor<StoreUsageRow>,
-        [
-          ...ProjectRelationships<"store_usage">,
-          ForeignKey<
-            "store_usage_item_fk",
-            ["organization_id", "project_id", "store_item_id"],
-            "store_items",
-            ["organization_id", "project_id", "id"]
-          >,
+      }
+      diesel_logs: {
+        Row: {
+          bill_photo: string | null
+          cost_per_litre: number
+          created_at: string
+          created_by: string | null
+          id: string
+          legacy_missing_bill: boolean
+          litres: number
+          machine_id: string
+          meter_photo: string
+          meter_reading: number
+          notes: string | null
+          organization_id: string
+          project_id: string
+          record_date: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          bill_photo?: string | null
+          cost_per_litre: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          legacy_missing_bill?: boolean
+          litres: number
+          machine_id: string
+          meter_photo: string
+          meter_reading: number
+          notes?: string | null
+          organization_id: string
+          project_id: string
+          record_date: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          bill_photo?: string | null
+          cost_per_litre?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          legacy_missing_bill?: boolean
+          litres?: number
+          machine_id?: string
+          meter_photo?: string
+          meter_reading?: number
+          notes?: string | null
+          organization_id?: string
+          project_id?: string
+          record_date?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diesel_logs_machine_fk"
+            columns: ["organization_id", "project_id", "machine_id"]
+            isOneToOne: false
+            referencedRelation: "machines"
+            referencedColumns: ["organization_id", "project_id", "id"]
+          },
+          {
+            foreignKeyName: "diesel_logs_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
         ]
-      >;
-      work_activities: TableDefinition<
-        WorkActivityRow,
-        WorkActivityInsert,
-        UpdateFor<WorkActivityRow>,
-        ProjectRelationships<"work_activities">
-      >;
-      work_logs: TableDefinition<
-        WorkLogRow,
-        WorkLogInsert,
-        UpdateFor<WorkLogRow>,
-        [
-          ...ProjectRelationships<"work_logs">,
-          ForeignKey<
-            "work_logs_activity_fk",
-            ["organization_id", "project_id", "activity_id"],
-            "work_activities",
-            ["organization_id", "project_id", "id"]
-          >,
+      }
+      labour_attendance: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          labour_count: number
+          notes: string | null
+          organization_id: string
+          project_id: string
+          record_date: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          labour_count: number
+          notes?: string | null
+          organization_id: string
+          project_id: string
+          record_date: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          labour_count?: number
+          notes?: string | null
+          organization_id?: string
+          project_id?: string
+          record_date?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "labour_attendance_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
         ]
-      >;
-      account_categories: TableDefinition<
-        AccountCategoryRow,
-        AccountCategoryInsert,
-        UpdateFor<AccountCategoryRow>,
-        ProjectRelationships<"account_categories">
-      >;
-      account_entries: TableDefinition<
-        AccountEntryRow,
-        AccountEntryInsert,
-        UpdateFor<AccountEntryRow>,
-        [
-          ...ProjectRelationships<"account_entries">,
-          ForeignKey<
-            "account_entries_category_fk",
-            ["organization_id", "project_id", "category_id"],
-            "account_categories",
-            ["organization_id", "project_id", "id"]
-          >,
+      }
+      machines: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          identification: string | null
+          name: string
+          organization_id: string
+          project_id: string
+          status: Database["public"]["Enums"]["machine_status"]
+          type: Database["public"]["Enums"]["machine_type"]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          identification?: string | null
+          name: string
+          organization_id: string
+          project_id: string
+          status?: Database["public"]["Enums"]["machine_status"]
+          type: Database["public"]["Enums"]["machine_type"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          identification?: string | null
+          name?: string
+          organization_id?: string
+          project_id?: string
+          status?: Database["public"]["Enums"]["machine_status"]
+          type?: Database["public"]["Enums"]["machine_type"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "machines_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
         ]
-      >;
-      site_issues: TableDefinition<
-        SiteIssueRow,
-        SiteIssueInsert,
-        UpdateFor<SiteIssueRow>,
-        [
-          ...ProjectRelationships<"site_issues">,
-          ForeignKey<
-            "site_issues_machine_fk",
-            ["organization_id", "project_id", "machine_id"],
-            "machines",
-            ["organization_id", "project_id", "id"]
-          >,
-          ForeignKey<
-            "site_issues_store_item_fk",
-            ["organization_id", "project_id", "store_item_id"],
-            "store_items",
-            ["organization_id", "project_id", "id"]
-          >,
+      }
+      material_transactions: {
+        Row: {
+          consumption_area:
+            | Database["public"]["Enums"]["consumption_area"]
+            | null
+          created_at: string
+          created_by: string | null
+          id: string
+          legacy_area_missing: boolean
+          material: Database["public"]["Enums"]["material_kind"]
+          notes: string | null
+          organization_id: string
+          project_id: string
+          quantity: number
+          record_date: string
+          reference: string | null
+          supplier: string | null
+          transaction_type: Database["public"]["Enums"]["material_transaction_type"]
+          updated_at: string
+          updated_by: string | null
+          vehicle: string | null
+        }
+        Insert: {
+          consumption_area?:
+            | Database["public"]["Enums"]["consumption_area"]
+            | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          legacy_area_missing?: boolean
+          material: Database["public"]["Enums"]["material_kind"]
+          notes?: string | null
+          organization_id: string
+          project_id: string
+          quantity: number
+          record_date: string
+          reference?: string | null
+          supplier?: string | null
+          transaction_type: Database["public"]["Enums"]["material_transaction_type"]
+          updated_at?: string
+          updated_by?: string | null
+          vehicle?: string | null
+        }
+        Update: {
+          consumption_area?:
+            | Database["public"]["Enums"]["consumption_area"]
+            | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          legacy_area_missing?: boolean
+          material?: Database["public"]["Enums"]["material_kind"]
+          notes?: string | null
+          organization_id?: string
+          project_id?: string
+          quantity?: number
+          record_date?: string
+          reference?: string | null
+          supplier?: string | null
+          transaction_type?: Database["public"]["Enums"]["material_transaction_type"]
+          updated_at?: string
+          updated_by?: string | null
+          vehicle?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "material_transactions_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
         ]
-      >;
-      concrete_consumption: TableDefinition<
-        ConcreteConsumptionRow,
-        ConcreteConsumptionInsert,
-        UpdateFor<ConcreteConsumptionRow>,
-        ProjectRelationships<"concrete_consumption">
-      >;
-      custom_tracking_definitions: TableDefinition<
-        CustomTrackingDefinitionRow,
-        CustomTrackingDefinitionInsert,
-        UpdateFor<CustomTrackingDefinitionRow>,
-        ProjectRelationships<"custom_tracking_definitions">
-      >;
-      custom_tracking_entries: TableDefinition<
-        CustomTrackingEntryRow,
-        CustomTrackingEntryInsert,
-        UpdateFor<CustomTrackingEntryRow>,
-        [
-          ...ProjectRelationships<"custom_tracking_entries">,
-          ForeignKey<
-            "custom_tracking_entries_definition_fk",
-            ["organization_id", "project_id", "definition_id"],
-            "custom_tracking_definitions",
-            ["organization_id", "project_id", "id"]
-          >,
+      }
+      organization_memberships: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          organization_id: string
+          profile_id: string
+          role: Database["public"]["Enums"]["membership_role"]
+          status: Database["public"]["Enums"]["membership_status"]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          organization_id: string
+          profile_id: string
+          role: Database["public"]["Enums"]["membership_role"]
+          status?: Database["public"]["Enums"]["membership_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          organization_id?: string
+          profile_id?: string
+          role?: Database["public"]["Enums"]["membership_role"]
+          status?: Database["public"]["Enums"]["membership_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_memberships_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "organization_memberships_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
         ]
-      >;
-      audit_events: TableDefinition<
-        AuditEventRow,
-        AuditEventInsert,
-        Partial<AuditEventInsert>,
-        [
-          ForeignKey<
-            "audit_events_organization_id_fkey",
-            ["organization_id"],
-            "organizations",
-            ["id"]
-          >,
-          ForeignKey<
-            "audit_events_project_fk",
-            ["organization_id", "project_id"],
-            "projects",
-            ["organization_id", "id"]
-          >,
+      }
+      organizations: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          status: Database["public"]["Enums"]["active_status"]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          status?: Database["public"]["Enums"]["active_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          status?: Database["public"]["Enums"]["active_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          full_name: string
+          id: string
+          updated_at: string
+          username: string
+        }
+        Insert: {
+          created_at?: string
+          full_name: string
+          id: string
+          updated_at?: string
+          username: string
+        }
+        Update: {
+          created_at?: string
+          full_name?: string
+          id?: string
+          updated_at?: string
+          username?: string
+        }
+        Relationships: []
+      }
+      project_access_requests: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          optional_message: string
+          organization_id: string
+          project_id: string
+          requested_by: string
+          resolved_at: string | null
+          resolved_by: string | null
+          status: Database["public"]["Enums"]["request_status"]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          optional_message?: string
+          organization_id: string
+          project_id: string
+          requested_by: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: Database["public"]["Enums"]["request_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          optional_message?: string
+          organization_id?: string
+          project_id?: string
+          requested_by?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: Database["public"]["Enums"]["request_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_access_requests_organization_membership_fk"
+            columns: ["organization_id", "requested_by"]
+            isOneToOne: false
+            referencedRelation: "organization_memberships"
+            referencedColumns: ["organization_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "project_access_requests_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "project_access_requests_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
         ]
-      >;
-    };
-    Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+      }
+      project_memberships: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          granted_at: string
+          granted_by: string | null
+          id: string
+          organization_id: string
+          profile_id: string
+          project_id: string
+          status: Database["public"]["Enums"]["assignment_status"]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          granted_at?: string
+          granted_by?: string | null
+          id?: string
+          organization_id: string
+          profile_id: string
+          project_id: string
+          status?: Database["public"]["Enums"]["assignment_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          granted_at?: string
+          granted_by?: string | null
+          id?: string
+          organization_id?: string
+          profile_id?: string
+          project_id?: string
+          status?: Database["public"]["Enums"]["assignment_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_memberships_organization_membership_fk"
+            columns: ["organization_id", "profile_id"]
+            isOneToOne: false
+            referencedRelation: "organization_memberships"
+            referencedColumns: ["organization_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "project_memberships_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_memberships_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      projects: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          location: string
+          name: string
+          next_account_number: number
+          organization_id: string
+          site_name: string
+          start_date: string
+          status: Database["public"]["Enums"]["project_status"]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          location: string
+          name: string
+          next_account_number?: number
+          organization_id: string
+          site_name: string
+          start_date: string
+          status?: Database["public"]["Enums"]["project_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          location?: string
+          name?: string
+          next_account_number?: number
+          organization_id?: string
+          site_name?: string
+          start_date?: string
+          status?: Database["public"]["Enums"]["project_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "projects_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      site_issues: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string
+          id: string
+          location: string | null
+          machine_id: string | null
+          organization_id: string
+          photo: string | null
+          project_id: string
+          record_date: string
+          recorded_time: string | null
+          reported_by_name: string | null
+          resolution_notes: string | null
+          resolved_date: string | null
+          severity: Database["public"]["Enums"]["issue_severity"]
+          status: Database["public"]["Enums"]["issue_status"]
+          store_item_id: string | null
+          title: string
+          type: Database["public"]["Enums"]["issue_type"]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description: string
+          id?: string
+          location?: string | null
+          machine_id?: string | null
+          organization_id: string
+          photo?: string | null
+          project_id: string
+          record_date: string
+          recorded_time?: string | null
+          reported_by_name?: string | null
+          resolution_notes?: string | null
+          resolved_date?: string | null
+          severity: Database["public"]["Enums"]["issue_severity"]
+          status: Database["public"]["Enums"]["issue_status"]
+          store_item_id?: string | null
+          title: string
+          type: Database["public"]["Enums"]["issue_type"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          location?: string | null
+          machine_id?: string | null
+          organization_id?: string
+          photo?: string | null
+          project_id?: string
+          record_date?: string
+          recorded_time?: string | null
+          reported_by_name?: string | null
+          resolution_notes?: string | null
+          resolved_date?: string | null
+          severity?: Database["public"]["Enums"]["issue_severity"]
+          status?: Database["public"]["Enums"]["issue_status"]
+          store_item_id?: string | null
+          title?: string
+          type?: Database["public"]["Enums"]["issue_type"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_issues_machine_fk"
+            columns: ["organization_id", "project_id", "machine_id"]
+            isOneToOne: false
+            referencedRelation: "machines"
+            referencedColumns: ["organization_id", "project_id", "id"]
+          },
+          {
+            foreignKeyName: "site_issues_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "site_issues_store_item_fk"
+            columns: ["organization_id", "project_id", "store_item_id"]
+            isOneToOne: false
+            referencedRelation: "store_items"
+            referencedColumns: ["organization_id", "project_id", "id"]
+          },
+        ]
+      }
+      store_items: {
+        Row: {
+          category: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          notes: string | null
+          organization_id: string
+          project_id: string
+          specification: string | null
+          status: Database["public"]["Enums"]["active_status"]
+          total_quantity: number
+          unit: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          category?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          notes?: string | null
+          organization_id: string
+          project_id: string
+          specification?: string | null
+          status?: Database["public"]["Enums"]["active_status"]
+          total_quantity: number
+          unit: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          notes?: string | null
+          organization_id?: string
+          project_id?: string
+          specification?: string | null
+          status?: Database["public"]["Enums"]["active_status"]
+          total_quantity?: number
+          unit?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_items_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      store_usage: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          notes: string | null
+          organization_id: string
+          project_id: string
+          quantity: number | null
+          record_date: string
+          store_item_id: string
+          team: string | null
+          updated_at: string
+          updated_by: string | null
+          used: boolean
+          work_area: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          organization_id: string
+          project_id: string
+          quantity?: number | null
+          record_date: string
+          store_item_id: string
+          team?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          used: boolean
+          work_area?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          organization_id?: string
+          project_id?: string
+          quantity?: number | null
+          record_date?: string
+          store_item_id?: string
+          team?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          used?: boolean
+          work_area?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_usage_item_fk"
+            columns: ["organization_id", "project_id", "store_item_id"]
+            isOneToOne: false
+            referencedRelation: "store_items"
+            referencedColumns: ["organization_id", "project_id", "id"]
+          },
+          {
+            foreignKeyName: "store_usage_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      technical_attendance: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          employee_id: string
+          id: string
+          notes: string | null
+          organization_id: string
+          project_id: string
+          record_date: string
+          status: Database["public"]["Enums"]["attendance_status"]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          employee_id: string
+          id?: string
+          notes?: string | null
+          organization_id: string
+          project_id: string
+          record_date: string
+          status: Database["public"]["Enums"]["attendance_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          employee_id?: string
+          id?: string
+          notes?: string | null
+          organization_id?: string
+          project_id?: string
+          record_date?: string
+          status?: Database["public"]["Enums"]["attendance_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "technical_attendance_employee_fk"
+            columns: ["organization_id", "project_id", "employee_id"]
+            isOneToOne: false
+            referencedRelation: "technical_employees"
+            referencedColumns: ["organization_id", "project_id", "id"]
+          },
+          {
+            foreignKeyName: "technical_attendance_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      technical_employees: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          designation: string
+          employee_code: string | null
+          id: string
+          name: string
+          organization_id: string
+          project_id: string
+          status: Database["public"]["Enums"]["active_status"]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          designation: string
+          employee_code?: string | null
+          id?: string
+          name: string
+          organization_id: string
+          project_id: string
+          status?: Database["public"]["Enums"]["active_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          designation?: string
+          employee_code?: string | null
+          id?: string
+          name?: string
+          organization_id?: string
+          project_id?: string
+          status?: Database["public"]["Enums"]["active_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "technical_employees_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      work_activities: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          default_unit: string | null
+          id: string
+          name: string
+          organization_id: string
+          project_id: string
+          status: Database["public"]["Enums"]["active_status"]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          default_unit?: string | null
+          id?: string
+          name: string
+          organization_id: string
+          project_id: string
+          status?: Database["public"]["Enums"]["active_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          default_unit?: string | null
+          id?: string
+          name?: string
+          organization_id?: string
+          project_id?: string
+          status?: Database["public"]["Enums"]["active_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_activities_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      work_logs: {
+        Row: {
+          activity_id: string
+          created_at: string
+          created_by: string | null
+          description: string
+          id: string
+          location: string | null
+          notes: string | null
+          organization_id: string
+          project_id: string
+          quantity: number | null
+          record_date: string
+          status: Database["public"]["Enums"]["work_status"]
+          unit: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          activity_id: string
+          created_at?: string
+          created_by?: string | null
+          description: string
+          id?: string
+          location?: string | null
+          notes?: string | null
+          organization_id: string
+          project_id: string
+          quantity?: number | null
+          record_date: string
+          status: Database["public"]["Enums"]["work_status"]
+          unit?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          activity_id?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          location?: string | null
+          notes?: string | null
+          organization_id?: string
+          project_id?: string
+          quantity?: number | null
+          record_date?: string
+          status?: Database["public"]["Enums"]["work_status"]
+          unit?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_logs_activity_fk"
+            columns: ["organization_id", "project_id", "activity_id"]
+            isOneToOne: false
+            referencedRelation: "work_activities"
+            referencedColumns: ["organization_id", "project_id", "id"]
+          },
+          {
+            foreignKeyName: "work_logs_project_fk"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      create_organization_with_owner: {
+        Args: { organization_name: string }
+        Returns: string
+      }
+      ensure_my_profile: { Args: never; Returns: undefined }
+    }
     Enums: {
-      membership_role: MembershipRole;
-      membership_status: MembershipStatus;
-      assignment_status: AssignmentStatus;
-      request_status: RequestStatus;
-      active_status: ActiveStatus;
-      project_status: ProjectStatus;
-      machine_type: MachineType;
-      machine_status: MachineStatus;
-      attendance_status: AttendanceStatus;
-      material_kind: MaterialKind;
-      material_transaction_type: MaterialTransactionType;
-      consumption_area: ConsumptionArea;
-      work_status: WorkStatus;
-      account_entry_type: AccountEntryType;
-      payment_mode: PaymentMode;
-      issue_type: IssueType;
-      issue_severity: IssueSeverity;
-      issue_status: IssueStatus;
-      custom_tracking_data_type: CustomTrackingDataType;
-      audit_action: AuditAction;
-    };
-    CompositeTypes: { [_ in never]: never };
-  };
-};
+      account_entry_type: "expense" | "receipt"
+      active_status: "active" | "inactive"
+      assignment_status: "active" | "revoked"
+      attendance_status: "present" | "absent"
+      audit_action: "insert" | "update" | "delete"
+      consumption_area: "foundation" | "structural" | "super_structural"
+      custom_tracking_data_type: "number" | "text" | "yes_no" | "date"
+      issue_severity: "low" | "medium" | "high" | "critical"
+      issue_status: "open" | "in_progress" | "resolved"
+      issue_type:
+        | "machinery_breakdown"
+        | "store_equipment_breakdown"
+        | "safety"
+        | "quality"
+        | "material"
+        | "site_condition"
+        | "other"
+      machine_status: "active" | "maintenance" | "inactive"
+      machine_type: "excavator" | "concrete_mixer" | "tractor"
+      material_kind: "steel" | "cement" | "coarse_aggregate" | "fine_aggregate"
+      material_transaction_type: "received" | "consumed"
+      membership_role: "super_admin" | "employee"
+      membership_status: "pending" | "approved" | "rejected" | "inactive"
+      payment_mode: "cash" | "upi" | "bank_transfer" | "cheque" | "other"
+      project_status: "active" | "on_hold" | "completed"
+      request_status: "pending" | "approved" | "rejected"
+      work_status: "started" | "ongoing" | "completed"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
 
 export type Tables<
-  TableName extends keyof Database["public"]["Tables"],
-> = Database["public"]["Tables"][TableName]["Row"];
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
 
 export type TablesInsert<
-  TableName extends keyof Database["public"]["Tables"],
-> = Database["public"]["Tables"][TableName]["Insert"];
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
 
 export type TablesUpdate<
-  TableName extends keyof Database["public"]["Tables"],
-> = Database["public"]["Tables"][TableName]["Update"];
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
 
-export type Enums<EnumName extends keyof Database["public"]["Enums"]> =
-  Database["public"]["Enums"][EnumName];
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
+  public: {
+    Enums: {
+      account_entry_type: ["expense", "receipt"],
+      active_status: ["active", "inactive"],
+      assignment_status: ["active", "revoked"],
+      attendance_status: ["present", "absent"],
+      audit_action: ["insert", "update", "delete"],
+      consumption_area: ["foundation", "structural", "super_structural"],
+      custom_tracking_data_type: ["number", "text", "yes_no", "date"],
+      issue_severity: ["low", "medium", "high", "critical"],
+      issue_status: ["open", "in_progress", "resolved"],
+      issue_type: [
+        "machinery_breakdown",
+        "store_equipment_breakdown",
+        "safety",
+        "quality",
+        "material",
+        "site_condition",
+        "other",
+      ],
+      machine_status: ["active", "maintenance", "inactive"],
+      machine_type: ["excavator", "concrete_mixer", "tractor"],
+      material_kind: ["steel", "cement", "coarse_aggregate", "fine_aggregate"],
+      material_transaction_type: ["received", "consumed"],
+      membership_role: ["super_admin", "employee"],
+      membership_status: ["pending", "approved", "rejected", "inactive"],
+      payment_mode: ["cash", "upi", "bank_transfer", "cheque", "other"],
+      project_status: ["active", "on_hold", "completed"],
+      request_status: ["pending", "approved", "rejected"],
+      work_status: ["started", "ongoing", "completed"],
+    },
+  },
+} as const

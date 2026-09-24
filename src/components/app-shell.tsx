@@ -98,7 +98,7 @@ const groups = [
   },
 ];
 export function AppShell() {
-  const { db, ready, error, selection, selectWorkspace, role } = useStore();
+  const { db, ready, error, mode, selection, selectWorkspace, role } = useStore();
   const pathname = usePathname();
   const { companyId: selectedCompany, projectId: selectedProject } = selection;
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -125,7 +125,9 @@ export function AppShell() {
     );
   const props = { projectId, companyId };
   const content =
-    pathname === "/purchase-requests" && role === "Super Admin" ? (
+    pathname === "/purchase-requests" &&
+    role === "Super Admin" &&
+    mode === "demo" ? (
       <PurchaseRequestsPage />
     ) : pathname === "/users" && role === "Super Admin" ? (
       <UserManagement />
@@ -149,7 +151,9 @@ export function AppShell() {
         description={
           role === "Employee"
             ? "You can request access to a construction site or contact your administrator."
-            : "Add a company and construction site to start tracking operations."
+            : mode === "supabase"
+              ? "Create a construction site for your company to start tracking operations."
+              : "Add a company and construction site to start tracking operations."
         }
         action={
           <Link
@@ -239,6 +243,10 @@ export function AppShell() {
                       "/data",
                     ].includes(item.href),
                 )
+                .filter(
+                  (item) =>
+                    mode === "demo" || item.href !== "/purchase-requests",
+                )
                 .map((item) => (
                   <Link
                     key={item.href}
@@ -260,7 +268,7 @@ export function AppShell() {
         <div className="sidebar-bottom">
           <div className="local-badge">
             <span />
-            Local workspace
+            {mode === "demo" ? "Local demo" : "Supabase identity"}
           </div>
           <p>Simple records. Clear decisions.</p>
           <div className="sidebar-version">
@@ -342,7 +350,11 @@ export function AppShell() {
           {content}
           <footer className="page-footer">
             <span>ConStat · Construction Statistics Tracker</span>
-            <span>Local beta / V1.0</span>
+            <span>
+              {mode === "demo"
+                ? "Local demo / V1.0"
+                : "Supabase access · local operational records"}
+            </span>
           </footer>
         </main>
       </div>

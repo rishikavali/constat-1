@@ -1,4 +1,8 @@
-# ConStat V2: Appwrite migration plan
+# ConStat V2: Appwrite migration plan (archived)
+
+> Superseded by the implemented Supabase Phase 1 and Phase 2 architecture. This
+> file is retained only as historical planning context; do not use it for the
+> current deployment or data model. See `docs/supabase-phase2.md`.
 
 Status: design only. No Appwrite SDK, server, credentials, database or buckets are connected in V1.
 

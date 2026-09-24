@@ -7,7 +7,7 @@ import { Button, Modal } from "./ui";
 import { useState } from "react";
 import { UserRound } from "lucide-react";
 export function AccountMenu() {
-  const { user, role, auth } = useStore();
+  const { user, role, logout } = useStore();
   const [open, setOpen] = useState(false);
   const router = useRouter();
   return (
@@ -35,9 +35,9 @@ export function AccountMenu() {
             My Sites
           </Link>
           <Button
-            onClick={() => {
+            onClick={async () => {
               try {
-                auth.logout();
+                await logout();
                 router.replace("/login");
               } catch {
                 toast.error("Could not clear the session. Please try again.");

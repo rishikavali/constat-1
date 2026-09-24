@@ -2,17 +2,17 @@
 
 ## Scope and source of truth
 
-This design is based on the implemented browser-local application as of browser database version `3` and auth database version `1`. Phase 1 adds an unapplied SQL migration, RLS design, before/after audit history, and hand-maintained TypeScript database types with foreign-key relationship metadata. It does **not** replace `Repository`, `AuthRepository`, localStorage, JSON import/export, current login/signup, demo accounts, UI queries, or any route.
+This design is based on the implemented browser-local application as of browser database version `3` and auth database version `1`. Phase 1 added the core SQL schema, RLS design and before/after audit history. During Phase 2, both migrations were executed against a fresh local Supabase database and the TypeScript database types were generated from that applied schema. Operational modules, JSON import/export and dashboard queries remain browser-local.
 
 The current browser stores are:
 
 - `constat.database.v1`: operational `Database` object, currently schema version `3`.
-- `constat.accounts.v1`: local users, project memberships, and access requests, schema version `1`.
-- `constat.session.v1`: the current local user ID.
+- `constat.accounts.v1`: local demo users, project memberships, and access requests, schema version `1`.
+- `constat.session.v1`: the current local demo user ID.
 - `constat.workspace.v1`: selected company/project preference.
 - `constat.purchase-requests.v1`: purchase/payment-presentation records. This is intentionally excluded from the Supabase schema in this phase.
 
-The SQL migration is `supabase/migrations/20260919000100_initial_constat_schema.sql`. It has not been applied locally or remotely, so it remains safe to amend this single initial migration rather than create a duplicate remediation migration. It uses PostgreSQL’s standard `gen_random_uuid()` on the Supabase-supported PostgreSQL version and does not assume that `pgcrypto` was installed into a particular extension schema.
+The Phase 1 SQL migration is `supabase/migrations/20260919000100_initial_constat_schema.sql`. Phase 2 adds `supabase/migrations/20260921000100_auth_workspace.sql` without rewriting Phase 1. Both execute successfully under `supabase db reset --local`; neither has been applied remotely. The schema uses PostgreSQL’s standard `gen_random_uuid()` on the Supabase-supported PostgreSQL version and does not assume that `pgcrypto` was installed into a particular extension schema.
 
 ## Current browser-local entities and proposed tables
 
@@ -107,8 +107,8 @@ The future importer must convert the current string `value` into the matching ty
 | --- | --- | --- | --- | --- | --- | --- |
 | Organization | Super Admin | Active organizations; inactive organizations they administer | Trusted bootstrap only | Yes, including deactivate/reactivate | Yes | No ordinary-client hard delete |
 | Organization | Employee | Own approved organization while it is active | No | No | No | No |
-| Profile | Super Admin | Self and members of active administered orgs | Self profile only | Own profile only | No | No |
-| Profile | Employee | Self | Self profile only | Own profile only | No | No |
+| Profile | Super Admin | Self and members of active administered orgs | Auth trigger/idempotent RPC only | Own profile only | No | No |
+| Profile | Employee | Self | Auth trigger/idempotent RPC only | Own profile only | No | No |
 | Organization membership | Super Admin | Organization members | Yes | Approve/change role/status | Yes, except last approved Super Admin | Only when unreferenced and not the last approved Super Admin |
 | Organization membership | Employee | Own membership | No | No | No | No |
 | Project | Super Admin | All projects in active organization | Yes | Yes | Via project status | No ordinary-client hard delete |
@@ -164,27 +164,17 @@ The existing JSON export/import code is intentionally unchanged in Phase 1 and c
 
 The current browser database embeds meter, bill, account, and issue images as data URLs up to 450,000 characters. Matching text columns exist so the schema maps the current fields, but a production migration should upload media to private Supabase Storage and store object references instead of retaining base64 payloads. No storage bucket or storage policy is created in this phase.
 
-## Validation plan for the migration and policies
+## Local migration and policy validation
 
-The Supabase CLI is not installed in this repository, and there is no approved local Supabase database. Therefore the SQL was not applied or remotely linted. Before Phase 2, use an approved disposable local project to:
+The installed Supabase CLI executed every migration from a fresh disposable local database with `supabase db reset --local`. The Phase 2 pgTAP suite in `supabase/tests/phase2_auth_workspace_rls.test.sql` passed locally and covers profile provisioning, owner onboarding, anonymous denial, company isolation, project isolation, Super Admin creation rights, employee restrictions, and self-elevation attempts. TypeScript types were regenerated from that applied local schema.
 
-1. Apply the migration independently to two empty disposable local databases, once per database.
-2. Generate TypeScript types and compare them with `src/lib/supabase/database.types.ts`.
-3. Create two active organizations, two admins, and employees with assigned/unassigned projects; assert cross-organization and unassigned-project reads/writes return no rows.
-4. Deactivate an organization and assert project/operational/master/access-request access stops, while its retained Super Admin can reactivate the organization.
-5. Concurrently attempt to demote/delete the final two approved Super Admins and assert at least one remains.
-6. Assert employees can insert only pending unresolved self-requests; only an active-organization Super Admin can resolve one; resolution does not create project membership.
-7. Exercise every Super Admin master/configuration policy and every Employee operational-entry policy. Assert employees cannot mutate projects, memberships, masters, definitions, or audit events.
-8. Test all cross-project foreign keys, immutable tenant/project identity columns, uniqueness rules, account numbering, store quantity checks, issue resolution behavior, and restrictive deletes.
-9. Run simultaneous material receipts/consumption/corrections and assert the private atomic balance always equals the transaction sum and never becomes negative.
-10. Test Custom Tracking typed values, one value/date, inactive inserts, inactive corrections, blocked client deletion, permanent definition history locks, and dashboard numeric sums.
-11. Confirm redacted before/after audit events are created for tenancy and domain mutations and cannot be inserted, changed, or deleted by authenticated clients.
+The broader Phase 1 integrity cases—organization deactivation, concurrent final-admin protection, request transitions, material balance concurrency, Custom Tracking history, and audit redaction—remain documented in the original Phase 1 verification history and should stay in the regression plan whenever the schema changes.
 
 ## Deliberately deferred
 
-- Replacing `Repository`, `AuthRepository`, StoreProvider, localStorage, current login/signup, demo credentials, UI queries, forms, routes, or dashboard calculations.
-- Applying this migration to any local or remote Supabase project.
-- Organization bootstrap, invitations, Supabase Auth signup/approval, session refresh proxy/middleware, and password migration.
+- Migrating the operational `Repository`, forms, JSON backups or dashboard queries from browser storage to Supabase.
+- Applying either migration to any remote Supabase project.
+- Organization invitations and membership approval UI.
 - A minimal project-directory RPC for requesting access without exposing unassigned project details.
 - Browser-data upload/cutover, dual-write, reconciliation, rollback, and JSON-backup compatibility with server data.
 - Private Storage buckets and signed media access.
@@ -194,4 +184,4 @@ The Supabase CLI is not installed in this repository, and there is no approved l
 
 ## Recommended next phase
 
-Phase 2 should first validate this migration in an approved disposable local Supabase environment, run the critical RLS/concurrency scenarios above, and regenerate the hand-maintained database types. Only after that verification should Phase 2 implement trusted organization/auth onboarding and connect one low-risk read path behind an explicit migration/cutover plan; the browser repository should remain the active source until reconciliation and rollback are proven.
+Phase 3 should migrate one operational module behind a reconciliation and rollback plan, add tenant-safe media storage, and prove browser-backup import mapping before any broad cutover. The browser repository should remain the operational source until the chosen module’s server writes, RLS, audit events and totals have been verified end to end.

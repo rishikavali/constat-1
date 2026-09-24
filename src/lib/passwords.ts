@@ -1,4 +1,4 @@
-// Local demo only. Appwrite must replace this verifier and the session in V2.
+// Local demo only. Registered accounts use Supabase Auth and never call this verifier.
 const iterations = 210000;
 const hex = (bytes: Uint8Array) =>
   Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");

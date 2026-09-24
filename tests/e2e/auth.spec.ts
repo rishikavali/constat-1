@@ -1,42 +1,5 @@
-import { test, expect, Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { login } from "./helpers";
-async function signup(page: Page, suffix = "") {
-  await page.goto("/signup");
-  for (const [label, value] of Object.entries({
-    "Full Name": `Test Employee${suffix}`,
-    "Email Address": `testemployee${suffix}@constat.in`,
-    Username: `testemployee${suffix}`,
-    Password: "Test@1234",
-    "Confirm Password": "Test@1234",
-  }))
-    await page.getByLabel(label, { exact: false }).first().fill(value);
-  await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page).toHaveURL(/account-status$/);
-  await expect(
-    page.getByRole("heading", { name: "Account awaiting approval" }),
-  ).toBeVisible();
-}
-async function employeeRow(page: Page) {
-  return page
-    .locator("tbody tr")
-    .filter({ hasText: "testemployee@constat.in" });
-}
-async function editAccess(page: Page, grant: boolean) {
-  await page.goto("/users");
-  await page.getByRole("tab", { name: "Site Access", exact: true }).click();
-  await (
-    await employeeRow(page)
-  )
-    .getByRole("button", { name: "Manage Site Access" })
-    .click();
-  await page
-    .getByRole("dialog")
-    .getByRole("checkbox")
-    .first()
-    .setChecked(grant);
-  await page.getByRole("button", { name: "Save Access", exact: true }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-}
 test("landing navigation, mobile branding, reduced motion and login/logout", async ({
   page,
 }) => {
@@ -76,7 +39,7 @@ test("landing navigation, mobile branding, reduced motion and login/logout", asy
       radius: getComputedStyle(element).borderRadius,
     }));
   expect(loginMark).toEqual(landingMark);
-  await page.getByLabel("Email or Username").fill("admin@constat.in");
+  await page.getByLabel("Email Address").fill("admin@constat.in");
   await page.getByLabel("Password").fill("Admin@123");
   await page.getByRole("button", { name: "Login", exact: true }).click();
   await expect(page).toHaveURL(/dashboard$/);
@@ -98,7 +61,11 @@ test("landing navigation, mobile branding, reduced motion and login/logout", asy
   await page.getByRole("button", { name: "Logout", exact: true }).click();
   await expect(page).toHaveURL(/login$/);
   await page.goto("/diesel");
-  await expect(page).toHaveURL(/login$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fdiesel$/);
+  await page.getByLabel("Email Address").fill("admin@constat.in");
+  await page.getByLabel("Password").fill("Admin@123");
+  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await expect(page).toHaveURL(/\/diesel$/);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   expect(
@@ -138,7 +105,7 @@ test("setup request, demo card, OTP and payment receipt persist safely", async (
   await expect(
     page
       .getByRole("navigation", { name: "Public navigation" })
-      .getByRole("link", { name: "Register" }),
+      .getByRole("link", { name: "View pricing" }),
   ).toBeVisible();
   await page.goto("/buy");
   await expect(page).toHaveURL(/buy$/);
@@ -205,124 +172,43 @@ test("setup request, demo card, OTP and payment receipt persist safely", async (
     row.getByLabel("Status for Build Right Constructions"),
   ).toHaveValue("contacted");
 });
-test("signup, pending guard, approval, request, grant, revoke and reactivate", async ({
+test("registered owner signs up, creates a company and creates a project", async ({
   page,
 }) => {
-  await signup(page);
-  await page.goto("/dashboard");
-  await expect(page).toHaveURL(/account-status$/);
-  await login(page);
-  await page.goto("/users");
-  await (
-    await employeeRow(page)
-  )
-    .getByRole("button", { name: "Approve", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Approve Employee", exact: true })
-    .click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await login(page, "testemployee", "Test@1234");
-  await expect(
-    page.getByRole("heading", { name: "No construction sites assigned yet" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "User Management", exact: true }),
-  ).toHaveCount(0);
-  for (const path of ["/users", "/projects", "/data"]) {
-    await page.goto(path);
-    await expect(page).toHaveURL(/dashboard$/);
-  }
-  await page.getByRole("link", { name: "View Available Sites" }).click();
-  await page
-    .getByRole("button", { name: "Request Access", exact: true })
-    .click();
-  await page
-    .getByLabel("Message (optional)")
-    .fill("Please assign me to the tower.");
-  await page.getByRole("button", { name: "Send Request" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Request Access", exact: true }),
-  ).toHaveCount(0);
-  await login(page);
-  await page.goto("/users");
-  await page
-    .getByRole("tab", { name: "Site Access Requests", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Approve", exact: true }).click();
-  await login(page, "testemployee", "Test@1234");
-  await expect(page.getByLabel("Current project", { exact: true })).toHaveValue(
-    "project-demo",
-  );
-  await page.goto("/diesel");
-  await expect(page.locator("tbody tr").first()).toBeVisible();
-  await login(page);
-  await editAccess(page, false);
-  await login(page, "testemployee", "Test@1234");
-  await expect(
-    page.getByRole("heading", { name: "No construction sites assigned yet" }),
-  ).toBeVisible();
-  await login(page);
-  await editAccess(page, true);
-  await login(page, "testemployee", "Test@1234");
-  await expect(page.getByLabel("Current project", { exact: true })).toHaveValue(
-    "project-demo",
-  );
-  await login(page);
-  await page.goto("/users");
-  await page.getByRole("tab", { name: "Employees", exact: true }).click();
-  await (
-    await employeeRow(page)
-  )
-    .getByRole("button", { name: "Deactivate", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Confirm", exact: true }).click();
-  await login(page, "testemployee", "Test@1234", "/account-status");
-  await expect(
-    page.getByRole("heading", { name: "Account inactive" }),
-  ).toBeVisible();
-});
-test("rejection blocks entry and signup validates duplicate identity and confirmation", async ({
-  page,
-}) => {
+  const suffix = Date.now().toString();
+  const email = `phase2-owner-${suffix}@example.test`;
+  const username = `phase2_owner_${suffix}`.slice(0, 40);
   await page.goto("/signup");
-  await page.getByLabel("Full Name").fill("Test Employee");
-  await page.getByLabel("Email Address").fill("testemployee@constat.in");
-  await page.getByLabel("Username").fill("testemployee");
+  await page.getByLabel("Full Name").fill("Phase Two Owner");
+  await page.getByLabel("Email Address").fill(email);
+  await page.getByLabel("Username").fill(username);
   await page.getByLabel("Password", { exact: false }).first().fill("Test@1234");
   await page.getByLabel("Confirm Password").fill("Different1");
   await page.getByRole("button", { name: "Create Account" }).click();
   await expect(page.getByText("Passwords do not match.")).toBeVisible();
   await page.getByLabel("Confirm Password").fill("Test@1234");
   await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page).toHaveURL(/account-status$/);
-  await login(page);
-  await page.goto("/users");
-  await (
-    await employeeRow(page)
-  )
-    .getByRole("button", { name: "Reject", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Confirm", exact: true }).click();
-  await login(page, "testemployee", "Test@1234", "/account-status");
-  await expect(
-    page.getByRole("heading", { name: "Account not approved" }),
-  ).toBeVisible();
-  await page.goto("/signup");
-  await page.getByLabel("Full Name").fill("Another Person");
-  await page.getByLabel("Email Address").fill("TESTEMPLOYEE@CONSTAT.IN");
-  await page.getByLabel("Username").fill("newemployee");
-  await page.getByLabel("Password", { exact: false }).first().fill("Test@1234");
-  await page.getByLabel("Confirm Password").fill("Test@1234");
-  await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(
-    page.getByText("This email is already registered."),
-  ).toBeVisible();
-  await page.getByLabel("Email Address").fill("different@constat.in");
-  await page.getByLabel("Username").fill("TESTEMPLOYEE");
-  await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page.getByText("This username is already taken.")).toBeVisible();
+  await expect(page).toHaveURL(/onboarding\/company$/);
+  await page.getByLabel("Company name").fill("Phase Two Construction");
+  await page.getByRole("button", { name: "Create company" }).click();
+  await expect(page).toHaveURL(/projects$/);
+  await page.getByRole("button", { name: "Add project" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Project name").fill("Bridge Package");
+  await dialog.getByLabel("Site name").fill("River Crossing");
+  await dialog.getByLabel("Location").fill("Pune");
+  await dialog.getByRole("button", { name: "Create project" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel("Current project")).toContainText(
+    "Bridge Package",
+  );
+  await page.getByRole("button", { name: "Open account menu" }).click();
+  await page.getByRole("button", { name: "Logout", exact: true }).click();
+  await expect(page).toHaveURL(/login$/);
+  await login(page, email, "Test@1234");
+  await expect(page.getByLabel("Current project")).toContainText(
+    "Bridge Package",
+  );
 });
 test("public and protected layouts fit phone, tablet and desktop", async ({
   page,

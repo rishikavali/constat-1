@@ -21,8 +21,8 @@ export async function createClient() {
               cookieStore.set(name, value, options),
             );
           } catch {
-            // Server Components cannot write cookies. A future auth proxy or
-            // Route Handler can refresh and persist sessions when introduced.
+            // Server Components cannot write cookies. The request proxy
+            // refreshes and persists the session before rendering.
           }
         },
       },

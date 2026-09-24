@@ -24,7 +24,31 @@ import { useStore } from "./store";
 import { Badge, Button, Confirm, PageHeading, Table } from "./ui";
 import { RowActions } from "./records";
 import { RecordForm } from "./record-form";
+import { CloudProjectsPage } from "./cloud-workspace";
 export function ProjectsPage({
+  companyId,
+  projectId,
+  onSelectCompany,
+  onSelectProject,
+}: {
+  companyId: string;
+  projectId: string;
+  onSelectCompany: (id: string) => void;
+  onSelectProject: (id: string) => void;
+}) {
+  const { mode } = useStore();
+  if (mode === "supabase") return <CloudProjectsPage />;
+  return (
+    <LocalProjectsPage
+      companyId={companyId}
+      projectId={projectId}
+      onSelectCompany={onSelectCompany}
+      onSelectProject={onSelectProject}
+    />
+  );
+}
+
+function LocalProjectsPage({
   companyId,
   projectId,
   onSelectCompany,
@@ -212,7 +236,7 @@ export function ProjectsPage({
   );
 }
 export function DataManagement() {
-  const { db, repo, clearError, role } = useStore();
+  const { db, repo, clearError, mode, role } = useStore();
   const [action, setAction] = useState<"sample" | "reset" | "import" | null>(
     null,
   );
@@ -311,7 +335,10 @@ export function DataManagement() {
             <p>{c.description}</p>
             <Button
               variant={c.title.startsWith("Reset") ? "danger" : "secondary"}
-              disabled={role === "Employee" && c.button !== "Export All Data"}
+              disabled={
+                (role === "Employee" && c.button !== "Export All Data") ||
+                (mode === "supabase" && c.button !== "Export All Data")
+              }
               onClick={c.run}
             >
               {c.button}
@@ -337,12 +364,9 @@ export function DataManagement() {
       )}
       <div className="info-note">
         <p>
-          Local beta · Login simulates account and site permissions in this
-          browser; it is not production security. No cloud sync. Accounts and
-          site access are stored separately and are preserved when operational
-          data is reset or imported. Clearing browser site data removes your
-          records. Keep exported backups before changing browsers or resetting
-          data.
+          {mode === "supabase"
+            ? "Supabase secures account, company and project access. Operational records still stay in this browser during Phase 2, so export regularly. Import and reset are disabled for registered workspaces until operational data is migrated safely."
+            : "Local demo · Account and site permissions, operational records and sample data stay in this browser. Clearing browser site data removes your records. Keep exported backups before changing browsers or resetting data."}
         </p>
       </div>
       <Confirm
