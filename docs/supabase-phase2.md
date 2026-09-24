@@ -61,6 +61,20 @@ absolute paths.
 
 No service-role key is referenced by application code.
 
+## Data API grants
+
+`20260924000100_harden_data_api_privileges.sql` is an additive hardening
+migration. It does not change the Phase 2 schema or policies. It revokes all
+browser-role table privileges and grants only the reads and writes used by the
+current workspace and Machinery clients. Organization creation remains behind
+`create_organization_with_owner(text)`; profile repair remains behind
+`ensure_my_profile()`.
+
+Future tables, sequences and functions receive no automatic `anon` or
+`authenticated` grant. A later module migration must opt into its exact Data
+API operations while retaining RLS. The server-only `service_role` is not used
+by ConStat browser code.
+
 ## Local demo isolation
 
 The two published test accounts remain a local demo so the landing-page demo
@@ -103,7 +117,8 @@ npm test
 npm run build
 ```
 
-`supabase/tests/phase2_auth_workspace_rls.test.sql` covers anonymous denial,
+`supabase/tests/data_api_grants.test.sql` proves the exact browser privilege
+matrix and all-table RLS coverage. `supabase/tests/phase2_auth_workspace_rls.test.sql` covers anonymous denial,
 automatic/idempotent profile provisioning, atomic owner onboarding, company and
 project isolation, Super Admin project creation, employee project scoping and
 self-elevation resistance. The generated database definition is

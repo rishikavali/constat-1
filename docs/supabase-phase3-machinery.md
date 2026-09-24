@@ -25,8 +25,10 @@ first permanent operational workflow backed by Supabase.
 
 ## Permissions and history
 
-No Phase 3 migration is required. The verified Phase 1 schema already provides
-the required contract:
+No Machinery schema migration was required. The verified Phase 1 schema
+already provides the required contract, and the later additive Data API
+hardening migration grants exactly `SELECT`, `INSERT`, `UPDATE`, and `DELETE`
+on `public.machines` to authenticated users:
 
 - `machines_select` calls `private.can_access_project(project_id)`, allowing an
   approved Super Admin to read company projects and an approved employee to
@@ -54,6 +56,8 @@ records from the previous project are not retained in UI state.
 
 ## Verification
 
+`supabase/tests/data_api_grants.test.sql` proves that Machinery is the only
+operational table currently reachable through the authenticated Data API.
 `supabase/tests/phase3_machinery_rls.test.sql` exercises anonymous denial,
 company and project isolation, employee read-only access, Super Admin CRUD,
 scope-payload manipulation, validation, history-safe deletion and audit

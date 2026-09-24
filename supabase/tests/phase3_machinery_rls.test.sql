@@ -254,6 +254,7 @@ select is(
   'machinery records identify their last editor'
 );
 
+reset role;
 insert into public.diesel_logs (
   organization_id, project_id, machine_id, record_date, litres,
   cost_per_litre, meter_reading, meter_photo, bill_photo
@@ -263,6 +264,7 @@ insert into public.diesel_logs (
   '14000000-0000-0000-0000-000000000001',
   current_date, 10, 90, 1250, 'data:image/png;base64,AA==', 'data:image/png;base64,AA=='
 );
+set local role authenticated;
 select throws_ok(
   $$delete from public.machines where id = '14000000-0000-0000-0000-000000000001'$$,
   '23503',

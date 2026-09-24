@@ -12,7 +12,7 @@ The browser stores retained after the authenticated Machinery cutover are:
 - `constat.workspace.v1`: selected company/project preference.
 - `constat.purchase-requests.v1`: purchase/payment-presentation records. This is intentionally excluded from the Supabase schema in this phase.
 
-The Phase 1 SQL migration is `supabase/migrations/20260919000100_initial_constat_schema.sql`. Phase 2 adds `supabase/migrations/20260921000100_auth_workspace.sql` without rewriting Phase 1. Both execute successfully under `supabase db reset --local`; neither has been applied remotely. The schema uses PostgreSQL’s standard `gen_random_uuid()` on the Supabase-supported PostgreSQL version and does not assume that `pgcrypto` was installed into a particular extension schema.
+The Phase 1 SQL migration is `supabase/migrations/20260919000100_initial_constat_schema.sql`. Phase 2 adds `supabase/migrations/20260921000100_auth_workspace.sql` without rewriting Phase 1. The additive `supabase/migrations/20260924000100_harden_data_api_privileges.sql` rebuilds the Data API grants around the workflows that are actually connected. All three execute successfully under `supabase db reset --local`; none has been applied remotely. The schema uses PostgreSQL’s standard `gen_random_uuid()` on the Supabase-supported PostgreSQL version and does not assume that `pgcrypto` was installed into a particular extension schema.
 
 ## Current browser-local entities and proposed tables
 
@@ -130,6 +130,36 @@ The future importer must convert the current string `value` into the matching ty
 
 RLS is enabled on every public application table. Policy helpers live in the non-exposed `private` schema, use `SECURITY DEFINER` with an empty fixed `search_path`, and use schema-qualified references to bypass recursive membership/project policy evaluation safely. Only the minimum helpers required by RLS are executable by `authenticated`; trigger and integrity functions are not. The former public `project_belongs_to_organization()` relationship oracle was removed. Access requests instead use a caller-aware private helper that returns true only for an approved member of the active stated organization. The client does not contain or reference a service-role key.
 
+### Data API grant boundary
+
+RLS policies describe the row-level contract for the complete schema, but a
+table is reachable from the browser only when it also has an explicit Data API
+grant. The current authenticated browser uses this narrower grant matrix:
+
+| Table | Authenticated table privileges | Current use |
+| --- | --- | --- |
+| `profiles` | `SELECT` | Load the signed-in profile and visible member names |
+| `organizations` | `SELECT` | Load organizations visible through RLS |
+| `organization_memberships` | `SELECT` | Resolve company role and visible members |
+| `projects` | `SELECT`, `INSERT` | Load accessible projects and let a Super Admin create one |
+| `project_memberships` | `SELECT`, `INSERT`, `UPDATE` | Load and change employee project assignments |
+| `machines` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` | Complete authenticated Machinery workflow |
+
+`anon` has no application-table privilege. Authenticated users have no table
+privilege on the remaining 17 application tables while their corresponding
+features remain browser-local or deferred. The two public onboarding RPCs and
+six private RLS helpers retain explicit `authenticated` execution; other
+private functions are not directly executable. `service_role` receives
+explicit ordinary DML access for server-only administration and is never used
+by client code.
+
+The hardening migration revokes all current table privileges from `anon` and
+`authenticated` before applying this matrix. It also revokes automatic future
+table, sequence, and function grants for those browser roles. Every future
+Supabase-backed module must grant only the operations introduced by its own
+migration. Supabase-managed internal roles and `service_role` defaults are not
+revoked. RLS remains required even for a table with an explicit grant.
+
 New access requests must be for `auth.uid()`, pending, and unresolved. A transition trigger permits one pending-to-approved/rejected decision, stamps the authenticated resolver and time, and preserves the original request identity/message. Resolving a request does not create or activate a project membership; assignment remains a separate Super-Admin-controlled operation.
 
 ## Audit coverage
@@ -166,7 +196,7 @@ The current browser database embeds meter, bill, account, and issue images as da
 
 ## Local migration and policy validation
 
-The installed Supabase CLI executed every migration from a fresh disposable local database with `supabase db reset --local`. The Phase 2 pgTAP suite in `supabase/tests/phase2_auth_workspace_rls.test.sql` passed locally and covers profile provisioning, owner onboarding, anonymous denial, company isolation, project isolation, Super Admin creation rights, employee restrictions, and self-elevation attempts. TypeScript types were regenerated from that applied local schema.
+The installed Supabase CLI executed every migration from a fresh disposable local database with `supabase db reset --local`. The complete pgTAP suite passes 82 assertions. `supabase/tests/data_api_grants.test.sql` proves the exact browser grant matrix, absence of anonymous access and dangerous authenticated privileges, future-object defaults, RPC availability, and RLS coverage across all 23 tables. The Phase 2 and Phase 3 suites continue to cover onboarding, company/project isolation, employee restrictions, self-elevation resistance, Machinery permissions, and history-safe deletion. TypeScript types remain generated from the applied schema; the grant-only migration does not change their shape.
 
 The broader Phase 1 integrity cases—organization deactivation, concurrent final-admin protection, request transitions, material balance concurrency, Custom Tracking history, and audit redaction—remain documented in the original Phase 1 verification history and should stay in the regression plan whenever the schema changes.
 
@@ -183,7 +213,7 @@ triggers already matched the implemented permission and history rules.
 ## Deliberately deferred
 
 - Migrating operational modules other than Machinery, JSON backups or dashboard queries from browser storage to Supabase.
-- Applying either migration to any remote Supabase project.
+- Applying any migration to a remote Supabase project.
 - Organization invitations and membership approval UI.
 - A minimal project-directory RPC for requesting access without exposing unassigned project details.
 - Browser-data upload/cutover, dual-write, reconciliation, rollback, and JSON-backup compatibility with server data.
@@ -194,4 +224,8 @@ triggers already matched the implemented permission and history rules.
 
 ## Recommended next phase
 
-Phase 3 should migrate one operational module behind a reconciliation and rollback plan, add tenant-safe media storage, and prove browser-backup import mapping before any broad cutover. The browser repository should remain the operational source until the chosen module’s server writes, RLS, audit events and totals have been verified end to end.
+The next operational migration should follow the Machinery pattern: add only the
+Data API grants required by that module, keep RLS authoritative, provide a
+reconciliation and rollback plan, and prove browser-backup mapping before
+cutover. Tenant-safe media storage remains necessary before migrating records
+that currently embed photos.

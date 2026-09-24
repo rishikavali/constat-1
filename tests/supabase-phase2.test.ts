@@ -87,7 +87,7 @@ describe("Supabase Phase 2 identity and workspace foundation", () => {
   });
 
   it("contains focused executable RLS regression coverage", () => {
-    expect(databaseTest).toContain("select plan(31)");
+    expect(databaseTest).toContain("select plan(32)");
     expect(databaseTest).toContain("anonymous users have no organization SELECT privilege");
     expect(databaseTest).toContain("Alpha owner cannot read a Bravo project");
     expect(databaseTest).toContain("employee can read only an assigned project");

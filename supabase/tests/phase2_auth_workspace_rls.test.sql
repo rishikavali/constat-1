@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(31);
+select plan(32);
 
 insert into auth.users (
   instance_id,
@@ -378,9 +378,16 @@ select throws_ok(
   'new row violates row-level security policy for table "projects"',
   'employee cannot create a project'
 );
-update public.organization_memberships
-set role = 'super_admin'
-where profile_id = auth.uid();
+select throws_ok(
+  $$
+    update public.organization_memberships
+    set role = 'super_admin'
+    where profile_id = auth.uid()
+  $$,
+  '42501',
+  'permission denied for table organization_memberships',
+  'employee cannot attempt company-role changes through the Data API'
+);
 select is(
   (
     select role::text
