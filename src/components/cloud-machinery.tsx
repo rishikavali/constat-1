@@ -1,0 +1,457 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { machineSchema, machineTypes, type Machine } from "@/lib/models";
+import { newId } from "@/lib/id";
+import {
+  machineFromRow,
+  machineryErrorMessage,
+  machineToInsert,
+  machineToUpdate,
+} from "@/lib/supabase/machinery";
+import { useStore } from "./store";
+import { RecordsPage, RowActions } from "./records";
+import {
+  Badge,
+  Button,
+  Confirm,
+  Field,
+  Modal,
+  PageHeading,
+  SearchInput,
+  Table,
+} from "./ui";
+
+type MachineFormValues = Pick<
+  Machine,
+  "name" | "type" | "identification" | "status"
+>;
+
+const statuses = ["Active", "Maintenance", "Inactive"] as const;
+
+function MachineDetails({
+  machine,
+  onClose,
+}: {
+  machine: Machine;
+  onClose: () => void;
+}) {
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Record details"
+      description="Saved details for this project."
+    >
+      <dl className="details">
+        <div>
+          <dt>Machine</dt>
+          <dd>{machine.name}</dd>
+        </div>
+        <div>
+          <dt>Type</dt>
+          <dd>{machine.type}</dd>
+        </div>
+        <div>
+          <dt>Identification</dt>
+          <dd>{machine.identification || "—"}</dd>
+        </div>
+        <div>
+          <dt>Status</dt>
+          <dd>{machine.status}</dd>
+        </div>
+        <div>
+          <dt>Created at</dt>
+          <dd>{new Date(machine.createdAt).toLocaleString("en-IN")}</dd>
+        </div>
+        <div>
+          <dt>Updated at</dt>
+          <dd>{new Date(machine.updatedAt).toLocaleString("en-IN")}</dd>
+        </div>
+      </dl>
+    </Modal>
+  );
+}
+
+function MachineForm({
+  machine,
+  projectId,
+  companyId,
+  onClose,
+  onSaved,
+}: {
+  machine?: Machine;
+  projectId: string;
+  companyId: string;
+  onClose: () => void;
+  onSaved: (machine: Machine) => void;
+}) {
+  const { supabase } = useStore();
+  const [saveError, setSaveError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [id] = useState(() => machine?.id ?? newId());
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<MachineFormValues>({
+    defaultValues: {
+      name: machine?.name ?? "",
+      type: machine?.type ?? "Excavator",
+      identification: machine?.identification ?? "",
+      status: machine?.status ?? "Active",
+    },
+  });
+
+  const submit = handleSubmit(async (values) => {
+    setSaveError("");
+    setSaving(true);
+    try {
+      const timestamp = new Date().toISOString();
+      const parsed = machineSchema.parse({
+        ...values,
+        id,
+        projectId,
+        createdAt: machine?.createdAt ?? timestamp,
+        updatedAt: timestamp,
+      });
+      const result = machine
+        ? await supabase
+            .from("machines")
+            .update(machineToUpdate(parsed))
+            .eq("id", machine.id)
+            .eq("organization_id", companyId)
+            .eq("project_id", projectId)
+            .select("*")
+            .single()
+        : await supabase
+            .from("machines")
+            .insert(machineToInsert(parsed, companyId))
+            .select("*")
+            .single();
+      if (result.error) throw result.error;
+      onSaved(machineFromRow(result.data));
+      toast.success(machine ? "Changes saved." : "Record added.");
+      onClose();
+    } catch (error) {
+      if (error && typeof error === "object" && "issues" in error) {
+        setSaveError("Check the highlighted fields and try again.");
+      } else {
+        setSaveError(
+          machineryErrorMessage(
+            error instanceof Error
+              ? error
+              : (error as { code?: string; message?: string }),
+          ),
+        );
+      }
+    } finally {
+      setSaving(false);
+    }
+  });
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`${machine ? "Edit" : "Add"} Machine`}
+    >
+      <form className="record-form" onSubmit={submit} noValidate>
+        <div className="form-fields">
+          <Field label="Machine name" required error={errors.name?.message}>
+            <input
+              aria-invalid={!!errors.name}
+              placeholder="e.g. Excavator 01"
+              {...register("name", {
+                validate: (value) =>
+                  value.trim() ? true : "This field is required.",
+                maxLength: {
+                  value: 200,
+                  message: "Use 200 characters or fewer.",
+                },
+              })}
+            />
+          </Field>
+          <Field label="Machine type" required error={errors.type?.message}>
+            <select {...register("type")}>
+              {machineTypes.map((type) => (
+                <option key={type}>{type}</option>
+              ))}
+            </select>
+          </Field>
+          <Field
+            label="Registration / identification"
+            error={errors.identification?.message}
+          >
+            <input
+              aria-invalid={!!errors.identification}
+              {...register("identification", {
+                maxLength: {
+                  value: 2000,
+                  message: "Use 2,000 characters or fewer.",
+                },
+              })}
+            />
+          </Field>
+          <Field label="Status" required error={errors.status?.message}>
+            <select {...register("status")}>
+              {statuses.map((status) => (
+                <option key={status}>{status}</option>
+              ))}
+            </select>
+          </Field>
+          {saveError && (
+            <div role="alert" className="error-message">
+              {saveError}
+            </div>
+          )}
+        </div>
+        <div className="form-actions">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={onClose}
+            disabled={saving || isSubmitting}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={saving || isSubmitting}>
+            {saving || isSubmitting
+              ? machine
+                ? "Saving changes…"
+                : "Saving record…"
+              : machine
+                ? "Save changes"
+                : "Save record"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function SupabaseMachineryPage({
+  projectId,
+  companyId,
+}: {
+  projectId: string;
+  companyId: string;
+}) {
+  const { supabase, role } = useStore();
+  const [machines, setMachines] = useState<Machine[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [search, setSearch] = useState("");
+  const [type, setType] = useState("");
+  const [editing, setEditing] = useState<Machine | "new" | null>(null);
+  const [viewing, setViewing] = useState<Machine | null>(null);
+  const [deleting, setDeleting] = useState<Machine | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
+  const writable = role === "Super Admin";
+
+  const retryLoad = () => {
+    setLoading(true);
+    setLoadError("");
+    setReloadToken((token) => token + 1);
+  };
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      const result = await supabase
+        .from("machines")
+        .select("*")
+        .eq("organization_id", companyId)
+        .eq("project_id", projectId)
+        .order("created_at", { ascending: false });
+      if (!active) return;
+      if (result.error) {
+        setMachines([]);
+        setLoadError(machineryErrorMessage(result.error));
+      } else {
+        setMachines((result.data ?? []).map(machineFromRow));
+      }
+      setLoading(false);
+    };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [companyId, projectId, reloadToken, supabase]);
+
+  const rows = machines
+    .filter(
+      (machine) =>
+        !search ||
+        [machine.name, machine.type, machine.identification, machine.status]
+          .join(" ")
+          .toLowerCase()
+          .includes(search.toLowerCase()),
+    )
+    .filter((machine) => !type || machine.type === type);
+
+  const saveMachine = (saved: Machine) => {
+    setMachines((current) => {
+      const found = current.some((machine) => machine.id === saved.id);
+      return found
+        ? current.map((machine) => (machine.id === saved.id ? saved : machine))
+        : [saved, ...current];
+    });
+  };
+
+  const deleteMachine = async () => {
+    if (!deleting || deleteBusy) return;
+    setDeleteBusy(true);
+    const result = await supabase
+      .from("machines")
+      .delete()
+      .eq("id", deleting.id)
+      .eq("organization_id", companyId)
+      .eq("project_id", projectId)
+      .select("id")
+      .single();
+    if (result.error) {
+      toast.error(machineryErrorMessage(result.error));
+    } else {
+      setMachines((current) =>
+        current.filter((machine) => machine.id !== deleting.id),
+      );
+      setDeleting(null);
+      toast.success("Record deleted.");
+    }
+    setDeleteBusy(false);
+  };
+
+  return (
+    <>
+      <PageHeading
+        title="Machinery"
+        description="Manage the machines working on this site."
+        action={
+          <Button
+            onClick={() => setEditing("new")}
+            disabled={!writable || loading || !!loadError}
+          >
+            <Plus size={16} />
+            Add Machine
+          </Button>
+        }
+      />
+      {!writable && (
+        <p className="info-note">
+          You can view machinery assigned to this site. Only a Super Admin can
+          add, edit, or delete machinery.
+        </p>
+      )}
+      <div className="filters">
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search machinery…"
+        />
+        <select
+          aria-label="Filter type"
+          value={type}
+          onChange={(event) => setType(event.target.value)}
+        >
+          <option value="">All machine types</option>
+          {machineTypes.map((machineType) => (
+            <option key={machineType}>{machineType}</option>
+          ))}
+        </select>
+      </div>
+      {loading ? (
+        <div className="panel loading" role="status" aria-live="polite">
+          <p>Loading machinery…</p>
+        </div>
+      ) : loadError ? (
+        <div className="panel empty" role="alert">
+          <h3>Machinery could not be loaded</h3>
+          <p>{loadError}</p>
+          <Button variant="secondary" onClick={retryLoad}>
+            Try again
+          </Button>
+        </div>
+      ) : (
+        <Table
+          key={`${projectId}-${search}-${type}`}
+          rows={rows}
+          empty="No machinery records found."
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => setEditing("new")}
+              disabled={!writable}
+            >
+              Add Machine
+            </Button>
+          }
+          columns={[
+            {
+              title: "Machine",
+              render: (machine) => <strong>{machine.name}</strong>,
+            },
+            { title: "Type", render: (machine) => machine.type },
+            {
+              title: "Identification",
+              render: (machine) => machine.identification || "—",
+            },
+            {
+              title: "Status",
+              render: (machine) => <Badge>{machine.status}</Badge>,
+            },
+            {
+              title: "Actions",
+              render: (machine) => (
+                <RowActions
+                  onView={() => setViewing(machine)}
+                  onEdit={writable ? () => setEditing(machine) : undefined}
+                  onDelete={writable ? () => setDeleting(machine) : undefined}
+                />
+              ),
+            },
+          ]}
+        />
+      )}
+      {editing && (
+        <MachineForm
+          machine={editing === "new" ? undefined : editing}
+          projectId={projectId}
+          companyId={companyId}
+          onClose={() => setEditing(null)}
+          onSaved={saveMachine}
+        />
+      )}
+      {viewing && (
+        <MachineDetails machine={viewing} onClose={() => setViewing(null)} />
+      )}
+      <Confirm
+        open={!!deleting}
+        onClose={() => !deleteBusy && setDeleting(null)}
+        title="Delete machine?"
+        description="This record will be permanently removed. Machines with related site history cannot be deleted; mark them inactive instead."
+        onConfirm={() => void deleteMachine()}
+        busy={deleteBusy}
+      />
+    </>
+  );
+}
+
+export function MachineryPage({
+  projectId,
+  companyId,
+}: {
+  projectId: string;
+  companyId: string;
+}) {
+  const { mode } = useStore();
+  return mode === "supabase" ? (
+    <SupabaseMachineryPage projectId={projectId} companyId={companyId} />
+  ) : (
+    <RecordsPage kind="machines" projectId={projectId} companyId={companyId} />
+  );
+}

@@ -365,7 +365,7 @@ export function DataManagement() {
       <div className="info-note">
         <p>
           {mode === "supabase"
-            ? "Supabase secures account, company and project access. Operational records still stay in this browser during Phase 2, so export regularly. Import and reset are disabled for registered workspaces until operational data is migrated safely."
+            ? "Supabase secures account, company, project and Machinery data. Other operational records still stay in this browser, so export them regularly. Import and reset are disabled for registered workspaces until those records are migrated safely."
             : "Local demo · Account and site permissions, operational records and sample data stay in this browser. Clearing browser site data removes your records. Keep exported backups before changing browsers or resetting data."}
         </p>
       </div>

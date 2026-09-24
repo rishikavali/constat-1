@@ -1,13 +1,17 @@
 # ConStat Supabase Phase 2
 
-Phase 2 connects identity and workspace access to Supabase while deliberately
-leaving operational site records in browser storage. The boundary is:
+Phase 2 connected identity and workspace access to Supabase while deliberately
+leaving operational site records in browser storage. Phase 3 subsequently
+moved authenticated Machinery records to Supabase; the remaining Phase 2
+boundary is:
 
 - Supabase Auth owns email/password credentials, sessions and refresh tokens.
 - `profiles`, `organizations`, `organization_memberships`, `projects` and
   `project_memberships` own server-enforced identity and access.
-- The existing operational `Repository` continues to own machinery, diesel,
-  people, materials, work, accounts, issues and custom tracking in the browser.
+- The existing operational `Repository` continues to own diesel, people,
+  materials, work, accounts, issues and custom tracking in the browser.
+- Authenticated Machinery now uses `public.machines`; demo Machinery continues
+  to use the isolated browser repository.
 - Browser operational storage is namespaced by authenticated user ID so a
   registered user is not shown another signed-in account's local workspace.
   This is a usability safeguard, not a server security boundary.
@@ -71,8 +75,8 @@ intentionally no `supabase/seed.sql` containing demo credentials.
 
 ## Current limitations
 
-- Operational records remain local, do not sync between devices and are not
-  protected by PostgreSQL RLS yet.
+- Operational records other than authenticated Machinery remain local, do not
+  sync between devices and are not protected by PostgreSQL RLS yet.
 - Phase 2 can assign projects to approved organization employees already in the
   database, but does not yet implement invitations or membership approval UI.
 - Project editing/deactivation and organization settings are deferred; project

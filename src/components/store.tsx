@@ -44,6 +44,7 @@ type ProjectInput = {
 };
 
 type ContextValue = {
+  supabase: ReturnType<typeof createClient>;
   repo: Repository;
   auth: AuthRepository;
   purchases: PurchaseRequestRepository;
@@ -612,6 +613,7 @@ export function StoreProvider({
   return (
     <Context.Provider
       value={{
+        supabase,
         repo,
         auth,
         purchases,

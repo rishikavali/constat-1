@@ -4,9 +4,9 @@
 
 This design is based on the implemented browser-local application as of browser database version `3` and auth database version `1`. Phase 1 added the core SQL schema, RLS design and before/after audit history. During Phase 2, both migrations were executed against a fresh local Supabase database and the TypeScript database types were generated from that applied schema. Operational modules, JSON import/export and dashboard queries remain browser-local.
 
-The current browser stores are:
+The browser stores retained after the authenticated Machinery cutover are:
 
-- `constat.database.v1`: operational `Database` object, currently schema version `3`.
+- `constat.database.v1`: operational `Database` object, currently schema version `3`. Its machinery array remains authoritative only for demo mode; authenticated Machinery ignores any historical local rows.
 - `constat.accounts.v1`: local demo users, project memberships, and access requests, schema version `1`.
 - `constat.session.v1`: the current local demo user ID.
 - `constat.workspace.v1`: selected company/project preference.
@@ -170,9 +170,19 @@ The installed Supabase CLI executed every migration from a fresh disposable loca
 
 The broader Phase 1 integrity cases—organization deactivation, concurrent final-admin protection, request transitions, material balance concurrency, Custom Tracking history, and audit redaction—remain documented in the original Phase 1 verification history and should stay in the regression plan whenever the schema changes.
 
+## Phase 3 Machinery cutover
+
+Authenticated accounts now use `public.machines` as the authoritative
+Machinery source. The client explicitly filters by the selected organization
+and project, while RLS remains authoritative. The old browser collection is not
+uploaded, removed or used as fallback. Demo accounts retain the original local
+workflow and isolated demo namespace. No schema migration was needed because
+the Phase 1 table, policies, foreign keys, immutability trigger and audit
+triggers already matched the implemented permission and history rules.
+
 ## Deliberately deferred
 
-- Migrating the operational `Repository`, forms, JSON backups or dashboard queries from browser storage to Supabase.
+- Migrating operational modules other than Machinery, JSON backups or dashboard queries from browser storage to Supabase.
 - Applying either migration to any remote Supabase project.
 - Organization invitations and membership approval UI.
 - A minimal project-directory RPC for requesting access without exposing unassigned project details.

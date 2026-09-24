@@ -57,12 +57,14 @@ export function Confirm({
   onConfirm,
   title,
   description,
+  busy = false,
 }: {
   open: boolean;
   onClose: () => void;
   onConfirm: () => void;
   title: string;
   description: string;
+  busy?: boolean;
 }) {
   return (
     <AlertDialog.Root open={open} onOpenChange={(v) => !v && onClose()}>
@@ -73,10 +75,10 @@ export function Confirm({
           <AlertDialog.Description>{description}</AlertDialog.Description>
           <div className="form-actions">
             <AlertDialog.Cancel asChild>
-              <Button variant="secondary">Cancel</Button>
+              <Button variant="secondary" disabled={busy}>Cancel</Button>
             </AlertDialog.Cancel>
-            <Button variant="danger" onClick={onConfirm}>
-              Confirm
+            <Button variant="danger" onClick={onConfirm} disabled={busy}>
+              {busy ? "Deleting…" : "Confirm"}
             </Button>
           </div>
         </AlertDialog.Content>

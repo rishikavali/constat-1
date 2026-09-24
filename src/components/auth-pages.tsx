@@ -214,8 +214,8 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
           )}
           <p className="demo-disclaimer">
             <ShieldCheck size={16} /> Registered accounts and project access use
-            Supabase. The demo accounts and operational sample records stay in
-            this browser; operational records are not synced yet.
+            Supabase. Registered machinery syncs too; demo accounts and their
+            operational sample records stay in this browser.
           </p>
         </div>
       </section>
