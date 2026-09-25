@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Plus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -240,48 +240,22 @@ function SupabaseMachineryPage({
   projectId: string;
   companyId: string;
 }) {
-  const { supabase, role } = useStore();
-  const [machines, setMachines] = useState<Machine[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
+  const { supabase, role, cloudDomains, refreshCloudDomain } = useStore();
+  const domain = cloudDomains.machinery;
+  const scoped =
+    domain.organizationId === companyId && domain.projectId === projectId;
+  const machines = scoped ? (domain.data.machines ?? []) : [];
+  const loading = !scoped || domain.loading;
+  const loadError = scoped ? domain.error : "";
   const [search, setSearch] = useState("");
   const [type, setType] = useState("");
   const [editing, setEditing] = useState<Machine | "new" | null>(null);
   const [viewing, setViewing] = useState<Machine | null>(null);
   const [deleting, setDeleting] = useState<Machine | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const [reloadToken, setReloadToken] = useState(0);
   const writable = role === "Super Admin";
 
-  const retryLoad = () => {
-    setLoading(true);
-    setLoadError("");
-    setReloadToken((token) => token + 1);
-  };
-
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      const result = await supabase
-        .from("machines")
-        .select("*")
-        .eq("organization_id", companyId)
-        .eq("project_id", projectId)
-        .order("created_at", { ascending: false });
-      if (!active) return;
-      if (result.error) {
-        setMachines([]);
-        setLoadError(machineryErrorMessage(result.error));
-      } else {
-        setMachines((result.data ?? []).map(machineFromRow));
-      }
-      setLoading(false);
-    };
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [companyId, projectId, reloadToken, supabase]);
+  const retryLoad = () => refreshCloudDomain("machinery");
 
   const rows = machines
     .filter(
@@ -294,14 +268,7 @@ function SupabaseMachineryPage({
     )
     .filter((machine) => !type || machine.type === type);
 
-  const saveMachine = (saved: Machine) => {
-    setMachines((current) => {
-      const found = current.some((machine) => machine.id === saved.id);
-      return found
-        ? current.map((machine) => (machine.id === saved.id ? saved : machine))
-        : [saved, ...current];
-    });
-  };
+  const saveMachine = () => refreshCloudDomain("machinery");
 
   const deleteMachine = async () => {
     if (!deleting || deleteBusy) return;
@@ -317,9 +284,7 @@ function SupabaseMachineryPage({
     if (result.error) {
       toast.error(machineryErrorMessage(result.error));
     } else {
-      setMachines((current) =>
-        current.filter((machine) => machine.id !== deleting.id),
-      );
+      refreshCloudDomain("machinery");
       setDeleting(null);
       toast.success("Record deleted.");
     }

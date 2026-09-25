@@ -22,6 +22,8 @@ export function OperationsOverview({
     selection,
     cloudDailyWork,
     refreshDailyWork,
+    cloudDomains,
+    refreshCloudDomain,
   } = useStore();
   const s = operationsStatistics(db, projectId, from, to);
   const [expanded, setExpanded] = useState(false);
@@ -36,6 +38,22 @@ export function OperationsOverview({
         : cloudDailyWork.error
           ? "error"
           : "ready";
+  const domainState = (domain: "materials" | "costs" | "issues") => {
+    if (mode !== "supabase") return "ready" as const;
+    const state = cloudDomains[domain];
+    if (
+      state.organizationId !== selection.companyId ||
+      state.projectId !== projectId ||
+      state.loading
+    )
+      return "loading" as const;
+    return state.error ? ("error" as const) : ("ready" as const);
+  };
+  const materialsState = domainState("materials");
+  const costsState = domainState("costs");
+  const issuesState = domainState("issues");
+  const summaryDetail = (state: "ready" | "loading" | "error") =>
+    state === "loading" ? "Loading…" : "Records unavailable";
   return (
     <section className="operations-overview">
       <div className="section-heading">
@@ -45,9 +63,13 @@ export function OperationsOverview({
       <div className="stats-grid dashboard-stats">
         <Stat
           label="Equipment usage"
-          value={s.used}
+          value={materialsState === "ready" ? s.used : "—"}
           detail={
-            from === to ? "Items marked used" : "Equipment-days marked used"
+            materialsState === "ready"
+              ? from === to
+                ? "Items marked used"
+                : "Equipment-days marked used"
+              : summaryDetail(materialsState)
           }
         />
         <Stat
@@ -63,23 +85,39 @@ export function OperationsOverview({
         />
         <Stat
           label="Site expenses"
-          value={money(s.expenses)}
-          detail={`${money(s.net)} net cash movement`}
+          value={costsState === "ready" ? money(s.expenses) : "—"}
+          detail={
+            costsState === "ready"
+              ? `${money(s.net)} net cash movement`
+              : summaryDetail(costsState)
+          }
         />
         <Stat
           label="Open site issues"
-          value={s.open}
-          detail={`Current · ${s.high} high / ${s.critical} critical unresolved`}
+          value={issuesState === "ready" ? s.open : "—"}
+          detail={
+            issuesState === "ready"
+              ? `Current · ${s.high} high / ${s.critical} critical unresolved`
+              : summaryDetail(issuesState)
+          }
         />
         <Stat
           label="Steel consumed"
-          value={`${number(s.steel)} tonnes`}
-          detail="Included in steel inventory"
+          value={materialsState === "ready" ? `${number(s.steel)} tonnes` : "—"}
+          detail={
+            materialsState === "ready"
+              ? "Included in steel inventory"
+              : summaryDetail(materialsState)
+          }
         />
         <Stat
           label="Concrete consumed"
-          value={`${number(s.concrete)} m³`}
-          detail={`${number(s.monthlyConcrete)} m³ this month`}
+          value={materialsState === "ready" ? `${number(s.concrete)} m³` : "—"}
+          detail={
+            materialsState === "ready"
+              ? `${number(s.monthlyConcrete)} m³ this month`
+              : summaryDetail(materialsState)
+          }
         />
       </div>
       {workState === "error" && (
@@ -93,6 +131,28 @@ export function OperationsOverview({
           </Button>
         </div>
       )}
+      {(["materials", "costs", "issues"] as const).map((domain) => {
+        const state = domainState(domain);
+        if (state !== "error") return null;
+        const label =
+          domain === "materials"
+            ? "Materials"
+            : domain === "costs"
+              ? "Costs"
+              : "Reports / Issues";
+        return (
+          <div className="info-note" role="alert" key={domain}>
+            <p>{label} could not be loaded. Other summaries remain available.</p>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => refreshCloudDomain(domain)}
+            >
+              Retry {label}
+            </Button>
+          </div>
+        );
+      })}
       <button
         className="overview-expand"
         onClick={() => setExpanded(!expanded)}
@@ -102,7 +162,7 @@ export function OperationsOverview({
       </button>
       {expanded && (
         <>
-          <div className="charts-grid">
+          {materialsState === "ready" && <div className="charts-grid">
             <OperationChart
               title="Steel by consumption area"
               data={s.areas}
@@ -119,8 +179,8 @@ export function OperationsOverview({
               dateAxis={false}
               unit="m³"
             />
-          </div>
-          {s.unclassifiedSteel > 0 && (
+          </div>}
+          {materialsState === "ready" && s.unclassifiedSteel > 0 && (
             <p className="hint">
               Unclassified legacy steel consumption:{" "}
               {number(s.unclassifiedSteel)} tonnes. Complete its area in
@@ -154,15 +214,21 @@ export function OperationsOverview({
             </div>
             <div className="panel breakdown-list">
               <h2>Recent issues</h2>
-              <p>
-                {s.raised} raised · {s.resolved} resolved in selected period
-              </p>
-              {s.recentIssues.map((r) => (
+              {issuesState === "loading" ? (
+                <p role="status">Loading issues…</p>
+              ) : issuesState === "error" ? (
+                <p>Issues unavailable. Retry the summary above.</p>
+              ) : (<>
+                <p>
+                  {s.raised} raised · {s.resolved} resolved in selected period
+                </p>
+                {s.recentIssues.length ? s.recentIssues.map((r) => (
                 <p key={r.id}>
                   <Link href="/issues">{r.title}</Link>
                   <Badge>{r.status}</Badge>
                 </p>
-              ))}
+                )) : <p>No issues in this period.</p>}
+              </>)}
             </div>
           </div>
         </>

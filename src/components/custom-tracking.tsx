@@ -29,7 +29,7 @@ function DefinitionForm({
   hasHistory: boolean;
   onClose: () => void;
 }) {
-  const { repo } = useStore();
+  const { saveOperationalRecord } = useStore();
   const [name, setName] = useState(definition?.name ?? "");
   const [description, setDescription] = useState(definition?.description ?? "");
   const [dataType, setDataType] = useState(
@@ -43,8 +43,9 @@ function DefinitionForm({
     definition?.status ?? ("Active" as const),
   );
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError("");
     const stamp = new Date().toISOString();
@@ -65,8 +66,10 @@ function DefinitionForm({
       setError(result.error.issues[0]?.message ?? "Check the details.");
       return;
     }
+    if (saving) return;
+    setSaving(true);
     try {
-      repo.save("customTrackingDefinitions", result.data);
+      await saveOperationalRecord("customTrackingDefinitions", result.data);
       toast.success(
         definition
           ? "Tracking definition updated."
@@ -79,6 +82,8 @@ function DefinitionForm({
           ? caught.message
           : "Could not save the definition.",
       );
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -183,8 +188,12 @@ function DefinitionForm({
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit">
-            {definition ? "Save changes" : "Add definition"}
+          <Button type="submit" disabled={saving}>
+            {saving
+              ? "Saving…"
+              : definition
+                ? "Save changes"
+                : "Add definition"}
           </Button>
         </div>
       </form>
@@ -203,22 +212,25 @@ function EntryForm({
   entry?: CustomTrackingEntry;
   onClose: () => void;
 }) {
-  const { repo } = useStore();
+  const { saveOperationalRecord } = useStore();
   const [definitionId, setDefinitionId] = useState(
     entry?.definitionId ?? definitions[0]?.id ?? "",
   );
   const [date, setDate] = useState(entry?.date ?? today());
   const [value, setValue] = useState(entry?.value ?? "");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const definition = definitions.find((row) => row.id === definitionId);
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError("");
     if (!definition) {
       setError("Choose a tracking parameter.");
       return;
     }
+    if (saving) return;
+    setSaving(true);
     try {
       validateCustomTrackingValue(definition, value);
       const stamp = new Date().toISOString();
@@ -233,7 +245,7 @@ function EntryForm({
       });
       if (!result.success)
         throw new Error(result.error.issues[0]?.message ?? "Check the entry.");
-      repo.save("customTrackingEntries", result.data);
+      await saveOperationalRecord("customTrackingEntries", result.data);
       toast.success(
         entry ? "Tracking entry corrected." : "Tracking entry saved.",
       );
@@ -242,6 +254,8 @@ function EntryForm({
       setError(
         caught instanceof Error ? caught.message : "Could not save the entry.",
       );
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -331,8 +345,8 @@ function EntryForm({
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit">
-            {entry ? "Save correction" : "Save entry"}
+          <Button type="submit" disabled={saving}>
+            {saving ? "Saving…" : entry ? "Save correction" : "Save entry"}
           </Button>
         </div>
       </form>
@@ -351,7 +365,8 @@ function displayValue(
 }
 
 export function CustomTrackingPage({ projectId }: { projectId: string }) {
-  const { db, repo, role } = useStore();
+  const { db, role, saveOperationalRecord, deleteOperationalRecord } =
+    useStore();
   const isAdmin = role === "Super Admin";
   const [definitionEditor, setDefinitionEditor] = useState<
     CustomTrackingDefinition | "new" | null
@@ -363,6 +378,7 @@ export function CustomTrackingPage({ projectId }: { projectId: string }) {
     null,
   );
   const [filter, setFilter] = useState("");
+  const [busyDefinitionId, setBusyDefinitionId] = useState("");
 
   const definitions = useMemo(
     () =>
@@ -493,14 +509,20 @@ export function CustomTrackingPage({ projectId }: { projectId: string }) {
                     {!!historyCount(row.id) && row.status === "Active" && (
                       <Button
                         variant="secondary"
-                        onClick={() => {
+                        disabled={busyDefinitionId === row.id}
+                        onClick={() => void (async () => {
+                          if (busyDefinitionId) return;
+                          setBusyDefinitionId(row.id);
                           try {
-                            repo.save("customTrackingDefinitions", {
+                            await saveOperationalRecord(
+                              "customTrackingDefinitions",
+                              {
                               ...row,
                               status: "Inactive",
                               showOnDashboard: false,
                               updatedAt: new Date().toISOString(),
-                            });
+                              },
+                            );
                             toast.success(
                               "Tracking definition deactivated. Historical entries were kept.",
                             );
@@ -510,8 +532,10 @@ export function CustomTrackingPage({ projectId }: { projectId: string }) {
                                 ? caught.message
                                 : "Could not deactivate the definition.",
                             );
+                          } finally {
+                            setBusyDefinitionId("");
                           }
-                        }}
+                        })()}
                       >
                         Deactivate
                       </Button>
@@ -612,10 +636,15 @@ export function CustomTrackingPage({ projectId }: { projectId: string }) {
       <Confirm
         open={!!deleting}
         onClose={() => setDeleting(null)}
-        onConfirm={() => {
+        busy={!!busyDefinitionId}
+        onConfirm={() => void (async () => {
           if (!deleting) return;
+          setBusyDefinitionId(deleting.id);
           try {
-            repo.remove("customTrackingDefinitions", deleting.id);
+            await deleteOperationalRecord(
+              "customTrackingDefinitions",
+              deleting.id,
+            );
             toast.success("Unused tracking definition deleted.");
             setDeleting(null);
           } catch (caught) {
@@ -624,8 +653,10 @@ export function CustomTrackingPage({ projectId }: { projectId: string }) {
                 ? caught.message
                 : "Could not delete the definition.",
             );
+          } finally {
+            setBusyDefinitionId("");
           }
-        }}
+        })()}
         title="Delete unused definition?"
         description="This definition has no recorded values. This action cannot be undone."
       />

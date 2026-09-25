@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ImageIcon, Upload } from "lucide-react";
 import { preparePhoto } from "@/lib/images";
+import { MediaReadError, useMediaPreview } from "./cloud-media";
 export function PhotoUpload({
   label,
   value,
@@ -16,7 +17,11 @@ export function PhotoUpload({
   optional?: boolean;
 }) {
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [failedPreview, setFailedPreview] = useState("");
+  const preview = useMediaPreview(value);
+  const previewFailed =
+    !!preview.error || (!!preview.url && failedPreview === preview.url);
   async function upload(file?: File) {
     if (!file) return;
     setBusy(true);
@@ -36,8 +41,12 @@ export function PhotoUpload({
   return (
     <>
       <span className="upload-box">
-        {value ? (
-          <img src={value} alt={`${label} preview`} />
+        {preview.url && !previewFailed ? (
+          <img
+            src={preview.url}
+            alt={`${label} preview`}
+            onError={() => setFailedPreview(preview.url)}
+          />
         ) : (
           <ImageIcon size={24} />
         )}
@@ -65,6 +74,14 @@ export function PhotoUpload({
         <small role="alert" className="field-error">
           {error}
         </small>
+      )}
+      {previewFailed && (
+        <MediaReadError
+          onRetry={() => {
+            setFailedPreview("");
+            preview.retry();
+          }}
+        />
       )}
       {value && optional && (
         <button

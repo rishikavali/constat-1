@@ -4,7 +4,6 @@ import { Pencil, Trash2, Eye, Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
   consumptionAreas,
-  Collection,
   Database,
   Machine,
   DieselLog,
@@ -31,6 +30,7 @@ import { RecordForm } from "./record-form";
 import { canWrite } from "@/lib/permissions";
 import { ConsumptionSummary } from "./consumption-summary";
 import { DateRange } from "./filters";
+import { CloudMediaImage } from "./cloud-media";
 type Kind = "machines" | "diesel" | "employees" | "labour" | "transactions";
 type Row =
   | Machine
@@ -173,9 +173,9 @@ export function RecordDetails({
         (row.billPhoto ? (
           <>
             <h2>Diesel bill</h2>
-            <img
+            <CloudMediaImage
               className="large-photo"
-              src={row.billPhoto}
+              path={row.billPhoto}
               alt="Diesel bill"
             />
           </>
@@ -183,7 +183,11 @@ export function RecordDetails({
           <p className="hint">Bill missing on this older record.</p>
         ))}
       {"photo" in row && (
-        <img className="large-photo" src={row.photo} alt="Saved meter photo" />
+        <CloudMediaImage
+          className="large-photo"
+          path={row.photo}
+          alt="Saved meter photo"
+        />
       )}
     </Modal>
   );
@@ -199,7 +203,7 @@ export function RecordsPage({
   companyId: string;
   steelOnly?: boolean;
 }) {
-  const { db, repo, role } = useStore();
+  const { db, repo, role, deleteOperationalRecord } = useStore();
   const writable = canWrite(role, kind);
   const [area, setArea] = useState("");
   const [search, setSearch] = useState("");
@@ -212,6 +216,7 @@ export function RecordsPage({
   const [deleting, setDeleting] = useState<Row | null>(null);
   const [view, setView] = useState<Row | null>(null);
   const [photo, setPhoto] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [title, description, singular] = steelOnly
     ? [
         "Steel Consumption",
@@ -379,7 +384,10 @@ export function RecordsPage({
                       aria-label="Preview meter photo"
                       onClick={() => setPhoto((r as DieselLog).photo)}
                     >
-                      <img src={(r as DieselLog).photo} alt="Meter" />
+                      <CloudMediaImage
+                        path={(r as DieselLog).photo}
+                        alt="Meter"
+                      />
                     </button>
                   ),
                 },
@@ -428,7 +436,10 @@ export function RecordsPage({
             aria-label="Preview diesel bill"
             onClick={() => setPhoto((r as DieselLog).billPhoto)}
           >
-            <img src={(r as DieselLog).billPhoto} alt="Diesel bill" />
+            <CloudMediaImage
+              path={(r as DieselLog).billPhoto}
+              alt="Diesel bill"
+            />
           </button>
         ) : (
           <span className="hint">Missing (legacy)</span>
@@ -645,18 +656,29 @@ export function RecordsPage({
         title={`Delete ${singular.toLowerCase()}?`}
         description={
           kind === "employees"
-            ? "This also removes this employee’s attendance history. This cannot be undone."
+            ? "Employees with attendance history cannot be deleted. Mark them inactive instead to preserve the record."
             : "This record will be permanently removed and statistics will recalculate."
         }
-        onConfirm={() => {
+        busy={deleteBusy}
+        onConfirm={() => void (async () => {
+          if (!deleting || deleteBusy) return;
+          setDeleteBusy(true);
           try {
-            repo.remove(kind as Collection, deleting!.id);
+            if (kind === "machines") repo.remove(kind, deleting.id);
+            else await deleteOperationalRecord(kind, deleting.id);
             setDeleting(null);
             toast.success("Record deleted.");
           } catch (e) {
-            toast.error(e instanceof Error ? e.message : "Delete failed.");
+            const message = e instanceof Error ? e.message : "Delete failed.";
+            toast.error(message);
+            if (kind === "employees" && message.includes("Deactivate")) {
+              setEditing(deleting);
+              setDeleting(null);
+            }
+          } finally {
+            setDeleteBusy(false);
           }
-        }}
+        })()}
       />
       {view && (
         <RecordDetails row={view} db={db} onClose={() => setView(null)} />
@@ -668,9 +690,9 @@ export function RecordsPage({
           title="Meter photo"
           description="Meter reading at the time diesel was filled."
         >
-          <img
+          <CloudMediaImage
             className="large-photo"
-            src={photo}
+            path={photo}
             alt="Meter reading at refuelling"
           />
         </Modal>

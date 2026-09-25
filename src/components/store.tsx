@@ -18,6 +18,7 @@ import {
   PurchaseRequestRepository,
 } from "@/lib/purchase-repository";
 import { BrowserStorage, Repository, STORAGE_KEY } from "@/lib/repository";
+import type { Collection, Database, RecordFor } from "@/lib/models";
 import { createSeed, samplePhoto } from "@/lib/seed";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -30,6 +31,38 @@ import {
   type CloudWorkspace,
 } from "@/lib/supabase/workspace";
 import type { WorkActivity, WorkLog } from "@/lib/operations-models";
+import { machineFromRow } from "@/lib/supabase/machinery";
+import {
+  accountCategoryFromRow,
+  accountFromRow,
+  attendanceFromRow,
+  cloudLoadFailure,
+  collectionDomain,
+  concreteFromRow,
+  customDefinitionFromRow,
+  customEntryFromRow,
+  deleteCloudRecord,
+  dieselFromRow,
+  employeeFromRow,
+  issueFromRow,
+  labourFromRow,
+  materialFromRow,
+  operationalErrorMessage,
+  saveCloudRecord,
+  storeItemFromRow,
+  storeUsageFromRow,
+  type CloudCollection,
+  type CloudDomain,
+  type CloudDomainData,
+} from "@/lib/supabase/operations";
+import {
+  isMediaCollection,
+  mediaPaths,
+  removePrivateMedia,
+  retryPendingMediaCleanup,
+  uploadRecordMedia,
+  type MediaRecord,
+} from "@/lib/supabase/media";
 
 export type IdentityMode = "loading" | "demo" | "supabase";
 
@@ -74,6 +107,23 @@ type ContextValue = {
   ) => Promise<void>;
   cloudDailyWork: CloudDailyWorkState;
   refreshDailyWork: () => void;
+  cloudDomains: Record<CloudDomain, CloudDomainState>;
+  refreshCloudDomain: (domain: CloudDomain) => void;
+  saveOperationalRecord: <K extends Collection>(
+    collection: K,
+    record: RecordFor<K>,
+  ) => Promise<void>;
+  deleteOperationalRecord: (collection: Collection, id: string) => Promise<void>;
+  saveAttendanceDay: (
+    date: string,
+    entries: Array<{
+      employeeId: string;
+      status: "Present" | "Absent";
+      notes: string;
+    }>,
+  ) => Promise<void>;
+  clearAttendanceDay: (date: string) => Promise<void>;
+  initializeAccountCategories: () => Promise<void>;
 };
 
 type CloudDailyWorkState = {
@@ -84,6 +134,37 @@ type CloudDailyWorkState = {
   loading: boolean;
   error: string;
 };
+
+export type CloudDomainState = {
+  organizationId: string;
+  projectId: string;
+  data: CloudDomainData;
+  loading: boolean;
+  error: string;
+};
+
+const cloudDomainNames: CloudDomain[] = [
+  "machinery",
+  "workforce",
+  "customTracking",
+  "materials",
+  "costs",
+  "issues",
+];
+
+function emptyCloudDomain(
+  organizationId = "",
+  projectId = "",
+  loading = false,
+): CloudDomainState {
+  return { organizationId, projectId, data: {}, loading, error: "" };
+}
+
+function emptyCloudDomains(): Record<CloudDomain, CloudDomainState> {
+  return Object.fromEntries(
+    cloudDomainNames.map((domain) => [domain, emptyCloudDomain()]),
+  ) as Record<CloudDomain, CloudDomainState>;
+}
 
 function emptyCloudDailyWork(
   organizationId = "",
@@ -152,12 +233,19 @@ export function StoreProvider({
     emptyCloudDailyWork,
   );
   const [dailyWorkReloadToken, setDailyWorkReloadToken] = useState(0);
+  const [cloudDomains, setCloudDomains] = useState(emptyCloudDomains);
+  const [cloudDomainReloads, setCloudDomainReloads] = useState<
+    Record<CloudDomain, number>
+  >(() => Object.fromEntries(cloudDomainNames.map((domain) => [domain, 0])) as Record<CloudDomain, number>);
   const modeRef = useRef<IdentityMode>("loading");
   const workspaceRef = useRef(workspace);
   const selectionRef = useRef(selection);
   const repositoryKeyRef = useRef(STORAGE_KEY);
   const explicitAuthOperationRef = useRef(false);
   const dailyWorkRequestRef = useRef(0);
+  const cloudDomainRequestsRef = useRef<Record<CloudDomain, number>>(
+    Object.fromEntries(cloudDomainNames.map((domain) => [domain, 0])) as Record<CloudDomain, number>,
+  );
 
   const switchRepositoryStorage = useCallback(
     (key: string, seed?: () => ReturnType<typeof createSeed>) => {
@@ -186,6 +274,21 @@ export function StoreProvider({
         : current,
     );
     setDailyWorkReloadToken((token) => token + 1);
+  }, []);
+
+  const refreshCloudDomain = useCallback((domain: CloudDomain) => {
+    setCloudDomains((current) => ({
+      ...current,
+      [domain]:
+        current[domain].organizationId === selectionRef.current.companyId &&
+        current[domain].projectId === selectionRef.current.projectId
+          ? { ...current[domain], loading: true, error: "" }
+          : current[domain],
+    }));
+    setCloudDomainReloads((current) => ({
+      ...current,
+      [domain]: current[domain] + 1,
+    }));
   }, []);
 
   const cloudAccess = useCallback((): Access => {
@@ -656,6 +759,224 @@ export function StoreProvider({
     updateSelection,
   ]);
 
+  const loadCloudDomain = useCallback(
+    async (domain: CloudDomain) => {
+      const organizationId = selectionRef.current.companyId;
+      const projectId = selectionRef.current.projectId;
+      const requestId = ++cloudDomainRequestsRef.current[domain];
+
+      if (modeRef.current !== "supabase" || !organizationId || !projectId) {
+        setCloudDomains((current) => ({
+          ...current,
+          [domain]: emptyCloudDomain(),
+        }));
+        return;
+      }
+
+      setCloudDomains((current) => ({
+        ...current,
+        [domain]: emptyCloudDomain(organizationId, projectId, true),
+      }));
+
+      const requestIsCurrent = () =>
+        requestId === cloudDomainRequestsRef.current[domain] &&
+        selectionRef.current.companyId === organizationId &&
+        selectionRef.current.projectId === projectId;
+      const failRequest = (error: unknown) => {
+        if (!requestIsCurrent()) return;
+        setCloudDomains((current) => ({
+          ...current,
+          [domain]: {
+            organizationId,
+            projectId,
+            ...cloudLoadFailure(error),
+          },
+        }));
+      };
+
+      try {
+        let data: CloudDomainData = {};
+        let firstError: { message?: string } | null = null;
+        if (domain === "machinery") {
+        const result = await supabase
+          .from("machines")
+          .select("*")
+          .eq("organization_id", organizationId)
+          .eq("project_id", projectId)
+          .order("created_at", { ascending: false });
+        firstError = result.error;
+        data = { machines: (result.data ?? []).map(machineFromRow) };
+        } else if (domain === "workforce") {
+        const [employees, attendance, labour] = await Promise.all([
+          supabase
+            .from("technical_employees")
+            .select("*")
+            .eq("organization_id", organizationId)
+            .eq("project_id", projectId)
+            .order("name"),
+          supabase
+            .from("technical_attendance")
+            .select("*")
+            .eq("organization_id", organizationId)
+            .eq("project_id", projectId)
+            .order("record_date", { ascending: false }),
+          supabase
+            .from("labour_attendance")
+            .select("*")
+            .eq("organization_id", organizationId)
+            .eq("project_id", projectId)
+            .order("record_date", { ascending: false }),
+        ]);
+        firstError = employees.error ?? attendance.error ?? labour.error;
+        data = {
+          employees: (employees.data ?? []).map(employeeFromRow),
+          attendance: (attendance.data ?? []).map(attendanceFromRow),
+          labour: (labour.data ?? []).map(labourFromRow),
+        };
+        } else if (domain === "customTracking") {
+        const [definitions, entries] = await Promise.all([
+          supabase
+            .from("custom_tracking_definitions")
+            .select("*")
+            .eq("organization_id", organizationId)
+            .eq("project_id", projectId)
+            .order("name"),
+          supabase
+            .from("custom_tracking_entries")
+            .select("*")
+            .eq("organization_id", organizationId)
+            .eq("project_id", projectId)
+            .order("record_date", { ascending: false }),
+        ]);
+        firstError = definitions.error ?? entries.error;
+        data = {
+          customTrackingDefinitions: (definitions.data ?? []).map(
+            customDefinitionFromRow,
+          ),
+          customTrackingEntries: (entries.data ?? []).map(customEntryFromRow),
+        };
+        } else if (domain === "materials") {
+        const [transactions, items, usage, concrete] = await Promise.all([
+          supabase
+            .from("material_transactions")
+            .select("*")
+            .eq("organization_id", organizationId)
+            .eq("project_id", projectId)
+            .order("record_date", { ascending: false }),
+          supabase
+            .from("store_items")
+            .select("*")
+            .eq("organization_id", organizationId)
+            .eq("project_id", projectId)
+            .order("name"),
+          supabase
+            .from("store_usage")
+            .select("*")
+            .eq("organization_id", organizationId)
+            .eq("project_id", projectId)
+            .order("record_date", { ascending: false }),
+          supabase
+            .from("concrete_consumption")
+            .select("*")
+            .eq("organization_id", organizationId)
+            .eq("project_id", projectId)
+            .order("record_date", { ascending: false }),
+        ]);
+        firstError =
+          transactions.error ?? items.error ?? usage.error ?? concrete.error;
+        data = {
+          transactions: (transactions.data ?? []).map(materialFromRow),
+          storeItems: (items.data ?? []).map(storeItemFromRow),
+          storeUsage: (usage.data ?? []).map(storeUsageFromRow),
+          concrete: (concrete.data ?? []).map(concreteFromRow),
+        };
+        } else if (domain === "costs") {
+        const [diesel, categories, accounts] = await Promise.all([
+          supabase
+            .from("diesel_logs")
+            .select("*")
+            .eq("organization_id", organizationId)
+            .eq("project_id", projectId)
+            .order("record_date", { ascending: false }),
+          supabase
+            .from("account_categories")
+            .select("*")
+            .eq("organization_id", organizationId)
+            .eq("project_id", projectId)
+            .order("name"),
+          supabase
+            .from("account_entries")
+            .select("*")
+            .eq("organization_id", organizationId)
+            .eq("project_id", projectId)
+            .order("record_date", { ascending: false }),
+        ]);
+        firstError = diesel.error ?? categories.error ?? accounts.error;
+        data = {
+          diesel: (diesel.data ?? []).map(dieselFromRow),
+          accountCategories: (categories.data ?? []).map(accountCategoryFromRow),
+          accounts: (accounts.data ?? []).map(accountFromRow),
+        };
+        } else {
+        const result = await supabase
+          .from("site_issues")
+          .select("*")
+          .eq("organization_id", organizationId)
+          .eq("project_id", projectId)
+          .order("record_date", { ascending: false });
+        firstError = result.error;
+        data = { issues: (result.data ?? []).map(issueFromRow) };
+        }
+
+        if (!requestIsCurrent()) return;
+
+        if (firstError) {
+          failRequest(firstError);
+          return;
+        }
+
+        setCloudDomains((current) => ({
+          ...current,
+          [domain]: {
+            organizationId,
+            projectId,
+            data,
+            loading: false,
+            error: "",
+          },
+        }));
+        if (domain === "costs" || domain === "issues")
+          void retryPendingMediaCleanup(
+            supabase,
+            organizationId,
+            projectId,
+          ).catch(() => undefined);
+      } catch (error) {
+        failRequest(error);
+      }
+    },
+    [supabase],
+  );
+
+  useEffect(() => {
+    void loadCloudDomain("machinery");
+  }, [cloudDomainReloads.machinery, loadCloudDomain, mode, selection]);
+  useEffect(() => {
+    void loadCloudDomain("workforce");
+  }, [cloudDomainReloads.workforce, loadCloudDomain, mode, selection]);
+  useEffect(() => {
+    void loadCloudDomain("customTracking");
+  }, [cloudDomainReloads.customTracking, loadCloudDomain, mode, selection]);
+  useEffect(() => {
+    void loadCloudDomain("materials");
+  }, [cloudDomainReloads.materials, loadCloudDomain, mode, selection]);
+  useEffect(() => {
+    void loadCloudDomain("costs");
+  }, [cloudDomainReloads.costs, loadCloudDomain, mode, selection]);
+  useEffect(() => {
+    void loadCloudDomain("issues");
+  }, [cloudDomainReloads.issues, loadCloudDomain, mode, selection]);
+
   useEffect(() => {
     const organizationId = selection.companyId;
     const projectId = selection.projectId;
@@ -666,7 +987,12 @@ export function StoreProvider({
     }
 
     const load = async () => {
-      const [activitiesResult, logsResult] = await Promise.all([
+      const requestIsCurrent = () =>
+        requestId === dailyWorkRequestRef.current &&
+        selectionRef.current.companyId === organizationId &&
+        selectionRef.current.projectId === projectId;
+      try {
+        const [activitiesResult, logsResult] = await Promise.all([
         supabase
           .from("work_activities")
           .select("*")
@@ -680,33 +1006,248 @@ export function StoreProvider({
           .eq("project_id", projectId)
           .order("record_date", { ascending: false })
           .order("created_at", { ascending: false }),
-      ]);
-      if (
-        requestId !== dailyWorkRequestRef.current ||
-        selectionRef.current.companyId !== organizationId ||
-        selectionRef.current.projectId !== projectId
-      )
-        return;
+        ]);
+        if (!requestIsCurrent()) return;
 
-      const firstError = activitiesResult.error ?? logsResult.error;
-      if (firstError) {
+        const firstError = activitiesResult.error ?? logsResult.error;
+        if (firstError) {
+          setCloudDailyWork({
+            ...emptyCloudDailyWork(organizationId, projectId),
+            error: firstError.message || "Daily Work could not be loaded.",
+          });
+          return;
+        }
+        setCloudDailyWork({
+          organizationId,
+          projectId,
+          activities: (activitiesResult.data ?? []).map(workActivityFromRow),
+          logs: (logsResult.data ?? []).map(workLogFromRow),
+          loading: false,
+          error: "",
+        });
+      } catch (error) {
+        if (!requestIsCurrent()) return;
         setCloudDailyWork({
           ...emptyCloudDailyWork(organizationId, projectId),
-          error: firstError.message || "Daily Work could not be loaded.",
+          error: operationalErrorMessage(error),
         });
-        return;
       }
-      setCloudDailyWork({
-        organizationId,
-        projectId,
-        activities: (activitiesResult.data ?? []).map(workActivityFromRow),
-        logs: (logsResult.data ?? []).map(workLogFromRow),
-        loading: false,
-        error: "",
-      });
     };
     void load();
   }, [dailyWorkReloadToken, mode, selection, supabase]);
+
+  async function saveOperationalRecord<K extends Collection>(
+    collection: K,
+    record: RecordFor<K>,
+  ) {
+    if (modeRef.current === "demo") {
+      repo.save(collection, record);
+      return;
+    }
+    if (!(collection in collectionDomain))
+      throw new Error("This record type is not available in the cloud workspace.");
+    const cloudCollection = collection as CloudCollection;
+    const cloudRecord = record as RecordFor<CloudCollection>;
+    const organizationId = selectionRef.current.companyId;
+    const projectId = selectionRef.current.projectId;
+    if (!organizationId || cloudRecord.projectId !== projectId)
+      throw new Error("Select an accessible project before saving.");
+    const domain = collectionDomain[cloudCollection];
+    const domainState = cloudDomains[domain];
+    if (
+      domainState.organizationId !== organizationId ||
+      domainState.projectId !== projectId ||
+      domainState.loading ||
+      domainState.error
+    )
+      throw new Error("These site records are not ready. Retry the page first.");
+
+    const rows = (domainState.data[collection] ?? []) as RecordFor<K>[];
+    const previous = rows.find((row) => row.id === record.id);
+    let nextRecord = cloudRecord;
+    let uploaded: string[] = [];
+    if (isMediaCollection(cloudCollection)) {
+      const media = await uploadRecordMedia(
+        supabase,
+        cloudCollection,
+        record as MediaRecord,
+        organizationId,
+      );
+      nextRecord = media.record as RecordFor<CloudCollection>;
+      uploaded = media.uploaded;
+    }
+
+    try {
+      const saved = await saveCloudRecord(
+        supabase,
+        cloudCollection,
+        nextRecord as RecordFor<typeof cloudCollection>,
+        organizationId,
+        (cloudDomains.customTracking.data.customTrackingDefinitions ?? []),
+        !!previous,
+      );
+      setCloudDomains((current) => {
+        const currentDomain = current[domain];
+        if (
+          currentDomain.organizationId !== organizationId ||
+          currentDomain.projectId !== projectId
+        )
+          return current;
+        const currentRows = (currentDomain.data[collection] ?? []) as RecordFor<K>[];
+        return {
+          ...current,
+          [domain]: {
+            ...currentDomain,
+            data: {
+              ...currentDomain.data,
+              [collection]: currentRows.some((row) => row.id === saved.id)
+                ? currentRows.map((row) => (row.id === saved.id ? saved : row))
+                : [saved, ...currentRows],
+            },
+          },
+        };
+      });
+      if (previous && isMediaCollection(cloudCollection)) {
+        const oldPaths = mediaPaths(previous as MediaRecord);
+        const retained = new Set(mediaPaths(saved as MediaRecord));
+        await removePrivateMedia(
+          supabase,
+          oldPaths.filter((path) => !retained.has(path)),
+        );
+      }
+    } catch (caught) {
+      await removePrivateMedia(supabase, uploaded);
+      throw new Error(operationalErrorMessage(caught));
+    }
+  }
+
+  async function deleteOperationalRecord(
+    collection: Collection,
+    id: string,
+  ) {
+    if (modeRef.current === "demo") {
+      repo.remove(collection, id);
+      return;
+    }
+    if (!(collection in collectionDomain))
+      throw new Error("This record type is not available in the cloud workspace.");
+    const cloudCollection = collection as CloudCollection;
+    const organizationId = selectionRef.current.companyId;
+    const projectId = selectionRef.current.projectId;
+    const domain = collectionDomain[cloudCollection];
+    const domainState = cloudDomains[domain];
+    const rows = (domainState.data[collection] ?? []) as Array<{ id: string }>;
+    const previous = rows.find((row) => row.id === id);
+    try {
+      await deleteCloudRecord(
+        supabase,
+        cloudCollection,
+        id,
+        organizationId,
+        projectId,
+      );
+      setCloudDomains((current) => ({
+        ...current,
+        [domain]: {
+          ...current[domain],
+          data: {
+            ...current[domain].data,
+            [collection]: ((current[domain].data[collection] ?? []) as Array<{
+              id: string;
+            }>).filter((row) => row.id !== id),
+          },
+        },
+      }));
+      if (previous && isMediaCollection(cloudCollection))
+        await removePrivateMedia(supabase, mediaPaths(previous as MediaRecord));
+    } catch (caught) {
+      throw new Error(operationalErrorMessage(caught));
+    }
+  }
+
+  async function saveAttendanceDay(
+    date: string,
+    entries: Array<{
+      employeeId: string;
+      status: "Present" | "Absent";
+      notes: string;
+    }>,
+  ) {
+    const projectId = selectionRef.current.projectId;
+    if (modeRef.current === "demo") {
+      repo.saveAttendance(projectId, date, entries);
+      return;
+    }
+    const result = await supabase.rpc("save_technical_attendance_day", {
+      target_project_id: projectId,
+      target_date: date,
+      attendance_entries: entries.map((entry) => ({
+        employee_id: entry.employeeId,
+        status: entry.status.toLowerCase(),
+        notes: entry.notes,
+      })),
+    });
+    if (result.error) throw new Error(operationalErrorMessage(result.error));
+    refreshCloudDomain("workforce");
+  }
+
+  async function clearAttendanceDay(date: string) {
+    const organizationId = selectionRef.current.companyId;
+    const projectId = selectionRef.current.projectId;
+    if (modeRef.current === "demo") {
+      repo.clearAttendance(projectId, date);
+      return;
+    }
+    const result = await supabase
+      .from("technical_attendance")
+      .delete()
+      .eq("organization_id", organizationId)
+      .eq("project_id", projectId)
+      .eq("record_date", date);
+    if (result.error) throw new Error(operationalErrorMessage(result.error));
+    refreshCloudDomain("workforce");
+  }
+
+  async function initializeAccountCategories() {
+    if (modeRef.current === "demo") {
+      repo.initializeProjectMasters(selectionRef.current.projectId);
+      return;
+    }
+    const result = await supabase.rpc("initialize_default_account_categories", {
+      target_project_id: selectionRef.current.projectId,
+    });
+    if (result.error) throw new Error(operationalErrorMessage(result.error));
+    const organizationId = selectionRef.current.companyId;
+    const projectId = selectionRef.current.projectId;
+    const categories = await supabase
+      .from("account_categories")
+      .select("*")
+      .eq("organization_id", organizationId)
+      .eq("project_id", projectId)
+      .order("name");
+    if (categories.error)
+      throw new Error(operationalErrorMessage(categories.error));
+    setCloudDomains((current) => {
+      const costs = current.costs;
+      if (
+        costs.organizationId !== organizationId ||
+        costs.projectId !== projectId
+      )
+        return current;
+      return {
+        ...current,
+        costs: {
+          ...costs,
+          data: {
+            ...costs.data,
+            accountCategories: (categories.data ?? []).map(
+              accountCategoryFromRow,
+            ),
+          },
+        },
+      };
+    });
+  }
 
   return (
     <Context.Provider
@@ -732,6 +1273,13 @@ export function StoreProvider({
         setProjectAccess,
         cloudDailyWork,
         refreshDailyWork,
+        cloudDomains,
+        refreshCloudDomain,
+        saveOperationalRecord,
+        deleteOperationalRecord,
+        saveAttendanceDay,
+        clearAttendanceDay,
+        initializeAccountCategories,
       }}
     >
       {children}
@@ -777,10 +1325,38 @@ export function useStore() {
   const scopedCloudWork =
     ctx.cloudDailyWork.organizationId === ctx.selection.companyId &&
     ctx.cloudDailyWork.projectId === ctx.selection.projectId;
-  const operationalDb =
+  const scopedDomain = (domain: CloudDomain) => {
+    const state = ctx.cloudDomains[domain];
+    return state.organizationId === ctx.selection.companyId &&
+      state.projectId === ctx.selection.projectId
+      ? state.data
+      : {};
+  };
+  const machinery = scopedDomain("machinery");
+  const workforce = scopedDomain("workforce");
+  const customTracking = scopedDomain("customTracking");
+  const materials = scopedDomain("materials");
+  const costs = scopedDomain("costs");
+  const issues = scopedDomain("issues");
+  const operationalDb: Database =
     ctx.mode === "supabase"
       ? {
           ...db,
+          machines: machinery.machines ?? [],
+          employees: workforce.employees ?? [],
+          attendance: workforce.attendance ?? [],
+          labour: workforce.labour ?? [],
+          customTrackingDefinitions:
+            customTracking.customTrackingDefinitions ?? [],
+          customTrackingEntries: customTracking.customTrackingEntries ?? [],
+          transactions: materials.transactions ?? [],
+          storeItems: materials.storeItems ?? [],
+          storeUsage: materials.storeUsage ?? [],
+          concrete: materials.concrete ?? [],
+          diesel: costs.diesel ?? [],
+          accountCategories: costs.accountCategories ?? [],
+          accounts: costs.accounts ?? [],
+          issues: issues.issues ?? [],
           workActivities: scopedCloudWork
             ? ctx.cloudDailyWork.activities
             : [],

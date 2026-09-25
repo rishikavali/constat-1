@@ -29,9 +29,10 @@ here.
   uploaded, merged, deleted or silently displayed to an authenticated account.
   Historical import and reconciliation remain deferred.
 
-Machinery and Daily Work are the only Supabase-backed operational workflows at
-this boundary. Workforce, diesel, materials, stores, accounts, issues, concrete
-and Custom Tracking remain browser-local for authenticated accounts.
+This was the first Phase 5 cutover. The remaining operational modules have
+since been implemented and verified locally; their migration has not been
+applied to staging. See `docs/supabase-phase5-remaining-operations.md` for
+the current local boundary.
 
 ## Migration and permissions
 
@@ -110,14 +111,15 @@ the designated test projects `daily work north` and `daily work south`:
 Employee permissions have not been manually tested on staging. The database
 test suite covers the employee policy boundary, but that does not replace a
 hosted employee smoke test. No hosted application deployment or production
-validation has occurred. This verification covers Daily Work only and does not
-mark the remaining Phase 5 modules complete.
+validation has occurred. This staging verification covers Daily Work only;
+the other Phase 5 modules are implemented locally but are not on staging.
 
 ## Deferred
 
 - Importing or reconciling browser-local Daily Work history.
 - A user-facing rollback/cutover assistant.
 - Realtime subscriptions and offline conflict resolution.
-- Migrating any other Phase 5 operational module.
+- Applying and verifying the locally implemented remaining Phase 5 modules on
+  staging.
 - Manual staging verification with a designated employee account.
 - Hosted application deployment and production validation.

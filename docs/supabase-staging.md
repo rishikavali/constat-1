@@ -6,7 +6,10 @@ The confirmed staging project is `constat-staging`, reference
 `ckyhjqyswmswewmkwcnb`. Linking creates only the ignored local runtime file
 `supabase/.temp/project-ref`; it does not authorize a migration push. All four
 reviewed migrations through the Phase 5 Daily Work module are deployed to
-staging.
+staging. The locally implemented
+`20260925000100_phase5_remaining_operations.sql` migration is **not** applied
+to staging. The matching application changes are local-only, not pushed, and
+not deployed.
 
 The deployed migration order is:
 
@@ -69,6 +72,30 @@ Employee permissions have not been manually tested on staging. No hosted
 application deployment or production validation has occurred. This result
 verifies the Daily Work slice only; it does not complete the other Phase 5
 operational modules.
+
+## Remaining Phase 5 local review boundary
+
+The remaining operational modules—Workforce, Custom Tracking, Materials,
+Stores, Concrete, Diesel, Accounts, and Issues—are implemented locally with
+project-scoped cloud dashboard inputs and private media Storage. Local SQL/RLS
+tests passed **182 assertions across 5 files**; focused new unit tests passed
+**10/10**; the focused Phase 5 Chromium test passed **1/1**; and the full
+Chromium suite passed **19/19**. A real normalized JPEG upload/read and
+cross-project Storage denial were verified on disposable local Supabase.
+These checks do not verify the new migration or app on staging.
+
+Browser-local history remains preserved but is not automatically imported.
+The registered `/data` page does not offer the demo's incomplete browser JSON
+export as a cloud backup. Staging still has only the four migrations listed
+above. No hosted application deployment or production validation has occurred;
+staging employee permissions for these new modules have not been manually
+tested.
+
+Recreating the compatible local Storage runtime currently requires the
+temporary official Supabase CLI beta (`2.118.0-beta.90`, Storage API
+`v1.77.5`). Global stable CLI `2.117.0` produced a local Storage
+incompatibility. Do not patch Supabase-owned Storage tables or indexes to work
+around that local runtime mismatch.
 
 ## Auth configuration before staging tests
 

@@ -256,13 +256,16 @@ select is(
 
 reset role;
 insert into public.diesel_logs (
-  organization_id, project_id, machine_id, record_date, litres,
+  id, organization_id, project_id, machine_id, record_date, litres,
   cost_per_litre, meter_reading, meter_photo, bill_photo
 ) values (
+  '14000000-0000-0000-0000-000000000003',
   '12000000-0000-0000-0000-000000000001',
   '13000000-0000-0000-0000-000000000001',
   '14000000-0000-0000-0000-000000000001',
-  current_date, 10, 90, 1250, 'data:image/png;base64,AA==', 'data:image/png;base64,AA=='
+  current_date, 10, 90, 1250,
+  '12000000-0000-0000-0000-000000000001/13000000-0000-0000-0000-000000000001/diesel/14000000-0000-0000-0000-000000000003/meter.jpg',
+  '12000000-0000-0000-0000-000000000001/13000000-0000-0000-0000-000000000001/diesel/14000000-0000-0000-0000-000000000003/bill.jpg'
 );
 set local role authenticated;
 select throws_ok(

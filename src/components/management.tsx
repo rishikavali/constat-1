@@ -276,6 +276,24 @@ export function DataManagement() {
       );
     }
   }
+  if (mode === "supabase")
+    return (
+      <>
+        <PageHeading
+          title="Data Management"
+          description="Cloud workspace data is managed securely by ConStat."
+        />
+        <div className="info-note" role="status">
+          <DatabaseIcon size={22} />
+          <p>
+            Registered workspaces use project-scoped cloud records. The local
+            JSON backup tools are available only in the isolated demo because
+            they do not represent a complete cloud export. Existing browser
+            history is preserved locally and is not uploaded automatically.
+          </p>
+        </div>
+      </>
+    );
   return (
     <>
       <PageHeading
@@ -336,8 +354,7 @@ export function DataManagement() {
             <Button
               variant={c.title.startsWith("Reset") ? "danger" : "secondary"}
               disabled={
-                (role === "Employee" && c.button !== "Export All Data") ||
-                (mode === "supabase" && c.button !== "Export All Data")
+                role === "Employee" && c.button !== "Export All Data"
               }
               onClick={c.run}
             >
@@ -364,9 +381,10 @@ export function DataManagement() {
       )}
       <div className="info-note">
         <p>
-          {mode === "supabase"
-            ? "Supabase secures account, company, project and Machinery data. Other operational records still stay in this browser, so export them regularly. Import and reset are disabled for registered workspaces until those records are migrated safely."
-            : "Local demo · Account and site permissions, operational records and sample data stay in this browser. Clearing browser site data removes your records. Keep exported backups before changing browsers or resetting data."}
+          Local demo · Account and site permissions, operational records and
+          sample data stay in this browser. Clearing browser site data removes
+          your records. Keep exported backups before changing browsers or
+          resetting data.
         </p>
       </div>
       <Confirm

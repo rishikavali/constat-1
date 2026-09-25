@@ -49,11 +49,12 @@ function DailyAttendance({
   projectId: string;
   date: string;
 }) {
-  const { db, repo } = useStore();
+  const { db, saveAttendanceDay, clearAttendanceDay } = useStore();
   const [draft, setDraft] = useState<
     Record<string, { status: "Present" | "Absent"; notes: string }>
   >({});
   const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
   const saved = db.attendance.filter(
     (r) => r.projectId === projectId && r.date === date,
   );
@@ -66,7 +67,7 @@ function DailyAttendance({
     draft[id] ?? saved.find((r) => r.employeeId === id);
   const present = saved.filter((r) => r.status === "Present").length,
     absent = saved.filter((r) => r.status === "Absent").length;
-  function save() {
+  async function save() {
     const entries = employees.map((e) => ({
       employeeId: e.id,
       status: get(e.id)?.status,
@@ -76,9 +77,10 @@ function DailyAttendance({
       toast.error("Mark Present or Absent for every employee before saving.");
       return;
     }
+    if (busy) return;
+    setBusy(true);
     try {
-      repo.saveAttendance(
-        projectId,
+      await saveAttendanceDay(
         date,
         entries as {
           employeeId: string;
@@ -92,6 +94,8 @@ function DailyAttendance({
       toast.error(
         e instanceof Error ? e.message : "Could not save attendance.",
       );
+    } finally {
+      setBusy(false);
     }
   }
   if (!employees.length)
@@ -219,9 +223,9 @@ function DailyAttendance({
               Clear day
             </Button>
           )}
-          <Button onClick={save}>
+          <Button onClick={() => void save()} disabled={busy}>
             <Save size={16} />
-            Save attendance
+            {busy ? "Saving…" : "Save attendance"}
           </Button>
         </div>
       </div>
@@ -230,9 +234,12 @@ function DailyAttendance({
         onClose={() => setConfirm(false)}
         title="Clear this day’s attendance?"
         description="All technical attendance for this project and date will be deleted. Employee records remain."
-        onConfirm={() => {
+        busy={busy}
+        onConfirm={() => void (async () => {
+          if (busy) return;
+          setBusy(true);
           try {
-            repo.clearAttendance(projectId, date);
+            await clearAttendanceDay(date);
             setDraft({});
             setConfirm(false);
             toast.success("Attendance cleared.");
@@ -240,8 +247,10 @@ function DailyAttendance({
             toast.error(
               e instanceof Error ? e.message : "Could not clear attendance.",
             );
+          } finally {
+            setBusy(false);
           }
-        }}
+        })()}
       />
     </>
   );

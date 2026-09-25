@@ -1,6 +1,7 @@
 import { Database, RecordFor } from "@/lib/models";
 import { displayDate, money, number } from "@/lib/format";
 import { Badge } from "./ui";
+import { CloudMediaImage } from "./cloud-media";
 export type OperationKind =
   | "storeItems"
   | "storeUsage"
@@ -101,7 +102,7 @@ export function operationColumns(
         aria-label="Preview photo"
         onClick={() => preview(v)}
       >
-        <img src={v} alt="Attachment" />
+        <CloudMediaImage path={v} alt="Attachment" />
       </button>
     ) : (
       "—"

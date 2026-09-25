@@ -2,17 +2,17 @@
 
 ## Scope and source of truth
 
-This design is based on the implemented browser-local application as of browser database version `3` and auth database version `1`. Phase 1 added the core SQL schema, RLS design and before/after audit history. During Phase 2, both migrations were executed against a fresh local Supabase database and the TypeScript database types were generated from that applied schema. Authenticated Machinery and Daily Work are now Supabase-backed; the remaining operational modules and JSON import/export remain browser-local. Authenticated dashboard work calculations consume cloud Daily Work, while their other inputs remain local.
+This design is based on the implemented browser-local application as of browser database version `3` and auth database version `1`. Phase 1 added the core SQL schema, RLS design and before/after audit history. During Phase 2, both migrations were executed against a fresh local Supabase database and the TypeScript database types were generated from that applied schema. Authenticated Machinery and Daily Work are Supabase-backed on staging. The remaining Phase 5 operational modules and dependent dashboard views are now Supabase-backed in the local application only. Registered `/data` no longer offers an incomplete browser JSON export; demo JSON tools remain local.
 
-The browser stores retained after the authenticated Machinery cutover are:
+The browser stores retained alongside the authenticated cutover are:
 
-- `constat.database.v1`: operational `Database` object, currently schema version `3`. Its machinery, work-activity and work-log arrays remain authoritative only for demo mode; authenticated Machinery and Daily Work ignore historical local rows.
+- `constat.database.v1`: operational `Database` object, currently schema version `3`. Its operational arrays remain authoritative only for demo mode; authenticated operational routes ignore historical local rows.
 - `constat.accounts.v1`: local demo users, project memberships, and access requests, schema version `1`.
 - `constat.session.v1`: the current local demo user ID.
 - `constat.workspace.v1`: selected company/project preference.
 - `constat.purchase-requests.v1`: purchase/payment-presentation records. This is intentionally excluded from the Supabase schema in this phase.
 
-The Phase 1 SQL migration is `supabase/migrations/20260919000100_initial_constat_schema.sql`. Phase 2 adds `supabase/migrations/20260921000100_auth_workspace.sql` without rewriting Phase 1. The additive `supabase/migrations/20260924000100_harden_data_api_privileges.sql` rebuilds the Data API grants around connected workflows. Phase 5 adds `supabase/migrations/20260924000200_phase5_daily_work.sql`. All four migrations execute successfully under `supabase db reset --local` and are deployed to `constat-staging`. The schema uses PostgreSQL’s standard `gen_random_uuid()` on the Supabase-supported PostgreSQL version and does not assume that `pgcrypto` was installed into a particular extension schema.
+The Phase 1 SQL migration is `supabase/migrations/20260919000100_initial_constat_schema.sql`. Phase 2 adds `supabase/migrations/20260921000100_auth_workspace.sql` without rewriting Phase 1. The additive `supabase/migrations/20260924000100_harden_data_api_privileges.sql` rebuilds the Data API grants around connected workflows. Phase 5 adds `supabase/migrations/20260924000200_phase5_daily_work.sql` and the local-only `supabase/migrations/20260925000100_phase5_remaining_operations.sql`. The first four migrations are deployed to `constat-staging`; the fifth is not. All five executed in the disposable local database. The schema uses PostgreSQL’s standard `gen_random_uuid()` on the Supabase-supported PostgreSQL version and does not assume that `pgcrypto` was installed into a particular extension schema.
 
 ## Current browser-local entities and proposed tables
 
@@ -134,7 +134,7 @@ RLS is enabled on every public application table. Policy helpers live in the non
 
 RLS policies describe the row-level contract for the complete schema, but a
 table is reachable from the browser only when it also has an explicit Data API
-grant. The current authenticated browser uses this narrower grant matrix:
+grant. The four migrations already on staging establish this baseline matrix:
 
 | Table | Authenticated table privileges | Current use |
 | --- | --- | --- |
@@ -147,11 +147,19 @@ grant. The current authenticated browser uses this narrower grant matrix:
 | `work_activities` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` | Read project activities; RLS limits configuration to Super Admins |
 | `work_logs` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` | Complete authenticated Daily Work entry workflow |
 
-`anon` has no application-table privilege. Authenticated users have no table
-privilege on the remaining 15 application tables while their corresponding
-features remain browser-local or deferred. The two public onboarding RPCs, the
-guarded Daily Work initializer, and
-six private RLS helpers retain explicit `authenticated` execution; other
+The locally applied fifth migration adds `SELECT`, `INSERT`, `UPDATE`, and
+`DELETE` for technical employees, labour, material transactions, store items
+and usage, concrete, account categories and entries, diesel logs, issues, and
+Custom Tracking definitions. Technical attendance receives `SELECT` and
+`DELETE`; the authorized whole-day save RPC performs atomic inserts and
+updates. Custom Tracking entries receive `SELECT`, `INSERT`, and `UPDATE`,
+without hard-delete access. The attendance-save and account-category
+initializer RPCs are executable by `authenticated` only. These additions are
+local and are not yet on staging.
+
+`anon` has no application-table privilege. The two public onboarding RPCs,
+the guarded Daily Work initializer, the two local Phase 5 operational RPCs,
+and six private RLS helpers retain explicit `authenticated` execution; other
 private functions are not directly executable. `service_role` receives
 explicit ordinary DML access for server-only administration and is never used
 by client code.
@@ -195,11 +203,11 @@ The existing JSON export/import code is intentionally unchanged in Phase 1 and c
 
 ## Media handling
 
-The current browser database embeds meter, bill, account, and issue images as data URLs up to 450,000 characters. Matching text columns exist so the schema maps the current fields, but a production migration should upload media to private Supabase Storage and store object references instead of retaining base64 payloads. No storage bucket or storage policy is created in this phase.
+Demo browser data embeds meter, bill, account, and issue images as data URLs up to 450,000 characters. The local fifth migration creates the private `constat-private-media` bucket for registered records, limited to normalized JPEG objects of at most 1 MiB. Storage RLS restricts reads, uploads, and deletion to accessible projects; record triggers require each stored path to match its organization, project, record kind, and record ID. Failed uploads are cleaned up, with scoped retry for later cleanup failures. Browser-local history photos are not uploaded automatically. The bucket and policies are not yet on staging.
 
 ## Local migration and policy validation
 
-The installed Supabase CLI executed every migration from a fresh disposable local database with `supabase db reset --local`. The complete pgTAP suite passes 119 assertions across four files. `supabase/tests/data_api_grants.test.sql` proves the exact 20-operation browser grant matrix, absence of anonymous access and dangerous authenticated privileges, future-object defaults, RPC availability, and RLS coverage across all 23 tables. The Phase 2, Phase 3 and Phase 5 suites cover onboarding, company/project isolation, employee restrictions, self-elevation resistance, Machinery permissions, Daily Work permissions and history-safe configuration deletion. TypeScript types were compared with the locally applied schema after the Phase 5 RPC was added.
+The compatible official beta Supabase CLI executed all five migrations against disposable local Supabase. The complete local pgTAP suite passed **182 assertions across five files**. `supabase/tests/data_api_grants.test.sql` verifies the current local grant boundary, anonymous denial, future-object defaults, RPC access, and RLS on all 23 application tables. The Phase 2, Phase 3 and Phase 5 suites cover onboarding, isolation, employee restrictions, self-elevation resistance, Machinery, Daily Work, attendance, Custom Tracking, materials, costs, issues, and private media access. Focused new unit tests passed 10/10, focused Phase 5 Chromium passed 1/1, and the full Chromium suite passed 19/19. A normalized JPEG upload/read and cross-project denial were verified locally. These results do not verify the pending migration on staging. The database TypeScript definitions must be regenerated from the applied hosted schema after the migration is deployed.
 
 The broader Phase 1 integrity cases—organization deactivation, concurrent final-admin protection, request transitions, material balance concurrency, Custom Tracking history, and audit redaction—remain documented in the original Phase 1 verification history and should stay in the regression plan whenever the schema changes.
 
@@ -225,26 +233,39 @@ boundary, so dashboard totals and recent-work lists cannot double-count them.
 See `docs/supabase-phase5-daily-work.md` for the complete runtime and permission
 boundary and focused staging smoke-test record. Employee permissions have not
 been manually tested on staging, and no hosted application deployment or
-production validation has occurred. Daily Work remains the first module within
-Phase 5; the remaining Phase 5 modules are not complete.
+production validation has occurred. Daily Work was the first module within
+Phase 5. The remaining operational modules are implemented locally; see
+`docs/supabase-phase5-remaining-operations.md`.
+
+## Phase 5 remaining operations (local only)
+
+The fifth migration opens only the required Data API operations, adds the
+atomic technical-attendance and account-category RPCs, and creates private
+project-scoped media Storage. The local client uses Supabase exclusively for
+Workforce, Custom Tracking, Materials, Stores, Concrete, Diesel, Accounts and
+Issues. Dashboard domains distinguish loading, failed, and confirmed-empty
+cloud results independently, with retry. On project switching, previous rows
+are hidden before replacement requests finish. Demo mode retains local data.
+Browser-local history is preserved without automatic import or cloud fallback.
+Staging still has only the first four migrations; no application code has been
+pushed or deployed for this batch.
 
 ## Deliberately deferred
 
-- Migrating operational modules other than Machinery and Daily Work, or migrating JSON backups, from browser storage to Supabase.
-- Applying future operational migrations beyond Daily Work to a remote
-  Supabase project.
+- Applying and hosted-verifying the locally implemented remaining Phase 5
+  migration and application.
 - Organization invitations and membership approval UI.
 - A minimal project-directory RPC for requesting access without exposing unassigned project details.
 - Browser-data upload/cutover, dual-write, reconciliation, rollback, and JSON-backup compatibility with server data.
-- Private Storage buckets and signed media access.
+- Historical media import, orphan reconciliation beyond browser retry, and
+  production media verification.
 - Realtime, offline conflict handling, device sync, and production observability.
 - Purchase requests, subscriptions, payment processing, pricing tables, and checkout.
 - External immutable audit-log archival and formal retention policy.
 
 ## Recommended next phase
 
-The next operational migration should follow the Machinery and Daily Work pattern: add only the
-Data API grants required by that module, keep RLS authoritative, provide a
-reconciliation and rollback plan, and prove browser-backup mapping before
-cutover. Tenant-safe media storage remains necessary before migrating records
-that currently embed photos.
+Before hosted cutover, review the fifth migration and its exact grants and
+Storage policies, apply it to staging only with separate approval, then test
+the committed application using designated staging test identities and
+projects. Historical browser data needs a separate import and rollback plan.

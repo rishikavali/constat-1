@@ -29,8 +29,45 @@ import { inventory, statistics } from "@/lib/statistics";
 import { displayDate, money, number, shortDate, today } from "@/lib/format";
 import { units } from "@/lib/models";
 import { DateRange } from "./filters";
-import { Badge, PageHeading, Stat } from "./ui";
+import { Badge, Button, PageHeading, Stat } from "./ui";
 import { customMetricSummaries } from "@/lib/custom-tracking";
+import type { CloudDomain } from "@/lib/supabase/operations";
+
+type DomainStatus = "loading" | "error" | "ready";
+
+function DomainFeedback({
+  domain,
+  label,
+  status,
+}: {
+  domain: CloudDomain;
+  label: string;
+  status: DomainStatus;
+}) {
+  const { cloudDomains, refreshCloudDomain } = useStore();
+  if (status === "ready") return null;
+  return (
+    <div
+      className={status === "error" ? "info-note" : "panel loading"}
+      role={status === "error" ? "alert" : "status"}
+    >
+      <p>
+        {status === "loading"
+          ? `Loading ${label.toLowerCase()}…`
+          : `${label} could not be loaded. ${cloudDomains[domain].error}`}
+      </p>
+      {status === "error" && (
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => refreshCloudDomain(domain)}
+        >
+          Retry {label}
+        </Button>
+      )}
+    </div>
+  );
+}
 export function InventoryPage({ projectId }: { projectId: string }) {
   const { db } = useStore();
   return (
@@ -96,7 +133,7 @@ function Inventory({ projectId }: { projectId: string }) {
   );
 }
 export function Dashboard({ projectId }: { projectId: string }) {
-  const { db } = useStore();
+  const { db, mode, selection, cloudDomains } = useStore();
   const [from, setFrom] = useState(today());
   const [to, setTo] = useState(today());
   const [dieselMode, setDieselMode] = useState("litres");
@@ -115,6 +152,23 @@ export function Dashboard({ projectId }: { projectId: string }) {
   const daily = multi
     ? "Person-days in selected period"
     : "People on selected day";
+  const statusFor = (domain: CloudDomain): DomainStatus => {
+    if (mode !== "supabase") return "ready";
+    const state = cloudDomains[domain];
+    if (
+      state.organizationId !== selection.companyId ||
+      state.projectId !== projectId ||
+      state.loading
+    )
+      return "loading";
+    return state.error ? "error" : "ready";
+  };
+  const costsStatus = statusFor("costs");
+  const workforceStatus = statusFor("workforce");
+  const materialsStatus = statusFor("materials");
+  const customStatus = statusFor("customTracking");
+  const unavailableDetail = (status: DomainStatus, label: string) =>
+    status === "loading" ? `Loading ${label}…` : `${label} unavailable`;
   return (
     <>
       <PageHeading
@@ -153,46 +207,76 @@ export function Dashboard({ projectId }: { projectId: string }) {
       <div className="stats-grid dashboard-stats">
         <Stat
           label="Diesel filled"
-          value={
+          value={costsStatus === "ready" ? (
             <>
               {number(s.litres)} <em>L</em>
             </>
+          ) : "—"}
+          detail={
+            costsStatus === "ready"
+              ? "Filled into site machinery"
+              : unavailableDetail(costsStatus, "cost records")
           }
-          detail="Filled into site machinery"
           icon={<Fuel size={17} />}
         />
         <Stat
           label="Diesel cost"
-          value={money(s.cost)}
-          detail={`${money(s.average)} average / L`}
+          value={costsStatus === "ready" ? money(s.cost) : "—"}
+          detail={
+            costsStatus === "ready"
+              ? `${money(s.average)} average / L`
+              : unavailableDetail(costsStatus, "cost records")
+          }
           icon={<IndianRupee size={17} />}
         />
         <Stat
           label={multi ? "Technical present days" : "Technical present"}
-          value={number(s.present)}
-          detail={`${number(s.percentage)}% attendance · ${s.employees} employees`}
+          value={workforceStatus === "ready" ? number(s.present) : "—"}
+          detail={
+            workforceStatus === "ready"
+              ? `${number(s.percentage)}% attendance · ${s.employees} employees`
+              : unavailableDetail(workforceStatus, "workforce records")
+          }
           icon={<UserCheck size={17} />}
         />
         <Stat
           label={multi ? "Technical absent days" : "Technical absent"}
-          value={number(s.absent)}
-          detail="Based on saved attendance"
+          value={workforceStatus === "ready" ? number(s.absent) : "—"}
+          detail={
+            workforceStatus === "ready"
+              ? "Based on saved attendance"
+              : unavailableDetail(workforceStatus, "workforce records")
+          }
           icon={<UserX size={17} />}
         />
         <Stat
           label={multi ? "Labour person-days" : "Labourers present"}
-          value={number(s.labourers)}
-          detail={daily}
+          value={workforceStatus === "ready" ? number(s.labourers) : "—"}
+          detail={
+            workforceStatus === "ready"
+              ? daily
+              : unavailableDetail(workforceStatus, "workforce records")
+          }
           icon={<HardHat size={17} />}
         />
         <Stat
           label={multi ? "Workforce person-days" : "Total workforce"}
-          value={number(s.workforce)}
-          detail="Technical present + labour"
+          value={workforceStatus === "ready" ? number(s.workforce) : "—"}
+          detail={
+            workforceStatus === "ready"
+              ? "Technical present + labour"
+              : unavailableDetail(workforceStatus, "workforce records")
+          }
           icon={<Users size={17} />}
         />
       </div>
-      {!!customMetrics.length && (
+      {customStatus !== "ready" ? (
+        <DomainFeedback
+          domain="customTracking"
+          label="Custom Tracking"
+          status={customStatus}
+        />
+      ) : customMetrics.length ? (
         <>
           <div className="section-heading custom-metrics-heading">
             <div>
@@ -219,6 +303,10 @@ export function Dashboard({ projectId }: { projectId: string }) {
             ))}
           </div>
         </>
+      ) : (
+        <div className="info-note">
+          <p>No custom numeric metrics are configured for this dashboard.</p>
+        </div>
       )}
       <div className="section-heading">
         <h2>Materials at a glance</h2>
@@ -226,8 +314,15 @@ export function Dashboard({ projectId }: { projectId: string }) {
           View inventory <ArrowUpRight size={15} />
         </Link>
       </div>
-      <div className="stats-grid four stock-stats">
-        {stock.map((r) => (
+      {materialsStatus !== "ready" ? (
+        <DomainFeedback
+          domain="materials"
+          label="Materials"
+          status={materialsStatus}
+        />
+      ) : (
+        <div className="stats-grid four stock-stats">
+          {stock.map((r) => (
           <Stat
             key={r.material}
             label={r.material}
@@ -238,9 +333,13 @@ export function Dashboard({ projectId }: { projectId: string }) {
             }
             detail="Current stock · all dates"
           />
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
       <div className="charts-grid">
+        {costsStatus !== "ready" ? (
+          <DomainFeedback domain="costs" label="Costs" status={costsStatus} />
+        ) : (
         <div className="panel chart-panel">
           <div className="chart-heading">
             <div>
@@ -302,6 +401,14 @@ export function Dashboard({ projectId }: { projectId: string }) {
             </ResponsiveContainer>
           </div>
         </div>
+        )}
+        {workforceStatus !== "ready" ? (
+          <DomainFeedback
+            domain="workforce"
+            label="Workforce"
+            status={workforceStatus}
+          />
+        ) : (
         <div className="panel chart-panel">
           <div className="chart-heading">
             <div>
@@ -377,6 +484,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
             </span>
           </div>
         </div>
+        )}
       </div>
       <div className="section-heading">
         <h2>Material inventory</h2>
@@ -384,7 +492,15 @@ export function Dashboard({ projectId }: { projectId: string }) {
           Open material log <ArrowUpRight size={15} />
         </Link>
       </div>
-      <Inventory projectId={projectId} />
+      {materialsStatus !== "ready" ? (
+        <DomainFeedback
+          domain="materials"
+          label="Materials"
+          status={materialsStatus}
+        />
+      ) : (
+        <Inventory projectId={projectId} />
+      )}
       <OperationsOverview projectId={projectId} from={from} to={to} />
       <div className="quick-actions">
         <span>Quick entry</span>

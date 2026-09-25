@@ -1,0 +1,658 @@
+import type {
+  Collection,
+  Database as LocalDatabase,
+  RecordFor,
+} from "@/lib/models";
+import type {
+  CustomTrackingDefinition,
+  CustomTrackingEntry,
+} from "@/lib/custom-tracking";
+import { createClient } from "./client";
+import type { Database } from "./database.types";
+
+export type CloudDomain =
+  | "machinery"
+  | "workforce"
+  | "customTracking"
+  | "materials"
+  | "costs"
+  | "issues";
+
+export type CloudCollection = Exclude<
+  Collection,
+  | "companies"
+  | "projects"
+  | "machines"
+  | "workActivities"
+  | "workLogs"
+  | "attendance"
+>;
+
+export const collectionDomain: Record<CloudCollection, CloudDomain> = {
+  diesel: "costs",
+  employees: "workforce",
+  labour: "workforce",
+  transactions: "materials",
+  storeItems: "materials",
+  storeUsage: "materials",
+  accountCategories: "costs",
+  accounts: "costs",
+  issues: "issues",
+  concrete: "materials",
+  customTrackingDefinitions: "customTracking",
+  customTrackingEntries: "customTracking",
+};
+
+type Client = ReturnType<typeof createClient>;
+type Tables = Database["public"]["Tables"];
+
+const activeStatus = { active: "Active", inactive: "Inactive" } as const;
+const databaseActiveStatus = { Active: "active", Inactive: "inactive" } as const;
+const attendanceStatus = { present: "Present", absent: "Absent" } as const;
+const materialKind = {
+  steel: "Steel",
+  cement: "Cement",
+  coarse_aggregate: "Coarse Aggregate",
+  fine_aggregate: "Fine Aggregate",
+} as const;
+const databaseMaterialKind = {
+  Steel: "steel",
+  Cement: "cement",
+  "Coarse Aggregate": "coarse_aggregate",
+  "Fine Aggregate": "fine_aggregate",
+} as const;
+const transactionType = { received: "Received", consumed: "Consumed" } as const;
+const databaseTransactionType = { Received: "received", Consumed: "consumed" } as const;
+const consumptionArea = {
+  foundation: "Foundation",
+  structural: "Structural",
+  super_structural: "Super Structural",
+} as const;
+const databaseConsumptionArea = {
+  Foundation: "foundation",
+  Structural: "structural",
+  "Super Structural": "super_structural",
+} as const;
+const accountType = { expense: "Expense", receipt: "Receipt" } as const;
+const databaseAccountType = { Expense: "expense", Receipt: "receipt" } as const;
+const paymentMode = {
+  cash: "Cash",
+  upi: "UPI",
+  bank_transfer: "Bank Transfer",
+  cheque: "Cheque",
+  other: "Other",
+} as const;
+const databasePaymentMode = {
+  Cash: "cash",
+  UPI: "upi",
+  "Bank Transfer": "bank_transfer",
+  Cheque: "cheque",
+  Other: "other",
+} as const;
+const issueType = {
+  machinery_breakdown: "Machinery Breakdown",
+  store_equipment_breakdown: "Store Equipment Breakdown",
+  safety: "Safety",
+  quality: "Quality",
+  material: "Material",
+  site_condition: "Site Condition",
+  other: "Other",
+} as const;
+const databaseIssueType = {
+  "Machinery Breakdown": "machinery_breakdown",
+  "Store Equipment Breakdown": "store_equipment_breakdown",
+  Safety: "safety",
+  Quality: "quality",
+  Material: "material",
+  "Site Condition": "site_condition",
+  Other: "other",
+} as const;
+const severity = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  critical: "Critical",
+} as const;
+const databaseSeverity = {
+  Low: "low",
+  Medium: "medium",
+  High: "high",
+  Critical: "critical",
+} as const;
+const issueStatus = {
+  open: "Open",
+  in_progress: "In Progress",
+  resolved: "Resolved",
+} as const;
+const databaseIssueStatus = {
+  Open: "open",
+  "In Progress": "in_progress",
+  Resolved: "resolved",
+} as const;
+
+const optional = (value: string) => value.trim() || null;
+const timestamps = (row: { created_at: string; updated_at: string }) => ({
+  createdAt: new Date(row.created_at).toISOString(),
+  updatedAt: new Date(row.updated_at).toISOString(),
+});
+
+export function employeeFromRow(
+  row: Tables["technical_employees"]["Row"],
+): RecordFor<"employees"> {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    name: row.name,
+    designation: row.designation,
+    code: row.employee_code ?? "",
+    status: activeStatus[row.status],
+    ...timestamps(row),
+  };
+}
+
+export function attendanceFromRow(
+  row: Tables["technical_attendance"]["Row"],
+): RecordFor<"attendance"> {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    employeeId: row.employee_id,
+    date: row.record_date,
+    status: attendanceStatus[row.status],
+    notes: row.notes ?? "",
+    ...timestamps(row),
+  };
+}
+
+export function labourFromRow(
+  row: Tables["labour_attendance"]["Row"],
+): RecordFor<"labour"> {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    date: row.record_date,
+    count: row.labour_count,
+    notes: row.notes ?? "",
+    ...timestamps(row),
+  };
+}
+
+export function materialFromRow(
+  row: Tables["material_transactions"]["Row"],
+): RecordFor<"transactions"> {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    material: materialKind[row.material],
+    type: transactionType[row.transaction_type],
+    quantity: row.quantity,
+    date: row.record_date,
+    supplier: row.supplier ?? "",
+    reference: row.reference ?? "",
+    vehicle: row.vehicle ?? "",
+    area: row.consumption_area ? consumptionArea[row.consumption_area] : "",
+    legacyAreaMissing: row.legacy_area_missing,
+    notes: row.notes ?? "",
+    ...timestamps(row),
+  };
+}
+
+export function storeItemFromRow(
+  row: Tables["store_items"]["Row"],
+): RecordFor<"storeItems"> {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    name: row.name,
+    category: row.category ?? "",
+    specification: row.specification ?? "",
+    totalQuantity: row.total_quantity,
+    unit: row.unit,
+    status: activeStatus[row.status],
+    notes: row.notes ?? "",
+    ...timestamps(row),
+  };
+}
+
+export function storeUsageFromRow(
+  row: Tables["store_usage"]["Row"],
+): RecordFor<"storeUsage"> {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    storeItemId: row.store_item_id,
+    date: row.record_date,
+    used: row.used ? "Yes" : "No",
+    quantity: row.quantity,
+    team: row.team ?? "",
+    workArea: row.work_area ?? "",
+    notes: row.notes ?? "",
+    ...timestamps(row),
+  };
+}
+
+export function concreteFromRow(
+  row: Tables["concrete_consumption"]["Row"],
+): RecordFor<"concrete"> {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    date: row.record_date,
+    quantity: row.quantity,
+    area: consumptionArea[row.consumption_area],
+    grade: row.grade ?? "",
+    pourLocation: row.pour_location ?? "",
+    notes: row.notes ?? "",
+    ...timestamps(row),
+  };
+}
+
+export function accountCategoryFromRow(
+  row: Tables["account_categories"]["Row"],
+): RecordFor<"accountCategories"> {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    name: row.name,
+    status: activeStatus[row.status],
+    ...timestamps(row),
+  };
+}
+
+export function accountFromRow(
+  row: Tables["account_entries"]["Row"],
+): RecordFor<"accounts"> {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    entryNumber: row.entry_number,
+    date: row.record_date,
+    type: accountType[row.entry_type],
+    categoryId: row.category_id,
+    description: row.description,
+    amount: row.amount,
+    paymentMode: paymentMode[row.payment_mode],
+    party: row.party,
+    reference: row.reference ?? "",
+    photo: row.photo ?? "",
+    notes: row.notes ?? "",
+    ...timestamps(row),
+  };
+}
+
+export function dieselFromRow(
+  row: Tables["diesel_logs"]["Row"],
+): RecordFor<"diesel"> {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    machineId: row.machine_id,
+    date: row.record_date,
+    litres: row.litres,
+    costPerLitre: row.cost_per_litre,
+    meterReading: row.meter_reading,
+    photo: row.meter_photo,
+    billPhoto: row.bill_photo ?? "",
+    legacyMissingBill: row.legacy_missing_bill,
+    notes: row.notes ?? "",
+    ...timestamps(row),
+  };
+}
+
+export function issueFromRow(
+  row: Tables["site_issues"]["Row"],
+): RecordFor<"issues"> {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    date: row.record_date,
+    time: row.recorded_time?.slice(0, 5) ?? "",
+    type: issueType[row.type],
+    title: row.title,
+    description: row.description,
+    severity: severity[row.severity],
+    status: issueStatus[row.status],
+    machineId: row.machine_id ?? "",
+    storeItemId: row.store_item_id ?? "",
+    location: row.location ?? "",
+    reportedBy: row.reported_by_name ?? "",
+    photo: row.photo ?? "",
+    resolutionNotes: row.resolution_notes ?? "",
+    resolvedDate: row.resolved_date ?? "",
+    ...timestamps(row),
+  };
+}
+
+export function customDefinitionFromRow(
+  row: Tables["custom_tracking_definitions"]["Row"],
+): CustomTrackingDefinition {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    name: row.name,
+    description: row.description ?? "",
+    dataType: row.data_type,
+    unit: row.unit ?? "",
+    showOnDashboard: row.show_on_dashboard,
+    status: activeStatus[row.status],
+    ...timestamps(row),
+  };
+}
+
+export function customEntryFromRow(
+  row: Tables["custom_tracking_entries"]["Row"],
+): CustomTrackingEntry {
+  const value =
+    row.number_value !== null
+      ? String(row.number_value)
+      : row.text_value !== null
+        ? row.text_value
+        : row.boolean_value !== null
+          ? row.boolean_value
+            ? "Yes"
+            : "No"
+          : (row.date_value ?? "");
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    definitionId: row.definition_id,
+    date: row.record_date,
+    value,
+    ...timestamps(row),
+  };
+}
+
+function commonInsert(record: { id: string; projectId: string }, organizationId: string) {
+  return {
+    id: record.id,
+    organization_id: organizationId,
+    project_id: record.projectId,
+  };
+}
+
+async function resultOrThrow<T>(result: { data: T | null; error: { message: string; code?: string } | null }) {
+  if (result.error) throw result.error;
+  if (!result.data) throw new Error("The saved record was not returned.");
+  return result.data;
+}
+
+export async function saveCloudRecord<K extends CloudCollection>(
+  supabase: Client,
+  collection: K,
+  record: RecordFor<K>,
+  organizationId: string,
+  definitions: CustomTrackingDefinition[],
+  exists: boolean,
+): Promise<RecordFor<K>> {
+  switch (collection) {
+    case "employees": {
+      const value = record as RecordFor<"employees">;
+      const payload = {
+        ...commonInsert(value, organizationId),
+        name: value.name.trim(),
+        designation: value.designation.trim(),
+        employee_code: optional(value.code),
+        status: databaseActiveStatus[value.status],
+      };
+      const query = exists
+        ? supabase.from("technical_employees").update(payload).eq("id", value.id)
+        : supabase.from("technical_employees").insert(payload);
+      return employeeFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+    }
+    case "labour": {
+      const value = record as RecordFor<"labour">;
+      const payload = {
+        ...commonInsert(value, organizationId),
+        record_date: value.date,
+        labour_count: value.count,
+        notes: optional(value.notes),
+      };
+      const query = exists
+        ? supabase.from("labour_attendance").update(payload).eq("id", value.id)
+        : supabase.from("labour_attendance").insert(payload);
+      return labourFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+    }
+    case "transactions": {
+      const value = record as RecordFor<"transactions">;
+      const payload = {
+        ...commonInsert(value, organizationId),
+        material: databaseMaterialKind[value.material],
+        transaction_type: databaseTransactionType[value.type],
+        quantity: value.quantity,
+        record_date: value.date,
+        supplier: optional(value.supplier),
+        reference: optional(value.reference),
+        vehicle: optional(value.vehicle),
+        consumption_area: value.area ? databaseConsumptionArea[value.area] : null,
+        legacy_area_missing: value.legacyAreaMissing,
+        notes: optional(value.notes),
+      };
+      const query = exists
+        ? supabase.from("material_transactions").update(payload).eq("id", value.id)
+        : supabase.from("material_transactions").insert(payload);
+      return materialFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+    }
+    case "storeItems": {
+      const value = record as RecordFor<"storeItems">;
+      const payload = {
+        ...commonInsert(value, organizationId),
+        name: value.name.trim(),
+        category: optional(value.category),
+        specification: optional(value.specification),
+        total_quantity: value.totalQuantity,
+        unit: value.unit.trim(),
+        status: databaseActiveStatus[value.status],
+        notes: optional(value.notes),
+      };
+      const query = exists
+        ? supabase.from("store_items").update(payload).eq("id", value.id)
+        : supabase.from("store_items").insert(payload);
+      return storeItemFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+    }
+    case "storeUsage": {
+      const value = record as RecordFor<"storeUsage">;
+      const payload = {
+        ...commonInsert(value, organizationId),
+        store_item_id: value.storeItemId,
+        record_date: value.date,
+        used: value.used === "Yes",
+        quantity: value.quantity,
+        team: optional(value.team),
+        work_area: optional(value.workArea),
+        notes: optional(value.notes),
+      };
+      const query = exists
+        ? supabase.from("store_usage").update(payload).eq("id", value.id)
+        : supabase.from("store_usage").insert(payload);
+      return storeUsageFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+    }
+    case "concrete": {
+      const value = record as RecordFor<"concrete">;
+      const payload = {
+        ...commonInsert(value, organizationId),
+        record_date: value.date,
+        quantity: value.quantity,
+        consumption_area: databaseConsumptionArea[value.area],
+        grade: optional(value.grade),
+        pour_location: optional(value.pourLocation),
+        notes: optional(value.notes),
+      };
+      const query = exists
+        ? supabase.from("concrete_consumption").update(payload).eq("id", value.id)
+        : supabase.from("concrete_consumption").insert(payload);
+      return concreteFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+    }
+    case "accountCategories": {
+      const value = record as RecordFor<"accountCategories">;
+      const payload = {
+        ...commonInsert(value, organizationId),
+        name: value.name.trim(),
+        status: databaseActiveStatus[value.status],
+      };
+      const query = exists
+        ? supabase.from("account_categories").update(payload).eq("id", value.id)
+        : supabase.from("account_categories").insert(payload);
+      return accountCategoryFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+    }
+    case "accounts": {
+      const value = record as RecordFor<"accounts">;
+      const payload = {
+        ...commonInsert(value, organizationId),
+        ...(!exists ? { entry_number: "AUTO" } : {}),
+        record_date: value.date,
+        entry_type: databaseAccountType[value.type],
+        category_id: value.categoryId,
+        description: value.description.trim(),
+        amount: value.amount,
+        payment_mode: databasePaymentMode[value.paymentMode],
+        party: value.party.trim(),
+        reference: optional(value.reference),
+        photo: optional(value.photo),
+        notes: optional(value.notes),
+      };
+      const query = exists
+        ? supabase.from("account_entries").update(payload).eq("id", value.id)
+        : supabase.from("account_entries").insert(payload);
+      return accountFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+    }
+    case "diesel": {
+      const value = record as RecordFor<"diesel">;
+      const payload = {
+        ...commonInsert(value, organizationId),
+        machine_id: value.machineId,
+        record_date: value.date,
+        litres: value.litres,
+        cost_per_litre: value.costPerLitre,
+        meter_reading: value.meterReading,
+        meter_photo: value.photo,
+        bill_photo: optional(value.billPhoto),
+        legacy_missing_bill: value.legacyMissingBill,
+        notes: optional(value.notes),
+      };
+      const query = exists
+        ? supabase.from("diesel_logs").update(payload).eq("id", value.id)
+        : supabase.from("diesel_logs").insert(payload);
+      return dieselFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+    }
+    case "issues": {
+      const value = record as RecordFor<"issues">;
+      const payload = {
+        ...commonInsert(value, organizationId),
+        record_date: value.date,
+        recorded_time: optional(value.time),
+        type: databaseIssueType[value.type],
+        title: value.title.trim(),
+        description: value.description.trim(),
+        severity: databaseSeverity[value.severity],
+        status: databaseIssueStatus[value.status],
+        machine_id: optional(value.machineId),
+        store_item_id: optional(value.storeItemId),
+        location: optional(value.location),
+        reported_by_name: optional(value.reportedBy),
+        photo: optional(value.photo),
+        resolution_notes: optional(value.resolutionNotes),
+        resolved_date: optional(value.resolvedDate),
+      };
+      const query = exists
+        ? supabase.from("site_issues").update(payload).eq("id", value.id)
+        : supabase.from("site_issues").insert(payload);
+      return issueFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+    }
+    case "customTrackingDefinitions": {
+      const value = record as CustomTrackingDefinition;
+      const payload = {
+        ...commonInsert(value, organizationId),
+        name: value.name.trim(),
+        description: optional(value.description),
+        data_type: value.dataType,
+        unit: optional(value.unit),
+        show_on_dashboard: value.showOnDashboard,
+        status: databaseActiveStatus[value.status],
+      };
+      const query = exists
+        ? supabase.from("custom_tracking_definitions").update(payload).eq("id", value.id)
+        : supabase.from("custom_tracking_definitions").insert(payload);
+      return customDefinitionFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+    }
+    case "customTrackingEntries": {
+      const value = record as CustomTrackingEntry;
+      const definition = definitions.find((row) => row.id === value.definitionId);
+      if (!definition) throw new Error("Choose a custom tracking parameter belonging to this project.");
+      const typed = {
+        number_value: definition.dataType === "number" ? Number(value.value) : null,
+        text_value: definition.dataType === "text" ? value.value.trim() : null,
+        boolean_value:
+          definition.dataType === "yes_no" ? value.value === "Yes" : null,
+        date_value: definition.dataType === "date" ? value.value : null,
+      };
+      const payload = {
+        ...commonInsert(value, organizationId),
+        definition_id: value.definitionId,
+        record_date: value.date,
+        ...typed,
+      };
+      const query = exists
+        ? supabase.from("custom_tracking_entries").update(payload).eq("id", value.id)
+        : supabase.from("custom_tracking_entries").insert(payload);
+      return customEntryFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+    }
+  }
+}
+
+const collectionTable = {
+  employees: "technical_employees",
+  labour: "labour_attendance",
+  transactions: "material_transactions",
+  storeItems: "store_items",
+  storeUsage: "store_usage",
+  concrete: "concrete_consumption",
+  accountCategories: "account_categories",
+  accounts: "account_entries",
+  diesel: "diesel_logs",
+  issues: "site_issues",
+  customTrackingDefinitions: "custom_tracking_definitions",
+  customTrackingEntries: "custom_tracking_entries",
+} as const;
+
+export async function deleteCloudRecord(
+  supabase: Client,
+  collection: CloudCollection,
+  id: string,
+  organizationId: string,
+  projectId: string,
+) {
+  if (collection === "customTrackingEntries")
+    throw new Error("Custom Tracking history cannot be deleted.");
+  const result = await supabase
+    .from(collectionTable[collection])
+    .delete()
+    .eq("id", id)
+    .eq("organization_id", organizationId)
+    .eq("project_id", projectId)
+    .select("id")
+    .single();
+  if (result.error) throw result.error;
+}
+
+export function operationalErrorMessage(error: unknown) {
+  const value = error as { code?: string; message?: string };
+  if (value.code === "23503")
+    return "This record has related site history. Deactivate it instead of deleting it.";
+  if (value.code === "23505")
+    return "A matching record already exists for this site.";
+  if (value.code === "23514" || value.message?.includes("invalid"))
+    return value.message || "One or more values are invalid.";
+  if (value.code === "42501" || value.code === "PGRST301")
+    return "You do not have permission to change this record.";
+  return value.message || "The record could not be saved. Please try again.";
+}
+
+export function cloudLoadFailure(error: unknown) {
+  return {
+    data: {} as CloudDomainData,
+    loading: false,
+    error: operationalErrorMessage(error),
+  };
+}
+
+export type CloudDomainData = Partial<LocalDatabase>;

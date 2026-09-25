@@ -1,0 +1,355 @@
+import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MediaReadError } from "@/components/cloud-media";
+import {
+  accountFromRow,
+  attendanceFromRow,
+  cloudLoadFailure,
+  customDefinitionFromRow,
+  customEntryFromRow,
+  dieselFromRow,
+  employeeFromRow,
+  issueFromRow,
+  materialFromRow,
+  operationalErrorMessage,
+  storeUsageFromRow,
+} from "@/lib/supabase/operations";
+import {
+  isEmbeddedPhoto,
+  isPrivateMediaPath,
+  mediaPathBelongsToRecord,
+  mediaPaths,
+  removePrivateMedia,
+  uploadRecordMedia,
+} from "@/lib/supabase/media";
+
+const stamp = "2026-09-25T10:00:00.000Z";
+const organizationId = "10000000-0000-0000-0000-000000000001";
+const projectId = "20000000-0000-0000-0000-000000000001";
+const id = "30000000-0000-0000-0000-000000000001";
+const audit = {
+  created_at: stamp,
+  updated_at: stamp,
+  created_by: null,
+  updated_by: null,
+};
+
+describe("remaining Phase 5 Supabase mappings", () => {
+  it("settles an unexpected cloud read exception as a retryable failure", () => {
+    expect(cloudLoadFailure(new Error("network interrupted"))).toEqual({
+      data: {},
+      loading: false,
+      error: "network interrupted",
+    });
+  });
+
+  it("maps workforce rows into the established browser model", () => {
+    expect(
+      employeeFromRow({
+        id,
+        organization_id: organizationId,
+        project_id: projectId,
+        name: "Site Engineer",
+        designation: "Engineer",
+        employee_code: null,
+        status: "inactive",
+        ...audit,
+      }),
+    ).toMatchObject({
+      id,
+      projectId,
+      name: "Site Engineer",
+      code: "",
+      status: "Inactive",
+    });
+    expect(
+      attendanceFromRow({
+        id,
+        organization_id: organizationId,
+        project_id: projectId,
+        employee_id: "40000000-0000-0000-0000-000000000001",
+        record_date: "2026-09-25",
+        status: "present",
+        notes: null,
+        ...audit,
+      }),
+    ).toMatchObject({ date: "2026-09-25", status: "Present", notes: "" });
+  });
+
+  it("maps material and store values without losing project scope", () => {
+    expect(
+      materialFromRow({
+        id,
+        organization_id: organizationId,
+        project_id: projectId,
+        material: "steel",
+        transaction_type: "consumed",
+        quantity: 4.25,
+        record_date: "2026-09-25",
+        supplier: null,
+        reference: null,
+        vehicle: null,
+        consumption_area: "structural",
+        legacy_area_missing: false,
+        notes: null,
+        ...audit,
+      }),
+    ).toMatchObject({
+      projectId,
+      material: "Steel",
+      type: "Consumed",
+      area: "Structural",
+      quantity: 4.25,
+    });
+    expect(
+      storeUsageFromRow({
+        id,
+        organization_id: organizationId,
+        project_id: projectId,
+        store_item_id: "40000000-0000-0000-0000-000000000002",
+        record_date: "2026-09-25",
+        used: false,
+        quantity: null,
+        team: null,
+        work_area: null,
+        notes: null,
+        ...audit,
+      }),
+    ).toMatchObject({ projectId, used: "No", quantity: null });
+  });
+
+  it("maps numbered accounts, diesel and issue relationships", () => {
+    expect(
+      accountFromRow({
+        id,
+        organization_id: organizationId,
+        project_id: projectId,
+        entry_number: "SITE-0007",
+        record_date: "2026-09-25",
+        entry_type: "expense",
+        category_id: "40000000-0000-0000-0000-000000000003",
+        description: "Repair",
+        amount: 1500,
+        payment_mode: "bank_transfer",
+        party: "Vendor",
+        reference: null,
+        photo: null,
+        notes: null,
+        ...audit,
+      }),
+    ).toMatchObject({
+      entryNumber: "SITE-0007",
+      type: "Expense",
+      paymentMode: "Bank Transfer",
+      photo: "",
+    });
+    expect(
+      dieselFromRow({
+        id,
+        organization_id: organizationId,
+        project_id: projectId,
+        machine_id: "40000000-0000-0000-0000-000000000004",
+        record_date: "2026-09-25",
+        litres: 25,
+        cost_per_litre: 92,
+        meter_reading: 1250,
+        meter_photo: `${organizationId}/${projectId}/diesel/${id}/meter.jpg`,
+        bill_photo: null,
+        legacy_missing_bill: true,
+        notes: null,
+        ...audit,
+      }),
+    ).toMatchObject({ litres: 25, costPerLitre: 92, legacyMissingBill: true });
+    expect(
+      issueFromRow({
+        id,
+        organization_id: organizationId,
+        project_id: projectId,
+        record_date: "2026-09-25",
+        recorded_time: "08:30:00",
+        type: "store_equipment_breakdown",
+        title: "Pump fault",
+        description: "Inspection required",
+        severity: "critical",
+        status: "in_progress",
+        machine_id: null,
+        store_item_id: "40000000-0000-0000-0000-000000000002",
+        location: null,
+        reported_by_name: null,
+        photo: null,
+        resolution_notes: null,
+        resolved_date: null,
+        ...audit,
+      }),
+    ).toMatchObject({
+      time: "08:30",
+      type: "Store Equipment Breakdown",
+      severity: "Critical",
+      status: "In Progress",
+    });
+  });
+
+  it("maps typed Custom Tracking values and dashboard configuration", () => {
+    const definition = customDefinitionFromRow({
+      id,
+      organization_id: organizationId,
+      project_id: projectId,
+      name: "Water used",
+      description: null,
+      data_type: "number",
+      unit: "L",
+      show_on_dashboard: true,
+      status: "active",
+      has_recorded_history: true,
+      ...audit,
+    });
+    expect(definition).toMatchObject({
+      dataType: "number",
+      unit: "L",
+      showOnDashboard: true,
+      status: "Active",
+    });
+    expect(
+      customEntryFromRow({
+        id: "30000000-0000-0000-0000-000000000002",
+        organization_id: organizationId,
+        project_id: projectId,
+        definition_id: id,
+        record_date: "2026-09-25",
+        number_value: 225.5,
+        text_value: null,
+        boolean_value: null,
+        date_value: null,
+        ...audit,
+      }),
+    ).toMatchObject({ definitionId: id, value: "225.5" });
+  });
+
+  it("keeps media paths private and presents integrity failures clearly", () => {
+    const path = `${organizationId}/${projectId}/issues/${id}/photo.jpg`;
+    expect(isEmbeddedPhoto("data:image/jpeg;base64,AA==")).toBe(true);
+    expect(
+      mediaPaths({
+        id,
+        projectId,
+        date: "2026-09-25",
+        time: "",
+        type: "Safety",
+        title: "Barricade",
+        description: "Replace barricade",
+        severity: "High",
+        status: "Open",
+        machineId: "",
+        storeItemId: "",
+        location: "",
+        reportedBy: "",
+        photo: path,
+        resolutionNotes: "",
+        resolvedDate: "",
+        createdAt: stamp,
+        updatedAt: stamp,
+      }),
+    ).toEqual([path]);
+    expect(operationalErrorMessage({ code: "23503" })).toContain("Deactivate");
+    expect(operationalErrorMessage({ code: "42501" })).toContain("permission");
+    expect(operationalErrorMessage({ code: "23505" })).toContain("already exists");
+  });
+
+  it("scopes generated media paths to one project and record", () => {
+    const path = `${organizationId}/${projectId}/issues/${id}/photo-safe.jpg`;
+    expect(isPrivateMediaPath(path)).toBe(true);
+    expect(
+      mediaPathBelongsToRecord(
+        path,
+        organizationId,
+        projectId,
+        "issues",
+        id,
+      ),
+    ).toBe(true);
+    expect(
+      mediaPathBelongsToRecord(
+        path,
+        organizationId,
+        "20000000-0000-0000-0000-000000000099",
+        "issues",
+        id,
+      ),
+    ).toBe(false);
+    expect(isPrivateMediaPath("../../unscoped.jpg")).toBe(false);
+  });
+
+  it("removes an earlier upload when a later record photo fails", async () => {
+    const uploaded: string[] = [];
+    const removed: string[] = [];
+    let uploadCount = 0;
+    const client = {
+      storage: {
+        from: () => ({
+          upload: async (path: string) => {
+            uploadCount += 1;
+            if (uploadCount === 2)
+              return { data: null, error: new Error("upload failed") };
+            uploaded.push(path);
+            return { data: { path }, error: null };
+          },
+          remove: async (paths: string[]) => {
+            removed.push(...paths);
+            return { data: [], error: null };
+          },
+        }),
+      },
+    } as unknown as Parameters<typeof uploadRecordMedia>[0];
+    const record = {
+      id,
+      projectId,
+      machineId: "40000000-0000-0000-0000-000000000004",
+      date: "2026-09-25",
+      litres: 25,
+      costPerLitre: 92,
+      meterReading: 1250,
+      photo: "data:image/jpeg;base64,AA==",
+      billPhoto: "data:image/jpeg;base64,AA==",
+      legacyMissingBill: false,
+      notes: "",
+      createdAt: stamp,
+      updatedAt: stamp,
+    };
+
+    await expect(
+      uploadRecordMedia(client, "diesel", record, organizationId),
+    ).rejects.toThrow("upload failed");
+    expect(uploaded).toHaveLength(1);
+    expect(removed).toEqual(uploaded);
+  });
+
+  it("never sends unscoped cleanup paths to Storage", async () => {
+    const removed: string[][] = [];
+    const client = {
+      storage: {
+        from: () => ({
+          remove: async (paths: string[]) => {
+            removed.push(paths);
+            return { data: [], error: null };
+          },
+        }),
+      },
+    } as unknown as Parameters<typeof removePrivateMedia>[0];
+    const safe = `${organizationId}/${projectId}/issues/${id}/photo.jpg`;
+
+    await expect(
+      removePrivateMedia(client, ["../../unscoped.jpg", safe]),
+    ).resolves.toBe(true);
+    expect(removed).toEqual([[safe]]);
+  });
+
+  it("renders a visible, retryable private-photo error", () => {
+    const markup = renderToStaticMarkup(
+      createElement(MediaReadError, { onRetry: () => undefined }),
+    );
+    expect(markup).toContain('role="alert"');
+    expect(markup).toContain("This private photo could not be loaded.");
+    expect(markup).toContain("Retry photo");
+  });
+});

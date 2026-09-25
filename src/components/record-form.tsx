@@ -33,7 +33,7 @@ export function RecordForm<K extends Collection>({
   title: string;
   defaults?: FormValues;
 }) {
-  const { db, repo } = useStore();
+  const { db, saveOperationalRecord } = useStore();
   const [busyCount, setBusyCount] = useState(0);
   const [saveError, setSaveError] = useState("");
   const config = fields[collection] ?? [];
@@ -131,7 +131,7 @@ export function RecordForm<K extends Collection>({
           (r.status !== "Active" ? ` · ${r.status}` : ""),
       }));
   };
-  const submit = handleSubmit((values) => {
+  const submit = handleSubmit(async (values) => {
     try {
       setSaveError("");
       if (collection === "transactions" && values.type === "Consumed") {
@@ -148,7 +148,7 @@ export function RecordForm<K extends Collection>({
             `Only ${number(stock)} ${units[material]} currently available.`,
           );
       }
-      repo.save(
+      await saveOperationalRecord(
         collection,
         schemas[collection].parse(payload(values)) as RecordFor<K>,
       );
@@ -304,7 +304,11 @@ export function RecordForm<K extends Collection>({
             Cancel
           </Button>
           <Button type="submit" disabled={busyCount > 0 || isSubmitting}>
-            {record ? "Save changes" : "Save record"}
+            {isSubmitting
+              ? "Saving…"
+              : record
+                ? "Save changes"
+                : "Save record"}
           </Button>
         </div>
       </form>

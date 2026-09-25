@@ -41,6 +41,7 @@ import { Empty } from "./ui";
 import { CustomTrackingPage } from "./custom-tracking";
 import { MachineryPage } from "./cloud-machinery";
 import { DailyWorkPage } from "./cloud-daily-work";
+import { CloudDomainGate } from "./cloud-domain";
 const groups = [
   {
     label: "",
@@ -169,35 +170,61 @@ export function AppShell() {
     ) : pathname === "/dashboard" ? (
       <Dashboard projectId={projectId} />
     ) : pathname === "/inventory" ? (
-      <InventoryPage projectId={projectId} />
+      <CloudDomainGate domains={["materials"]}>
+        <InventoryPage projectId={projectId} />
+      </CloudDomainGate>
     ) : pathname === "/attendance" ? (
-      <AttendancePage projectId={projectId} />
+      <CloudDomainGate domains={["workforce"]}>
+        <AttendancePage projectId={projectId} />
+      </CloudDomainGate>
     ) : pathname === "/custom-tracking" ? (
-      <CustomTrackingPage projectId={projectId} />
+      <CloudDomainGate domains={["customTracking"]}>
+        <CustomTrackingPage projectId={projectId} />
+      </CloudDomainGate>
     ) : pathname === "/diesel" ? (
-      <RecordsPage kind="diesel" {...props} />
+      <CloudDomainGate domains={["machinery", "costs"]}>
+        <RecordsPage kind="diesel" {...props} />
+      </CloudDomainGate>
     ) : pathname === "/machinery" ? (
       <MachineryPage key={projectId} {...props} />
     ) : pathname === "/work" ? (
       <DailyWorkPage key={projectId} {...props} />
     ) : pathname === "/employees" ? (
-      <RecordsPage kind="employees" {...props} />
+      <CloudDomainGate domains={["workforce"]}>
+        <RecordsPage kind="employees" {...props} />
+      </CloudDomainGate>
     ) : pathname === "/labour" ? (
-      <RecordsPage kind="labour" {...props} />
+      <CloudDomainGate domains={["workforce"]}>
+        <RecordsPage kind="labour" {...props} />
+      </CloudDomainGate>
     ) : pathname === "/steel" ? (
-      <RecordsPage kind="transactions" steelOnly {...props} />
+      <CloudDomainGate domains={["materials"]}>
+        <RecordsPage kind="transactions" steelOnly {...props} />
+      </CloudDomainGate>
     ) : ["/stores", "/accounts", "/issues", "/concrete"].includes(
         pathname,
       ) ? (
-      <OperationsModule
-        module={
-          pathname.slice(1) as
-            "stores" | "work" | "accounts" | "issues" | "concrete"
+      <CloudDomainGate
+        domains={
+          pathname === "/accounts"
+            ? ["costs"]
+            : pathname === "/issues"
+              ? ["machinery", "materials", "issues"]
+              : ["materials"]
         }
-        {...props}
-      />
+      >
+        <OperationsModule
+          module={
+            pathname.slice(1) as
+              "stores" | "work" | "accounts" | "issues" | "concrete"
+          }
+          {...props}
+        />
+      </CloudDomainGate>
     ) : pathname === "/materials" ? (
-      <RecordsPage kind="transactions" {...props} />
+      <CloudDomainGate domains={["materials"]}>
+        <RecordsPage kind="transactions" {...props} />
+      </CloudDomainGate>
     ) : (
       <Empty
         title="Page not found"
@@ -357,7 +384,7 @@ export function AppShell() {
             <span>
               {mode === "demo"
                 ? "Local demo / V1.0"
-                : "Supabase machinery and Daily Work · other records local"}
+                : "Supabase project operations · browser history kept separate"}
             </span>
           </footer>
         </main>

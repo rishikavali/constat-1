@@ -28,13 +28,21 @@ export const daySchema = z
         v
     );
   }, "Choose a valid date.");
-export const photoSchema = z
+const embeddedPhotoSchema = z
   .string()
   .max(450000, "Photo is too large. Choose a smaller image.")
   .regex(
     /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/,
     "Upload a valid image.",
   );
+const privateMediaPathSchema = z.string().regex(
+  /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/(diesel|accounts|issues)\/[0-9a-f-]{36}\/[A-Za-z0-9_-]+\.jpg$/i,
+  "Upload a valid image.",
+);
+export const photoSchema = z.union([
+  embeddedPhotoSchema,
+  privateMediaPathSchema,
+]);
 export const optionalPhoto = z.union([z.literal(""), photoSchema]).default("");
 export const base = {
   id: required,

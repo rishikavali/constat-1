@@ -28,6 +28,7 @@ import {
   relationName,
 } from "./operation-config";
 import { OperationChart } from "./operation-charts";
+import { CloudMediaImage } from "./cloud-media";
 export function OperationsModule({
   module,
   projectId,
@@ -94,7 +95,12 @@ function OperationsPage({
   projectId: string;
   companyId: string;
 }) {
-  const { db, repo, role } = useStore();
+  const {
+    db,
+    role,
+    deleteOperationalRecord,
+    initializeAccountCategories,
+  } = useStore();
   const [search, setSearch] = useState(""),
     [from, setFrom] = useState(""),
     [to, setTo] = useState("");
@@ -103,6 +109,8 @@ function OperationsPage({
     [view, setView] = useState<OperationRecord | null>(null),
     [deleting, setDeleting] = useState<OperationRecord | null>(null),
     [photo, setPhoto] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [initializeBusy, setInitializeBusy] = useState(false);
   const master = ["storeItems", "workActivities", "accountCategories"].includes(
     kind,
   );
@@ -160,14 +168,18 @@ function OperationsPage({
       />
     ),
   });
-  function initialize() {
+  async function initialize() {
+    if (initializeBusy) return;
+    setInitializeBusy(true);
     try {
-      repo.initializeProjectMasters(projectId);
-      toast.success("Default activities and account categories are ready.");
+      await initializeAccountCategories();
+      toast.success("Default account categories are ready.");
     } catch (e) {
       toast.error(
         e instanceof Error ? e.message : "Unable to configure defaults.",
       );
+    } finally {
+      setInitializeBusy(false);
     }
   }
   return (
@@ -194,8 +206,12 @@ function OperationsPage({
         writable &&
         ["workActivities", "accountCategories"].includes(kind) && (
           <div className="info-note">
-            <Button variant="secondary" onClick={initialize}>
-              Load default types & categories
+            <Button
+              variant="secondary"
+              onClick={() => void initialize()}
+              disabled={initializeBusy}
+            >
+              {initializeBusy ? "Loading…" : "Load default categories"}
             </Button>
             <p>You can also create custom entries.</p>
           </div>
@@ -454,7 +470,11 @@ function OperationsPage({
                   <div key={f.key}>
                     <dt>{f.label}</dt>
                     <dd>
-                      <img className="large-photo" src={v} alt={f.label} />
+                      <CloudMediaImage
+                        className="large-photo"
+                        path={v}
+                        alt={f.label}
+                      />
                     </dd>
                   </div>
                 ) : null;
@@ -481,7 +501,11 @@ function OperationsPage({
           title="Photo preview"
           description="Saved attachment."
         >
-          <img className="large-photo" src={photo} alt="Record attachment" />
+          <CloudMediaImage
+            className="large-photo"
+            path={photo}
+            alt="Record attachment"
+          />
         </Modal>
       )}
       <Confirm
@@ -489,15 +513,20 @@ function OperationsPage({
         onClose={() => setDeleting(null)}
         title={`Delete ${singular.toLowerCase()}?`}
         description="This permanently removes the record and recalculates statistics. Referenced inventory and configuration cannot be deleted."
-        onConfirm={() => {
+        busy={deleteBusy}
+        onConfirm={() => void (async () => {
+          if (!deleting || deleteBusy) return;
+          setDeleteBusy(true);
           try {
-            repo.remove(kind, deleting!.id);
+            await deleteOperationalRecord(kind, deleting.id);
             setDeleting(null);
             toast.success("Record deleted.");
           } catch (e) {
             toast.error(e instanceof Error ? e.message : "Could not delete.");
+          } finally {
+            setDeleteBusy(false);
           }
-        }}
+        })()}
       />
     </>
   );

@@ -1394,6 +1394,18 @@ export type Database = {
         Args: { target_project_id: string }
         Returns: undefined
       }
+      initialize_default_account_categories: {
+        Args: { target_project_id: string }
+        Returns: undefined
+      }
+      save_technical_attendance_day: {
+        Args: {
+          attendance_entries: Json
+          target_date: string
+          target_project_id: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       account_entry_type: "expense" | "receipt"
