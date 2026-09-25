@@ -78,8 +78,8 @@ export function CompanyOnboarding() {
         </section>
         <p className="demo-disclaimer">
           <ShieldCheck size={16} /> Company ownership and project access are
-          enforced by Supabase. Machinery syncs after setup; other operational
-          records remain in this browser for now.
+          enforced by Supabase. Machinery and Daily Work sync after setup;
+          other operational records remain in this browser for now.
         </p>
       </main>
     </AuthGuard>
@@ -167,8 +167,8 @@ export function CloudProjectsPage() {
         ]}
       />
       <p className="info-note">
-        Project identity, access and machinery are synced. Other operational
-        records still remain only in this browser.
+        Project identity, access, machinery and Daily Work are synced. Other
+        operational records still remain only in this browser.
       </p>
       <Modal
         open={open}

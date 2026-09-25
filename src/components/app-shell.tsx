@@ -40,6 +40,7 @@ import { PublicBrand } from "./public-brand";
 import { Empty } from "./ui";
 import { CustomTrackingPage } from "./custom-tracking";
 import { MachineryPage } from "./cloud-machinery";
+import { DailyWorkPage } from "./cloud-daily-work";
 const groups = [
   {
     label: "",
@@ -177,13 +178,15 @@ export function AppShell() {
       <RecordsPage kind="diesel" {...props} />
     ) : pathname === "/machinery" ? (
       <MachineryPage key={projectId} {...props} />
+    ) : pathname === "/work" ? (
+      <DailyWorkPage key={projectId} {...props} />
     ) : pathname === "/employees" ? (
       <RecordsPage kind="employees" {...props} />
     ) : pathname === "/labour" ? (
       <RecordsPage kind="labour" {...props} />
     ) : pathname === "/steel" ? (
       <RecordsPage kind="transactions" steelOnly {...props} />
-    ) : ["/stores", "/work", "/accounts", "/issues", "/concrete"].includes(
+    ) : ["/stores", "/accounts", "/issues", "/concrete"].includes(
         pathname,
       ) ? (
       <OperationsModule
@@ -354,7 +357,7 @@ export function AppShell() {
             <span>
               {mode === "demo"
                 ? "Local demo / V1.0"
-                : "Supabase machinery · other records local"}
+                : "Supabase machinery and Daily Work · other records local"}
             </span>
           </footer>
         </main>

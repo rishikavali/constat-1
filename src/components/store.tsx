@@ -21,10 +21,15 @@ import { BrowserStorage, Repository, STORAGE_KEY } from "@/lib/repository";
 import { createSeed, samplePhoto } from "@/lib/seed";
 import { createClient } from "@/lib/supabase/client";
 import {
+  workActivityFromRow,
+  workLogFromRow,
+} from "@/lib/supabase/daily-work";
+import {
   emptyCloudWorkspace,
   publicUserFromWorkspace,
   type CloudWorkspace,
 } from "@/lib/supabase/workspace";
+import type { WorkActivity, WorkLog } from "@/lib/operations-models";
 
 export type IdentityMode = "loading" | "demo" | "supabase";
 
@@ -67,7 +72,33 @@ type ContextValue = {
     projectId: string,
     enabled: boolean,
   ) => Promise<void>;
+  cloudDailyWork: CloudDailyWorkState;
+  refreshDailyWork: () => void;
 };
+
+type CloudDailyWorkState = {
+  organizationId: string;
+  projectId: string;
+  activities: WorkActivity[];
+  logs: WorkLog[];
+  loading: boolean;
+  error: string;
+};
+
+function emptyCloudDailyWork(
+  organizationId = "",
+  projectId = "",
+  loading = false,
+): CloudDailyWorkState {
+  return {
+    organizationId,
+    projectId,
+    activities: [],
+    logs: [],
+    loading,
+    error: "",
+  };
+}
 
 const Context = createContext<ContextValue | null>(null);
 
@@ -117,11 +148,16 @@ export function StoreProvider({
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [authError, setAuthError] = useState("");
+  const [cloudDailyWork, setCloudDailyWork] = useState<CloudDailyWorkState>(
+    emptyCloudDailyWork,
+  );
+  const [dailyWorkReloadToken, setDailyWorkReloadToken] = useState(0);
   const modeRef = useRef<IdentityMode>("loading");
   const workspaceRef = useRef(workspace);
   const selectionRef = useRef(selection);
   const repositoryKeyRef = useRef(STORAGE_KEY);
   const explicitAuthOperationRef = useRef(false);
+  const dailyWorkRequestRef = useRef(0);
 
   const switchRepositoryStorage = useCallback(
     (key: string, seed?: () => ReturnType<typeof createSeed>) => {
@@ -140,6 +176,16 @@ export function StoreProvider({
   const updateSelection = useCallback((next: { companyId: string; projectId: string }) => {
     selectionRef.current = next;
     setSelection(next);
+  }, []);
+
+  const refreshDailyWork = useCallback(() => {
+    setCloudDailyWork((current) =>
+      current.organizationId === selectionRef.current.companyId &&
+      current.projectId === selectionRef.current.projectId
+        ? { ...current, loading: true, error: "" }
+        : current,
+    );
+    setDailyWorkReloadToken((token) => token + 1);
   }, []);
 
   const cloudAccess = useCallback((): Access => {
@@ -610,6 +656,58 @@ export function StoreProvider({
     updateSelection,
   ]);
 
+  useEffect(() => {
+    const organizationId = selection.companyId;
+    const projectId = selection.projectId;
+    const requestId = ++dailyWorkRequestRef.current;
+
+    if (mode !== "supabase" || !organizationId || !projectId) {
+      return;
+    }
+
+    const load = async () => {
+      const [activitiesResult, logsResult] = await Promise.all([
+        supabase
+          .from("work_activities")
+          .select("*")
+          .eq("organization_id", organizationId)
+          .eq("project_id", projectId)
+          .order("name"),
+        supabase
+          .from("work_logs")
+          .select("*")
+          .eq("organization_id", organizationId)
+          .eq("project_id", projectId)
+          .order("record_date", { ascending: false })
+          .order("created_at", { ascending: false }),
+      ]);
+      if (
+        requestId !== dailyWorkRequestRef.current ||
+        selectionRef.current.companyId !== organizationId ||
+        selectionRef.current.projectId !== projectId
+      )
+        return;
+
+      const firstError = activitiesResult.error ?? logsResult.error;
+      if (firstError) {
+        setCloudDailyWork({
+          ...emptyCloudDailyWork(organizationId, projectId),
+          error: firstError.message || "Daily Work could not be loaded.",
+        });
+        return;
+      }
+      setCloudDailyWork({
+        organizationId,
+        projectId,
+        activities: (activitiesResult.data ?? []).map(workActivityFromRow),
+        logs: (logsResult.data ?? []).map(workLogFromRow),
+        loading: false,
+        error: "",
+      });
+    };
+    void load();
+  }, [dailyWorkReloadToken, mode, selection, supabase]);
+
   return (
     <Context.Provider
       value={{
@@ -632,6 +730,8 @@ export function StoreProvider({
         createOrganization,
         createProject,
         setProjectAccess,
+        cloudDailyWork,
+        refreshDailyWork,
       }}
     >
       {children}
@@ -674,5 +774,18 @@ export function useStore() {
     account.user?.role === "super_admin"
       ? ("Super Admin" as const)
       : ("Employee" as const);
-  return { ...ctx, db, ...account, purchaseRequests, role };
+  const scopedCloudWork =
+    ctx.cloudDailyWork.organizationId === ctx.selection.companyId &&
+    ctx.cloudDailyWork.projectId === ctx.selection.projectId;
+  const operationalDb =
+    ctx.mode === "supabase"
+      ? {
+          ...db,
+          workActivities: scopedCloudWork
+            ? ctx.cloudDailyWork.activities
+            : [],
+          workLogs: scopedCloudWork ? ctx.cloudDailyWork.logs : [],
+        }
+      : db;
+  return { ...ctx, db: operationalDb, ...account, purchaseRequests, role };
 }

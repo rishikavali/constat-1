@@ -1390,6 +1390,10 @@ export type Database = {
         Returns: string
       }
       ensure_my_profile: { Args: never; Returns: undefined }
+      initialize_default_work_activities: {
+        Args: { target_project_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       account_entry_type: "expense" | "receipt"

@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(25);
+select plan(27);
 
 create temporary table expected_application_tables (table_name text primary key);
 insert into expected_application_tables (table_name) values
@@ -74,8 +74,8 @@ select is(
     where grant_row.table_schema = 'public'
       and grant_row.grantee = 'authenticated'
   ),
-  12::bigint,
-  'authenticated has exactly the 12 table privileges used by the browser'
+  20::bigint,
+  'authenticated has exactly the 20 table privileges used by the browser'
 );
 
 select results_eq(
@@ -107,7 +107,15 @@ select results_eq(
         ('project_memberships', 'SELECT'),
         ('project_memberships', 'UPDATE'),
         ('projects', 'INSERT'),
-        ('projects', 'SELECT')
+        ('projects', 'SELECT'),
+        ('work_activities', 'DELETE'),
+        ('work_activities', 'INSERT'),
+        ('work_activities', 'SELECT'),
+        ('work_activities', 'UPDATE'),
+        ('work_logs', 'DELETE'),
+        ('work_logs', 'INSERT'),
+        ('work_logs', 'SELECT'),
+        ('work_logs', 'UPDATE')
     ) as expected(table_name, privilege_type)
     order by expected.table_name, expected.privilege_type
   $$,
@@ -263,6 +271,24 @@ select ok(
     'EXECUTE'
   ),
   'authenticated retains company-onboarding RPC execution'
+);
+
+select ok(
+  not has_function_privilege(
+    'anon',
+    'public.initialize_default_work_activities(uuid)',
+    'EXECUTE'
+  ),
+  'anon cannot initialize Daily Work configuration'
+);
+
+select ok(
+  has_function_privilege(
+    'authenticated',
+    'public.initialize_default_work_activities(uuid)',
+    'EXECUTE'
+  ),
+  'authenticated can call the guarded Daily Work initializer'
 );
 
 select is(
