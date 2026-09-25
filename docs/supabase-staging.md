@@ -4,19 +4,16 @@
 
 The confirmed staging project is `constat-staging`, reference
 `ckyhjqyswmswewmkwcnb`. Linking creates only the ignored local runtime file
-`supabase/.temp/project-ref`; it does not authorize a migration push. The three
-reviewed foundation migrations are deployed to staging. The local Phase 5
-Daily Work migration is not deployed.
+`supabase/.temp/project-ref`; it does not authorize a migration push. All four
+reviewed migrations through the Phase 5 Daily Work module are deployed to
+staging.
 
 The deployed migration order is:
 
 1. `20260919000100_initial_constat_schema.sql`
 2. `20260921000100_auth_workspace.sql`
 3. `20260924000100_harden_data_api_privileges.sql`
-
-The only current local-only migration is:
-
-1. `20260924000200_phase5_daily_work.sql`
+4. `20260924000200_phase5_daily_work.sql`
 
 Always preview the pending migration list with:
 
@@ -35,10 +32,9 @@ migration does not rely on that setting:
 - It removes all current application-table privileges from `anon` and
   `authenticated`, including `TRUNCATE`, `REFERENCES`, `TRIGGER`, and
   `MAINTAIN`.
-- Staging currently grants `authenticated` only the 12 table operations used
-  by the workspace and Machinery clients. The undeployed Daily Work migration
-  would add eight reviewed CRUD operations for `work_activities` and
-  `work_logs`, bringing the local expected matrix to 20.
+- Staging grants `authenticated` the reviewed 20 table operations used by the
+  workspace, Machinery, and Daily Work clients. The Daily Work portion is the
+  eight CRUD operations for `work_activities` and `work_logs`.
 - It gives `anon` no application-table access and no onboarding or private
   function execution.
 - It preserves explicit server-only `service_role` DML without putting a
@@ -51,7 +47,28 @@ migration does not rely on that setting:
 The complete local pgTAP suite must pass before any later deployment, including
 `data_api_grants.test.sql`, `phase2_auth_workspace_rls.test.sql`, and
 `phase3_machinery_rls.test.sql`, plus `phase5_daily_work_rls.test.sql` for the
-pending Daily Work migration.
+Daily Work boundary.
+
+## Phase 5 Daily Work smoke result
+
+A focused authenticated smoke test was completed against `constat-staging`
+through the committed application running locally. It used the existing
+staging Super Admin and the designated test projects `daily work north` and
+`daily work south`.
+
+- Default activities were loaded in `daily work north`.
+- An Earthwork log for 12.5 m³ produced one completed dashboard activity and a
+  matching Recent work entry.
+- `daily work south` did not show the North log. Returning to North and
+  refreshing retained it.
+- Updating the quantity to 13.5 m³ retained exactly one log.
+- Deleting the test log returned the dashboard work-activity total to zero.
+- The public `/`, `/login`, and `/signup` checks passed.
+
+Employee permissions have not been manually tested on staging. No hosted
+application deployment or production validation has occurred. This result
+verifies the Daily Work slice only; it does not complete the other Phase 5
+operational modules.
 
 ## Auth configuration before staging tests
 

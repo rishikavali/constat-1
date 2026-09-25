@@ -12,7 +12,7 @@ The browser stores retained after the authenticated Machinery cutover are:
 - `constat.workspace.v1`: selected company/project preference.
 - `constat.purchase-requests.v1`: purchase/payment-presentation records. This is intentionally excluded from the Supabase schema in this phase.
 
-The Phase 1 SQL migration is `supabase/migrations/20260919000100_initial_constat_schema.sql`. Phase 2 adds `supabase/migrations/20260921000100_auth_workspace.sql` without rewriting Phase 1. The additive `supabase/migrations/20260924000100_harden_data_api_privileges.sql` rebuilds the Data API grants around connected workflows. Those three migrations are deployed to `constat-staging`. Phase 5 adds the local-only `supabase/migrations/20260924000200_phase5_daily_work.sql`; it has not been deployed to staging. All four execute successfully under `supabase db reset --local`. The schema uses PostgreSQL’s standard `gen_random_uuid()` on the Supabase-supported PostgreSQL version and does not assume that `pgcrypto` was installed into a particular extension schema.
+The Phase 1 SQL migration is `supabase/migrations/20260919000100_initial_constat_schema.sql`. Phase 2 adds `supabase/migrations/20260921000100_auth_workspace.sql` without rewriting Phase 1. The additive `supabase/migrations/20260924000100_harden_data_api_privileges.sql` rebuilds the Data API grants around connected workflows. Phase 5 adds `supabase/migrations/20260924000200_phase5_daily_work.sql`. All four migrations execute successfully under `supabase db reset --local` and are deployed to `constat-staging`. The schema uses PostgreSQL’s standard `gen_random_uuid()` on the Supabase-supported PostgreSQL version and does not assume that `pgcrypto` was installed into a particular extension schema.
 
 ## Current browser-local entities and proposed tables
 
@@ -223,12 +223,16 @@ unchanged but is not uploaded, merged or used as fallback. The selected
 project's cloud rows replace local work arrays at the application selector
 boundary, so dashboard totals and recent-work lists cannot double-count them.
 See `docs/supabase-phase5-daily-work.md` for the complete runtime and permission
-boundary. The Phase 5 migration has not been deployed to staging.
+boundary and focused staging smoke-test record. Employee permissions have not
+been manually tested on staging, and no hosted application deployment or
+production validation has occurred. Daily Work remains the first module within
+Phase 5; the remaining Phase 5 modules are not complete.
 
 ## Deliberately deferred
 
 - Migrating operational modules other than Machinery and Daily Work, or migrating JSON backups, from browser storage to Supabase.
-- Applying any migration to a remote Supabase project.
+- Applying future operational migrations beyond Daily Work to a remote
+  Supabase project.
 - Organization invitations and membership approval UI.
 - A minimal project-directory RPC for requesting access without exposing unassigned project details.
 - Browser-data upload/cutover, dual-write, reconciliation, rollback, and JSON-backup compatibility with server data.

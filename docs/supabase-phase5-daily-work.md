@@ -3,8 +3,9 @@
 Daily Work is the first controlled module within the original Phase 5
 operational migration. The original ConStat Supabase roadmap still contains
 six phases. Phase 4 real-world testing is intentionally deferred, not marked
-complete, while this isolated Phase 5 module is prepared and verified locally.
-No expanded or replacement roadmap is introduced here.
+complete, while this isolated Phase 5 module is verified locally and through a
+focused staging smoke test. No expanded or replacement roadmap is introduced
+here.
 
 ## Runtime boundary
 
@@ -90,9 +91,27 @@ database error translation. Playwright exercises the cloud workflow against a
 fresh disposable local Supabase stack and keeps its service credential only in
 the test process.
 
-The first three reviewed migrations are deployed to `constat-staging`. The
-Phase 5 Daily Work migration has not been deployed there. No hosted data, Auth
-setting or environment configuration is changed by local Phase 5 validation.
+All four reviewed migrations, including
+`20260924000200_phase5_daily_work.sql`, are deployed to `constat-staging`.
+
+The authenticated staging smoke test used the existing staging Super Admin and
+the designated test projects `daily work north` and `daily work south`:
+
+- Default activities were loaded in `daily work north`.
+- An Earthwork log for 12.5 m³ appeared as one completed work activity on the
+  dashboard and appeared under Recent work.
+- Switching to `daily work south` hid the North log. Switching back to North
+  and refreshing preserved it.
+- Correcting the quantity to 13.5 m³ left exactly one work log.
+- Deleting that test log returned the dashboard to zero work activities.
+- The public `/`, `/login`, and `/signup` checks passed without reported
+  browser-console or server errors.
+
+Employee permissions have not been manually tested on staging. The database
+test suite covers the employee policy boundary, but that does not replace a
+hosted employee smoke test. No hosted application deployment or production
+validation has occurred. This verification covers Daily Work only and does not
+mark the remaining Phase 5 modules complete.
 
 ## Deferred
 
@@ -100,4 +119,5 @@ setting or environment configuration is changed by local Phase 5 validation.
 - A user-facing rollback/cutover assistant.
 - Realtime subscriptions and offline conflict resolution.
 - Migrating any other Phase 5 operational module.
-- Deploying or hosted-verifying the Phase 5 migration.
+- Manual staging verification with a designated employee account.
+- Hosted application deployment and production validation.
