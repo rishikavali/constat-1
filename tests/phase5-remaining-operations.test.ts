@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MediaReadError } from "@/components/cloud-media";
@@ -20,9 +20,13 @@ import {
   isPrivateMediaPath,
   mediaPathBelongsToRecord,
   mediaPaths,
+  queueMediaCleanup,
   removePrivateMedia,
+  retryPendingMediaCleanup,
   uploadRecordMedia,
 } from "@/lib/supabase/media";
+
+afterEach(() => vi.unstubAllGlobals());
 
 const stamp = "2026-09-25T10:00:00.000Z";
 const organizationId = "10000000-0000-0000-0000-000000000001";
@@ -326,22 +330,59 @@ describe("remaining Phase 5 Supabase mappings", () => {
 
   it("never sends unscoped cleanup paths to Storage", async () => {
     const removed: string[][] = [];
+    const safe = `${organizationId}/${projectId}/issues/${id}/photo.jpg`;
     const client = {
       storage: {
         from: () => ({
           remove: async (paths: string[]) => {
             removed.push(paths);
-            return { data: [], error: null };
+            return { data: [{ name: safe }], error: null };
           },
         }),
       },
     } as unknown as Parameters<typeof removePrivateMedia>[0];
-    const safe = `${organizationId}/${projectId}/issues/${id}/photo.jpg`;
 
     await expect(
       removePrivateMedia(client, ["../../unscoped.jpg", safe]),
     ).resolves.toBe(true);
     expect(removed).toEqual([[safe]]);
+  });
+
+  it("keeps RLS-denied and partially removed photos queued until Storage confirms deletion", async () => {
+    const items = new Map<string, string>();
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => items.set(key, value),
+      removeItem: (key: string) => items.delete(key),
+    });
+    const first = `${organizationId}/${projectId}/issues/${id}/first.jpg`;
+    const second = `${organizationId}/${projectId}/issues/${id}/second.jpg`;
+    const responses = [
+      { data: [{ name: first }], error: null },
+      { data: [], error: null },
+      { data: [{ name: second }], error: null },
+    ];
+    const attempted: string[][] = [];
+    const client = {
+      storage: {
+        from: () => ({
+          remove: async (paths: string[]) => {
+            attempted.push(paths);
+            return responses.shift();
+          },
+        }),
+      },
+    } as unknown as Parameters<typeof removePrivateMedia>[0];
+
+    queueMediaCleanup([first]);
+    await expect(removePrivateMedia(client, [first, second])).resolves.toBe(false);
+    expect([...items.values()].map((value) => JSON.parse(value))).toEqual([[second]]);
+    await retryPendingMediaCleanup(client, organizationId, projectId);
+    expect([...items.values()].map((value) => JSON.parse(value))).toEqual([[second]]);
+    await retryPendingMediaCleanup(client, organizationId, projectId);
+    expect(items.size).toBe(0);
+    expect(attempted).toEqual([[first, second], [second], [second]]);
   });
 
   it("renders a visible, retryable private-photo error", () => {

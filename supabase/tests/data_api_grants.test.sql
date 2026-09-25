@@ -272,6 +272,7 @@ select results_eq(
       values
         ('can_access_media_object'),
         ('can_access_project'),
+        ('can_delete_media_object'),
         ('can_manage_organization'),
         ('can_view_profile'),
         ('is_organization_admin'),

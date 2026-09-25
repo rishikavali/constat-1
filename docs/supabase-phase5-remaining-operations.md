@@ -59,21 +59,45 @@ operational entries, including the existing delete and Clear day actions.
 
 The migration creates the private `constat-private-media` Storage bucket for
 normalized JPEGs, with a 1 MiB object limit. Storage policies authorize
-project-scoped reads, uploads, and cleanup. Database triggers validate that a
-saved photo path belongs to its organization, project, record type, and record.
-Uploads that fail during a multi-photo save are cleaned up; failed later
-cleanup is queued for scoped retry. The browser never receives a service-role
+project-scoped reads and uploads. A photo cannot be deleted while any diesel,
+account, or issue record still references its path. Once unattached, the
+uploader may clean up their own object; another project member cannot delete
+that user's unrelated upload. On creation or photo correction, a newly
+attached path must identify an existing object in this private bucket owned by
+the signed-in uploader. This is checked by a database trigger, not a client-
+supplied uploader ID. An unchanged photo remains valid when another authorized
+user edits other fields. When an authorized user replaces a photo or
+deletes its record, a private, non-client-readable trigger grants that actor
+cleanup permission for the detached Storage object ID and path. A replacement
+upload at the same path cannot inherit that permission. This also lets an employee finish
+cleanup after editing a record whose photo was uploaded by another user.
+Photo-path validation runs when the photo or record ID changes, so changing an
+ID cannot strand an old-ID path. Failed uploads and later cleanup failures are
+queued for scoped browser retry. Storage may return no API error even when RLS
+deleted zero objects; the client clears only paths returned as actually deleted.
+The private cleanup authorizations remain available for that actor's later
+retry. Their eventual retention/pruning needs
+a separate reconciliation design. The browser never receives a service-role
 key. Diesel photos do not create Site Account entries automatically.
 
 ## Local verification recorded for this checkpoint
 
-- SQL/RLS: **182 assertions across 5 files passed** on disposable local
+- SQL/RLS: **219 assertions across 5 files passed** on disposable local
   Supabase. This covers grants, roles, tenant/project isolation, attendance
   atomicity, inventory and numbering, Custom Tracking history, and media
-  policy access.
-- Focused new unit tests: **10/10 passed**.
+  policy access, including attached-photo denial, first-attachment ownership
+  for issues, diesel and accounts, and cross-user cleanup.
+- Focused private Storage API cleanup test: **1/1 passed** using local
+  authenticated clients and a real JPEG upload. It verified attached-photo
+  denial, rejection of another user's unattached upload on issue creation or
+  correction without granting cleanup access, project isolation, reused-path
+  protection, and cleanup after an authorized editor detached or deleted the
+  legitimately attached record.
+- Focused remaining-operations unit tests: **11/11 passed**, including
+  partial and RLS-denied cleanup responses.
 - Focused Phase 5 Playwright Chromium flow: **1/1 passed**.
-- Full Playwright Chromium suite: **19/19 passed**.
+- Earlier full Playwright Chromium suite: **19/19 passed**; it was not rerun
+  after the focused media-policy correction.
 - A real normalized JPEG was uploaded, read through authorized private
   Storage access, denied to a different project, and cleaned up locally.
 
@@ -83,7 +107,7 @@ with global stable CLI `2.117.0` produced a Storage incompatibility. Use the
 compatible official beta CLI/runtime for local recreation until a stable
 release resolves that mismatch; do not patch Supabase-owned Storage schema.
 
-The full local code gate also passed: Vitest **75/75 across 12 files**,
+The full local code gate also passed: Vitest **76/76 across 12 files**,
 TypeScript typecheck, ESLint, warning-level local schema lint with no findings,
 and the production build using Next.js's supported Webpack fallback. The
 default Turbopack build failed in this environment when its CSS worker could
@@ -102,4 +126,6 @@ SQL, and build results are local validation, not hosted verification.
   before registered staging users can use these modules.
 - Staging employee permissions, media flows, and production behavior remain
   unverified.
+- Private cleanup authorizations are not pruned automatically; future media
+  reconciliation and retention work should address stale authorization rows.
 - Realtime and offline conflict handling remain outside this cutover.

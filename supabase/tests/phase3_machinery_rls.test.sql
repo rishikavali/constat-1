@@ -255,6 +255,21 @@ select is(
 );
 
 reset role;
+-- The Phase 5 media guard requires the referenced private uploads to exist and
+-- belong to the actor attaching them. These are disposable SQL test fixtures.
+insert into storage.objects (id, bucket_id, name, owner_id) values
+  (
+    '15000000-0000-0000-0000-000000000001',
+    'constat-private-media',
+    '12000000-0000-0000-0000-000000000001/13000000-0000-0000-0000-000000000001/diesel/14000000-0000-0000-0000-000000000003/meter.jpg',
+    '11000000-0000-0000-0000-000000000001'
+  ),
+  (
+    '15000000-0000-0000-0000-000000000002',
+    'constat-private-media',
+    '12000000-0000-0000-0000-000000000001/13000000-0000-0000-0000-000000000001/diesel/14000000-0000-0000-0000-000000000003/bill.jpg',
+    '11000000-0000-0000-0000-000000000001'
+  );
 insert into public.diesel_logs (
   id, organization_id, project_id, machine_id, record_date, litres,
   cost_per_litre, meter_reading, meter_photo, bill_photo

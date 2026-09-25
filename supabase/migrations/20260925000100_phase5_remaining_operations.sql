@@ -315,6 +315,9 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  newly_attached_paths text[];
+  new_path text;
 begin
   if tg_table_name = 'diesel_logs' then
     if not private.is_record_media_path(
@@ -329,12 +332,29 @@ begin
       raise exception 'The bill photo must belong to this diesel record.'
         using errcode = '23514';
     end if;
+    if tg_op = 'INSERT' then
+      newly_attached_paths := array[new.meter_photo, new.bill_photo];
+    else
+      newly_attached_paths := array[
+        case when new.meter_photo is distinct from old.meter_photo
+          then new.meter_photo end,
+        case when new.bill_photo is distinct from old.bill_photo
+          then new.bill_photo end
+      ];
+    end if;
   elsif tg_table_name = 'account_entries' then
     if new.photo is not null and not private.is_record_media_path(
       new.photo, new.organization_id, new.project_id, 'accounts', new.id
     ) then
       raise exception 'The receipt photo must belong to this account record.'
         using errcode = '23514';
+    end if;
+    if tg_op = 'INSERT' then
+      newly_attached_paths := array[new.photo];
+    else
+      newly_attached_paths := array[
+        case when new.photo is distinct from old.photo then new.photo end
+      ];
     end if;
   elsif tg_table_name = 'site_issues' then
     if new.photo is not null and not private.is_record_media_path(
@@ -343,7 +363,29 @@ begin
       raise exception 'The issue photo must belong to this issue record.'
         using errcode = '23514';
     end if;
+    if tg_op = 'INSERT' then
+      newly_attached_paths := array[new.photo];
+    else
+      newly_attached_paths := array[
+        case when new.photo is distinct from old.photo then new.photo end
+      ];
+    end if;
   end if;
+
+  -- Path shape alone does not prove attachment authority. Otherwise a project
+  -- member could attach and detach another user's upload to gain cleanup
+  -- permission. Existing paths remain valid for another authorized editor.
+  foreach new_path in array newly_attached_paths loop
+    if new_path is not null and not exists (
+      select 1 from storage.objects object
+      where object.bucket_id = 'constat-private-media'
+        and object.name = new_path
+        and object.owner_id = auth.uid()::text
+    ) then
+      raise exception 'A newly attached photo must be an existing upload owned by you.'
+        using errcode = '23514';
+    end if;
+  end loop;
   return new;
 end;
 $$;
@@ -352,15 +394,15 @@ revoke execute on function private.validate_operational_media_paths()
 from public, anon, authenticated;
 
 create trigger diesel_logs_validate_media_paths
-before insert or update of meter_photo, bill_photo on public.diesel_logs
+before insert or update of id, meter_photo, bill_photo on public.diesel_logs
 for each row execute function private.validate_operational_media_paths();
 
 create trigger account_entries_validate_media_paths
-before insert or update of photo on public.account_entries
+before insert or update of id, photo on public.account_entries
 for each row execute function private.validate_operational_media_paths();
 
 create trigger site_issues_validate_media_paths
-before insert or update of photo on public.site_issues
+before insert or update of id, photo on public.site_issues
 for each row execute function private.validate_operational_media_paths();
 
 -- Browser photos are stored in one private bucket. Paths have the form:
@@ -422,6 +464,142 @@ from public, anon, authenticated;
 grant execute on function private.can_access_media_object(text)
 to authenticated;
 
+-- The audit payload intentionally excludes photo paths. Record the actor who
+-- actually detached each path so that an editor can finish cleanup even when
+-- someone else uploaded the object. This table is private and never writable
+-- or readable through the Data API.
+create table private.media_cleanup_authorizations (
+  object_id uuid not null,
+  object_name text not null,
+  actor_id uuid not null,
+  authorized_at timestamptz not null default now(),
+  primary key (object_id, actor_id)
+);
+
+alter table private.media_cleanup_authorizations enable row level security;
+revoke all on table private.media_cleanup_authorizations
+from public, anon, authenticated;
+
+create function private.authorize_detached_media_cleanup()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  old_path text;
+  detached_paths text[];
+  record_kind text;
+  actor uuid := auth.uid();
+begin
+  if actor is null then return null; end if;
+
+  if tg_table_name = 'diesel_logs' then
+    record_kind := 'diesel';
+    if tg_op = 'DELETE' then
+      detached_paths := array[old.meter_photo, old.bill_photo];
+    else
+      detached_paths := array[
+        case when old.meter_photo is distinct from new.meter_photo
+          then old.meter_photo end,
+        case when old.bill_photo is distinct from new.bill_photo
+          then old.bill_photo end
+      ];
+    end if;
+  elsif tg_table_name = 'account_entries' then
+    record_kind := 'accounts';
+    if tg_op = 'DELETE' then
+      detached_paths := array[old.photo];
+    else
+      detached_paths := array[
+        case when old.photo is distinct from new.photo then old.photo end
+      ];
+    end if;
+  else
+    record_kind := 'issues';
+    if tg_op = 'DELETE' then
+      detached_paths := array[old.photo];
+    else
+      detached_paths := array[
+        case when old.photo is distinct from new.photo then old.photo end
+      ];
+    end if;
+  end if;
+
+  foreach old_path in array detached_paths loop
+    if old_path is not null and private.is_record_media_path(
+      old_path, old.organization_id, old.project_id, record_kind, old.id
+    ) then
+      insert into private.media_cleanup_authorizations (
+        object_id, object_name, actor_id
+      )
+      select object.id, object.name, actor
+      from storage.objects object
+      where object.bucket_id = 'constat-private-media'
+        and object.name = old_path
+      on conflict (object_id, actor_id) do nothing;
+    end if;
+  end loop;
+  return null;
+end;
+$$;
+
+revoke execute on function private.authorize_detached_media_cleanup()
+from public, anon, authenticated;
+
+create trigger diesel_logs_authorize_media_cleanup
+after update of meter_photo, bill_photo or delete on public.diesel_logs
+for each row execute function private.authorize_detached_media_cleanup();
+
+create trigger account_entries_authorize_media_cleanup
+after update of photo or delete on public.account_entries
+for each row execute function private.authorize_detached_media_cleanup();
+
+create trigger site_issues_authorize_media_cleanup
+after update of photo or delete on public.site_issues
+for each row execute function private.authorize_detached_media_cleanup();
+
+create function private.can_delete_media_object(
+  target_object_id uuid,
+  target_object_name text,
+  object_owner_id text
+)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null or not private.can_access_media_object(target_object_name) then
+    return false;
+  end if;
+
+  if exists (
+    select 1 from public.diesel_logs
+    where meter_photo = target_object_name or bill_photo = target_object_name
+  ) or exists (
+    select 1 from public.account_entries where photo = target_object_name
+  ) or exists (
+    select 1 from public.site_issues where photo = target_object_name
+  ) then
+    return false;
+  end if;
+
+  return object_owner_id = auth.uid()::text or exists (
+    select 1 from private.media_cleanup_authorizations cleanup
+    where cleanup.object_id = target_object_id
+      and cleanup.object_name = target_object_name
+      and cleanup.actor_id = auth.uid()
+  );
+end;
+$$;
+
+revoke execute on function private.can_delete_media_object(uuid, text, text)
+from public, anon, authenticated;
+grant execute on function private.can_delete_media_object(uuid, text, text)
+to authenticated;
+
 create policy constat_private_media_select
 on storage.objects for select
 to authenticated
@@ -444,7 +622,7 @@ on storage.objects for delete
 to authenticated
 using (
   bucket_id = 'constat-private-media'
-  and private.can_access_media_object(name)
+  and private.can_delete_media_object(id, name, owner_id)
 );
 
 -- Default privileges remain deny-by-default. No new application table or

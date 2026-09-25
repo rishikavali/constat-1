@@ -98,6 +98,12 @@ export function queueMediaCleanup(paths: string[]) {
   ]);
 }
 
+function clearConfirmedMediaCleanup(paths: string[]) {
+  if (typeof window === "undefined" || !paths.length) return;
+  const removed = new Set(paths);
+  writeCleanupQueue(readCleanupQueue().filter((path) => !removed.has(path)));
+}
+
 export async function removePrivateMedia(
   supabase: Client,
   paths: string[],
@@ -105,11 +111,12 @@ export async function removePrivateMedia(
   const unique = [...new Set(paths.filter(isPrivateMediaPath))];
   if (!unique.length) return true;
   const result = await supabase.storage.from(PRIVATE_MEDIA_BUCKET).remove(unique);
-  if (result.error) {
-    queueMediaCleanup(unique);
-    return false;
-  }
-  return true;
+  // Storage may report no API error while RLS silently removes zero rows.
+  const removed = new Set(result.data?.map((file) => file.name) ?? []);
+  const pending = unique.filter((path) => !removed.has(path));
+  clearConfirmedMediaCleanup(unique.filter((path) => removed.has(path)));
+  queueMediaCleanup(pending);
+  return pending.length === 0;
 }
 
 export async function retryPendingMediaCleanup(
@@ -123,7 +130,7 @@ export async function retryPendingMediaCleanup(
   if (!queued.length) return;
   const result = await supabase.storage.from(PRIVATE_MEDIA_BUCKET).remove(queued);
   if (!result.error) {
-    const removed = new Set(queued);
+    const removed = new Set(result.data?.map((file) => file.name) ?? []);
     writeCleanupQueue(allQueued.filter((path) => !removed.has(path)));
   }
 }

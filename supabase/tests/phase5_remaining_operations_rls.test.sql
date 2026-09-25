@@ -105,6 +105,13 @@ select is(
   3::bigint,
   'private media has only the scoped read, create, and delete policies the client uses'
 );
+select ok(
+  (select qual like '%can_delete_media_object%'
+    from pg_policies where schemaname = 'storage'
+      and tablename = 'objects'
+      and policyname = 'constat_private_media_delete'),
+  'Storage deletion uses the guarded cleanup helper'
+);
 
 select ok(
   has_function_privilege(
@@ -168,6 +175,25 @@ select ok(
   ),
   'the media validation trigger is security-definer with a fixed empty search path'
 );
+select ok(
+  (
+    select function_record.prosecdef
+      and function_record.proconfig @> array['search_path=""']::text[]
+    from pg_proc function_record
+    join pg_namespace namespace on namespace.oid = function_record.pronamespace
+    where namespace.nspname = 'private'
+      and function_record.proname = 'can_delete_media_object'
+  ),
+  'the private-media deletion guard is security-definer with a fixed empty search path'
+);
+select ok(
+  not has_table_privilege(
+    'authenticated', 'private.media_cleanup_authorizations', 'SELECT'
+  ) and not has_table_privilege(
+    'authenticated', 'private.media_cleanup_authorizations', 'INSERT'
+  ),
+  'browser clients cannot inspect or mint cleanup authorizations'
+);
 
 insert into storage.objects (id, bucket_id, name, owner_id) values
   (
@@ -180,6 +206,96 @@ insert into storage.objects (id, bucket_id, name, owner_id) values
     '65000000-0000-0000-0000-000000000002',
     'constat-private-media',
     '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000002/issues/64000000-0000-0000-0000-000000000009/south.jpg',
+    '61000000-0000-0000-0000-000000000001'
+  ),
+  (
+    '65000000-0000-0000-0000-000000000003',
+    'constat-private-media',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000010/own-unattached.jpg',
+    '61000000-0000-0000-0000-000000000002'
+  ),
+  (
+    '65000000-0000-0000-0000-000000000004',
+    'constat-private-media',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000011/other-unattached.jpg',
+    '61000000-0000-0000-0000-000000000001'
+  ),
+  (
+    '65000000-0000-0000-0000-000000000005',
+    'constat-private-media',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000009/to-delete.jpg',
+    '61000000-0000-0000-0000-000000000001'
+  ),
+  (
+    '65000000-0000-0000-0000-000000000006',
+    'constat-private-media',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000008/replacement.jpg',
+    '61000000-0000-0000-0000-000000000002'
+  ),
+  (
+    '65000000-0000-0000-0000-000000000007',
+    'constat-private-media',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000008/other-unattached.jpg',
+    '61000000-0000-0000-0000-000000000001'
+  ),
+  (
+    '65000000-0000-0000-0000-000000000008',
+    'constat-private-media',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/diesel/64000000-0000-0000-0000-000000000005/meter.jpg',
+    '61000000-0000-0000-0000-000000000002'
+  ),
+  (
+    '65000000-0000-0000-0000-000000000009',
+    'constat-private-media',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/diesel/64000000-0000-0000-0000-000000000005/bill.jpg',
+    '61000000-0000-0000-0000-000000000002'
+  ),
+  (
+    '65000000-0000-0000-0000-000000000010',
+    'constat-private-media',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/diesel/64000000-0000-0000-0000-000000000005/other-meter.jpg',
+    '61000000-0000-0000-0000-000000000001'
+  ),
+  (
+    '65000000-0000-0000-0000-000000000011',
+    'constat-private-media',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/diesel/64000000-0000-0000-0000-000000000013/other-new-meter.jpg',
+    '61000000-0000-0000-0000-000000000001'
+  ),
+  (
+    '65000000-0000-0000-0000-000000000012',
+    'constat-private-media',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/accounts/64000000-0000-0000-0000-000000000006/receipt.jpg',
+    '61000000-0000-0000-0000-000000000002'
+  ),
+  (
+    '65000000-0000-0000-0000-000000000013',
+    'constat-private-media',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/accounts/64000000-0000-0000-0000-000000000006/receipt-corrected.jpg',
+    '61000000-0000-0000-0000-000000000002'
+  ),
+  (
+    '65000000-0000-0000-0000-000000000014',
+    'constat-private-media',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/accounts/64000000-0000-0000-0000-000000000006/other-receipt.jpg',
+    '61000000-0000-0000-0000-000000000001'
+  ),
+  (
+    '65000000-0000-0000-0000-000000000015',
+    'constat-private-media',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/accounts/64000000-0000-0000-0000-000000000014/other-new-receipt.jpg',
+    '61000000-0000-0000-0000-000000000001'
+  ),
+  (
+    '65000000-0000-0000-0000-000000000016',
+    'constat-private-media',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/diesel/64000000-0000-0000-0000-000000000005/replacement-meter.jpg',
+    '61000000-0000-0000-0000-000000000001'
+  ),
+  (
+    '65000000-0000-0000-0000-000000000017',
+    'constat-private-media',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/diesel/64000000-0000-0000-0000-000000000005/other-bill.jpg',
     '61000000-0000-0000-0000-000000000001'
   );
 
@@ -252,6 +368,27 @@ select lives_ok(
     )$$,
   'Super Admin can configure Custom Tracking'
 );
+select lives_ok(
+  $$insert into public.site_issues (
+      id, organization_id, project_id, record_date, type, title,
+      description, severity, status, photo
+    ) values
+    (
+      '64000000-0000-0000-0000-000000000008',
+      '62000000-0000-0000-0000-000000000001',
+      '63000000-0000-0000-0000-000000000001', current_date,
+      'safety', 'Attached photo', 'Owner upload', 'high', 'open',
+      '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000008/north.jpg'
+    ),
+    (
+      '64000000-0000-0000-0000-000000000009',
+      '62000000-0000-0000-0000-000000000001',
+      '63000000-0000-0000-0000-000000000001', current_date,
+      'safety', 'Record to delete', 'Owner upload', 'high', 'open',
+      '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000009/to-delete.jpg'
+    )$$,
+  'Super Admin records two photos before another user edits the issues'
+);
 
 reset role;
 select set_config('request.jwt.claim.sub', '61000000-0000-0000-0000-000000000002', true);
@@ -297,33 +434,140 @@ select ok(
   ),
   'an employee cannot access private media for an unassigned project'
 );
-select set_config('storage.allow_delete_query', 'true', true);
-delete from storage.objects
-where id = '65000000-0000-0000-0000-000000000002';
-reset role;
 select ok(
-  exists (
-    select 1 from storage.objects
-    where id = '65000000-0000-0000-0000-000000000002'
+  not private.can_delete_media_object(
+    '65000000-0000-0000-0000-000000000002',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000002/issues/64000000-0000-0000-0000-000000000009/south.jpg',
+    '61000000-0000-0000-0000-000000000001'
   ),
-  'Storage deletion policy hides an unassigned project object'
+  'cleanup is denied for an unassigned project'
 );
-select set_config('request.jwt.claim.sub', '61000000-0000-0000-0000-000000000002', true);
-select set_config('request.jwt.claims', '{"sub":"61000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
-set local role authenticated;
-delete from storage.objects
-where id = '65000000-0000-0000-0000-000000000001';
-reset role;
 select ok(
-  not exists (
-    select 1 from storage.objects
-    where id = '65000000-0000-0000-0000-000000000001'
+  not private.can_delete_media_object(
+    '65000000-0000-0000-0000-000000000001',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000008/north.jpg',
+    '61000000-0000-0000-0000-000000000001'
   ),
-  'Storage deletion policy permits cleanup in an assigned project'
+  'cleanup is denied while a record still references the photo'
 );
-select set_config('request.jwt.claim.sub', '61000000-0000-0000-0000-000000000002', true);
-select set_config('request.jwt.claims', '{"sub":"61000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
-set local role authenticated;
+select ok(
+  not private.can_delete_media_object(
+    '65000000-0000-0000-0000-000000000004',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000011/other-unattached.jpg',
+    '61000000-0000-0000-0000-000000000001'
+  ),
+  'cleanup is denied for another user’s unrelated unattached upload'
+);
+select ok(
+  private.can_delete_media_object(
+    '65000000-0000-0000-0000-000000000003',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000010/own-unattached.jpg',
+    '61000000-0000-0000-0000-000000000002'
+  ),
+  'the uploader can clean up their own unattached photo'
+);
+select throws_matching(
+  $$insert into public.site_issues (
+      id, organization_id, project_id, record_date, type, title,
+      description, severity, status, photo
+    ) values (
+      '64000000-0000-0000-0000-000000000011',
+      '62000000-0000-0000-0000-000000000001',
+      '63000000-0000-0000-0000-000000000001', current_date,
+      'safety', 'Forged attachment', 'Must be rejected', 'high', 'open',
+      '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000011/other-unattached.jpg'
+    )$$,
+  'existing upload owned by you',
+  'an employee cannot create an issue attaching another user’s upload'
+);
+select ok(
+  not exists (select 1 from public.site_issues
+    where id = '64000000-0000-0000-0000-000000000011')
+    and not private.can_delete_media_object(
+      '65000000-0000-0000-0000-000000000004',
+      '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000011/other-unattached.jpg',
+      '61000000-0000-0000-0000-000000000001'
+    ),
+  'the rejected issue attachment cannot mint a cleanup permission'
+);
+select throws_matching(
+  $$update public.site_issues set photo =
+      '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000008/other-unattached.jpg'
+    where id = '64000000-0000-0000-0000-000000000008'$$,
+  'existing upload owned by you',
+  'an employee cannot correct an issue with another user’s unattached upload'
+);
+select ok(
+  not private.can_delete_media_object(
+    '65000000-0000-0000-0000-000000000007',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000008/other-unattached.jpg',
+    '61000000-0000-0000-0000-000000000001'
+  ),
+  'the rejected issue correction cannot mint a cleanup permission'
+);
+select throws_matching(
+  $$update public.site_issues set photo =
+      '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000008/missing.jpg'
+    where id = '64000000-0000-0000-0000-000000000008'$$,
+  'existing upload owned by you',
+  'an otherwise valid path cannot be attached without a Storage object'
+);
+select lives_ok(
+  $$update public.site_issues set title = 'Edited without changing photo',
+      photo = photo
+    where id = '64000000-0000-0000-0000-000000000008'$$,
+  'another employee can edit ordinary issue fields without re-owning the photo'
+);
+select throws_matching(
+  $$update public.site_issues set id =
+      '64000000-0000-0000-0000-000000000012'
+    where id = '64000000-0000-0000-0000-000000000008'$$,
+  'must belong to this issue record',
+  'changing a photographed record ID cannot strand its old photo path'
+);
+select lives_ok(
+  $$update public.site_issues set photo =
+      '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000008/replacement.jpg'
+    where id = '64000000-0000-0000-0000-000000000008'$$,
+  'another authorized employee may replace the owner’s photo'
+);
+select ok(
+  private.can_delete_media_object(
+    '65000000-0000-0000-0000-000000000001',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000008/north.jpg',
+    '61000000-0000-0000-0000-000000000001'
+  ),
+  'the editor who detached another user’s photo gains cleanup permission'
+);
+select ok(
+  not private.can_delete_media_object(
+    '65000000-0000-0000-0000-000000000007',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000008/north.jpg',
+    '61000000-0000-0000-0000-000000000001'
+  ),
+  'a cleanup grant cannot be reused for a different Storage object ID'
+);
+select ok(
+  not private.can_delete_media_object(
+    '65000000-0000-0000-0000-000000000006',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000008/replacement.jpg',
+    '61000000-0000-0000-0000-000000000002'
+  ),
+  'the replacement remains protected while still attached'
+);
+select lives_ok(
+  $$delete from public.site_issues where id =
+      '64000000-0000-0000-0000-000000000009'$$,
+  'an authorized employee can delete a record with an owner-uploaded photo'
+);
+select ok(
+  private.can_delete_media_object(
+    '65000000-0000-0000-0000-000000000005',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/issues/64000000-0000-0000-0000-000000000009/to-delete.jpg',
+    '61000000-0000-0000-0000-000000000001'
+  ),
+  'the deleting employee gains cleanup permission for the former owner’s photo'
+);
 
 select lives_ok(
   $$select public.save_technical_attendance_day(
@@ -438,6 +682,31 @@ select lives_ok(
     )$$,
   'employees can record concrete consumption'
 );
+select throws_matching(
+  $$insert into public.diesel_logs (
+      id, organization_id, project_id, machine_id, record_date, litres,
+      cost_per_litre, meter_reading, meter_photo
+    ) values (
+      '64000000-0000-0000-0000-000000000013',
+      '62000000-0000-0000-0000-000000000001',
+      '63000000-0000-0000-0000-000000000001',
+      '64000000-0000-0000-0000-000000000003', current_date,
+      25, 92, 1300,
+      '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/diesel/64000000-0000-0000-0000-000000000013/other-new-meter.jpg'
+    )$$,
+  'existing upload owned by you',
+  'an employee cannot create a diesel log using another user’s meter upload'
+);
+select ok(
+  not exists (select 1 from public.diesel_logs
+    where id = '64000000-0000-0000-0000-000000000013')
+    and not private.can_delete_media_object(
+      '65000000-0000-0000-0000-000000000011',
+      '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/diesel/64000000-0000-0000-0000-000000000013/other-new-meter.jpg',
+      '61000000-0000-0000-0000-000000000001'
+    ),
+  'the rejected diesel attachment does not grant cleanup authority'
+);
 select lives_ok(
   $$insert into public.diesel_logs (
       id, organization_id, project_id, machine_id, record_date, litres,
@@ -455,20 +724,51 @@ select lives_ok(
 );
 select throws_matching(
   $$update public.diesel_logs set meter_photo =
+      '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/diesel/64000000-0000-0000-0000-000000000005/other-meter.jpg'
+    where id = '64000000-0000-0000-0000-000000000005'$$,
+  'existing upload owned by you',
+  'an employee cannot correct a diesel photo with another user’s upload'
+);
+select ok(
+  not private.can_delete_media_object(
+    '65000000-0000-0000-0000-000000000010',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/diesel/64000000-0000-0000-0000-000000000005/other-meter.jpg',
+    '61000000-0000-0000-0000-000000000001'
+  ),
+  'the rejected diesel correction does not grant cleanup authority'
+);
+select throws_matching(
+  $$update public.diesel_logs set bill_photo =
+      '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/diesel/64000000-0000-0000-0000-000000000005/other-bill.jpg'
+    where id = '64000000-0000-0000-0000-000000000005'$$,
+  'existing upload owned by you',
+  'a diesel bill correction cannot attach another user’s upload'
+);
+select throws_matching(
+  $$update public.diesel_logs set meter_photo =
       '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000002/diesel/64000000-0000-0000-0000-000000000005/meter.jpg'
     where id = '64000000-0000-0000-0000-000000000005'$$,
   'must belong to this diesel record',
   'a manipulated project path cannot be attached to a diesel record'
 );
+select throws_matching(
+  $$update public.diesel_logs set id =
+      '64000000-0000-0000-0000-000000000015'
+    where id = '64000000-0000-0000-0000-000000000005'$$,
+  'must belong to this diesel record',
+  'a diesel record ID cannot change while its meter or bill photo uses the old ID'
+);
 select lives_ok(
   $$insert into public.account_entries (
-      organization_id, project_id, record_date, entry_type, category_id,
-      description, amount, payment_mode, party
+      id, organization_id, project_id, record_date, entry_type, category_id,
+      description, amount, payment_mode, party, photo
     ) select
+      '64000000-0000-0000-0000-000000000006',
       organization_id, project_id, current_date, 'expense', id,
-      'Site purchase', 1200, 'cash', 'Supplier'
+      'Site purchase', 1200, 'cash', 'Supplier',
+      '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/accounts/64000000-0000-0000-0000-000000000006/receipt.jpg'
     from public.account_categories where name = 'Site Expense'$$,
-  'employees can record a numbered site account entry'
+  'the uploader can create a numbered site account entry with a receipt'
 );
 select is(
   (select entry_number from public.account_entries), 'SITE-0001',
@@ -498,6 +798,58 @@ select ok(
   exists (select 1 from public.account_entries where entry_number = 'SITE-0001')
     and not exists (select 1 from public.account_entries where entry_number = 'SITE-9999'),
   'the database preserves immutable account numbering on correction'
+);
+select throws_matching(
+  $$update public.account_entries set photo =
+      '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/accounts/64000000-0000-0000-0000-000000000006/other-receipt.jpg'
+    where entry_number = 'SITE-0001'$$,
+  'existing upload owned by you',
+  'an employee cannot correct a receipt with another user’s upload'
+);
+select ok(
+  not private.can_delete_media_object(
+    '65000000-0000-0000-0000-000000000014',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/accounts/64000000-0000-0000-0000-000000000006/other-receipt.jpg',
+    '61000000-0000-0000-0000-000000000001'
+  ),
+  'the rejected receipt correction does not grant cleanup authority'
+);
+select lives_ok(
+  $$update public.account_entries set photo =
+      organization_id::text || '/' || project_id::text ||
+      '/accounts/' || id::text || '/receipt-corrected.jpg'
+    where entry_number = 'SITE-0001'$$,
+  'the uploader can correct a record-scoped receipt photo'
+);
+select throws_matching(
+  $$update public.account_entries set id =
+      '64000000-0000-0000-0000-000000000016'
+    where entry_number = 'SITE-0001'$$,
+  'must belong to this account record',
+  'an account record ID cannot strand its receipt photo at the old path'
+);
+select throws_matching(
+  $$insert into public.account_entries (
+      id, organization_id, project_id, record_date, entry_type, category_id,
+      description, amount, payment_mode, party, photo
+    ) select
+      '64000000-0000-0000-0000-000000000014',
+      organization_id, project_id, current_date, 'expense', id,
+      'Forged receipt', 50, 'cash', 'Supplier',
+      '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/accounts/64000000-0000-0000-0000-000000000014/other-new-receipt.jpg'
+    from public.account_categories where name = 'Site Expense'$$,
+  'existing upload owned by you',
+  'an employee cannot create an account entry with another user’s receipt'
+);
+select ok(
+  not exists (select 1 from public.account_entries
+    where id = '64000000-0000-0000-0000-000000000014')
+    and not private.can_delete_media_object(
+      '65000000-0000-0000-0000-000000000015',
+      '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/accounts/64000000-0000-0000-0000-000000000014/other-new-receipt.jpg',
+      '61000000-0000-0000-0000-000000000001'
+    ),
+  'the rejected account attachment does not grant cleanup authority'
 );
 select lives_ok(
   $$insert into public.site_issues (
@@ -598,6 +950,51 @@ select throws_matching(
     )$$,
   'row-level security|foreign key',
   'organization identifier manipulation cannot bypass isolation'
+);
+
+reset role;
+select set_config('request.jwt.claim.sub', '61000000-0000-0000-0000-000000000001', true);
+select set_config('request.jwt.claims', '{"sub":"61000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+set local role authenticated;
+
+select lives_ok(
+  $$update public.diesel_logs set notes = 'Owner corrected description',
+      meter_photo = meter_photo
+    where id = '64000000-0000-0000-0000-000000000005'$$,
+  'another authorized editor can retain the uploader’s diesel photo'
+);
+select lives_ok(
+  $$update public.account_entries set description = 'Owner corrected entry',
+      photo = photo
+    where id = '64000000-0000-0000-0000-000000000006'$$,
+  'another authorized editor can retain the uploader’s account receipt'
+);
+select lives_ok(
+  $$update public.diesel_logs set meter_photo =
+      '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/diesel/64000000-0000-0000-0000-000000000005/replacement-meter.jpg'
+    where id = '64000000-0000-0000-0000-000000000005'$$,
+  'the authorized editor can replace a coworker’s diesel photo with their own upload'
+);
+select ok(
+  private.can_delete_media_object(
+    '65000000-0000-0000-0000-000000000008',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/diesel/64000000-0000-0000-0000-000000000005/meter.jpg',
+    '61000000-0000-0000-0000-000000000002'
+  ),
+  'the detaching editor can clean up the coworker’s former diesel photo'
+);
+select lives_ok(
+  $$update public.account_entries set photo = null
+    where id = '64000000-0000-0000-0000-000000000006'$$,
+  'the authorized editor can detach a coworker’s receipt'
+);
+select ok(
+  private.can_delete_media_object(
+    '65000000-0000-0000-0000-000000000013',
+    '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/accounts/64000000-0000-0000-0000-000000000006/receipt-corrected.jpg',
+    '61000000-0000-0000-0000-000000000002'
+  ),
+  'the detaching editor can clean up the coworker’s former account receipt'
 );
 
 reset role;

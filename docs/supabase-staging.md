@@ -78,10 +78,17 @@ operational modules.
 The remaining operational modules—Workforce, Custom Tracking, Materials,
 Stores, Concrete, Diesel, Accounts, and Issues—are implemented locally with
 project-scoped cloud dashboard inputs and private media Storage. Local SQL/RLS
-tests passed **182 assertions across 5 files**; focused new unit tests passed
-**10/10**; the focused Phase 5 Chromium test passed **1/1**; and the full
+tests passed **219 assertions across 5 files**; focused remaining-operations unit tests passed
+**11/11** and full Vitest **76/76**; the focused Phase 5 Chromium test passed **1/1**; and the earlier full
 Chromium suite passed **19/19**. A real normalized JPEG upload/read and
-cross-project Storage denial were verified on disposable local Supabase.
+cross-project Storage denial were verified on disposable local Supabase. After
+the media-policy correction, a focused local Storage API cleanup test passed
+**1/1**; the full Chromium suite was not rerun. The new policy denies deletion
+of attached photos and another user's unattached upload, while a private
+trigger permits the authorized detaching editor to clean up the former photo.
+Database first-attachment checks require the existing private upload to belong
+to the signed-in actor; local two-user tests rejected forged attachments on
+record creation and correction without minting cleanup permission.
 These checks do not verify the new migration or app on staging.
 
 Browser-local history remains preserved but is not automatically imported.
