@@ -180,7 +180,7 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
             )}
             <Button
               type="submit"
-              disabled={!ready || !!authError || isSubmitting}
+              disabled={!ready || isSubmitting}
             >
               {isSubmitting
                 ? "Please wait…"

@@ -22,6 +22,12 @@ import type { Collection, Database, RecordFor } from "@/lib/models";
 import { createSeed, samplePhoto } from "@/lib/seed";
 import { createClient } from "@/lib/supabase/client";
 import {
+  authUserFromResult,
+  shouldReloadWorkspaceForAuthEvent,
+  WorkspaceReadGate,
+  workspaceReadFailureMessage,
+} from "@/lib/supabase/session-state";
+import {
   workActivityFromRow,
   workLogFromRow,
 } from "@/lib/supabase/daily-work";
@@ -242,6 +248,7 @@ export function StoreProvider({
   const selectionRef = useRef(selection);
   const repositoryKeyRef = useRef(STORAGE_KEY);
   const explicitAuthOperationRef = useRef(false);
+  const workspaceReadGateRef = useRef(new WorkspaceReadGate());
   const dailyWorkRequestRef = useRef(0);
   const cloudDomainRequestsRef = useRef<Record<CloudDomain, number>>(
     Object.fromEntries(cloudDomainNames.map((domain) => [domain, 0])) as Record<CloudDomain, number>,
@@ -265,6 +272,30 @@ export function StoreProvider({
     selectionRef.current = next;
     setSelection(next);
   }, []);
+
+  const clearCloudWorkspace = useCallback(() => {
+    const empty = emptyCloudWorkspace();
+    workspaceRef.current = empty;
+    setWorkspace(empty);
+    updateSelection({ companyId: "", projectId: "" });
+    dailyWorkRequestRef.current += 1;
+    for (const domain of cloudDomainNames)
+      cloudDomainRequestsRef.current[domain] += 1;
+    setCloudDailyWork(emptyCloudDailyWork());
+    setCloudDomains(emptyCloudDomains());
+    switchRepositoryStorage(STORAGE_KEY, () =>
+      createSeed(samplePhoto(), samplePhoto("bill")),
+    );
+    updateMode("supabase");
+    repo.refreshAccess();
+  }, [repo, switchRepositoryStorage, updateMode, updateSelection]);
+
+  const transitionIdentity = useCallback((userId: string | null, loading: boolean) => {
+    workspaceReadGateRef.current.transition(userId);
+    clearCloudWorkspace();
+    setAuthError("");
+    setReady(!loading);
+  }, [clearCloudWorkspace]);
 
   const refreshDailyWork = useCallback(() => {
     setCloudDailyWork((current) =>
@@ -362,135 +393,158 @@ export function StoreProvider({
   const loadWorkspace = useCallback(async (
     authUserOverride?: CloudWorkspace["authUser"],
   ) => {
-    setAuthError("");
-    const authUser =
-      authUserOverride === undefined
-        ? (await supabase.auth.getUser()).data.user
-        : authUserOverride;
-    if (!authUser) {
-      switchRepositoryStorage(STORAGE_KEY, () =>
-        createSeed(samplePhoto(), samplePhoto("bill")),
-      );
-      const empty = emptyCloudWorkspace();
-      workspaceRef.current = empty;
-      setWorkspace(empty);
-      updateSelection({ companyId: "", projectId: "" });
-      updateMode("supabase");
-      repo.refreshAccess();
-      return;
-    }
-
-    switchRepositoryStorage(operationalStorageKey(authUser.id));
-
-    const profileResult = await supabase.rpc("ensure_my_profile");
-    if (profileResult.error) throw profileResult.error;
-
-    const [profile, organizations, memberships, projects, projectMemberships] =
-      await Promise.all([
-        supabase.from("profiles").select("*").eq("id", authUser.id).single(),
-        supabase
-          .from("organizations")
-          .select("*")
-          .eq("status", "active")
-          .order("name"),
-        supabase
-          .from("organization_memberships")
-          .select("*")
-          .order("created_at"),
-        supabase.from("projects").select("*").order("name"),
-        supabase
-          .from("project_memberships")
-          .select("*")
-          .order("created_at"),
-      ]);
-    const firstError = [
-      profile.error,
-      organizations.error,
-      memberships.error,
-      projects.error,
-      projectMemberships.error,
-    ].find(Boolean);
-    if (firstError) throw firstError;
-
-    const memberRows = memberships.data ?? [];
-    const profileIds = [...new Set(memberRows.map((row) => row.profile_id))];
-    const memberProfiles = profileIds.length
-      ? await supabase
-          .from("profiles")
-          .select("id, full_name, username")
-          .in("id", profileIds)
-      : { data: [], error: null };
-    if (memberProfiles.error) throw memberProfiles.error;
-    const profileById = new Map(
-      (memberProfiles.data ?? []).map((row) => [row.id, row]),
-    );
-
-    const next: CloudWorkspace = {
-      authUser,
-      profile: profile.data,
-      organizations: organizations.data ?? [],
-      organizationMemberships: memberRows.map((row) => ({
-        ...row,
-        profile: profileById.get(row.profile_id) ?? null,
-      })),
-      projects: projects.data ?? [],
-      projectMemberships: projectMemberships.data ?? [],
-    };
-    workspaceRef.current = next;
-    setWorkspace(next);
-    updateMode("supabase");
-
-    const ownOrganizationIds = new Set(
-      next.organizationMemberships
-        .filter(
-          (row) => row.profile_id === authUser.id && row.status === "approved",
-        )
-        .map((row) => row.organization_id),
-    );
-    let saved = { companyId: "", projectId: "" };
+    const gate = workspaceReadGateRef.current;
+    const requestId = gate.begin();
+    let requestUserId: string | null | undefined;
     try {
-      saved = JSON.parse(
-        localStorage.getItem(workspacePreferenceKey(authUser.id)) ?? "null",
-      ) ?? { companyId: "", projectId: "" };
-    } catch {
-      /* Workspace selection is optional. */
-    }
-    const companyId = ownOrganizationIds.has(saved.companyId)
-      ? saved.companyId
-      : next.organizations.find((row) => ownOrganizationIds.has(row.id))?.id ??
-        "";
-    const allowedProjects = next.projects.filter(
-      (project) => project.organization_id === companyId,
-    );
-    const projectId = allowedProjects.some(
-      (project) => project.id === saved.projectId,
-    )
-      ? saved.projectId
-      : allowedProjects[0]?.id ?? "";
-    updateSelection({ companyId, projectId });
+      const authUser =
+        authUserOverride === undefined
+          ? authUserFromResult(await supabase.auth.getUser())
+          : authUserOverride;
+      if (!gate.isLatest(requestId)) return false;
+      requestUserId = authUser?.id ?? null;
+      const adopted = gate.adopt(requestId, requestUserId);
+      if (!adopted.current) return false;
+      if (adopted.changed) {
+        clearCloudWorkspace();
+        setReady(false);
+      }
+      if (!authUser) {
+        clearCloudWorkspace();
+        if (!gate.isCurrent(requestId, requestUserId)) return false;
+        setAuthError("");
+        setReady(true);
+        return true;
+      }
 
-    repo.syncWorkspaceCatalog(
-      next.organizations.map((organization) => ({
-        id: organization.id,
-        name: organization.name,
-        createdAt: isoTimestamp(organization.created_at),
-        updatedAt: isoTimestamp(organization.updated_at),
-      })),
-      next.projects.map((project) => ({
-        id: project.id,
-        companyId: project.organization_id,
-        name: project.name,
-        siteName: project.site_name,
-        location: project.location,
-        description: project.description ?? "",
-        startDate: project.start_date,
-        status: statusLabel(project.status),
-        createdAt: isoTimestamp(project.created_at),
-        updatedAt: isoTimestamp(project.updated_at),
-      })),
-    );
-    repo.refreshAccess();
+      switchRepositoryStorage(operationalStorageKey(authUser.id));
+
+      const profileResult = await supabase.rpc("ensure_my_profile");
+      if (profileResult.error) throw profileResult.error;
+      if (!gate.isCurrent(requestId, requestUserId)) return false;
+
+      const [profile, organizations, memberships, projects, projectMemberships] =
+        await Promise.all([
+          supabase.from("profiles").select("*").eq("id", authUser.id).single(),
+          supabase
+            .from("organizations")
+            .select("*")
+            .eq("status", "active")
+            .order("name"),
+          supabase
+            .from("organization_memberships")
+            .select("*")
+            .order("created_at"),
+          supabase.from("projects").select("*").order("name"),
+          supabase
+            .from("project_memberships")
+            .select("*")
+            .order("created_at"),
+        ]);
+      const firstError = [
+        profile.error,
+        organizations.error,
+        memberships.error,
+        projects.error,
+        projectMemberships.error,
+      ].find(Boolean);
+      if (firstError) throw firstError;
+
+      const memberRows = memberships.data ?? [];
+      const profileIds = [...new Set(memberRows.map((row) => row.profile_id))];
+      const memberProfiles = profileIds.length
+        ? await supabase
+            .from("profiles")
+            .select("id, full_name, username")
+            .in("id", profileIds)
+        : { data: [], error: null };
+      if (memberProfiles.error) throw memberProfiles.error;
+      const profileById = new Map(
+        (memberProfiles.data ?? []).map((row) => [row.id, row]),
+      );
+
+      if (!gate.isCurrent(requestId, requestUserId)) return false;
+      const next: CloudWorkspace = {
+        authUser,
+        profile: profile.data,
+        organizations: organizations.data ?? [],
+        organizationMemberships: memberRows.map((row) => ({
+          ...row,
+          profile: profileById.get(row.profile_id) ?? null,
+        })),
+        projects: projects.data ?? [],
+        projectMemberships: projectMemberships.data ?? [],
+      };
+      workspaceRef.current = next;
+      setWorkspace(next);
+      updateMode("supabase");
+
+      const ownOrganizationIds = new Set(
+        next.organizationMemberships
+          .filter(
+            (row) => row.profile_id === authUser.id && row.status === "approved",
+          )
+          .map((row) => row.organization_id),
+      );
+      let saved = { companyId: "", projectId: "" };
+      try {
+        saved = JSON.parse(
+          localStorage.getItem(workspacePreferenceKey(authUser.id)) ?? "null",
+        ) ?? { companyId: "", projectId: "" };
+      } catch {
+        /* Workspace selection is optional. */
+      }
+      const companyId = ownOrganizationIds.has(saved.companyId)
+        ? saved.companyId
+        : next.organizations.find((row) => ownOrganizationIds.has(row.id))?.id ??
+          "";
+      const allowedProjects = next.projects.filter(
+        (project) => project.organization_id === companyId,
+      );
+      const projectId = allowedProjects.some(
+        (project) => project.id === saved.projectId,
+      )
+        ? saved.projectId
+        : allowedProjects[0]?.id ?? "";
+      updateSelection({ companyId, projectId });
+
+      repo.syncWorkspaceCatalog(
+        next.organizations.map((organization) => ({
+          id: organization.id,
+          name: organization.name,
+          createdAt: isoTimestamp(organization.created_at),
+          updatedAt: isoTimestamp(organization.updated_at),
+        })),
+        next.projects.map((project) => ({
+          id: project.id,
+          companyId: project.organization_id,
+          name: project.name,
+          siteName: project.site_name,
+          location: project.location,
+          description: project.description ?? "",
+          startDate: project.start_date,
+          status: statusLabel(project.status),
+          createdAt: isoTimestamp(project.created_at),
+          updatedAt: isoTimestamp(project.updated_at),
+        })),
+      );
+      repo.refreshAccess();
+      setAuthError("");
+      setReady(true);
+      return true;
+    } catch (caught) {
+      if (
+        gate.isLatest(requestId) &&
+        (requestUserId === undefined || gate.isCurrent(requestId, requestUserId))
+      ) {
+        setAuthError(workspaceReadFailureMessage(caught));
+        setReady(true);
+        throw caught;
+      }
+      return false;
+    }
   }, [
+    clearCloudWorkspace,
     repo,
     supabase,
     switchRepositoryStorage,
@@ -506,6 +560,7 @@ export function StoreProvider({
         account.email === normalized || account.username === normalized,
     );
     if (demo) {
+      transitionIdentity(null, false);
       switchRepositoryStorage(STORAGE_KEY, () =>
         createSeed(samplePhoto(), samplePhoto("bill")),
       );
@@ -533,7 +588,10 @@ export function StoreProvider({
         password,
       });
       if (result.error) throw new Error(result.error.message);
-      await loadWorkspace(result.data.user);
+      if (workspaceReadGateRef.current.currentUserId !== result.data.user.id)
+        transitionIdentity(result.data.user.id, true);
+      if (!(await loadWorkspace(result.data.user)))
+        throw new Error("The signed-in account changed. Please try again.");
     } finally {
       explicitAuthOperationRef.current = false;
     }
@@ -557,8 +615,12 @@ export function StoreProvider({
         },
       });
       if (result.error) throw new Error(result.error.message);
-      if (result.data.session && result.data.user)
-        await loadWorkspace(result.data.user);
+      if (result.data.session && result.data.user) {
+        if (workspaceReadGateRef.current.currentUserId !== result.data.user.id)
+          transitionIdentity(result.data.user.id, true);
+        if (!(await loadWorkspace(result.data.user)))
+          throw new Error("The signed-in account changed. Please try again.");
+      }
       return { confirmationRequired: !result.data.session };
     } finally {
       explicitAuthOperationRef.current = false;
@@ -569,25 +631,27 @@ export function StoreProvider({
     const previousMode = modeRef.current;
     const demoResponse = await fetch("/auth/demo", { method: "DELETE" });
     if (!demoResponse.ok) throw new Error("Could not clear the demo session.");
-    if (previousMode === "demo") auth.logout();
-    else {
+    if (previousMode === "demo") {
+      transitionIdentity(null, false);
+      auth.logout();
+    } else {
+      // Hide the workspace immediately, but do not navigate to /login until
+      // Supabase has cleared the server-visible session cookie.
+      transitionIdentity(null, true);
       explicitAuthOperationRef.current = true;
       try {
         const result = await supabase.auth.signOut();
         if (result.error) throw new Error(result.error.message);
+        setReady(true);
+      } catch (caught) {
+        // A failed sign-out may leave a valid session. Re-verify it without
+        // restoring any workspace from a stale pre-sign-out request.
+        await loadWorkspace().catch(() => undefined);
+        throw caught;
       } finally {
         explicitAuthOperationRef.current = false;
       }
     }
-    const empty = emptyCloudWorkspace();
-    workspaceRef.current = empty;
-    setWorkspace(empty);
-    updateMode("supabase");
-    updateSelection({ companyId: "", projectId: "" });
-    switchRepositoryStorage(STORAGE_KEY, () =>
-      createSeed(samplePhoto(), samplePhoto("bill")),
-    );
-    repo.refreshAccess();
   }
 
   async function createOrganization(name: string) {
@@ -699,30 +763,45 @@ export function StoreProvider({
       } catch (caught) {
         if (active)
           setAuthError(
-            `Could not open your account. ${caught instanceof Error ? caught.message : "Please try again."}`,
+            `Could not open your account. ${workspaceReadFailureMessage(caught)}`,
           );
       } finally {
-        if (active) setReady(true);
+        if (
+          active &&
+          (modeRef.current === "demo" || !workspaceReadGateRef.current.hasStarted)
+        )
+          setReady(true);
       }
     };
     void initialize();
 
-    const authSubscription = supabase.auth.onAuthStateChange((_event, session) => {
+    const authSubscription = supabase.auth.onAuthStateChange((event, session) => {
+      const eventUserId = session?.user.id ?? null;
       if (
         !active ||
         modeRef.current === "demo" ||
-        explicitAuthOperationRef.current
+        explicitAuthOperationRef.current ||
+        !shouldReloadWorkspaceForAuthEvent(
+          event,
+          eventUserId,
+          workspaceReadGateRef.current.currentUserId,
+        )
       )
         return;
+      if (event === "SIGNED_OUT") {
+        transitionIdentity(null, false);
+        return;
+      }
+      if (event === "SIGNED_IN" && eventUserId)
+        transitionIdentity(eventUserId, true);
       window.setTimeout(() => {
-        void loadWorkspace(session?.user ?? null).catch((caught) => {
-          if (active)
-            setAuthError(
-              caught instanceof Error
-                ? caught.message
-                : "The session could not be refreshed.",
-            );
-        });
+        if (
+          !active ||
+          modeRef.current === "demo" ||
+          workspaceReadGateRef.current.currentUserId !== eventUserId
+        )
+          return;
+        void loadWorkspace(session?.user ?? null).catch(() => undefined);
       }, 0);
     });
     const storageHandler = (event: StorageEvent) => {
@@ -755,6 +834,7 @@ export function StoreProvider({
     purchases,
     repo,
     supabase,
+    transitionIdentity,
     updateMode,
     updateSelection,
   ]);
@@ -1267,7 +1347,13 @@ export function StoreProvider({
         login,
         signup,
         logout,
-        refreshWorkspace: () => loadWorkspace(workspaceRef.current.authUser),
+        refreshWorkspace: async () => {
+          try {
+            await loadWorkspace();
+          } catch {
+            // The latest request retains its visible error until a retry succeeds.
+          }
+        },
         createOrganization,
         createProject,
         setProjectAccess,

@@ -2,8 +2,9 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useStore } from "./store";
+import { Button } from "./ui";
 export function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { ready, user, mode, workspace, authError } = useStore();
+  const { ready, user, mode, workspace, authError, refreshWorkspace } = useStore();
   const router = useRouter();
   const path = usePathname();
   const hasOrganization = workspace.organizationMemberships.some(
@@ -30,6 +31,9 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     return (
       <main id="main-content" className="loading">
         <p role="alert">{authError}</p>
+        <Button type="button" onClick={() => void refreshWorkspace()}>
+          Try again
+        </Button>
       </main>
     );
   if (!ready || target)
