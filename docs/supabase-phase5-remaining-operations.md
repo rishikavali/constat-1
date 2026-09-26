@@ -115,17 +115,20 @@ not bind a local port; the Webpack build compiled and generated all routes.
 After the Machinery project-scope correction, focused Phase 5 and Machinery
 browser regressions each passed 1/1. `git diff --check` passed.
 
-The new migration is **not applied to `constat-staging`**. The application
-changes are local-only, not pushed, and not deployed. The recorded browser,
-SQL, and build results are local validation, not hosted verification.
+At this earlier local checkpoint the fifth migration was pending. It has
+since been applied to `constat-staging`, followed by migrations 6–8. The
+application changes have not been pushed or deployed. The recorded browser,
+SQL, and build results in this section are local validation, not hosted
+verification; later focused hosted checks are documented in
+[staging status](supabase-staging.md).
 
 ## Remaining limits
 
 - Browser-local history needs an explicit, validated import and rollback path.
-- The new migration and application require staging review and deployment
-  before registered staging users can use these modules.
-- Staging employee permissions, media flows, and production behavior remain
-  unverified.
+- The application still requires deployment before hosted users can use the
+  newly committed module code from a hosted app origin.
+- Later focused staging Employee and media checks passed with designated test
+  identities; production behavior remains unverified.
 - Private cleanup authorizations are not pruned automatically; future media
   reconciliation and retention work should address stale authorization rows.
 - Realtime and offline conflict handling remain outside this cutover.

@@ -1,6 +1,6 @@
 # ConStat — Construction Statistics Tracker
 
-A V1 beta built with Next.js App Router, TypeScript, Supabase Auth/PostgreSQL, React Hook Form, Zod, Lucide, and Recharts. Registered accounts, companies, memberships and projects use Supabase with Row Level Security. Registered operational modules use Supabase; demo accounts remain browser-local. The Employee-onboarding migration is on staging, but the application has not been deployed. Employee deactivation remains local-only.
+A V1 beta built with Next.js App Router, TypeScript, Supabase Auth/PostgreSQL, React Hook Form, Zod, Lucide, and Recharts. Registered accounts, companies, memberships and projects use Supabase with Row Level Security. Registered operational modules use Supabase; demo accounts remain browser-local. All eight reviewed migrations are on staging, but the matching application has not been pushed or deployed. Hosted Employee deactivation remains untested.
 
 ## Run locally
 
@@ -74,7 +74,7 @@ Supabase owns registered identity, company/project access, and—within the curr
 
 ## Deployment status
 
-The sixth migration, `20260926000100_employee_onboarding.sql`, was applied to `constat-staging` and its focused flow was smoke-tested through the local app. The Employee-deactivation migration, `20260926000200_employee_deactivation.sql`, remains local-only. No hosted application deployment or production validation has occurred. Browser-local history requires a separate import plan; the demo JSON backup is not a cloud migration tool.
+All eight migrations through `20260926000300_company_billing_draft.sql` are on `constat-staging`. Employee onboarding was smoke-tested through the local app; the hosted Employee-deactivation action is not yet tested. The billing tables were empty after deployment, existing designated test projects remained accessible, and checkout remains disabled. No hosted application deployment or production validation has occurred. Browser-local history requires a separate import plan; the demo JSON backup is not a cloud migration tool.
 
 ## Expanded V1 modules
 

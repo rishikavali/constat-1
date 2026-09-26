@@ -4,14 +4,13 @@
 
 The confirmed staging project is `constat-staging`, reference
 `ckyhjqyswmswewmkwcnb`. Linking creates only the ignored local runtime file
-`supabase/.temp/project-ref`; it does not authorize a migration push. Six
-reviewed migrations through Employee onboarding were applied to staging by
-2026-09-26. A final linked dry run found no pending migrations at that point.
-The matching application changes have not been pushed or deployed. The later
-Employee-deactivation and company-billing migrations remain local. The
-billing foundation's paid-site gate is dormant for legacy companies; neither
-checkout nor paid-site activation is available in the application. No billing
-migration, payment flow, or revised app has been deployed to staging.
+`supabase/.temp/project-ref`; it does not authorize a migration push. All eight
+reviewed migrations through Employee deactivation and the company-billing
+foundation were applied to staging on 2026-09-26. A linked dry run then showed
+no pending migration, seed, or custom role. The matching application changes
+have not been pushed or deployed. The billing foundation's paid-site gate is
+dormant for legacy companies; neither checkout nor paid-site activation is
+available in the application. No payment flow or revised app has been deployed.
 
 The deployed migration order is:
 
@@ -21,6 +20,8 @@ The deployed migration order is:
 4. `20260924000200_phase5_daily_work.sql`
 5. `20260925000100_phase5_remaining_operations.sql`
 6. `20260926000100_employee_onboarding.sql`
+7. `20260926000200_employee_deactivation.sql`
+8. `20260926000300_company_billing_draft.sql`
 
 Always preview the pending migration list with:
 
@@ -45,13 +46,17 @@ migration does not rely on that setting:
   adds only `SELECT` on `employee_invitations` for company Super Admins under
   RLS; its three new RPCs are executable by authenticated users with their own
   database-side authorization checks.
+- The seventh migration adds the guarded Employee-deactivation RPC. The eighth
+  adds two billing tables with authenticated `SELECT` only, a guarded unpaid
+  site-request RPC, and a read-only project-access-status RPC. Browser roles
+  cannot set a paid period, mark a site paid, or arm enforcement.
 - It gives `anon` no application-table access and no onboarding or private
   function execution.
 - It preserves explicit server-only `service_role` DML without putting a
   secret or service-role key in application code.
 - It removes automatic future table, sequence, and function grants from the
   browser roles. Each future module must opt in through its migration.
-- All 24 deployed application tables keep RLS enabled. Grants open an
+- All 26 deployed application tables keep RLS enabled. Grants open an
   operation; RLS still decides which tenant, project, role, and row can use it.
 
 The complete local pgTAP suite must pass before any later deployment, including
@@ -103,11 +108,25 @@ and its focused hosted flow were verified later.
 
 Browser-local history remains preserved but is not automatically imported.
 The registered `/data` page does not offer the demo's incomplete browser JSON
-export as a cloud backup. Staging has the six migrations listed above. No
+export as a cloud backup. Staging has the eight migrations listed above. No
 hosted application deployment or production validation has occurred. Focused
 hosted Employee restrictions and project/media isolation were subsequently
 tested with designated staging identities. A separate invitation, confirmed
 signup, approval, North-only access, and audited cleanup smoke test also passed.
+
+## Employee deactivation and billing-foundation rollout
+
+Migrations 7 and 8 were applied in order after a linked dry run listed only
+those files. Remote migration history records all eight, and a subsequent dry
+run found nothing pending. Linked schema lint reported no errors. Read-only
+checks confirmed both new billing tables were empty, RLS was enabled on both,
+`anon` had no table access, and `authenticated` had no billing-table update
+grant. The browser may request an unpaid site choice but cannot charge or
+activate it. A read-only check under an approved Super Admin identity for the
+designated staging company confirmed North and South project access still
+passes; no project or billing record was changed. The hosted Employee
+deactivation **action remains untested** because no disposable identity was
+designated for deactivation. The application has not been pushed or deployed.
 
 Recreating the compatible local Storage runtime currently requires the
 temporary official Supabase CLI beta (`2.118.0-beta.90`, Storage API

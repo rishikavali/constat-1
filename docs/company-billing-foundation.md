@@ -1,11 +1,13 @@
-# Company billing foundation (local draft only)
+# Company billing foundation (checkout disabled)
 
 This is a provider-independent foundation, **not a checkout or verified
 payment system**.
-Migration `20260926000300_company_billing_draft.sql` has been applied only to
-disposable local Supabase. It has not been applied to `constat-staging`, and no
-application code has been pushed or deployed for this work. No Razorpay charge,
-subscription, webhook, or live-mode operation has been made or tested.
+Migration `20260926000300_company_billing_draft.sql` was applied to
+`constat-staging` after local validation. Its billing tables were verified
+empty, and the designated company Super Admin retained access to both test
+projects. Application code has not been pushed or deployed for this work. No
+Razorpay charge, subscription, webhook, or live-mode operation has been made
+or tested.
 
 ## Approved product rule
 
