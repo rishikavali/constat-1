@@ -134,6 +134,18 @@ test("verified Employee invitation, approval and first sign-in stay within one p
     await expect(employeePage.getByLabel("Current project")).not.toContainText(
       southName,
     );
+    await page.getByRole("button", { name: "Deactivate Employee" }).first().click();
+    const confirmation = page.getByRole("dialog", {
+      name: "Deactivate Employee?",
+    });
+    await confirmation.getByRole("button", { name: "Deactivate Employee" }).click();
+    await expect(confirmation).toHaveCount(0);
+    await employeePage.reload();
+    await expect(employeePage).toHaveURL(/\/onboarding\/company$/);
+    await expect(employeePage.getByRole("heading", {
+      name: "Employee access deactivated.",
+    })).toBeVisible();
+    await expect(employeePage.getByLabel("Current project")).toHaveCount(0);
   } finally {
     await employeeContext.close();
   }

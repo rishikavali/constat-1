@@ -1,6 +1,6 @@
 # ConStat — Construction Statistics Tracker
 
-A V1 beta built with Next.js App Router, TypeScript, Supabase Auth/PostgreSQL, React Hook Form, Zod, Lucide, and Recharts. Registered accounts, companies, memberships and projects use Supabase with Row Level Security. Registered operational modules use Supabase; demo accounts remain browser-local. Employee invitation and approval is implemented locally but has not been applied to staging or deployed.
+A V1 beta built with Next.js App Router, TypeScript, Supabase Auth/PostgreSQL, React Hook Form, Zod, Lucide, and Recharts. Registered accounts, companies, memberships and projects use Supabase with Row Level Security. Registered operational modules use Supabase; demo accounts remain browser-local. The Employee-onboarding migration is on staging, but the application has not been deployed. Employee deactivation remains local-only.
 
 ## Run locally
 
@@ -60,7 +60,7 @@ All operational views are scoped by project ID. The demo repository preserves it
 
 The demo database is a versioned JSON document under `constat.database.v1` in localStorage. It survives refresh but belongs to this browser and origin. Tabs listen for storage changes. Existing browser-local history is preserved but not automatically imported into registered cloud projects. The registered `/data` page does not present browser JSON as a complete cloud backup.
 
-`src/lib/images.ts` accepts JPEG, PNG, or WebP up to 25 MB, resizes to a maximum dimension of 1200 pixels, and encodes compressed JPEG. Demo images remain in browser JSON backups. Registered diesel, account, and issue photos use the local private, project-scoped Supabase Storage implementation; this bucket and its policies have not yet been applied to staging.
+`src/lib/images.ts` accepts JPEG, PNG, or WebP up to 25 MB, resizes to a maximum dimension of 1200 pixels, and encodes compressed JPEG. Demo images remain in browser JSON backups. Registered diesel, account, and issue photos use private, project-scoped Supabase Storage; the bucket and its policies are on staging. A hosted application deployment and production validation have not occurred.
 
 ## Sample data and reset
 
@@ -74,7 +74,7 @@ Supabase owns registered identity, company/project access, and—within the curr
 
 ## Deployment status
 
-The sixth migration, `20260926000100_employee_onboarding.sql`, is local only and has not been applied to `constat-staging`. Do not use the new invitation flow against staging until the migration and app code receive separate release approval. Browser-local history requires a separate import plan; the demo JSON backup is not a cloud migration tool.
+The sixth migration, `20260926000100_employee_onboarding.sql`, was applied to `constat-staging` and its focused flow was smoke-tested through the local app. The Employee-deactivation migration, `20260926000200_employee_deactivation.sql`, remains local-only. No hosted application deployment or production validation has occurred. Browser-local history requires a separate import plan; the demo JSON backup is not a cloud migration tool.
 
 ## Expanded V1 modules
 

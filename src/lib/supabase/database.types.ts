@@ -1448,6 +1448,10 @@ export type Database = {
         Args: { target_email: string; target_organization_id: string }
         Returns: string
       }
+      deactivate_employee_membership: {
+        Args: { target_membership_id: string }
+        Returns: undefined
+      }
       create_organization_with_owner: {
         Args: { organization_name: string }
         Returns: string

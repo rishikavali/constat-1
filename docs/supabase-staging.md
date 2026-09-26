@@ -4,12 +4,11 @@
 
 The confirmed staging project is `constat-staging`, reference
 `ckyhjqyswmswewmkwcnb`. Linking creates only the ignored local runtime file
-`supabase/.temp/project-ref`; it does not authorize a migration push. The five
-reviewed migrations through the Phase 5 remaining-operations module were
-reported applied to staging before this Employee-onboarding task. The new
-`20260926000100_employee_onboarding.sql` migration is **local only** and was
-not applied to staging. Its matching application changes are not pushed or
-deployed. This task did not re-query or modify staging.
+`supabase/.temp/project-ref`; it does not authorize a migration push. Six
+reviewed migrations through Employee onboarding were applied to staging by
+2026-09-26. A final linked dry run found no pending migrations at that point.
+The matching application changes have not been pushed or deployed. The later
+Employee-deactivation migration remains local.
 
 The deployed migration order is:
 
@@ -18,6 +17,7 @@ The deployed migration order is:
 3. `20260924000100_harden_data_api_privileges.sql`
 4. `20260924000200_phase5_daily_work.sql`
 5. `20260925000100_phase5_remaining_operations.sql`
+6. `20260926000100_employee_onboarding.sql`
 
 Always preview the pending migration list with:
 
@@ -38,7 +38,7 @@ migration does not rely on that setting:
   `MAINTAIN`.
 - The first four migrations grant `authenticated` the reviewed 20 table
   operations used by the workspace, Machinery, and Daily Work clients. The
-  fifth adds the Phase 5 operational table grants. The sixth local migration
+  fifth adds the Phase 5 operational table grants. The sixth migration
   adds only `SELECT` on `employee_invitations` for company Super Admins under
   RLS; its three new RPCs are executable by authenticated users with their own
   database-side authorization checks.
@@ -48,9 +48,8 @@ migration does not rely on that setting:
   secret or service-role key in application code.
 - It removes automatic future table, sequence, and function grants from the
   browser roles. Each future module must opt in through its migration.
-- All 23 deployed application tables keep RLS enabled. The local sixth table
-  also has RLS. Grants open an operation; RLS
-  still decides which tenant, project, role, and row can use it.
+- All 24 deployed application tables keep RLS enabled. Grants open an
+  operation; RLS still decides which tenant, project, role, and row can use it.
 
 The complete local pgTAP suite must pass before any later deployment, including
 `data_api_grants.test.sql`, `phase2_auth_workspace_rls.test.sql`, and
@@ -96,16 +95,16 @@ Database first-attachment checks require the existing private upload to belong
 to the signed-in actor; local two-user tests rejected forged attachments on
 record creation and correction without minting cleanup permission.
 Those local checks did not verify the fifth migration or app on staging;
-subsequent hosted checks were separate. They do not verify the local sixth
-Employee-onboarding migration.
+subsequent hosted checks were separate. The sixth Employee-onboarding migration
+and its focused hosted flow were verified later.
 
 Browser-local history remains preserved but is not automatically imported.
 The registered `/data` page does not offer the demo's incomplete browser JSON
-export as a cloud backup. Staging has the five migrations listed above, not
-the local sixth migration. No hosted application deployment or production
-validation has occurred. Focused hosted Employee restrictions and project/media
-isolation were subsequently tested with designated staging identities; the
-new in-app invitation/approval flow has not been hosted-tested.
+export as a cloud backup. Staging has the six migrations listed above. No
+hosted application deployment or production validation has occurred. Focused
+hosted Employee restrictions and project/media isolation were subsequently
+tested with designated staging identities. A separate invitation, confirmed
+signup, approval, North-only access, and audited cleanup smoke test also passed.
 
 Recreating the compatible local Storage runtime currently requires the
 temporary official Supabase CLI beta (`2.118.0-beta.90`, Storage API

@@ -30,6 +30,11 @@ export function CompanyOnboarding() {
       membership.profile_id === workspace.authUser?.id &&
       membership.status === "pending",
   );
+  const inactiveMembership = workspace.organizationMemberships.some(
+    (membership) =>
+      membership.profile_id === workspace.authUser?.id &&
+      membership.status === "inactive",
+  );
   return (
     <AuthGuard>
       <main className="status-page onboarding-page" id="main-content">
@@ -38,11 +43,19 @@ export function CompanyOnboarding() {
           <Building2 size={32} />
           <span className="eyebrow">COMPANY SETUP</span>
           <h1>
-            {pendingMembership
+            {inactiveMembership
+              ? "Employee access deactivated."
+              : pendingMembership
               ? "Waiting for approval."
               : "Join or create a company."}
           </h1>
-          {pendingMembership ? (
+          {inactiveMembership ? (
+            <p>
+              Your company access was deactivated by a Super Admin. Existing
+              records are retained. Contact your company administrator if you
+              believe this is a mistake.
+            </p>
+          ) : pendingMembership ? (
             <>
               <p>
                 Your Employee request is pending. Ask your company Super Admin
@@ -347,6 +360,7 @@ export function CloudUserManagement() {
     setProjectAccess,
     createEmployeeInvitation,
     approveEmployeeMembership,
+    deactivateEmployeeMembership,
     refreshWorkspace,
   } = useStore();
   const [saving, setSaving] = useState("");
@@ -354,6 +368,7 @@ export function CloudUserManagement() {
   const [inviteCode, setInviteCode] = useState({ companyId: "", value: "" });
   const [inviteError, setInviteError] = useState("");
   const [approving, setApproving] = useState("");
+  const [deactivating, setDeactivating] = useState("");
   const [selectedProjects, setSelectedProjects] = useState<string[]>([]);
   const projects = workspace.projects.filter(
     (project) => project.organization_id === selection.companyId,
@@ -592,8 +607,61 @@ export function CloudUserManagement() {
               </div>
             ),
           },
+          {
+            title: "Account access",
+            render: (membership) => (
+              <Button
+                type="button"
+                variant="danger"
+                disabled={Boolean(saving)}
+                onClick={() => setDeactivating(membership.id)}
+              >
+                Deactivate Employee
+              </Button>
+            ),
+          },
         ]}
       />
+      <Modal
+        open={Boolean(deactivating)}
+        onClose={() => setDeactivating("")}
+        title="Deactivate Employee?"
+        description="This removes company access and revokes every project assignment. Existing site records and audit history remain."
+      >
+        <div className="form-actions">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={saving === "deactivate"}
+            onClick={() => setDeactivating("")}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            disabled={saving === "deactivate"}
+            onClick={async () => {
+              setSaving("deactivate");
+              try {
+                await deactivateEmployeeMembership(deactivating);
+                setDeactivating("");
+                toast.success("Employee access deactivated.");
+              } catch (caught) {
+                toast.error(
+                  caught instanceof Error
+                    ? caught.message
+                    : "Unable to deactivate Employee.",
+                );
+              } finally {
+                setSaving("");
+              }
+            }}
+          >
+            {saving === "deactivate" ? "Deactivating…" : "Deactivate Employee"}
+          </Button>
+        </div>
+      </Modal>
       <p className="info-note">
         Employees can open only their assigned projects.
       </p>

@@ -111,6 +111,7 @@ type ContextValue = {
     membershipId: string,
     projectIds: string[],
   ) => Promise<void>;
+  deactivateEmployeeMembership: (membershipId: string) => Promise<void>;
   createProject: (input: ProjectInput) => Promise<string>;
   setProjectAccess: (
     profileId: string,
@@ -695,6 +696,14 @@ export function StoreProvider({
     const result = await supabase.rpc("approve_employee_membership", {
       target_membership_id: membershipId,
       target_project_ids: projectIds,
+    });
+    if (result.error) throw new Error(result.error.message);
+    await loadWorkspace(workspaceRef.current.authUser);
+  }
+
+  async function deactivateEmployeeMembership(membershipId: string) {
+    const result = await supabase.rpc("deactivate_employee_membership", {
+      target_membership_id: membershipId,
     });
     if (result.error) throw new Error(result.error.message);
     await loadWorkspace(workspaceRef.current.authUser);
@@ -1395,6 +1404,7 @@ export function StoreProvider({
         createEmployeeInvitation,
         acceptEmployeeInvitation,
         approveEmployeeMembership,
+        deactivateEmployeeMembership,
         createProject,
         setProjectAccess,
         cloudDailyWork,
