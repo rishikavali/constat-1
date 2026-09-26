@@ -47,7 +47,7 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
         const result = await registerAccount(parsed.data);
         if (result.confirmationRequired) {
           setNotice(
-            "Account created. Check your email to confirm it, then log in to create your company.",
+            "Account created. Confirm your email, then log in to create a company or use an Employee invitation.",
           );
           return;
         }
@@ -94,7 +94,7 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
           <h1>{signup ? "Join your site team." : "Welcome back."}</h1>
           <p>
             {signup
-              ? "Create your account, then set up your company."
+              ? "Create your account, then create a company or enter an Employee invitation."
               : "Sign in to see what’s happening on site."}
           </p>
           <form onSubmit={handleSubmit(submit)} noValidate>

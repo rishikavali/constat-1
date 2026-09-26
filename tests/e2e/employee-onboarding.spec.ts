@@ -1,0 +1,140 @@
+import { expect, test, type Page } from "@playwright/test";
+import { login } from "./helpers";
+
+const localSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+
+function assertDisposableLocalEnvironment() {
+  const url = new URL(localSupabaseUrl);
+  if (
+    url.protocol !== "http:" ||
+    !["127.0.0.1", "localhost"].includes(url.hostname)
+  ) {
+    throw new Error(
+      "Employee onboarding browser tests require disposable local Supabase.",
+    );
+  }
+}
+
+async function register(
+  page: Page,
+  email: string,
+  username: string,
+  password: string,
+) {
+  await page.goto("/signup");
+  await page.getByLabel("Full Name").fill("Local Onboarding Test");
+  await page.getByLabel("Email Address").fill(email);
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Password", { exact: false }).first().fill(password);
+  await page.getByLabel("Confirm Password").fill(password);
+  await page.getByRole("button", { name: "Create Account" }).click();
+  await expect(page).toHaveURL(/\/onboarding\/company$/);
+}
+
+async function createProject(page: Page, name: string) {
+  await page.goto("/projects");
+  await page.getByRole("button", { name: "Add project" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Project name").fill(name);
+  await dialog.getByLabel("Site name").fill(name);
+  await dialog.getByLabel("Location").fill("Local test site");
+  await dialog.getByRole("button", { name: "Create project" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+test("verified Employee invitation, approval and first sign-in stay within one project", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  assertDisposableLocalEnvironment();
+  const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+  const ownerEmail = `owner-${suffix}@example.test`;
+  const employeeEmail = `employee-${suffix}@example.test`;
+  const password = "LocalTest@1234";
+  const companyName = `Onboarding ${suffix}`;
+  const northName = `North ${suffix}`;
+  const southName = `South ${suffix}`;
+
+  const applicationSupabaseHosts = new Set<string>();
+  await page.route(/\/(auth|rest)\/v1\//, async (route) => {
+    const host = new URL(route.request().url()).hostname;
+    applicationSupabaseHosts.add(host);
+    if (!["127.0.0.1", "localhost"].includes(host)) {
+      await route.abort();
+      throw new Error("The application attempted to access nonlocal Supabase.");
+    }
+    await route.continue();
+  });
+
+  await register(page, ownerEmail, `owner_${suffix}`, password);
+  expect([...applicationSupabaseHosts]).toEqual([new URL(localSupabaseUrl).hostname]);
+  await page.getByLabel("Company name").fill(companyName);
+  await page.getByRole("button", { name: "Create company" }).click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await createProject(page, northName);
+  await createProject(page, southName);
+
+  await page.goto("/users");
+  await page.getByLabel("Employee email").fill(employeeEmail);
+  await page.getByRole("button", { name: "Create invitation" }).click();
+  const code = await page.getByLabel("Invitation code").inputValue();
+  expect(code).toMatch(/^[0-9a-f-]{36}$/);
+
+  const employeeContext = await browser.newContext();
+  const employeePage = await employeeContext.newPage();
+  try {
+    await register(employeePage, employeeEmail, `employee_${suffix}`, password);
+    await employeePage.getByLabel("Invitation code").fill(code);
+    await employeePage
+      .getByRole("button", { name: "Request Employee access" })
+      .click();
+    await expect(
+      employeePage.getByRole("heading", { name: "Waiting for approval." }),
+    ).toBeVisible();
+    await employeePage.goto("/dashboard");
+    await expect(employeePage).toHaveURL(/\/onboarding\/company$/);
+
+    await page.getByRole("button", { name: "Refresh requests" }).click();
+    await expect(
+      page.getByRole("button", { name: "Choose projects" }),
+    ).toHaveCount(1);
+    await page.getByRole("button", { name: "Choose projects" }).click();
+    await page.getByLabel(northName).check();
+    await expect(page.getByLabel(southName)).not.toBeChecked();
+    await page.getByRole("button", { name: "Approve and assign" }).click();
+    await expect(
+      page.getByRole("button", { name: "Choose projects" }),
+    ).toHaveCount(0);
+
+    await employeePage
+      .getByRole("button", { name: "Check access again" })
+      .click();
+    await expect(employeePage).toHaveURL(/\/dashboard$/);
+    await expect(employeePage.getByLabel("Current company")).toContainText(
+      companyName,
+    );
+    await expect(employeePage.getByLabel("Current project")).toContainText(
+      northName,
+    );
+    await expect(employeePage.getByLabel("Current project")).not.toContainText(
+      southName,
+    );
+    await employeePage
+      .getByRole("button", { name: "Open account menu" })
+      .click();
+    await employeePage
+      .getByRole("button", { name: "Logout", exact: true })
+      .click();
+    await expect(employeePage).toHaveURL(/\/login$/);
+    await login(employeePage, employeeEmail, password);
+    await expect(employeePage.getByLabel("Current project")).toContainText(
+      northName,
+    );
+    await expect(employeePage.getByLabel("Current project")).not.toContainText(
+      southName,
+    );
+  } finally {
+    await employeeContext.close();
+  }
+});

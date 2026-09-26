@@ -10,6 +10,7 @@ insert into expected_application_tables (table_name) values
   ('profiles'),
   ('organizations'),
   ('organization_memberships'),
+  ('employee_invitations'),
   ('projects'),
   ('project_memberships'),
   ('project_access_requests'),
@@ -33,8 +34,8 @@ insert into expected_application_tables (table_name) values
 
 select is(
   (select count(*) from expected_application_tables),
-  23::bigint,
-  'the hardened application-table inventory contains all 23 tables'
+  24::bigint,
+  'the hardened application-table inventory contains all 24 tables'
 );
 
 select is(
@@ -48,7 +49,7 @@ select is(
       and relation.relkind = 'r'
       and relation.relrowsecurity
   ),
-  23::bigint,
+  24::bigint,
   'RLS remains enabled on every application table'
 );
 
@@ -74,8 +75,8 @@ select is(
     where grant_row.table_schema = 'public'
       and grant_row.grantee = 'authenticated'
   ),
-  69::bigint,
-  'authenticated has exactly the 69 table privileges used by the browser'
+  70::bigint,
+  'authenticated has exactly the 70 table privileges used by the browser'
 );
 
 select results_eq(
@@ -150,6 +151,7 @@ select results_eq(
         ('custom_tracking_entries', 'SELECT'),
         ('custom_tracking_entries', 'UPDATE'),
         ('organization_memberships', 'SELECT'),
+        ('employee_invitations', 'SELECT'),
         ('organizations', 'SELECT'),
         ('profiles', 'SELECT'),
         ('project_memberships', 'INSERT'),
@@ -352,7 +354,7 @@ select is(
       and grant_row.grantee = 'service_role'
       and grant_row.privilege_type in ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
   ),
-  92::bigint,
+  96::bigint,
   'service_role retains ordinary DML access to all application tables'
 );
 

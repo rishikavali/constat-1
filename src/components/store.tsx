@@ -105,6 +105,12 @@ type ContextValue = {
   logout: () => Promise<void>;
   refreshWorkspace: () => Promise<void>;
   createOrganization: (name: string) => Promise<string>;
+  createEmployeeInvitation: (email: string) => Promise<string>;
+  acceptEmployeeInvitation: (code: string) => Promise<void>;
+  approveEmployeeMembership: (
+    membershipId: string,
+    projectIds: string[],
+  ) => Promise<void>;
   createProject: (input: ProjectInput) => Promise<string>;
   setProjectAccess: (
     profileId: string,
@@ -661,6 +667,37 @@ export function StoreProvider({
     if (result.error) throw new Error(result.error.message);
     await loadWorkspace(workspaceRef.current.authUser);
     return result.data;
+  }
+
+  async function createEmployeeInvitation(email: string) {
+    const organizationId = selectionRef.current.companyId;
+    if (!organizationId) throw new Error("Select a company first.");
+    const result = await supabase.rpc("create_employee_invitation", {
+      target_organization_id: organizationId,
+      target_email: email.trim().toLowerCase(),
+    });
+    if (result.error) throw new Error(result.error.message);
+    return result.data;
+  }
+
+  async function acceptEmployeeInvitation(code: string) {
+    const result = await supabase.rpc("accept_employee_invitation", {
+      invitation_code: code.trim(),
+    });
+    if (result.error) throw new Error(result.error.message);
+    await loadWorkspace(workspaceRef.current.authUser);
+  }
+
+  async function approveEmployeeMembership(
+    membershipId: string,
+    projectIds: string[],
+  ) {
+    const result = await supabase.rpc("approve_employee_membership", {
+      target_membership_id: membershipId,
+      target_project_ids: projectIds,
+    });
+    if (result.error) throw new Error(result.error.message);
+    await loadWorkspace(workspaceRef.current.authUser);
   }
 
   async function createProject(input: ProjectInput) {
@@ -1355,6 +1392,9 @@ export function StoreProvider({
           }
         },
         createOrganization,
+        createEmployeeInvitation,
+        acceptEmployeeInvitation,
+        approveEmployeeMembership,
         createProject,
         setProjectAccess,
         cloudDailyWork,

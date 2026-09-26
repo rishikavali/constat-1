@@ -4,12 +4,12 @@
 
 The confirmed staging project is `constat-staging`, reference
 `ckyhjqyswmswewmkwcnb`. Linking creates only the ignored local runtime file
-`supabase/.temp/project-ref`; it does not authorize a migration push. All four
-reviewed migrations through the Phase 5 Daily Work module are deployed to
-staging. The locally implemented
-`20260925000100_phase5_remaining_operations.sql` migration is **not** applied
-to staging. The matching application changes are local-only, not pushed, and
-not deployed.
+`supabase/.temp/project-ref`; it does not authorize a migration push. The five
+reviewed migrations through the Phase 5 remaining-operations module were
+reported applied to staging before this Employee-onboarding task. The new
+`20260926000100_employee_onboarding.sql` migration is **local only** and was
+not applied to staging. Its matching application changes are not pushed or
+deployed. This task did not re-query or modify staging.
 
 The deployed migration order is:
 
@@ -17,6 +17,7 @@ The deployed migration order is:
 2. `20260921000100_auth_workspace.sql`
 3. `20260924000100_harden_data_api_privileges.sql`
 4. `20260924000200_phase5_daily_work.sql`
+5. `20260925000100_phase5_remaining_operations.sql`
 
 Always preview the pending migration list with:
 
@@ -35,16 +36,20 @@ migration does not rely on that setting:
 - It removes all current application-table privileges from `anon` and
   `authenticated`, including `TRUNCATE`, `REFERENCES`, `TRIGGER`, and
   `MAINTAIN`.
-- Staging grants `authenticated` the reviewed 20 table operations used by the
-  workspace, Machinery, and Daily Work clients. The Daily Work portion is the
-  eight CRUD operations for `work_activities` and `work_logs`.
+- The first four migrations grant `authenticated` the reviewed 20 table
+  operations used by the workspace, Machinery, and Daily Work clients. The
+  fifth adds the Phase 5 operational table grants. The sixth local migration
+  adds only `SELECT` on `employee_invitations` for company Super Admins under
+  RLS; its three new RPCs are executable by authenticated users with their own
+  database-side authorization checks.
 - It gives `anon` no application-table access and no onboarding or private
   function execution.
 - It preserves explicit server-only `service_role` DML without putting a
   secret or service-role key in application code.
 - It removes automatic future table, sequence, and function grants from the
   browser roles. Each future module must opt in through its migration.
-- All 23 application tables keep RLS enabled. Grants open an operation; RLS
+- All 23 deployed application tables keep RLS enabled. The local sixth table
+  also has RLS. Grants open an operation; RLS
   still decides which tenant, project, role, and row can use it.
 
 The complete local pgTAP suite must pass before any later deployment, including
@@ -68,12 +73,13 @@ staging Super Admin and the designated test projects `daily work north` and
 - Deleting the test log returned the dashboard work-activity total to zero.
 - The public `/`, `/login`, and `/signup` checks passed.
 
-Employee permissions have not been manually tested on staging. No hosted
-application deployment or production validation has occurred. This result
-verifies the Daily Work slice only; it does not complete the other Phase 5
-operational modules.
+At the time of that Daily Work smoke test, Employee permissions had not been
+manually tested. Subsequent focused hosted checks used the designated
+North-only staging Employee for role and project isolation. No hosted
+application deployment or production validation has occurred. The original
+Daily Work result verifies that slice only.
 
-## Remaining Phase 5 local review boundary
+## Remaining Phase 5 earlier local review boundary
 
 The remaining operational modules—Workforce, Custom Tracking, Materials,
 Stores, Concrete, Diesel, Accounts, and Issues—are implemented locally with
@@ -89,14 +95,17 @@ trigger permits the authorized detaching editor to clean up the former photo.
 Database first-attachment checks require the existing private upload to belong
 to the signed-in actor; local two-user tests rejected forged attachments on
 record creation and correction without minting cleanup permission.
-These checks do not verify the new migration or app on staging.
+Those local checks did not verify the fifth migration or app on staging;
+subsequent hosted checks were separate. They do not verify the local sixth
+Employee-onboarding migration.
 
 Browser-local history remains preserved but is not automatically imported.
 The registered `/data` page does not offer the demo's incomplete browser JSON
-export as a cloud backup. Staging still has only the four migrations listed
-above. No hosted application deployment or production validation has occurred;
-staging employee permissions for these new modules have not been manually
-tested.
+export as a cloud backup. Staging has the five migrations listed above, not
+the local sixth migration. No hosted application deployment or production
+validation has occurred. Focused hosted Employee restrictions and project/media
+isolation were subsequently tested with designated staging identities; the
+new in-app invitation/approval flow has not been hosted-tested.
 
 Recreating the compatible local Storage runtime currently requires the
 temporary official Supabase CLI beta (`2.118.0-beta.90`, Storage API

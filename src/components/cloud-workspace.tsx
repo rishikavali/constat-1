@@ -12,11 +12,24 @@ import { useStore } from "./store";
 import { Badge, Button, Field, Modal, PageHeading, Table } from "./ui";
 
 export function CompanyOnboarding() {
-  const { createOrganization, logout, user } = useStore();
+  const {
+    createOrganization,
+    acceptEmployeeInvitation,
+    refreshWorkspace,
+    workspace,
+    logout,
+    user,
+  } = useStore();
   const [name, setName] = useState("");
+  const [invitationCode, setInvitationCode] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const router = useRouter();
+  const pendingMembership = workspace.organizationMemberships.some(
+    (membership) =>
+      membership.profile_id === workspace.authUser?.id &&
+      membership.status === "pending",
+  );
   return (
     <AuthGuard>
       <main className="status-page onboarding-page" id="main-content">
@@ -24,47 +37,107 @@ export function CompanyOnboarding() {
         <section className="status-card onboarding-card">
           <Building2 size={32} />
           <span className="eyebrow">COMPANY SETUP</span>
-          <h1>Create your company.</h1>
-          <p>
-            This becomes your private ConStat workspace. You will be its Super
-            Admin and can create the first project next.
-          </p>
-          <form
-            onSubmit={async (event) => {
-              event.preventDefault();
-              setError("");
-              if (!name.trim()) {
-                setError("Enter your company name.");
-                return;
-              }
-              setSaving(true);
-              try {
-                await createOrganization(name);
-                router.replace("/projects");
-              } catch (caught) {
-                setError(
-                  caught instanceof Error
-                    ? caught.message
-                    : "The company could not be created.",
-                );
-              } finally {
-                setSaving(false);
-              }
-            }}
-          >
-            <Field label="Company name" required>
-              <input
-                autoComplete="organization"
-                maxLength={200}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </Field>
-            {error && <p className="error-message">{error}</p>}
-            <Button type="submit" disabled={saving}>
-              {saving ? "Creating company…" : "Create company"}
-            </Button>
-          </form>
+          <h1>
+            {pendingMembership
+              ? "Waiting for approval."
+              : "Join or create a company."}
+          </h1>
+          {pendingMembership ? (
+            <>
+              <p>
+                Your Employee request is pending. Ask your company Super Admin
+                to approve it and assign a project.
+              </p>
+              <Button type="button" onClick={() => void refreshWorkspace()}>
+                Check access again
+              </Button>
+            </>
+          ) : (
+            <>
+              <p>
+                Have an invitation code from a company Super Admin? Use it to
+                request Employee access. Your confirmed email must match the
+                invitation.
+              </p>
+              <form
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  setError("");
+                  setSaving(true);
+                  try {
+                    await acceptEmployeeInvitation(invitationCode);
+                    setInvitationCode("");
+                  } catch (caught) {
+                    setError(
+                      caught instanceof Error
+                        ? caught.message
+                        : "The invitation could not be accepted.",
+                    );
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+              >
+                <Field label="Invitation code" required>
+                  <input
+                    autoComplete="off"
+                    maxLength={36}
+                    value={invitationCode}
+                    onChange={(event) => setInvitationCode(event.target.value)}
+                  />
+                </Field>
+                <Button
+                  type="submit"
+                  disabled={saving || !invitationCode.trim()}
+                >
+                  {saving ? "Requesting…" : "Request Employee access"}
+                </Button>
+              </form>
+              {error && (
+                <p className="error-message" role="alert">
+                  {error}
+                </p>
+              )}
+              <p>
+                Starting a new company instead? Its creator becomes Super Admin.
+              </p>
+              <form
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  setError("");
+                  if (!name.trim()) {
+                    setError("Enter your company name.");
+                    return;
+                  }
+                  setSaving(true);
+                  try {
+                    await createOrganization(name);
+                    router.replace("/projects");
+                  } catch (caught) {
+                    setError(
+                      caught instanceof Error
+                        ? caught.message
+                        : "The company could not be created.",
+                    );
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+              >
+                <Field label="Company name" required>
+                  <input
+                    autoComplete="organization"
+                    maxLength={200}
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                </Field>
+                <Button type="submit" disabled={saving}>
+                  {saving ? "Creating company…" : "Create company"}
+                </Button>
+              </form>
+            </>
+          )}
           <p className="muted">Signed in as {user?.email}</p>
           <Button
             variant="ghost"
@@ -77,9 +150,9 @@ export function CompanyOnboarding() {
           </Button>
         </section>
         <p className="demo-disclaimer">
-          <ShieldCheck size={16} /> Company ownership and project access are
-          enforced by Supabase. Machinery and Daily Work sync after setup;
-          other operational records remain in this browser for now.
+          <ShieldCheck size={16} /> Company ownership, project access and
+          registered site records are enforced by Supabase. The demo remains
+          browser-local.
         </p>
       </main>
     </AuthGuard>
@@ -268,10 +341,31 @@ export function CloudMySites() {
 }
 
 export function CloudUserManagement() {
-  const { workspace, selection, setProjectAccess } = useStore();
+  const {
+    workspace,
+    selection,
+    setProjectAccess,
+    createEmployeeInvitation,
+    approveEmployeeMembership,
+    refreshWorkspace,
+  } = useStore();
   const [saving, setSaving] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteCode, setInviteCode] = useState({ companyId: "", value: "" });
+  const [inviteError, setInviteError] = useState("");
+  const [approving, setApproving] = useState("");
+  const [selectedProjects, setSelectedProjects] = useState<string[]>([]);
   const projects = workspace.projects.filter(
     (project) => project.organization_id === selection.companyId,
+  );
+  const activeProjects = projects.filter(
+    (project) => project.status === "active",
+  );
+  const pendingEmployees = workspace.organizationMemberships.filter(
+    (membership) =>
+      membership.organization_id === selection.companyId &&
+      membership.role === "employee" &&
+      membership.status === "pending",
   );
   const employees = workspace.organizationMemberships.filter(
     (membership) =>
@@ -283,8 +377,162 @@ export function CloudUserManagement() {
     <>
       <PageHeading
         title="User Management"
-        description="Control which company employees can open each construction site."
+        description="Invite Employees, approve their requests and choose which sites they can open."
       />
+      <section className="content-section">
+        <h2>Invite an Employee</h2>
+        <p>
+          Enter the email they will verify at signup. Share the invitation code
+          with them privately; it expires after seven days.
+        </p>
+        <form
+          className="access-form"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            setInviteError("");
+            setInviteCode({ companyId: "", value: "" });
+            setSaving("invite");
+            try {
+              const companyId = selection.companyId;
+              const code = await createEmployeeInvitation(inviteEmail);
+              setInviteCode({ companyId, value: code });
+              toast.success("Invitation ready to share.");
+            } catch (caught) {
+              setInviteError(
+                caught instanceof Error
+                  ? caught.message
+                  : "Unable to invite Employee.",
+              );
+            } finally {
+              setSaving("");
+            }
+          }}
+        >
+          <Field label="Employee email" required>
+            <input
+              type="email"
+              autoComplete="off"
+              maxLength={320}
+              value={inviteEmail}
+              onChange={(event) => setInviteEmail(event.target.value)}
+            />
+          </Field>
+          {inviteError && (
+            <p className="error-message" role="alert">
+              {inviteError}
+            </p>
+          )}
+          <Button
+            type="submit"
+            disabled={saving === "invite" || !inviteEmail.trim()}
+          >
+            {saving === "invite" ? "Preparing…" : "Create invitation"}
+          </Button>
+        </form>
+        {inviteCode.value && inviteCode.companyId === selection.companyId && (
+          <Field label="Invitation code">
+            <input
+              readOnly
+              value={inviteCode.value}
+              onFocus={(event) => event.target.select()}
+            />
+          </Field>
+        )}
+      </section>
+      <section className="content-section">
+        <h2>Pending Employee requests</h2>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => void refreshWorkspace()}
+        >
+          Refresh requests
+        </Button>
+        <Table
+          rows={pendingEmployees}
+          empty="No Employee requests are waiting for approval."
+          columns={[
+            {
+              title: "Employee",
+              render: (membership) => (
+                <strong>
+                  {membership.profile?.full_name ??
+                    membership.profile?.username ??
+                    "Employee"}
+                </strong>
+              ),
+            },
+            {
+              title: "Approval",
+              render: (membership) => (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setApproving(membership.id);
+                    setSelectedProjects([]);
+                  }}
+                >
+                  Choose projects
+                </Button>
+              ),
+            },
+          ]}
+        />
+        {pendingEmployees.some((membership) => membership.id === approving) && (
+          <div className="access-form">
+            <h3>Approve Employee access</h3>
+            <p>
+              Choose at least one active project. Approval and assignments save
+              together.
+            </p>
+            <div className="site-checkboxes cloud-access-checkboxes">
+              {activeProjects.map((project) => (
+                <label key={project.id}>
+                  <input
+                    type="checkbox"
+                    checked={selectedProjects.includes(project.id)}
+                    disabled={saving === "approve"}
+                    onChange={(event) =>
+                      setSelectedProjects((current) =>
+                        event.target.checked
+                          ? [...current, project.id]
+                          : current.filter((id) => id !== project.id),
+                      )
+                    }
+                  />
+                  {project.name}
+                </label>
+              ))}
+            </div>
+            <Button
+              type="button"
+              disabled={saving === "approve" || selectedProjects.length === 0}
+              onClick={async () => {
+                setSaving("approve");
+                try {
+                  await approveEmployeeMembership(approving, selectedProjects);
+                  setApproving("");
+                  setSelectedProjects([]);
+                  toast.success(
+                    "Employee approved and project access assigned.",
+                  );
+                } catch (caught) {
+                  toast.error(
+                    caught instanceof Error
+                      ? caught.message
+                      : "Unable to approve Employee.",
+                  );
+                } finally {
+                  setSaving("");
+                }
+              }}
+            >
+              {saving === "approve" ? "Approving…" : "Approve and assign"}
+            </Button>
+          </div>
+        )}
+      </section>
+      <h2>Approved Employees</h2>
       <Table
         rows={employees}
         empty="No approved employees belong to this company yet."
@@ -347,9 +595,7 @@ export function CloudUserManagement() {
         ]}
       />
       <p className="info-note">
-        Employee invitations and company-membership approval are not part of
-        this Phase 2 slice. Existing approved company members can be assigned
-        here.
+        Employees can open only their assigned projects.
       </p>
     </>
   );

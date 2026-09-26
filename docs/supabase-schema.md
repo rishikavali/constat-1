@@ -12,7 +12,7 @@ The browser stores retained alongside the authenticated cutover are:
 - `constat.workspace.v1`: selected company/project preference.
 - `constat.purchase-requests.v1`: purchase/payment-presentation records. This is intentionally excluded from the Supabase schema in this phase.
 
-The Phase 1 SQL migration is `supabase/migrations/20260919000100_initial_constat_schema.sql`. Phase 2 adds `supabase/migrations/20260921000100_auth_workspace.sql` without rewriting Phase 1. The additive `supabase/migrations/20260924000100_harden_data_api_privileges.sql` rebuilds the Data API grants around connected workflows. Phase 5 adds `supabase/migrations/20260924000200_phase5_daily_work.sql` and the local-only `supabase/migrations/20260925000100_phase5_remaining_operations.sql`. The first four migrations are deployed to `constat-staging`; the fifth is not. All five executed in the disposable local database. The schema uses PostgreSQL’s standard `gen_random_uuid()` on the Supabase-supported PostgreSQL version and does not assume that `pgcrypto` was installed into a particular extension schema.
+The Phase 1 SQL migration is `supabase/migrations/20260919000100_initial_constat_schema.sql`. Phase 2 adds `supabase/migrations/20260921000100_auth_workspace.sql` without rewriting Phase 1. The additive `supabase/migrations/20260924000100_harden_data_api_privileges.sql` rebuilds the Data API grants around connected workflows. Phase 5 adds `supabase/migrations/20260924000200_phase5_daily_work.sql` and `supabase/migrations/20260925000100_phase5_remaining_operations.sql`. The local-only sixth migration, `supabase/migrations/20260926000100_employee_onboarding.sql`, adds Employee invitations and approval. The prior five were reported applied to `constat-staging`; the sixth has only been applied to disposable local Supabase. The schema uses PostgreSQL’s standard `gen_random_uuid()` on the Supabase-supported PostgreSQL version and does not assume that `pgcrypto` was installed into a particular extension schema.
 
 ## Current browser-local entities and proposed tables
 
@@ -50,7 +50,7 @@ The separate purchase-request store contains company/contact details, project co
 
 An existing `company` becomes an `organization`, which is the contractor tenant boundary. Every project belongs to exactly one organization. Every project-scoped table carries both `organization_id` and `project_id`, with composite foreign keys proving that the project and referenced master records belong to the same organization/project.
 
-`profiles.id` is a foreign key to `auth.users.id`. Email and password credentials remain in Supabase Auth; `profiles` stores only application profile fields. A user may have memberships in more than one organization:
+`profiles.id` is a foreign key to `auth.users.id`. Email and password credentials remain in Supabase Auth; `profiles` stores only application profile fields. The schema permits memberships in more than one organization, but the new self-service Employee invitation claim intentionally requires that the account have no existing company membership:
 
 - An approved `super_admin` organization membership grants access to every project in that organization.
 - An approved `employee` organization membership is necessary but not sufficient for project data. The employee also needs an active `project_membership`.
@@ -59,7 +59,7 @@ An existing `company` becomes an `organization`, which is the contractor tenant 
 
 The browser app currently treats a Super Admin as global across all local companies. During a later import, that user must receive a Super Admin membership in each imported organization. Employees must receive an organization membership for every organization containing an assigned project, plus their current project memberships.
 
-Organization provisioning/bootstrap is intentionally not exposed through an ordinary authenticated RLS insert policy. A later trusted onboarding workflow must create the organization and first Super Admin membership atomically. A serialized membership trigger prevents the last approved Super Admin from being deleted, demoted, or moved to a non-approved state, including under concurrent requests.
+Organization provisioning/bootstrap is not exposed through an ordinary authenticated RLS insert policy. The existing guarded RPC creates the organization and first Super Admin membership atomically. The local Employee-onboarding RPC requires a confirmed email matching an unexpired, company-issued code; it creates only a pending Employee membership, then a separate company Super Admin RPC approves it and assigns active same-company projects atomically. Both the invite claim and company creation use the same per-user transaction lock, so they cannot race into two memberships. A serialized membership trigger prevents the last approved Super Admin from being deleted, demoted, or moved to a non-approved state, including under concurrent requests. See [Employee onboarding](employee-onboarding.md).
 
 ## Integrity and historical safeguards
 
@@ -109,8 +109,10 @@ The future importer must convert the current string `value` into the matching ty
 | Organization | Employee | Own approved organization while it is active | No | No | No | No |
 | Profile | Super Admin | Self and members of active administered orgs | Auth trigger/idempotent RPC only | Own profile only | No | No |
 | Profile | Employee | Self | Auth trigger/idempotent RPC only | Own profile only | No | No |
-| Organization membership | Super Admin | Organization members | Yes | Approve/change role/status | Yes, except last approved Super Admin | Only when unreferenced and not the last approved Super Admin |
+| Organization membership | Super Admin | Organization members | Pending Employee creation via verified invite only | Approve pending Employee through guarded RPC; existing administrative protections remain | Yes, except last approved Super Admin | Only when unreferenced and not the last approved Super Admin |
 | Organization membership | Employee | Own membership | No | No | No | No |
+| Employee invitation | Super Admin | Own active company | Via guarded email-bound RPC | Expiry/acceptance through guarded RPCs only | No | No browser grant |
+| Employee invitation | Employee | No direct table access | Claim matching code via guarded RPC | No | No | No |
 | Project | Super Admin | All projects in active organization | Yes | Yes | Via project status | No ordinary-client hard delete |
 | Project | Employee | Assigned projects only | No | No | No | No |
 | Project membership | Super Admin | Organization-wide | Assign | Yes | Revoke assignment | Yes |
@@ -134,7 +136,7 @@ RLS is enabled on every public application table. Policy helpers live in the non
 
 RLS policies describe the row-level contract for the complete schema, but a
 table is reachable from the browser only when it also has an explicit Data API
-grant. The four migrations already on staging establish this baseline matrix:
+grant. The first four migrations establish this baseline matrix:
 
 | Table | Authenticated table privileges | Current use |
 | --- | --- | --- |
@@ -147,18 +149,23 @@ grant. The four migrations already on staging establish this baseline matrix:
 | `work_activities` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` | Read project activities; RLS limits configuration to Super Admins |
 | `work_logs` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` | Complete authenticated Daily Work entry workflow |
 
-The locally applied fifth migration adds `SELECT`, `INSERT`, `UPDATE`, and
+The fifth migration adds `SELECT`, `INSERT`, `UPDATE`, and
 `DELETE` for technical employees, labour, material transactions, store items
 and usage, concrete, account categories and entries, diesel logs, issues, and
 Custom Tracking definitions. Technical attendance receives `SELECT` and
 `DELETE`; the authorized whole-day save RPC performs atomic inserts and
 updates. Custom Tracking entries receive `SELECT`, `INSERT`, and `UPDATE`,
 without hard-delete access. The attendance-save and account-category
-initializer RPCs are executable by `authenticated` only. These additions are
-local and are not yet on staging.
+initializer RPCs are executable by `authenticated` only. The sixth migration
+adds the `employee_invitations` table with `SELECT` for authenticated company
+Super Admins under RLS; it grants no browser insert, update or delete on that
+table. Only authenticated users may execute the three guarded invitation,
+claim and approval RPCs. No ordinary client receives direct membership insert
+or update privileges from this migration.
 
-`anon` has no application-table privilege. The two public onboarding RPCs,
-the guarded Daily Work initializer, the two local Phase 5 operational RPCs,
+`anon` has no application-table privilege. The existing owner/profile RPCs,
+the guarded Daily Work initializer, the two Phase 5 operational RPCs, and the
+three local Employee-onboarding RPCs,
 and six private RLS helpers retain explicit `authenticated` execution; other
 private functions are not directly executable. `service_role` receives
 explicit ordinary DML access for server-only administration and is never used
@@ -203,11 +210,11 @@ The existing JSON export/import code is intentionally unchanged in Phase 1 and c
 
 ## Media handling
 
-Demo browser data embeds meter, bill, account, and issue images as data URLs up to 450,000 characters. The local fifth migration creates the private `constat-private-media` bucket for registered records, limited to normalized JPEG objects of at most 1 MiB. Storage RLS restricts reads and uploads to accessible projects. A newly attached photo on record creation or correction must be an existing object in that bucket owned by the authenticated uploader; unchanged photos remain valid during another authorized user's edits. Storage RLS denies deletion while any operational row references the path. An unattached object is removable by its uploader or by the authorized user whose record edit/deletion detached it; the latter permission is bound to the Storage object ID and path in a private trigger-written authorization, not a client grant. A later upload reusing the path cannot inherit it, and another user's unrelated unattached upload remains protected. Record-ID updates also revalidate photo paths. Failed uploads are cleaned up, with scoped retry for later cleanup failures; authorization rows are retained pending a future pruning design. Browser-local history photos are not uploaded automatically. The bucket and policies are not yet on staging.
+Demo browser data embeds meter, bill, account, and issue images as data URLs up to 450,000 characters. The fifth migration creates the private `constat-private-media` bucket for registered records, limited to normalized JPEG objects of at most 1 MiB. Storage RLS restricts reads and uploads to accessible projects. A newly attached photo on record creation or correction must be an existing object in that bucket owned by the authenticated uploader; unchanged photos remain valid during another authorized user's edits. Storage RLS denies deletion while any operational row references the path. An unattached object is removable by its uploader or by the authorized user whose record edit/deletion detached it; the latter permission is bound to the Storage object ID and path in a private trigger-written authorization, not a client grant. A later upload reusing the path cannot inherit it, and another user's unrelated unattached upload remains protected. Record-ID updates also revalidate photo paths. Failed uploads are cleaned up, with scoped retry for later cleanup failures; authorization rows are retained pending a future pruning design. Browser-local history photos are not uploaded automatically. The bucket and policies were reported deployed to staging in the prior Phase 5 migration release; this Employee-onboarding task did not re-test them.
 
 ## Local migration and policy validation
 
-The compatible official beta Supabase CLI executed all five migrations against disposable local Supabase. The complete local pgTAP suite passed **219 assertions across five files**. `supabase/tests/data_api_grants.test.sql` verifies the current local grant boundary, anonymous denial, future-object defaults, RPC access, and RLS on all 23 application tables. The Phase 2, Phase 3 and Phase 5 suites cover onboarding, isolation, employee restrictions, self-elevation resistance, Machinery, Daily Work, attendance, Custom Tracking history, materials, costs, issues, first-attachment ownership, and private media access. Focused remaining-operations unit tests passed 11/11, full Vitest passed 76/76, focused Phase 5 Chromium passed 1/1, and the earlier full Chromium suite passed 19/19. A focused two-user local Storage API cleanup test passed 1/1 after the media-policy correction; the full Chromium suite was not rerun for that correction. A normalized JPEG upload/read and cross-project denial were verified locally. These results do not verify the pending migration on staging. The database TypeScript definitions must be regenerated from the applied hosted schema after the migration is deployed.
+The first five migrations were previously executed against disposable local Supabase. The sixth Employee-onboarding migration was applied locally on top of them with `supabase migration up --local`. The complete local pgTAP suite passed **261 assertions across six files**. `supabase/tests/data_api_grants.test.sql` verifies the local grant boundary, anonymous denial, future-object defaults, RPC access, and RLS on all **24** application tables. The new onboarding suite covers verified-email claims, duplicate/expired codes, cross-company denial, atomic one-project approval, and audit attribution. The focused Employee-onboarding Chromium flow passed **1/1**. Local schema lint found no errors. These results do not verify the sixth migration on staging. The database TypeScript definitions were regenerated from the applied local schema and must be regenerated from the hosted schema after deployment.
 
 The broader Phase 1 integrity cases—organization deactivation, concurrent final-admin protection, request transitions, material balance concurrency, Custom Tracking history, and audit redaction—remain documented in the original Phase 1 verification history and should stay in the regression plan whenever the schema changes.
 
@@ -231,13 +238,14 @@ unchanged but is not uploaded, merged or used as fallback. The selected
 project's cloud rows replace local work arrays at the application selector
 boundary, so dashboard totals and recent-work lists cannot double-count them.
 See `docs/supabase-phase5-daily-work.md` for the complete runtime and permission
-boundary and focused staging smoke-test record. Employee permissions have not
-been manually tested on staging, and no hosted application deployment or
+boundary and focused staging smoke-test record. Subsequent focused hosted
+Employee restrictions and North/South isolation checks were performed with
+designated staging test identities; no hosted application deployment or
 production validation has occurred. Daily Work was the first module within
 Phase 5. The remaining operational modules are implemented locally; see
 `docs/supabase-phase5-remaining-operations.md`.
 
-## Phase 5 remaining operations (local only)
+## Phase 5 remaining operations
 
 The fifth migration opens only the required Data API operations, adds the
 atomic technical-attendance and account-category RPCs, and creates private
@@ -247,14 +255,15 @@ Issues. Dashboard domains distinguish loading, failed, and confirmed-empty
 cloud results independently, with retry. On project switching, previous rows
 are hidden before replacement requests finish. Demo mode retains local data.
 Browser-local history is preserved without automatic import or cloud fallback.
-Staging still has only the first four migrations; no application code has been
-pushed or deployed for this batch.
+The fifth migration was subsequently applied to staging, but no application
+code has been pushed or deployed for this batch. The sixth Employee-onboarding
+migration is local-only.
 
 ## Deliberately deferred
 
-- Applying and hosted-verifying the locally implemented remaining Phase 5
-  migration and application.
-- Organization invitations and membership approval UI.
+- Deploying and hosted-verifying the remaining Phase 5 application.
+- Reviewing, applying, and hosted-verifying the local Employee-onboarding
+  migration and app flow.
 - A minimal project-directory RPC for requesting access without exposing unassigned project details.
 - Browser-data upload/cutover, dual-write, reconciliation, rollback, and JSON-backup compatibility with server data.
 - Historical media import, orphan reconciliation beyond browser retry, and
@@ -265,7 +274,7 @@ pushed or deployed for this batch.
 
 ## Recommended next phase
 
-Before hosted cutover, review the fifth migration and its exact grants and
-Storage policies, apply it to staging only with separate approval, then test
-the committed application using designated staging test identities and
-projects. Historical browser data needs a separate import and rollback plan.
+Before hosted Employee onboarding, review the sixth migration and its exact
+grants and RPCs, apply it only with separate staging approval, then test the
+committed application using designated staging test identities and projects.
+Historical browser data needs a separate import and rollback plan.

@@ -1,5 +1,6 @@
 // Generated from the locally applied Supabase schema with the Supabase CLI.
-// Regenerate after every applied migration; do not hand-edit table metadata.
+// Includes the Employee onboarding migration; regenerate from the applied
+// hosted schema on release.
 
 export type Json =
   | string
@@ -466,6 +467,56 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "projects"
             referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      employee_invitations: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          invitee_email: string
+          organization_id: string
+          status: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          expires_at: string
+          id?: string
+          invitee_email: string
+          organization_id: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          invitee_email?: string
+          organization_id?: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_invitations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -1385,16 +1436,28 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_employee_invitation: {
+        Args: { invitation_code: string }
+        Returns: string
+      }
+      approve_employee_membership: {
+        Args: { target_membership_id: string; target_project_ids: string[] }
+        Returns: undefined
+      }
+      create_employee_invitation: {
+        Args: { target_email: string; target_organization_id: string }
+        Returns: string
+      }
       create_organization_with_owner: {
         Args: { organization_name: string }
         Returns: string
       }
       ensure_my_profile: { Args: never; Returns: undefined }
-      initialize_default_work_activities: {
+      initialize_default_account_categories: {
         Args: { target_project_id: string }
         Returns: undefined
       }
-      initialize_default_account_categories: {
+      initialize_default_work_activities: {
         Args: { target_project_id: string }
         Returns: undefined
       }

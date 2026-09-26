@@ -1,6 +1,6 @@
 # ConStat — Construction Statistics Tracker
 
-A V1 beta built with Next.js App Router, TypeScript, Supabase Auth/PostgreSQL, React Hook Form, Zod, Lucide, and Recharts. Registered accounts, companies, memberships and projects use Supabase with Row Level Security. The local Phase 5 implementation uses Supabase for all registered operational modules; demo accounts remain browser-local. The remaining Phase 5 migration and application changes have not been pushed or deployed to staging.
+A V1 beta built with Next.js App Router, TypeScript, Supabase Auth/PostgreSQL, React Hook Form, Zod, Lucide, and Recharts. Registered accounts, companies, memberships and projects use Supabase with Row Level Security. Registered operational modules use Supabase; demo accounts remain browser-local. Employee invitation and approval is implemented locally but has not been applied to staging or deployed.
 
 ## Run locally
 
@@ -27,7 +27,7 @@ The end-to-end suite expects a running local server at port 3000 and Playwright 
 
 - `/`: public construction landing page
 - `/login`, `/signup`: Supabase email/password account workflows plus the explicit local demo login
-- `/onboarding/company`: atomic first-company setup for a registered account
+- `/onboarding/company`: atomic first-company setup or verified-email Employee invitation claim
 - `/buy`: ₹25,999 setup summary and low-friction request form
 - `/buy/payment`: clearly labeled demo card, OTP and receipt flow
 - `/dashboard`: authorized project dashboard, date filters, operational summaries and charts, material stock
@@ -74,7 +74,7 @@ Supabase owns registered identity, company/project access, and—within the curr
 
 ## Deployment status
 
-The fifth migration, `20260925000100_phase5_remaining_operations.sql`, is local only. `constat-staging` has the first four migrations through Daily Work. The remaining Phase 5 application changes have not been pushed or deployed. Do not point this local build at staging until the reviewed fifth migration is applied with separate authorization. Browser-local history requires a separate import plan; the demo JSON backup is not a cloud migration tool.
+The sixth migration, `20260926000100_employee_onboarding.sql`, is local only and has not been applied to `constat-staging`. Do not use the new invitation flow against staging until the migration and app code receive separate release approval. Browser-local history requires a separate import plan; the demo JSON backup is not a cloud migration tool.
 
 ## Expanded V1 modules
 
@@ -100,7 +100,7 @@ A shared `PhotoUpload` component compresses meter photos, diesel bills, optional
 | Super Admin | admin@constat.in / superadmin      | Admin@123    |
 | Employee    | employee@constat.in / siteemployee | Employee@123 |
 
-The two listed accounts open the isolated local demo and never create Supabase users. A registered account uses email/password Supabase Auth, creates its company, becomes that company’s Super Admin, and can create projects. Approved organization employees already present in the database can be granted or revoked project access under User Management; invitations and membership approval UI are deferred.
+The two listed accounts open the isolated local demo and never create Supabase users. A registered account uses email/password Supabase Auth. A new account may create a company and become its Super Admin, or claim an email-bound Employee invitation after confirmation. The Super Admin approves the pending Employee and assigns active company projects together in User Management. See [Employee onboarding](docs/employee-onboarding.md) for the local flow and release boundary.
 
 Registered credentials and sessions remain in Supabase Auth; company and project access is enforced by PostgreSQL RLS. The local demo accounts, memberships and requests still use `constat.accounts.v1` and `constat.session.v1`. The local Phase 5 implementation stores all registered operational records in Supabase. Earlier browser-local history remains in its prior namespace without automatic import or cloud fallback.
 
