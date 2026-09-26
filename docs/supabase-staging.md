@@ -4,15 +4,13 @@
 
 The confirmed staging project is `constat-staging`, reference
 `ckyhjqyswmswewmkwcnb`. Linking creates only the ignored local runtime file
-`supabase/.temp/project-ref`; it does not authorize a migration push. All eight
-reviewed migrations through Employee deactivation and the company-billing
-draft were applied to staging on 2026-09-26. A linked dry run then showed
-no pending migration, seed, or custom role at that time. The separate staging
-app was subsequently deployed at `https://constat-staging-app.vercel.app`.
+`supabase/.temp/project-ref`; it does not authorize a migration push. All nine
+reviewed migrations through the company-billing settlement foundation were
+applied to staging on 2026-09-26. A linked dry run then showed no pending
+migration, seed, or custom role. A separate staging app is deployed at
+`https://constat-staging-app.vercel.app`.
 Its paid-site gate is dormant for legacy companies; neither checkout nor
-paid-site activation is available. The ninth settlement-foundation migration
-exists locally only and has not been applied to staging. No payment flow has
-been deployed.
+paid-site activation is available. No payment flow has been deployed.
 
 The deployed migration order is:
 
@@ -24,6 +22,7 @@ The deployed migration order is:
 6. `20260926000100_employee_onboarding.sql`
 7. `20260926000200_employee_deactivation.sql`
 8. `20260926000300_company_billing_draft.sql`
+9. `20260926000400_company_billing_settlement_foundation.sql`
 
 Always preview the pending migration list with:
 
@@ -52,13 +51,17 @@ migration does not rely on that setting:
   adds two billing tables with authenticated `SELECT` only, a guarded unpaid
   site-request RPC, and a read-only project-access-status RPC. Browser roles
   cannot set a paid period, mark a site paid, or arm enforcement.
+- The ninth adds an RLS-enabled settlement receipt with no browser table grants.
+  Only `service_role` may execute its guarded settlement RPC; direct
+  `service_role` writes to the billing account, site selections, and receipt
+  are revoked. The app does not call the RPC.
 - It gives `anon` no application-table access and no onboarding or private
   function execution.
-- It preserves explicit server-only `service_role` DML without putting a
-  secret or service-role key in application code.
+- It preserves only reviewed server-role privileges without putting a secret
+  or service-role key in application code.
 - It removes automatic future table, sequence, and function grants from the
   browser roles. Each future module must opt in through its migration.
-- All 26 deployed application tables keep RLS enabled. Grants open an
+- All 27 deployed application tables keep RLS enabled. Grants open an
   operation; RLS still decides which tenant, project, role, and row can use it.
 
 The complete local pgTAP suite must pass before any later deployment, including
@@ -84,8 +87,8 @@ staging Super Admin and the designated test projects `daily work north` and
 
 At the time of that Daily Work smoke test, Employee permissions had not been
 manually tested. Subsequent focused hosted checks used the designated
-North-only staging Employee for role and project isolation. No hosted
-application deployment or production validation has occurred. The original
+North-only staging Employee for role and project isolation. No production
+validation has occurred. The original
 Daily Work result verifies that slice only.
 
 ## Remaining Phase 5 earlier local review boundary
@@ -110,7 +113,7 @@ and its focused hosted flow were verified later.
 
 Browser-local history remains preserved but is not automatically imported.
 The registered `/data` page does not offer the demo's incomplete browser JSON
-export as a cloud backup. Staging has the eight migrations listed above. No
+export as a cloud backup. Staging has the nine migrations listed above. No
 production validation has occurred. Focused
 hosted Employee restrictions and project/media isolation were subsequently
 tested with designated staging identities. A separate invitation, confirmed
@@ -130,6 +133,21 @@ passes; no project or billing record was changed. The later hosted lifecycle
 check used a disposable Employee: North-only assignment, deactivation,
 refreshed access denial, and membership/assignment audit state were verified.
 This does not validate billing or production.
+
+## Billing settlement foundation rollout
+
+The ninth migration was applied after a linked dry run listed only
+`20260926000400_company_billing_settlement_foundation.sql`, with no seeds or
+custom roles. Linked migration history then listed all nine versions, and a
+second dry run found nothing pending. Read-only schema checks found RLS enabled
+on all 27 application tables, zero `anon` table grants, and no
+`authenticated` table or RPC access to the settlement receipt/function. Direct
+`service_role` billing-account, site-selection, and receipt writes are denied;
+the guarded settlement RPC is executable only by `service_role` and its
+definer functions have fixed empty search paths. The designated North and
+South test projects remained covered with no paid cutover, and the settlement
+receipt table was empty. No payment was settled or site activated. Provider
+verification, UPI authorization, and a hosted payment flow remain untested.
 
 Recreating the compatible local Storage runtime currently requires the
 temporary official Supabase CLI beta (`2.118.0-beta.90`, Storage API

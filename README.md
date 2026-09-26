@@ -1,6 +1,6 @@
 # ConStat — Construction Statistics Tracker
 
-A V1 beta built with Next.js App Router, TypeScript, Supabase Auth/PostgreSQL, React Hook Form, Zod, Lucide, and Recharts. Registered accounts, companies, memberships and projects use Supabase with Row Level Security. Registered operational modules use Supabase; demo accounts remain browser-local. Eight migrations and the application are on the separate staging deployment. A ninth, provider-independent billing-settlement migration exists locally only; checkout and paid-site activation remain disabled.
+A V1 beta built with Next.js App Router, TypeScript, Supabase Auth/PostgreSQL, React Hook Form, Zod, Lucide, and Recharts. Registered accounts, companies, memberships and projects use Supabase with Row Level Security. Registered operational modules use Supabase; demo accounts remain browser-local. All nine migrations are applied to `constat-staging`, and a separate staging app is deployed; checkout and paid-site activation remain disabled.
 
 ## Run locally
 
@@ -60,7 +60,7 @@ All operational views are scoped by project ID. The demo repository preserves it
 
 The demo database is a versioned JSON document under `constat.database.v1` in localStorage. It survives refresh but belongs to this browser and origin. Tabs listen for storage changes. Existing browser-local history is preserved but not automatically imported into registered cloud projects. The registered `/data` page does not present browser JSON as a complete cloud backup.
 
-`src/lib/images.ts` accepts JPEG, PNG, or WebP up to 25 MB, resizes to a maximum dimension of 1200 pixels, and encodes compressed JPEG. Demo images remain in browser JSON backups. Registered diesel, account, and issue photos use private, project-scoped Supabase Storage; the bucket and its policies are on staging. A hosted application deployment and production validation have not occurred.
+`src/lib/images.ts` accepts JPEG, PNG, or WebP up to 25 MB, resizes to a maximum dimension of 1200 pixels, and encodes compressed JPEG. Demo images remain in browser JSON backups. Registered diesel, account, and issue photos use private, project-scoped Supabase Storage; the bucket and its policies are on staging. A separate staging application is deployed; production validation has not occurred.
 
 ## Sample data and reset
 
@@ -74,7 +74,7 @@ Supabase owns registered identity, company/project access, and—within the curr
 
 ## Deployment status
 
-All eight migrations through `20260926000300_company_billing_draft.sql` are on `constat-staging`; the ninth billing-settlement migration is not. The separate staging app is deployed and hosted Employee onboarding, North-only access, and deactivation were checked with a disposable account. The billing draft cannot charge or grant paid access. The local ninth migration is tested only with simulated provider events; no Razorpay subscription, webhook, UPI mandate, or production payment has been verified. No production deployment exists. Browser-local history requires a separate import plan; the demo JSON backup is not a cloud migration tool.
+All nine migrations through `20260926000400_company_billing_settlement_foundation.sql` are on `constat-staging`. The separate staging app is deployed and hosted Employee onboarding, North-only access, and deactivation were checked with a disposable account. The billing draft cannot charge or grant paid access. Settlement logic was tested locally only with simulated provider events; no Razorpay subscription, webhook, UPI mandate, or production payment has been verified. No production deployment exists. Browser-local history requires a separate import plan; the demo JSON backup is not a cloud migration tool.
 
 ## Expanded V1 modules
 

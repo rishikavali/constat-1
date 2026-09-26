@@ -10,10 +10,10 @@ app, but checkout and paid-site activation remain disabled. No Razorpay
 charge, subscription, webhook, or live-mode operation has been made or tested.
 
 The additive ninth migration,
-`20260926000400_company_billing_settlement_foundation.sql`, exists **locally
-only**. It has not been applied to staging. It adds a privileged event receipt
-and transaction boundary, but no browser/server route invokes it. Hosted
-checkout and paid-site activation remain disabled.
+`20260926000400_company_billing_settlement_foundation.sql`, is applied to
+`constat-staging`. It adds a privileged event receipt and transaction boundary,
+but no browser/server route invokes it. Hosted checkout and paid-site
+activation remain disabled.
 
 ## Approved product rule
 
@@ -54,10 +54,10 @@ on the organization row. A paid-history row and an account cannot be deleted.
 
 The account starts with `enforcement_started_at = NULL`. In that legacy state,
 **every existing project keeps its prior access**, even when a draft account or
-requested choices exist. The local trusted settlement RPC can set an active
+requested choices exist. The trusted settlement RPC can set an active
 paid period, authorized count, matching explicitly chosen paid sites, and the
 irreversible enforcement start in one transaction after an externally verified
-payment; no hosted caller or real provider verifier exists yet. The
+payment; no application caller or real provider verifier exists yet. The
 browser has no grants to do this. Once started, project operational RLS and
 private media reads require both a paid selection and a current paid period.
 Project metadata remains visible to already authorized members so the Super
@@ -72,10 +72,10 @@ No existing project is silently deactivated on cutover: the matching-slot
 constraint forces explicit paid-site allocation first. These are database
 integrity rules, **not evidence of a charge**. The service-role-only function
 must be connected only to verified, idempotent provider events and reviewed
-before any hosted rollout.
+before any payment-flow rollout.
 
 Migration 8 deliberately stored **no** provider IDs or payment claims. The
-local ninth migration adds a receipt with a unique external event ID and
+deployed ninth migration adds a receipt with a unique external event ID and
 unique captured-payment ID, but no raw provider payload, credential, webhook
 secret, or tax breakdown. An event is only an input asserted by a future
 trusted server-side verifier, not proof that Razorpay was actually contacted.
