@@ -40,14 +40,14 @@ export default function PricingPage() {
               <h2>Monthly</h2>
               <div className="public-pricing-price">
                 <strong>₹2,999</strong>
-                <span>per month for the first site</span>
+                <span>per site, per month</span>
               </div>
               <p className="public-pricing-site">
-                ₹2,599 per month for each additional active site. Both prices
-                include GST; there is no trial or site cap.
+                Every active site is ₹2,999 per month, including GST. There is
+                no trial or site cap.
               </p>
               <p className="public-pricing-site">
-                A site added mid-cycle costs ₹2,599 immediately, then joins the
+                A site added mid-cycle costs ₹2,999 immediately, then joins the
                 company’s next monthly renewal under the planned billing flow.
               </p>
               <p className="public-pricing-site">

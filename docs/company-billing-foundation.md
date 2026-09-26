@@ -10,12 +10,12 @@ subscription, webhook, or live-mode operation has been made or tested.
 ## Approved product rule
 
 - One company-level monthly subscription and one shared renewal date.
-- The first paid active site costs ₹2,999/month; every additional paid active
-  site costs ₹2,599/month. Both amounts include GST. No trial or site cap.
+- Every paid active site costs ₹2,999/month, including GST. No trial or site
+  cap.
 - A Super Admin explicitly chooses the sites to occupy paid slots. Existing
   projects must never be silently deactivated.
 - Adding a site mid-cycle would require a clearly disclosed, immediate full
-  ₹2,599 payment (no proration). The site activates only after verified payment
+  ₹2,999 payment (no proration). The site activates only after verified payment
   success. The new recurring company total starts on the **existing** renewal
   date, not a separate site billing date. The confirmation must show both the
   immediate charge and next renewal date before the customer pays.

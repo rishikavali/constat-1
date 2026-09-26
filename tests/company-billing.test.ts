@@ -1,28 +1,27 @@
 import { describe, expect, it } from "vitest";
 import {
-  ADDITIONAL_SITE_MONTHLY_PAISE,
-  FIRST_SITE_MONTHLY_PAISE,
+  SITE_MONTHLY_PAISE,
   midCycleAdditionQuote,
   monthlyCompanyTotalPaise,
 } from "@/lib/company-billing";
 
 describe("company-level pricing without entitlements", () => {
-  it("prices the first site and unlimited additional sites on one company total", () => {
+  it("prices every site equally on one company renewal", () => {
     expect(monthlyCompanyTotalPaise(0)).toBe(0);
-    expect(monthlyCompanyTotalPaise(1)).toBe(FIRST_SITE_MONTHLY_PAISE);
-    expect(monthlyCompanyTotalPaise(2)).toBe(559800);
-    expect(monthlyCompanyTotalPaise(10)).toBe(2639000);
+    expect(monthlyCompanyTotalPaise(1)).toBe(SITE_MONTHLY_PAISE);
+    expect(monthlyCompanyTotalPaise(2)).toBe(599800);
+    expect(monthlyCompanyTotalPaise(10)).toBe(2999000);
   });
 
   it("quotes a full immediate addition charge and the existing shared renewal", () => {
     const renewal = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     expect(midCycleAdditionQuote(1, 1, renewal)).toEqual({
-      immediateChargePaise: ADDITIONAL_SITE_MONTHLY_PAISE,
-      nextMonthlyTotalPaise: 559800,
+      immediateChargePaise: SITE_MONTHLY_PAISE,
+      nextMonthlyTotalPaise: 599800,
       nextRenewalAt: renewal.toISOString(),
     });
     expect(midCycleAdditionQuote(3, 2, renewal)).toEqual({
-      immediateChargePaise: 2 * ADDITIONAL_SITE_MONTHLY_PAISE,
+      immediateChargePaise: 2 * SITE_MONTHLY_PAISE,
       nextMonthlyTotalPaise: monthlyCompanyTotalPaise(5),
       nextRenewalAt: renewal.toISOString(),
     });

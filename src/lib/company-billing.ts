@@ -1,7 +1,6 @@
 // Product pricing only. Payment authorization and site activation are separate
 // server-verified workflows; this module cannot grant access.
-export const FIRST_SITE_MONTHLY_PAISE = 299900;
-export const ADDITIONAL_SITE_MONTHLY_PAISE = 259900;
+export const SITE_MONTHLY_PAISE = 299900;
 
 function siteCount(value: number, name: string) {
   if (!Number.isSafeInteger(value) || value < 0) {
@@ -19,10 +18,7 @@ function safePaise(value: number) {
 
 export function monthlyCompanyTotalPaise(paidSiteCount: number) {
   const count = siteCount(paidSiteCount, "Paid site count");
-  return count === 0
-    ? 0
-    : safePaise(FIRST_SITE_MONTHLY_PAISE +
-        (count - 1) * ADDITIONAL_SITE_MONTHLY_PAISE);
+  return safePaise(count * SITE_MONTHLY_PAISE);
 }
 
 export function midCycleAdditionQuote(
@@ -39,7 +35,7 @@ export function midCycleAdditionQuote(
     throw new Error("A future shared renewal date is required.");
   }
   return {
-    immediateChargePaise: safePaise(added * ADDITIONAL_SITE_MONTHLY_PAISE),
+    immediateChargePaise: safePaise(added * SITE_MONTHLY_PAISE),
     nextMonthlyTotalPaise: monthlyCompanyTotalPaise(current + added),
     nextRenewalAt: nextRenewalAt.toISOString(),
   };

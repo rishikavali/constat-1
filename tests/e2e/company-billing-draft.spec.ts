@@ -9,6 +9,7 @@ test("a company Admin can plan sites without payment or activation", async ({ pa
   }
   const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
   const projectName = `Billing draft site ${suffix}`;
+  const secondProjectName = `Billing draft second site ${suffix}`;
 
   await page.route(/\/(auth|rest)\/v1\//, async (route) => {
     const host = new URL(route.request().url()).hostname;
@@ -20,8 +21,9 @@ test("a company Admin can plan sites without payment or activation", async ({ pa
   });
 
   await page.goto("/pricing");
-  await expect(page.getByText("₹2,999")).toBeVisible();
-  await expect(page.getByText("₹2,599 per month for each additional active site.", { exact: false })).toBeVisible();
+  await expect(page.getByText("₹2,999", { exact: true })).toBeVisible();
+  await expect(page.getByText("Every active site is ₹2,999 per month", { exact: false })).toBeVisible();
+  await expect(page.getByText("A site added mid-cycle costs ₹2,999 immediately", { exact: false })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Yearly" })).toHaveCount(0);
   await expect(page.getByText("Billing checkout is not yet available", { exact: false })).toBeVisible();
 
@@ -51,8 +53,18 @@ test("a company Admin can plan sites without payment or activation", async ({ pa
   await site.click();
   await expect(site).toBeChecked();
   await expect(draft).toContainText("₹2,999");
+  await page.getByRole("button", { name: "Add project" }).first().click();
+  await dialog.getByLabel("Project name").fill(secondProjectName);
+  await dialog.getByLabel("Site name").fill(secondProjectName);
+  await dialog.getByLabel("Location").fill("Second local test site");
+  await dialog.getByRole("button", { name: "Create project" }).click();
+  await expect(dialog).toHaveCount(0);
+  const secondSite = draft.getByRole("checkbox", { name: secondProjectName });
+  await secondSite.click();
+  await expect(draft).toContainText("₹5,998");
   await page.reload();
   await expect(draft.getByRole("checkbox", { name: projectName })).toBeChecked();
+  await expect(draft.getByRole("checkbox", { name: secondProjectName })).toBeChecked();
   await expect(draft).toContainText("no site is activated or deactivated");
   await draft.getByRole("checkbox", { name: projectName }).click();
   await expect(draft.getByRole("checkbox", { name: projectName })).not.toBeChecked();
