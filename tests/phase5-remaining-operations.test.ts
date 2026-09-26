@@ -18,6 +18,7 @@ import {
 import {
   isEmbeddedPhoto,
   isPrivateMediaPath,
+  downloadPrivateMedia,
   mediaPathBelongsToRecord,
   mediaPaths,
   queueMediaCleanup,
@@ -326,6 +327,77 @@ describe("remaining Phase 5 Supabase mappings", () => {
     ).rejects.toThrow("upload failed");
     expect(uploaded).toHaveLength(1);
     expect(removed).toEqual(uploaded);
+  });
+
+  it("gives new private uploads no browser-cache lifetime", async () => {
+    const upload = vi.fn(async () => ({ data: { path: "saved" }, error: null }));
+    const client = {
+      storage: { from: () => ({ upload }) },
+    } as unknown as Parameters<typeof uploadRecordMedia>[0];
+    const record = {
+      id,
+      projectId,
+      date: "2026-09-25",
+      time: "08:30",
+      type: "Safety" as const,
+      title: "Barrier",
+      description: "Inspect barrier",
+      severity: "High" as const,
+      status: "Open" as const,
+      machineId: "",
+      storeItemId: "",
+      location: "",
+      reportedBy: "",
+      photo: "data:image/jpeg;base64,AA==",
+      resolutionNotes: "",
+      resolvedDate: "",
+      createdAt: stamp,
+      updatedAt: stamp,
+    };
+    await uploadRecordMedia(client, "issues", record, organizationId);
+    expect(upload).toHaveBeenCalledWith(
+      expect.stringContaining(`${organizationId}/${projectId}/issues/${id}/`),
+      expect.any(Blob),
+      { contentType: "image/jpeg", cacheControl: "0", upsert: false },
+    );
+  });
+
+  it("bypasses the browser cache and varies each authenticated photo download", async () => {
+    const download = vi.fn(
+      async (
+        path: string,
+        options: { cacheNonce: string },
+        fetchOptions: { cache: string },
+      ) => {
+        void path;
+        void options;
+        void fetchOptions;
+        return {
+          data: new Blob(["photo"], { type: "image/jpeg" }),
+          error: null,
+        };
+      },
+    );
+    const client = {
+      storage: { from: () => ({ download }) },
+    } as unknown as Parameters<typeof downloadPrivateMedia>[0];
+    const path = `${organizationId}/${projectId}/issues/${id}/photo.jpg`;
+    await downloadPrivateMedia(client, path);
+    await downloadPrivateMedia(client, path);
+    expect(download).toHaveBeenCalledTimes(2);
+    expect(download.mock.calls[0]?.[0]).toBe(path);
+    expect(download.mock.calls[1]?.[0]).toBe(path);
+    for (const call of download.mock.calls) {
+      expect(call[1]).toEqual({ cacheNonce: expect.any(String) });
+      expect(call[2]).toEqual({ cache: "no-store" });
+    }
+    expect(download.mock.calls[0]?.[1].cacheNonce).not.toBe(
+      download.mock.calls[1]?.[1].cacheNonce,
+    );
+    await expect(downloadPrivateMedia(client, "../other-photo.jpg")).rejects.toThrow(
+      "private photo path is invalid",
+    );
+    expect(download).toHaveBeenCalledTimes(2);
   });
 
   it("never sends unscoped cleanup paths to Storage", async () => {

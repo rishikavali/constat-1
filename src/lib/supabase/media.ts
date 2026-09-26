@@ -165,6 +165,7 @@ export async function uploadRecordMedia(
         .from(PRIVATE_MEDIA_BUCKET)
         .upload(path, dataUrlToBlob(value), {
           contentType: "image/jpeg",
+          cacheControl: "0",
           upsert: false,
         });
       if (result.error) throw result.error;
@@ -178,11 +179,13 @@ export async function uploadRecordMedia(
   }
 }
 
-export async function signedMediaUrl(supabase: Client, path: string) {
-  if (!path || isEmbeddedPhoto(path)) return path;
+export async function downloadPrivateMedia(supabase: Client, path: string) {
+  if (!isPrivateMediaPath(path))
+    throw new Error("The private photo path is invalid.");
   const result = await supabase.storage
     .from(PRIVATE_MEDIA_BUCKET)
-    .createSignedUrl(path, 60 * 10);
+    .download(path, { cacheNonce: crypto.randomUUID() }, { cache: "no-store" });
   if (result.error) throw result.error;
-  return result.data.signedUrl;
+  if (!result.data) throw new Error("The private photo is unavailable.");
+  return result.data;
 }
