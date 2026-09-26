@@ -8,7 +8,10 @@ The confirmed staging project is `constat-staging`, reference
 reviewed migrations through Employee onboarding were applied to staging by
 2026-09-26. A final linked dry run found no pending migrations at that point.
 The matching application changes have not been pushed or deployed. The later
-Employee-deactivation migration remains local.
+Employee-deactivation and company-billing migrations remain local. The
+billing foundation's paid-site gate is dormant for legacy companies; neither
+checkout nor paid-site activation is available in the application. No billing
+migration, payment flow, or revised app has been deployed to staging.
 
 The deployed migration order is:
 

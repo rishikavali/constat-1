@@ -11,6 +11,8 @@ insert into expected_application_tables (table_name) values
   ('organizations'),
   ('organization_memberships'),
   ('employee_invitations'),
+  ('company_billing_accounts'),
+  ('company_billing_site_selections'),
   ('projects'),
   ('project_memberships'),
   ('project_access_requests'),
@@ -34,8 +36,8 @@ insert into expected_application_tables (table_name) values
 
 select is(
   (select count(*) from expected_application_tables),
-  24::bigint,
-  'the hardened application-table inventory contains all 24 tables'
+  26::bigint,
+  'the hardened application-table inventory contains all 26 tables'
 );
 
 select is(
@@ -49,7 +51,7 @@ select is(
       and relation.relkind = 'r'
       and relation.relrowsecurity
   ),
-  24::bigint,
+  26::bigint,
   'RLS remains enabled on every application table'
 );
 
@@ -75,8 +77,8 @@ select is(
     where grant_row.table_schema = 'public'
       and grant_row.grantee = 'authenticated'
   ),
-  70::bigint,
-  'authenticated has exactly the 70 table privileges used by the browser'
+  72::bigint,
+  'authenticated has exactly the 72 table privileges used by the browser'
 );
 
 select results_eq(
@@ -152,6 +154,8 @@ select results_eq(
         ('custom_tracking_entries', 'UPDATE'),
         ('organization_memberships', 'SELECT'),
         ('employee_invitations', 'SELECT'),
+        ('company_billing_accounts', 'SELECT'),
+        ('company_billing_site_selections', 'SELECT'),
         ('organizations', 'SELECT'),
         ('profiles', 'SELECT'),
         ('project_memberships', 'INSERT'),
@@ -276,6 +280,7 @@ select results_eq(
         ('can_access_project'),
         ('can_delete_media_object'),
         ('can_manage_organization'),
+        ('can_view_billing_project'),
         ('can_view_profile'),
         ('is_organization_admin'),
         ('is_organization_member'),
@@ -354,7 +359,7 @@ select is(
       and grant_row.grantee = 'service_role'
       and grant_row.privilege_type in ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
   ),
-  96::bigint,
+  104::bigint,
   'service_role retains ordinary DML access to all application tables'
 );
 

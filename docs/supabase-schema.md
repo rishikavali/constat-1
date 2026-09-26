@@ -12,7 +12,7 @@ The browser stores retained alongside the authenticated cutover are:
 - `constat.workspace.v1`: selected company/project preference.
 - `constat.purchase-requests.v1`: purchase/payment-presentation records. This is intentionally excluded from the Supabase schema in this phase.
 
-The Phase 1 SQL migration is `supabase/migrations/20260919000100_initial_constat_schema.sql`. Phase 2 adds `supabase/migrations/20260921000100_auth_workspace.sql` without rewriting Phase 1. The additive `supabase/migrations/20260924000100_harden_data_api_privileges.sql` rebuilds the Data API grants around connected workflows. Phase 5 adds `supabase/migrations/20260924000200_phase5_daily_work.sql` and `supabase/migrations/20260925000100_phase5_remaining_operations.sql`. The local-only sixth migration, `supabase/migrations/20260926000100_employee_onboarding.sql`, adds Employee invitations and approval. The prior five were reported applied to `constat-staging`; the sixth has only been applied to disposable local Supabase. The schema uses PostgreSQL’s standard `gen_random_uuid()` on the Supabase-supported PostgreSQL version and does not assume that `pgcrypto` was installed into a particular extension schema.
+The Phase 1 SQL migration is `supabase/migrations/20260919000100_initial_constat_schema.sql`. Phase 2 adds `supabase/migrations/20260921000100_auth_workspace.sql` without rewriting Phase 1. The additive `supabase/migrations/20260924000100_harden_data_api_privileges.sql` rebuilds the Data API grants around connected workflows. Phase 5 adds `supabase/migrations/20260924000200_phase5_daily_work.sql` and `supabase/migrations/20260925000100_phase5_remaining_operations.sql`. The sixth migration, `supabase/migrations/20260926000100_employee_onboarding.sql`, adds Employee invitations and approval and was reported applied to `constat-staging`. The local-only seventh and eighth migrations add Employee deactivation and a provider-independent company-billing draft respectively. Neither has been applied to staging. The schema uses PostgreSQL’s standard `gen_random_uuid()` on the Supabase-supported PostgreSQL version and does not assume that `pgcrypto` was installed into a particular extension schema.
 
 ## Current browser-local entities and proposed tables
 
@@ -255,26 +255,33 @@ Issues. Dashboard domains distinguish loading, failed, and confirmed-empty
 cloud results independently, with retry. On project switching, previous rows
 are hidden before replacement requests finish. Demo mode retains local data.
 Browser-local history is preserved without automatic import or cloud fallback.
-The fifth migration was subsequently applied to staging, but no application
-code has been pushed or deployed for this batch. The sixth Employee-onboarding
-migration is local-only.
+The fifth and sixth migrations were subsequently applied to staging, but no
+application code has been pushed or deployed for this batch. Employee
+deactivation and the billing draft are local-only migrations.
 
 ## Deliberately deferred
 
 - Deploying and hosted-verifying the remaining Phase 5 application.
-- Reviewing, applying, and hosted-verifying the local Employee-onboarding
-  migration and app flow.
+- Reviewing, applying, and hosted-verifying the local Employee-deactivation
+  migration and app flow. Employee onboarding was separately hosted-tested.
 - A minimal project-directory RPC for requesting access without exposing unassigned project details.
 - Browser-data upload/cutover, dual-write, reconciliation, rollback, and JSON-backup compatibility with server data.
 - Historical media import, orphan reconciliation beyond browser retry, and
   production media verification.
 - Realtime, offline conflict handling, device sync, and production observability.
-- Purchase requests, subscriptions, payment processing, pricing tables, and checkout.
+- Purchase requests, payment processing, subscription authorization and
+  checkout. The local billing foundation stores Super-Admin-requested site
+  choices and adds a dormant database paid-site gate. Existing projects retain
+  prior access until a trusted, explicit paid-period/site-allocation cutover.
+  No client can charge, mark a site paid, or arm the gate. Once armed,
+  operational RLS and private media reads require a covered site and a current
+  paid period; project metadata stays visible for site choice. See
+  [company billing foundation](company-billing-foundation.md).
 - External immutable audit-log archival and formal retention policy.
 
 ## Recommended next phase
 
-Before hosted Employee onboarding, review the sixth migration and its exact
-grants and RPCs, apply it only with separate staging approval, then test the
-committed application using designated staging test identities and projects.
-Historical browser data needs a separate import and rollback plan.
+Before any hosted billing rollout, resolve and test authorization for a higher
+recurring amount, including UPI, then review the server-side payment and
+entitlement migration separately. Historical browser data needs a separate
+import and rollback plan.

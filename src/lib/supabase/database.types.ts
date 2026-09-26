@@ -1,6 +1,6 @@
-// Generated from the locally applied Supabase schema with the Supabase CLI.
-// Includes the Employee onboarding migration; regenerate from the applied
-// hosted schema on release.
+// Generated from the locally applied Supabase schema. The local-only Employee
+// deactivation RPC and company-billing draft tables/RPC were added manually;
+// regenerate from the applied schema before any hosted release.
 
 export type Json =
   | string
@@ -989,6 +989,99 @@ export type Database = {
           },
         ]
       }
+      company_billing_accounts: {
+        Row: {
+          id: string
+          organization_id: string
+          status: string
+          renewal_at: string | null
+          paid_through: string | null
+          cancel_at_period_end: boolean
+          authorized_site_count: number
+          enforcement_started_at: string | null
+          created_at: string
+          updated_at: string
+          created_by: string | null
+          updated_by: string | null
+        }
+        Insert: {
+          id?: string
+          organization_id: string
+          status?: string
+          renewal_at?: string | null
+          paid_through?: string | null
+          cancel_at_period_end?: boolean
+          authorized_site_count?: number
+          enforcement_started_at?: string | null
+          created_at?: string
+          updated_at?: string
+          created_by?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          id?: string
+          organization_id?: string
+          status?: string
+          renewal_at?: string | null
+          paid_through?: string | null
+          cancel_at_period_end?: boolean
+          authorized_site_count?: number
+          enforcement_started_at?: string | null
+          created_at?: string
+          updated_at?: string
+          created_by?: string | null
+          updated_by?: string | null
+        }
+        Relationships: [{
+          foreignKeyName: "company_billing_accounts_organization_id_fkey"
+          columns: ["organization_id"]
+          isOneToOne: true
+          referencedRelation: "organizations"
+          referencedColumns: ["id"]
+        }]
+      }
+      company_billing_site_selections: {
+        Row: {
+          id: string
+          project_id: string
+          organization_id: string
+          status: string
+          ever_paid: boolean
+          created_at: string
+          updated_at: string
+          created_by: string | null
+          updated_by: string | null
+        }
+        Insert: {
+          id?: string
+          project_id: string
+          organization_id: string
+          status?: string
+          ever_paid?: boolean
+          created_at?: string
+          updated_at?: string
+          created_by?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          id?: string
+          project_id?: string
+          organization_id?: string
+          status?: string
+          ever_paid?: boolean
+          created_at?: string
+          updated_at?: string
+          created_by?: string | null
+          updated_by?: string | null
+        }
+        Relationships: [{
+          foreignKeyName: "company_billing_site_project_fk"
+          columns: ["organization_id", "project_id"]
+          isOneToOne: true
+          referencedRelation: "projects"
+          referencedColumns: ["organization_id", "id"]
+        }]
+      }
       site_issues: {
         Row: {
           created_at: string
@@ -1451,6 +1544,14 @@ export type Database = {
       deactivate_employee_membership: {
         Args: { target_membership_id: string }
         Returns: undefined
+      }
+      set_company_billing_site_request: {
+        Args: { target_project_id: string; requested: boolean }
+        Returns: undefined
+      }
+      project_billing_access_status: {
+        Args: { target_project_id: string }
+        Returns: string
       }
       create_organization_with_owner: {
         Args: { organization_name: string }

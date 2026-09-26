@@ -6,7 +6,7 @@ import { PublicBrand } from "@/components/public-brand";
 
 export const metadata: Metadata = {
   title: "Pricing — ConStat",
-  description: "Monthly and yearly pricing for one ConStat construction site.",
+  description: "Monthly company pricing for ConStat construction sites.",
 };
 
 const includedFeatures = [
@@ -15,23 +15,6 @@ const includedFeatures = [
   "Dashboard statistics and summaries",
   "Custom site-specific tracking parameters",
   "Super Admin and employee access",
-] as const;
-
-const plans = [
-  {
-    name: "Monthly",
-    price: "₹2,999",
-    billing: "per month",
-    site: "For 1 construction site",
-    savings: "",
-  },
-  {
-    name: "Yearly",
-    price: "₹25,999",
-    billing: "per year",
-    site: "For 1 construction site",
-    savings: "Save ₹9,989 compared with monthly billing.",
-  },
 ] as const;
 
 export default function PricingPage() {
@@ -43,8 +26,8 @@ export default function PricingPage() {
           <span className="eyebrow">PRICING</span>
           <h1>Simple pricing for every site.</h1>
           <p>
-            Choose monthly or yearly access to track and understand the
-            operations of one construction site.
+            One monthly company plan and one shared renewal date for the sites
+            you choose to activate.
           </p>
         </section>
 
@@ -52,31 +35,36 @@ export default function PricingPage() {
           className="landing-section public-pricing-plans-section"
           aria-label="ConStat pricing options"
         >
-          <div className="public-pricing-plans">
-            {plans.map((plan) => (
-              <article className="public-pricing-plan" key={plan.name}>
-                <h2>{plan.name}</h2>
-                <div className="public-pricing-price">
-                  <strong>{plan.price}</strong>
-                  <span>{plan.billing}</span>
-                </div>
-                <p className="public-pricing-site">{plan.site}</p>
-                {plan.savings && (
-                  <p className="public-pricing-savings">{plan.savings}</p>
-                )}
-                <ul>
-                  {includedFeatures.map((feature) => (
-                    <li key={feature}>
-                      <Check size={16} aria-hidden="true" />
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-                <Link href="/signup" className="btn btn-primary">
-                  Register <ArrowRight size={17} aria-hidden="true" />
-                </Link>
-              </article>
-            ))}
+          <div className="public-pricing-plans single-plan">
+            <article className="public-pricing-plan">
+              <h2>Monthly</h2>
+              <div className="public-pricing-price">
+                <strong>₹2,999</strong>
+                <span>per month for the first site</span>
+              </div>
+              <p className="public-pricing-site">
+                ₹2,599 per month for each additional active site. Both prices
+                include GST; there is no trial or site cap.
+              </p>
+              <p className="public-pricing-site">
+                A site added mid-cycle costs ₹2,599 immediately, then joins the
+                company’s next monthly renewal under the planned billing flow.
+              </p>
+              <p className="public-pricing-site">
+                Billing checkout is not yet available; registration does not charge you.
+              </p>
+              <ul>
+                {includedFeatures.map((feature) => (
+                  <li key={feature}>
+                    <Check size={16} aria-hidden="true" />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+              <Link href="/signup" className="btn btn-primary">
+                Register <ArrowRight size={17} aria-hidden="true" />
+              </Link>
+            </article>
           </div>
         </section>
       </main>

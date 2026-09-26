@@ -42,6 +42,7 @@ import { CustomTrackingPage } from "./custom-tracking";
 import { MachineryPage } from "./cloud-machinery";
 import { DailyWorkPage } from "./cloud-daily-work";
 import { CloudDomainGate } from "./cloud-domain";
+import { CloudBillingGate } from "./cloud-billing-gate";
 const groups = [
   {
     label: "",
@@ -378,7 +379,13 @@ export function AppShell() {
               {error}
             </div>
           )}
-          {content}
+          {mode === "supabase" && projectId && ![
+            "/projects", "/users", "/my-sites", "/data",
+          ].includes(pathname) ? (
+            <CloudBillingGate key={projectId} projectId={projectId}>
+              {content}
+            </CloudBillingGate>
+          ) : content}
           <footer className="page-footer">
             <span>ConStat · Construction Statistics Tracker</span>
             <span>
