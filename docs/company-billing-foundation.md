@@ -1,13 +1,19 @@
 # Company billing foundation (checkout disabled)
 
-This is a provider-independent foundation, **not a checkout or verified
+This is a provider-independent foundation, **not a checkout or live verified
 payment system**.
 Migration `20260926000300_company_billing_draft.sql` was applied to
 `constat-staging` after local validation. Its billing tables were verified
 empty, and the designated company Super Admin retained access to both test
-projects. Application code has not been pushed or deployed for this work. No
-Razorpay charge, subscription, webhook, or live-mode operation has been made
-or tested.
+projects. The draft application was later deployed to the separate staging
+app, but checkout and paid-site activation remain disabled. No Razorpay
+charge, subscription, webhook, or live-mode operation has been made or tested.
+
+The additive ninth migration,
+`20260926000400_company_billing_settlement_foundation.sql`, exists **locally
+only**. It has not been applied to staging. It adds a privileged event receipt
+and transaction boundary, but no browser/server route invokes it. Hosted
+checkout and paid-site activation remain disabled.
 
 ## Approved product rule
 
@@ -40,17 +46,18 @@ approved company Super Admins can select their company's rows; the browser has
 no direct table mutation grant. The fixed-search-path
 `set_company_billing_site_request` RPC checks that the caller is that company's
 Super Admin and may change only an unpaid request. Anonymous users cannot
-read the tables or execute the RPC. No client or RPC can set a paid-through
-date, paid status, or paid site. Paid selections retain an irreversible
+read the tables or execute the RPC. No browser client or browser-executable RPC
+can set a paid-through date, paid status, or paid site. Paid selections retain an irreversible
 `ever_paid` history marker. The authorized slot count must match the paid
 selection count at transaction commit; account and selection changes serialize
 on the organization row. A paid-history row and an account cannot be deleted.
 
 The account starts with `enforcement_started_at = NULL`. In that legacy state,
 **every existing project keeps its prior access**, even when a draft account or
-requested choices exist. Only a future trusted server-side payment workflow
-may set an active paid period, authorized count, matching explicitly chosen
-paid sites, and the irreversible enforcement start in one transaction. The
+requested choices exist. The local trusted settlement RPC can set an active
+paid period, authorized count, matching explicitly chosen paid sites, and the
+irreversible enforcement start in one transaction after an externally verified
+payment; no hosted caller or real provider verifier exists yet. The
 browser has no grants to do this. Once started, project operational RLS and
 private media reads require both a paid selection and a current paid period.
 Project metadata remains visible to already authorized members so the Super
@@ -63,14 +70,51 @@ Cancellation leaves access through `paid_through`; access expires by database
 time without relying on a scheduled job. A `past_due` state denies access.
 No existing project is silently deactivated on cutover: the matching-slot
 constraint forces explicit paid-site allocation first. These are database
-integrity rules, **not evidence of a charge**. Service-role mutation of paid
-state is a future trust boundary that must be connected only to verified,
-idempotent provider events and reviewed before any hosted rollout.
+integrity rules, **not evidence of a charge**. The service-role-only function
+must be connected only to verified, idempotent provider events and reviewed
+before any hosted rollout.
 
-This draft deliberately stores **no** provider IDs, webhook events, payment
-claims, or tax breakdown. The DB access gate is dormant for legacy companies;
-it must not be armed or treated as evidence of payment without a verified
-provider flow. Existing browser-local history is preserved, not imported.
+Migration 8 deliberately stored **no** provider IDs or payment claims. The
+local ninth migration adds a receipt with a unique external event ID and
+unique captured-payment ID, but no raw provider payload, credential, webhook
+secret, or tax breakdown. An event is only an input asserted by a future
+trusted server-side verifier, not proof that Razorpay was actually contacted.
+Existing browser-local history is preserved, not imported.
+
+## Local trusted settlement boundary
+
+`apply_trusted_company_billing_event` is granted only to `service_role` and is
+not called by the app. `anon` and `authenticated` cannot execute it or mutate
+the receipt table. Direct `service_role` Data API writes to the billing account,
+site selections, and receipts are revoked; the guarded function updates them
+atomically under an organization lock. The existing Super Admin draft-choice
+RPC remains usable but cannot grant paid access. A failed settlement rolls
+back both entitlement changes and its receipt.
+
+The first simulated paid event requires explicitly requested sites, exactly
+₹2,999 captured per selected site, an equal authorized next monthly amount,
+and a valid monthly paid period before irreversible enforcement starts. A
+mid-cycle addition requires the full immediate ₹2,999 per added site and the
+verified higher recurring amount; it activates only those requested sites and
+does not move the existing company renewal date. A renewal must match the
+current shared period and full site count. Duplicate event IDs return their
+recorded outcome without repeating changes; a reused payment ID cannot be
+credited again. A later paid renewal received first remains inert until its
+predecessor settles. A cancellation for a later cycle is deferred until that
+cycle becomes current. Stale failures cannot undo newer paid cycles. Events that
+cannot safely reconcile are retained without granting access. The database
+clock closes access at paid-through expiry; a failed expired renewal is marked
+past due, while cancellation retains access through the already paid period.
+Projects and historical operational rows are never deleted or silently
+deactivated by these transitions.
+
+Local pgTAP exercises the real project RLS gate and transaction boundaries
+using simulated verified-provider facts under the test `service_role`. It does
+**not** establish a real payment, mandate, webhook signature, provider-company
+subscription binding, or settlement reconciliation. A production adapter must
+authenticate provider events, verify captured funds, currency, subscription
+identity, company intent, authorized higher mandate (including UPI), cycle
+dates, and event uniqueness before calling the RPC. No such adapter is wired.
 
 ## Provider authorization blocker
 
@@ -92,6 +136,8 @@ show that the key pair works for the general API but do **not** establish why
 subscription endpoints are unavailable; account enablement or API permission
 must be checked with Razorpay. The UPI amount-increase and renewal-anchor
 questions therefore remain empirically untested.
+The later authorized read-only retry still returned HTTP 401 from both
+`/v1/plans` and `/v1/subscriptions`; it created no provider objects.
 
 Before checkout or activation, test an explicit customer-authorized
 replacement company mandate/subscription for the higher total while retaining

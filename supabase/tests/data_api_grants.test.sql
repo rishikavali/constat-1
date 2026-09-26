@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(27);
+select plan(29);
 
 create temporary table expected_application_tables (table_name text primary key);
 insert into expected_application_tables (table_name) values
@@ -13,6 +13,7 @@ insert into expected_application_tables (table_name) values
   ('employee_invitations'),
   ('company_billing_accounts'),
   ('company_billing_site_selections'),
+  ('company_billing_verified_events'),
   ('projects'),
   ('project_memberships'),
   ('project_access_requests'),
@@ -36,8 +37,8 @@ insert into expected_application_tables (table_name) values
 
 select is(
   (select count(*) from expected_application_tables),
-  26::bigint,
-  'the hardened application-table inventory contains all 26 tables'
+  27::bigint,
+  'the hardened application-table inventory contains all 27 tables'
 );
 
 select is(
@@ -51,7 +52,7 @@ select is(
       and relation.relkind = 'r'
       and relation.relrowsecurity
   ),
-  26::bigint,
+  27::bigint,
   'RLS remains enabled on every application table'
 );
 
@@ -359,8 +360,21 @@ select is(
       and grant_row.grantee = 'service_role'
       and grant_row.privilege_type in ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
   ),
-  104::bigint,
-  'service_role retains ordinary DML access to all application tables'
+  99::bigint,
+  'service_role retains only intended DML, excluding direct paid-state writes'
+);
+
+select ok(
+  not has_table_privilege('service_role', 'public.company_billing_accounts', 'UPDATE')
+    and not has_table_privilege('service_role',
+      'public.company_billing_site_selections', 'UPDATE'),
+  'service_role must use the guarded billing transaction rather than direct updates'
+);
+select ok(
+  not has_function_privilege('authenticated',
+    'public.apply_trusted_company_billing_event(uuid,text,text,text,uuid[],bigint,text,timestamptz,timestamptz,bigint)',
+    'EXECUTE'),
+  'authenticated cannot invoke the trusted settlement RPC'
 );
 
 select set_config(

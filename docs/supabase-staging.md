@@ -6,11 +6,13 @@ The confirmed staging project is `constat-staging`, reference
 `ckyhjqyswmswewmkwcnb`. Linking creates only the ignored local runtime file
 `supabase/.temp/project-ref`; it does not authorize a migration push. All eight
 reviewed migrations through Employee deactivation and the company-billing
-foundation were applied to staging on 2026-09-26. A linked dry run then showed
-no pending migration, seed, or custom role. The matching application changes
-have not been pushed or deployed. The billing foundation's paid-site gate is
-dormant for legacy companies; neither checkout nor paid-site activation is
-available in the application. No payment flow or revised app has been deployed.
+draft were applied to staging on 2026-09-26. A linked dry run then showed
+no pending migration, seed, or custom role at that time. The separate staging
+app was subsequently deployed at `https://constat-staging-app.vercel.app`.
+Its paid-site gate is dormant for legacy companies; neither checkout nor
+paid-site activation is available. The ninth settlement-foundation migration
+exists locally only and has not been applied to staging. No payment flow has
+been deployed.
 
 The deployed migration order is:
 
@@ -109,7 +111,7 @@ and its focused hosted flow were verified later.
 Browser-local history remains preserved but is not automatically imported.
 The registered `/data` page does not offer the demo's incomplete browser JSON
 export as a cloud backup. Staging has the eight migrations listed above. No
-hosted application deployment or production validation has occurred. Focused
+production validation has occurred. Focused
 hosted Employee restrictions and project/media isolation were subsequently
 tested with designated staging identities. A separate invitation, confirmed
 signup, approval, North-only access, and audited cleanup smoke test also passed.
@@ -124,9 +126,10 @@ checks confirmed both new billing tables were empty, RLS was enabled on both,
 grant. The browser may request an unpaid site choice but cannot charge or
 activate it. A read-only check under an approved Super Admin identity for the
 designated staging company confirmed North and South project access still
-passes; no project or billing record was changed. The hosted Employee
-deactivation **action remains untested** because no disposable identity was
-designated for deactivation. The application has not been pushed or deployed.
+passes; no project or billing record was changed. The later hosted lifecycle
+check used a disposable Employee: North-only assignment, deactivation,
+refreshed access denial, and membership/assignment audit state were verified.
+This does not validate billing or production.
 
 Recreating the compatible local Storage runtime currently requires the
 temporary official Supabase CLI beta (`2.118.0-beta.90`, Storage API

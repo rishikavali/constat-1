@@ -1,6 +1,6 @@
-// Generated from the locally applied Supabase schema. The local-only Employee
-// deactivation RPC and company-billing draft tables/RPC were added manually;
-// regenerate from the applied schema before any hosted release.
+// Generated from the locally applied Supabase schema; later Employee and billing
+// types, including the local-only settlement receipt/RPC, were added manually.
+// Regenerate from the applied schema before any hosted release.
 
 export type Json =
   | string
@@ -1082,6 +1082,63 @@ export type Database = {
           referencedColumns: ["organization_id", "id"]
         }]
       }
+      company_billing_verified_events: {
+        Row: {
+          id: string
+          organization_id: string
+          provider_event_id: string
+          provider_payment_id: string | null
+          event_kind: string
+          state: string
+          amount_paise: number
+          currency: string
+          project_ids: string[]
+          period_start: string | null
+          period_end: string | null
+          authorized_next_monthly_paise: number
+          received_at: string
+          applied_at: string | null
+        }
+        Insert: {
+          id?: string
+          organization_id: string
+          provider_event_id: string
+          provider_payment_id?: string | null
+          event_kind: string
+          state: string
+          amount_paise: number
+          currency: string
+          project_ids?: string[]
+          period_start?: string | null
+          period_end?: string | null
+          authorized_next_monthly_paise: number
+          received_at?: string
+          applied_at?: string | null
+        }
+        Update: {
+          id?: string
+          organization_id?: string
+          provider_event_id?: string
+          provider_payment_id?: string | null
+          event_kind?: string
+          state?: string
+          amount_paise?: number
+          currency?: string
+          project_ids?: string[]
+          period_start?: string | null
+          period_end?: string | null
+          authorized_next_monthly_paise?: number
+          received_at?: string
+          applied_at?: string | null
+        }
+        Relationships: [{
+          foreignKeyName: "company_billing_verified_events_organization_id_fkey"
+          columns: ["organization_id"]
+          isOneToOne: false
+          referencedRelation: "organizations"
+          referencedColumns: ["id"]
+        }]
+      }
       site_issues: {
         Row: {
           created_at: string
@@ -1551,6 +1608,21 @@ export type Database = {
       }
       project_billing_access_status: {
         Args: { target_project_id: string }
+        Returns: string
+      }
+      apply_trusted_company_billing_event: {
+        Args: {
+          target_organization_id: string
+          external_event_id: string
+          external_payment_id: string | null
+          event_type: string
+          selected_project_ids: string[]
+          captured_amount_paise: number
+          captured_currency: string
+          cycle_start: string | null
+          cycle_end: string | null
+          authorized_next_monthly_paise: number
+        }
         Returns: string
       }
       create_organization_with_owner: {

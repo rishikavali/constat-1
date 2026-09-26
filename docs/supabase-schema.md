@@ -12,7 +12,7 @@ The browser stores retained alongside the authenticated cutover are:
 - `constat.workspace.v1`: selected company/project preference.
 - `constat.purchase-requests.v1`: purchase/payment-presentation records. This is intentionally excluded from the Supabase schema in this phase.
 
-The Phase 1 SQL migration is `supabase/migrations/20260919000100_initial_constat_schema.sql`. Phase 2 adds `supabase/migrations/20260921000100_auth_workspace.sql` without rewriting Phase 1. The additive `supabase/migrations/20260924000100_harden_data_api_privileges.sql` rebuilds the Data API grants around connected workflows. Phase 5 adds `supabase/migrations/20260924000200_phase5_daily_work.sql` and `supabase/migrations/20260925000100_phase5_remaining_operations.sql`. The sixth migration, `supabase/migrations/20260926000100_employee_onboarding.sql`, adds Employee invitations and approval. The seventh and eighth migrations add Employee deactivation and a provider-independent company-billing foundation respectively. All eight are applied to `constat-staging`, but migrations 7 and 8 have not been exercised through a deployed application. The schema uses PostgreSQL’s standard `gen_random_uuid()` on the Supabase-supported PostgreSQL version and does not assume that `pgcrypto` was installed into a particular extension schema.
+The Phase 1 SQL migration is `supabase/migrations/20260919000100_initial_constat_schema.sql`. Phase 2 adds `supabase/migrations/20260921000100_auth_workspace.sql` without rewriting Phase 1. The additive `supabase/migrations/20260924000100_harden_data_api_privileges.sql` rebuilds the Data API grants around connected workflows. Phase 5 adds `supabase/migrations/20260924000200_phase5_daily_work.sql` and `supabase/migrations/20260925000100_phase5_remaining_operations.sql`. The sixth migration, `supabase/migrations/20260926000100_employee_onboarding.sql`, adds Employee invitations and approval. The seventh and eighth migrations add Employee deactivation and the company-billing draft. Those eight are applied to `constat-staging`. The ninth, `supabase/migrations/20260926000400_company_billing_settlement_foundation.sql`, is local-only and adds a service-role-only simulated settlement boundary; checkout remains disabled. The schema uses PostgreSQL’s standard `gen_random_uuid()` on the Supabase-supported PostgreSQL version and does not assume that `pgcrypto` was installed into a particular extension schema.
 
 ## Current browser-local entities and proposed tables
 
@@ -214,7 +214,7 @@ Demo browser data embeds meter, bill, account, and issue images as data URLs up 
 
 ## Local migration and policy validation
 
-All eight migrations were applied to a fresh disposable local Supabase database before the billing rollout. The complete local pgTAP suite passed **319 assertions across eight files**. `supabase/tests/data_api_grants.test.sql` verifies the grant boundary, anonymous denial, future-object defaults, RPC access, and RLS on all **26** application tables. Focused billing tests cover legacy project access, selected-site isolation, protected billing history, cancellation, expiry, and a failed read with retry. Local schema lint found no errors. All eight migrations are now on staging; only the schema and read-only access boundary of migrations 7 and 8 were checked there, not a hosted deactivation or payment flow. The database TypeScript definitions include manually written additions for the later migrations and should be regenerated from the applied hosted schema before a production release.
+Nine migrations apply to a fresh disposable local Supabase database. The complete local pgTAP suite passed **381 assertions across nine files**, and local schema lint found no errors. `supabase/tests/data_api_grants.test.sql` verifies anonymous denial, minimum grants, and RLS on all **27** application tables. The settlement tests exercise the actual operational RLS gate, amount and recurring-authorization checks, idempotency, out-of-order renewal, cancellation, failure, expiry, and rollback of rejected events using simulated provider facts. Only the first eight migrations are on staging; the ninth and its tests are local-only. The database TypeScript definitions include manually written additions and should be regenerated from an applied schema before production.
 
 The broader Phase 1 integrity cases—organization deactivation, concurrent final-admin protection, request transitions, material balance concurrency, Custom Tracking history, and audit redaction—remain documented in the original Phase 1 verification history and should stay in the regression plan whenever the schema changes.
 
@@ -240,8 +240,8 @@ boundary, so dashboard totals and recent-work lists cannot double-count them.
 See `docs/supabase-phase5-daily-work.md` for the complete runtime and permission
 boundary and focused staging smoke-test record. Subsequent focused hosted
 Employee restrictions and North/South isolation checks were performed with
-designated staging test identities; no hosted application deployment or
-production validation has occurred. Daily Work was the first module within
+designated staging test identities; the separate staging app is deployed,
+but no production validation has occurred. Daily Work was the first module within
 Phase 5. The remaining operational modules are implemented locally; see
 `docs/supabase-phase5-remaining-operations.md`.
 
@@ -255,9 +255,10 @@ Issues. Dashboard domains distinguish loading, failed, and confirmed-empty
 cloud results independently, with retry. On project switching, previous rows
 are hidden before replacement requests finish. Demo mode retains local data.
 Browser-local history is preserved without automatic import or cloud fallback.
-All eight migrations were subsequently applied to staging, but the matching
-application code has not been pushed or deployed. The billing gate remains
-dormant for existing companies until an explicit, trusted paid-site cutover.
+The first eight migrations were applied to staging and the separate staging
+application was deployed. The local ninth billing-settlement migration is not
+applied there. The billing gate remains dormant for existing companies until
+an explicit, provider-verified paid-site cutover.
 
 ## Deliberately deferred
 

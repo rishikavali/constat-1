@@ -1,6 +1,6 @@
 # ConStat — Construction Statistics Tracker
 
-A V1 beta built with Next.js App Router, TypeScript, Supabase Auth/PostgreSQL, React Hook Form, Zod, Lucide, and Recharts. Registered accounts, companies, memberships and projects use Supabase with Row Level Security. Registered operational modules use Supabase; demo accounts remain browser-local. All eight reviewed migrations are on staging, but the matching application has not been pushed or deployed. Hosted Employee deactivation remains untested.
+A V1 beta built with Next.js App Router, TypeScript, Supabase Auth/PostgreSQL, React Hook Form, Zod, Lucide, and Recharts. Registered accounts, companies, memberships and projects use Supabase with Row Level Security. Registered operational modules use Supabase; demo accounts remain browser-local. Eight migrations and the application are on the separate staging deployment. A ninth, provider-independent billing-settlement migration exists locally only; checkout and paid-site activation remain disabled.
 
 ## Run locally
 
@@ -74,7 +74,7 @@ Supabase owns registered identity, company/project access, and—within the curr
 
 ## Deployment status
 
-All eight migrations through `20260926000300_company_billing_draft.sql` are on `constat-staging`. Employee onboarding was smoke-tested through the local app; the hosted Employee-deactivation action is not yet tested. The billing tables were empty after deployment, existing designated test projects remained accessible, and checkout remains disabled. No hosted application deployment or production validation has occurred. Browser-local history requires a separate import plan; the demo JSON backup is not a cloud migration tool.
+All eight migrations through `20260926000300_company_billing_draft.sql` are on `constat-staging`; the ninth billing-settlement migration is not. The separate staging app is deployed and hosted Employee onboarding, North-only access, and deactivation were checked with a disposable account. The billing draft cannot charge or grant paid access. The local ninth migration is tested only with simulated provider events; no Razorpay subscription, webhook, UPI mandate, or production payment has been verified. No production deployment exists. Browser-local history requires a separate import plan; the demo JSON backup is not a cloud migration tool.
 
 ## Expanded V1 modules
 
