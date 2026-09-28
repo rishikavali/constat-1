@@ -255,7 +255,7 @@ Issues. Dashboard domains distinguish loading, failed, and confirmed-empty
 cloud results independently, with retry. On project switching, previous rows
 are hidden before replacement requests finish. Demo mode retains local data.
 Browser-local history is preserved without automatic import or cloud fallback.
-All nine migrations were applied to staging and the separate staging
+All ten migrations were applied to staging and the separate staging
 application was deployed. The billing gate remains dormant for existing
 companies until an explicit, provider-verified paid-site cutover.
 
@@ -281,7 +281,7 @@ companies until an explicit, provider-verified paid-site cutover.
 
 ## Recommended next phase
 
-### Local-only Test Mode backend (tenth migration)
+### Evidence-only Test Mode backend (tenth migration)
 
 `20260928000100_razorpay_test_backend.sql` adds four backend-only RLS tables:
 `razorpay_test_subscriptions` (immutable company/admin/site snapshot and unique
@@ -292,7 +292,10 @@ No browser grants or new row access are introduced. Service-role SELECT and
 four fixed-search-path mutation RPCs are the only new privileges. This does not
 settle company billing, activate sites, backfill the earlier probe, or change
 any existing RLS access gate. All first nine migrations remain unchanged; the
-tenth is **not applied to staging**. See [backend boundary and tests](razorpay-test-backend.md).
+tenth was applied to `constat-staging` on 2026-09-28. Its backend is deployed
+to the separate staging app with webhook processing enabled, but both hosted
+checkout flags and paid-site activation disabled. Real Razorpay webhook delivery
+is not yet verified. See [backend boundary and tests](razorpay-test-backend.md).
 
 Before any hosted checkout or paid-entitlement rollout, resolve and test authorization for a higher
 recurring amount, including UPI, then review the server-side payment and

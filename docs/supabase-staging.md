@@ -4,13 +4,16 @@
 
 The confirmed staging project is `constat-staging`, reference
 `ckyhjqyswmswewmkwcnb`. Linking creates only the ignored local runtime file
-`supabase/.temp/project-ref`; it does not authorize a migration push. All nine
+`supabase/.temp/project-ref`; it does not authorize a migration push. The first nine
 reviewed migrations through the company-billing settlement foundation were
 applied to staging on 2026-09-26. A linked dry run then showed no pending
 migration, seed, or custom role. A separate staging app is deployed at
 `https://constat-staging-app.vercel.app`.
-Its paid-site gate is dormant for legacy companies; neither checkout nor
-paid-site activation is available. No payment flow has been deployed.
+The tenth evidence-only Test Mode backend migration was applied on 2026-09-28,
+followed by its app rollout through the existing staging Git integration.
+Its paid-site gate is dormant for legacy companies; neither hosted checkout nor
+paid-site activation is available. The webhook endpoint is reachable, but real
+provider delivery and payment-to-entitlement integration are not verified.
 
 The deployed migration order is:
 
@@ -23,6 +26,7 @@ The deployed migration order is:
 7. `20260926000200_employee_deactivation.sql`
 8. `20260926000300_company_billing_draft.sql`
 9. `20260926000400_company_billing_settlement_foundation.sql`
+10. `20260928000100_razorpay_test_backend.sql`
 
 Always preview the pending migration list with:
 
@@ -55,19 +59,45 @@ migration does not rely on that setting:
   Only `service_role` may execute its guarded settlement RPC; direct
   `service_role` writes to the billing account, site selections, and receipt
   are revoked. The app does not call the RPC.
+- The tenth adds four RLS-protected Test Mode linkage/evidence tables. Browser
+  roles have no table or RPC access. The service role has table SELECT only
+  and four restricted mutation RPCs with fixed empty search paths. None calls
+  settlement or changes existing project access.
 - It gives `anon` no application-table access and no onboarding or private
   function execution.
 - It preserves only reviewed server-role privileges without putting a secret
   or service-role key in application code.
 - It removes automatic future table, sequence, and function grants from the
   browser roles. Each future module must opt in through its migration.
-- All 27 deployed application tables keep RLS enabled. Grants open an
+- All 31 deployed application tables keep RLS enabled. Grants open an
   operation; RLS still decides which tenant, project, role, and row can use it.
 
 The complete local pgTAP suite must pass before any later deployment, including
 `data_api_grants.test.sql`, `phase2_auth_workspace_rls.test.sql`, and
 `phase3_machinery_rls.test.sql`, plus `phase5_daily_work_rls.test.sql` for the
 Daily Work boundary.
+
+## Razorpay Test Mode backend rollout
+
+Vercel account `rishikavali`, team `Constat`, project `constat-staging-app` owns
+the exact staging alias. Its configured serving branch is
+`feature/phase5-daily-work`; Vercel labels this separate staging project's
+serving environment `production`, not a customer production deployment.
+Backend commit `7cbc383` reached Ready through that Git integration.
+
+`https://constat-staging-app.vercel.app/api/razorpay/test-webhook` returned
+HTTP 400 `invalid_signature` for a forged POST without redirecting to login;
+GET returned 405. The staging environment contains server-only Test Mode API
+credentials, its matching database credential and an independent signing
+secret. Public Supabase variables were preserved. Only webhook processing is
+enabled; both hosted checkout flags are false. No Razorpay Dashboard webhook
+was configured and no new payment was initiated.
+
+A post-migration dry run found nothing pending. Read-only checks confirmed
+the new evidence tables were empty, no paid sites or settlement events existed,
+and billing/project/membership fingerprints were unchanged. The earlier
+cookie-only captured Test Mode charge is not adopted or credited. See
+[the next manual webhook setup action](razorpay-test-backend.md#setup-gate--no-new-payment-yet).
 
 ## Phase 5 Daily Work smoke result
 

@@ -11,11 +11,12 @@ Test Mode probe later captured one first payment; no live operation occurred.
 
 An initial Razorpay Test Mode checkout probe has since been added in code,
 behind two default-off flags, enabled only in the operator's ignored local
-environment for this probe. It has not been deployed. Read-only provider checks
+environment for this probe. Its code is now deployed to the separate staging
+app with both hosted checkout flags explicitly disabled. Read-only provider checks
 confirmed one active subscription, quantity 1, paid cycle count 1 and a captured
 ₹2,999 first payment with a paid invoice. No paid sites or settlement events
 were created. Its exact site choice was not durable and will not be backfilled.
-The next local-only backend step is documented in
+The deployed evidence-only backend is documented in
 [Razorpay Test Mode backend](razorpay-test-backend.md); it adds immutable links
 and signed webhook evidence but does **not** call settlement or activate sites.
 
@@ -178,11 +179,12 @@ trusted transaction to arm and update the database-enforced site entitlements. C
 amount and next shared renewal date before authorization. Reconcile provider
 state before granting a paid slot, and preserve existing projects during
 cutover. This setup changes only the ignored local plan ID and checkout
-flags, not Supabase settings. A separate Test Mode webhook secret and publicly
-reachable HTTPS test endpoint are still needed to validate settlement,
-renewals, and an actual UPI AutoPay authorization flow.
+flags, not Supabase settings. A separate Test Mode webhook secret and HTTPS
+endpoint are now configured on the staging backend, but the Razorpay Dashboard
+webhook and real delivery remain pending. Settlement, renewals and an actual
+UPI AutoPay authorization flow still require separate verification.
 
-## Durable Test Mode backend (local-only)
+## Durable Test Mode backend (staging, evidence only)
 
 The Projects button remains a Test Mode-only, initial-company checkout. New
 attempts now reserve an immutable company/admin/site snapshot in PostgreSQL
@@ -198,8 +200,11 @@ paid invoice before storing charge evidence. Duplicate and out-of-order events
 cannot duplicate charges or overwrite newer period evidence. No new route
 calls the settlement RPC, updates paid sites or changes project access.
 
-The migration is not applied to staging and the app is not deployed. The
-server-only database credential, separate webhook secret and approved HTTPS
-endpoint remain setup prerequisites; missing configuration fails closed.
-No further payment should be attempted until the setup is reviewed. See
+The tenth migration is applied to `constat-staging`, and backend commit
+`7cbc383` reached Ready on `constat-staging-app`. The server-only database
+credential and independent webhook secret are configured only on that staging
+app. Its exact webhook endpoint rejects invalid signatures. Both hosted
+checkout flags remain false; no paid-state or existing project-access change
+occurred. Razorpay Dashboard webhook setup is the next manual step, not another
+payment. See
 [the complete setup gate, retry semantics and local test evidence](razorpay-test-backend.md).

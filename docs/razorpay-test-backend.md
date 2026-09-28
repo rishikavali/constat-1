@@ -10,10 +10,14 @@ capture, not live money, and does not prove renewals or UPI mandate changes.
 Its exact selected sites were **not** durably recorded. Do not backfill,
 adopt, settle, or grant access for it, even if a cookie, note or webhook exists.
 
-The new tenth migration, `20260928000100_razorpay_test_backend.sql`, is local
-and pending review; it has **not** been applied to staging. No deployment,
-provider object, payment, entitlement, or settings change was made in this
-backend step. `.env.local` was not changed. Existing project access is preserved.
+The tenth migration, `20260928000100_razorpay_test_backend.sql`, was applied
+to `constat-staging` on 2026-09-28. Backend commit `7cbc383` reached Ready on
+the existing `constat-staging-app` Vercel project through its
+`feature/phase5-daily-work` Git integration. The serving URL is
+`https://constat-staging-app.vercel.app`; Vercel labels this separate staging
+project's serving environment `production`. No customer production app was
+touched. No provider object, payment or entitlement was created by this rollout.
+`.env.local` and existing public Supabase settings were not changed.
 
 ## Durable checkout
 
@@ -104,30 +108,31 @@ target. It is used in a separate client with session persistence and refresh
 disabled, never the browser client or cookie client. The service key is powerful
 and must remain private; this code exposes no arbitrary database/settlement RPC
 endpoint. Types were written from the migration and need regeneration from an
-applied schema before release.
+applied schema before a production release.
 
 ## Setup gate — no new payment yet
 
-This task does not install a tunnel, supply secrets, apply hosted migrations,
-configure Razorpay, or deploy. Existing local checkout flags alone are no
-longer sufficient: missing schema/backend credentials fail closed before a new
-subscription can be created. Do not retry checkout until this setup is reviewed.
+The staging server now has its matching `SUPABASE_SERVICE_ROLE_KEY`, Test Mode
+API credentials, and an independently generated `RAZORPAY_TEST_WEBHOOK_SECRET`.
+They are server-only Vercel variables, not browser variables or Git content.
+Only `RAZORPAY_TEST_WEBHOOK_ENABLED` is enabled. Both
+`RAZORPAY_TEST_CHECKOUT_ENABLED` and
+`NEXT_PUBLIC_RAZORPAY_TEST_CHECKOUT_ENABLED` are explicitly `false` on hosted
+staging. Paid-site activation remains absent. No tunnel or Razorpay Dashboard
+webhook was configured. Local checkout also requires its own matching backend
+credential; do not copy staging credentials into a different environment or
+attempt another payment without separate authorization.
 
-Before a real webhook delivery, an approved test backend needs the tenth schema
-migration, its matching server-only database credential, and a reachable HTTPS
-endpoint. A local database or approved staging target can be used, but do not
-silently mix them; this task has not authorized a hosted schema rollout.
-
-The **next Razorpay setup action**, once that endpoint is available, is to add
+The **next Razorpay setup action** is to add
 one webhook in the **Test Mode** dashboard pointing to
-`https://<approved-test-host>/api/razorpay/test-webhook`, subscribe to
+`https://constat-staging-app.vercel.app/api/razorpay/test-webhook`, subscribe to
 `subscription.charged`, `subscription.authenticated`, `subscription.activated`,
 `subscription.pending`, `subscription.halted`, `subscription.cancelled` and
 `subscription.completed`, and privately set the same newly generated separate
-secret as `RAZORPAY_TEST_WEBHOOK_SECRET` on that backend. Enable
-`RAZORPAY_TEST_WEBHOOK_ENABLED=true` only there. Never paste the secret into chat
-or Git. Localhost itself is not publicly reachable. No webhook or activation is
-enabled by adding placeholders to `.env.example`.
+secret stored as `RAZORPAY_TEST_WEBHOOK_SECRET` in the staging Vercel project's
+serving environment. The account owner can copy it privately from Vercel's
+environment settings; never paste it into chat or Git. Do not enable checkout
+or paid-site activation as part of adding the webhook.
 
 See Razorpay's [raw-body validation, duplicate and ordering rules](https://razorpay.com/docs/webhooks/validate-test/)
 and [subscription events](https://razorpay.com/docs/webhooks/subscriptions/).
@@ -148,6 +153,14 @@ and [subscription events](https://razorpay.com/docs/webhooks/subscriptions/).
 - Full Vitest: **134/134 tests passed across 20 files**. Typecheck, ESLint,
   `npm run build -- --webpack`, and `git diff --check` passed. A known-value
   secret scan found no environment credentials in the changed source files.
+- Staging rollout: all ten migrations recorded; a linked dry run has no pending
+  migrations, seeds or roles. All four new tables have RLS, no browser grants,
+  service-role SELECT only, and the four mutation RPCs deny browser execution
+  and use fixed empty search paths. The hosted endpoint rejected an invalid
+  signature with HTTP 400 `invalid_signature` and no auth redirect; GET returned
+  405. Aggregate checks showed zero reservations, webhook events, charge evidence,
+  paid sites and settlement events. Billing, project and membership fingerprints
+  matched the pre-rollout state.
 - Real delivery of this new endpoint, restart recovery across a provider POST,
   and simultaneous database sessions remain deployment/reconciliation checks;
   the route concurrency test and database lock/idempotency tests are local.
