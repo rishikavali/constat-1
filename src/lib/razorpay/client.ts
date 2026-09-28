@@ -1,0 +1,110 @@
+import "server-only";
+
+export type RazorpaySubscription = {
+  id: string;
+  plan_id: string;
+  status: string;
+  quantity: number;
+  current_start: number | null;
+  current_end: number | null;
+  charge_at: number | null;
+  paid_count: number;
+  created_at: number;
+  notes: Record<string, string>;
+};
+
+export type RazorpayPayment = {
+  id: string;
+  status: string;
+  amount: number;
+  currency: string;
+  captured: boolean;
+  method: string;
+  invoice_id: string | null;
+  amount_refunded: number;
+};
+
+export type RazorpayPlan = {
+  id: string;
+  period: string;
+  interval: number;
+  item: { amount: number; currency: string };
+};
+
+export type RazorpayInvoice = {
+  id: string; subscription_id: string; payment_id: string | null; status: string;
+  currency: string; amount: number; amount_paid: number; amount_due: number;
+  billing_start: number | null; billing_end: number | null;
+  line_items: Array<{ type: string; quantity: number; unit_amount: number; amount: number; currency: string }>;
+};
+
+function testCredentials() {
+  const id = process.env.RAZORPAY_TEST_KEY_ID;
+  const secret = process.env.RAZORPAY_TEST_KEY_SECRET;
+  // This adapter cannot silently switch to real charges with live credentials.
+  if (!/^rzp_test_[A-Za-z0-9]+$/.test(id ?? "") || !secret) {
+    throw new Error("Razorpay Test Mode credentials are not configured.");
+  }
+  return { id, secret };
+}
+
+export function razorpayTestKeyId() {
+  return testCredentials().id;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const { id, secret } = testCredentials();
+  const response = await fetch(`https://api.razorpay.com/v1/${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}`,
+      "Content-Type": "application/json",
+    },
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) {
+    // Do not log response bodies or credentials from a payment provider.
+    throw new Error(`Razorpay Test Mode request failed (${response.status}).`);
+  }
+  return response.json() as Promise<T>;
+}
+
+export function fetchTestSubscription(id: string) {
+  if (!/^sub_[A-Za-z0-9]+$/.test(id)) throw new Error("Invalid subscription ID.");
+  return request<RazorpaySubscription>(`subscriptions/${id}`);
+}
+
+export function fetchTestPayment(id: string) {
+  if (!/^pay_[A-Za-z0-9]+$/.test(id)) throw new Error("Invalid payment ID.");
+  return request<RazorpayPayment>(`payments/${id}`);
+}
+
+export function fetchTestPlan(id: string) {
+  if (!/^plan_[A-Za-z0-9]+$/.test(id)) throw new Error("Invalid plan ID.");
+  return request<RazorpayPlan>(`plans/${id}`);
+}
+
+export function fetchTestInvoice(id: string) {
+  if (!/^inv_[A-Za-z0-9]+$/.test(id)) throw new Error("Invalid invoice ID.");
+  return request<RazorpayInvoice>(`invoices/${id}`);
+}
+
+export function createTestSubscription(input: {
+  plan_id: string;
+  quantity: number;
+  total_count: number;
+  expire_by?: number;
+  notes?: Record<string, string>;
+}) {
+  if (!/^plan_[A-Za-z0-9]+$/.test(input.plan_id) ||
+      !Number.isSafeInteger(input.quantity) || input.quantity < 1 ||
+      !Number.isSafeInteger(input.total_count) || input.total_count < 1 ||
+      (input.expire_by !== undefined && !Number.isSafeInteger(input.expire_by))) {
+    throw new Error("Invalid subscription parameters.");
+  }
+  return request<RazorpaySubscription>("subscriptions", {
+    method: "POST",
+    body: JSON.stringify({ ...input, customer_notify: false }),
+  });
+}

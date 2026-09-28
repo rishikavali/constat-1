@@ -1,6 +1,6 @@
 # ConStat — Construction Statistics Tracker
 
-A V1 beta built with Next.js App Router, TypeScript, Supabase Auth/PostgreSQL, React Hook Form, Zod, Lucide, and Recharts. Registered accounts, companies, memberships and projects use Supabase with Row Level Security. Registered operational modules use Supabase; demo accounts remain browser-local. All nine migrations are applied to `constat-staging`, and a separate staging app is deployed; checkout and paid-site activation remain disabled.
+A V1 beta built with Next.js App Router, TypeScript, Supabase Auth/PostgreSQL, React Hook Form, Zod, Lucide, and Recharts. Registered accounts, companies, memberships and projects use Supabase with Row Level Security. Registered operational modules use Supabase; demo accounts remain browser-local. All nine migrations are applied to `constat-staging`, and a separate staging app is deployed. An initial Razorpay Test Mode checkout probe exists in code behind default-off flags; paid-site activation remains disabled.
 
 ## Run locally
 
@@ -74,7 +74,7 @@ Supabase owns registered identity, company/project access, and—within the curr
 
 ## Deployment status
 
-All nine migrations through `20260926000400_company_billing_settlement_foundation.sql` are on `constat-staging`. The separate staging app is deployed and hosted Employee onboarding, North-only access, and deactivation were checked with a disposable account. The billing draft cannot charge or grant paid access. Settlement logic was tested locally only with simulated provider events; no Razorpay subscription, webhook, UPI mandate, or production payment has been verified. No production deployment exists. Browser-local history requires a separate import plan; the demo JSON backup is not a cloud migration tool.
+The first nine migrations through `20260926000400_company_billing_settlement_foundation.sql` are on `constat-staging`. The separate staging app is deployed and hosted Employee onboarding, North-only access, and deactivation were checked with a disposable account. The earlier local Razorpay Test Mode probe captured its first ₹2,999 payment, but its site selection was not durable and will not be retroactively credited. ConStat still grants no paid access. A new local-only tenth migration and server backend add durable checkout reservations and signed-webhook charge evidence; they are not deployed or applied to staging. No new payment was made. See [Test Mode backend and setup gate](docs/razorpay-test-backend.md) before further checkout. Paid-site activation remains disabled, and real webhook delivery, renewal, higher UPI mandates and production payments are unverified. No production deployment exists. Browser-local history requires a separate import plan; the demo JSON backup is not a cloud migration tool.
 
 ## Expanded V1 modules
 

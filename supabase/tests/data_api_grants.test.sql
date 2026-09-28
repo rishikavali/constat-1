@@ -14,6 +14,10 @@ insert into expected_application_tables (table_name) values
   ('company_billing_accounts'),
   ('company_billing_site_selections'),
   ('company_billing_verified_events'),
+  ('razorpay_test_subscriptions'),
+  ('razorpay_test_subscription_sites'),
+  ('razorpay_test_webhook_events'),
+  ('razorpay_test_charges'),
   ('projects'),
   ('project_memberships'),
   ('project_access_requests'),
@@ -37,8 +41,8 @@ insert into expected_application_tables (table_name) values
 
 select is(
   (select count(*) from expected_application_tables),
-  27::bigint,
-  'the hardened application-table inventory contains all 27 tables'
+  31::bigint,
+  'the hardened application-table inventory contains all 31 tables'
 );
 
 select is(
@@ -52,7 +56,7 @@ select is(
       and relation.relkind = 'r'
       and relation.relrowsecurity
   ),
-  27::bigint,
+  31::bigint,
   'RLS remains enabled on every application table'
 );
 
@@ -360,7 +364,7 @@ select is(
       and grant_row.grantee = 'service_role'
       and grant_row.privilege_type in ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
   ),
-  99::bigint,
+  103::bigint,
   'service_role retains only intended DML, excluding direct paid-state writes'
 );
 

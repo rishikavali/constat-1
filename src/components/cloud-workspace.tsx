@@ -9,6 +9,7 @@ import { today, displayDate } from "@/lib/format";
 import { monthlyCompanyTotalPaise, midCycleAdditionQuote } from "@/lib/company-billing";
 import { AuthGuard } from "./auth-guard";
 import { PublicBrand } from "./public-brand";
+import { RazorpayTestCheckout } from "./razorpay-test-checkout";
 import { useStore } from "./store";
 import { Badge, Button, Field, Modal, PageHeading, Table } from "./ui";
 
@@ -333,6 +334,8 @@ function CompanyBillingDraft({
   const { supabase } = useStore();
   const [rows, setRows] = useState<Array<{ project_id: string; status: string }>>([]);
   const [account, setAccount] = useState<{
+    status: string;
+    enforcement_started_at: string | null;
     renewal_at: string | null;
     paid_through: string | null;
   } | null>(null);
@@ -346,7 +349,8 @@ function CompanyBillingDraft({
         supabase.from("company_billing_site_selections")
           .select("project_id, status").eq("organization_id", organizationId),
         supabase.from("company_billing_accounts")
-          .select("renewal_at, paid_through").eq("organization_id", organizationId)
+          .select("status, enforcement_started_at, renewal_at, paid_through")
+          .eq("organization_id", organizationId)
           .maybeSingle(),
       ]);
       if (!isCurrent()) return;
@@ -391,8 +395,10 @@ function CompanyBillingDraft({
       <h2>Plan your paid sites</h2>
       <p>
         Choose which sites you want to include. This saves a request only: no
-        payment is taken, no site is activated or deactivated, and current site
-        access is unchanged while checkout is unavailable.
+        site is activated or deactivated, and current site access is unchanged.
+        {process.env.NEXT_PUBLIC_RAZORPAY_TEST_CHECKOUT_ENABLED === "true"
+          ? " You can separately try the Razorpay Test Mode checkout below."
+          : " Checkout is currently unavailable."}
       </p>
       {state === "loading" && <p role="status">Loading billing choices…</p>}
       {state === "error" && (
@@ -436,6 +442,16 @@ function CompanyBillingDraft({
             })}
           </div>
           <p>Planned monthly company total: {currency(monthlyCompanyTotalPaise(selectedCount))} including GST.</p>
+          {process.env.NEXT_PUBLIC_RAZORPAY_TEST_CHECKOUT_ENABLED === "true" &&
+            requestedCount > 0 && paidCount === 0 && !activeBilling &&
+            (!account || (account.status === "draft" && !account.enforcement_started_at)) && (
+              <RazorpayTestCheckout
+                organizationId={organizationId}
+                siteCount={requestedCount}
+                disabled={Boolean(busy)}
+                onBusyChange={(checkoutBusy) => setBusy(checkoutBusy ? "checkout" : "")}
+              />
+            )}
           {addition ? (
             <p>
               Proposed immediate addition charge: {currency(addition.immediateChargePaise)}.

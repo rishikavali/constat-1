@@ -36,7 +36,7 @@ function validatedHost(value: string | null) {
   }
 }
 
-function browserFacingOrigin(request: NextRequest) {
+export function browserFacingOrigin(request: NextRequest) {
   const internalUrl = new URL(request.url);
   const host = validatedHost(request.headers.get("host")) ?? internalUrl.host;
   const forwardedHost = validatedHost(request.headers.get("x-forwarded-host"));

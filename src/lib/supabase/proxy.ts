@@ -30,6 +30,9 @@ function redirectWithSessionCookies(
 }
 
 export async function updateSession(request: NextRequest) {
+  // Machine-to-machine endpoint: it authenticates the raw body itself, not a
+  // browser session. Exact path only; all other API routes retain session checks.
+  if (request.nextUrl.pathname === "/api/razorpay/test-webhook") return NextResponse.next();
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient<Database>(

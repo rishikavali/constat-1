@@ -1,6 +1,7 @@
 // Generated from the locally applied Supabase schema; later Employee and billing
-// types, including the local-only settlement receipt/RPC, were added manually.
+// types were added manually. The new Razorpay Test Mode backend is local-only.
 // Regenerate from the applied schema before any hosted release.
+import type { RazorpayTestTables, RazorpayTestFunctions } from "./razorpay-test.types";
 
 export type Json =
   | string
@@ -37,7 +38,7 @@ export type Database = {
     }
   }
   public: {
-    Tables: {
+    Tables: RazorpayTestTables & {
       account_categories: {
         Row: {
           created_at: string
@@ -1585,7 +1586,7 @@ export type Database = {
     Views: {
       [_ in never]: never
     }
-    Functions: {
+    Functions: RazorpayTestFunctions & {
       accept_employee_invitation: {
         Args: { invitation_code: string }
         Returns: string

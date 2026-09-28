@@ -1,4 +1,4 @@
-# Company billing foundation (checkout disabled)
+# Company billing foundation (paid-site activation disabled)
 
 This is a provider-independent foundation, **not a checkout or live verified
 payment system**.
@@ -6,8 +6,18 @@ Migration `20260926000300_company_billing_draft.sql` was applied to
 `constat-staging` after local validation. Its billing tables were verified
 empty, and the designated company Super Admin retained access to both test
 projects. The draft application was later deployed to the separate staging
-app, but checkout and paid-site activation remain disabled. No Razorpay
-charge, subscription, webhook, or live-mode operation has been made or tested.
+app, but checkout and paid-site activation remain disabled there. The local
+Test Mode probe later captured one first payment; no live operation occurred.
+
+An initial Razorpay Test Mode checkout probe has since been added in code,
+behind two default-off flags, enabled only in the operator's ignored local
+environment for this probe. It has not been deployed. Read-only provider checks
+confirmed one active subscription, quantity 1, paid cycle count 1 and a captured
+₹2,999 first payment with a paid invoice. No paid sites or settlement events
+were created. Its exact site choice was not durable and will not be backfilled.
+The next local-only backend step is documented in
+[Razorpay Test Mode backend](razorpay-test-backend.md); it adds immutable links
+and signed webhook evidence but does **not** call settlement or activate sites.
 
 The additive ninth migration,
 `20260926000400_company_billing_settlement_foundation.sql`, is applied to
@@ -139,7 +149,17 @@ questions therefore remain empirically untested.
 The later authorized read-only retry still returned HTTP 401 from both
 `/v1/plans` and `/v1/subscriptions`; it created no provider objects.
 
-Before checkout or activation, test an explicit customer-authorized
+On 2026-09-28, the authorized Test Mode setup returned HTTP 200 from the plan
+list. No monthly INR 299900-paise plan matched, so one was created (HTTP 200)
+and fetched by ID to confirm its amount, currency and monthly interval (HTTP
+200). No subscription or payment was created by that setup. The operator's
+ignored local environment now holds the verified plan ID and enables both
+checkout flags; existing Supabase settings and keys were preserved. The
+earlier small-value plan was not reused. The user subsequently completed the
+Test Mode checkout; separate GET checks verified the ₹2,999 capture. This does
+not prove renewal, webhook delivery or increased UPI mandates.
+
+Before mid-cycle additions or paid-site activation, test an explicit customer-authorized
 replacement company mandate/subscription for the higher total while retaining
 the existing renewal date. Verify with Razorpay in test mode that card and UPI
 customers can complete the replacement, that the original mandate is retired
@@ -157,9 +177,29 @@ payment/event processing, renewal and failed-payment handling, and a reviewed
 trusted transaction to arm and update the database-enforced site entitlements. Confirm the
 amount and next shared renewal date before authorization. Reconcile provider
 state before granting a paid slot, and preserve existing projects during
-cutover. Current ignored `.env.local` is not changed by this foundation.
-Ask the account owner to confirm Razorpay Subscriptions and UPI AutoPay test
-access first. A separate Test Mode webhook secret and publicly reachable HTTPS
-test endpoint are needed when an actual subscription/UPI authorization flow is
-ready to be exercised; neither is needed to diagnose the present read-only
-HTTP 401 responses.
+cutover. This setup changes only the ignored local plan ID and checkout
+flags, not Supabase settings. A separate Test Mode webhook secret and publicly
+reachable HTTPS test endpoint are still needed to validate settlement,
+renewals, and an actual UPI AutoPay authorization flow.
+
+## Durable Test Mode backend (local-only)
+
+The Projects button remains a Test Mode-only, initial-company checkout. New
+attempts now reserve an immutable company/admin/site snapshot in PostgreSQL
+before contacting the provider. One company reservation prevents competing
+subscription creation. Uncertain provider POSTs or failed bindings stop for
+operator reconciliation rather than automatically trying again. Cookies alone
+cannot identify or credit the previous checkout.
+
+The new tenth migration adds four RLS-protected, backend-only evidence tables
+and narrow service-role RPCs. The raw-body signed webhook route records event
+IDs and independently verifies the subscription, plan, captured payment and
+paid invoice before storing charge evidence. Duplicate and out-of-order events
+cannot duplicate charges or overwrite newer period evidence. No new route
+calls the settlement RPC, updates paid sites or changes project access.
+
+The migration is not applied to staging and the app is not deployed. The
+server-only database credential, separate webhook secret and approved HTTPS
+endpoint remain setup prerequisites; missing configuration fails closed.
+No further payment should be attempted until the setup is reviewed. See
+[the complete setup gate, retry semantics and local test evidence](razorpay-test-backend.md).

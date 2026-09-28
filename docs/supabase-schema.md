@@ -281,6 +281,19 @@ companies until an explicit, provider-verified paid-site cutover.
 
 ## Recommended next phase
 
+### Local-only Test Mode backend (tenth migration)
+
+`20260928000100_razorpay_test_backend.sql` adds four backend-only RLS tables:
+`razorpay_test_subscriptions` (immutable company/admin/site snapshot and unique
+provider binding), `razorpay_test_subscription_sites` (project-scoped foreign
+keys), `razorpay_test_webhook_events` (sanitized event ID/hash and processing
+result), and `razorpay_test_charges` (independently verified captured invoices).
+No browser grants or new row access are introduced. Service-role SELECT and
+four fixed-search-path mutation RPCs are the only new privileges. This does not
+settle company billing, activate sites, backfill the earlier probe, or change
+any existing RLS access gate. All first nine migrations remain unchanged; the
+tenth is **not applied to staging**. See [backend boundary and tests](razorpay-test-backend.md).
+
 Before any hosted checkout or paid-entitlement rollout, resolve and test authorization for a higher
 recurring amount, including UPI, then review the server-side payment and
 entitlement migration separately. Historical browser data needs a separate
