@@ -2,14 +2,16 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SITE_MONTHLY_PAISE } from "@/lib/company-billing";
 import { browserFacingOrigin } from "@/lib/same-origin-redirect";
 import {
-  createTestSubscription, fetchTestPlan, fetchTestSubscription, razorpayTestKeyId,
+  createTestSubscription, fetchTestPlan, fetchTestSubscription, razorpayTestKeyId, fetchTestInvoices, fetchTestInvoice, fetchTestPayment,
 } from "@/lib/razorpay/client";
 import { authenticatedCompanyAdmin } from "@/lib/razorpay/test-auth";
 import { readTestIntent, sealTestIntent, TEST_INTENT_COOKIE } from "@/lib/razorpay/test-intent";
 import { testBillingStore } from "@/lib/razorpay/backend";
 import { subscriptionMatches, subscriptionNotes } from "@/lib/razorpay/charge-evidence";
+import { replacementFacts } from "@/lib/razorpay/replacement";
 
 export const runtime = "nodejs";
+export const maxDuration = 300;
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const enabled = () => process.env.RAZORPAY_TEST_CHECKOUT_ENABLED === "true" && process.env.RAZORPAY_TEST_SITE_BILLING_ENABLED === "true";
@@ -30,6 +32,8 @@ async function startCheckout(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const organizationId = body?.organizationId;
   const projectId = body?.projectId;
+  const replaceLinkId = body?.replaceLinkId;
+  if (replaceLinkId !== undefined && (typeof replaceLinkId !== "string" || !uuid.test(replaceLinkId))) return NextResponse.json({ error: "Invalid replacement request." }, { status: 400 });
   if (typeof organizationId !== "string" || !uuid.test(organizationId) || typeof projectId !== "string" || !uuid.test(projectId)) {
     return NextResponse.json({ error: "A company and exact site are required." }, { status: 400 });
   }
@@ -60,7 +64,17 @@ async function startCheckout(request: NextRequest) {
         !await store.find(existing.subscriptionId)) {
       return NextResponse.json({ error: "This older checkout has no durable site selection. Operator reconciliation is required; it will not be credited." }, { status: 409 });
     }
-    const { created, link } = await store.reserve(organizationId, admin.user.id, planId, projectId);
+    let reservation;
+    if (replaceLinkId) {
+      const old = await store.get(replaceLinkId);
+      if (!old || old.organization_id !== organizationId || old.project_ids.join(",") !== projectId || old.plan_id !== planId) {
+        return NextResponse.json({ error: "Replacement does not match this site." }, { status: 409 });
+      }
+      const verified = await replacementFacts(old, { subscription: fetchTestSubscription, plan: fetchTestPlan,
+        invoices: fetchTestInvoices, invoice: fetchTestInvoice, payment: fetchTestPayment });
+      reservation = await store.replace(old.id, admin.user.id, verified.facts, verified.checked);
+    } else reservation = await store.reserve(organizationId, admin.user.id, planId, projectId);
+    const { created, link } = reservation;
     if (link.project_ids.join(",") !== projectIds.join(",")) {
       return NextResponse.json({ error: "Site choices changed. Review the reserved checkout before continuing." }, { status: 409 });
     }

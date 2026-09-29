@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { useStore } from "./store";
 import { Button } from "./ui";
 import { RazorpayTestCheckout } from "./razorpay-test-checkout";
+import { billingUiMode, billingCheckoutVisible } from "@/lib/billing-mode";
 
 type State = { status: string; effective_slots: number; period_end: string | null; subscription_status: string | null; requires_payment: boolean };
-type Management = { result: string; subscriptionStatus?: string; nextRenewal?: string | null; cancellation?: string; more?: boolean; verified?: number; retryUrl?: string | null };
+type Management = { result: string; subscriptionStatus?: string; nextRenewal?: string | null; cancellation?: string; more?: boolean; verified?: number; retryUrl?: string | null; replacementLinkId?: string | null };
 
 function SiteSubscription({ organizationId, project }: { organizationId: string; project: { id: string; name: string } }) {
   const { supabase } = useStore();
@@ -17,6 +18,7 @@ function SiteSubscription({ organizationId, project }: { organizationId: string;
   const [message, setMessage] = useState("");
   const [management, setManagement] = useState<Management | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmReplace, setConfirmReplace] = useState(false);
   const reconciling = useRef(false);
   const request = useRef(0);
   useEffect(() => {
@@ -25,7 +27,7 @@ function SiteSubscription({ organizationId, project }: { organizationId: string;
     async function load() {
       const id = ++counter.current;
       try {
-        const result = await supabase.rpc("project_test_entitlement_status", { target_project_id: project.id });
+        const result = await supabase.rpc(billingUiMode === "live" ? "project_live_entitlement_status" : "project_test_entitlement_status", { target_project_id: project.id });
         if (!active || id !== counter.current) return;
         if (result.error || !result.data || typeof result.data !== "object" || Array.isArray(result.data)) throw new Error();
         setState(result.data as State); setError("");
@@ -41,7 +43,7 @@ function SiteSubscription({ organizationId, project }: { organizationId: string;
     if (reconciling.current) return;
     reconciling.current = true; setBusy(true); setMessage("");
     try {
-      const response = await fetch("/api/razorpay/test-site-management", { method: "POST", headers: { "Content-Type": "application/json" },
+      const response = await fetch(`/api/razorpay/${billingUiMode}-site-management`, { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ organizationId, projectId: project.id, action }) });
       const data: Management & { error?: string } = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Subscription could not be checked.");
@@ -73,7 +75,7 @@ function SiteSubscription({ organizationId, project }: { organizationId: string;
           if (reconciling.current) return;
           reconciling.current = true; setBusy(true); setMessage("");
           try {
-            const response = await fetch("/api/razorpay/test-entitlement", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ organizationId, projectId: project.id }) });
+            const response = await fetch(`/api/razorpay/${billingUiMode}-entitlement`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ organizationId, projectId: project.id }) });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error ?? "Payment verification is unavailable.");
             setMessage(data.result === "awaiting_signed_evidence" ? "Waiting for a verified signed payment event. No new payment was made." : "Payment evidence checked. No new payment was made.");
@@ -87,6 +89,11 @@ function SiteSubscription({ organizationId, project }: { organizationId: string;
           <Button type="button" variant="secondary" disabled={busy} onClick={() => void manage("status")}>Manage subscription</Button>
         </div>
         {management && <div>
+          {management.replacementLinkId && state.requires_payment && state.status !== "paid" && billingCheckoutVisible && <div>
+            <p>An ended subscription needs a new authorization. The server will first verify that its invoices and all paid periods have ended. The old records remain intact; this does not cancel an active mandate.</p>
+            {!confirmReplace ? <Button disabled={busy} onClick={() => setConfirmReplace(true)}>Replace ended subscription</Button> :
+              <RazorpayTestCheckout organizationId={organizationId} projectId={project.id} siteCount={1} disabled={busy} onBusyChange={setBusy} replaceLinkId={management.replacementLinkId} />}
+          </div>}
           <p>Provider status: {management.subscriptionStatus ?? (management.result === "reservation_pending" ? "Checkout reservation needs support review" : "Not started")}.</p>
           {management.nextRenewal && <p>Next scheduled payment: {new Date(management.nextRenewal).toLocaleString("en-IN")}.</p>}
           {management.cancellation && management.cancellation !== "none" && <p role="status">Cancellation: {management.cancellation === "review" || management.cancellation === "requested" ? "Awaiting provider confirmation — contact support; do not assume billing has stopped." : "Accepted for the end of the paid period."}</p>}
@@ -100,17 +107,17 @@ function SiteSubscription({ organizationId, project }: { organizationId: string;
             <Button type="button" variant="secondary" disabled={busy} onClick={() => setConfirmCancel(false)}>Keep subscription</Button>
           </div>}
         </div>}
-        {state.requires_payment && state.status === "none" && process.env.NEXT_PUBLIC_RAZORPAY_TEST_CHECKOUT_ENABLED === "true" &&
+        {state.requires_payment && state.status === "none" && !confirmReplace && billingCheckoutVisible &&
           <RazorpayTestCheckout organizationId={organizationId} projectId={project.id} siteCount={1} disabled={busy} onBusyChange={setBusy} />}
         {state.requires_payment && ["expired", "refund_review"].includes(state.status) &&
-          <p>A new checkout will not be created for an existing subscription. Contact the company Super Admin for payment reconciliation.</p>}
+          <p>Manage the existing subscription first. Only a verified ended subscription can be replaced; a pending or halted mandate cannot be charged again through a new checkout.</p>}
       </>}
   </section>;
 }
 
 export function SiteSubscriptions({ organizationId, projects }: { organizationId: string; projects: Array<{ id: string; name: string }> }) {
   return <section className="content-section" aria-label="Site subscriptions">
-    <h2>Site subscriptions — Test Mode</h2>
+    <h2>Site subscriptions — {billingUiMode === "test" ? "Test Mode" : "Live Mode"}</h2>
     <p>Each new site is ₹2,999/month including GST, with its own renewal date. No trial. Cancelling keeps access through its verified paid period. Existing free sites are unchanged.</p>
     {projects.map(project => <SiteSubscription key={`${organizationId}:${project.id}`} organizationId={organizationId} project={project} />)}
   </section>;

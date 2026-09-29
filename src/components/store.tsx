@@ -713,7 +713,9 @@ export function StoreProvider({
     const organizationId = selectionRef.current.companyId;
     if (!organizationId) throw new Error("Create or select a company first.");
     const projectId = requestId;
-    const result = await supabase.rpc("create_pending_paid_site", {
+    const mode = await supabase.rpc("billing_runtime_mode");
+    if (mode.error || !["test", "live"].includes(mode.data ?? "")) throw new Error("Site billing configuration could not be checked. Please try again.");
+    const result = await supabase.rpc(mode.data === "live" ? "create_pending_live_paid_site" : "create_pending_paid_site", {
       request_id: projectId, target_organization: organizationId,
       project_name: input.name.trim(), site_label: input.siteName.trim(),
       site_location: input.location.trim(), details: input.description.trim(), starts: input.startDate,

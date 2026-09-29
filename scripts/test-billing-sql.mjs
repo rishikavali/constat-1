@@ -9,7 +9,7 @@ if (target !== "postgres:true") throw new Error("Disposable local Unix-socket ta
 const before = psql("select version from supabase_migrations.schema_migrations order by version;\n");
 const applied = new Set(before.trim().split("\n"));
 const pending = readdirSync("supabase/migrations").filter(name => name.endsWith(".sql") && !applied.has(name.split("_")[0])).sort();
-if (pending.some(name => !["20260928000100_razorpay_test_backend.sql", "20260929000100_razorpay_test_entitlements.sql", "20260930000100_site_billing_recovery.sql"].includes(name))) throw new Error("Unexpected local pending migration; review required.");
+if (pending.some(name => !["20260928000100_razorpay_test_backend.sql", "20260929000100_razorpay_test_entitlements.sql", "20260930000100_site_billing_recovery.sql", "20260930000200_subscription_replacement.sql", "20260930000300_live_billing_boundary.sql"].includes(name))) throw new Error("Unexpected local pending migration; review required.");
 const files = process.argv.slice(2);
 // Historical suites explicitly test retired grants on the current schema.
 const suites = files.length === 1 && files[0] === "--all"

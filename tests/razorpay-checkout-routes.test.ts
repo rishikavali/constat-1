@@ -4,21 +4,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   admin: vi.fn(), plan: vi.fn(), subscription: vi.fn(), payment: vi.fn(), create: vi.fn(),
-  invoice: vi.fn(), reserve: vi.fn(), bind: vi.fn(), find: vi.fn(),
+  invoice: vi.fn(), invoices: vi.fn(), reserve: vi.fn(), bind: vi.fn(), find: vi.fn(), get: vi.fn(), replace: vi.fn(),
 }));
 vi.mock("@/lib/razorpay/client", () => ({
   fetchTestPlan: mocks.plan, fetchTestSubscription: mocks.subscription,
   fetchTestPayment: mocks.payment, createTestSubscription: mocks.create,
   razorpayTestKeyId: () => "rzp_test_fixture",
-  fetchTestInvoice: mocks.invoice,
+  fetchTestInvoice: mocks.invoice, fetchTestInvoices: mocks.invoices,
 }));
 vi.mock("@/lib/razorpay/test-auth", () => ({ authenticatedCompanyAdmin: mocks.admin }));
-vi.mock("@/lib/razorpay/backend", () => ({ testBillingStore: () => ({ reserve: mocks.reserve, bind: mocks.bind, find: mocks.find }) }));
+vi.mock("@/lib/razorpay/backend", () => ({ testBillingStore: () => ({ reserve: mocks.reserve, bind: mocks.bind, find: mocks.find, get: mocks.get, replace: mocks.replace }) }));
 
 import { POST as start } from "@/app/api/razorpay/test-subscription/route";
 import { POST as verify } from "@/app/api/razorpay/test-subscription/verify/route";
 import { sealTestIntent, TEST_INTENT_COOKIE } from "@/lib/razorpay/test-intent";
 import * as fixture from "./fixtures/razorpay";
+import { subscriptionNotes } from "@/lib/razorpay/charge-evidence";
 
 const organizationId = "00000000-0000-4000-8000-000000000001";
 const userId = "00000000-0000-4000-8000-000000000002";
@@ -75,6 +76,8 @@ describe("Test Mode checkout route boundaries", () => {
     mocks.invoice.mockResolvedValue(fixture.invoice);
     mocks.reserve.mockResolvedValue({ created: true, link: { ...fixture.link, subscription_id: null, linked_at: null } });
     mocks.find.mockResolvedValue(fixture.link);
+    mocks.get.mockResolvedValue(fixture.link);
+    mocks.invoices.mockResolvedValue({ items: [fixture.invoice] });
     mocks.bind.mockResolvedValue(undefined);
   });
   afterEach(() => vi.unstubAllEnvs());
@@ -221,5 +224,30 @@ describe("Test Mode checkout route boundaries", () => {
     expect(response.status).toBe(502);
     expect(response.cookies.get(TEST_INTENT_COOKIE)).toBeUndefined();
     expect(await response.text()).not.toContain(subscriptionId);
+  });
+
+  it("replaces only an independently verified ended link and binds its one new reservation before checkout", async () => {
+    const next = { ...fixture.link, id: "00000000-0000-4000-8000-000000000005", replaces_link_id: fixture.link.id, subscription_id: null };
+    mocks.subscription.mockResolvedValue({ ...fixture.subscription, status: "cancelled", ended_at: fixture.invoice.billing_end });
+    mocks.replace.mockResolvedValue({ created: true, link: next });
+    mocks.create.mockResolvedValue({ ...fixture.subscription, id: "sub_Replacement", status: "created", notes: subscriptionNotes(next) });
+    expect((await start(request({ organizationId, projectId, replaceLinkId: fixture.link.id }))).status).toBe(200);
+    expect(mocks.replace).toHaveBeenCalledWith(fixture.link.id, userId, expect.objectContaining({ invoices_checked: true, status: "cancelled" }), expect.any(String));
+    expect(mocks.bind).toHaveBeenCalledWith(next.id, "sub_Replacement");
+    expect(mocks.reserve).not.toHaveBeenCalled();
+    // Repeated request returns the already bound successor; no second POST.
+    mocks.replace.mockResolvedValue({ created: false, link: { ...next, subscription_id: "sub_Replacement" } });
+    mocks.subscription.mockImplementation(async id => id === subscriptionId ? { ...fixture.subscription, status: "cancelled", ended_at: fixture.invoice.billing_end }
+      : { ...fixture.subscription, id, status: "created", notes: subscriptionNotes(next) });
+    expect((await start(request({ organizationId, projectId, replaceLinkId: fixture.link.id }))).status).toBe(200);
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects foreign replacement selection and a halted mandate before reserving or charging", async () => {
+    mocks.get.mockResolvedValueOnce({ ...fixture.link, organization_id: "00000000-0000-4000-8000-000000000099" });
+    expect((await start(request({ organizationId, projectId, replaceLinkId: fixture.link.id }))).status).toBe(409);
+    mocks.subscription.mockResolvedValue({ ...fixture.subscription, status: "halted" });
+    expect((await start(request({ organizationId, projectId, replaceLinkId: fixture.link.id }))).status).toBe(502);
+    expect(mocks.replace).not.toHaveBeenCalled(); expect(mocks.create).not.toHaveBeenCalled();
   });
 });

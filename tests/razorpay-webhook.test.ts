@@ -27,6 +27,7 @@ describe("signed Test Mode webhooks", () => {
     provider.payment.mockResolvedValue(fixture.payment);
     provider.invoice.mockResolvedValue(fixture.invoice);
     store = {
+      get: vi.fn(), replace: vi.fn(),
       reserve: vi.fn(), bind: vi.fn(), find: vi.fn().mockResolvedValue(fixture.link),
       receive: vi.fn(async input => {
         const existing = events.get(input.provider_event);

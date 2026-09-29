@@ -1,7 +1,9 @@
 // Generated from the locally applied Supabase schema; later Employee and billing
-// types were added manually. The new Razorpay Test Mode backend is local-only.
+// types were added manually. Test billing through migration 12 is on staging;
+// replacement and separate Live types (13–14) are local-only and Live is disabled.
 // Regenerate from the applied schema before any hosted release.
 import type { RazorpayTestTables, RazorpayTestFunctions } from "./razorpay-test.types";
+import type { RazorpayLiveTables, RazorpayLiveFunctions } from "./razorpay-live.types";
 
 export type Json =
   | string
@@ -38,7 +40,7 @@ export type Database = {
     }
   }
   public: {
-    Tables: RazorpayTestTables & {
+    Tables: RazorpayTestTables & RazorpayLiveTables & {
       account_categories: {
         Row: {
           created_at: string
@@ -1589,7 +1591,8 @@ export type Database = {
     Views: {
       [_ in never]: never
     }
-    Functions: RazorpayTestFunctions & {
+    Functions: RazorpayTestFunctions & RazorpayLiveFunctions & {
+      billing_runtime_mode: { Args: Record<PropertyKey, never>; Returns: string };
       accept_employee_invitation: {
         Args: { invitation_code: string }
         Returns: string

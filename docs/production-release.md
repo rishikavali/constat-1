@@ -1,4 +1,4 @@
-# Release readiness — 2026-09-29
+# Release readiness — continuation from `2605cae`
 
 ## Boundaries and verified targets
 
@@ -50,10 +50,11 @@ Migration 12, `20260930000100_site_billing_recovery.sql`, is additive and
   customer terms. They invent no legal operator, contact, address, deadline or
   retention period. Parikrithi Infra Projects is a test customer, not an assumed
   ConStat legal operator.
-- `production-environment.example` contains only empty reserved Live names and
-  off switches. The current adapter/ledger is Test-only; setting Live variables
-  cannot make it production-ready. A mode-separated, verified Live adapter and
-  entitlement store remain a release prerequisite, not a silent key swap.
+- `production-environment.example` contains empty Live names and off switches.
+  The separate Live adapter/ledger is now implemented locally with deployment,
+  key, namespace and database-mode guards. All Live flags remain off; it has not
+  contacted the provider or been configured for customer production. This is
+  not a silent key swap or proof of Live readiness.
 - A production-build regression exposed demo initialization reading its saved
   selection before refreshing local access. Refresh now precedes that lookup;
   no browser history is deleted or imported into cloud data.
@@ -90,6 +91,37 @@ mutation flags are disabled; provider responses in these tests are simulated.
 
 No genuine new payment, renewal failure, cancellation, refund or scheduled
 recovery execution was tested on Razorpay during this development checkpoint.
+
+### Local continuation from `2605cae`
+
+Migrations 13–14 implement terminal replacement and a separately guarded Live
+ledger/adapter; neither is on staging. No environment or domain was changed.
+See [the detailed rules](live-billing-and-replacement.md). The owner reports that
+the three refund events are selected in the existing Test webhook; genuine
+delivery verification remains deferred to the consolidated session.
+
+- `npm test`: **222/222 in 26 files**, passed. Includes mocked Live transport,
+  wrong-mode/target/key denial, cookie/notes separation, forged signature and
+  replacement invoice/binding/replay coverage. No provider calls were made.
+- `node scripts/test-billing-sql.mjs --all`: **564 assertions / 13 suites**,
+  passed in rollback-only local transactions both with migrations 13–14 injected
+  and after their local application.
+  Actual RLS/transaction tests cover grants, isolated ledgers, atomic evidence,
+  renewals/cancellation/refunds, preserved free access and historical replacement.
+- `supabase migration up --local`: applied only migrations 13 and 14 after
+  loopback API, local Unix Docker and the prior twelve versions were verified.
+  `supabase db lint --local --level warning`: passed, no schema errors.
+- `npm run typecheck`, `npm run lint`, `git diff --check`: passed.
+- `node scripts/local-billing-browser.mjs build`: Webpack production build passed
+  with explicit local Supabase and all provider mutations/Live flags disabled.
+- Focused Chromium billing tests: **2/2** passed, including explicit replacement
+  confirmation, exact predecessor/site payload, cancelled checkout remaining
+  locked and default-off Live endpoints. The provider is mocked.
+- `node scripts/local-billing-browser.mjs full`: **28/28** passed against the
+  isolated production build, including operational/media/company/project and
+  account-switch regressions. No unexpected errors were reported by the billing
+  test's console/page/HTTP-5xx checks. Existing deliberately injected failure
+  scenarios remain synthetic and asserted; no genuine provider failure was tested.
 
 ### Staging SQL rollout
 
@@ -128,15 +160,20 @@ a successful scheduled run or genuine refund delivery.
    free sites and North evidence are preserved. The owner approved and configured
    daily reconciliation. Verify its deployed authentication/schedule and observe
    a real bounded run; do not mistake configuration for successful execution.
-2. Configure the three real refund events in the existing **Test Mode** webhook.
-   Do not replace its secret, use Live Mode or mistake synthetic events for proof.
+2. The owner configured the three refund events in the existing **Test Mode**
+   webhook. Observe genuine delivery in the consolidated session; do not replace
+   its secret, use Live Mode or mistake synthetic events for proof.
 3. Verify supported provider cancellation/retry behavior, real signed refund
    delivery, recurrent payments (including UPI), and recovery after a missed
    delivery. Uncertain subscription-create/cancel POSTs require operator review;
-   they cannot safely be retried blindly. Terminal cancelled/expired subscription
-   replacement is not implemented. Existing paid records remain preserved.
-4. Identify/approve separate production projects and release branch. Implement
-   and validate mode-separated Live billing without importing Test entitlements.
+   they cannot safely be retried blindly. Terminal replacement is implemented
+   locally, with real checkout verification still deferred. Existing paid records
+   remain preserved. Review/roll out local migrations 13–14 and app code to the
+   existing staging target before the hosted final session; keep database mode
+   Test and all Live switches off.
+4. Identify/approve separate production projects and release branch. Validate
+   the disabled separate Live adapter against approved production configuration
+   before activation; never import Test entitlements.
    Regenerate database types from an applied schema; rehearse backup/restore,
    secret rotation, email delivery, monitoring, rate limits and recovery capacity.
 5. Approve business/policy facts below. Only then plan a production cutover with

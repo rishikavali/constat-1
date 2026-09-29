@@ -10,6 +10,8 @@ export type Reservation = { created: boolean; link: TestSubscriptionLink };
 export type ReceiveEvent = RazorpayTestFunctions["receive_razorpay_test_event"]["Args"];
 export type FinishEvent = RazorpayTestFunctions["finish_razorpay_test_event"]["Args"];
 export interface TestBillingStore {
+  get(linkId: string): Promise<TestSubscriptionLink | null>;
+  replace(linkId: string, actor: string, facts: import("@/lib/supabase/database.types").Json, checked: string): Promise<Reservation>;
   reserve(organizationId: string, userId: string, planId: string, projectId: string): Promise<Reservation>;
   bind(linkId: string, subscriptionId: string): Promise<void>;
   find(subscriptionId: string): Promise<TestSubscriptionLink | null>;
@@ -30,6 +32,16 @@ function backendClient() {
 export function testBillingStore(): TestBillingStore {
   const db = backendClient();
   return {
+    async get(linkId) {
+      const { data, error } = await db.from("razorpay_test_subscriptions").select("*").eq("id", linkId).maybeSingle();
+      if (error) throw new Error("Checkout binding unavailable.");
+      return data;
+    },
+    async replace(linkId, actor, facts, checked) {
+      const { data, error } = await db.rpc("replace_razorpay_test_subscription", { target_link: linkId, actor, facts, checked });
+      if (error || !data) throw new Error("Subscription replacement requires review.");
+      return data as unknown as Reservation;
+    },
     async reserve(organizationId, userId, planId, projectId) {
       const { data, error } = await db.rpc("reserve_razorpay_site_subscription", {
         target_organization: organizationId, actor: userId, target_plan: planId, target_project: projectId,
@@ -95,14 +107,14 @@ export function testEntitlementStore(): TestEntitlementStore {
 
 export async function testSiteCharge(organizationId: string, projectId: string) {
   const { data, error } = await backendClient().from("razorpay_test_subscriptions")
-    .select("subscription_id").eq("organization_id", organizationId).contains("project_ids", [projectId]).maybeSingle();
+    .select("subscription_id").eq("organization_id", organizationId).contains("project_ids", [projectId]).is("superseded_at", null).maybeSingle();
   if (error) throw new Error("Site binding unavailable.");
   return data?.subscription_id ? testEntitlementStore().latestCharge(data.subscription_id) : null;
 }
 
 export async function testSiteLink(organizationId: string, projectId: string) {
   const { data, error } = await backendClient().from("razorpay_test_subscriptions").select("*")
-    .eq("organization_id", organizationId).contains("project_ids", [projectId]).maybeSingle();
+    .eq("organization_id", organizationId).contains("project_ids", [projectId]).is("superseded_at", null).maybeSingle();
   if (error) throw new Error("Site subscription unavailable.");
   return data;
 }

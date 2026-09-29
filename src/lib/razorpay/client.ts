@@ -13,6 +13,8 @@ export type RazorpaySubscription = {
   notes: Record<string, string>;
   short_url?: string;
   has_scheduled_changes?: boolean;
+  ended_at?: number | null;
+  expire_by?: number | null;
 };
 
 export type RazorpayPayment = {

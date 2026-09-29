@@ -104,6 +104,37 @@ test("Add Site stays locked until exact server settlement, survives checkout can
   await expect(panel).toContainText("Cancellation accepted for the end of the paid period");
   await expect(panel).toContainText("Payment verified");
   expect(cancellations).toBe(1); expect(recoveries).toBe(1);
+  // Replacement presentation: browser simulation only. Neither this response
+  // nor a checkout dismiss can grant a period; SQL/route tests verify that gate.
+  await page.route("**/rest/v1/rpc/project_test_entitlement_status", route => route.fulfill({ json: {
+    status: "expired", effective_slots: 0, period_end: new Date(Date.now()-1000).toISOString(),
+    subscription_status: "cancelled", requires_payment: true,
+  } }));
+  await page.route("**/api/razorpay/test-site-management", route => route.fulfill({ json: {
+    result: "status", subscriptionStatus: "cancelled", cancellation: "accepted", replacementLinkId: link.id,
+  } }));
+  await page.reload();
+  await expect(panel).toContainText("Paid period ended");
+  await panel.getByRole("button", { name: "Manage subscription" }).click();
+  const previousStarts = starts;
+  await panel.getByRole("button", { name: "Replace ended subscription" }).click();
+  expect(starts).toBe(previousStarts);
+  await page.route("**/api/razorpay/test-subscription", async route => {
+    expect(route.request().postDataJSON()).toEqual({ organizationId: project.organization_id, projectId: project.id, replaceLinkId: link.id });
+    starts++;
+    await route.fulfill({ json: { subscriptionId: "sub_ReplacementMock", keyId: "rzp_test_mock", siteCount: 1, amountPaise: 299900 } });
+  });
+  await page.evaluate(() => { window.Razorpay = class {
+    constructor(private options: { modal: { ondismiss: () => void } }) {}
+    open() { this.options.modal.ondismiss(); }
+  } as unknown as typeof window.Razorpay; });
+  await panel.getByRole("button", { name: "Test Razorpay checkout" }).click();
+  await expect(panel.getByRole("button", { name: "Test Razorpay checkout" })).toBeEnabled();
+  expect(starts).toBe(previousStarts+1);
+  await expect(panel).toContainText("Paid period ended");
+  // Default-off Live routes cannot reach a provider in this Test deployment.
+  expect((await page.request.post("/api/razorpay/live-subscription", { data: {} })).status()).toBe(404);
+  expect((await page.request.post("/api/razorpay/live-webhook", { data: {} })).status()).toBe(404);
   // UI responses are deliberately simulated; SQL tests prove the real gate.
   expect(errors).toEqual([]);
 });

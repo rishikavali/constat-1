@@ -255,7 +255,8 @@ Issues. Dashboard domains distinguish loading, failed, and confirmed-empty
 cloud results independently, with retry. On project switching, previous rows
 are hidden before replacement requests finish. Demo mode retains local data.
 Browser-local history is preserved without automatic import or cloud fallback.
-All twelve migrations are applied to staging. The separate staging application
+The first twelve migrations are applied to staging. Migrations 13–14 are local
+only; see the mode-separation and replacement section below. The staging application
 includes migration 12's recovery/management code; scheduler verification is
 tracked in the release record. Existing free projects keep their access; new paid
 sites use the per-site verified-period gate described below.
@@ -269,7 +270,9 @@ sites use the per-site verified-period gate described below.
 - Historical media import, orphan reconciliation beyond browser retry, and
   production media verification.
 - Realtime, offline conflict handling, device sync, and production observability.
-- Purchase requests and Live Mode billing. Test Mode per-site checkout and
+- Purchase requests and Live Mode activation. A separate disabled Live adapter
+  and ledger are implemented locally; real Live operation is not verified or
+  enabled. Test Mode per-site checkout and
   settlement exist; the new-site hosted payment/access check, real renewal,
   cancellation/refund delivery and recovery need the verification described in
   [per-site billing](razorpay-test-entitlements.md). No browser may mark a site
@@ -347,3 +350,36 @@ the due-work RPC yields at most three active-company subscriptions. Every new
 SECURITY DEFINER has a fixed empty search path and denies browser execution.
 Audit snapshots contain management/recovery facts, not provider secrets; system
 actions can have a null audit actor. See the [per-site rules](razorpay-test-entitlements.md).
+
+### Replacement and isolated Live ledger (migrations 13–14, local only)
+
+`20260930000200_subscription_replacement.sql` adds terminal verification,
+`superseded_at` and a unique predecessor FK to the Test subscription link. A
+partial unique index permits only one current reservation per site. Company-
+locked service-only replacement validates fresh ended-provider facts and refuses
+unexpired stored periods. It retains old links/entries and audits link changes.
+The period trigger rejects cross-generation overlaps and a superseded mandate
+funding new time. There is no migration-time payment or access change.
+
+`20260930000300_live_billing_boundary.sql` adds seven separately keyed Live tables:
+`razorpay_live_subscriptions`, `razorpay_live_subscription_sites`,
+`razorpay_live_webhook_events`, `razorpay_live_charges`,
+`razorpay_live_entitlement_periods`, `razorpay_live_api_recoveries`, and
+`razorpay_live_subscription_management`. All have RLS, no anon/authenticated table
+privileges and service SELECT only. Mutation/recovery RPCs are fixed-path and
+service-only; `create_pending_live_paid_site` is an authenticated admin-authorized
+RPC and `project_live_entitlement_status` is caller/project-scoped. Browser
+success still cannot mutate entitlements. Audit coverage includes subscriptions,
+periods, management and recovery; system audit actors may be null, with admin
+attribution retained in links and cancellation/replacement facts.
+
+Private `billing_deployment_mode` is owner-managed, defaults Test, and has no
+browser/service privileges. Ledger write triggers reject mode confusion.
+Operational/Storage RLS chooses only the matching mode's ledger while retaining
+free-site access and project membership restrictions. An owner mode-change guard
+refuses databases with payment history; staging must never be converted to Live.
+`billing_runtime_mode` returns only the mode to authenticated/server callers.
+The handwritten Test/Live types include the new columns, nullable history and
+FK relationships; regenerate them from an approved applied schema before launch.
+Both migrations have only been applied locally. See
+[complete rules and limits](live-billing-and-replacement.md).

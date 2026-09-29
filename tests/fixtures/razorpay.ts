@@ -10,6 +10,7 @@ export const link: TestSubscriptionLink = {
   plan_id: "plan_Fixture", subscription_id: "sub_Fixture", quantity: 1,
   unit_amount_paise: 299900, expected_amount_paise: 299900, currency: "INR",
   created_at: "2026-01-01T00:00:00.000Z", linked_at: "2026-01-01T00:00:01.000Z",
+  provider_mode: "test", superseded_at: null, replaces_link_id: null, terminal_status: null, terminal_verified_at: null,
 };
 export const plan: RazorpayPlan = { id: link.plan_id, period: "monthly", interval: 1, item: { amount: 299900, currency: "INR" } };
 export const subscription: RazorpaySubscription = {

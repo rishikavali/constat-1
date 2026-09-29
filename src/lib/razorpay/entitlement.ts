@@ -34,6 +34,7 @@ export function entitlementFacts(link: TestSubscriptionLink, charge: TestCharge,
     throw new Error("Provider evidence does not match the durable charge.");
   }
   const start = invoice.billing_start! * 1000, end = invoice.billing_end! * 1000;
+  const prefix = link.provider_mode === "live" ? "constat_live" : "constat_test";
   const day = 86_400_000;
   if (start !== Date.parse(charge.period_start) || end !== Date.parse(charge.period_end) ||
     end - start < 27 * day || end - start > 32 * day ||
@@ -42,8 +43,8 @@ export function entitlementFacts(link: TestSubscriptionLink, charge: TestCharge,
   }
   return {
     binding: { subscription: subscription.id, plan: subscription.plan_id, quantity: subscription.quantity,
-      company: subscription.notes.constat_test_company, actor: subscription.notes.constat_test_admin,
-      link: subscription.notes.constat_test_link, sites_digest: subscription.notes.constat_test_sites },
+      company: subscription.notes[`${prefix}_company`], actor: subscription.notes[`${prefix}_admin`],
+      link: subscription.notes[`${prefix}_link`], sites_digest: subscription.notes[`${prefix}_sites`] },
     plan: { period: plan.period, interval: plan.interval, amount: plan.item.amount, currency: plan.item.currency },
     invoice: { id: invoice.id, subscription: invoice.subscription_id, payment: invoice.payment_id,
       status: invoice.status, amount: invoice.amount, paid: invoice.amount_paid, due: invoice.amount_due,

@@ -1,0 +1,42 @@
+import { describe, expect, it, vi } from "vitest";
+import { replacementFacts } from "@/lib/razorpay/replacement";
+import * as f from "./fixtures/razorpay";
+const now = Date.parse("2026-03-01T00:00:00Z");
+const provider = () => ({
+  subscription: vi.fn().mockResolvedValue({ ...f.subscription, status: "cancelled", ended_at: f.invoice.billing_end }),
+  plan: vi.fn().mockResolvedValue(f.plan), invoice: vi.fn().mockResolvedValue(f.invoice),
+  invoices: vi.fn().mockResolvedValue({ items: [f.invoice] }), payment: vi.fn().mockResolvedValue(f.payment),
+});
+describe("ended-site replacement evidence", () => {
+  it("accepts only the exact ended subscription after complete paid history", async () => {
+    expect((await replacementFacts(f.link, provider(), () => now)).facts).toMatchObject({ subscription:f.subscription.id, latest_paid_end:f.invoice.billing_end, invoices_checked:true });
+  });
+  it.each(["active", "pending", "halted", "authenticated", "paused", "created"])("does not replace %s mandates", async status => {
+    const p=provider(); p.subscription.mockResolvedValue({ ...f.subscription,status });
+    await expect(replacementFacts(f.link,p,()=>now)).rejects.toThrow(); expect(p.invoices).not.toHaveBeenCalled();
+  });
+  it("rejects future paid periods, unknown end dates and mismatched company notes", async () => {
+    for(const patch of [{ ended_at:null }, { current_end:now/1000+1 }, { notes:{} }]) {
+      const p=provider(); p.subscription.mockResolvedValue({ ...f.subscription,status:"completed",ended_at:f.invoice.billing_end,...patch });
+      await expect(replacementFacts(f.link,p,()=>now)).rejects.toThrow();
+    }
+  });
+  it("supports an expired unused checkout but never guesses an expiry", async () => {
+    const p=provider(); p.subscription.mockResolvedValue({...f.subscription,status:"expired",paid_count:0,current_end:null,expire_by:now/1000-10});p.invoices.mockResolvedValue({items:[]});
+    expect((await replacementFacts(f.link,p,()=>now)).facts.latest_paid_end).toBe(0);
+    p.subscription.mockResolvedValue({...f.subscription,status:"expired",paid_count:0,current_end:null});
+    await expect(replacementFacts(f.link,p,()=>now)).rejects.toThrow();
+  });
+  it("rejects incomplete, foreign, repeated or unpaid invoice histories", async () => {
+    for(const items of [[],[{...f.invoice,subscription_id:"sub_Other"}],[f.invoice,f.invoice]]){
+      const p=provider();p.invoices.mockResolvedValue({items});await expect(replacementFacts(f.link,p,()=>now)).rejects.toThrow();
+    }
+    const p=provider();p.invoice.mockResolvedValue({...f.invoice,status:"issued"});await expect(replacementFacts(f.link,p,()=>now)).rejects.toThrow();
+  });
+  it("preserves refunded history and refuses authorization-only or stale reads", async () => {
+    const p=provider();p.payment.mockResolvedValue({...f.payment,status:"refunded",amount_refunded:299900});
+    await expect(replacementFacts(f.link,p,()=>now)).resolves.toBeTruthy();
+    p.payment.mockResolvedValue({...f.payment,status:"authorized",captured:false});await expect(replacementFacts(f.link,p,()=>now)).rejects.toThrow();
+    await expect(replacementFacts(f.link,provider(),vi.fn().mockReturnValueOnce(now).mockReturnValue(now+121000))).rejects.toThrow();
+  });
+});

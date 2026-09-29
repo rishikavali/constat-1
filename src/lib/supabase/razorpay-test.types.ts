@@ -1,4 +1,4 @@
-// Handwritten from migrations 20260928000100 / 20260929000100 / 20260930000100;
+// Handwritten through migrations 20260930000200 / 20260930000300;
 // regenerate from the applied schema before production.
 import type { Json } from "./database.types";
 
@@ -6,6 +6,10 @@ export type TestSubscriptionLink = {
   id: string; organization_id: string; created_by: string; project_ids: string[];
   plan_id: string; quantity: number; unit_amount_paise: number; expected_amount_paise: number;
   currency: string; subscription_id: string | null; created_at: string; linked_at: string | null;
+  superseded_at: string | null; replaces_link_id: string | null;
+  terminal_status: string | null; terminal_verified_at: string | null;
+  // Shared evidence helpers also accept the structurally identical Live link.
+  provider_mode: "test" | "live";
 };
 export type TestWebhookEvent = {
   event_id: string; body_sha256: string; event_kind: string; subscription_id: string | null;
@@ -37,10 +41,11 @@ export type RazorpayTestTables = {
     Relation<"razorpay_test_subscription_management_link_id_organization_id_fkey", ["link_id", "organization_id"], "razorpay_test_subscriptions", ["id", "organization_id"], true>,
     Relation<"razorpay_test_subscription_management_cancellation_actor_fkey", ["cancellation_actor"], "profiles", ["id"]>
   ]>;
-  razorpay_test_subscriptions: Table<TestSubscriptionLink,
-    "id" | "unit_amount_paise" | "currency" | "subscription_id" | "created_at" | "linked_at", [
+  razorpay_test_subscriptions: Table<TestSubscriptionLink & { provider_mode: "test" },
+    "id" | "unit_amount_paise" | "currency" | "subscription_id" | "created_at" | "linked_at" | "superseded_at" | "replaces_link_id" | "terminal_status" | "terminal_verified_at" | "provider_mode", [
     Relation<"razorpay_test_subscriptions_organization_id_fkey", ["organization_id"], "organizations", ["id"]>,
-    Relation<"razorpay_test_subscriptions_created_by_fkey", ["created_by"], "profiles", ["id"]>
+    Relation<"razorpay_test_subscriptions_created_by_fkey", ["created_by"], "profiles", ["id"]>,
+    Relation<"razorpay_test_subscriptions_replaces_link_id_fkey", ["replaces_link_id"], "razorpay_test_subscriptions", ["id"], true>
   ]>;
   razorpay_test_subscription_sites: Table<Site, never, [
     Relation<"razorpay_test_sites_link_fk", ["link_id", "organization_id"], "razorpay_test_subscriptions", ["id", "organization_id"]>,
@@ -65,6 +70,7 @@ export type RazorpayTestTables = {
   ]>;
 };
 export type RazorpayTestFunctions = {
+  replace_razorpay_test_subscription: { Args: { target_link: string; actor: string; facts: Json; checked: string }; Returns: Json };
   due_razorpay_test_reconciliations: { Args: Record<PropertyKey, never>; Returns: TestSubscriptionLink[] };
   recover_razorpay_test_charge: { Args: { target_link: string; facts: Json; checked: string }; Returns: string };
   request_razorpay_test_cancellation: { Args: { target_link: string; actor: string }; Returns: boolean };

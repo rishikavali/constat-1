@@ -3,11 +3,12 @@ import type { TestSubscriptionLink } from "@/lib/supabase/razorpay-test.types";
 import type { RazorpayInvoice, RazorpayPayment, RazorpayPlan, RazorpaySubscription } from "./client";
 
 export function subscriptionNotes(link: TestSubscriptionLink) {
+  const prefix = link.provider_mode === "live" ? "constat_live" : "constat_test";
   return {
-    constat_test_link: link.id,
-    constat_test_company: link.organization_id,
-    constat_test_admin: link.created_by,
-    constat_test_sites: createHash("sha256").update([...link.project_ids].sort().join(",")).digest("hex"),
+    [`${prefix}_link`]: link.id,
+    [`${prefix}_company`]: link.organization_id,
+    [`${prefix}_admin`]: link.created_by,
+    [`${prefix}_sites`]: createHash("sha256").update([...link.project_ids].sort().join(",")).digest("hex"),
   };
 }
 

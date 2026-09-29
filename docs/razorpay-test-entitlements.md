@@ -40,7 +40,11 @@ Already authenticated/active/pending/expired/cancelled subscriptions are not
 replaced or charged again by Add Site. Manage subscription offers the verified
 provider-hosted payment-resolution link for pending/halted subscriptions, when
 available. No new mandate or subscription is silently created. Terminal
-subscription replacement remains an explicit production follow-up.
+subscription replacement is now implemented locally in migration 13, with
+fresh terminal/invoice verification, an explicit new authorization, atomic one-
+successor reservation and cross-generation period protection. It has not been
+rolled out to staging or tested with a real replacement payment. See
+[the replacement rules and disabled Live boundary](live-billing-and-replacement.md).
 Cookies are per subscription so parallel checkouts cannot overwrite each other.
 
 The earlier cookie-only localhost charge is never adopted. North's existing
@@ -179,9 +183,10 @@ per-site suite covers settlement and access. Genuine recurring UPI renewals,
 provider failure recovery, cancellation/refund delivery and multi-connection
 concurrency still need provider/integration verification. The recovery worker
 is implemented; daily staging scheduling is approved and configured, but no
-successful scheduled run is claimed. Provider POST uncertainty and
-terminal subscription replacement still need a reviewed operator/re-subscription
-workflow. No refund-miss alerting has been configured.
+successful scheduled run is claimed. Provider POST uncertainty still needs
+operator reconciliation; the implemented terminal-replacement workflow still
+needs its genuine Test Mode checkout in the final session. No refund-miss alerting
+has been configured.
 No customer production/live billing readiness is claimed.
 
 ## Staging rollout record

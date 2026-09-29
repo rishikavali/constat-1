@@ -32,6 +32,15 @@ The deployed migration order is:
 11. `20260929000100_razorpay_test_entitlements.sql`
 12. `20260930000100_site_billing_recovery.sql`
 
+Local work since staging checkpoint `2605cae` adds two migrations which are
+**not applied to staging**: `20260930000200_subscription_replacement.sql` and
+`20260930000300_live_billing_boundary.sql`. Both ran only on disposable localhost.
+They preserve legacy access and default the database to Test Mode; Live remains
+disabled. No new checkout or genuine delivery check ran. The owner reports the
+three refund events are now selected in the existing Test webhook without changing
+its URL/secret; actual delivery remains for the consolidated session. See
+[replacement and Live boundary](live-billing-and-replacement.md).
+
 Always preview the pending migration list with:
 
 ```sh

@@ -24,6 +24,7 @@ export async function manageTestSite(company: string, project: string, actor: st
   ]);
   if (!subscriptionMatches(link, subscription, plan)) throw new Error("Subscription binding mismatch.");
   return { result: "status", subscriptionStatus: subscription.status,
+    replacementLinkId: ["cancelled", "completed", "expired"].includes(subscription.status) ? link.id : null,
     retryUrl: ["pending", "halted"].includes(subscription.status) && (!management || management.cancellation_state === "none")
       ? safeSubscriptionUrl(subscription.short_url) : null,
     nextRenewal: subscription.charge_at ? new Date(subscription.charge_at * 1000).toISOString() : null,

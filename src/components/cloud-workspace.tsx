@@ -10,6 +10,7 @@ import { AuthGuard } from "./auth-guard";
 import { PublicBrand } from "./public-brand";
 import { SiteSubscriptions } from "./site-subscriptions";
 import { RazorpayTestCheckout } from "./razorpay-test-checkout";
+import { billingCheckoutVisible } from "@/lib/billing-mode";
 import { useStore } from "./store";
 import { Badge, Button, Field, Modal, PageHeading, Table } from "./ui";
 
@@ -276,7 +277,7 @@ export function CloudProjectsPage() {
         {checkoutSite && checkoutSite.company === selection.companyId ? <>
           <h3>Continue checkout for {checkoutSite.name}</h3>
           <p>This saved site remains locked until the server verifies its captured first payment and paid invoice. Closing this dialog keeps it pending; you can retry under Site subscriptions.</p>
-          {process.env.NEXT_PUBLIC_RAZORPAY_TEST_CHECKOUT_ENABLED === "true" ?
+          {billingCheckoutVisible ?
             <RazorpayTestCheckout key={checkoutSite.id} organizationId={checkoutSite.company} projectId={checkoutSite.id} siteCount={1} disabled={saving} onBusyChange={setSaving} /> :
             <p role="status">Checkout is not enabled in this environment. Your site remains pending.</p>}
           <Button type="button" variant="secondary" disabled={saving} onClick={() => setOpen(false)}>Return to sites</Button>
