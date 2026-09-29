@@ -256,8 +256,8 @@ cloud results independently, with retry. On project switching, previous rows
 are hidden before replacement requests finish. Demo mode retains local data.
 Browser-local history is preserved without automatic import or cloud fallback.
 All twelve migrations are applied to staging. The separate staging application
-was deployed through migration 11; migration 12's application rollout is tracked
-in the release record. Existing free projects keep their access; new paid
+includes migration 12's recovery/management code; scheduler verification is
+tracked in the release record. Existing free projects keep their access; new paid
 sites use the per-site verified-period gate described below.
 
 ## Deliberately deferred

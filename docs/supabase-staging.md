@@ -49,9 +49,11 @@ correct refund event handling and public draft notices. Migration 12 applied
 once on 2026-09-29 after a matching dry run; the final dry run was empty and
 remote schema lint passed. North's one entitlement/settlement receipt, all three
 free-site flags and project/membership fingerprints were unchanged. No payment
-or domain cutover occurred. Its daily Vercel recovery schedule is code/config
-preparation, not a verified cron run. Scheduler activation is awaiting explicit
-approval after the permission review blocked its ongoing remote side effects.
+or domain cutover occurred. Release app code `1dde734` reached Ready on the
+existing staging alias. Daily reconciliation was subsequently explicitly
+approved; only its independent server-only secrets and enable flag were added
+to that Vercel project's serving environment for the next deployment. This is
+configuration evidence, not proof of a successful cron run or refund delivery.
 The known staging team is Hobby; daily catch-up is not a production recovery SLA.
 See [release readiness and the final-session plan](production-release.md).
 

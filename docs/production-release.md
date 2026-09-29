@@ -107,18 +107,27 @@ After the policy clarification, typecheck, ESLint and the local Webpack build
 passed again. All four draft routes returned HTTP 200 with the explicit draft
 notice and `noindex, nofollow`; the disabled reconciliation route returned 404.
 
-The scheduler's secret/enable environment update was blocked by permission
-review because it would enable ongoing provider reads and entitlement updates.
-No environment write ran. Explicit approval was requested; until granted,
-scheduled reconciliation remains disabled. App deployment is still pending at
-this documentation checkpoint. No checkout is requested now.
+App code `1dde734` reached Ready at the existing staging alias. Public landing,
+pricing and all four draft notices returned 200; invalid webhook signatures
+returned 400 before provider/database processing. No checkout was requested.
+
+The scheduler's environment update initially required explicit approval for
+ongoing provider reads and entitlement updates; no write ran before that
+approval. After the owner approved daily staging reconciliation, Vercel's
+supported `env add` configured only `RAZORPAY_TEST_RECONCILE_SECRET`,
+`CRON_SECRET` and `RAZORPAY_TEST_RECONCILE_ENABLED` in this staging project's
+serving environment. The two independent matching secrets are server-only and
+stored as sensitive values; no existing credential changed. The initial bulk
+API attempt failed without creating variables. Subsequent deployments of this
+reviewed branch use these settings. A configured daily schedule is not proof of
+a successful scheduled run or genuine refund delivery.
 
 ## Remaining engineering/release gates
 
-1. Migration 12 is applied and verified on the confirmed staging target;
-   free sites and North evidence are preserved. Deploy the reviewed
-   branch only to the established staging project and configure its reconciliation
-   secret/flag. Verify endpoint denial and queue behavior without another charge.
+1. Migration 12 and reviewed app code are on the confirmed staging target;
+   free sites and North evidence are preserved. The owner approved and configured
+   daily reconciliation. Verify its deployed authentication/schedule and observe
+   a real bounded run; do not mistake configuration for successful execution.
 2. Configure the three real refund events in the existing **Test Mode** webhook.
    Do not replace its secret, use Live Mode or mistake synthetic events for proof.
 3. Verify supported provider cancellation/retry behavior, real signed refund

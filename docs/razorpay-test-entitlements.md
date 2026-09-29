@@ -178,7 +178,8 @@ updated to two independent pending sites and fail-closed retry; the focused
 per-site suite covers settlement and access. Genuine recurring UPI renewals,
 provider failure recovery, cancellation/refund delivery and multi-connection
 concurrency still need provider/integration verification. The recovery worker
-is implemented but not yet scheduled on staging. Provider POST uncertainty and
+is implemented; daily staging scheduling is approved and configured, but no
+successful scheduled run is claimed. Provider POST uncertainty and
 terminal subscription replacement still need a reviewed operator/re-subscription
 workflow. No refund-miss alerting has been configured.
 No customer production/live billing readiness is claimed.
