@@ -1,9 +1,11 @@
 # Separate Live adapter and ended-subscription replacement
 
-Development begins at staging checkpoint `2605cae`. This is local engineering,
-not permission to enable Live Mode, move `constat.in`, or make a new payment.
-Staging still has twelve applied migrations. The two new migrations below have
-only been applied to disposable localhost. `.env.local` is untouched.
+Development began at staging checkpoint `2605cae`. The owner subsequently
+authorized a staging-only rollout. Migrations 13–14 applied once to
+`constat-staging` on 2026-09-29; all fourteen versions are recorded and the final
+dry run is empty. This does not authorize Live Mode, a `constat.in` change, or a
+new payment. `.env.local` is untouched. App deployment and reconciliation
+verification are tracked separately in `production-release.md`.
 
 ## Ended subscriptions
 

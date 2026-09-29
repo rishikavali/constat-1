@@ -40,10 +40,11 @@ Already authenticated/active/pending/expired/cancelled subscriptions are not
 replaced or charged again by Add Site. Manage subscription offers the verified
 provider-hosted payment-resolution link for pending/halted subscriptions, when
 available. No new mandate or subscription is silently created. Terminal
-subscription replacement is now implemented locally in migration 13, with
+subscription replacement is implemented in migration 13, with
 fresh terminal/invoice verification, an explicit new authorization, atomic one-
-successor reservation and cross-generation period protection. It has not been
-rolled out to staging or tested with a real replacement payment. See
+successor reservation and cross-generation period protection. Its SQL is on
+staging; app rollout is tracked separately, and a real replacement payment
+has not been tested. See
 [the replacement rules and disabled Live boundary](live-billing-and-replacement.md).
 Cookies are per subscription so parallel checkouts cannot overwrite each other.
 

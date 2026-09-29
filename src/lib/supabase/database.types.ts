@@ -1,6 +1,6 @@
 // Generated from the locally applied Supabase schema; later Employee and billing
-// types were added manually. Test billing through migration 12 is on staging;
-// replacement and separate Live types (13–14) are local-only and Live is disabled.
+// types were added manually. Billing migrations through 14 are on staging;
+// the database remains in Test Mode and the separate Live adapter is disabled.
 // Regenerate from the applied schema before any hosted release.
 import type { RazorpayTestTables, RazorpayTestFunctions } from "./razorpay-test.types";
 import type { RazorpayLiveTables, RazorpayLiveFunctions } from "./razorpay-live.types";

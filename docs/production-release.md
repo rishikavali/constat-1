@@ -8,8 +8,8 @@ The only verified hosted target is **staging**:
 - Vercel `constat/constat-staging-app`, project
   `prj_q0psy0SeEwkOAZeQ3ZTcN7P0HEMv`, serving
   `https://constat-staging-app.vercel.app` from this feature branch.
-- Supabase `constat-staging`, ref `ckyhjqyswmswewmkwcnb`, twelve applied
-  migrations through `20260930000100_site_billing_recovery.sql`.
+- Supabase `constat-staging`, ref `ckyhjqyswmswewmkwcnb`, fourteen applied
+  migrations through `20260930000300_live_billing_boundary.sql`.
 - Vercel calls this project's serving slot `production`. That platform label
   does **not** make it ConStat's customer production environment.
 - Read-only inspection found the known Vercel team on Hobby with no existing
@@ -95,7 +95,8 @@ recovery execution was tested on Razorpay during this development checkpoint.
 ### Local continuation from `2605cae`
 
 Migrations 13–14 implement terminal replacement and a separately guarded Live
-ledger/adapter; neither is on staging. No environment or domain was changed.
+ledger/adapter. They were subsequently applied to staging under explicit rollout
+approval; see the checkpoint below. No environment or domain was changed.
 See [the detailed rules](live-billing-and-replacement.md). The owner reports that
 the three refund events are selected in the existing Test webhook; genuine
 delivery verification remains deferred to the consolidated session.
@@ -156,6 +157,28 @@ a successful scheduled run or genuine refund delivery.
 
 ## Remaining engineering/release gates
 
+### Authorized migrations 13–14 checkpoint (2026-09-29)
+
+Reviewed application commit: `8ed3325840fa3196bdc602bc70140afca498d3ce`.
+The 48-file patch was checked for unrelated changes and configured credential
+values; none were found. Before deploying the app, the linked project identity,
+twelve applied versions and exact two-file dry run were reconfirmed. The normal
+`supabase db push --linked --skip-vault` applied both files once, with no seeds or
+roles. History now contains fourteen versions, the final dry run is empty and
+`supabase db lint --linked --level warning` reports no errors.
+
+Read-only checks confirmed mode `test`, seven new Live tables with RLS, zero
+client table grants, service SELECT-only table privileges, fixed empty search
+paths and no client settlement/recovery/replacement execution. Live ledgers are
+empty. Project, membership, assignment, free-access and paid-period fingerprints
+are unchanged. North retains one entitlement and one receipt; South remains
+free, and the pending test site has zero entitlements and is uncovered. Full
+Vitest (222/222), typecheck, ESLint and diff checks passed again before commit.
+Matching app deployment and an authenticated scheduled-recovery run still need
+verification; SQL rollout alone does not establish either.
+
+### Outstanding gates
+
 1. Migration 12 and reviewed app code are on the confirmed staging target;
    free sites and North evidence are preserved. The owner approved and configured
    daily reconciliation. Verify its deployed authentication/schedule and observe
@@ -167,10 +190,9 @@ a successful scheduled run or genuine refund delivery.
    delivery, recurrent payments (including UPI), and recovery after a missed
    delivery. Uncertain subscription-create/cancel POSTs require operator review;
    they cannot safely be retried blindly. Terminal replacement is implemented
-   locally, with real checkout verification still deferred. Existing paid records
-   remain preserved. Review/roll out local migrations 13–14 and app code to the
-   existing staging target before the hosted final session; keep database mode
-   Test and all Live switches off.
+   with real checkout verification still deferred. Existing paid records remain
+   preserved. Migrations 13–14 are on staging; verify the matching app deployment
+   before the hosted final session. Keep database mode Test and all Live switches off.
 4. Identify/approve separate production projects and release branch. Validate
    the disabled separate Live adapter against approved production configuration
    before activation; never import Test entitlements.

@@ -255,10 +255,9 @@ Issues. Dashboard domains distinguish loading, failed, and confirmed-empty
 cloud results independently, with retry. On project switching, previous rows
 are hidden before replacement requests finish. Demo mode retains local data.
 Browser-local history is preserved without automatic import or cloud fallback.
-The first twelve migrations are applied to staging. Migrations 13–14 are local
-only; see the mode-separation and replacement section below. The staging application
-includes migration 12's recovery/management code; scheduler verification is
-tracked in the release record. Existing free projects keep their access; new paid
+All fourteen migrations are applied to staging; see the mode-separation and
+replacement section below. Matching application rollout and scheduler verification
+are tracked in the release record. Existing free projects keep their access; new paid
 sites use the per-site verified-period gate described below.
 
 ## Deliberately deferred
@@ -351,7 +350,7 @@ SECURITY DEFINER has a fixed empty search path and denies browser execution.
 Audit snapshots contain management/recovery facts, not provider secrets; system
 actions can have a null audit actor. See the [per-site rules](razorpay-test-entitlements.md).
 
-### Replacement and isolated Live ledger (migrations 13–14, local only)
+### Replacement and isolated Live ledger (migrations 13–14, staging applied)
 
 `20260930000200_subscription_replacement.sql` adds terminal verification,
 `superseded_at` and a unique predecessor FK to the Test subscription link. A
@@ -381,5 +380,5 @@ refuses databases with payment history; staging must never be converted to Live.
 `billing_runtime_mode` returns only the mode to authenticated/server callers.
 The handwritten Test/Live types include the new columns, nullable history and
 FK relationships; regenerate them from an approved applied schema before launch.
-Both migrations have only been applied locally. See
+Both migrations are applied locally and to the separately authorized staging target. See
 [complete rules and limits](live-billing-and-replacement.md).
