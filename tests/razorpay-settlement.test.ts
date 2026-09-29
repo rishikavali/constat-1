@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-const mocks = vi.hoisted(() => ({ key: vi.fn(), store: vi.fn(), reconcile: vi.fn() }));
+const mocks = vi.hoisted(() => ({ key: vi.fn(), store: vi.fn(), reconcile: vi.fn(), refund: vi.fn(), payment: vi.fn() }));
 vi.mock("@/lib/razorpay/backend", () => ({ testEntitlementStore: mocks.store }));
 vi.mock("@/lib/razorpay/client", () => ({ razorpayTestKeyId: mocks.key,
-  fetchTestInvoice: vi.fn(), fetchTestPayment: vi.fn(), fetchTestPlan: vi.fn(), fetchTestSubscription: vi.fn() }));
+  fetchTestInvoice: vi.fn(), fetchTestRefund: mocks.refund, fetchTestPayment: mocks.payment, fetchTestPlan: vi.fn(), fetchTestSubscription: vi.fn() }));
 vi.mock("@/lib/razorpay/entitlement", () => ({ reconcileTestCharge: mocks.reconcile }));
 import { testEntitlementScope, settleConfiguredTestCharge, reconcileConfiguredTestPayment,
-  reconcileConfiguredTestSubscription } from "@/lib/razorpay/settlement";
+  reconcileConfiguredTestSubscription, reconcileConfiguredTestRefund } from "@/lib/razorpay/settlement";
 
 describe("Test Mode settlement activation guard", () => {
   beforeEach(() => {
@@ -57,5 +57,16 @@ describe("Test Mode settlement activation guard", () => {
     mocks.store.mockReturnValue(store);
     await reconcileConfiguredTestSubscription("sub_NewSite");
     expect(mocks.reconcile).toHaveBeenCalledWith("pay_NewSite", store, expect.any(Object), { planId: "plan_Reviewed" });
+  });
+  it("uses the freshly fetched refund, not a webhook's status; lagging processed refunds stay retryable", async () => {
+    vi.stubEnv("RAZORPAY_TEST_ENTITLEMENTS_ENABLED", "true");
+    mocks.store.mockReturnValue({ charge: vi.fn().mockResolvedValue({ link_id: "local-link" }), link: vi.fn().mockResolvedValue({ subscription_id: "sub_Reviewed" }) });
+    mocks.refund.mockResolvedValue({ id: "rfnd_Fixture", payment_id: "pay_Fixture", currency: "INR", amount: 10, status: "processed" });
+    mocks.payment.mockResolvedValueOnce({ amount_refunded: 0 }).mockResolvedValueOnce({ amount_refunded: 10 });
+    mocks.reconcile.mockImplementation(async (_payment, _store, provider) => { await provider.payment("pay_Fixture"); return "refund_review"; });
+    await expect(reconcileConfiguredTestRefund("rfnd_Fixture", "pay_Fixture")).rejects.toThrow("consistent");
+    expect(await reconcileConfiguredTestRefund("rfnd_Fixture", "pay_Fixture")).toBe("refund_review");
+    mocks.refund.mockResolvedValue({ id: "rfnd_Fixture", payment_id: "pay_Foreign", currency: "INR", amount: 10, status: "processed" });
+    await expect(reconcileConfiguredTestRefund("rfnd_Fixture", "pay_Fixture")).rejects.toThrow("binding");
   });
 });

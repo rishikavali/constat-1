@@ -10,6 +10,12 @@ enabled [Test Mode entitlement flow](razorpay-test-entitlements.md) now settles
 verified single-site evidence. The migration-10 description below is historical;
 it must not be mistaken for the current per-site access boundary.
 
+Local release development adds migration 12 for separately attributed API
+recovery and customer management; it is not deployed yet. Current refund event
+names are `refund.created`, `refund.processed`, and `refund.failed` (not
+`payment.refunded`). See [release readiness](production-release.md) for the
+remaining staging configuration and consolidated final validation session.
+
 ## Boundary and actual evidence
 
 The earlier cookie-only checkout produced one active Test Mode subscription,

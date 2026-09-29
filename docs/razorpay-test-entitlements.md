@@ -13,6 +13,11 @@ Migration: `20260929000100_razorpay_test_entitlements.sql` (11).
 Historical migrations 1–10 are unedited. See the rollout record below for what
 actually reached staging and what remains unverified.
 
+The release-development patch adds migration 12,
+`20260930000100_site_billing_recovery.sql`. It is **local only, not on staging** as of
+this checkpoint. No new hosted payment, cancellation, refund or entitlement
+was made during this work. See [release readiness](production-release.md).
+
 ## Add Site and retry
 
 Super Admin → Projects → Add Site → enter details → Save site and continue →
@@ -32,8 +37,10 @@ reuses the exact subscription while it is still in `created` state. A provider
 POST timeout or uncertain binding **never** triggers another POST. Such a
 reservation needs operator reconciliation, not automatic deletion/recreation.
 Already authenticated/active/pending/expired/cancelled subscriptions are not
-replaced or charged again by Add Site. Provider retry/dunning and eventual
-subscription replacement require a separately reviewed recovery workflow.
+replaced or charged again by Add Site. Manage subscription offers the verified
+provider-hosted payment-resolution link for pending/halted subscriptions, when
+available. No new mandate or subscription is silently created. Terminal
+subscription replacement remains an explicit production follow-up.
 Cookies are per subscription so parallel checkouts cannot overwrite each other.
 
 The earlier cookie-only localhost charge is never adopted. North's existing
@@ -50,8 +57,10 @@ Authorization alone, subscription status, or a browser success response grants
 nothing. Facts are whitelisted; no raw payload/card/contact/credential is saved.
 
 `settle_razorpay_test_charge` is service-role-only with fixed empty search_path.
-It requires durable charge evidence and a verified signed subscription.charged
-receipt. One transaction writes the finite entitlement, unique payment settlement
+It requires durable charge evidence and either a verified signed
+subscription.charged receipt or, with migration 12, a separately identified
+fresh API-recovery receipt. Recovery never manufactures a signed event.
+One transaction writes the finite entitlement, unique payment settlement
 receipt and exactly that site's paid selection. A failure rolls everything back.
 The database lock serializes competing settlement calls. Duplicate/reordered
 events do not multiply slots or add duration relative to arrival time.
@@ -87,8 +96,13 @@ duration are accepted. No indefinite fallback. A refund cannot invalidate an
 independent later unrefunded renewal. There is no refund-review override or
 refund-issuance action. Existing free access survives all these lifecycle states.
 
-Subscription cancellation events are handled; a new in-app provider-cancellation
-button is not introduced by this patch. Never cancel North for this rollout.
+Manage subscription exposes an explicit, confirmed end-of-period cancellation
+request for an active subscription. The server verifies company/actor/site
+binding, serializes a single request, and sends only `cancel_at_cycle_end:true`.
+A timeout/uncertain response remains visible for review; it never triggers an
+automatic second POST or falls back to immediate cancellation. Unsupported
+states require support. Cancellation does not alter invoice periods or records.
+Never cancel North for this rollout.
 
 ## Server flags and evidence reconciliation
 
@@ -106,11 +120,48 @@ re-fetches evidence and calls the atomic RPC.
 It neither creates a payment nor relies on browser-reported success. Repeating
 it is safe. Webhook retries recover after evidence commit but settlement failure.
 Renewals settle automatically on verified subscription.charged deliveries.
-Signed payment.refunded refreshes the exact payment and suspends it.
+Refund delivery uses `refund.created`, `refund.processed`, and `refund.failed`,
+as specified by Razorpay's [current refund events](https://razorpay.com/docs/webhooks/refunds/).
+The previous `payment.refunded` instruction was incorrect and is superseded.
+The seven original subscription events remain required. Each refund is fetched
+independently and bound to its exact payment; only confirmed refunded amounts
+suspend access. A processed refund whose payment snapshot still lags returns a
+retryable error. Failed/pending refunds cannot restore a previously suspended
+period. Genuine refund delivery is not yet verified.
 
-Refund delivery requires `payment.refunded` in the Test Mode Dashboard webhook.
-The seven original subscription events remain required. Do not call refund
-delivery verified unless an actual provider event has been observed.
+## Missed-webhook recovery and management (local migration 12)
+
+`POST /api/razorpay/test-site-management` requires a server-verified company
+Super Admin and same-origin request. It accepts only company, project and one
+of status/recover/cancel. It resolves the durable subscription internally.
+Recovery issues only provider GETs: subscription, plan, subscription invoices,
+individual paid invoice and captured payment. It independently repeats the full
+binding, amount, date and refund verification. A failed/unpaid invoice grants
+nothing. No caller can supply a subscription, amount or payment fact.
+
+`recover_razorpay_test_charge` inserts evidence, separate recovery provenance and
+the settlement in one transaction. A mismatch rolls back all three. Company
+locks, unique receipts and monotonic refunds make retries/order safe. Existing
+free sites remain free. The old unlinked localhost checkout cannot be recovered.
+
+The service-only management table stores cancellation actor/state and bounded
+invoice-scan progress. Each check handles at most ten invoices, including old
+payments to detect missed refunds. A three-minute UUID lease fences the cursor;
+partial failure repeats the page safely. Expired leases permit crash recovery.
+The optional `GET /api/razorpay/test-reconcile` worker takes up to three due links
+and requires a separate 32+-character bearer secret and explicit server flag.
+It is **disabled by default; no hosted schedule or monitoring is configured**.
+The local `vercel.json` prepares daily staging catch-up at 03:00 UTC; deployment
+must set `CRON_SECRET` to the same separate reconciliation secret. This matches
+the current staging Hobby limit, not an acceptable production recovery SLA.
+Production needs an adequately frequent scheduler, capacity/latency monitoring,
+alerts for persistent errors and uncertain cancellations/reservations.
+
+Both new tables have RLS and no browser privileges. Service role has SELECT
+only, with mutations through fixed-empty-search-path RPCs. Audit snapshots
+record material management changes and recovery insertions; cancellation actor
+is in the record, while service-driven audit actor IDs may be null. No raw
+provider payload, contact, instrument, signature or secret is stored.
 
 ## Validation and limitations
 
@@ -126,8 +177,10 @@ product and are not proof of this new flow. The company-draft browser test is
 updated to two independent pending sites and fail-closed retry; the focused
 per-site suite covers settlement and access. Genuine recurring UPI renewals,
 provider failure recovery, cancellation/refund delivery and multi-connection
-concurrency still need provider/integration verification. No scheduler/queue or
-refund-miss alerting is added: a missed event needs fresh reconciliation.
+concurrency still need provider/integration verification. The recovery worker
+is implemented but not yet scheduled on staging. Provider POST uncertainty and
+terminal subscription replacement still need a reviewed operator/re-subscription
+workflow. No refund-miss alerting has been configured.
 No customer production/live billing readiness is claimed.
 
 ## Staging rollout record
@@ -150,7 +203,8 @@ paywall was armed. No new provider charge was made by this verification.
 
 One new `Staging paid-site test 2026-09-29` site was saved through Add Site.
 The app shows pending/locked and denies its operations dashboard. The user
-must now complete that site's checkout manually. Its real captured payment,
+will complete that site's checkout only in the consolidated final session,
+after the remaining release gates. Its real captured payment,
 signed webhook, paid invoice and independent access period are **not yet
 verified**. Do not describe the new-site hosted flow as end-to-end PASS yet.
 

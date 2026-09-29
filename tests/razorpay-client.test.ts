@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-import { createTestSubscription, fetchTestPlan } from "@/lib/razorpay/client";
+import { createTestSubscription, fetchTestPlan, cancelTestSubscription, fetchTestInvoices, fetchTestRefund } from "@/lib/razorpay/client";
 
 describe("Razorpay Test Mode adapter", () => {
   const fetchMock = vi.fn();
@@ -31,5 +31,21 @@ describe("Razorpay Test Mode adapter", () => {
     expect(url).toBe("https://api.razorpay.com/v1/subscriptions");
     expect(options.cache).toBe("no-store");
     expect(JSON.parse(options.body)).toMatchObject({ quantity: 2, total_count: 120, customer_notify: false });
+  });
+  it("cancels only at cycle end, with no refund or immediate cancellation request", async () => {
+    fetchMock.mockResolvedValue(Response.json({ id: "sub_Fixture" }));
+    await cancelTestSubscription("sub_Fixture");
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.razorpay.com/v1/subscriptions/sub_Fixture/cancel");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ cancel_at_cycle_end: true });
+    expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+  });
+  it("uses bounded invoice/refund GETs and rejects unsafe identifiers", async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(Response.json({ items: [] })));
+    await fetchTestInvoices("sub_Fixture", 10); await fetchTestRefund("rfnd_Fixture");
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      "https://api.razorpay.com/v1/invoices?subscription_id=sub_Fixture&count=10&skip=10", "https://api.razorpay.com/v1/refunds/rfnd_Fixture",
+    ]);
+    expect(() => fetchTestInvoices("sub_Fixture", -1)).toThrow();
+    expect(() => fetchTestRefund("../payments")).toThrow();
   });
 });

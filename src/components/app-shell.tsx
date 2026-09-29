@@ -373,7 +373,10 @@ export function AppShell() {
             </Link>
           )}
         </div>
-        <main key={`${pathname}:${projectId}:${role}`} id="main-content">
+        {/* Project management belongs to the company. Selecting the site just
+            created must not discard its checkout continuation. Operational
+            pages still remount immediately on every project change. */}
+        <main key={`${pathname}:${pathname === "/projects" ? selectedCompany : projectId}:${role}`} id="main-content">
           {error && (
             <div className="error-message" role="alert">
               {error}

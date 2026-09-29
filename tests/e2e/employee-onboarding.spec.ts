@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { login } from "./helpers";
+import { createLegacyLocalProject } from "./legacy-project-fixture";
 
 const localSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 
@@ -32,14 +33,7 @@ async function register(
 }
 
 async function createProject(page: Page, name: string) {
-  await page.goto("/projects");
-  await page.getByRole("button", { name: "Add project" }).first().click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Project name").fill(name);
-  await dialog.getByLabel("Site name").fill(name);
-  await dialog.getByLabel("Location").fill("Local test site");
-  await dialog.getByRole("button", { name: "Create project" }).click();
-  await expect(dialog).toHaveCount(0);
+  await createLegacyLocalProject(page, name);
 }
 
 test("verified Employee invitation, approval and first sign-in stay within one project", async ({

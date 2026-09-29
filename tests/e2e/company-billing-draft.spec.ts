@@ -45,6 +45,8 @@ test("a company Admin can save independent pending sites without payment or acti
   await dialog.getByLabel("Site name").fill(projectName);
   await dialog.getByLabel("Location").fill("Local test site");
   await dialog.getByRole("button", { name: "Save site and continue" }).click();
+  await expect(dialog.getByRole("heading", { name: `Continue checkout for ${projectName}` })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(dialog).toHaveCount(0);
 
   const subscriptions = page.getByRole("region", { name: "Site subscriptions", exact: true });
@@ -56,6 +58,8 @@ test("a company Admin can save independent pending sites without payment or acti
   await dialog.getByLabel("Site name").fill(secondProjectName);
   await dialog.getByLabel("Location").fill("Second local test site");
   await dialog.getByRole("button", { name: "Save site and continue" }).click();
+  await expect(dialog.getByRole("heading", { name: `Continue checkout for ${secondProjectName}` })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   const secondSite = page.getByRole("region", { name: `Subscription for ${secondProjectName}`, exact: true });
   await expect(secondSite).toContainText("Pending payment — site locked");

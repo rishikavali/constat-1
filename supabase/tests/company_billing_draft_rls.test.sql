@@ -96,7 +96,7 @@ reset role;
 
 select is(
   (select count(*) from public.company_billing_site_selections
-   where status = 'paid'), 0::bigint,
+   where status = 'paid' and organization_id='b2000000-0000-0000-0000-000000000001'), 0::bigint,
   'choosing a draft never activates a site');
 select is(
   (select count(*) from public.audit_events
@@ -125,7 +125,7 @@ select lives_ok(
 reset role;
 
 select is(
-  (select count(*) from public.company_billing_site_selections),
+  (select count(*) from public.company_billing_site_selections where organization_id='b2000000-0000-0000-0000-000000000001'),
   1::bigint, 'withdrawing the draft leaves the paid row intact');
 
 select ok(private.can_access_project('b3000000-0000-0000-0000-000000000002'),
@@ -137,22 +137,22 @@ values ('b2000000-0000-0000-0000-000000000001', 'active', 1,
   now() + interval '1 month', now() + interval '1 month', now());
 select ok(private.can_access_project('b3000000-0000-0000-0000-000000000001'),
   'the explicitly paid first site remains accessible');
-select ok(not private.can_access_project('b3000000-0000-0000-0000-000000000002'),
-  'the unchosen existing site has no operational access after cutover');
+select ok(private.can_access_project('b3000000-0000-0000-0000-000000000002'),
+  'the old aggregate draft cannot revoke a grandfathered free site');
 select ok(private.can_view_billing_project('b3000000-0000-0000-0000-000000000002'),
   'the Admin can still see existing project metadata for explicit selection');
 select is(public.project_billing_access_status('b3000000-0000-0000-0000-000000000002'),
-  'uncovered', 'the UI can distinguish an uncovered site from zero records');
+  'legacy', 'the UI identifies grandfathered free access independently of the draft');
 set local role authenticated;
 select is((select count(*) from public.work_activities
   where project_id = 'b3000000-0000-0000-0000-000000000002'),
-  0::bigint, 'operational RLS hides an existing uncovered site record');
+  1::bigint, 'operational RLS retains the existing free site record');
 select is((select count(*) from public.projects
   where id = 'b3000000-0000-0000-0000-000000000002'),
   1::bigint, 'the Admin can still select that existing project metadata');
-select ok(not private.can_access_media_object(
+select ok(private.can_access_media_object(
   'b2000000-0000-0000-0000-000000000001/b3000000-0000-0000-0000-000000000002/issues/b4000000-0000-0000-0000-000000000001/photo.jpg'),
-  'private media helper denies objects in an uncovered project');
+  'private media helper preserves grandfathered free-project access');
 select ok(private.can_access_media_object(
   'b2000000-0000-0000-0000-000000000001/b3000000-0000-0000-0000-000000000001/issues/b4000000-0000-0000-0000-000000000001/photo.jpg'),
   'private media helper retains covered-project access');
@@ -208,7 +208,7 @@ select ok(private.can_access_project('b3000000-0000-0000-0000-000000000001'),
 select ok(not private.can_access_project('b3000000-0000-0000-0000-000000000002'),
   'Employee cannot access another site or an unpaid slot');
 select is(public.project_billing_access_status('b3000000-0000-0000-0000-000000000001'),
-  'covered', 'Employee can read only their covered-site access state');
+  'legacy', 'Employee can read their assigned grandfathered site access state');
 select throws_ok(
   $$select public.project_billing_access_status('b3000000-0000-0000-0000-000000000002')$$,
   '42501', 'Project access is not available.',
@@ -222,10 +222,10 @@ select ok(private.can_access_project('b3000000-0000-0000-0000-000000000001'),
   'cancellation preserves the paid site through the paid period');
 update public.company_billing_accounts set paid_through = now() - interval '1 second'
 where organization_id = 'b2000000-0000-0000-0000-000000000001';
-select ok(not private.can_access_project('b3000000-0000-0000-0000-000000000001'),
-  'expiration denies the previously paid operational site without a cron job');
+select ok(private.can_access_project('b3000000-0000-0000-0000-000000000001'),
+  'aggregate draft expiration cannot revoke grandfathered free access');
 select is(public.project_billing_access_status('b3000000-0000-0000-0000-000000000001'),
-  'expired', 'expired access is explicit rather than a false empty site');
+  'legacy', 'grandfathered access remains explicit after draft expiry');
 update public.company_billing_accounts set status = 'active',
   cancel_at_period_end = false, paid_through = now() + interval '1 month',
   renewal_at = now() + interval '1 month'
@@ -236,7 +236,7 @@ select ok(not private.can_access_project('b3000000-0000-0000-0000-000000000002')
   'renewal does not silently cover another existing project');
 update public.company_billing_accounts set status = 'past_due'
 where organization_id = 'b2000000-0000-0000-0000-000000000001';
-select ok(not private.can_access_project('b3000000-0000-0000-0000-000000000001'),
-  'past-due state denies operations even with a future stored period');
+select ok(private.can_access_project('b3000000-0000-0000-0000-000000000001'),
+  'past-due aggregate draft leaves grandfathered free access intact');
 select * from finish();
 rollback;

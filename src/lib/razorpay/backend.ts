@@ -3,6 +3,8 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import type { TestSubscriptionLink, TestWebhookEvent, RazorpayTestFunctions } from "@/lib/supabase/razorpay-test.types";
 import type { TestEntitlementStore } from "./entitlement";
+import type { RecoveryStore } from "./recovery";
+import type { CancellationStore } from "./management";
 
 export type Reservation = { created: boolean; link: TestSubscriptionLink };
 export type ReceiveEvent = RazorpayTestFunctions["receive_razorpay_test_event"]["Args"];
@@ -96,4 +98,59 @@ export async function testSiteCharge(organizationId: string, projectId: string) 
     .select("subscription_id").eq("organization_id", organizationId).contains("project_ids", [projectId]).maybeSingle();
   if (error) throw new Error("Site binding unavailable.");
   return data?.subscription_id ? testEntitlementStore().latestCharge(data.subscription_id) : null;
+}
+
+export async function testSiteLink(organizationId: string, projectId: string) {
+  const { data, error } = await backendClient().from("razorpay_test_subscriptions").select("*")
+    .eq("organization_id", organizationId).contains("project_ids", [projectId]).maybeSingle();
+  if (error) throw new Error("Site subscription unavailable.");
+  return data;
+}
+
+export function recoveryStore(): RecoveryStore {
+  const db = backendClient();
+  return {
+    async claim(linkId) {
+      const { data, error } = await db.rpc("claim_razorpay_test_reconciliation", { target_link: linkId });
+      if (error) throw new Error("Reconciliation lease unavailable.");
+      return data as { lease: string; cursor: number } | null;
+    },
+    async finish(linkId, lease, cursor, succeeded) {
+      const { error } = await db.rpc("finish_razorpay_test_reconciliation", { target_link: linkId, lease, next_cursor: cursor, succeeded });
+      if (error) throw new Error("Reconciliation receipt unavailable.");
+    },
+    async recover(linkId, facts, checked) {
+      const { data, error } = await db.rpc("recover_razorpay_test_charge", { target_link: linkId, facts, checked });
+      if (error) throw new Error("API recovery requires review.");
+      return data;
+    },
+  };
+}
+
+export function cancellationStore(): CancellationStore {
+  const db = backendClient();
+  return {
+    async request(linkId, actor) {
+      const { data, error } = await db.rpc("request_razorpay_test_cancellation", { target_link: linkId, actor });
+      if (error) throw new Error("Cancellation request unavailable.");
+      return data;
+    },
+    async finish(linkId, accepted) {
+      const { error } = await db.rpc("finish_razorpay_test_cancellation", { target_link: linkId, accepted });
+      if (error) throw new Error("Cancellation acknowledgement unavailable.");
+    },
+  };
+}
+
+export async function testSubscriptionManagement(linkId: string) {
+  const { data, error } = await backendClient().from("razorpay_test_subscription_management")
+    .select("cancellation_state,last_checked_at,last_result").eq("link_id", linkId).maybeSingle();
+  if (error) throw new Error("Subscription management unavailable.");
+  return data;
+}
+
+export async function dueTestSubscriptions() {
+  const { data, error } = await backendClient().rpc("due_razorpay_test_reconciliations");
+  if (error) throw new Error("Recovery queue unavailable.");
+  return data;
 }

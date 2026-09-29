@@ -42,6 +42,14 @@ remote reset.
 
 ## Data API security
 
+Local release work based on `3c146e5` adds **unapplied** migration 12,
+`20260930000100_site_billing_recovery.sql`, plus customer cancellation/recovery,
+correct refund event handling and public draft notices. No staging mutation,
+payment or domain cutover has been performed by that local work. Its daily
+Vercel recovery schedule is code/config preparation, not a verified cron run.
+The known staging team is Hobby; daily catch-up is not a production recovery SLA.
+See [release readiness and the final-session plan](production-release.md).
+
 Staging has automatic exposure for new tables disabled. The hardening
 migration does not rely on that setting:
 

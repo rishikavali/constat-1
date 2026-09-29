@@ -124,7 +124,10 @@ select is(
 );
 reset role;
 select is(
-  (select count(*) from public.account_categories),
+  (select count(*) from public.account_categories where project_id in (
+    '53000000-0000-0000-0000-000000000001',
+    '53000000-0000-0000-0000-000000000002',
+    '53000000-0000-0000-0000-000000000003')),
   0::bigint,
   'work initialization does not create account defaults'
 );

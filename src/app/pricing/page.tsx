@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import { LandingNav } from "@/components/landing-nav";
 import { PublicBrand } from "@/components/public-brand";
+import { PolicyLinks } from "@/components/policy-links";
 
 export const metadata: Metadata = {
   title: "Pricing — ConStat",
@@ -52,6 +53,7 @@ export default function PricingPage() {
               <p className="public-pricing-site">
                 Only Test Mode checkout is available on staging. Registration does not charge you. Live billing is not enabled.
               </p>
+              <p className="public-pricing-site">Cancel future renewals through Site subscriptions. Verified paid access continues through the paid period. <Link href="/policies/cancellation-refunds">Cancellation and refund information</Link>.</p>
               <ul>
                 {includedFeatures.map((feature) => (
                   <li key={feature}>
@@ -76,6 +78,7 @@ export default function PricingPage() {
           <Link href="/#features">Features</Link>
           <Link href="/login">Login</Link>
           <Link href="/signup">Register</Link>
+          <PolicyLinks />
         </nav>
         <small>© {new Date().getFullYear()} ConStat</small>
       </footer>

@@ -1,0 +1,150 @@
+# Release readiness — 2026-09-29
+
+## Boundaries and verified targets
+
+Development started from clean `feature/phase5-daily-work` at `3c146e5`.
+The only verified hosted target is **staging**:
+
+- Vercel `constat/constat-staging-app`, project
+  `prj_q0psy0SeEwkOAZeQ3ZTcN7P0HEMv`, serving
+  `https://constat-staging-app.vercel.app` from this feature branch.
+- Supabase `constat-staging`, ref `ckyhjqyswmswewmkwcnb`, eleven applied
+  migrations through `20260929000100_razorpay_test_entitlements.sql`.
+- Vercel calls this project's serving slot `production`. That platform label
+  does **not** make it ConStat's customer production environment.
+- Read-only inspection found the known Vercel team on Hobby with no existing
+  cron definitions. `constat.in` and `www.constat.in` exact-alias lookups returned
+  404 in this scope. Public DNS has a Vercel-facing configuration, but does not
+  establish the owning project/account. No approved customer production
+  Vercel project, Supabase project or release branch has been identified.
+- Do not change DNS, use staging as production, create production projects,
+  enable Live keys or infer that customer production does not exist elsewhere.
+  Identify/approve separate production targets as a launch setup task.
+
+## Local release patch
+
+Migration 12, `20260930000100_site_billing_recovery.sql`, is additive and
+**applied only to disposable localhost, not staging yet**. Historical migrations remain untouched.
+
+- Normal Add Site retains the exact newly saved site through the checkout
+  dialog. Quantity is always one; ₹2,999/month includes GST; each site renews
+  independently. A browser success message cannot authorize operations.
+- Customer management supports existing-subscription retry links, explicit
+  active-subscription cancellation at period end and missed-payment recovery.
+  A failed renewal grants no extra period. Expiry is enforced by PostgreSQL's
+  clock; it does not depend on cron. Refund suspension is monotonic per payment.
+- `refund.created`, `refund.processed`, `refund.failed` replace the incorrect
+  `payment.refunded` instruction. Fresh refund and payment reads must agree;
+  pending/failed events do not invent a refund or restore suspended access.
+- API recovery has its own evidence provenance, never fake webhook events.
+  Evidence, receipt and finite entitlement commit atomically. The old unlinked
+  localhost charge is ineligible. Leased, bounded invoice scans are repeatable.
+- The reconciliation endpoint is separately secret-authenticated and disabled
+  by default. `vercel.json` prepares one daily Test Mode run at 03:00 UTC;
+  Vercel Hobby's timing is approximate. In staging only, `CRON_SECRET` must
+  equal the independent `RAZORPAY_TEST_RECONCILE_SECRET`. Neither may reuse an
+  API/webhook secret. Production needs more frequent scheduling, adequate queue
+  capacity, alerts and an agreed recovery latency; daily is not a production SLA.
+- New public policy routes are explicitly pre-release drafts, not approved
+  customer terms. They invent no legal operator, contact, address, deadline or
+  retention period. Parikrithi Infra Projects is a test customer, not an assumed
+  ConStat legal operator.
+- `production-environment.example` contains only empty reserved Live names and
+  off switches. The current adapter/ledger is Test-only; setting Live variables
+  cannot make it production-ready. A mode-separated, verified Live adapter and
+  entitlement store remain a release prerequisite, not a silent key swap.
+- A production-build regression exposed demo initialization reading its saved
+  selection before refreshing local access. Refresh now precedes that lookup;
+  no browser history is deleted or imported into cloud data.
+
+## Automated evidence
+
+All runs use disposable localhost Supabase, its already compatible Storage
+runtime and headless Playwright Chromium. `.env.local` is untouched. Provider
+mutation flags are disabled; provider responses in these tests are simulated.
+
+- `npm test`: **196/196, 24 files**, passed.
+- `npm run typecheck`, `npm run lint`: passed.
+- `node scripts/local-billing-browser.mjs build`: Webpack production build
+  passed using explicitly local Supabase values, not staging's `.env.local`.
+- `node scripts/local-billing-browser.mjs production-server`, followed by
+  `node scripts/local-billing-browser.mjs full`: **28/28** passed. Includes
+  company/project isolation, account-switch races, private media, all operations,
+  demo preservation, Add Site lock/payment gate and management UI. Management
+  browser responses are mocked; SQL tests exercise the real transaction gate.
+- `node scripts/test-billing-sql.mjs --all`: **482 assertions in eleven files**
+  passed in rollback-only transactions, both with migration 12 injected and
+  after its local apply. Retired
+  aggregate functions are tested for execution denial on current schemas; their
+  older scenarios remain version-guarded, not re-enabled to make tests pass.
+- `supabase migration up --local`: applied only migration 12 successfully after
+  verifying the localhost API and eleven local migration versions. No reset.
+  `supabase db lint --local --level warning`: passed on all twelve applied local
+  migrations with no warnings/errors.
+- Earlier runs are not hidden: the development full browser run had 21 passes/
+  seven failures (Next HMR exception, obsolete fixture location/port). The first
+  production run had 23 passes/five demo-selection failures; fixed above.
+  The final production run had no failed tests. Intentionally injected request
+  failures are expected and asserted; they are not provider payment failures.
+
+No genuine new payment, renewal failure, cancellation, refund or scheduled
+recovery execution was tested on Razorpay during this development checkpoint.
+
+## Remaining engineering/release gates
+
+1. Review/apply only migration 12 to the confirmed staging target after a dry
+   run; preserve all free sites and existing North evidence. Deploy the reviewed
+   branch only to the established staging project and configure its reconciliation
+   secret/flag. Verify endpoint denial and queue behavior without another charge.
+2. Configure the three real refund events in the existing **Test Mode** webhook.
+   Do not replace its secret, use Live Mode or mistake synthetic events for proof.
+3. Verify supported provider cancellation/retry behavior, real signed refund
+   delivery, recurrent payments (including UPI), and recovery after a missed
+   delivery. Uncertain subscription-create/cancel POSTs require operator review;
+   they cannot safely be retried blindly. Terminal cancelled/expired subscription
+   replacement is not implemented. Existing paid records remain preserved.
+4. Identify/approve separate production projects and release branch. Implement
+   and validate mode-separated Live billing without importing Test entitlements.
+   Regenerate database types from an applied schema; rehearse backup/restore,
+   secret rotation, email delivery, monitoring, rate limits and recovery capacity.
+5. Approve business/policy facts below. Only then plan a production cutover with
+   a migration preflight, known rollback plan and explicit domain/Live approval.
+
+## One consolidated final validation session — not started
+
+Do not ask the user to complete the saved pending checkout until development
+and staging setup gates are ready. Then:
+
+1. Run the full local unit/SQL/browser/build/diff gate at the release SHA; record
+   injected failures separately. Verify real company/project/Employee boundaries
+   and hosted auth/account switching without using unrelated customer records.
+2. Preserve North's existing subscription `sub_Thjtmq5blZIZgu` and South's free
+   access. Never charge North again or reuse its payment for another site.
+3. Manually sign in as the designated staging Super Admin, resume only the saved
+   `Staging paid-site test 2026-09-29` checkout and let the user complete it.
+   Correlate its exact company/site, quantity-one plan, captured ₹2,999, paid
+   invoice and genuine signed delivery. Verify one finite entitlement and no
+   premature access before independent verification; repeat reconciliation to
+   prove no extra slot or extended period.
+4. In the same session, exercise supported Test Mode renewal/failure,
+   period-end cancellation and refund scenarios only on disposable paid fixtures,
+   never North. Verify expiry, refund suspension, recovery, duplicates/order,
+   isolation and preserved records. Report any provider timing limitation rather
+   than substituting simulated evidence. Fix any failure before production.
+
+## One owner checklist for final pre-launch review
+
+Confirm legal operator name/address and applicable GST/invoicing details; public
+support/privacy contact; refund eligibility, deadlines and processing policy;
+record/photo/audit retention and deletion/export commitments; final terms and
+dispute details. These are unresolved facts, not engineering defaults. Request
+them together at pre-launch review, not through repeated development prompts.
+
+## Official references
+
+- [Razorpay refund events](https://razorpay.com/docs/webhooks/refunds/)
+- [Cycle-end cancellation and unsupported states](https://razorpay.com/docs/api/payments/subscriptions/cancel-subscription/)
+- [Payment retries and payment-method limitations](https://razorpay.com/docs/payments/subscriptions/payment-retries/)
+- [Invoice fetch/pagination](https://razorpay.com/docs/api/payments/subscriptions/fetch-invoices/)
+- [Vercel cron limits](https://vercel.com/docs/cron-jobs/usage-and-pricing)
+- [Vercel cron authentication](https://vercel.com/docs/cron-jobs/manage-cron-jobs)

@@ -9,6 +9,7 @@ import { today, displayDate } from "@/lib/format";
 import { AuthGuard } from "./auth-guard";
 import { PublicBrand } from "./public-brand";
 import { SiteSubscriptions } from "./site-subscriptions";
+import { RazorpayTestCheckout } from "./razorpay-test-checkout";
 import { useStore } from "./store";
 import { Badge, Button, Field, Modal, PageHeading, Table } from "./ui";
 
@@ -182,6 +183,7 @@ export function CloudProjectsPage() {
   } = useStore();
   const [open, setOpen] = useState(false);
   const createRequest = useRef<string | null>(null);
+  const [checkoutSite, setCheckoutSite] = useState<{ id: string; name: string; company: string } | null>(null);
   const creating = useRef(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -206,7 +208,7 @@ export function CloudProjectsPage() {
         title="Projects"
         description={`Create and open construction sites for ${organization?.name ?? "your company"}.`}
         action={
-          <Button onClick={() => setOpen(true)} disabled={role !== "Super Admin"}>
+          <Button onClick={() => { setCheckoutSite(null); setOpen(true); }} disabled={role !== "Super Admin"}>
             <Plus size={16} /> Add Site
           </Button>
         }
@@ -271,7 +273,14 @@ export function CloudProjectsPage() {
         title="Add Site"
         description="₹2,999 per month including GST. This site has its own subscription and renewal date. It stays pending until its first payment is verified."
       >
-        <form
+        {checkoutSite && checkoutSite.company === selection.companyId ? <>
+          <h3>Continue checkout for {checkoutSite.name}</h3>
+          <p>This saved site remains locked until the server verifies its captured first payment and paid invoice. Closing this dialog keeps it pending; you can retry under Site subscriptions.</p>
+          {process.env.NEXT_PUBLIC_RAZORPAY_TEST_CHECKOUT_ENABLED === "true" ?
+            <RazorpayTestCheckout key={checkoutSite.id} organizationId={checkoutSite.company} projectId={checkoutSite.id} siteCount={1} disabled={saving} onBusyChange={setSaving} /> :
+            <p role="status">Checkout is not enabled in this environment. Your site remains pending.</p>}
+          <Button type="button" variant="secondary" disabled={saving} onClick={() => setOpen(false)}>Return to sites</Button>
+        </> : <form
           className="form-fields"
           onSubmit={async (event) => {
             event.preventDefault();
@@ -286,9 +295,9 @@ export function CloudProjectsPage() {
             setSaving(true);
             try {
               await createProject(form, createRequest.current);
+              setCheckoutSite({ id: createRequest.current, name: form.name, company: selection.companyId });
               createRequest.current = null;
-              setOpen(false);
-              toast.success("Pending site saved. Continue to its Test Mode checkout below.");
+              toast.success("Pending site saved. Review and continue to its checkout.");
             } catch (caught) {
               setError(
                 caught instanceof Error ? caught.message : "Unable to create project.",
@@ -323,7 +332,7 @@ export function CloudProjectsPage() {
               {saving ? "Saving…" : "Save site and continue"}
             </Button>
           </div>
-        </form>
+        </form>}
       </Modal>
     </>
   );

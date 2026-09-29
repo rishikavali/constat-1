@@ -776,6 +776,9 @@ export function StoreProvider({
           const account = auth.getSnapshot().user;
           if (account) {
             updateMode("demo");
+            // Hydration began while access was still cloud/loading. Refresh
+            // the demo view before resolving a remembered project from it.
+            repo.refreshAccess();
             let saved = { companyId: "", projectId: "" };
             try {
               saved =

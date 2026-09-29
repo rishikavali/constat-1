@@ -10,6 +10,7 @@ const envelope = z.object({
   payload: z.object({
     subscription: z.object({ entity: z.object({ id: z.string().regex(/^sub_[A-Za-z0-9]+$/) }) }).optional(),
     payment: z.object({ entity: z.object({ id: z.string().regex(/^pay_[A-Za-z0-9]+$/) }) }).optional(),
+    refund: z.object({ entity: z.object({ id: z.string().regex(/^rfnd_[A-Za-z0-9]+$/), payment_id: z.string().regex(/^pay_[A-Za-z0-9]+$/) }) }).optional(),
   }),
 });
 type Provider = {
@@ -19,7 +20,9 @@ type Provider = {
 export type EntitlementHooks = {
   payment(paymentId: string): Promise<string>;
   subscription(subscriptionId: string): Promise<void>;
+  refund?(refundId: string, paymentId: string): Promise<string>;
 };
+const refundKinds = new Set(["refund.created", "refund.processed", "refund.failed"]);
 const observedKinds = new Set([
   "subscription.authenticated", "subscription.activated", "subscription.pending", "subscription.halted",
   "subscription.cancelled", "subscription.completed", "subscription.paused", "subscription.resumed",
@@ -34,6 +37,10 @@ export async function processTestWebhook(raw: Buffer, signature: string | null, 
   catch { return { status: 400, result: "invalid_body" }; }
   if (!parsed.success) return { status: 400, result: "invalid_body" };
   const event = parsed.data;
+  if (refundKinds.has(event.event) && (!event.payload.refund ||
+    event.payload.payment && event.payload.payment.entity.id !== event.payload.refund.entity.payment_id)) {
+    return { status: 400, result: "invalid_refund_binding" };
+  }
   const hash = createHash("sha256").update(raw).digest("hex");
   const subscriptionId = event.payload.subscription?.entity.id ?? null;
   const store = storeFactory();
@@ -48,7 +55,11 @@ export async function processTestWebhook(raw: Buffer, signature: string | null, 
       await entitlements.payment(event.payload.payment.entity.id);
     }
     if (entitlements && receipt.result === "observed") {
-      if (event.event === "payment.refunded" && event.payload.payment) await entitlements.payment(event.payload.payment.entity.id);
+      if (refundKinds.has(event.event) && event.payload.refund) {
+        if (!entitlements.refund) throw new Error("Refund verifier unavailable.");
+        const result = await entitlements.refund(event.payload.refund.entity.id, event.payload.refund.entity.payment_id);
+        if (result === "awaiting_evidence") return { status: 503, result };
+      }
       else if (subscriptionId) await entitlements.subscription(subscriptionId);
     }
     return { status: 200, result: "duplicate" };
@@ -57,8 +68,9 @@ export async function processTestWebhook(raw: Buffer, signature: string | null, 
     await store.finish({ provider_event: eventId, body_hash: hash, outcome, target_link: linkId });
     return { status: outcome === "unlinked" ? 503 : 200, result: outcome };
   };
-  if (event.event === "payment.refunded" && entitlements && event.payload.payment) {
-    const result = await entitlements.payment(event.payload.payment.entity.id);
+  if (refundKinds.has(event.event) && entitlements && event.payload.refund) {
+    if (!entitlements.refund) throw new Error("Refund verifier unavailable.");
+    const result = await entitlements.refund(event.payload.refund.entity.id, event.payload.refund.entity.payment_id);
     if (result === "awaiting_evidence") return { status: 503, result };
     return finish("observed");
   }

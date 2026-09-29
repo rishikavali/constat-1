@@ -1,0 +1,25 @@
+# PREPARATION ONLY. Not loaded by Next.js. Contains no credentials.
+# Do not copy staging environment, Test Mode keys, or its database into production.
+# The current payment adapter supports TEST ONLY. These separate live names are
+# RESERVED, not consumed by code. A tested mode-separated Live adapter and ledger
+# must precede activation; setting these cannot safely enable live billing today.
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+RAZORPAY_LIVE_KEY_ID=
+RAZORPAY_LIVE_KEY_SECRET=
+RAZORPAY_LIVE_SITE_PLAN_ID=
+RAZORPAY_LIVE_WEBHOOK_SECRET=
+RAZORPAY_LIVE_CHECKOUT_ENABLED=false
+RAZORPAY_LIVE_ENTITLEMENTS_ENABLED=false
+NEXT_PUBLIC_RAZORPAY_LIVE_CHECKOUT_ENABLED=false
+# Explicitly OFF/absent in a future customer production environment:
+RAZORPAY_TEST_CHECKOUT_ENABLED=false
+NEXT_PUBLIC_RAZORPAY_TEST_CHECKOUT_ENABLED=false
+RAZORPAY_TEST_WEBHOOK_ENABLED=false
+RAZORPAY_TEST_ENTITLEMENTS_ENABLED=false
+RAZORPAY_TEST_SITE_BILLING_ENABLED=false
+RAZORPAY_TEST_RECONCILE_ENABLED=false
+# Test cron remains unavailable in production, even if vercel.json is reused.
+CRON_SECRET=
+# Do not reuse Test Mode webhook or scheduler secrets for Live Mode.

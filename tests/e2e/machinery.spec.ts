@@ -1,19 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { login } from "./helpers";
+import { createLegacyLocalProject } from "./legacy-project-fixture";
 
 async function createProject(
   page: import("@playwright/test").Page,
   name: string,
   site: string,
 ) {
-  await page.goto("/projects");
-  await page.getByRole("button", { name: "Add project" }).first().click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Project name").fill(name);
-  await dialog.getByLabel("Site name").fill(site);
-  await dialog.getByLabel("Location").fill("Pune");
-  await dialog.getByRole("button", { name: "Create project" }).click();
-  await expect(dialog).toHaveCount(0);
+  await createLegacyLocalProject(page, name, site);
 }
 
 test("Supabase owner manages isolated machinery across projects and sessions", async ({

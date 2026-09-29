@@ -86,15 +86,15 @@ select throws_ok(format('select public.settle_razorpay_test_charge(%L,jsonb_set(
  ('{payment,captured}','false','authorization without capture')) t(path,value,label);
 select throws_ok($$select public.settle_razorpay_test_charge('pay_Long',pg_temp.facts('pay_Long'),now())$$,'22023','Unsupported invoice billing period; reconciliation required.','no indefinite or fabricated long entitlement');
 reset role;
-select is((select count(*) from public.razorpay_test_entitlement_periods),0::bigint,'all failed settlements rolled back ledger');
-select is((select count(*) from public.company_billing_verified_events),0::bigint,'all failed settlements rolled back receipt');
+select is((select count(*) from public.razorpay_test_entitlement_periods where organization_id::text like 'e2000000-%'),0::bigint,'all failed settlements rolled back ledger');
+select is((select count(*) from public.company_billing_verified_events where organization_id::text like 'e2000000-%'),0::bigint,'all failed settlements rolled back receipt');
 -- Fail after the period insert to prove the entire settlement rolls back.
 create function pg_temp.reject_receipt() returns trigger language plpgsql as $$ begin raise exception 'Injected receipt failure.' using errcode='22023'; end; $$;
 create trigger test_receipt_failure before insert on public.company_billing_verified_events for each row execute function pg_temp.reject_receipt();
 set local role service_role;
 select throws_ok($$select public.settle_razorpay_test_charge('pay_Initial',pg_temp.facts('pay_Initial'),now())$$,'22023','Injected receipt failure.','late transaction failure');
 reset role;
-select is((select count(*) from public.razorpay_test_entitlement_periods),0::bigint,'late failure rolled back inserted period');
+select is((select count(*) from public.razorpay_test_entitlement_periods where organization_id::text like 'e2000000-%'),0::bigint,'late failure rolled back inserted period');
 drop trigger test_receipt_failure on public.company_billing_verified_events;
 set local role service_role;
 -- Later cycle first, then initial cycle: no additive duration, no future access.
@@ -105,11 +105,11 @@ select throws_ok($$select public.settle_razorpay_test_charge('pay_Overlap',pg_te
 reset role;
 set constraints all immediate;
 set constraints all deferred;
-select is((select count(*) from public.company_billing_verified_events),2::bigint,'one settlement per distinct payment');
-select is((select count(distinct link_id) from public.razorpay_test_entitlement_periods),1::bigint,'one independent site entitlement');
-select is((select count(*) from public.company_billing_site_selections where status='paid'),1::bigint,'only North marked paid');
-select is((select count(*) from public.company_billing_accounts),0::bigint,'no aggregate account or paywall cutover');
-select is((select max(period_end) from public.razorpay_test_entitlement_periods),(select period_end from public.razorpay_test_charges where payment_id='pay_Renewal'),'late initial did not overwrite later renewal');
+select is((select count(*) from public.company_billing_verified_events where organization_id::text like 'e2000000-%'),2::bigint,'one settlement per distinct payment');
+select is((select count(distinct link_id) from public.razorpay_test_entitlement_periods where organization_id::text like 'e2000000-%'),1::bigint,'one independent site entitlement');
+select is((select count(*) from public.company_billing_site_selections where status='paid' and organization_id::text like 'e2000000-%'),1::bigint,'only North marked paid');
+select is((select count(*) from public.company_billing_accounts where organization_id::text like 'e2000000-%'),0::bigint,'no aggregate account or paywall cutover');
+select is((select max(period_end) from public.razorpay_test_entitlement_periods where organization_id::text like 'e2000000-%'),(select period_end from public.razorpay_test_charges where payment_id='pay_Renewal'),'late initial did not overwrite later renewal');
 select ok(not has_function_privilege('service_role','public.apply_trusted_company_billing_event(uuid,text,text,text,uuid[],bigint,text,timestamptz,timestamptz,bigint)','EXECUTE'),'old company cutover RPC disabled');
 select set_config('request.jwt.claim.sub','e1000000-0000-0000-0000-000000000001',true);
 set local role authenticated;
@@ -235,6 +235,65 @@ select is(public.project_billing_access_status('e3000000-0000-0000-0000-00000000
 select is((select count(*) from public.work_activities where project_id='e3000000-0000-0000-0000-000000000005'),0::bigint,'RLS hides refunded site work');
 reset role;
 select is((select count(*) from public.work_activities where project_id='e3000000-0000-0000-0000-000000000005'),1::bigint,'work is preserved, never deleted');
+-- Migration 12: missed-webhook recovery is NOT a forged signed receipt.
+select set_config('request.jwt.claim.sub','',true);
+create temporary table recovery_fixture as
+select l.id link_id, jsonb_set(jsonb_set(jsonb_set(jsonb_set(jsonb_set(jsonb_set(
+  pg_temp.facts('pay_AddedSite'),'{payment,id}','"pay_Recovered"'),'{payment,invoice}','"inv_Recovered"'),
+  '{invoice,id}','"inv_Recovered"'),'{invoice,payment}','"pay_Recovered"'),
+  '{invoice,start}',to_jsonb(extract(epoch from (select period_end from public.razorpay_test_charges where payment_id='pay_AddedSite'))::bigint)),
+  '{invoice,end}',to_jsonb(extract(epoch from (select period_end+interval '28 days' from public.razorpay_test_charges where payment_id='pay_AddedSite'))::bigint)) facts
+from public.razorpay_test_subscriptions l where subscription_id='sub_AddedSite';
+grant select on recovery_fixture to service_role;
+select ok((select bool_and(relrowsecurity) from pg_class where oid in ('public.razorpay_test_api_recoveries'::regclass,'public.razorpay_test_subscription_management'::regclass)),'recovery/management tables have RLS');
+select ok(not has_table_privilege(r,t,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'),r||' has no recovery/management table access')
+ from unnest(array['anon','authenticated']) r cross join unnest(array['public.razorpay_test_api_recoveries','public.razorpay_test_subscription_management']) t;
+select ok(not has_function_privilege(r,f,'EXECUTE'),r||' cannot execute '||f) from unnest(array['anon','authenticated']) r cross join unnest(array[
+ 'public.recover_razorpay_test_charge(uuid,jsonb,timestamptz)', 'public.request_razorpay_test_cancellation(uuid,uuid)',
+ 'public.finish_razorpay_test_cancellation(uuid,boolean)', 'public.claim_razorpay_test_reconciliation(uuid)',
+ 'public.finish_razorpay_test_reconciliation(uuid,uuid,integer,boolean)', 'public.due_razorpay_test_reconciliations()']) f;
+set local role service_role;
+select throws_ok($$select public.recover_razorpay_test_charge(link_id,jsonb_set(facts,'{payment,captured}','false'),now()) from recovery_fixture$$,
+ '22023','Provider facts do not match durable charge evidence.','API authorization alone rejected');
+select throws_ok($$select public.recover_razorpay_test_charge(link_id,jsonb_set(facts,'{binding,company}','"e2000000-0000-0000-0000-000000000002"'),now()) from recovery_fixture$$,
+ '22023','Provider facts do not match durable charge evidence.','API foreign company rejected');
+reset role;
+select is((select count(*) from public.razorpay_test_charges where payment_id='pay_Recovered'),0::bigint,'failed recovery rolled back charge');
+select is((select count(*) from public.razorpay_test_api_recoveries),0::bigint,'failed recovery rolled back provenance');
+set local role service_role;
+select is((select public.recover_razorpay_test_charge(link_id,facts,now()) from recovery_fixture),'settled','missed renewal recovered atomically');
+select is((select public.recover_razorpay_test_charge(link_id,facts,now()) from recovery_fixture),'already_settled','API recovery replay is idempotent');
+reset role;
+select is((select count(*) from public.razorpay_test_api_recoveries),1::bigint,'one API receipt');
+select ok((select first_event_id is null from public.razorpay_test_charges where payment_id='pay_Recovered'),'no invented signed event');
+select is((select count(*) from public.company_billing_verified_events where provider_payment_id='pay_Recovered'),1::bigint,'one recovered settlement receipt');
+select is((select count(*) from public.razorpay_test_webhook_events where event_id like '%Recovered%'),0::bigint,'API recovery never manufactures webhook history');
+select set_config('request.jwt.claim.sub','e1000000-0000-0000-0000-000000000001',true);
+set local role authenticated;
+select is(public.project_billing_access_status('e3000000-0000-0000-0000-000000000005'),'expired','future recovered renewal cannot unlock before its period');
+select is(public.project_billing_access_status('e3000000-0000-0000-0000-000000000002'),'legacy','recovery leaves South free');
+reset role;
+select set_config('request.jwt.claim.sub','',true);
+set local role service_role;
+select throws_ok($$select public.request_razorpay_test_cancellation(link_id,'e1000000-0000-0000-0000-000000000003') from recovery_fixture$$,'42501','Company Super Admin required.','Employee cancellation denied in SQL');
+select throws_ok($$select public.request_razorpay_test_cancellation(link_id,'e1000000-0000-0000-0000-000000000002') from recovery_fixture$$,'42501','Company Super Admin required.','foreign company admin cancellation denied');
+select is((select public.request_razorpay_test_cancellation(link_id,'e1000000-0000-0000-0000-000000000001') from recovery_fixture),true,'company admin claims cancellation');
+select is((select public.request_razorpay_test_cancellation(link_id,'e1000000-0000-0000-0000-000000000001') from recovery_fixture),false,'cancellation replay cannot send another provider POST');
+select public.finish_razorpay_test_cancellation(link_id,false) from recovery_fixture;
+select is((select cancellation_state from public.razorpay_test_subscription_management where link_id=(select link_id from recovery_fixture)),'review','uncertain cancellation stays visible');
+select is((select public.request_razorpay_test_cancellation(link_id,'e1000000-0000-0000-0000-000000000001') from recovery_fixture),false,'uncertain result cannot silently retry');
+reset role;
+create temporary table lease_fixture as select public.claim_razorpay_test_reconciliation(link_id) result from recovery_fixture;
+grant select on lease_fixture to service_role;
+set local role service_role;
+select ok((select result->>'lease' is not null from lease_fixture),'first recovery worker claims lease');
+select is((select public.claim_razorpay_test_reconciliation(link_id) from recovery_fixture),null::jsonb,'overlapping worker cannot claim');
+select public.finish_razorpay_test_reconciliation(link_id,gen_random_uuid(),10,true) from recovery_fixture;
+select is((select reconciliation_cursor from public.razorpay_test_subscription_management where link_id=(select link_id from recovery_fixture)),0,'wrong worker cannot advance cursor');
+select public.finish_razorpay_test_reconciliation(link_id,(select (result->>'lease')::uuid from lease_fixture),10,true) from recovery_fixture;
+select is((select reconciliation_cursor from public.razorpay_test_subscription_management where link_id=(select link_id from recovery_fixture)),10,'right worker advances cursor');
+reset role;
+select ok(exists(select 1 from public.audit_events where table_name='razorpay_test_subscription_management' and after_data->>'cancellation_actor'='e1000000-0000-0000-0000-000000000001'),'cancellation actor retained in audit');
 set constraints all immediate;
 select * from finish();
 rollback;

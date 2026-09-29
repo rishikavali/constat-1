@@ -1,6 +1,28 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
+-- The old aggregate settlement is deliberately retired by migration 11.
+-- Preserve its historical scenarios below for pre-11 schema archaeology;
+-- current schemas must DENY it, not temporarily restore its privileges.
+select to_regclass('public.razorpay_test_entitlement_periods') is not null as per_site_model \gset
+\if :per_site_model
+select no_plan();
+select ok(not has_function_privilege(r,
+ 'public.apply_trusted_company_billing_event(uuid,text,text,text,uuid[],bigint,text,timestamptz,timestamptz,bigint)', 'EXECUTE'),
+ r || ' cannot execute retired aggregate settlement') from unnest(array['anon','authenticated','service_role']) r;
+select ok(not has_table_privilege(r,t,'INSERT,UPDATE,DELETE'),
+ r || ' cannot directly mutate ' || t)
+ from unnest(array['anon','authenticated','service_role']) r,
+ unnest(array['public.company_billing_accounts','public.company_billing_site_selections','public.company_billing_verified_events']) t;
+set local role service_role;
+select throws_ok($$select public.apply_trusted_company_billing_event(
+ '00000000-0000-0000-0000-000000000000','evt_Retired','pay_Retired','initial_paid',
+ '{}'::uuid[],299900,'INR',now(),now()+interval '1 month',299900)$$,
+ '42501','permission denied for function apply_trusted_company_billing_event',
+ 'retired aggregate writer cannot activate sites even from the backend');
+reset role;
+select * from finish();
+\else
 select no_plan();
 
 insert into auth.users (
@@ -328,4 +350,5 @@ select is((select count(*) from public.audit_events where
   11::bigint, 'all accepted event receipts are auditable');
 
 select * from finish();
+\endif
 rollback;

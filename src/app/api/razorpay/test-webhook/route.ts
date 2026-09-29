@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { testBillingStore } from "@/lib/razorpay/backend";
 import { fetchTestInvoice, fetchTestPayment, fetchTestPlan, fetchTestSubscription, razorpayTestKeyId } from "@/lib/razorpay/client";
 import { processTestWebhook } from "@/lib/razorpay/webhook";
-import { reconcileConfiguredTestPayment, reconcileConfiguredTestSubscription, testEntitlementScope } from "@/lib/razorpay/settlement";
+import { reconcileConfiguredTestPayment, reconcileConfiguredTestRefund, reconcileConfiguredTestSubscription, testEntitlementScope } from "@/lib/razorpay/settlement";
 
 export const runtime = "nodejs";
 const MAX_BYTES = 1024 * 1024;
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
       request.headers.get("x-razorpay-event-id"), secret, testBillingStore, {
         subscription: fetchTestSubscription, plan: fetchTestPlan, payment: fetchTestPayment, invoice: fetchTestInvoice,
       }, testEntitlementScope() ? {
-        payment: reconcileConfiguredTestPayment, subscription: reconcileConfiguredTestSubscription,
+        payment: reconcileConfiguredTestPayment, subscription: reconcileConfiguredTestSubscription, refund: reconcileConfiguredTestRefund,
       } : undefined);
     return NextResponse.json({ result: result.result }, { status: result.status });
   } catch {

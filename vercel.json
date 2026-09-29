@@ -1,0 +1,5 @@
+{
+  "crons": [
+    { "path": "/api/razorpay/test-reconcile", "schedule": "0 3 * * *" }
+  ]
+}

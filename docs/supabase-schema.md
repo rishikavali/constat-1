@@ -323,3 +323,26 @@ The shared-renewal/increased-quantity model is superseded by independent
 single-site subscriptions. Before customer production billing, review the server-side payment and
 entitlement migration separately. Historical browser data needs a separate
 import and rollback plan.
+
+### Recovery and customer management (twelfth migration, local only)
+
+`20260930000100_site_billing_recovery.sql` adds
+`razorpay_test_api_recoveries` and `razorpay_test_subscription_management`.
+Both have RLS, no anonymous/authenticated grants, service-role SELECT only,
+UUID audit identities and restrictive company/link foreign keys. Recovery
+receipts are separate from signed webhook receipts. `first_event_id` on a charge
+is nullable only to represent that distinct provenance.
+
+The service-only recovery RPC inserts charge evidence and its recovery receipt,
+then settles in the same transaction; binding/amount/period failures roll back
+everything. Existing settlement gains only an alternative trusted provenance
+check and retains its monotonic refunds, company lock and exact-site periods.
+There is no migration-time settlement or change to existing free access.
+
+Service-only cancellation request/finish RPCs retain the verified Super Admin
+actor and uncertain outcomes without a duplicate provider POST. Reconciliation
+claim/finish RPCs provide expiring UUID-fenced leases and bounded page cursors;
+the due-work RPC yields at most three active-company subscriptions. Every new
+SECURITY DEFINER has a fixed empty search path and denies browser execution.
+Audit snapshots contain management/recovery facts, not provider secrets; system
+actions can have a null audit actor. See the [per-site rules](razorpay-test-entitlements.md).

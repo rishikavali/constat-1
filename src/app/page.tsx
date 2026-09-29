@@ -13,6 +13,7 @@ import {
 import { HeroGraphic } from "@/components/hero-graphic";
 import { LandingNav } from "@/components/landing-nav";
 import { PublicBrand } from "@/components/public-brand";
+import { PolicyLinks } from "@/components/policy-links";
 import { TryConStat } from "@/components/try-constat";
 
 export const metadata: Metadata = {
@@ -279,6 +280,7 @@ export default function Landing() {
           <Link href="/signup">Register</Link>
         </nav>
         <small>© {new Date().getFullYear()} ConStat</small>
+        <nav aria-label="Policy navigation"><PolicyLinks /></nav>
       </footer>
     </div>
   );

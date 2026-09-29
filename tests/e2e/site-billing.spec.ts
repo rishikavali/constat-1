@@ -32,6 +32,9 @@ test("Add Site stays locked until exact server settlement, survives checkout can
   await dialog.getByLabel("Site name").fill("New site");
   await dialog.getByLabel("Location").fill("Disposable local");
   await dialog.getByRole("button", { name: "Save site and continue" }).click();
+  await expect(dialog.getByRole("heading", { name: `Continue checkout for Paid site ${suffix}` })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Test Razorpay checkout" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   const panel = page.getByRole("region", { name: `Subscription for Paid site ${suffix}`, exact: true });
   await expect(panel).toContainText("Pending payment — site locked");
@@ -83,5 +86,24 @@ test("Add Site stays locked until exact server settlement, survives checkout can
   await expect(panel).toContainText("Payment verified");
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Site overview" })).toBeVisible();
+  await page.goto("/projects");
+  let cancellations = 0, recoveries = 0;
+  await page.route("**/api/razorpay/test-site-management", async route => {
+    const body = route.request().postDataJSON();
+    expect(body.organizationId).toBe(project.organization_id); expect(body.projectId).toBe(project.id);
+    if (body.action === "status") return route.fulfill({ json: { result: "status", subscriptionStatus: "active", cancellation: "none" } });
+    if (body.action === "cancel") { cancellations++; return route.fulfill({ json: { result: "accepted" } }); }
+    expect(body.action).toBe("recover"); recoveries++; return route.fulfill({ json: { result: "checked", verified: 1, more: false } });
+  });
+  await panel.getByRole("button", { name: "Recover missing payment updates" }).click();
+  await expect(panel).toContainText("Payment records checked.");
+  await panel.getByRole("button", { name: "Manage subscription" }).click();
+  await panel.getByRole("button", { name: "Cancel at period end", exact: true }).click();
+  expect(cancellations).toBe(0);
+  await panel.getByRole("button", { name: "Confirm period-end cancellation" }).click();
+  await expect(panel).toContainText("Cancellation accepted for the end of the paid period");
+  await expect(panel).toContainText("Payment verified");
+  expect(cancellations).toBe(1); expect(recoveries).toBe(1);
+  // UI responses are deliberately simulated; SQL tests prove the real gate.
   expect(errors).toEqual([]);
 });

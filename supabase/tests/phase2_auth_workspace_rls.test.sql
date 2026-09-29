@@ -189,15 +189,15 @@ set local role authenticated;
 select lives_ok(
   $$
     insert into public.projects (
-      id, organization_id, name, site_name, location, start_date
+    id, organization_id, name, site_name, location, start_date, requires_payment
     )
     select
       '20000000-0000-0000-0000-000000000001',
       id,
       'Alpha Bridge',
       'North bank',
-      'Pune',
-      current_date
+    'Pune',
+    current_date, true
     from public.organizations
     where name = 'Alpha Construction'
   $$,
@@ -206,15 +206,15 @@ select lives_ok(
 select lives_ok(
   $$
     insert into public.projects (
-      id, organization_id, name, site_name, location, start_date
+    id, organization_id, name, site_name, location, start_date, requires_payment
     )
     select
       '20000000-0000-0000-0000-000000000002',
       id,
       'Alpha Road',
       'East section',
-      'Pune',
-      current_date
+    'Pune',
+    current_date, true
     from public.organizations
     where name = 'Alpha Construction'
   $$,
@@ -232,15 +232,15 @@ set local role authenticated;
 select lives_ok(
   $$
     insert into public.projects (
-      id, organization_id, name, site_name, location, start_date
+    id, organization_id, name, site_name, location, start_date, requires_payment
     )
     select
       '20000000-0000-0000-0000-000000000003',
       id,
       'Bravo Canal',
       'Canal section',
-      'Surat',
-      current_date
+    'Surat',
+    current_date, true
     from public.organizations
     where name = 'Bravo Construction'
   $$,
@@ -255,7 +255,7 @@ select set_config(
   true
 );
 set local role authenticated;
-select lives_ok(
+select throws_ok(
   $$
     insert into public.project_memberships (
       organization_id,
@@ -273,9 +273,16 @@ select lives_ok(
     from public.projects project
     where project.id = '20000000-0000-0000-0000-000000000001'
   $$,
-  'Super Admin can assign an approved employee to their project'
+  '42501', null,
+  'unpaid project cannot grant operational project assignments'
 );
 reset role;
+-- Privileged, transaction-local assignment fixture for metadata isolation below.
+-- This does not pay/unlock the site. Paid operational access and assignment to
+-- existing free sites are covered by the billing and onboarding suites.
+insert into public.project_memberships(organization_id,project_id,profile_id,status,granted_by)
+  select organization_id,id,'10000000-0000-0000-0000-000000000003','active','10000000-0000-0000-0000-000000000001'
+  from public.projects where id='20000000-0000-0000-0000-000000000001';
 
 select ok(
   not has_table_privilege('anon', 'public.organizations', 'select'),

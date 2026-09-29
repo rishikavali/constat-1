@@ -6,6 +6,7 @@ import { Button } from "./ui";
 import { RazorpayTestCheckout } from "./razorpay-test-checkout";
 
 type State = { status: string; effective_slots: number; period_end: string | null; subscription_status: string | null; requires_payment: boolean };
+type Management = { result: string; subscriptionStatus?: string; nextRenewal?: string | null; cancellation?: string; more?: boolean; verified?: number; retryUrl?: string | null };
 
 function SiteSubscription({ organizationId, project }: { organizationId: string; project: { id: string; name: string } }) {
   const { supabase } = useStore();
@@ -14,6 +15,8 @@ function SiteSubscription({ organizationId, project }: { organizationId: string;
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
   const [message, setMessage] = useState("");
+  const [management, setManagement] = useState<Management | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const reconciling = useRef(false);
   const request = useRef(0);
   useEffect(() => {
@@ -34,6 +37,28 @@ function SiteSubscription({ organizationId, project }: { organizationId: string;
     const timer = window.setInterval(() => void load(), 5000);
     return () => { active = false; counter.current++; window.clearInterval(timer); };
   }, [project.id, supabase, retry]);
+  async function manage(action: "status" | "recover" | "cancel") {
+    if (reconciling.current) return;
+    reconciling.current = true; setBusy(true); setMessage("");
+    try {
+      const response = await fetch("/api/razorpay/test-site-management", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ organizationId, projectId: project.id, action }) });
+      const data: Management & { error?: string } = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Subscription could not be checked.");
+      if (action === "status") setManagement(data);
+      if (action === "recover") setMessage(data.result === "checked"
+        ? `Payment records checked. ${data.more ? "More history remains; check again to continue." : "No new payment was made."}`
+        : data.result === "in_progress" ? "Another check is running. Try again shortly." : "No linked subscription yet. This site remains pending.");
+      if (action === "cancel") {
+        setConfirmCancel(false); setManagement(null);
+        setMessage(data.result === "accepted" ? "Cancellation accepted for the end of the paid period. Existing verified access is retained."
+          : data.result === "already_ended" ? "This subscription has already ended."
+            : "Cancellation was already requested. Check subscription details; an uncertain response needs support review.");
+      }
+      setRetry(n => n + 1);
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Subscription could not be checked."); }
+    finally { reconciling.current = false; setBusy(false); }
+  }
   return <section className="content-section" aria-label={`Subscription for ${project.name}`}>
     <h3>{project.name}</h3>
     {error ? <p role="alert">{error} <Button onClick={() => setRetry(n => n + 1)}>Try again</Button></p> : !state ?
@@ -57,6 +82,24 @@ function SiteSubscription({ organizationId, project }: { organizationId: string;
           finally { reconciling.current = false; setBusy(false); }
         }}>Check payment evidence</Button>
         {message && <p role="status">{message}</p>}
+        <div className="form-actions">
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => void manage("recover")}>Recover missing payment updates</Button>
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => void manage("status")}>Manage subscription</Button>
+        </div>
+        {management && <div>
+          <p>Provider status: {management.subscriptionStatus ?? (management.result === "reservation_pending" ? "Checkout reservation needs support review" : "Not started")}.</p>
+          {management.nextRenewal && <p>Next scheduled payment: {new Date(management.nextRenewal).toLocaleString("en-IN")}.</p>}
+          {management.cancellation && management.cancellation !== "none" && <p role="status">Cancellation: {management.cancellation === "review" || management.cancellation === "requested" ? "Awaiting provider confirmation — contact support; do not assume billing has stopped." : "Accepted for the end of the paid period."}</p>}
+          {management.subscriptionStatus === "active" && management.cancellation === "none" && !confirmCancel &&
+            <Button type="button" variant="secondary" disabled={busy} onClick={() => setConfirmCancel(true)}>Cancel at period end</Button>}
+          {["pending", "halted", "paused"].includes(management.subscriptionStatus ?? "") && <p>A failed payment does not extend access. Resolve the existing subscription; another subscription will not be created automatically. If Razorpay cannot offer a payment-method change, contact support.</p>}
+          {management.retryUrl && <a className="btn btn-secondary" href={management.retryUrl} target="_blank" rel="noopener noreferrer">Resolve payment on Razorpay</a>}
+          {confirmCancel && <div role="group" aria-label="Confirm subscription cancellation">
+            <p>Stop this site’s future renewals? Access lasts only through its verified paid period. This does not issue a refund or delete site records. Existing free-site access is unchanged.</p>
+            <Button type="button" disabled={busy} onClick={() => void manage("cancel")}>Confirm period-end cancellation</Button>
+            <Button type="button" variant="secondary" disabled={busy} onClick={() => setConfirmCancel(false)}>Keep subscription</Button>
+          </div>}
+        </div>}
         {state.requires_payment && state.status === "none" && process.env.NEXT_PUBLIC_RAZORPAY_TEST_CHECKOUT_ENABLED === "true" &&
           <RazorpayTestCheckout organizationId={organizationId} projectId={project.id} siteCount={1} disabled={busy} onBusyChange={setBusy} />}
         {state.requires_payment && ["expired", "refund_review"].includes(state.status) &&

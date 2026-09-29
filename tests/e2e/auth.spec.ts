@@ -192,12 +192,14 @@ test("registered owner signs up, creates a company and creates a project", async
   await page.getByLabel("Company name").fill("Phase Two Construction");
   await page.getByRole("button", { name: "Create company" }).click();
   await expect(page).toHaveURL(/projects$/);
-  await page.getByRole("button", { name: "Add project" }).first().click();
+  await page.getByRole("button", { name: "Add Site", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Project name").fill("Bridge Package");
   await dialog.getByLabel("Site name").fill("River Crossing");
   await dialog.getByLabel("Location").fill("Pune");
-  await dialog.getByRole("button", { name: "Create project" }).click();
+  await dialog.getByRole("button", { name: "Save site and continue" }).click();
+  await expect(dialog.getByRole("heading", { name: "Continue checkout for Bridge Package" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByLabel("Current project")).toContainText(
     "Bridge Package",

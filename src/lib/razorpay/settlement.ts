@@ -1,6 +1,6 @@
 import "server-only";
 import { testEntitlementStore } from "./backend";
-import { fetchTestInvoice, fetchTestPayment, fetchTestPlan, fetchTestSubscription, razorpayTestKeyId } from "./client";
+import { fetchTestInvoice, fetchTestPayment, fetchTestPlan, fetchTestRefund, fetchTestSubscription, razorpayTestKeyId } from "./client";
 import { reconcileTestCharge } from "./entitlement";
 
 export function testEntitlementScope() {
@@ -34,6 +34,30 @@ export async function reconcileConfiguredTestPayment(paymentId: string) {
   const link = await store.link(charge.link_id);
   if (!link || (scope.subscriptionId && link.subscription_id !== scope.subscriptionId)) return "out_of_scope";
   return reconcileTestCharge(paymentId, store, provider, scope);
+}
+
+/** A signed refund notification identifies an object, not proof of a completed refund. */
+export async function reconcileConfiguredTestRefund(refundId: string, paymentId: string) {
+  const scope = testEntitlementScope();
+  if (!scope) return "disabled";
+  const refund = await fetchTestRefund(refundId);
+  if (refund.id !== refundId || refund.payment_id !== paymentId || refund.currency !== "INR" ||
+    !Number.isSafeInteger(refund.amount) || refund.amount <= 0 ||
+    !["pending", "processed", "failed"].includes(refund.status)) throw new Error("Refund binding requires review.");
+  const store = testEntitlementStore();
+  const charge = await store.charge(paymentId);
+  if (!charge) return "awaiting_evidence";
+  const link = await store.link(charge.link_id);
+  if (!link || scope.subscriptionId && link.subscription_id !== scope.subscriptionId) return "out_of_scope";
+  // Check the very payment snapshot supplied to settlement, not an earlier GET.
+  // A processed refund with a lagging payment read must remain retryable.
+  return reconcileTestCharge(paymentId, store, { ...provider, payment: async id => {
+    const payment = await fetchTestPayment(id);
+    if (refund.status === "processed" && payment.amount_refunded < refund.amount) {
+      throw new Error("Refund reconciliation is awaiting consistent provider evidence.");
+    }
+    return payment;
+  } }, scope);
 }
 
 /** Late status notifications use fresh GETs, not their obsolete status payload. */

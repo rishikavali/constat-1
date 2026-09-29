@@ -11,6 +11,8 @@ export type RazorpaySubscription = {
   paid_count: number;
   created_at: number;
   notes: Record<string, string>;
+  short_url?: string;
+  has_scheduled_changes?: boolean;
 };
 
 export type RazorpayPayment = {
@@ -37,6 +39,7 @@ export type RazorpayInvoice = {
   billing_start: number | null; billing_end: number | null;
   line_items: Array<{ type: string; quantity: number; unit_amount: number; amount: number; currency: string }>;
 };
+export type RazorpayRefund = { id: string; payment_id: string; amount: number; currency: string; status: "pending" | "processed" | "failed" };
 
 function testCredentials() {
   const id = process.env.RAZORPAY_TEST_KEY_ID;
@@ -88,6 +91,24 @@ export function fetchTestPlan(id: string) {
 export function fetchTestInvoice(id: string) {
   if (!/^inv_[A-Za-z0-9]+$/.test(id)) throw new Error("Invalid invoice ID.");
   return request<RazorpayInvoice>(`invoices/${id}`);
+}
+
+export function fetchTestRefund(id: string) {
+  if (!/^rfnd_[A-Za-z0-9]+$/.test(id)) throw new Error("Invalid refund ID.");
+  return request<RazorpayRefund>(`refunds/${id}`);
+}
+
+export function fetchTestInvoices(subscriptionId: string, skip = 0) {
+  if (!/^sub_[A-Za-z0-9]+$/.test(subscriptionId) || !Number.isSafeInteger(skip) || skip < 0) throw new Error("Invalid invoice cursor.");
+  return request<{ items: RazorpayInvoice[] }>(`invoices?subscription_id=${subscriptionId}&count=10&skip=${skip}`);
+}
+
+export function cancelTestSubscription(subscriptionId: string) {
+  if (!/^sub_[A-Za-z0-9]+$/.test(subscriptionId)) throw new Error("Invalid subscription ID.");
+  // Never shorten an already verified paid interval, and never issue a refund.
+  return request<RazorpaySubscription>(`subscriptions/${subscriptionId}/cancel`, {
+    method: "POST", body: JSON.stringify({ cancel_at_cycle_end: true }),
+  });
 }
 
 export function createTestSubscription(input: {

@@ -4,7 +4,7 @@ import { DEMO_MODE_COOKIE } from "@/lib/auth-mode";
 import { sameOriginRedirect } from "@/lib/same-origin-redirect";
 import type { Database } from "./database.types";
 
-const PUBLIC_ROUTES = new Set(["/", "/login", "/signup", "/pricing"]);
+const PUBLIC_ROUTES = new Set(["/", "/login", "/signup", "/pricing", "/policies/terms", "/policies/privacy", "/policies/support", "/policies/cancellation-refunds"]);
 
 function isPublicRoute(pathname: string) {
   return (
@@ -32,7 +32,7 @@ function redirectWithSessionCookies(
 export async function updateSession(request: NextRequest) {
   // Machine-to-machine endpoint: it authenticates the raw body itself, not a
   // browser session. Exact path only; all other API routes retain session checks.
-  if (request.nextUrl.pathname === "/api/razorpay/test-webhook") return NextResponse.next();
+  if (["/api/razorpay/test-webhook", "/api/razorpay/test-reconcile"].includes(request.nextUrl.pathname)) return NextResponse.next();
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient<Database>(

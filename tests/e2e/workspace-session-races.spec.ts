@@ -13,8 +13,9 @@ function requireDisposableLocalTarget(baseURL: string | undefined) {
     api.protocol !== "http:" ||
     !["localhost", "127.0.0.1"].includes(api.hostname) ||
     api.port !== "54321" ||
-    app.hostname !== "localhost" ||
-    app.port !== "3001" ||
+    app.protocol !== "http:" ||
+    !["localhost", "127.0.0.1"].includes(app.hostname) ||
+    !["3001", "3100"].includes(app.port) ||
     !serviceKey
   )
     throw new Error("Session-race tests require the disposable local stack.");

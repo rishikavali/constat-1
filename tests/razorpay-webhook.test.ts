@@ -134,14 +134,21 @@ describe("signed Test Mode webhooks", () => {
     await processTestWebhook(body(), signed(body()), "evt_bad", secret, factory, provider, hooks);
     expect(hooks.payment).not.toHaveBeenCalled(); expect(hooks.subscription).not.toHaveBeenCalled();
   });
-  it("signed refunds racing with evidence retry, then reconcile the exact payment only", async () => {
-    const raw = Buffer.from(JSON.stringify({ event: "payment.refunded", created_at: 1767225610, payload: { payment: { entity: { id: fixture.payment.id } } } }));
-    const hooks = { payment: vi.fn().mockResolvedValueOnce("awaiting_evidence").mockResolvedValue("refund_review"), subscription: vi.fn() };
+  it.each(["refund.created", "refund.processed", "refund.failed"])("%s racing with evidence retries, then verifies the exact refund/payment", async kind => {
+    const raw = Buffer.from(JSON.stringify({ event: kind, created_at: 1767225610, payload: { refund: { entity: { id: "rfnd_Fixture", payment_id: fixture.payment.id } }, payment: { entity: { id: fixture.payment.id } } } }));
+    const hooks = { payment: vi.fn(), subscription: vi.fn(), refund: vi.fn().mockResolvedValueOnce("awaiting_evidence").mockResolvedValue("refund_review") };
     expect(await processTestWebhook(raw, signed(raw), "evt_refund", secret, factory, provider, hooks)).toEqual({ status: 503, result: "awaiting_evidence" });
     expect(events.get("evt_refund")?.result).toBe("received");
     expect((await processTestWebhook(raw, signed(raw), "evt_refund", secret, factory, provider, hooks)).status).toBe(200);
-    expect(hooks.payment).toHaveBeenLastCalledWith(fixture.payment.id);
+    expect(hooks.refund).toHaveBeenLastCalledWith("rfnd_Fixture", fixture.payment.id);
     expect(provider.payment).not.toHaveBeenCalled(); // hook performs independent fresh GETs
+  });
+  it("rejects conflicting refund/payment identifiers before persisting an event", async () => {
+    const raw = Buffer.from(JSON.stringify({ event: "refund.processed", created_at: 1767225610, payload: {
+      refund: { entity: { id: "rfnd_Fixture", payment_id: "pay_Other" } }, payment: { entity: { id: fixture.payment.id } },
+    } }));
+    expect(await run(raw)).toEqual({ status: 400, result: "invalid_refund_binding" });
+    expect(factory).not.toHaveBeenCalled();
   });
   it("late lifecycle notifications reconcile current provider state rather than erase paid evidence", async () => {
     const hooks = { payment: vi.fn().mockResolvedValue("settled"), subscription: vi.fn() };

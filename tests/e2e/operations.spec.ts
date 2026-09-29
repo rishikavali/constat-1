@@ -51,6 +51,8 @@ async function project(page: Page) {
     .filter({ hasText: "Operations Test" })
     .getByRole("button", { name: "Select project", exact: true })
     .click();
+  await expect(page.locator("tbody tr").filter({ hasText: "Operations Test" })).toContainText("Selected");
+  await expect(page.getByLabel("Current project").locator("option:checked")).toHaveText("Operations Test — Chennai");
 }
 
 test("steel shares inventory and concrete updates its area dashboard through CRUD", async ({
