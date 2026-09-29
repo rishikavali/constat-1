@@ -1,7 +1,13 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LandingNav } from "@/components/landing-nav";
 import { PolicyLinks } from "@/components/policy-links";
+
+export const metadata: Metadata = {
+  title: "ConStat policy drafts — not final customer terms",
+  robots: { index: false, follow: false },
+};
 
 const pages = {
   "cancellation-refunds": {
@@ -51,7 +57,7 @@ export default async function PolicyPage({ params }: { params: Promise<{ section
     <main id="main-content" className="landing-section public-pricing-intro" style={{ maxWidth: "850px", marginInline: "auto" }}>
       <span className="eyebrow">CONSTAT · PRE-RELEASE</span>
       <h1>{page.title}</h1>
-      <p role="note">Staging / Test Mode information. Live billing is not enabled. Final production notices are awaiting approval.</p>
+      <p role="note">Draft for review — not final customer terms. Staging / Test Mode information only. Live billing is not enabled. Final production notices are awaiting approval.</p>
       {page.paragraphs.map(paragraph => <p key={paragraph} style={{ marginBlock: "1.5rem", lineHeight: 1.7 }}>{paragraph}</p>)}
       <Link href="/pricing">View pricing</Link>
     </main>

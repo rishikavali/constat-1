@@ -30,6 +30,7 @@ The deployed migration order is:
 9. `20260926000400_company_billing_settlement_foundation.sql`
 10. `20260928000100_razorpay_test_backend.sql`
 11. `20260929000100_razorpay_test_entitlements.sql`
+12. `20260930000100_site_billing_recovery.sql`
 
 Always preview the pending migration list with:
 
@@ -42,11 +43,15 @@ remote reset.
 
 ## Data API security
 
-Local release work based on `3c146e5` adds **unapplied** migration 12,
+Release work based on `3c146e5` adds migration 12,
 `20260930000100_site_billing_recovery.sql`, plus customer cancellation/recovery,
-correct refund event handling and public draft notices. No staging mutation,
-payment or domain cutover has been performed by that local work. Its daily
-Vercel recovery schedule is code/config preparation, not a verified cron run.
+correct refund event handling and public draft notices. Migration 12 applied
+once on 2026-09-29 after a matching dry run; the final dry run was empty and
+remote schema lint passed. North's one entitlement/settlement receipt, all three
+free-site flags and project/membership fingerprints were unchanged. No payment
+or domain cutover occurred. Its daily Vercel recovery schedule is code/config
+preparation, not a verified cron run. Scheduler activation is awaiting explicit
+approval after the permission review blocked its ongoing remote side effects.
 The known staging team is Hobby; daily catch-up is not a production recovery SLA.
 See [release readiness and the final-session plan](production-release.md).
 

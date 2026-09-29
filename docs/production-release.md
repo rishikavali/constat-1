@@ -8,8 +8,8 @@ The only verified hosted target is **staging**:
 - Vercel `constat/constat-staging-app`, project
   `prj_q0psy0SeEwkOAZeQ3ZTcN7P0HEMv`, serving
   `https://constat-staging-app.vercel.app` from this feature branch.
-- Supabase `constat-staging`, ref `ckyhjqyswmswewmkwcnb`, eleven applied
-  migrations through `20260929000100_razorpay_test_entitlements.sql`.
+- Supabase `constat-staging`, ref `ckyhjqyswmswewmkwcnb`, twelve applied
+  migrations through `20260930000100_site_billing_recovery.sql`.
 - Vercel calls this project's serving slot `production`. That platform label
   does **not** make it ConStat's customer production environment.
 - Read-only inspection found the known Vercel team on Hobby with no existing
@@ -24,7 +24,7 @@ The only verified hosted target is **staging**:
 ## Local release patch
 
 Migration 12, `20260930000100_site_billing_recovery.sql`, is additive and
-**applied only to disposable localhost, not staging yet**. Historical migrations remain untouched.
+**applied to disposable localhost and staging**. Historical migrations remain untouched.
 
 - Normal Add Site retains the exact newly saved site through the checkout
   dialog. Quantity is always one; ₹2,999/month includes GST; each site renews
@@ -45,7 +45,8 @@ Migration 12, `20260930000100_site_billing_recovery.sql`, is additive and
   equal the independent `RAZORPAY_TEST_RECONCILE_SECRET`. Neither may reuse an
   API/webhook secret. Production needs more frequent scheduling, adequate queue
   capacity, alerts and an agreed recovery latency; daily is not a production SLA.
-- New public policy routes are explicitly pre-release drafts, not approved
+- New public policy routes are explicitly pre-release drafts with noindex
+  metadata and a shared "not final customer terms" notice, not approved
   customer terms. They invent no legal operator, contact, address, deadline or
   retention period. Parikrithi Infra Projects is a test customer, not an assumed
   ConStat legal operator.
@@ -90,10 +91,32 @@ mutation flags are disabled; provider responses in these tests are simulated.
 No genuine new payment, renewal failure, cancellation, refund or scheduled
 recovery execution was tested on Razorpay during this development checkpoint.
 
+### Staging SQL rollout
+
+Release code checkpoint: `671a7dc`. Linked ref/name matched staging; eleven
+prior migrations were applied and the dry run listed only migration 12, with
+no seeds/roles. `supabase db push --linked --skip-vault` applied it once.
+History now has twelve migrations; the new dry run is empty and linked warning-
+level schema lint passes. Read-only before/after checks show one North period,
+one settlement receipt, three grandfathered free sites and identical project/
+membership fingerprints. Seven settlement/recovery functions retain fixed empty
+search paths, service execution and no anonymous/authenticated execution.
+Both new tables have RLS enabled, no anon/authenticated privileges and only
+SELECT for service_role; mutation is restricted to the reviewed RPCs.
+After the policy clarification, typecheck, ESLint and the local Webpack build
+passed again. All four draft routes returned HTTP 200 with the explicit draft
+notice and `noindex, nofollow`; the disabled reconciliation route returned 404.
+
+The scheduler's secret/enable environment update was blocked by permission
+review because it would enable ongoing provider reads and entitlement updates.
+No environment write ran. Explicit approval was requested; until granted,
+scheduled reconciliation remains disabled. App deployment is still pending at
+this documentation checkpoint. No checkout is requested now.
+
 ## Remaining engineering/release gates
 
-1. Review/apply only migration 12 to the confirmed staging target after a dry
-   run; preserve all free sites and existing North evidence. Deploy the reviewed
+1. Migration 12 is applied and verified on the confirmed staging target;
+   free sites and North evidence are preserved. Deploy the reviewed
    branch only to the established staging project and configure its reconciliation
    secret/flag. Verify endpoint denial and queue behavior without another charge.
 2. Configure the three real refund events in the existing **Test Mode** webhook.

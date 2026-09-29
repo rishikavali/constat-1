@@ -255,8 +255,9 @@ Issues. Dashboard domains distinguish loading, failed, and confirmed-empty
 cloud results independently, with retry. On project switching, previous rows
 are hidden before replacement requests finish. Demo mode retains local data.
 Browser-local history is preserved without automatic import or cloud fallback.
-All eleven migrations were applied to staging and the separate staging
-application was deployed. Existing free projects keep their access; new paid
+All twelve migrations are applied to staging. The separate staging application
+was deployed through migration 11; migration 12's application rollout is tracked
+in the release record. Existing free projects keep their access; new paid
 sites use the per-site verified-period gate described below.
 
 ## Deliberately deferred
@@ -324,7 +325,7 @@ single-site subscriptions. Before customer production billing, review the server
 entitlement migration separately. Historical browser data needs a separate
 import and rollback plan.
 
-### Recovery and customer management (twelfth migration, local only)
+### Recovery and customer management (twelfth migration, staging applied)
 
 `20260930000100_site_billing_recovery.sql` adds
 `razorpay_test_api_recoveries` and `razorpay_test_subscription_management`.

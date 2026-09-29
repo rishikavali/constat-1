@@ -14,8 +14,8 @@ Historical migrations 1–10 are unedited. See the rollout record below for what
 actually reached staging and what remains unverified.
 
 The release-development patch adds migration 12,
-`20260930000100_site_billing_recovery.sql`. It is **local only, not on staging** as of
-this checkpoint. No new hosted payment, cancellation, refund or entitlement
+`20260930000100_site_billing_recovery.sql`. Its SQL is **applied to staging**;
+the application/scheduler rollout is tracked separately. No new hosted payment, cancellation, refund or entitlement
 was made during this work. See [release readiness](production-release.md).
 
 ## Add Site and retry
@@ -129,7 +129,7 @@ suspend access. A processed refund whose payment snapshot still lags returns a
 retryable error. Failed/pending refunds cannot restore a previously suspended
 period. Genuine refund delivery is not yet verified.
 
-## Missed-webhook recovery and management (local migration 12)
+## Missed-webhook recovery and management (migration 12)
 
 `POST /api/razorpay/test-site-management` requires a server-verified company
 Super Admin and same-origin request. It accepts only company, project and one
