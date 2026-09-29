@@ -45,6 +45,14 @@ three refund events are now selected in the existing Test webhook without changi
 its URL/secret; actual delivery remains for the consolidated session. See
 [replacement and Live boundary](live-billing-and-replacement.md).
 
+The matching app commit `7223917` reached Ready on the existing staging alias.
+An authenticated CLI-triggered `/api/razorpay/test-reconcile` run returned 200
+on 2026-09-29; both existing links recorded successful checks. North's one
+entitlement/receipt and paid dates, all free access, and the pending site's locked
+state remained unchanged. Daily scheduling stays enabled at 03:00 UTC; a future
+scheduled invocation is not yet evidenced by that manual run. Live remains off.
+See the [rollout evidence and consolidated session](production-release.md).
+
 Always preview the pending migration list with:
 
 ```sh

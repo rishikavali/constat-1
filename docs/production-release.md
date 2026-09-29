@@ -174,15 +174,39 @@ empty. Project, membership, assignment, free-access and paid-period fingerprints
 are unchanged. North retains one entitlement and one receipt; South remains
 free, and the pending test site has zero entitlements and is uncovered. Full
 Vitest (222/222), typecheck, ESLint and diff checks passed again before commit.
-Matching app deployment and an authenticated scheduled-recovery run still need
-verification; SQL rollout alone does not establish either.
+App/documentation commit `72239177a6e936b44a5e3bc6497de7e035e654df` then
+reached Ready through the existing feature-branch Git integration. The exact
+staging alias resolves to that project's deployment. Landing, login and pricing
+returned 200; Projects redirected to login preserving its destination. Invalid
+Test webhook signatures returned 400, unauthenticated reconciliation returned
+401, and the disabled Live webhook/reconciliation endpoints returned 404.
+
+The installed authenticated Vercel CLI supports `crons run`; dashboard sign-in
+was unnecessary. On 2026-09-29 at 13:13:59 UTC, this exact command triggered the
+existing job without reading or changing its secret:
+
+```sh
+vercel crons run /api/razorpay/test-reconcile --project prj_q0psy0SeEwkOAZeQ3ZTcN7P0HEMv --scope constat
+```
+
+The hosted request returned HTTP 200. Both existing subscription management rows
+recorded `ok` with no active lease. North still has exactly one entitlement and
+one receipt, with the identical paid-period fingerprint. All three free sites,
+project/membership/assignment fingerprints and the pending site's locked state
+are unchanged. The job remains enabled daily at `0 3 * * *`; no Live environment
+variables or Live cron are configured. No unexpected 5xx responses appeared in
+the inspected rollout requests. This proves a manually triggered authenticated
+run, not that a later scheduled invocation has already occurred.
+
+This final rollout record is documentation-only; verify its resulting Git SHA
+reaches Ready at the same alias before handing off the session.
 
 ### Outstanding gates
 
-1. Migration 12 and reviewed app code are on the confirmed staging target;
-   free sites and North evidence are preserved. The owner approved and configured
-   daily reconciliation. Verify its deployed authentication/schedule and observe
-   a real bounded run; do not mistake configuration for successful execution.
+1. Migrations 1–14 and reviewed app code are on the confirmed staging target;
+   free sites and North evidence are preserved. Daily reconciliation is configured
+   and an authenticated manual run succeeded. Ongoing scheduled execution,
+   alerts and recovery capacity still need operational observation.
 2. The owner configured the three refund events in the existing **Test Mode**
    webhook. Observe genuine delivery in the consolidated session; do not replace
    its secret, use Live Mode or mistake synthetic events for proof.
@@ -191,8 +215,8 @@ verification; SQL rollout alone does not establish either.
    delivery. Uncertain subscription-create/cancel POSTs require operator review;
    they cannot safely be retried blindly. Terminal replacement is implemented
    with real checkout verification still deferred. Existing paid records remain
-   preserved. Migrations 13–14 are on staging; verify the matching app deployment
-   before the hosted final session. Keep database mode Test and all Live switches off.
+   preserved. Migrations 13–14 and the matching app are on staging. Keep database
+   mode Test and all Live switches off.
 4. Identify/approve separate production projects and release branch. Validate
    the disabled separate Live adapter against approved production configuration
    before activation; never import Test entitlements.
@@ -217,11 +241,39 @@ and staging setup gates are ready. Then:
    invoice and genuine signed delivery. Verify one finite entitlement and no
    premature access before independent verification; repeat reconciliation to
    prove no extra slot or extended period.
-4. In the same session, exercise supported Test Mode renewal/failure,
-   period-end cancellation and refund scenarios only on disposable paid fixtures,
-   never North. Verify expiry, refund suspension, recovery, duplicates/order,
-   isolation and preserved records. Report any provider timing limitation rather
-   than substituting simulated evidence. Fix any failure before production.
+4. Continue the following single validation checklist only with explicit Test
+   Mode authorization for the disposable paid fixture, never North or South:
+
+   | Scenario | Required evidence |
+   | --- | --- |
+   | Add Site / retry / activation | Correct saved site, quantity one, ₹2,999 including GST; dismissal stays locked; retry uses the same subscription; captured payment plus paid invoice and signed evidence creates exactly one bounded period. |
+   | Renewal / missed delivery | Provider-supported Test renewal and genuine webhook; exact new invoice interval only; reconciliation is idempotent and can recover independently verified evidence. Do not disable the shared webhook to manufacture a missed delivery. |
+   | Failure / expiry | Failed or pending invoice grants no period; existing paid time remains valid only to its end; database access closes at expiry. Clock-controlled local SQL evidence remains distinct from observing real hosted expiry. |
+   | Cancellation | Customer cycle-end request recorded once; no premature access loss; genuine terminal event does not extend access or erase records. |
+   | Refund | Owner-authorized Test refund only; genuine `refund.created` / `refund.processed` / `refund.failed` handling and fresh provider amounts; confirmed partial/full refund suspends only the affected period, not free sites. |
+   | Replacement | Active/future-paid subscription is rejected; after all actual prior periods end, explicit new authorization produces one successor, no reused payment and no overlapping entitlement. |
+   | UPI | Inspect whether this merchant's Test checkout actually offers a recurring UPI mandate, then record authorization and supported renewal/failure evidence. A card result or mocked UPI event is not proof of UPI recurrence. Never switch to Live to fill a Test gap. |
+
+Razorpay's [Test Subscriptions guide](https://razorpay.com/docs/payments/subscriptions/test/)
+describes Dashboard renewal success/failure controls and a three-day validity
+limit for Test card tokens. Inspect the actual Test controls before using them;
+do not assume every payment method exposes the same simulation. No bank-level
+UPI behavior is proven by Test Mode alone.
+
+This is one coordinated test session, not a promise that one checkout can prove
+every lifecycle transition immediately. A monthly paid period may prevent genuine
+expiry/replacement verification in that sitting. Do not shorten the plan, change
+database timestamps, refund North, or label simulated events as genuine evidence
+to bypass this. Record unavailable/timing-bound checks as pending, and fix any
+failure before production.
+
+**Owner's first session action:** manually sign in to the staging Projects page
+and, when the session begins, use **Test Razorpay checkout** only for the already
+saved **Staging paid-site test 2026-09-29**. Confirm Test Mode, that exact site and
+₹2,999/month including GST before completing it privately. Do not create another
+site or pay North/South. If recurring UPI is unavailable, report that rather than
+using Live Mode. Further refund/cancellation/renewal actions require the session's
+explicit disposable-fixture confirmation; none were executed in this rollout.
 
 ## One owner checklist for final pre-launch review
 
