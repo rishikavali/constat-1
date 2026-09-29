@@ -1,12 +1,14 @@
 # Razorpay Test Mode backend — evidence only
 
 The one-company reservation described below is the historical migration-10
-boundary. The pending migration 11 replaces it with exactly one reservation
+boundary. Migration 11 replaces it with exactly one reservation
 per site and service-only settlement; see [current per-site rules](razorpay-test-entitlements.md).
 
-Deployment baseline: `ad579d5` remains evidence-only. The next
-[Test Mode entitlement patch](razorpay-test-entitlements.md) is **local-only**,
-default-off and not applied to staging; it does not change this hosted boundary.
+Deployment history: `ad579d5` was evidence-only. Commit `262f84f` and migration
+11 reached the existing staging app/database on 2026-09-29. The explicitly
+enabled [Test Mode entitlement flow](razorpay-test-entitlements.md) now settles
+verified single-site evidence. The migration-10 description below is historical;
+it must not be mistaken for the current per-site access boundary.
 
 ## Boundary and actual evidence
 
@@ -126,7 +128,8 @@ They are server-only Vercel variables, not browser variables or Git content.
 `RAZORPAY_TEST_WEBHOOK_ENABLED`, `RAZORPAY_TEST_CHECKOUT_ENABLED` and
 `NEXT_PUBLIC_RAZORPAY_TEST_CHECKOUT_ENABLED` were enabled on the separately
 authorized staging deployment. The account owner configured its webhook.
-Paid-site activation remains absent. Local checkout requires its own matching
+At that initial evidence-only stage paid-site activation was absent. The later
+migration-11 rollout is recorded in the per-site document. Local checkout requires its own matching
 backend credential; never copy staging credentials into a different environment.
 
 The existing webhook in the **Test Mode** dashboard points to

@@ -12,7 +12,7 @@ The browser stores retained alongside the authenticated cutover are:
 - `constat.workspace.v1`: selected company/project preference.
 - `constat.purchase-requests.v1`: purchase/payment-presentation records. This is intentionally excluded from the Supabase schema in this phase.
 
-The Phase 1 SQL migration is `supabase/migrations/20260919000100_initial_constat_schema.sql`. Phase 2 adds `supabase/migrations/20260921000100_auth_workspace.sql` without rewriting Phase 1. The additive `supabase/migrations/20260924000100_harden_data_api_privileges.sql` rebuilds the Data API grants around connected workflows. Phase 5 adds `supabase/migrations/20260924000200_phase5_daily_work.sql` and `supabase/migrations/20260925000100_phase5_remaining_operations.sql`. The sixth migration, `supabase/migrations/20260926000100_employee_onboarding.sql`, adds Employee invitations and approval. The seventh and eighth migrations add Employee deactivation and the company-billing draft. The ninth, `supabase/migrations/20260926000400_company_billing_settlement_foundation.sql`, adds a service-role-only settlement boundary. All nine are applied to `constat-staging`; checkout remains disabled and no provider payment has been settled. The schema uses PostgreSQL’s standard `gen_random_uuid()` on the Supabase-supported PostgreSQL version and does not assume that `pgcrypto` was installed into a particular extension schema.
+The Phase 1 SQL migration is `supabase/migrations/20260919000100_initial_constat_schema.sql`. Phase 2 adds `supabase/migrations/20260921000100_auth_workspace.sql` without rewriting Phase 1. The additive `supabase/migrations/20260924000100_harden_data_api_privileges.sql` rebuilds the Data API grants around connected workflows. Phase 5 adds `supabase/migrations/20260924000200_phase5_daily_work.sql` and `supabase/migrations/20260925000100_phase5_remaining_operations.sql`. The sixth migration, `supabase/migrations/20260926000100_employee_onboarding.sql`, adds Employee invitations and approval. The seventh and eighth migrations add Employee deactivation and the company-billing draft. The ninth, `supabase/migrations/20260926000400_company_billing_settlement_foundation.sql`, adds a service-role-only settlement boundary. Migrations 10 and 11 add signed Test Mode evidence and independent single-site entitlements; all eleven are on `constat-staging` (current details below). The schema uses PostgreSQL’s standard `gen_random_uuid()` on the Supabase-supported PostgreSQL version and does not assume that `pgcrypto` was installed into a particular extension schema.
 
 ## Current browser-local entities and proposed tables
 
@@ -255,28 +255,25 @@ Issues. Dashboard domains distinguish loading, failed, and confirmed-empty
 cloud results independently, with retry. On project switching, previous rows
 are hidden before replacement requests finish. Demo mode retains local data.
 Browser-local history is preserved without automatic import or cloud fallback.
-All ten migrations were applied to staging and the separate staging
-application was deployed. The billing gate remains dormant for existing
-companies until an explicit, provider-verified paid-site cutover.
+All eleven migrations were applied to staging and the separate staging
+application was deployed. Existing free projects keep their access; new paid
+sites use the per-site verified-period gate described below.
 
 ## Deliberately deferred
 
-- Deploying and hosted-verifying the remaining Phase 5 application.
-- Hosted-testing the Employee-deactivation action with a specifically
-  designated disposable identity. Employee onboarding was separately tested.
+- Customer-production deployment and validation. The separate staging app,
+  Employee onboarding and disposable-Employee deactivation were already tested.
 - A minimal project-directory RPC for requesting access without exposing unassigned project details.
 - Browser-data upload/cutover, dual-write, reconciliation, rollback, and JSON-backup compatibility with server data.
 - Historical media import, orphan reconciliation beyond browser retry, and
   production media verification.
 - Realtime, offline conflict handling, device sync, and production observability.
-- Purchase requests, payment processing, subscription authorization and
-  checkout. The local billing foundation stores Super-Admin-requested site
-  choices and adds a dormant database paid-site gate. Existing projects retain
-  prior access until a trusted, explicit paid-period/site-allocation cutover.
-  No client can charge, mark a site paid, or arm the gate. Once armed,
-  operational RLS and private media reads require a covered site and a current
-  paid period; project metadata stays visible for site choice. See
-  [company billing foundation](company-billing-foundation.md).
+- Purchase requests and Live Mode billing. Test Mode per-site checkout and
+  settlement exist; the new-site hosted payment/access check, real renewal,
+  cancellation/refund delivery and recovery need the verification described in
+  [per-site billing](razorpay-test-entitlements.md). No browser may mark a site
+  paid. Existing free sites remain free; new paid sites require a verified
+  current interval through operational/Storage RLS.
 - External immutable audit-log archival and formal retention policy.
 
 ## Recommended next phase
@@ -295,16 +292,16 @@ any existing RLS access gate. All first nine migrations remain unchanged; the
 tenth was applied to `constat-staging` on 2026-09-28. Its backend is deployed
 to the separate staging app. On 2026-09-29, both hosted Test Mode checkout flags
 were enabled and the user's North checkout produced verified signed charge
-evidence. Paid-site settlement is still disabled. See
+evidence. Migration 11 subsequently added per-site settlement. See
 [backend boundary and evidence](razorpay-test-backend.md).
 
-### Test Mode entitlement proposal (eleventh migration, local only)
+### Test Mode site entitlements (eleventh migration, staging applied)
 
 `20260929000100_razorpay_test_entitlements.sql` adds the backend-only RLS ledger
 `razorpay_test_entitlement_periods`, composite charge/link/company foreign keys,
 audited finite invoice intervals and monotonic refund-review state. The new
 service-only `settle_razorpay_test_charge` atomically writes a payment receipt,
-paid selections and slot/period snapshots only after durable signed evidence
+paid selections and bounded single-site periods only after durable signed evidence
 and fresh provider checks agree. `project_test_entitlement_status` reveals only
 an already-authorized project's effective paid status and bounded period.
 Each checkout has exactly one immutable site, quantity 1, and its own billing
@@ -317,7 +314,9 @@ The existing operational/Storage RLS gate now requires a finite unrefunded paid
 interval for these new sites. Legacy/free sites remain accessible. Company-wide
 period/counter drafts are not the per-site source of truth. No data backfill or
 migration-time settlement occurs.
-This migration is **not applied to staging**, and the app patch is not deployed.
+This migration was applied to staging on 2026-09-29; app commit `262f84f` reached
+Ready. North's already captured payment was reconciled idempotently. New-site
+hosted checkout/access verification still needs the user's Test Mode payment.
 See [complete rules, limitations and rollout](razorpay-test-entitlements.md).
 
 The shared-renewal/increased-quantity model is superseded by independent

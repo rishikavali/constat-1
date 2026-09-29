@@ -11,10 +11,11 @@ migration, seed, or custom role. A separate staging app is deployed at
 `https://constat-staging-app.vercel.app`.
 The tenth evidence-only Test Mode backend migration was applied on 2026-09-28,
 followed by its app rollout through the existing staging Git integration.
-Its paid-site gate is dormant for legacy companies. Hosted Test Mode checkout
-and genuine signed charge delivery were verified on 2026-09-29; settlement and
-paid-site activation remain disabled. The eleventh entitlement migration and
-application adapter are local-only and have not been applied/deployed.
+Hosted Test Mode checkout and genuine signed charge delivery were verified on
+2026-09-29. The eleventh entitlement migration was then applied and commit
+`262f84f` reached Ready on the existing staging app. Independently bound
+single-site settlement is enabled only there; all legacy/free access remains
+preserved. Customer production and Live Mode were not changed.
 
 The deployed migration order is:
 
@@ -28,6 +29,7 @@ The deployed migration order is:
 8. `20260926000300_company_billing_draft.sql`
 9. `20260926000400_company_billing_settlement_foundation.sql`
 10. `20260928000100_razorpay_test_backend.sql`
+11. `20260929000100_razorpay_test_entitlements.sql`
 
 Always preview the pending migration list with:
 
@@ -106,11 +108,19 @@ active quantity 1, captured ₹2,999, paid invoice, three HTTP-200 signed webhoo
 receipts and one verified charge row. Paid sites, authorized slots and settlement
 events remained zero, with North/South access unchanged.
 
-The new `20260929000100_razorpay_test_entitlements.sql` is **not on staging**.
-No provider API, hosted SQL, environment setting, payment or access change was
-made while implementing it locally. It needs separate review and rollout
-authorization; do not replay the old checkout or enable settlement implicitly.
-See [the local Test Mode entitlement rollout procedure](razorpay-test-entitlements.md).
+The authorized migration-11 rollout applied only
+`20260929000100_razorpay_test_entitlements.sql`, with no seeds/roles. A final
+dry run was empty. The entitlement ledger has RLS; anon/authenticated cannot
+execute settlement. Server-only `RAZORPAY_TEST_ENTITLEMENTS_ENABLED` and
+`RAZORPAY_TEST_SITE_BILLING_ENABLED` were enabled in the existing staging project.
+Public settings and secrets were not changed. North's existing charge was
+freshly reconciled through the signed-in app twice: one entitlement and one
+settlement receipt, exact paid end `2026-10-28T18:30:00Z`, no new payment.
+North/South free access and dashboards remain usable; no company paywall is armed.
+A new site named `Staging paid-site test 2026-09-29` was saved through Add Site.
+Its dashboard is locked pending payment. No checkout/payment was initiated by
+the agent; the user-managed new-site checkout remains pending verification.
+See [per-site implementation and evidence](razorpay-test-entitlements.md).
 
 ## Phase 5 Daily Work smoke result
 

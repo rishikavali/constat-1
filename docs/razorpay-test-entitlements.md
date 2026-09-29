@@ -10,8 +10,8 @@ convert North or South into paid-only sites. New Add Site projects require a
 verified entitlement before operational access.
 
 Migration: `20260929000100_razorpay_test_entitlements.sql` (11).
-Historical migrations 1–10 are unedited. This document describes the local
-implementation; see the rollout record below for what actually reached staging.
+Historical migrations 1–10 are unedited. See the rollout record below for what
+actually reached staging and what remains unverified.
 
 ## Add Site and retry
 
@@ -132,12 +132,34 @@ No customer production/live billing readiness is claimed.
 
 ## Staging rollout record
 
-Not yet deployed as of the local implementation review. Required gate:
-verify existing Vercel project/alias, linked constat-staging, ten prior
-migrations, only migration 11 pending, no existing aggregate enforced accounts,
-and every existing durable checkout quantity 1. Apply once, enable only staging
-flags, deploy the reviewed branch, then fresh-verify/reconcile North's existing
-charge exactly once and repeat for idempotency. South/free access must remain
-unchanged. A new staging site stays locked until the user manually completes
-one Test Mode checkout. Verify genuine signed delivery/paid invoice/capture and
-its independent site interval before claiming end-to-end PASS.
+2026-09-29: exact Vercel project `constat-staging-app`, its existing Git branch
+and alias, and linked `constat-staging` were checked. Ten prior migrations were
+present; the dry run listed only migration 11, no seeds/roles. No aggregate
+enforced account or multi-site checkout existed. Migration 11 applied once;
+the final dry run was empty. Ledger RLS and service-only settlement privileges
+were verified. No entitlement was created by the migration itself.
+
+Commit `262f84f` reached Ready through the existing staging Git integration.
+Only the two new server flags were added; credentials/public settings and
+`.env.local` were untouched. The Super Admin's **Check payment evidence**
+freshly reconciled North's already captured charge. Repeating it left exactly
+one entitlement/settlement receipt and one existing provider subscription.
+Its supported period ends `2026-10-28T18:30:00Z` (29 October 00:00 IST).
+North and South retain free access, both dashboards loaded, and no company-wide
+paywall was armed. No new provider charge was made by this verification.
+
+One new `Staging paid-site test 2026-09-29` site was saved through Add Site.
+The app shows pending/locked and denies its operations dashboard. The user
+must now complete that site's checkout manually. Its real captured payment,
+signed webhook, paid invoice and independent access period are **not yet
+verified**. Do not describe the new-site hosted flow as end-to-end PASS yet.
+
+Local checks: 93/93 focused transactional SQL/RLS assertions, 169/169 Vitest
+tests (22 files), 2/2 focused Chromium tests, typecheck, ESLint, schema lint,
+Webpack production build and diff whitespace check passed. One Next development
+server message said “destination stream closed early” during pricing navigation;
+the settlement browser test recorded no page/console errors or HTTP 5xx.
+The other browser test intentionally injected one 503 for fail-closed retry.
+The entire historical operational browser/SQL suites were not rerun; their
+new-project fixtures predate paid-only creation and require deliberate fixture
+adaptation before a full regression gate. No real renewal or refund was issued.
