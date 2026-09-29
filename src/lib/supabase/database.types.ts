@@ -936,6 +936,7 @@ export type Database = {
       }
       projects: {
         Row: {
+          requires_payment: boolean
           created_at: string
           created_by: string | null
           description: string | null
@@ -951,6 +952,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          requires_payment?: boolean
           created_at?: string
           created_by?: string | null
           description?: string | null
@@ -966,6 +968,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          requires_payment?: boolean
           created_at?: string
           created_by?: string | null
           description?: string | null

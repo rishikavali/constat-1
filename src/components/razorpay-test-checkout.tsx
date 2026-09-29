@@ -37,8 +37,9 @@ function loadCheckout(): Promise<void> {
   });
 }
 
-export function RazorpayTestCheckout({ organizationId, siteCount, disabled, onBusyChange }: {
+export function RazorpayTestCheckout({ organizationId, projectId, siteCount, disabled, onBusyChange }: {
   organizationId: string;
+  projectId: string;
   siteCount: number;
   disabled: boolean;
   onBusyChange: (busy: boolean) => void;
@@ -75,7 +76,7 @@ export function RazorpayTestCheckout({ organizationId, siteCount, disabled, onBu
       }
       if (!data.verified) throw new Error("Test checkout could not be verified.");
       setResult(data.initialChargeCaptured
-        ? "Razorpay Test Mode confirmed the first charge. Paid sites are not activated by this test checkout."
+        ? "Test payment captured. Waiting for independently verified server settlement; this page will update when the site is unlocked."
         : "Razorpay Test Mode confirmed authorization. The first monthly charge has not been confirmed. Paid sites are not activated.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Test checkout could not be verified.");
@@ -95,7 +96,7 @@ export function RazorpayTestCheckout({ organizationId, siteCount, disabled, onBu
       const response = await fetch("/api/razorpay/test-subscription", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ organizationId }),
+        body: JSON.stringify({ organizationId, projectId }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Test checkout could not start.");
@@ -125,7 +126,7 @@ export function RazorpayTestCheckout({ organizationId, siteCount, disabled, onBu
       <p className="muted">
         Razorpay Test Mode only. This authorizes a monthly subscription for {siteCount} selected
         {siteCount === 1 ? " site" : " sites"} at ₹2,999 per site, including GST. Test payments use
-        no real money. This checkout does not activate paid sites.
+        no real money. This site’s renewal date starts with its own paid cycle. Checkout confirmation alone does not grant access. If checkout is cancelled or fails, the site stays pending and you can retry here without creating a second subscription.
       </p>
       <Button type="button" disabled={busy || disabled || Boolean(result)} onClick={() => void openCheckout()}>
         {busy ? "Opening Test Mode checkout…" : "Test Razorpay checkout"}

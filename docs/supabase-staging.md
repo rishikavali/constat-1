@@ -11,9 +11,10 @@ migration, seed, or custom role. A separate staging app is deployed at
 `https://constat-staging-app.vercel.app`.
 The tenth evidence-only Test Mode backend migration was applied on 2026-09-28,
 followed by its app rollout through the existing staging Git integration.
-Its paid-site gate is dormant for legacy companies; neither hosted checkout nor
-paid-site activation is available. The webhook endpoint is reachable, but real
-provider delivery and payment-to-entitlement integration are not verified.
+Its paid-site gate is dormant for legacy companies. Hosted Test Mode checkout
+and genuine signed charge delivery were verified on 2026-09-29; settlement and
+paid-site activation remain disabled. The eleventh entitlement migration and
+application adapter are local-only and have not been applied/deployed.
 
 The deployed migration order is:
 
@@ -89,15 +90,27 @@ Backend commit `7cbc383` reached Ready through that Git integration.
 HTTP 400 `invalid_signature` for a forged POST without redirecting to login;
 GET returned 405. The staging environment contains server-only Test Mode API
 credentials, its matching database credential and an independent signing
-secret. Public Supabase variables were preserved. Only webhook processing is
-enabled; both hosted checkout flags are false. No Razorpay Dashboard webhook
-was configured and no new payment was initiated.
+secret. Public Supabase variables were preserved. Initially only webhook
+processing was enabled. A subsequent authorized environment-only redeploy of
+`ad579d5` enabled both Test Mode checkout flags and the verified ₹2,999 plan.
+The account owner configured the seven documented subscription webhook events
+and personally completed one North-only staging checkout.
 
 A post-migration dry run found nothing pending. Read-only checks confirmed
 the new evidence tables were empty, no paid sites or settlement events existed,
 and billing/project/membership fingerprints were unchanged. The earlier
-cookie-only captured Test Mode charge is not adopted or credited. See
-[the next manual webhook setup action](razorpay-test-backend.md#setup-gate--no-new-payment-yet).
+cookie-only captured Test Mode charge is not adopted or credited. Those were
+the initial rollout checks, not the later payment's state. The subsequent
+read-only check verified the new exact company/North subscription binding,
+active quantity 1, captured ₹2,999, paid invoice, three HTTP-200 signed webhook
+receipts and one verified charge row. Paid sites, authorized slots and settlement
+events remained zero, with North/South access unchanged.
+
+The new `20260929000100_razorpay_test_entitlements.sql` is **not on staging**.
+No provider API, hosted SQL, environment setting, payment or access change was
+made while implementing it locally. It needs separate review and rollout
+authorization; do not replay the old checkout or enable settlement implicitly.
+See [the local Test Mode entitlement rollout procedure](razorpay-test-entitlements.md).
 
 ## Phase 5 Daily Work smoke result
 

@@ -2,14 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { Building2, FolderKanban, Plus, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { today, displayDate } from "@/lib/format";
-import { monthlyCompanyTotalPaise, midCycleAdditionQuote } from "@/lib/company-billing";
 import { AuthGuard } from "./auth-guard";
 import { PublicBrand } from "./public-brand";
-import { RazorpayTestCheckout } from "./razorpay-test-checkout";
+import { SiteSubscriptions } from "./site-subscriptions";
 import { useStore } from "./store";
 import { Badge, Button, Field, Modal, PageHeading, Table } from "./ui";
 
@@ -182,6 +181,8 @@ export function CloudProjectsPage() {
     role,
   } = useStore();
   const [open, setOpen] = useState(false);
+  const createRequest = useRef<string | null>(null);
+  const creating = useRef(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState({
@@ -206,7 +207,7 @@ export function CloudProjectsPage() {
         description={`Create and open construction sites for ${organization?.name ?? "your company"}.`}
         action={
           <Button onClick={() => setOpen(true)} disabled={role !== "Super Admin"}>
-            <Plus size={16} /> Add project
+            <Plus size={16} /> Add Site
           </Button>
         }
       />
@@ -219,7 +220,7 @@ export function CloudProjectsPage() {
       <Table
         rows={projects}
         empty="No projects yet. Create the first construction site."
-        action={<Button onClick={() => setOpen(true)}>Add project</Button>}
+        action={<Button onClick={() => setOpen(true)}>Add Site</Button>}
         columns={[
           {
             title: "Project / site",
@@ -255,41 +256,45 @@ export function CloudProjectsPage() {
         ]}
       />
       {role === "Super Admin" && (
-        <CompanyBillingDraft
+        <SiteSubscriptions
           key={selection.companyId}
           organizationId={selection.companyId}
           projects={projects}
         />
       )}
       <p className="info-note">
-        Project identity, access, machinery and Daily Work are synced. Other
-        operational records still remain only in this browser.
+        Registered site records are stored securely in the cloud. New paid sites remain locked until server-verified payment; existing free sites keep their access.
       </p>
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="Add project"
-        description="Create a construction site inside the selected company."
+        title="Add Site"
+        description="₹2,999 per month including GST. This site has its own subscription and renewal date. It stays pending until its first payment is verified."
       >
         <form
           className="form-fields"
           onSubmit={async (event) => {
             event.preventDefault();
+            if (creating.current) return;
             setError("");
             if (!form.name.trim() || !form.siteName.trim() || !form.location.trim()) {
               setError("Project name, site name and location are required.");
               return;
             }
+            creating.current = true;
+            createRequest.current ??= crypto.randomUUID();
             setSaving(true);
             try {
-              await createProject(form);
+              await createProject(form, createRequest.current);
+              createRequest.current = null;
               setOpen(false);
-              toast.success("Project created.");
+              toast.success("Pending site saved. Continue to its Test Mode checkout below.");
             } catch (caught) {
               setError(
                 caught instanceof Error ? caught.message : "Unable to create project.",
               );
             } finally {
+              creating.current = false;
               setSaving(false);
             }
           }}
@@ -315,155 +320,12 @@ export function CloudProjectsPage() {
               Cancel
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? "Creating…" : "Create project"}
+              {saving ? "Saving…" : "Save site and continue"}
             </Button>
           </div>
         </form>
       </Modal>
     </>
-  );
-}
-
-function CompanyBillingDraft({
-  organizationId,
-  projects,
-}: {
-  organizationId: string;
-  projects: Array<{ id: string; name: string }>;
-}) {
-  const { supabase } = useStore();
-  const [rows, setRows] = useState<Array<{ project_id: string; status: string }>>([]);
-  const [account, setAccount] = useState<{
-    status: string;
-    enforcement_started_at: string | null;
-    renewal_at: string | null;
-    paid_through: string | null;
-  } | null>(null);
-  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
-  const [busy, setBusy] = useState("");
-  const [loadedAt, setLoadedAt] = useState(0);
-
-  const refresh = useCallback(async (isCurrent: () => boolean) => {
-    try {
-      const [selections, billingAccount] = await Promise.all([
-        supabase.from("company_billing_site_selections")
-          .select("project_id, status").eq("organization_id", organizationId),
-        supabase.from("company_billing_accounts")
-          .select("status, enforcement_started_at, renewal_at, paid_through")
-          .eq("organization_id", organizationId)
-          .maybeSingle(),
-      ]);
-      if (!isCurrent()) return;
-      if (selections.error || billingAccount.error) throw new Error("Billing draft read failed.");
-      setRows(selections.data ?? []);
-      setAccount(billingAccount.data);
-      setLoadedAt(Date.now());
-      setState("ready");
-    } catch {
-      if (isCurrent()) setState("error");
-    }
-  }, [organizationId, supabase]);
-
-  useEffect(() => {
-    let active = true;
-    void Promise.resolve().then(() => {
-      if (active) void refresh(() => active);
-    });
-    return () => { active = false; };
-  }, [refresh]);
-
-  const paidCount = rows.filter((row) => row.status === "paid").length;
-  const requestedCount = rows.filter((row) => row.status === "requested").length;
-  const selectedCount = paidCount + requestedCount;
-  const currency = (paise: number) =>
-    new Intl.NumberFormat("en-IN", {
-      style: "currency", currency: "INR", maximumFractionDigits: 0,
-    }).format(paise / 100);
-  const renewal = account?.renewal_at ? new Date(account.renewal_at) : null;
-  const activeBilling = Boolean(
-    account?.paid_through && new Date(account.paid_through).getTime() > loadedAt,
-  );
-  const addition = activeBilling && renewal && requestedCount > 0
-    ? (() => {
-        try { return midCycleAdditionQuote(paidCount, requestedCount, renewal); }
-        catch { return null; }
-      })()
-    : null;
-
-  return (
-    <section className="content-section" aria-label="Company billing draft">
-      <h2>Plan your paid sites</h2>
-      <p>
-        Choose which sites you want to include. This saves a request only: no
-        site is activated or deactivated, and current site access is unchanged.
-        {process.env.NEXT_PUBLIC_RAZORPAY_TEST_CHECKOUT_ENABLED === "true"
-          ? " You can separately try the Razorpay Test Mode checkout below."
-          : " Checkout is currently unavailable."}
-      </p>
-      {state === "loading" && <p role="status">Loading billing choices…</p>}
-      {state === "error" && (
-        <p role="alert">
-          Billing choices could not be loaded. <Button type="button" onClick={() => { setState("loading"); void refresh(() => true); }}>Try again</Button>
-        </p>
-      )}
-      {state === "ready" && (
-        <>
-          <div className="site-checkboxes cloud-access-checkboxes">
-            {projects.map((project) => {
-              const row = rows.find((item) => item.project_id === project.id);
-              return (
-                <label key={project.id}>
-                  <input
-                    type="checkbox"
-                    checked={row?.status === "paid" || row?.status === "requested"}
-                    disabled={Boolean(busy) || row?.status === "paid"}
-                    onChange={async (event) => {
-                      setBusy(project.id);
-                      try {
-                        const { error } = await supabase.rpc(
-                          "set_company_billing_site_request", {
-                            target_project_id: project.id,
-                            requested: event.target.checked,
-                          },
-                        );
-                        if (error) throw error;
-                        await refresh(() => true);
-                      } catch {
-                        toast.error("This site choice could not be saved.");
-                        await refresh(() => true);
-                      } finally {
-                        setBusy("");
-                      }
-                    }}
-                  />
-                  {project.name}{row?.status === "paid" ? " (paid slot)" : ""}
-                </label>
-              );
-            })}
-          </div>
-          <p>Planned monthly company total: {currency(monthlyCompanyTotalPaise(selectedCount))} including GST.</p>
-          {process.env.NEXT_PUBLIC_RAZORPAY_TEST_CHECKOUT_ENABLED === "true" &&
-            requestedCount > 0 && paidCount === 0 && !activeBilling &&
-            (!account || (account.status === "draft" && !account.enforcement_started_at)) && (
-              <RazorpayTestCheckout
-                organizationId={organizationId}
-                siteCount={requestedCount}
-                disabled={Boolean(busy)}
-                onBusyChange={(checkoutBusy) => setBusy(checkoutBusy ? "checkout" : "")}
-              />
-            )}
-          {addition ? (
-            <p>
-              Proposed immediate addition charge: {currency(addition.immediateChargePaise)}.
-              Next shared renewal: {new Date(addition.nextRenewalAt).toLocaleDateString("en-IN")}
-              {" "}at {currency(addition.nextMonthlyTotalPaise)}.
-            </p>
-          ) : (
-            <p className="muted">An immediate addition charge and next renewal date cannot be confirmed until a company subscription is active.</p>
-          )}
-        </>
-      )}
-    </section>
   );
 }
 

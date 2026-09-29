@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const localSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 
-test("a company Admin can plan sites without payment or activation", async ({ page }) => {
+test("a company Admin can save independent pending sites without payment or activation", async ({ page }) => {
   const api = new URL(localSupabaseUrl);
   if (api.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(api.hostname)) {
     throw new Error("Billing draft browser tests require disposable local Supabase.");
@@ -23,9 +23,9 @@ test("a company Admin can plan sites without payment or activation", async ({ pa
   await page.goto("/pricing");
   await expect(page.getByText("₹2,999", { exact: true })).toBeVisible();
   await expect(page.getByText("Every active site is ₹2,999 per month", { exact: false })).toBeVisible();
-  await expect(page.getByText("A site added mid-cycle costs ₹2,999 immediately", { exact: false })).toBeVisible();
+  await expect(page.getByText("A new site starts its own ₹2,999 monthly subscription", { exact: false })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Yearly" })).toHaveCount(0);
-  await expect(page.getByText("Billing checkout is not yet available", { exact: false })).toBeVisible();
+  await expect(page.getByText("Live billing is not enabled", { exact: false })).toBeVisible();
 
   await page.goto("/signup");
   await page.getByLabel("Full Name").fill("Local Billing Test");
@@ -39,35 +39,30 @@ test("a company Admin can plan sites without payment or activation", async ({ pa
   await page.getByRole("button", { name: "Create company" }).click();
   await expect(page).toHaveURL(/\/projects$/);
 
-  await page.getByRole("button", { name: "Add project" }).first().click();
+  await page.getByRole("button", { name: "Add Site", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Project name").fill(projectName);
   await dialog.getByLabel("Site name").fill(projectName);
   await dialog.getByLabel("Location").fill("Local test site");
-  await dialog.getByRole("button", { name: "Create project" }).click();
+  await dialog.getByRole("button", { name: "Save site and continue" }).click();
   await expect(dialog).toHaveCount(0);
 
-  const draft = page.getByRole("region", { name: "Company billing draft" });
-  await expect(draft.getByText("no payment is taken", { exact: false })).toBeVisible();
-  const site = draft.getByRole("checkbox", { name: projectName });
-  await site.click();
-  await expect(site).toBeChecked();
-  await expect(draft).toContainText("₹2,999");
-  await page.getByRole("button", { name: "Add project" }).first().click();
+  const subscriptions = page.getByRole("region", { name: "Site subscriptions", exact: true });
+  const site = page.getByRole("region", { name: `Subscription for ${projectName}`, exact: true });
+  await expect(site).toContainText("Pending payment — site locked");
+  await expect(subscriptions).toContainText("₹2,999/month");
+  await page.getByRole("button", { name: "Add Site", exact: true }).first().click();
   await dialog.getByLabel("Project name").fill(secondProjectName);
   await dialog.getByLabel("Site name").fill(secondProjectName);
   await dialog.getByLabel("Location").fill("Second local test site");
-  await dialog.getByRole("button", { name: "Create project" }).click();
+  await dialog.getByRole("button", { name: "Save site and continue" }).click();
   await expect(dialog).toHaveCount(0);
-  const secondSite = draft.getByRole("checkbox", { name: secondProjectName });
-  await secondSite.click();
-  await expect(draft).toContainText("₹5,998");
+  const secondSite = page.getByRole("region", { name: `Subscription for ${secondProjectName}`, exact: true });
+  await expect(secondSite).toContainText("Pending payment — site locked");
   await page.reload();
-  await expect(draft.getByRole("checkbox", { name: projectName })).toBeChecked();
-  await expect(draft.getByRole("checkbox", { name: secondProjectName })).toBeChecked();
-  await expect(draft).toContainText("no site is activated or deactivated");
-  await draft.getByRole("checkbox", { name: projectName }).click();
-  await expect(draft.getByRole("checkbox", { name: projectName })).not.toBeChecked();
+  await expect(site).toContainText("Pending payment — site locked");
+  await expect(secondSite).toContainText("Pending payment — site locked");
+  await expect(subscriptions).toContainText("own renewal date");
 
   let injected = false;
   await page.route("**/rest/v1/rpc/project_billing_access_status", async (route) => {
@@ -91,6 +86,7 @@ test("a company Admin can plan sites without payment or activation", async ({ pa
   await expect(page.getByRole("heading", { name: "Site access could not be checked" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Site overview" })).toHaveCount(0);
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("heading", { name: "Site overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "This site is pending payment" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Site overview" })).toHaveCount(0);
   expect(injected).toBe(true);
 });

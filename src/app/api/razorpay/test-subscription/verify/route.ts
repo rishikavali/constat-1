@@ -25,29 +25,26 @@ async function verifyCheckout(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
   const secret = process.env.RAZORPAY_TEST_KEY_SECRET ?? "";
-  const intent = readTestIntent(request.cookies.get(TEST_INTENT_COOKIE)?.value, secret);
+  const body = await request.json().catch(() => null);
+  const subscriptionId = body?.razorpay_subscription_id;
+  if (typeof subscriptionId !== "string" || !/^sub_[A-Za-z0-9]+$/.test(subscriptionId)) {
+    return NextResponse.json({ error: "Invalid subscription." }, { status: 400 });
+  }
+  const intent = readTestIntent(request.cookies.get(`${TEST_INTENT_COOKIE}_${subscriptionId}`)?.value ?? request.cookies.get(TEST_INTENT_COOKIE)?.value, secret);
   if (!intent) return NextResponse.json({ error: "Test checkout session expired." }, { status: 400 });
   const admin = await authenticatedCompanyAdmin(intent.organizationId);
   if (!admin || admin.user.id !== intent.userId) {
     return NextResponse.json({ error: "Company Super Admin access required." }, { status: 403 });
   }
   const link = await testBillingStore().find(intent.subscriptionId);
-  if (!link || link.created_by !== admin.user.id || link.organization_id !== intent.organizationId ||
+  if (!link || link.organization_id !== intent.organizationId ||
       link.project_ids.join(",") !== intent.projectIds.join(",") || link.plan_id !== intent.planId ||
       link.quantity !== intent.siteCount || link.expected_amount_paise !== intent.amountPaise) {
     return NextResponse.json({ error: "No matching durable checkout exists. This payment cannot be credited." }, { status: 409 });
   }
-  const { data: requested, error: requestedError } = await admin.supabase
-    .from("company_billing_site_selections")
-    .select("project_id, status").eq("organization_id", intent.organizationId);
-  if (requestedError) {
-    return NextResponse.json({ error: "Billing choices could not be checked." }, { status: 503 });
-  }
-  if (requested?.filter((site) => site.status === "requested")
-    .map((site) => site.project_id).sort().join(",") !== intent.projectIds.join(",")) {
-    return NextResponse.json({ error: "Site choices changed since checkout began." }, { status: 409 });
-  }
-  const body = await request.json().catch(() => null);
+  // Immutable one-site binding is authoritative; other sites/checkouts cannot
+  // invalidate this callback, nor does this browser callback grant access.
+  if (link.quantity !== 1 || link.project_ids.length !== 1) return NextResponse.json({ error: "One site required." }, { status: 409 });
   if (!body || typeof body.razorpay_subscription_id !== "string" ||
       typeof body.razorpay_payment_id !== "string" ||
       typeof body.razorpay_signature !== "string" ||

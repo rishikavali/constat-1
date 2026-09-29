@@ -1,0 +1,143 @@
+# Independent site subscriptions — Test Mode
+
+## Approved rule (2026-09-29)
+
+The user explicitly replaced shared company billing with **one ₹2,999/month
+subscription per paid site**, including GST. Every subscription has quantity 1,
+one immutable company/site binding and its own invoice/renewal dates. No trial.
+Existing free sites keep free access permanently; paying for North does not
+convert North or South into paid-only sites. New Add Site projects require a
+verified entitlement before operational access.
+
+Migration: `20260929000100_razorpay_test_entitlements.sql` (11).
+Historical migrations 1–10 are unedited. This document describes the local
+implementation; see the rollout record below for what actually reached staging.
+
+## Add Site and retry
+
+Super Admin → Projects → Add Site → enter details → Save site and continue →
+the site's Test Razorpay checkout. Creation is an idempotent UUID-bound RPC.
+A failed response can be retried with the same request ID. No operational
+record or site permission is created by checkout success.
+
+The pending site is visible as metadata, but PostgreSQL denies operational
+reads/writes and private media until covered. New authenticated INSERTs must
+set `requires_payment=true`; a client cannot create a new free site or later
+downgrade a paid site's immutable payment mode. Existing rows were grandfathered
+with false. Privileged maintenance/test fixtures are not a browser bypass.
+
+A database company lock and unique single-site reservation prevent competing
+subscriptions. Dismissing or failing Checkout leaves the site pending; retry
+reuses the exact subscription while it is still in `created` state. A provider
+POST timeout or uncertain binding **never** triggers another POST. Such a
+reservation needs operator reconciliation, not automatic deletion/recreation.
+Already authenticated/active/pending/expired/cancelled subscriptions are not
+replaced or charged again by Add Site. Provider retry/dunning and eventual
+subscription replacement require a separately reviewed recovery workflow.
+Cookies are per subscription so parallel checkouts cannot overwrite each other.
+
+The earlier cookie-only localhost charge is never adopted. North's existing
+durable subscription `sub_Thjtmq5blZIZgu` is permanently North-only and must be
+reconciled, never purchased again. Add Site rejects new checkout for free sites.
+
+## Trust and transaction boundary
+
+Signed webhook verification uses raw bytes and the independent webhook secret.
+Fresh Test Mode GETs independently validate subscription/plan/company/actor/site
+digest, quantity 1, INR 299900, captured payment, paid invoice, zero due, matching
+payment/invoice/subscription IDs, and the invoice's exact bounded dates.
+Authorization alone, subscription status, or a browser success response grants
+nothing. Facts are whitelisted; no raw payload/card/contact/credential is saved.
+
+`settle_razorpay_test_charge` is service-role-only with fixed empty search_path.
+It requires durable charge evidence and a verified signed subscription.charged
+receipt. One transaction writes the finite entitlement, unique payment settlement
+receipt and exactly that site's paid selection. A failure rolls everything back.
+The database lock serializes competing settlement calls. Duplicate/reordered
+events do not multiply slots or add duration relative to arrival time.
+
+The new ledger has RLS, no anon/authenticated grants and service-role SELECT
+only; mutations are through the narrow RPC. The earlier aggregate settlement
+RPC is no longer executable by service_role. Company-wide access enforcement is
+not invoked or updated. Company billing account counters/periods are historical
+draft fields, not the source of truth for the independent subscriptions.
+
+## Real access gate and lifecycle
+
+`private.billing_project_covered` is the gate used by operational and Storage
+RLS. For new paid sites it requires an exact unrefunded invoice interval covering
+the database clock. Free sites remain covered. Membership/project isolation
+still applies separately. `project_test_entitlement_status` returns only the
+caller's accessible project's bounded status and one effective slot or zero.
+
+| Evidence/state | Result |
+| --- | --- |
+| First verified captured, unrefunded payment and paid invoice | Only its bound site's interval becomes effective. |
+| Later verified renewal | A separate exact interval; no increase in site count. |
+| Duplicate or out-of-order delivery | Same payment receipt/period; no extra time or site. |
+| Failed payment, pending, halted, paused | No new interval. Previously paid time is retained. |
+| Cancellation or completion | Paid interval remains valid through its end. |
+| Expiry | Database clock denies new paid-site operational access; records retained. |
+| Confirmed partial/full refund | That payment's interval suspended pending review; stale unrefunded reads cannot restore it. |
+| Future invoice or gap | No early access or bridging of unpaid gaps. |
+| Overlapping distinct invoices or unsupported period | Reconciliation required; no guessed dates. |
+
+Only exact invoice UTC billing_start/end with a supported 27–32-day monthly
+duration are accepted. No indefinite fallback. A refund cannot invalidate an
+independent later unrefunded renewal. There is no refund-review override or
+refund-issuance action. Existing free access survives all these lifecycle states.
+
+Subscription cancellation events are handled; a new in-app provider-cancellation
+button is not introduced by this patch. Never cancel North for this rollout.
+
+## Server flags and evidence reconciliation
+
+`RAZORPAY_TEST_ENTITLEMENTS_ENABLED` and
+`RAZORPAY_TEST_SITE_BILLING_ENABLED` must both be explicitly enabled on the
+separate staging project. The reviewed monthly plan and rzp_test credentials
+remain server-side. With per-site mode disabled, the optional single-subscription
+allowlist remains available for limited reconciliation. Live keys are rejected.
+
+`POST /api/razorpay/test-entitlement` requires same-origin and a server-verified
+company Super Admin, plus `organizationId` and exactly one of `paymentId` or
+`projectId`. The Projects page's **Check payment evidence** uses the latter;
+the server resolves only that company's exact site's durable charge. It
+re-fetches evidence and calls the atomic RPC.
+It neither creates a payment nor relies on browser-reported success. Repeating
+it is safe. Webhook retries recover after evidence commit but settlement failure.
+Renewals settle automatically on verified subscription.charged deliveries.
+Signed payment.refunded refreshes the exact payment and suspends it.
+
+Refund delivery requires `payment.refunded` in the Test Mode Dashboard webhook.
+The seven original subscription events remain required. Do not call refund
+delivery verified unless an actual provider event has been observed.
+
+## Validation and limitations
+
+The focused local SQL suite tests actual RLS, pending-site creation, forged free
+site attempts, company/role boundaries, retry reservation, exact payment/site
+binding, transaction rollback, duplicate/reordered periods, cancellation,
+expiry, refunds and preserved records/free access. Browser tests use an isolated
+localhost server and disposable local Supabase; simulated provider responses
+and synthetic SQL evidence are never called real payments.
+
+Historical company-draft SQL tests describe the superseded shared-renewal
+product and are not proof of this new flow. The company-draft browser test is
+updated to two independent pending sites and fail-closed retry; the focused
+per-site suite covers settlement and access. Genuine recurring UPI renewals,
+provider failure recovery, cancellation/refund delivery and multi-connection
+concurrency still need provider/integration verification. No scheduler/queue or
+refund-miss alerting is added: a missed event needs fresh reconciliation.
+No customer production/live billing readiness is claimed.
+
+## Staging rollout record
+
+Not yet deployed as of the local implementation review. Required gate:
+verify existing Vercel project/alias, linked constat-staging, ten prior
+migrations, only migration 11 pending, no existing aggregate enforced accounts,
+and every existing durable checkout quantity 1. Apply once, enable only staging
+flags, deploy the reviewed branch, then fresh-verify/reconcile North's existing
+charge exactly once and repeat for idempotency. South/free access must remain
+unchanged. A new staging site stays locked until the user manually completes
+one Test Mode checkout. Verify genuine signed delivery/paid invoice/capture and
+its independent site interval before claiming end-to-end PASS.

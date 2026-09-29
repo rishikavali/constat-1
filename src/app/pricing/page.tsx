@@ -6,7 +6,7 @@ import { PublicBrand } from "@/components/public-brand";
 
 export const metadata: Metadata = {
   title: "Pricing — ConStat",
-  description: "Monthly company pricing for ConStat construction sites.",
+  description: "Monthly per-site pricing for ConStat construction sites.",
 };
 
 const includedFeatures = [
@@ -26,8 +26,7 @@ export default function PricingPage() {
           <span className="eyebrow">PRICING</span>
           <h1>Simple pricing for every site.</h1>
           <p>
-            One monthly company plan and one shared renewal date for the sites
-            you choose to activate.
+            Each paid site has its own monthly subscription and renewal date.
           </p>
         </section>
 
@@ -47,11 +46,11 @@ export default function PricingPage() {
                 no trial or site cap.
               </p>
               <p className="public-pricing-site">
-                A site added mid-cycle costs ₹2,999 immediately, then joins the
-                company’s next monthly renewal under the planned billing flow.
+                A new site starts its own ₹2,999 monthly subscription. Access begins
+                only after its first captured payment and paid invoice are verified.
               </p>
               <p className="public-pricing-site">
-                Billing checkout is not yet available; registration does not charge you.
+                Only Test Mode checkout is available on staging. Registration does not charge you. Live billing is not enabled.
               </p>
               <ul>
                 {includedFeatures.map((feature) => (

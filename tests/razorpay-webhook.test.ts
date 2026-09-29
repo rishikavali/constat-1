@@ -5,6 +5,7 @@ import type { TestBillingStore } from "@/lib/razorpay/backend";
 import type { TestWebhookEvent } from "@/lib/supabase/razorpay-test.types";
 import { processTestWebhook } from "@/lib/razorpay/webhook";
 import * as fixture from "./fixtures/razorpay";
+vi.mock("server-only", () => ({}));
 
 const secret = "unit-test-only-separate-webhook-secret";
 const signed = (raw: Buffer) => createHmac("sha256", secret).update(raw).digest("hex");
@@ -117,6 +118,37 @@ describe("signed Test Mode webhooks", () => {
     expect(charges.size).toBe(1);
     await run(body("subscription.cancelled", 1767225700), "evt_cancelled");
     expect(charges.size).toBe(1);
+  });
+
+  it("recovers settlement after evidence committed but the first settlement attempt failed", async () => {
+    const hooks = { payment: vi.fn().mockRejectedValueOnce(new Error("transaction failed")).mockResolvedValue("already_settled"), subscription: vi.fn() };
+    await expect(processTestWebhook(body(), signed(body()), "evt_settle_retry", secret, factory, provider, hooks)).rejects.toThrow();
+    expect(charges.size).toBe(1); expect(events.get("evt_settle_retry")?.result).toBe("verified");
+    expect((await processTestWebhook(body(), signed(body()), "evt_settle_retry", secret, factory, provider, hooks)).result).toBe("duplicate");
+    expect(hooks.payment).toHaveBeenCalledTimes(2); expect(charges.size).toBe(1);
+  });
+  it("never invokes entitlement code for forged or rejected events", async () => {
+    const hooks = { payment: vi.fn(), subscription: vi.fn() };
+    await processTestWebhook(body(), "0".repeat(64), "evt_forged", secret, factory, provider, hooks);
+    provider.payment.mockResolvedValue({ ...fixture.payment, amount: 1 });
+    await processTestWebhook(body(), signed(body()), "evt_bad", secret, factory, provider, hooks);
+    expect(hooks.payment).not.toHaveBeenCalled(); expect(hooks.subscription).not.toHaveBeenCalled();
+  });
+  it("signed refunds racing with evidence retry, then reconcile the exact payment only", async () => {
+    const raw = Buffer.from(JSON.stringify({ event: "payment.refunded", created_at: 1767225610, payload: { payment: { entity: { id: fixture.payment.id } } } }));
+    const hooks = { payment: vi.fn().mockResolvedValueOnce("awaiting_evidence").mockResolvedValue("refund_review"), subscription: vi.fn() };
+    expect(await processTestWebhook(raw, signed(raw), "evt_refund", secret, factory, provider, hooks)).toEqual({ status: 503, result: "awaiting_evidence" });
+    expect(events.get("evt_refund")?.result).toBe("received");
+    expect((await processTestWebhook(raw, signed(raw), "evt_refund", secret, factory, provider, hooks)).status).toBe(200);
+    expect(hooks.payment).toHaveBeenLastCalledWith(fixture.payment.id);
+    expect(provider.payment).not.toHaveBeenCalled(); // hook performs independent fresh GETs
+  });
+  it("late lifecycle notifications reconcile current provider state rather than erase paid evidence", async () => {
+    const hooks = { payment: vi.fn().mockResolvedValue("settled"), subscription: vi.fn() };
+    await processTestWebhook(body(), signed(body()), "evt_paid", secret, factory, provider, hooks);
+    const late = body("subscription.halted", 1767225601);
+    await processTestWebhook(late, signed(late), "evt_late", secret, factory, provider, hooks);
+    expect(hooks.subscription).toHaveBeenCalledWith(fixture.subscription.id); expect(charges.size).toBe(1);
   });
 });
 

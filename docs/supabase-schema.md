@@ -293,11 +293,34 @@ four fixed-search-path mutation RPCs are the only new privileges. This does not
 settle company billing, activate sites, backfill the earlier probe, or change
 any existing RLS access gate. All first nine migrations remain unchanged; the
 tenth was applied to `constat-staging` on 2026-09-28. Its backend is deployed
-to the separate staging app with webhook processing enabled, but both hosted
-checkout flags and paid-site activation disabled. Real Razorpay webhook delivery
-is not yet verified. See [backend boundary and tests](razorpay-test-backend.md).
+to the separate staging app. On 2026-09-29, both hosted Test Mode checkout flags
+were enabled and the user's North checkout produced verified signed charge
+evidence. Paid-site settlement is still disabled. See
+[backend boundary and evidence](razorpay-test-backend.md).
 
-Before any hosted checkout or paid-entitlement rollout, resolve and test authorization for a higher
-recurring amount, including UPI, then review the server-side payment and
+### Test Mode entitlement proposal (eleventh migration, local only)
+
+`20260929000100_razorpay_test_entitlements.sql` adds the backend-only RLS ledger
+`razorpay_test_entitlement_periods`, composite charge/link/company foreign keys,
+audited finite invoice intervals and monotonic refund-review state. The new
+service-only `settle_razorpay_test_charge` atomically writes a payment receipt,
+paid selections and slot/period snapshots only after durable signed evidence
+and fresh provider checks agree. `project_test_entitlement_status` reveals only
+an already-authorized project's effective paid status and bounded period.
+Each checkout has exactly one immutable site, quantity 1, and its own billing
+period. The company-unique reservation constraint becomes a site-unique index;
+the old aggregate reservation and cutover writers are no longer browser/server
+workflows. Existing projects retain `requires_payment=false`; ordinary clients
+can only create new `requires_payment=true` projects and cannot change that
+mode. `create_pending_paid_site` is idempotent and Super-Admin-only.
+The existing operational/Storage RLS gate now requires a finite unrefunded paid
+interval for these new sites. Legacy/free sites remain accessible. Company-wide
+period/counter drafts are not the per-site source of truth. No data backfill or
+migration-time settlement occurs.
+This migration is **not applied to staging**, and the app patch is not deployed.
+See [complete rules, limitations and rollout](razorpay-test-entitlements.md).
+
+The shared-renewal/increased-quantity model is superseded by independent
+single-site subscriptions. Before customer production billing, review the server-side payment and
 entitlement migration separately. Historical browser data needs a separate
 import and rollback plan.

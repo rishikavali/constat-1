@@ -1,5 +1,20 @@
 # Company billing foundation (paid-site activation disabled)
 
+**Superseded pricing architecture:** on 2026-09-29 the user chose independent
+₹2,999/month single-site subscriptions and separate renewal dates. The shared
+company rules below are historical, not current requirements. See
+[the per-site implementation](razorpay-test-entitlements.md). Existing free
+sites remain free; new sites require verified individual payments.
+
+**Current boundary (2026-09-29):** the historical rollout notes below precede
+the verified hosted Test Mode checkout. Hosted checkout is now enabled on the
+separate staging app and genuine signed charge evidence is verified, but
+settlement is still disabled there. The new eleventh migration is local-only.
+It deliberately does **not** invoke the company-wide cutover described below:
+all existing free access is preserved. See
+[Test Mode entitlement rules and exact rollout steps](razorpay-test-entitlements.md)
+for the reviewed local design, refund suspension and finite invoice periods.
+
 This is a provider-independent foundation, **not a checkout or live verified
 payment system**.
 Migration `20260926000300_company_billing_draft.sql` was applied to

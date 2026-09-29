@@ -40,7 +40,7 @@ const signedResponse = () => ({
   razorpay_signature: createHmac("sha256", secret).update(`${paymentId}|${subscriptionId}`).digest("hex"),
 });
 
-function request(body: unknown = { organizationId }, headers: Record<string, string> = {}) {
+function request(body: unknown = { organizationId, projectId }, headers: Record<string, string> = {}) {
   return new NextRequest("http://0.0.0.0:3000/api/razorpay/test-subscription", {
     method: "POST",
     headers: { host: "localhost:3000", origin: "http://localhost:3000", "content-type": "application/json", ...headers },
@@ -48,26 +48,24 @@ function request(body: unknown = { organizationId }, headers: Record<string, str
   });
 }
 let selections: { data: Array<{ project_id: string; status: string }>; error: null | { message: string } };
-let account: { status: string; enforcement_started_at: string | null } | null;
+let project: { id: string; requires_payment: boolean } | null;
 
 describe("Test Mode checkout route boundaries", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.stubEnv("RAZORPAY_TEST_CHECKOUT_ENABLED", "true");
+    vi.stubEnv("RAZORPAY_TEST_SITE_BILLING_ENABLED", "true");
     vi.stubEnv("RAZORPAY_TEST_SITE_PLAN_ID", planId);
     vi.stubEnv("RAZORPAY_TEST_KEY_SECRET", secret);
     selections = { data: [{ project_id: projectId, status: "requested" }], error: null };
-    account = { status: "draft", enforcement_started_at: null };
+    project = { id: projectId, requires_payment: true };
     // Deliberately read-only: any attempt to write or settle billing fails this mock.
     mocks.admin.mockResolvedValue({ user: { id: userId }, supabase: {
       from: (table: string) => {
-        expect(["company_billing_site_selections", "company_billing_accounts"]).toContain(table);
-        return { select: () => ({ eq: (_column: string, id: string) => {
-          expect(id).toBe(organizationId);
-          return table === "company_billing_site_selections"
-            ? Promise.resolve(selections)
-            : { maybeSingle: async () => ({ data: account, error: null }) };
-        } }) };
+        expect(table).toBe("projects");
+        return { select: () => ({ eq: () => ({ eq: () => ({
+          maybeSingle: async () => ({ data: project, error: selections.error })
+        }) }) }) };
       },
     } });
     mocks.plan.mockResolvedValue({ id: planId, period: "monthly", interval: 1, item: { currency: "INR", amount: 299900 } });
@@ -86,14 +84,14 @@ describe("Test Mode checkout route boundaries", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ siteCount: 1, amountPaise: 299900 });
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ plan_id: planId, quantity: 1, total_count: 120 }));
-    expect(mocks.reserve).toHaveBeenCalledWith(organizationId, userId, planId);
+    expect(mocks.reserve).toHaveBeenCalledWith(organizationId, userId, planId, projectId);
     expect(mocks.bind).toHaveBeenCalledWith(fixture.link.id, subscriptionId);
-    const intentCookie = response.cookies.get(TEST_INTENT_COOKIE);
+    const intentCookie = response.cookies.get(`${TEST_INTENT_COOKIE}_${subscriptionId}`);
     expect(intentCookie).toMatchObject({ httpOnly: true, sameSite: "strict", path: "/api/razorpay/test-subscription" });
   });
 
   it("supports a matching HTTPS proxy origin", async () => {
-    const response = await start(request({ organizationId }, {
+    const response = await start(request({ organizationId, projectId }, {
       host: "staging.example", origin: "https://staging.example",
       "x-forwarded-host": "staging.example", "x-forwarded-proto": "https",
     }));
@@ -119,7 +117,7 @@ describe("Test Mode checkout route boundaries", () => {
 
   it.each([start, verify])("returns a sanitized error on an unexpected auth read exception", async (route) => {
     mocks.admin.mockRejectedValueOnce(new Error("private transport diagnostics"));
-    const response = await route(request(route === start ? { organizationId } : signedResponse(), { cookie: cookie() }));
+    const response = await route(request(route === start ? { organizationId, projectId } : signedResponse(), { cookie: cookie() }));
     expect(response.status).toBe(503);
     expect(await response.text()).not.toContain("private transport");
   });
@@ -130,8 +128,8 @@ describe("Test Mode checkout route boundaries", () => {
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
-  it("blocks paid/enforced accounts rather than treating this as a mid-cycle addition", async () => {
-    account = { status: "active", enforcement_started_at: "2026-01-01" };
+  it("never charges North or another grandfathered free site again", async () => {
+    project = { id: projectId, requires_payment: false };
     expect((await start(request())).status).toBe(409);
     expect(mocks.create).not.toHaveBeenCalled();
   });
@@ -139,10 +137,10 @@ describe("Test Mode checkout route boundaries", () => {
   it("reuses only the exact pending subscription bound to the company, user and requested sites", async () => {
     mocks.reserve.mockResolvedValue({ created: false, link: fixture.link });
     mocks.subscription.mockResolvedValue({ ...fixture.subscription, status: "created" });
-    expect((await start(request({ organizationId }, { cookie: cookie() }))).status).toBe(200);
+    expect((await start(request({ organizationId, projectId }, { cookie: cookie() }))).status).toBe(200);
     expect(mocks.create).not.toHaveBeenCalled();
     mocks.subscription.mockResolvedValue({ id: subscriptionId, plan_id: "plan_Wrong", quantity: 1, status: "created" });
-    expect((await start(request({ organizationId }, { cookie: cookie() }))).status).toBe(502);
+    expect((await start(request({ organizationId, projectId }, { cookie: cookie() }))).status).toBe(502);
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
@@ -150,6 +148,22 @@ describe("Test Mode checkout route boundaries", () => {
     const response = await verify(request(signedResponse(), { cookie: cookie() }));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ verified: true, initialChargeCaptured: true, status: "active" });
+  });
+
+  it("allows a webhook to settle the exact selection before browser confirmation without settling again", async () => {
+    selections.data = [{ project_id: projectId, status: "paid" }];
+    const response = await verify(request(signedResponse(), { cookie: cookie() }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ verified: true, initialChargeCaptured: true });
+    expect(mocks.reserve).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.bind).not.toHaveBeenCalled();
+  });
+
+  it("rejects a changed durable site binding even if the browser reports success", async () => {
+    mocks.find.mockResolvedValue({ ...fixture.link, project_ids: ["00000000-0000-4000-8000-000000000099"] });
+    expect((await verify(request(signedResponse(), { cookie: cookie() }))).status).toBe(409);
+    expect(mocks.payment).not.toHaveBeenCalled();
   });
 
   it("does not describe a nominal authorization as the first monthly payment", async () => {
@@ -162,9 +176,8 @@ describe("Test Mode checkout route boundaries", () => {
   it("rejects switched users, changed site choices and mismatched payment signatures", async () => {
     mocks.admin.mockResolvedValueOnce({ user: { id: "another-user" } });
     expect((await verify(request(signedResponse(), { cookie: cookie() }))).status).toBe(403);
-    selections.data = [];
+    mocks.find.mockResolvedValueOnce({ ...fixture.link, project_ids: [] });
     expect((await verify(request(signedResponse(), { cookie: cookie() }))).status).toBe(409);
-    selections.data = [{ project_id: projectId, status: "requested" }];
     expect((await verify(request({ ...signedResponse(), razorpay_subscription_id: "sub_Other" }, { cookie: cookie() }))).status).toBe(400);
     expect(mocks.payment).not.toHaveBeenCalled();
   });
@@ -179,7 +192,7 @@ describe("Test Mode checkout route boundaries", () => {
   it("does not adopt the old cookie-only checkout or create a replacement for it", async () => {
     mocks.find.mockResolvedValue(null);
     expect((await verify(request(signedResponse(), { cookie: cookie() }))).status).toBe(409);
-    expect((await start(request({ organizationId }, { cookie: cookie() }))).status).toBe(409);
+    expect((await start(request({ organizationId, projectId }, { cookie: cookie() }))).status).toBe(409);
     expect(mocks.reserve).not.toHaveBeenCalled();
     expect(mocks.create).not.toHaveBeenCalled();
   });

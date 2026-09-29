@@ -16,13 +16,17 @@ type Provider = {
   subscription(id: string): Promise<RazorpaySubscription>; plan(id: string): Promise<RazorpayPlan>;
   payment(id: string): Promise<RazorpayPayment>; invoice(id: string): Promise<RazorpayInvoice>;
 };
+export type EntitlementHooks = {
+  payment(paymentId: string): Promise<string>;
+  subscription(subscriptionId: string): Promise<void>;
+};
 const observedKinds = new Set([
   "subscription.authenticated", "subscription.activated", "subscription.pending", "subscription.halted",
   "subscription.cancelled", "subscription.completed", "subscription.paused", "subscription.resumed",
 ]);
 
 export async function processTestWebhook(raw: Buffer, signature: string | null, eventId: string | null,
-  secret: string, storeFactory: () => TestBillingStore, provider: Provider) {
+  secret: string, storeFactory: () => TestBillingStore, provider: Provider, entitlements?: EntitlementHooks) {
   if (!verifyRazorpayWebhookSignature(raw, signature, secret)) return { status: 400, result: "invalid_signature" };
   if (!eventId || !/^[A-Za-z0-9_-]{1,200}$/.test(eventId)) return { status: 400, result: "invalid_event_id" };
   let parsed;
@@ -37,11 +41,27 @@ export async function processTestWebhook(raw: Buffer, signature: string | null, 
     provider_event: eventId, body_hash: hash, kind: event.event,
     provider_subscription: subscriptionId, occurred: new Date(event.created_at * 1000).toISOString(),
   });
-  if (!["received", "unlinked"].includes(receipt.result)) return { status: 200, result: "duplicate" };
+  if (!["received", "unlinked"].includes(receipt.result)) {
+    // Recovery after evidence committed but settlement failed. Never short-cut
+    // fresh provider checks, and never rerun a rejected charge as a settlement.
+    if (entitlements && receipt.result === "verified" && event.event === "subscription.charged" && event.payload.payment) {
+      await entitlements.payment(event.payload.payment.entity.id);
+    }
+    if (entitlements && receipt.result === "observed") {
+      if (event.event === "payment.refunded" && event.payload.payment) await entitlements.payment(event.payload.payment.entity.id);
+      else if (subscriptionId) await entitlements.subscription(subscriptionId);
+    }
+    return { status: 200, result: "duplicate" };
+  }
   const finish = async (outcome: string, linkId: string | null = null) => {
     await store.finish({ provider_event: eventId, body_hash: hash, outcome, target_link: linkId });
     return { status: outcome === "unlinked" ? 503 : 200, result: outcome };
   };
+  if (event.event === "payment.refunded" && entitlements && event.payload.payment) {
+    const result = await entitlements.payment(event.payload.payment.entity.id);
+    if (result === "awaiting_evidence") return { status: 503, result };
+    return finish("observed");
+  }
   if (!subscriptionId || (event.event !== "subscription.charged" && !observedKinds.has(event.event))) {
     return finish("ignored");
   }
@@ -51,7 +71,10 @@ export async function processTestWebhook(raw: Buffer, signature: string | null, 
   if (!link) return finish("unlinked");
   const [subscription, plan] = await Promise.all([provider.subscription(subscriptionId), provider.plan(link.plan_id)]);
   if (!subscriptionMatches(link, subscription, plan)) return finish("rejected", link.id);
-  if (event.event !== "subscription.charged") return finish("observed", link.id);
+  if (event.event !== "subscription.charged") {
+    await entitlements?.subscription(subscriptionId);
+    return finish("observed", link.id);
+  }
   const paymentId = event.payload.payment?.entity.id;
   if (!paymentId) return finish("rejected", link.id);
   const payment = await provider.payment(paymentId);
@@ -68,7 +91,10 @@ export async function processTestWebhook(raw: Buffer, signature: string | null, 
     provider_payment: payment.id, provider_invoice: invoice.id, paid_amount: payment.amount,
     period_from: new Date(invoice.billing_start! * 1000).toISOString(),
     period_to: new Date(invoice.billing_end! * 1000).toISOString() });
-  // Append-only evidence: no current-status overwrite, settlement RPC or access
-  // changes. A late authorization/cancellation cannot erase a verified charge.
+  if (entitlements) {
+    const result = await entitlements.payment(payment.id);
+    return { status: 200, result: `verified_${result}` };
+  }
+  // Default remains evidence-only. Checkout responses never call settlement.
   return { status: 200, result: "verified_no_activation" };
 }

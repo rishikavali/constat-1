@@ -112,7 +112,7 @@ type ContextValue = {
     projectIds: string[],
   ) => Promise<void>;
   deactivateEmployeeMembership: (membershipId: string) => Promise<void>;
-  createProject: (input: ProjectInput) => Promise<string>;
+  createProject: (input: ProjectInput, requestId?: string) => Promise<string>;
   setProjectAccess: (
     profileId: string,
     projectId: string,
@@ -709,21 +709,15 @@ export function StoreProvider({
     await loadWorkspace(workspaceRef.current.authUser);
   }
 
-  async function createProject(input: ProjectInput) {
+  async function createProject(input: ProjectInput, requestId = crypto.randomUUID()) {
     const organizationId = selectionRef.current.companyId;
     if (!organizationId) throw new Error("Create or select a company first.");
-    const projectId = crypto.randomUUID();
-    const result = await supabase
-      .from("projects")
-      .insert({
-        id: projectId,
-        organization_id: organizationId,
-        name: input.name.trim(),
-        site_name: input.siteName.trim(),
-        location: input.location.trim(),
-        description: input.description.trim() || null,
-        start_date: input.startDate,
-      });
+    const projectId = requestId;
+    const result = await supabase.rpc("create_pending_paid_site", {
+      request_id: projectId, target_organization: organizationId,
+      project_name: input.name.trim(), site_label: input.siteName.trim(),
+      site_location: input.location.trim(), details: input.description.trim(), starts: input.startDate,
+    });
     if (result.error) throw new Error(result.error.message);
     await loadWorkspace(workspaceRef.current.authUser);
     selectWorkspace(organizationId, projectId);

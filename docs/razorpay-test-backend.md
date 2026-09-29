@@ -1,5 +1,13 @@
 # Razorpay Test Mode backend — evidence only
 
+The one-company reservation described below is the historical migration-10
+boundary. The pending migration 11 replaces it with exactly one reservation
+per site and service-only settlement; see [current per-site rules](razorpay-test-entitlements.md).
+
+Deployment baseline: `ad579d5` remains evidence-only. The next
+[Test Mode entitlement patch](razorpay-test-entitlements.md) is **local-only**,
+default-off and not applied to staging; it does not change this hosted boundary.
+
 ## Boundary and actual evidence
 
 The earlier cookie-only checkout produced one active Test Mode subscription,
@@ -110,29 +118,31 @@ and must remain private; this code exposes no arbitrary database/settlement RPC
 endpoint. Types were written from the migration and need regeneration from an
 applied schema before a production release.
 
-## Setup gate — no new payment yet
+## Staging checkout and webhook evidence (2026-09-29)
 
 The staging server now has its matching `SUPABASE_SERVICE_ROLE_KEY`, Test Mode
 API credentials, and an independently generated `RAZORPAY_TEST_WEBHOOK_SECRET`.
 They are server-only Vercel variables, not browser variables or Git content.
-Only `RAZORPAY_TEST_WEBHOOK_ENABLED` is enabled. Both
-`RAZORPAY_TEST_CHECKOUT_ENABLED` and
-`NEXT_PUBLIC_RAZORPAY_TEST_CHECKOUT_ENABLED` are explicitly `false` on hosted
-staging. Paid-site activation remains absent. No tunnel or Razorpay Dashboard
-webhook was configured. Local checkout also requires its own matching backend
-credential; do not copy staging credentials into a different environment or
-attempt another payment without separate authorization.
+`RAZORPAY_TEST_WEBHOOK_ENABLED`, `RAZORPAY_TEST_CHECKOUT_ENABLED` and
+`NEXT_PUBLIC_RAZORPAY_TEST_CHECKOUT_ENABLED` were enabled on the separately
+authorized staging deployment. The account owner configured its webhook.
+Paid-site activation remains absent. Local checkout requires its own matching
+backend credential; never copy staging credentials into a different environment.
 
-The **next Razorpay setup action** is to add
-one webhook in the **Test Mode** dashboard pointing to
-`https://constat-staging-app.vercel.app/api/razorpay/test-webhook`, subscribe to
+The existing webhook in the **Test Mode** dashboard points to
+`https://constat-staging-app.vercel.app/api/razorpay/test-webhook`, subscribed to
 `subscription.charged`, `subscription.authenticated`, `subscription.activated`,
 `subscription.pending`, `subscription.halted`, `subscription.cancelled` and
-`subscription.completed`, and privately set the same newly generated separate
-secret stored as `RAZORPAY_TEST_WEBHOOK_SECRET` in the staging Vercel project's
-serving environment. The account owner can copy it privately from Vercel's
-environment settings; never paste it into chat or Git. Do not enable checkout
-or paid-site activation as part of adding the webhook.
+`subscription.completed`, with the separate secret matching the staging server.
+Never paste the secret into chat or Git. Read-only checks after the user's new
+North-only staging checkout confirmed: active subscription, quantity/paid count
+1, correct ₹2,999 monthly plan, captured unrefunded payment, paid invoice with
+zero due, and matching immutable company/site notes. Three webhook POSTs returned
+HTTP 200; authenticated/activated receipts were observed and charged was verified
+with one persisted charge. Paid sites, authorized slots and settlement events
+were all zero; North/South legacy access was unchanged. This new durable checkout
+is distinct from the earlier unlinked localhost payment. No further payment is
+needed to review settlement. Refund delivery and recurring renewals are untested.
 
 See Razorpay's [raw-body validation, duplicate and ordering rules](https://razorpay.com/docs/webhooks/validate-test/)
 and [subscription events](https://razorpay.com/docs/webhooks/subscriptions/).
@@ -161,8 +171,9 @@ and [subscription events](https://razorpay.com/docs/webhooks/subscriptions/).
   405. Aggregate checks showed zero reservations, webhook events, charge evidence,
   paid sites and settlement events. Billing, project and membership fingerprints
   matched the pre-rollout state.
-- Real delivery of this new endpoint, restart recovery across a provider POST,
-  and simultaneous database sessions remain deployment/reconciliation checks;
+- Genuine signed delivery was subsequently verified on 2026-09-29 as described
+  above. Restart recovery across a provider POST and simultaneous database
+  sessions remain deployment/reconciliation checks;
   the route concurrency test and database lock/idempotency tests are local.
 - A captured first payment in the earlier probe does not verify renewal failure,
   cancellation, webhook delivery, higher UPI mandates or the shared-renewal-date

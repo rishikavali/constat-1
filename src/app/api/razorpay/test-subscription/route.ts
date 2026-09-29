@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { monthlyCompanyTotalPaise, SITE_MONTHLY_PAISE } from "@/lib/company-billing";
+import { SITE_MONTHLY_PAISE } from "@/lib/company-billing";
 import { browserFacingOrigin } from "@/lib/same-origin-redirect";
 import {
   createTestSubscription, fetchTestPlan, fetchTestSubscription, razorpayTestKeyId,
@@ -12,7 +12,7 @@ import { subscriptionMatches, subscriptionNotes } from "@/lib/razorpay/charge-ev
 export const runtime = "nodejs";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const enabled = () => process.env.RAZORPAY_TEST_CHECKOUT_ENABLED === "true";
+const enabled = () => process.env.RAZORPAY_TEST_CHECKOUT_ENABLED === "true" && process.env.RAZORPAY_TEST_SITE_BILLING_ENABLED === "true";
 
 export async function POST(request: NextRequest) {
   try {
@@ -29,30 +29,20 @@ async function startCheckout(request: NextRequest) {
   }
   const body = await request.json().catch(() => null);
   const organizationId = body?.organizationId;
-  if (typeof organizationId !== "string" || !uuid.test(organizationId)) {
-    return NextResponse.json({ error: "Invalid company." }, { status: 400 });
+  const projectId = body?.projectId;
+  if (typeof organizationId !== "string" || !uuid.test(organizationId) || typeof projectId !== "string" || !uuid.test(projectId)) {
+    return NextResponse.json({ error: "A company and exact site are required." }, { status: 400 });
   }
   const admin = await authenticatedCompanyAdmin(organizationId);
   if (!admin) return NextResponse.json({ error: "Company Super Admin access required." }, { status: 403 });
 
-  const { data: selections, error: selectionsError } = await admin.supabase
-    .from("company_billing_site_selections")
-    .select("project_id, status").eq("organization_id", organizationId);
-  const { data: account, error: accountError } = await admin.supabase
-    .from("company_billing_accounts")
-    .select("status, enforcement_started_at")
-    .eq("organization_id", organizationId).maybeSingle();
-  if (selectionsError || accountError) {
-    return NextResponse.json({ error: "Billing choices could not be checked." }, { status: 503 });
+  const { data: project, error: projectError } = await admin.supabase.from("projects")
+    .select("id, requires_payment").eq("organization_id", organizationId).eq("id", projectId).maybeSingle();
+  if (projectError) return NextResponse.json({ error: "Site could not be checked." }, { status: 503 });
+  if (!project?.requires_payment) {
+    return NextResponse.json({ error: "Existing free sites do not need another checkout." }, { status: 409 });
   }
-  const requested = selections?.filter((site) => site.status === "requested") ?? [];
-  const projectIds = requested.map((site) => site.project_id).sort();
-  if (requested.length < 1 ||
-      selections?.some((site) => site.status === "paid") ||
-      (account !== null && account.status !== "draft") ||
-      account?.enforcement_started_at) {
-    return NextResponse.json({ error: "A fresh company billing request is required." }, { status: 409 });
-  }
+  const projectIds = [projectId];
 
   try {
     const planId = process.env.RAZORPAY_TEST_SITE_PLAN_ID ?? "";
@@ -70,7 +60,7 @@ async function startCheckout(request: NextRequest) {
         !await store.find(existing.subscriptionId)) {
       return NextResponse.json({ error: "This older checkout has no durable site selection. Operator reconciliation is required; it will not be credited." }, { status: 409 });
     }
-    const { created, link } = await store.reserve(organizationId, admin.user.id, planId);
+    const { created, link } = await store.reserve(organizationId, admin.user.id, planId, projectId);
     if (link.project_ids.join(",") !== projectIds.join(",")) {
       return NextResponse.json({ error: "Site choices changed. Review the reserved checkout before continuing." }, { status: 409 });
     }
@@ -81,26 +71,27 @@ async function startCheckout(request: NextRequest) {
       plan_id: planId,
       quantity: link.quantity,
       total_count: 120,
-      expire_by: Math.floor(Date.now() / 1000) + 24 * 60 * 60,
       notes: subscriptionNotes(link),
     }) : await fetchTestSubscription(link.subscription_id!);
-    if (!/^sub_[A-Za-z0-9]+$/.test(subscription.id) ||
-        !subscriptionMatches({ ...link, subscription_id: subscription.id }, subscription, plan) ||
-        subscription.status !== "created") {
+    if (!/^sub_[A-Za-z0-9]+$/.test(subscription.id) || link.quantity !== 1 ||
+        !subscriptionMatches({ ...link, subscription_id: subscription.id }, subscription, plan)) {
       throw new Error("Unexpected Test Mode subscription response.");
+    }
+    if (subscription.status !== "created") {
+      return NextResponse.json({ error: "This site already has a subscription. Payment verification may still be pending; no second subscription will be created." }, { status: 409 });
     }
     // Never return Checkout identifiers until the binding has committed. An
     // uncertain POST/bind remains reserved forever until explicitly reconciled.
     if (created) await store.bind(link.id, subscription.id);
-    const amountPaise = monthlyCompanyTotalPaise(link.quantity);
+    const amountPaise = SITE_MONTHLY_PAISE;
     const response = NextResponse.json({
       subscriptionId: subscription.id, keyId: razorpayTestKeyId(),
-      siteCount: requested.length, amountPaise,
+      siteCount: 1, amountPaise,
     });
-    response.cookies.set(TEST_INTENT_COOKIE, sealTestIntent({
+    response.cookies.set(`${TEST_INTENT_COOKIE}_${subscription.id}`, sealTestIntent({
       subscriptionId: subscription.id,
       organizationId, userId: admin.user.id, planId, projectIds,
-      siteCount: requested.length, amountPaise,
+      siteCount: 1, amountPaise,
       expiresAt: Date.now() + 24 * 60 * 60 * 1000,
     }, secret), {
       httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production",

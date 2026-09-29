@@ -66,9 +66,9 @@ export function CloudBillingGate({
       <h2>
         {access === "loading" ? "Checking site access…" :
           access === "error" ? "Site access could not be checked" :
-          access === "expired" ? "Company access has ended" : "This site is not covered"}
+          access === "expired" ? "This site's paid access has ended" : "This site is pending payment"}
       </h2>
-      {access === "uncovered" && <p>Ask your company Super Admin to choose this site for a paid slot.</p>}
+      {access === "uncovered" && <p>Your company Super Admin can continue this site’s checkout from Projects. Only a verified captured payment unlocks it.</p>}
       {access === "expired" && <p>Contact your company Super Admin about the paid period.</p>}
       {access === "error" && (
         <Button type="button" variant="secondary" onClick={() => void check(true)}>
