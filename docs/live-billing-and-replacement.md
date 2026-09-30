@@ -126,3 +126,47 @@ backup/restore rehearsal and approved business notices remain production gates.
 Handwritten database types must be regenerated from the approved applied schema.
 
 Official field reference: [Razorpay subscription entity and operations](https://github.com/razorpay/razorpay-node/blob/master/documents/subscription.md).
+
+## Focused local paid-through verification — 2026-09-30
+
+No application or migration change was needed for the reviewed expiry,
+cycle-end cancellation and same-site successor rules. The following new tests
+passed without rerunning the previously passing broad suites:
+
+- `node scripts/test-billing-sql.mjs supabase/tests/site_paid_period_boundaries.test.sql`
+  — **173 assertions passed**, all rolled back; local migration inventory unchanged.
+- `npm test -- tests/razorpay-period-boundaries.test.ts`
+  — **6 tests passed**, provider GET responses simulated.
+
+The SQL test uses the existing disposable `supabase_db_constat-1` container. It
+instruments clock reads in the installed Test settlement/replacement/access
+functions only within one rollback-only transaction, preserving their other
+logic and actual RLS. It restores and checks the original function definitions
+before rollback. No clock override is added to runtime code or hosted schemas.
+
+At one microsecond before, exactly at, and one microsecond after the paid end,
+the actual access RPC, authenticated operational SELECT/INSERT and effective
+slot count are checked for Super Admin and assigned Employee. Coverage is a
+half-open interval: `period_start <= now() < period_end`. Without a verified
+renewal, operations are denied exactly at the end, without waiting for cron or
+a cancellation webhook. An independently verified contiguous renewal covers
+its own interval; duplicate settlement adds no time or slots. Accepted cycle-end
+cancellation preserves the current paid interval but grants no next interval.
+Expiry preserves records and grandfathered free-site access.
+
+The test also reserves exactly one same-site successor at the verified terminal
+boundary, proves reservation alone grants no access, then settles only that
+successor's own captured-payment/paid-invoice evidence. Replay grants no extra
+entitlement, and a late predecessor renewal cannot fund a competing interval.
+The renewed and successor periods both expire at their own exact end. Unit tests
+check the server's terminal/invoice validation at millisecond boundaries,
+including a later paid renewal when provider subscription dates lag behind it.
+
+These are **local controlled-clock results**, not observations of real hosted
+time passing or a new replacement checkout. Genuine staging cycle-end
+cancellation, elapsed expiry and replacement remain separately gated on owner
+approval, the actual paid-through time and terminal provider evidence. No hosted
+cancellation, date change, payment or subscription creation was performed for
+this focused check. The UI may refresh its displayed status on its existing
+60-second/focus/visibility checks; database authorization uses database time on
+each new request rather than trusting that displayed status.
