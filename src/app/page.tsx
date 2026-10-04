@@ -83,13 +83,13 @@ export default async function Landing() {
                 <p>{copy}</p>
               </article>
             ))}
-          </div>
-          <div className="custom-tracking-note">
-            <h3>Custom Tracking</h3>
-            <p>
-              Every site works differently. Add site-specific parameters and
-              choose which numeric totals appear on your dashboard.
-            </p>
+            <div className="custom-tracking-note">
+              <h3>Custom Tracking</h3>
+              <p>
+                Every site works differently. Add site-specific parameters and
+                choose which numeric totals appear on your dashboard.
+              </p>
+            </div>
           </div>
         </section>
 

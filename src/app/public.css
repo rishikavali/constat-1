@@ -2006,11 +2006,12 @@
 }
 .custom-tracking-note {
   display: grid;
+  grid-column: 1 / -1;
   grid-template-columns: minmax(180px, 0.36fr) minmax(0, 1fr);
   gap: 24px;
   align-items: start;
   width: 100%;
-  margin-top: 20px;
+  margin-top: 0;
   padding: 20px 24px;
   border-top: 1px solid #d8d8d3;
   border-bottom: 1px solid #d8d8d3;
