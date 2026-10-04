@@ -248,7 +248,7 @@ export default function Landing() {
           <div className="start-now-heading">
             <span className="eyebrow">WHY START NOW</span>
             <h2 id="start-now-title">
-              Start tracking the site you’re running today.
+              Because the site you run today is already generating work and costs.
             </h2>
           </div>
           <div className="start-now-copy">
