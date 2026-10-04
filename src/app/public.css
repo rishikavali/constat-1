@@ -405,6 +405,22 @@
   font-size: 10px;
   color: #777;
 }
+@media (min-width: 1001px) {
+  .landing-footer-top {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+  }
+  .landing-footer-links {
+    display: contents;
+  }
+  .landing-footer-links nav:first-child {
+    justify-self: center;
+  }
+  .landing-footer-links nav:last-child {
+    justify-self: end;
+  }
+}
 .auth-layout {
   min-height: 100vh;
   display: grid;
