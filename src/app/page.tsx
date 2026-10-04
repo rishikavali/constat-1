@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { headers } from "next/headers";
 import {
   ArrowRight,
   Check,
@@ -38,14 +37,7 @@ const sampleDashboardStats = [
   [CircleAlert, "Open site issues", "2", "1 high priority"],
 ] as const;
 
-export default async function Landing() {
-  const hostname = (await headers()).get("host")?.split(":")[0].toLowerCase();
-  const showDemo =
-    demoAccounts.length > 0 &&
-    (hostname === "constat-staging-app.vercel.app" ||
-      (process.env.NODE_ENV === "development" &&
-        (hostname === "localhost" || hostname === "127.0.0.1")));
-
+export default function Landing() {
   return (
     <div className="landing light-landing">
       <LandingNav />
@@ -217,7 +209,7 @@ export default async function Landing() {
               </section>
             </div>
           </div>
-          {showDemo && <TryConStatDisclosure accounts={demoAccounts} />}
+          <TryConStatDisclosure accounts={demoAccounts} />
         </section>
 
         <section className="landing-section light-benefits">

@@ -52,7 +52,7 @@ export function TryConStatDisclosure({
                 </article>
               ))}
             </div>
-            <Link href="/login" className="btn btn-primary">
+            <Link href="/demo-login" className="btn btn-primary">
               Go to login <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>

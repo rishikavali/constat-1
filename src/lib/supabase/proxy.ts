@@ -4,7 +4,7 @@ import { DEMO_MODE_COOKIE } from "@/lib/auth-mode";
 import { sameOriginRedirect } from "@/lib/same-origin-redirect";
 import type { Database } from "./database.types";
 
-const PUBLIC_ROUTES = new Set(["/", "/login", "/signup", "/pricing", "/policies/terms", "/policies/privacy", "/policies/support", "/policies/cancellation-refunds"]);
+const PUBLIC_ROUTES = new Set(["/", "/login", "/demo-login", "/signup", "/pricing", "/policies/terms", "/policies/privacy", "/policies/support", "/policies/cancellation-refunds"]);
 
 function isPublicRoute(pathname: string) {
   return (
@@ -63,6 +63,10 @@ export async function updateSession(request: NextRequest) {
   const isAuthenticated = Boolean(data?.claims?.sub);
   const isDemo = request.cookies.get(DEMO_MODE_COOKIE)?.value === "1";
   const pathname = request.nextUrl.pathname;
+
+  if (isDemo && pathname.startsWith("/api/razorpay/")) {
+    return NextResponse.json({ error: "Billing is unavailable in the demo." }, { status: 403 });
+  }
 
   if (!isPublicRoute(pathname) && !isAuthenticated && !isDemo) {
     const search = new URLSearchParams({ next: pathname });

@@ -8,6 +8,7 @@ import { z } from "zod";
 import { ArrowLeft, ArrowRight, Clock3, ShieldCheck } from "lucide-react";
 import { useStore } from "./store";
 import { PublicBrand } from "./public-brand";
+import { DemoCredentials, type DemoAccount } from "./demo-credentials";
 import { Button, Field } from "./ui";
 import { signupSchema } from "@/lib/auth-models";
 type FormData = z.infer<typeof signupSchema> & { identifier: string };
@@ -19,7 +20,13 @@ function loginDestination() {
     : "/dashboard";
 }
 
-export function AuthPage({ signup = false }: { signup?: boolean }) {
+export function AuthPage({
+  signup = false,
+  demoAccounts,
+}: {
+  signup?: boolean;
+  demoAccounts?: readonly DemoAccount[];
+}) {
   const { login, signup: registerAccount, ready, authError } = useStore();
   const router = useRouter();
   const [error, setError] = useState("");
@@ -64,8 +71,8 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
     }
   }
   return (
-    <main className="auth-layout" id="main-content">
-      <aside className="auth-visual">
+    <main className={`auth-layout${demoAccounts ? " demo-auth-layout" : ""}`} id="main-content">
+      {demoAccounts ? <DemoCredentials accounts={demoAccounts} /> : <aside className="auth-visual">
         <Image
           src="/images/landing/constat-crane-building.png"
           alt="Tower crane above a building under construction"
@@ -80,7 +87,7 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
             <p>One simple place for your construction operations.</p>
           </div>
         </div>
-      </aside>
+      </aside>}
       <section className="auth-form-area">
         <div className="auth-mobile-brand">
           <PublicBrand />
@@ -89,12 +96,14 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
           <Link href="/" className="back-home">
             <ArrowLeft size={15} /> Back to Home
           </Link>
-          <span className="eyebrow">YOUR SITE WORKSPACE</span>
-          <h1>{signup ? "Join your site team." : "Welcome back."}</h1>
+          <span className="eyebrow">{demoAccounts ? "EXPLORE THE DEMO" : "YOUR SITE WORKSPACE"}</span>
+          <h1>{signup ? "Join your site team." : demoAccounts ? "Demo login" : "Welcome back."}</h1>
           <p>
             {signup
               ? "Create your account, then create a company or enter an Employee invitation."
-              : "Sign in to see what’s happening on site."}
+              : demoAccounts
+                ? "Copy an account’s email and password, then sign in to explore the sample site."
+                : "Sign in to see what’s happening on site."}
           </p>
           <form onSubmit={handleSubmit(submit)} noValidate>
             {signup ? (

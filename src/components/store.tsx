@@ -573,6 +573,17 @@ export function StoreProvider({
       );
       await auth.hydrate(repo.initialDemoProjectId());
       await auth.login(identifier, password);
+      // A demo session must never carry a previous customer's Supabase identity.
+      explicitAuthOperationRef.current = true;
+      try {
+        const result = await supabase.auth.signOut();
+        if (result.error) throw new Error(result.error.message);
+      } catch (caught) {
+        auth.logout();
+        throw caught;
+      } finally {
+        explicitAuthOperationRef.current = false;
+      }
       const response = await fetch("/auth/demo", { method: "POST" });
       if (!response.ok) throw new Error("Could not start the local demo.");
       const localProject = repo.getSnapshot().projects[0];
