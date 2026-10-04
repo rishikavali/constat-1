@@ -301,17 +301,25 @@ export default async function Landing() {
         </section>
       </main>
       <footer className="landing-footer">
-        <div>
-          <PublicBrand />
-          <p>Construction Operations Tracker</p>
+        <div className="landing-footer-content">
+          <div className="landing-footer-top">
+            <div className="landing-footer-brand">
+              <PublicBrand />
+              <p>Construction Operations Tracker</p>
+            </div>
+            <div className="landing-footer-links">
+              <nav aria-label="Footer navigation">
+                <a href="#features">Features</a>
+                <Link href="/login">Login</Link>
+                <Link href="/signup">Register</Link>
+              </nav>
+              <nav aria-label="Policy navigation"><PolicyLinks /></nav>
+            </div>
+          </div>
+          <div className="landing-footer-bottom">
+            <small>© {new Date().getFullYear()} ConStat</small>
+          </div>
         </div>
-        <nav aria-label="Footer navigation">
-          <a href="#features">Features</a>
-          <Link href="/login">Login</Link>
-          <Link href="/signup">Register</Link>
-        </nav>
-        <small>© {new Date().getFullYear()} ConStat</small>
-        <nav aria-label="Policy navigation"><PolicyLinks /></nav>
       </footer>
     </div>
   );
