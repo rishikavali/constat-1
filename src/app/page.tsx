@@ -253,13 +253,13 @@ export default function Landing() {
           </div>
           <div className="start-now-copy">
             <p>
-              It’s easy to say you’ll start on the next project. But opening a
-              new site is busy, and tracking can slip again while today’s
-              labour, materials, fuel and expenses keep adding up.
+              Waiting for the next site means another day without a clear view
+              of this one. Start tracking today’s work and costs while you can
+              still act on them.
             </p>
             <p>
-              You don’t need a complete history to begin. Add an ongoing site,
-              record what happens today and build a clearer picture from here.
+              You don’t need a complete history to begin. Record what happens
+              today and build a clearer picture from here.
             </p>
             <Link href="/signup" className="btn start-now-button">
               Start with your current site
