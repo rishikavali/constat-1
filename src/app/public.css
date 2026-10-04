@@ -1604,10 +1604,10 @@
   background: rgba(255, 255, 255, 0.97);
 }
 .light-hero {
-  min-height: 610px;
+  min-height: 540px;
   max-width: 1440px;
   margin: auto;
-  padding: 74px max(5%, calc((100vw - 1320px) / 2));
+  padding: 48px max(5%, calc((100vw - 1320px) / 2));
   display: grid;
   grid-template-columns: minmax(390px, 0.9fr) minmax(500px, 1.1fr);
   align-items: center;
@@ -1620,7 +1620,7 @@
 }
 .light-hero-copy h1 {
   max-width: 620px;
-  margin: 22px 0;
+  margin: 0 0 22px;
   color: #111;
   font-size: clamp(49px, 5.2vw, 74px);
   line-height: 1.04;
@@ -1668,7 +1668,7 @@
 
 .hero-construction-visual {
   position: relative;
-  min-height: 500px;
+  min-height: 440px;
   overflow: hidden;
   background:
     url("/images/landing/constat-crane-building.png") right bottom / cover
@@ -1894,6 +1894,7 @@
   text-align: right;
 }
 .light-features {
+  padding-block: 48px;
   background: #f7f7f5;
 }
 .light-feature-grid {
@@ -2705,8 +2706,11 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 42px;
-    padding: 53px 7% 55px;
+    gap: 32px;
+    padding: 36px 7%;
+  }
+  .light-features {
+    padding-block: 36px;
   }
   .public-pricing-intro {
     padding-top: 55px;
@@ -2740,7 +2744,7 @@
   }
   .light-hero-copy h1 {
     max-width: 350px;
-    margin: 18px 0;
+    margin: 0 0 18px;
     font-size: 43px;
     line-height: 1.07;
     letter-spacing: -1.8px;
@@ -2759,7 +2763,7 @@
   }
   .hero-construction-visual {
     width: 100%;
-    min-height: 330px;
+    min-height: 300px;
   }
   .hero-construction-visual > img {
     object-position: 72% bottom;
