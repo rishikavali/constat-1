@@ -2152,13 +2152,13 @@
   column-gap: 90px;
   align-items: center;
   padding: 70px max(5%, calc((100vw - 1360px) / 2));
-  background: #111;
-  color: #fff;
+  background: #f7f7f5;
+  color: #111;
 }
 .contractor-line .eyebrow {
   grid-column: 1;
   grid-row: 1;
-  color: #aaa;
+  color: #666;
   font-size: 9px;
 }
 .contractor-line h2 {
@@ -2166,7 +2166,7 @@
   grid-row: 2;
   max-width: 580px;
   margin: 14px 0 0;
-  color: #fff;
+  color: #111;
   font-size: clamp(28px, 3vw, 40px);
 }
 .contractor-line-copy {
@@ -2176,7 +2176,7 @@
 }
 .contractor-line-copy p {
   margin: 0;
-  color: #bbb;
+  color: #5a5a5a;
   font-size: 14px;
   font-weight: 400;
   letter-spacing: 0;
@@ -2186,13 +2186,13 @@
   margin-top: 11px;
 }
 .contractor-line-copy .contractor-line-lead {
-  color: #e2e2df;
+  color: #444;
   font-weight: 550;
 }
 .contractor-line-copy strong {
   display: block;
   margin-top: 14px;
-  color: #fff;
+  color: #111;
   font-size: 14px;
   font-weight: 600;
   line-height: 1.5;
