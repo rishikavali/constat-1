@@ -1977,7 +1977,7 @@
 .light-benefits {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  padding-block: 58px;
+  padding-block: 76px;
   column-gap: 100px;
   row-gap: 0;
   align-items: start;
@@ -2851,7 +2851,7 @@
     margin-top: 27px;
   }
   .light-benefits {
-    padding-block: 44px;
+    padding-block: 56px;
     row-gap: 0;
   }
   .light-benefits-copy {
