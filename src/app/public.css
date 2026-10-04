@@ -1997,7 +1997,7 @@
   margin-top: 14px;
 }
 .light-benefits ul {
-  align-self: center;
+  align-self: end;
   list-style: none;
   padding: 0;
   margin: 0;
@@ -2010,13 +2010,16 @@
   border-bottom: 1px solid #e5e5e2;
   font-size: 13px;
 }
+.light-benefits li:last-child {
+  border-bottom: 0;
+}
 .light-benefits li svg {
   color: #73736f;
 }
 .light-benefits-closing {
   grid-column: 1 / -1;
   width: 100%;
-  padding-top: 18px;
+  padding-top: 22px;
   border-top: 1px solid #deded9;
   font-size: clamp(18px, 2vw, 24px);
   font-weight: 600;
@@ -2840,7 +2843,6 @@
   .light-benefits-closing {
     grid-column: 1;
     margin-top: -13px;
-    padding-top: 18px;
   }
   .start-now {
     gap: 20px;
