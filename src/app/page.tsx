@@ -216,28 +216,6 @@ export default async function Landing() {
               </section>
             </div>
           </div>
-          {showDemo && (
-            <details className="explore-demo">
-              <summary>Explore demo</summary>
-              <div className="explore-demo-content">
-                <p>Use either test account to explore the site workspace.</p>
-                <div className="explore-demo-accounts">
-                  {demoAccounts.map((account) => (
-                    <article key={account.id}>
-                      <strong>
-                        {account.role === "super_admin" ? "Super Admin" : "Employee"}
-                      </strong>
-                      <span>{account.email}</span>
-                      <code>{account.password}</code>
-                    </article>
-                  ))}
-                </div>
-                <Link href="/login" className="btn btn-secondary">
-                  Go to login <ArrowRight size={16} aria-hidden="true" />
-                </Link>
-              </div>
-            </details>
-          )}
         </section>
 
         <section className="landing-section light-benefits">
@@ -292,6 +270,37 @@ export default async function Landing() {
             <strong>People can miss details. Numbers leave a record.</strong>
           </div>
         </section>
+
+        {showDemo && (
+          <section
+            className="landing-section try-constat"
+            aria-labelledby="try-constat-title"
+          >
+            <div className="try-constat-copy">
+              <h2 id="try-constat-title">Try ConStat</h2>
+              <p>Explore the product using either of the existing test accounts.</p>
+              <Link href="/login" className="btn btn-primary">
+                Go to login <ArrowRight size={18} aria-hidden="true" />
+              </Link>
+            </div>
+            <details className="explore-demo">
+              <summary>Test credentials</summary>
+              <div className="explore-demo-content">
+                <div className="explore-demo-accounts">
+                  {demoAccounts.map((account) => (
+                    <article key={account.id}>
+                      <strong>
+                        {account.role === "super_admin" ? "Super Admin" : "Employee"}
+                      </strong>
+                      <span>{account.email}</span>
+                      <code>{account.password}</code>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            </details>
+          </section>
+        )}
 
         <section
           className="landing-section start-now"

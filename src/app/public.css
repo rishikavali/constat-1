@@ -2197,6 +2197,40 @@
   font-weight: 600;
   line-height: 1.5;
 }
+.try-constat {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(32px, 6vw, 88px);
+  padding-block: 64px;
+  background: #e8e8e4;
+}
+.try-constat-copy h2 {
+  margin: 0 0 14px;
+  font-size: clamp(30px, 3vw, 40px);
+}
+.try-constat-copy p {
+  max-width: 440px;
+  color: #555;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.try-constat-copy .btn {
+  min-height: 44px;
+  margin-top: 24px;
+}
+.try-constat .explore-demo {
+  margin-top: 0;
+  padding: 0 20px;
+  border: 1px solid #d4d4cf;
+  background: #fff;
+}
+.try-constat .explore-demo summary {
+  padding: 0;
+}
+.try-constat .explore-demo-content {
+  padding: 0 0 20px;
+}
 
 .public-pricing-page {
   min-height: 100vh;
@@ -2799,6 +2833,11 @@
   }
   .contractor-line-copy {
     margin-top: 22px;
+  }
+  .try-constat {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    padding-block: 50px;
   }
   .product-view-graphic {
     order: 2;
