@@ -15,6 +15,7 @@ import { HeroGraphic } from "@/components/hero-graphic";
 import { LandingNav } from "@/components/landing-nav";
 import { PublicBrand } from "@/components/public-brand";
 import { PolicyLinks } from "@/components/policy-links";
+import { TryConStatDisclosure } from "@/components/try-constat-disclosure";
 import { demoAccounts } from "@/lib/auth-seed";
 
 export const metadata: Metadata = {
@@ -216,28 +217,7 @@ export default async function Landing() {
               </section>
             </div>
           </div>
-          {showDemo && (
-            <details className="explore-demo">
-              <summary>Try ConStat</summary>
-              <div className="explore-demo-content">
-                <p>Explore the product using either of the existing test accounts.</p>
-                <div className="explore-demo-accounts">
-                  {demoAccounts.map((account) => (
-                    <article key={account.id}>
-                      <strong>
-                        {account.role === "super_admin" ? "Super Admin" : "Employee"}
-                      </strong>
-                      <span>{account.email}</span>
-                      <code>{account.password}</code>
-                    </article>
-                  ))}
-                </div>
-                <Link href="/login" className="btn btn-primary">
-                  Go to login <ArrowRight size={18} aria-hidden="true" />
-                </Link>
-              </div>
-            </details>
-          )}
+          {showDemo && <TryConStatDisclosure accounts={demoAccounts} />}
         </section>
 
         <section className="landing-section light-benefits">
