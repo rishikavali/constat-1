@@ -237,7 +237,9 @@ export default function Landing() {
             ))}
           </ul>
           <strong className="light-benefits-closing">
-            Better records. Clearer decisions. Greater accountability.
+            <span>Better records.</span>{" "}
+            <span>Clearer decisions.</span>{" "}
+            <span>Greater accountability.</span>
           </strong>
         </section>
 

@@ -1978,9 +1978,12 @@
   grid-template-columns: 1fr 1fr;
   padding-block: 58px;
   column-gap: 100px;
-  row-gap: 14px;
+  row-gap: 0;
   align-items: start;
   background: #fff;
+}
+.light-benefits-copy {
+  padding-bottom: 14px;
 }
 .light-benefits-copy h2 {
   max-width: 560px;
@@ -1997,6 +2000,8 @@
   margin-top: 14px;
 }
 .light-benefits ul {
+  display: grid;
+  grid-auto-rows: 1fr;
   align-self: end;
   list-style: none;
   padding: 0;
@@ -2017,6 +2022,9 @@
   color: #73736f;
 }
 .light-benefits-closing {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 16px;
   grid-column: 1 / -1;
   width: 100%;
   padding-top: 22px;
@@ -2836,13 +2844,19 @@
   }
   .light-benefits ul {
     align-self: stretch;
+    margin-top: 27px;
   }
   .light-benefits {
     padding-block: 44px;
+    row-gap: 0;
+  }
+  .light-benefits-copy {
+    padding-bottom: 0;
   }
   .light-benefits-closing {
     grid-column: 1;
-    margin-top: -13px;
+    grid-template-columns: 1fr;
+    row-gap: 6px;
   }
   .start-now {
     gap: 20px;
