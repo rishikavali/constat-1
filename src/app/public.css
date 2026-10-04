@@ -1712,11 +1712,10 @@
   margin-bottom: 0;
 }
 .how-constat {
-  padding-block: 48px;
   background: #fff;
 }
 .how-constat .light-section-heading {
-  margin-bottom: 28px;
+  margin-bottom: 34px;
 }
 .how-constat-steps {
   display: grid;
@@ -1757,7 +1756,6 @@
   line-height: 1.7;
 }
 .sample-dashboard-section {
-  padding-block: 48px;
   border-top: 1px solid #eeeeeb;
   border-bottom: 1px solid #deded9;
   background: #fff;
@@ -1767,7 +1765,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(300px, 0.8fr);
   align-items: end;
   gap: 64px;
-  margin-bottom: 30px;
+  margin-bottom: 38px;
 }
 .sample-dashboard-intro h2 {
   margin: 11px 0 0;
@@ -2775,11 +2773,7 @@
     background: linear-gradient(180deg, #fff 0%, transparent 19%);
   }
   .how-constat .light-section-heading {
-    margin-bottom: 22px;
-  }
-  .how-constat,
-  .sample-dashboard-section {
-    padding-block: 36px;
+    margin-bottom: 25px;
   }
   .how-constat-steps {
     grid-template-columns: 1fr;
@@ -2804,7 +2798,7 @@
   }
   .sample-dashboard-intro {
     display: block;
-    margin-bottom: 24px;
+    margin-bottom: 28px;
   }
   .sample-dashboard-intro > p {
     margin-top: 15px;
