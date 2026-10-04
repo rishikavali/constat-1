@@ -50,6 +50,10 @@ export default function Landing() {
             <p className="light-hero-statement">
               Track resources. Verify work. Control costs.
             </p>
+            <Link href="/signup" className="btn btn-primary light-hero-button">
+              Start tracking your site
+              <ArrowRight size={18} aria-hidden="true" />
+            </Link>
           </div>
           <HeroGraphic priority />
         </section>

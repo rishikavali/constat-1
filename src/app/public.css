@@ -1655,6 +1655,9 @@
   height: 1px;
   background: #aaa;
 }
+.light-hero-button {
+  margin-top: 26px;
+}
 .simple-text-link {
   min-height: 44px;
   display: inline-flex;
@@ -2755,6 +2758,11 @@
     margin-top: 25px;
     padding-top: 17px;
     font-size: 13px;
+  }
+  .light-hero-button {
+    width: 100%;
+    justify-content: space-between;
+    white-space: normal;
   }
   .simple-text-link {
     padding-left: 8px;
