@@ -85,7 +85,7 @@ export default async function Landing() {
               </article>
             ))}
             <div className="custom-tracking-note">
-              <h3>Custom Tracking</h3>
+              <h3>Manage Tracking Metrics</h3>
               <p>
                 Every site works differently. Add site-specific parameters and
                 choose which numeric totals appear on your dashboard.
