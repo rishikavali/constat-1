@@ -375,7 +375,7 @@
 .landing-footer-top {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 48px;
   padding-bottom: 36px;
 }
@@ -385,17 +385,16 @@
   margin-top: 12px;
 }
 .landing-footer-links {
-  display: grid;
-  grid-template-columns: max-content max-content;
-  align-items: start;
-  gap: 56px;
+  display: flex;
+  align-items: center;
+  gap: 48px;
 }
 .landing-footer-links nav {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
+  align-items: center;
+  gap: 20px;
   font-size: 12px;
+  white-space: nowrap;
 }
 .landing-footer-bottom {
   border-top: 1px solid #deded9;
@@ -720,6 +719,15 @@
   .landing-nav nav {
     gap: 20px;
   }
+  .landing-footer-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 24px;
+  }
+  .landing-footer-links {
+    justify-content: space-between;
+    gap: 24px;
+  }
 }
 @media (max-width: 700px) {
   .landing-nav {
@@ -854,12 +862,21 @@
   }
   .landing-footer-top {
     flex-direction: column;
+    align-items: flex-start;
     gap: 28px;
     padding-bottom: 28px;
   }
   .landing-footer-links {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+    align-items: flex-start;
     gap: 22px;
+    width: 100%;
+  }
+  .landing-footer-links nav {
+    flex-wrap: wrap;
+    column-gap: 18px;
+    row-gap: 10px;
+    white-space: normal;
   }
   .auth-layout {
     display: block;
