@@ -1976,8 +1976,9 @@
 .light-benefits {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  padding-block: 58px;
   column-gap: 100px;
-  row-gap: 18px;
+  row-gap: 14px;
   align-items: start;
   background: #fff;
 }
@@ -2833,9 +2834,12 @@
   .light-benefits ul {
     align-self: stretch;
   }
+  .light-benefits {
+    padding-block: 44px;
+  }
   .light-benefits-closing {
     grid-column: 1;
-    margin-top: -9px;
+    margin-top: -13px;
     padding-top: 18px;
   }
   .start-now {
