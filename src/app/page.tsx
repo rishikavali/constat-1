@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import {
   ArrowRight,
   Check,
@@ -14,7 +15,7 @@ import { HeroGraphic } from "@/components/hero-graphic";
 import { LandingNav } from "@/components/landing-nav";
 import { PublicBrand } from "@/components/public-brand";
 import { PolicyLinks } from "@/components/policy-links";
-import { TryConStat } from "@/components/try-constat";
+import { demoAccounts } from "@/lib/auth-seed";
 
 export const metadata: Metadata = {
   title: "ConStat — Construction Operations Tracker",
@@ -36,7 +37,14 @@ const sampleDashboardStats = [
   [CircleAlert, "Open site issues", "2", "1 high priority"],
 ] as const;
 
-export default function Landing() {
+export default async function Landing() {
+  const hostname = (await headers()).get("host")?.split(":")[0].toLowerCase();
+  const showDemo =
+    demoAccounts.length > 0 &&
+    (hostname === "constat-staging-app.vercel.app" ||
+      (process.env.NODE_ENV === "development" &&
+        (hostname === "localhost" || hostname === "127.0.0.1")));
+
   return (
     <div className="landing light-landing">
       <LandingNav />
@@ -208,6 +216,28 @@ export default function Landing() {
               </section>
             </div>
           </div>
+          {showDemo && (
+            <details className="explore-demo">
+              <summary>Explore demo</summary>
+              <div className="explore-demo-content">
+                <p>Use either test account to explore the site workspace.</p>
+                <div className="explore-demo-accounts">
+                  {demoAccounts.map((account) => (
+                    <article key={account.id}>
+                      <strong>
+                        {account.role === "super_admin" ? "Super Admin" : "Employee"}
+                      </strong>
+                      <span>{account.email}</span>
+                      <code>{account.password}</code>
+                    </article>
+                  ))}
+                </div>
+                <Link href="/login" className="btn btn-secondary">
+                  Go to login <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              </div>
+            </details>
+          )}
         </section>
 
         <section className="landing-section light-benefits">
@@ -247,6 +277,22 @@ export default function Landing() {
           </strong>
         </section>
 
+        <section className="contractor-line" aria-label="ConStat origin">
+          <span className="eyebrow">WHY WE BUILT CONSTAT</span>
+          <h2>Built by contractors, for contractors.</h2>
+          <div className="contractor-line-copy">
+            <p className="contractor-line-lead">
+              From our own experience as contractors, we learned that trust
+              matters—but site operations still need verification.
+            </p>
+            <p>
+              ConStat turns daily records into accountability, helping prevent
+              waste, misuse and unnecessary costs.
+            </p>
+            <strong>People can miss details. Numbers leave a record.</strong>
+          </div>
+        </section>
+
         <section
           className="landing-section start-now"
           aria-labelledby="start-now-title"
@@ -271,34 +317,6 @@ export default function Landing() {
               Start with your current site
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
-          </div>
-        </section>
-
-        <TryConStat />
-
-        <section className="landing-section light-cta">
-          <div>
-            <span className="eyebrow">GET CONSTAT</span>
-            <h2>Run your site with better visibility.</h2>
-            <p>Keep your construction records in one simple system.</p>
-          </div>
-          <Link href="/pricing" className="btn btn-primary">
-            View pricing <ArrowRight size={18} />
-          </Link>
-        </section>
-        <section className="contractor-line" aria-label="ConStat origin">
-          <span className="eyebrow">WHY WE BUILT CONSTAT</span>
-          <h2>Built by contractors, for contractors.</h2>
-          <div className="contractor-line-copy">
-            <p className="contractor-line-lead">
-              From our own experience as contractors, we learned that trust
-              matters—but site operations still need verification.
-            </p>
-            <p>
-              ConStat turns daily records into accountability, helping prevent
-              waste, misuse and unnecessary costs.
-            </p>
-            <strong>People can miss details. Numbers leave a record.</strong>
           </div>
         </section>
       </main>

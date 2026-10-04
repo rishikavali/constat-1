@@ -10,7 +10,6 @@ import { useStore } from "./store";
 import { PublicBrand } from "./public-brand";
 import { Button, Field } from "./ui";
 import { signupSchema } from "@/lib/auth-models";
-import { demoAccounts } from "@/lib/auth-seed";
 type FormData = z.infer<typeof signupSchema> & { identifier: string };
 
 function loginDestination() {
@@ -196,22 +195,6 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
               {signup ? "Login" : "Sign Up"}
             </Link>
           </p>
-          {!signup && (
-            <details className="demo-credentials">
-              <summary>Demo Credentials</summary>
-              {demoAccounts.map((a) => (
-                <div key={a.id}>
-                  <strong>
-                    {a.role === "super_admin" ? "Super Admin" : "Employee"}
-                  </strong>
-                  <span>
-                    {a.email} · {a.username}
-                  </span>
-                  <code>{a.password}</code>
-                </div>
-              ))}
-            </details>
-          )}
           <p className="demo-disclaimer">
             <ShieldCheck size={16} /> Registered accounts and project access use
             Supabase. Registered machinery syncs too; demo accounts and their
