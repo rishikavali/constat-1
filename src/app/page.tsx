@@ -105,7 +105,7 @@ export default function Landing() {
               <div>
                 <h3>Record the day</h3>
                 <p>
-                  The site team records resource use, labour, machinery,
+                  Your site team records resource use, labour, machinery,
                   materials, work completed, costs and issues.
                 </p>
               </div>
