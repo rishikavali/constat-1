@@ -49,13 +49,13 @@
   font-weight: 550;
 }
 .landing-nav .landing-pricing-accent {
-  background: #d6ad68;
-  border-color: #bd8e42;
+  background: #d0ae4e;
+  border-color: #d0ae4e;
   color: #201a12;
 }
 .landing-nav .landing-pricing-accent:hover {
-  background: #c99b50;
-  border-color: #9f7028;
+  background: #b98b38;
+  border-color: #b98b38;
   color: #17120c;
 }
 .landing-nav .landing-pricing-accent:focus-visible {
