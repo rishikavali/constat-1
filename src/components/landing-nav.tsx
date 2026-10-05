@@ -3,7 +3,13 @@ import Link from "next/link";
 import { useState } from "react";
 import { Menu, X, ArrowRight } from "lucide-react";
 import { PublicBrand } from "./public-brand";
-export function LandingNav() {
+export function LandingNav({
+  showPricingLink = true,
+  pricingAccent = false,
+}: {
+  showPricingLink?: boolean;
+  pricingAccent?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <header className="landing-nav">
@@ -29,9 +35,14 @@ export function LandingNav() {
           Features
         </Link>
         <Link href="/login">Login</Link>
-        <Link href="/pricing" className="btn btn-primary">
-          View pricing <ArrowRight size={16} />
-        </Link>
+        {showPricingLink && (
+          <Link
+            href="/pricing"
+            className={`btn btn-primary${pricingAccent ? " landing-pricing-accent" : ""}`}
+          >
+            View pricing <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        )}
       </nav>
     </header>
   );

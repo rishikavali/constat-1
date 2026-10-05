@@ -21,7 +21,7 @@ const includedFeatures = [
 export default function PricingPage() {
   return (
     <div className="landing light-landing public-pricing-page">
-      <LandingNav />
+      <LandingNav showPricingLink={false} />
       <main id="main-content">
         <section className="landing-section public-pricing-intro">
           <span className="eyebrow">PRICING</span>

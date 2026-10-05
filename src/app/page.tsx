@@ -40,7 +40,7 @@ const sampleDashboardStats = [
 export default function Landing() {
   return (
     <div className="landing light-landing">
-      <LandingNav />
+      <LandingNav pricingAccent />
       <main id="main-content">
         <section className="light-hero">
           <div className="light-hero-copy">

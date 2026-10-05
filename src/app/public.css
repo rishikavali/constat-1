@@ -48,6 +48,20 @@
   font-size: 13px;
   font-weight: 550;
 }
+.landing-nav .landing-pricing-accent {
+  background: #d6ad68;
+  border-color: #bd8e42;
+  color: #201a12;
+}
+.landing-nav .landing-pricing-accent:hover {
+  background: #c99b50;
+  border-color: #9f7028;
+  color: #17120c;
+}
+.landing-nav .landing-pricing-accent:focus-visible {
+  outline: 3px solid #765019;
+  outline-offset: 3px;
+}
 .landing .btn {
   min-height: 46px;
   padding: 0 24px;
