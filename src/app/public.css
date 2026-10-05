@@ -2390,10 +2390,11 @@
   padding-top: 86px;
   padding-bottom: 54px;
   border-bottom: 1px solid #deded9;
+  text-align: center;
 }
 .public-pricing-intro h1 {
   max-width: 760px;
-  margin: 18px 0 20px;
+  margin: 18px auto 20px;
   font-size: clamp(46px, 5vw, 70px);
   font-weight: 570;
   letter-spacing: -2.7px;
@@ -2401,30 +2402,35 @@
 }
 .public-pricing-intro > p {
   max-width: 650px;
+  margin-inline: auto;
   color: #555;
   font-size: 16px;
   line-height: 1.75;
 }
 .public-pricing-plans-section {
   padding-top: 54px;
+  padding-bottom: 86px;
 }
 .public-pricing-plans {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
-  max-width: 1100px;
+  width: min(100%, 1080px);
+  margin-inline: auto;
 }
 .public-pricing-plans.single-plan {
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 560px;
+  max-width: 1080px;
 }
 .public-pricing-plan {
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 34px;
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: clamp(36px, 5vw, 72px);
+  padding: clamp(36px, 4vw, 56px);
   border: 1px solid #d8d8d3;
   background: #fff;
+}
+.public-pricing-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }
 .public-pricing-plan h2 {
   margin: 0;
@@ -2452,38 +2458,97 @@
   font-size: 13px;
 }
 .public-pricing-site {
-  margin-top: 14px;
+  max-width: 370px;
+  margin-top: 20px;
+  line-height: 1.65;
 }
 .public-pricing-savings {
   margin-top: 10px;
   color: #333;
   font-weight: 600;
 }
-.public-pricing-plan ul {
-  margin: 28px 0 30px;
+.public-pricing-benefits {
+  min-width: 0;
+  padding-left: clamp(30px, 4vw, 56px);
+  border-left: 1px solid #e2e2de;
+}
+.public-pricing-benefits h3 {
+  margin: 0 0 18px;
+  font-size: 17px;
+}
+.public-pricing-benefits ul {
+  margin: 0;
   padding: 0;
   border-top: 1px solid #e2e2de;
   list-style: none;
 }
-.public-pricing-plan li {
+.public-pricing-benefits li {
   display: flex;
   align-items: flex-start;
   gap: 11px;
-  padding: 13px 0;
+  padding: 14px 0;
   border-bottom: 1px solid #e2e2de;
   color: #444;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.55;
 }
-.public-pricing-plan li svg {
+.public-pricing-benefits li svg {
   flex: 0 0 auto;
   margin-top: 2px;
   color: #666;
 }
-.public-pricing-plan > .btn {
-  width: 100%;
+.public-pricing-summary > .btn {
+  width: min(100%, 235px);
   justify-content: space-between;
-  margin-top: auto;
+  margin-top: 34px;
+}
+.public-pricing-billing {
+  width: min(100%, 1080px);
+  margin: 64px auto 0;
+}
+.public-pricing-billing > h2 {
+  margin: 0 0 30px;
+  font-size: clamp(27px, 2.7vw, 34px);
+}
+.public-pricing-billing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 34px;
+}
+.public-pricing-billing-grid > div {
+  min-width: 0;
+  padding-top: 21px;
+  border-top: 1px solid #d8d8d3;
+}
+.public-pricing-billing-grid h3 {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+.public-pricing-billing-grid p {
+  margin: 0;
+  color: #555;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.public-pricing-billing-grid a {
+  color: #111;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+@media (max-width: 850px) {
+  .public-pricing-plan {
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+  .public-pricing-benefits {
+    padding: 28px 0 0;
+    border-left: 0;
+    border-top: 1px solid #e2e2de;
+  }
+  .public-pricing-billing-grid {
+    grid-template-columns: 1fr;
+    gap: 27px;
+  }
 }
 
 .light-buy-page {
@@ -2816,13 +2881,19 @@
   }
   .public-pricing-plans-section {
     padding-top: 38px;
-  }
-  .public-pricing-plans {
-    grid-template-columns: 1fr;
-    gap: 18px;
+    padding-bottom: 58px;
   }
   .public-pricing-plan {
     padding: 27px 20px;
+  }
+  .public-pricing-summary > .btn {
+    width: 100%;
+  }
+  .public-pricing-billing {
+    margin-top: 48px;
+  }
+  .public-pricing-billing > h2 {
+    margin-bottom: 25px;
   }
   .public-pricing-price {
     align-items: flex-end;

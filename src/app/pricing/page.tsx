@@ -26,9 +26,7 @@ export default function PricingPage() {
         <section className="landing-section public-pricing-intro">
           <span className="eyebrow">PRICING</span>
           <h1>Simple pricing for every site.</h1>
-          <p>
-            Each paid site has its own monthly subscription and renewal date.
-          </p>
+          <p>One clear monthly price for each active construction site.</p>
         </section>
 
         <section
@@ -37,50 +35,88 @@ export default function PricingPage() {
         >
           <div className="public-pricing-plans single-plan">
             <article className="public-pricing-plan">
-              <h2>Monthly</h2>
-              <div className="public-pricing-price">
-                <strong>₹2,999</strong>
-                <span>per site, per month</span>
+              <div className="public-pricing-summary">
+                <h2>Monthly</h2>
+                <div className="public-pricing-price">
+                  <strong>₹2,999</strong>
+                  <span>per site, per month</span>
+                </div>
+                <p className="public-pricing-site">
+                  Every active site is ₹2,999 per month, including GST. There is
+                  no trial or site cap.
+                </p>
+                <Link href="/signup" className="btn btn-primary">
+                  Register <ArrowRight size={17} aria-hidden="true" />
+                </Link>
               </div>
-              <p className="public-pricing-site">
-                Every active site is ₹2,999 per month, including GST. There is
-                no trial or site cap.
-              </p>
-              <p className="public-pricing-site">
-                A new site starts its own ₹2,999 monthly subscription. Access begins
-                only after its first captured payment and paid invoice are verified.
-              </p>
-              <p className="public-pricing-site">
-                Only Test Mode checkout is available on staging. Registration does not charge you. Live billing is not enabled.
-              </p>
-              <p className="public-pricing-site">Cancel future renewals through Site subscriptions. Verified paid access continues through the paid period. <Link href="/policies/cancellation-refunds">Cancellation and refund information</Link>.</p>
-              <ul>
-                {includedFeatures.map((feature) => (
-                  <li key={feature}>
-                    <Check size={16} aria-hidden="true" />
-                    <span>{feature}</span>
-                  </li>
-                ))}
-              </ul>
-              <Link href="/signup" className="btn btn-primary">
-                Register <ArrowRight size={17} aria-hidden="true" />
-              </Link>
+              <div className="public-pricing-benefits">
+                <h3>Included with every site</h3>
+                <ul>
+                  {includedFeatures.map((feature) => (
+                    <li key={feature}>
+                      <Check size={16} aria-hidden="true" />
+                      <span>{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </article>
           </div>
+          <section
+            className="public-pricing-billing"
+            aria-labelledby="monthly-billing-title"
+          >
+            <h2 id="monthly-billing-title">How monthly billing works</h2>
+            <div className="public-pricing-billing-grid">
+              <div>
+                <h3>One subscription per site</h3>
+                <p>
+                  Each paid site has its own monthly subscription and renewal
+                  date. A new site starts its own ₹2,999 monthly subscription.
+                </p>
+              </div>
+              <div>
+                <h3>Verified access and checkout</h3>
+                <p>
+                  Access begins only after its first captured payment and paid
+                  invoice are verified. Only Test Mode checkout is available on
+                  staging. Registration does not charge you. Live billing is not
+                  enabled.
+                </p>
+              </div>
+              <div>
+                <h3>Manage future renewals</h3>
+                <p>
+                  Cancel future renewals through Site subscriptions. Verified
+                  paid access continues through the paid period. <Link href="/policies/cancellation-refunds">Cancellation and refund information</Link>.
+                </p>
+              </div>
+            </div>
+          </section>
         </section>
       </main>
       <footer className="landing-footer">
-        <div>
-          <PublicBrand />
-          <p>Construction Operations Tracker</p>
+        <div className="landing-footer-content">
+          <div className="landing-footer-top">
+            <div className="landing-footer-brand">
+              <PublicBrand />
+              <p>Construction Operations Tracker</p>
+            </div>
+            <div className="landing-footer-links">
+              <nav aria-label="Footer navigation">
+                <Link href="/#features">Features</Link>
+                <Link href="/login">Login</Link>
+                <Link href="/signup">Register</Link>
+              </nav>
+              <nav aria-label="Policy navigation">
+                <PolicyLinks />
+              </nav>
+            </div>
+          </div>
+          <div className="landing-footer-bottom">
+            <small>© {new Date().getFullYear()} ConStat</small>
+          </div>
         </div>
-        <nav aria-label="Footer navigation">
-          <Link href="/#features">Features</Link>
-          <Link href="/login">Login</Link>
-          <Link href="/signup">Register</Link>
-          <PolicyLinks />
-        </nav>
-        <small>© {new Date().getFullYear()} ConStat</small>
       </footer>
     </div>
   );
