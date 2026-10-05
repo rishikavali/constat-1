@@ -49,17 +49,17 @@
   font-weight: 550;
 }
 .landing-nav .landing-pricing-accent {
-  background: #d0ae4e;
-  border-color: #d0ae4e;
+  background: linear-gradient(110deg, #a0a9b3 0%, #e2e6ea 50%, #aeb7c0 100%);
+  border-color: #a0a9b3;
   color: #201a12;
 }
 .landing-nav .landing-pricing-accent:hover {
-  background: #b98b38;
-  border-color: #b98b38;
+  background: linear-gradient(110deg, #909aa5 0%, #d2d8de 50%, #9da8b3 100%);
+  border-color: #909aa5;
   color: #17120c;
 }
 .landing-nav .landing-pricing-accent:focus-visible {
-  outline: 3px solid #765019;
+  outline: 3px solid #596674;
   outline-offset: 3px;
 }
 .landing .btn {
