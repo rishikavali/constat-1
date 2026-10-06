@@ -2401,29 +2401,30 @@
   min-height: 100vh;
 }
 .public-pricing-intro {
-  padding-top: 86px;
-  padding-bottom: 54px;
+  padding-top: 44px;
+  padding-bottom: 32px;
   border-bottom: 1px solid #deded9;
   text-align: center;
 }
 .public-pricing-intro h1 {
-  max-width: 760px;
-  margin: 18px auto 20px;
-  font-size: clamp(46px, 5vw, 70px);
+  max-width: 1080px;
+  margin: 12px auto;
+  font-size: clamp(38px, 4.2vw, 54px);
   font-weight: 570;
-  letter-spacing: -2.7px;
-  line-height: 1.05;
+  letter-spacing: -1.6px;
+  line-height: 1.12;
+  text-wrap: balance;
 }
 .public-pricing-intro > p {
   max-width: 650px;
-  margin-inline: auto;
+  margin: 0 auto;
   color: #555;
   font-size: 16px;
   line-height: 1.75;
 }
 .public-pricing-plans-section {
-  padding-top: 54px;
-  padding-bottom: 86px;
+  padding-top: 32px;
+  padding-bottom: 56px;
 }
 .public-pricing-plans {
   width: min(100%, 1080px);
@@ -2437,7 +2438,7 @@
   display: grid;
   grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
   gap: clamp(36px, 5vw, 72px);
-  padding: clamp(36px, 4vw, 56px);
+  padding: clamp(28px, 3vw, 40px);
   border: 1px solid #d8d8d3;
   background: #fff;
 }
@@ -2519,8 +2520,8 @@
 .public-pricing-value {
   position: relative;
   width: min(100%, 1080px);
-  margin: 28px auto 0;
-  padding: 24px 28px;
+  margin: 20px auto 0;
+  padding: 20px 24px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -2575,7 +2576,7 @@
 }
 .public-pricing-billing {
   width: min(100%, 1080px);
-  margin: 64px auto 0;
+  margin: 40px auto 0;
 }
 .public-pricing-billing > h2 {
   margin: 0 0 30px;
@@ -2938,21 +2939,21 @@
     padding-block: 36px;
   }
   .public-pricing-intro {
-    padding-top: 55px;
-    padding-bottom: 40px;
+    padding-top: 30px;
+    padding-bottom: 26px;
   }
   .public-pricing-intro h1 {
-    margin-top: 15px;
-    font-size: 42px;
-    letter-spacing: -1.7px;
+    margin-top: 10px;
+    font-size: clamp(32px, 8vw, 38px);
+    letter-spacing: -0.9px;
   }
   .public-pricing-intro > p {
     font-size: 14px;
     line-height: 1.7;
   }
   .public-pricing-plans-section {
-    padding-top: 38px;
-    padding-bottom: 58px;
+    padding-top: 24px;
+    padding-bottom: 40px;
   }
   .public-pricing-plan {
     padding: 27px 20px;
@@ -2963,10 +2964,10 @@
   .public-pricing-value {
     grid-template-columns: 1fr;
     gap: 12px;
-    padding: 22px 20px;
+    padding: 20px;
   }
   .public-pricing-billing {
-    margin-top: 48px;
+    margin-top: 36px;
   }
   .public-pricing-billing > h2 {
     margin-bottom: 25px;
