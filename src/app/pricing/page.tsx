@@ -71,7 +71,7 @@ export default function PricingPage() {
               <p>
                 Wasted materials, idle machinery, and unchecked spending can
                 quietly add up. ConStat helps you spot these gaps sooner, so you
-                can act before small losses grow.
+                can act before losses start growing bigger.
               </p>
             </div>
             <Link href="/signup" className="public-pricing-value-link">
