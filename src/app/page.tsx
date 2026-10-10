@@ -51,7 +51,7 @@ export default function Landing() {
             <p className="light-hero-statement">
               Track resources. Verify work. Control costs.
             </p>
-            <Link href="/signup" className="btn btn-primary light-hero-button">
+            <Link href="/pricing" className="btn btn-primary light-hero-button">
               Start tracking your site
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
@@ -285,7 +285,7 @@ export default function Landing() {
               You don’t need a complete history to begin. Record what happens
               today and build a clearer picture from here.
             </p>
-            <Link href="/signup" className="btn start-now-button">
+            <Link href="/pricing" className="btn start-now-button">
               Start with your current site
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
