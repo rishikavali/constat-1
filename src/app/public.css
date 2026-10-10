@@ -49,17 +49,17 @@
   font-weight: 550;
 }
 .landing-nav .landing-pricing-accent {
-  background: linear-gradient(110deg, #a0a9b3 0%, #e2e6ea 50%, #aeb7c0 100%);
-  border-color: #a0a9b3;
+  background: linear-gradient(110deg, #b8860b 0%, #dfb843 50%, #ba890e 100%);
+  border-color: #b8860b;
   color: #201a12;
 }
 .landing-nav .landing-pricing-accent:hover {
-  background: linear-gradient(110deg, #909aa5 0%, #d2d8de 50%, #9da8b3 100%);
-  border-color: #909aa5;
+  background: linear-gradient(110deg, #a5780a 0%, #d2aa34 50%, #a97b0d 100%);
+  border-color: #a5780a;
   color: #17120c;
 }
 .landing-nav .landing-pricing-accent:focus-visible {
-  outline: 3px solid #596674;
+  outline: 3px solid #201a12;
   outline-offset: 3px;
 }
 .landing .btn {
@@ -2451,8 +2451,7 @@
 .public-pricing-plan {
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-  gap: clamp(36px, 5vw, 72px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   padding: clamp(28px, 3vw, 40px);
   border: 1px solid #d8d8d3;
   background: #fff;
@@ -2461,6 +2460,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  padding-right: clamp(30px, 4vw, 56px);
 }
 .public-pricing-plan h2 {
   margin: 0;
@@ -2522,6 +2522,10 @@
   font-size: 14px;
   line-height: 1.55;
 }
+.public-pricing-benefits li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
 .public-pricing-benefits li svg {
   flex: 0 0 auto;
   margin-top: 2px;
@@ -2538,24 +2542,31 @@
   padding: 20px 24px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 32px;
+  grid-template-areas:
+    "heading action"
+    "description description";
+  align-items: start;
+  gap: 12px 32px;
   border-radius: 10px;
   background: linear-gradient(110deg, #b8860b 0%, #dfb843 50%, #ba890e 100%);
   color: #201a12;
 }
 .public-pricing-value h2 {
-  margin: 0 0 12px;
+  grid-area: heading;
+  margin: 0;
   font-size: clamp(23px, 2.2vw, 28px);
   letter-spacing: -0.6px;
 }
 .public-pricing-value p {
+  grid-area: description;
   margin: 0;
   color: #201a12;
   font-size: 15px;
   line-height: 1.7;
+  text-wrap: balance;
 }
 .public-pricing-value-link {
+  grid-area: action;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2618,6 +2629,9 @@
   .public-pricing-plan {
     grid-template-columns: 1fr;
     gap: 30px;
+  }
+  .public-pricing-summary {
+    padding-right: 0;
   }
   .public-pricing-benefits {
     padding: 28px 0 0;
@@ -2970,8 +2984,15 @@
   }
   .public-pricing-value {
     grid-template-columns: 1fr;
+    grid-template-areas:
+      "heading"
+      "description"
+      "action";
     gap: 12px;
     padding: 20px;
+  }
+  .public-pricing-value p {
+    text-wrap: pretty;
   }
   .public-pricing-billing {
     margin-top: 36px;

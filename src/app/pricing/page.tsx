@@ -66,14 +66,12 @@ export default function PricingPage() {
             className="public-pricing-value"
             aria-labelledby="pricing-value-title"
           >
-            <div>
-              <h2 id="pricing-value-title">Still wondering if it’s worth it?</h2>
-              <p>
-                Wasted materials, idle machinery, and unchecked spending can
-                quietly add up. ConStat helps you spot these gaps sooner, so you
-                can act before losses start growing bigger.
-              </p>
-            </div>
+            <h2 id="pricing-value-title">Still wondering if it’s worth it?</h2>
+            <p>
+              Wasted materials, idle machinery, and unchecked spending can
+              quietly add up. ConStat helps you spot these gaps sooner, so you
+              can act before losses start growing bigger.
+            </p>
             <Link href="/signup" className="public-pricing-value-link">
               Register <ArrowRight size={17} aria-hidden="true" />
             </Link>
