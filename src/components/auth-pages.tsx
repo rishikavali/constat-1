@@ -23,9 +23,11 @@ function loginDestination() {
 export function AuthPage({
   signup = false,
   demoAccounts,
+  paidEmail,
 }: {
   signup?: boolean;
   demoAccounts?: readonly DemoAccount[];
+  paidEmail?: string;
 }) {
   const { login, signup: registerAccount, ready, authError } = useStore();
   const router = useRouter();
@@ -36,7 +38,7 @@ export function AuthPage({
     handleSubmit,
     setError: fieldError,
     formState: { errors, isSubmitting },
-  } = useForm<FormData>();
+  } = useForm<FormData>({defaultValues: paidEmail ? {email:paidEmail} : undefined});
   async function submit(values: FormData) {
     setError("");
     setNotice("");
@@ -50,14 +52,23 @@ export function AuthPage({
             });
           return;
         }
-        const result = await registerAccount(parsed.data);
+        const result = paidEmail ? await (async () => {
+          const response = await fetch("/api/registration/signup",{method:"POST",
+            headers:{"Content-Type":"application/json"},body:JSON.stringify(parsed.data)});
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error ?? "Registration could not be completed.");
+          if (data.loginRequired) router.replace("/login?next=/subscribe/complete");
+          return data as {confirmationRequired:boolean;notice?:string};
+        })() : await registerAccount(parsed.data);
         if (result.confirmationRequired) {
           setNotice(
-            "Account created. Confirm your email, then log in to create a company or use an Employee invitation.",
+            paidEmail ? ("notice" in result && typeof result.notice === "string" ? result.notice :
+              "Account created. Confirm the email sent to your checkout address to open your paid site. You do not need to pay again.") :
+              "Account created. Confirm your email, then log in to create a company or use an Employee invitation.",
           );
           return;
         }
-        router.replace("/onboarding/company");
+        if (!paidEmail) router.replace("/onboarding/company");
       } else {
         await login(values.identifier, values.password);
         router.replace(loginDestination());
@@ -97,9 +108,9 @@ export function AuthPage({
             <ArrowLeft size={15} /> Back to Home
           </Link>
           <span className="eyebrow">{demoAccounts ? "EXPLORE THE DEMO" : "YOUR SITE WORKSPACE"}</span>
-          <h1>{signup ? "Join your site team." : demoAccounts ? "Demo login" : "Welcome back."}</h1>
+          <h1>{paidEmail ? "Create your account." : signup ? "Join your site team." : demoAccounts ? "Demo login" : "Welcome back."}</h1>
           <p>
-            {signup
+            {paidEmail ? "Your first paid subscription period is verified. Use the same email to create your account and open your site." : signup
               ? "Create your account, then create a company or enter an Employee invitation."
               : demoAccounts
                 ? "Copy an account’s email and password, then sign in to explore the sample site."
@@ -123,8 +134,10 @@ export function AuthPage({
                   <input
                     type="email"
                     autoComplete="email"
+                    readOnly={Boolean(paidEmail)}
                     {...register("email")}
                   />
+                  {paidEmail && <small>This email is reserved for your paid subscription.</small>}
                 </Field>
                 <Field
                   label="Username"
@@ -200,14 +213,13 @@ export function AuthPage({
           </form>
           <p className="auth-switch">
             {signup ? "Already have an account?" : "Don’t have an account?"}{" "}
-            <Link href={signup ? "/login" : "/signup"}>
+            <Link href={paidEmail ? "/login?next=/subscribe/complete" : signup ? "/login" : "/signup"}>
               {signup ? "Login" : "Sign Up"}
             </Link>
           </p>
           <p className="demo-disclaimer">
-            <ShieldCheck size={16} /> Registered accounts and project access use
-            Supabase. Registered machinery syncs too; demo accounts and their
-            operational sample records stay in this browser.
+            <ShieldCheck size={16} /> {paidEmail ? "Your site opens after payment verification and email confirmation." :
+              "Registered accounts and project access use Supabase. Registered machinery syncs too; demo accounts and their operational sample records stay in this browser."}
           </p>
         </div>
       </section>

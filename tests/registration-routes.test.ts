@@ -1,0 +1,379 @@
+import { createHmac } from "node:crypto";
+import { NextRequest } from "next/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
+const m = vi.hoisted(() => ({
+  config: vi.fn(),
+  mode: vi.fn(),
+  get: vi.fn(),
+  reserve: vi.fn(),
+  bind: vi.fn(),
+  observe: vi.fn(),
+  inspect: vi.fn(),
+  plan: vi.fn(),
+  subscription: vi.fn(),
+  create: vi.fn(),
+  rpc: vi.fn(),
+  user: vi.fn(),
+  createUser: vi.fn(),
+  getUser: vi.fn(),
+  resend: vi.fn(),
+}));
+vi.mock("@/lib/registration-backend", () => ({
+  registrationConfiguration: m.config,
+  registrationStore: () => ({
+    mode: m.mode,
+    get: m.get,
+    reserve: m.reserve,
+    bind: m.bind,
+    observe: m.observe,
+    inspect: m.inspect,
+    db: {
+      rpc: m.rpc,
+      auth: { admin: { createUser: m.createUser, getUserById: m.getUser } },
+    },
+  }),
+}));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({ auth: { getUser: m.user, resend: m.resend } }),
+}));
+import {
+  POST as start,
+  GET as status,
+} from "@/app/api/registration/checkout/route";
+import { POST as verify } from "@/app/api/registration/checkout/verify/route";
+import { POST as observe } from "@/app/api/registration/checkout/state/route";
+import { POST as signup } from "@/app/api/registration/signup/route";
+import { POST as claim } from "@/app/api/registration/claim/route";
+import { REGISTRATION_COOKIE, sealRegistration } from "@/lib/registration";
+import { checkout, details, confirmedUser } from "./fixtures/registration";
+import * as f from "./fixtures/razorpay";
+const secret = "fixture-signing-secret";
+const origin = "https://staging.example.test";
+const signupDetails = {
+  email: checkout.email,
+  fullName: "Test contractor",
+  username: "contractor_fixture",
+  password: "Fixture123",
+  confirmPassword: "Fixture123",
+};
+const cookie = () =>
+  `${REGISTRATION_COOKIE}=${sealRegistration(checkout.id, Date.now() + 60000, secret)}`;
+const request = (
+  body: unknown = {},
+  headers: Record<string, string> = {},
+  method = "POST",
+) =>
+  new NextRequest(origin + "/api/registration/checkout", {
+    method,
+    headers: {
+      host: "staging.example.test",
+      origin,
+      cookie: cookie(),
+      ...headers,
+    },
+    ...(method === "GET" ? {} : { body: JSON.stringify(body) }),
+  });
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://database.example.test");
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "public-fixture-key");
+  m.config.mockReturnValue({
+    mode: "test",
+    keyId: "rzp_test_Fixture",
+    planId: f.plan.id,
+    secret,
+    create: m.create,
+    provider: { plan: m.plan, subscription: m.subscription },
+  });
+  m.user.mockResolvedValue({ data: { user: null }, error: null });
+  m.get.mockResolvedValue(checkout);
+  m.mode.mockResolvedValue(undefined);
+  m.plan.mockResolvedValue(f.plan);
+  m.create.mockResolvedValue({ ...f.subscription, status: "created" });
+  m.subscription.mockResolvedValue({ ...f.subscription, status: "created" });
+  m.reserve.mockResolvedValue({
+    created: true,
+    checkout: { ...checkout, subscription_id: null, linked_at: null },
+  });
+  m.inspect.mockResolvedValue({
+    state: "paid",
+    facts: { fixture: true },
+    checked: new Date().toISOString(),
+    periodEnd: "2026-02-01",
+  });
+  m.rpc.mockResolvedValue({ data: true, error: null });
+  m.createUser.mockResolvedValue({
+    data: { user: { ...confirmedUser, email_confirmed_at: null } },
+    error: null,
+  });
+  m.getUser.mockResolvedValue({
+    data: { user: { ...confirmedUser, email_confirmed_at: null } },
+    error: null,
+  });
+  m.resend.mockResolvedValue({ error: null });
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue({
+        ok: true,
+        json: async () => ({ mailer_autoconfirm: false }),
+      }),
+  );
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+describe("public subscription checkout", () => {
+  it("reserves and binds once, without creating an account or billing entitlement", async () => {
+    const response = await start(request(details));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      mode: "test",
+      amountPaise: 299900,
+      subscriptionId: f.subscription.id,
+      email: checkout.email,
+    });
+    expect(m.create).toHaveBeenCalledWith({
+      plan_id: f.plan.id,
+      quantity: 1,
+      total_count: 120,
+      notes: f.subscription.notes,
+    });
+    expect(m.bind).toHaveBeenCalledExactlyOnceWith(
+      checkout.id,
+      f.subscription.id,
+    );
+    expect(response.cookies.get(REGISTRATION_COOKIE)).toMatchObject({
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+    });
+    expect(m.createUser).not.toHaveBeenCalled();
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+  it("resumes the exact existing checkout without a provider POST", async () => {
+    m.reserve.mockResolvedValue({ created: false, checkout });
+    expect((await start(request(details))).status).toBe(200);
+    expect(m.create).not.toHaveBeenCalled();
+    expect(m.bind).not.toHaveBeenCalled();
+  });
+  it("never repeats a subscription POST after an uncertain creation or bind", async () => {
+    m.create.mockRejectedValueOnce(new Error("private network error"));
+    const first = await start(request(details));
+    expect(first.status).toBe(409);
+    expect(await first.text()).not.toContain("private network");
+    m.reserve.mockResolvedValue({
+      created: false,
+      checkout: { ...checkout, subscription_id: null, linked_at: null },
+    });
+    expect((await start(request(details))).status).toBe(409);
+    expect(m.create).toHaveBeenCalledTimes(1);
+  });
+  it.each([
+    "origin",
+    "demo",
+    "signed in",
+    "wrong plan",
+    "disabled",
+    "auth failure",
+  ])("blocks %s before creation", async (reason) => {
+    let headers = {};
+    let code = 403;
+    if (reason === "origin") headers = { origin: "https://other.example.test" };
+    if (reason === "demo") headers = { cookie: "constat_auth_mode=1" };
+    if (reason === "signed in") {
+      m.user.mockResolvedValue({ data: { user: confirmedUser } });
+      code = 409;
+    }
+    if (reason === "wrong plan") {
+      m.plan.mockResolvedValue({
+        ...f.plan,
+        item: { ...f.plan.item, amount: 100 },
+      });
+      code = 409;
+    }
+    if (reason === "disabled") {
+      m.config.mockImplementation(() => {
+        throw Error("disabled");
+      });
+      code = 404;
+    }
+    if (reason === "auth failure") {
+      m.user.mockRejectedValue(Error("private error"));
+      code = 503;
+    }
+    if (reason === "demo") {
+      // Use the actual cookie name from the application.
+      const { DEMO_MODE_COOKIE } = await import("@/lib/auth-mode");
+      headers = { cookie: `${DEMO_MODE_COOKIE}=1` };
+    }
+    expect((await start(request(details, headers))).status).toBe(code);
+    expect(m.create).not.toHaveBeenCalled();
+  });
+  it("reports abandoned and failed checkout, without granting access", async () => {
+    for (const state of ["abandoned", "failed"]) {
+      expect((await observe(request({ state }))).status).toBe(200);
+      expect(m.observe).toHaveBeenCalledWith(checkout.id, state);
+    }
+    expect((await observe(request({ state: "paid" }))).status).toBe(400);
+    expect(m.createUser).not.toHaveBeenCalled();
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+  it("rejects tampered sessions and mismatched signed callbacks, then independently verifies paid status", async () => {
+    const callback = {
+      razorpay_subscription_id: f.subscription.id,
+      razorpay_payment_id: f.payment.id,
+      razorpay_signature: createHmac("sha256", secret)
+        .update(`${f.payment.id}|${f.subscription.id}`)
+        .digest("hex"),
+    };
+    expect(
+      (
+        await verify(
+          request({ ...callback, razorpay_subscription_id: "sub_Other" }),
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (await verify(request(callback, { cookie: cookie() + "extra" }))).status,
+    ).toBe(400);
+    expect(m.inspect).not.toHaveBeenCalled();
+    expect((await verify(request(callback))).status).toBe(200);
+    m.inspect.mockResolvedValue({ state: "pending" });
+    expect((await verify(request(callback))).status).toBe(202);
+    expect(m.createUser).not.toHaveBeenCalled();
+  });
+  it("exposes only curated, no-store checkout state", async () => {
+    const response = await status(request({}, {}, "GET"));
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    const body = await response.text();
+    expect(body).toContain(checkout.email);
+    expect(body).not.toContain(checkout.actor_id);
+    expect(body).not.toContain("fixture-signing-secret");
+    expect(body).not.toContain("verified_facts");
+  });
+});
+describe("paid signup and atomic attachment", () => {
+  it.each(["created", "failed", "abandoned", "pending", "expired", "review"])(
+    "prevents %s from creating an account",
+    async (state) => {
+      m.inspect.mockResolvedValue({ state });
+      expect((await signup(request(signupDetails))).status).toBe(409);
+      expect(m.rpc).not.toHaveBeenCalled();
+      expect(m.createUser).not.toHaveBeenCalled();
+      expect(m.resend).not.toHaveBeenCalled();
+    },
+  );
+  it("requires the checkout email and enabled email confirmation", async () => {
+    expect(
+      (await signup(request({ ...signupDetails, email: "other@example.test" })))
+        .status,
+    ).toBe(403);
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue({
+          ok: true,
+          json: async () => ({ mailer_autoconfirm: true }),
+        }),
+    );
+    expect((await signup(request(signupDetails))).status).toBe(503);
+    expect(m.createUser).not.toHaveBeenCalled();
+  });
+  it("creates only the reserved identity after fresh verification, uses existing confirmation flow, grants no site yet", async () => {
+    const response = await signup(request(signupDetails));
+    expect(response.status).toBe(200);
+    expect(m.createUser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: checkout.actor_id,
+        email: checkout.email,
+        email_confirm: false,
+        app_metadata: { constat_registration: checkout.id },
+      }),
+    );
+    expect(m.resend).toHaveBeenCalledWith({
+      type: "signup",
+      email: checkout.email,
+      options: {
+        emailRedirectTo: origin + "/auth/callback?next=/subscribe/complete",
+      },
+    });
+    expect(m.rpc).toHaveBeenCalledExactlyOnceWith(
+      "begin_registration_account",
+      { target_checkout: checkout.id },
+    );
+  });
+  it("resends confirmation for the same reserved account without creating a second one", async () => {
+    m.rpc.mockResolvedValue({ data: false, error: null });
+    expect((await signup(request(signupDetails))).status).toBe(200);
+    expect(m.createUser).not.toHaveBeenCalled();
+    expect(m.getUser).toHaveBeenCalledWith(checkout.actor_id);
+  });
+  it("reports uncertain account creation or delayed email without suggesting another payment", async () => {
+    m.createUser.mockResolvedValueOnce({
+      data: { user: null },
+      error: { message: "unknown" },
+    });
+    expect((await signup(request(signupDetails))).status).toBe(503);
+    m.resend.mockResolvedValueOnce({ error: { message: "mail limited" } });
+    const response = await signup(request(signupDetails));
+    expect(response.status).toBe(202);
+    expect(await response.json()).toMatchObject({
+      confirmationRequired: true,
+      emailSent: false,
+    });
+  });
+  it.each([
+    "unauthenticated",
+    "wrong email",
+    "unconfirmed",
+    "wrong metadata",
+    "pending",
+  ])("denies %s at claim", async (reason) => {
+    let user: unknown = confirmedUser;
+    let code = 403;
+    if (reason === "unauthenticated") {
+      user = null;
+      code = 401;
+    }
+    if (reason === "wrong email")
+      user = { ...confirmedUser, email: "other@example.test" };
+    if (reason === "unconfirmed")
+      user = { ...confirmedUser, email_confirmed_at: null };
+    if (reason === "wrong metadata")
+      user = {
+        ...confirmedUser,
+        app_metadata: { constat_registration: "other" },
+      };
+    if (reason === "pending") {
+      m.inspect.mockResolvedValue({ state: "pending" });
+      code = 409;
+    }
+    m.user.mockResolvedValue({ data: { user }, error: null });
+    expect((await claim(request())).status).toBe(code);
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+  it("recovers email confirmation in another browser using server-owned metadata and confirmed identity", async () => {
+    m.user.mockResolvedValue({ data: { user: confirmedUser }, error: null });
+    expect((await claim(request({}, { cookie: "" }))).status).toBe(200);
+    expect(m.get).toHaveBeenCalledExactlyOnceWith(checkout.id);
+    expect(m.rpc).toHaveBeenCalledExactlyOnceWith(
+      "claim_registration_checkout",
+      expect.objectContaining({
+        target_checkout: checkout.id,
+        actor: checkout.actor_id,
+      }),
+    );
+  });
+  it("returns an already attached account without creating or settling again", async () => {
+    m.user.mockResolvedValue({ data: { user: confirmedUser }, error: null });
+    m.get.mockResolvedValue({ ...checkout, claimed_at: "2026-01-02Z" });
+    expect((await claim(request())).status).toBe(200);
+    expect(m.rpc).not.toHaveBeenCalled();
+    expect(m.inspect).not.toHaveBeenCalled();
+  });
+});

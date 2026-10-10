@@ -11,6 +11,10 @@ function isPublicRoute(pathname: string) {
     PUBLIC_ROUTES.has(pathname) ||
     pathname === "/buy" ||
     pathname.startsWith("/buy/") ||
+    pathname === "/subscribe" ||
+    pathname === "/subscribe/complete" ||
+    pathname === "/signup/paid" ||
+    pathname.startsWith("/api/registration/") ||
     pathname.startsWith("/auth/")
   );
 }

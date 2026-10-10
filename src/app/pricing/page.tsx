@@ -45,7 +45,7 @@ export default function PricingPage() {
                   Every active site is ₹2,999 per month, including GST. There is
                   no trial or site cap.
                 </p>
-                <Link href="/signup" className="btn btn-primary">
+                <Link href="/subscribe" className="btn btn-primary">
                   Register <ArrowRight size={17} aria-hidden="true" />
                 </Link>
               </div>
@@ -72,7 +72,7 @@ export default function PricingPage() {
               quietly add up. ConStat helps you spot these gaps sooner, so you
               can act before losses start growing bigger.
             </p>
-            <Link href="/signup" className="public-pricing-value-link">
+            <Link href="/subscribe" className="public-pricing-value-link">
               Register <ArrowRight size={17} aria-hidden="true" />
             </Link>
           </section>
@@ -94,8 +94,8 @@ export default function PricingPage() {
                 <p>
                   Access begins only after its first captured payment and paid
                   invoice are verified. Only Test Mode checkout is available on
-                  staging. Registration does not charge you. Live billing is not
-                  enabled.
+                  staging. Register opens checkout; create your account after the
+                  first paid period is verified. Live billing is not enabled.
                 </p>
               </div>
               <div>

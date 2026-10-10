@@ -1,0 +1,201 @@
+import { randomUUID } from "node:crypto";
+import type { NextRequest } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import {
+  registrationSchema,
+  readRegistration,
+  sealRegistration,
+  registrationLink,
+  REGISTRATION_COOKIE,
+  REGISTRATION_MAX_AGE,
+} from "@/lib/registration";
+import {
+  registrationConfiguration,
+  registrationStore,
+} from "@/lib/registration-backend";
+import {
+  registrationBody,
+  registrationRequestAllowed,
+  registrationResponse,
+  registrationSession,
+} from "@/lib/registration-http";
+import {
+  subscriptionMatches,
+  subscriptionNotes,
+} from "@/lib/razorpay/charge-evidence";
+
+export const runtime = "nodejs";
+
+export async function GET(request: NextRequest) {
+  if (!registrationRequestAllowed(request))
+    return registrationResponse(
+      { error: "Billing is unavailable in the demo." },
+      403,
+    );
+  try {
+    const { checkout, store, config } = await registrationSession(request);
+    if (!checkout)
+      return registrationResponse({ state: "empty", mode: config.mode });
+    const result = await store.inspect(checkout, config);
+    return registrationResponse({
+      state: result.state,
+      mode: config.mode,
+      email: checkout.email,
+      companyName: checkout.company_name,
+      siteName: checkout.site_name,
+      location: checkout.location,
+      startDate: checkout.start_date,
+      periodEnd: result.state === "paid" ? result.periodEnd : undefined,
+    });
+  } catch {
+    return registrationResponse(
+      {
+        error:
+          "Checkout status is unavailable. No account or access has been granted.",
+      },
+      503,
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  if (!registrationRequestAllowed(request))
+    return registrationResponse({ error: "Invalid checkout request." }, 403);
+  let config;
+  try {
+    config = registrationConfiguration();
+  } catch {
+    return registrationResponse(
+      { error: "Subscription checkout is unavailable." },
+      404,
+    );
+  }
+  const parsed = registrationSchema.safeParse(await registrationBody(request));
+  if (!parsed.success)
+    return registrationResponse(
+      { error: "Enter a valid email, company, site, location and start date." },
+      400,
+    );
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user)
+      return registrationResponse(
+        {
+          error:
+            "You already have an account. Add a site from Projects or manage your existing subscription.",
+        },
+        409,
+      );
+  } catch {
+    return registrationResponse(
+      { error: "Account status is unavailable. Checkout has not started." },
+      503,
+    );
+  }
+  const id =
+    readRegistration(
+      request.cookies.get(REGISTRATION_COOKIE)?.value,
+      config.secret,
+    ) ?? randomUUID();
+  const store = registrationStore();
+  const reply = (body: unknown, status = 200) => {
+    const response = registrationResponse(body, status);
+    response.cookies.set(
+      REGISTRATION_COOKIE,
+      sealRegistration(
+        id,
+        Date.now() + REGISTRATION_MAX_AGE * 1000,
+        config.secret,
+      ),
+      {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: REGISTRATION_MAX_AGE,
+      },
+    );
+    return response;
+  };
+  try {
+    await store.mode(config.mode);
+    const plan = await config.provider.plan(config.planId);
+    if (
+      plan.id !== config.planId ||
+      plan.period !== "monthly" ||
+      plan.interval !== 1 ||
+      plan.item.currency !== "INR" ||
+      plan.item.amount !== 299900
+    )
+      return reply({ error: "The monthly plan requires review." }, 409);
+    const { created, checkout } = await store.reserve(
+      id,
+      parsed.data,
+      config.mode,
+      config.planId,
+    );
+    if (
+      !created &&
+      (!checkout.subscription_id ||
+        checkout.review_at ||
+        checkout.account_started_at)
+    ) {
+      return reply(
+        {
+          error:
+            "This checkout is pending or requires review. Resume its verification; no second subscription will be created.",
+        },
+        409,
+      );
+    }
+    const link = registrationLink(checkout);
+    const subscription = created
+      ? await config.create({
+          plan_id: config.planId,
+          quantity: 1,
+          total_count: 120,
+          notes: subscriptionNotes(link),
+        })
+      : await config.provider.subscription(checkout.subscription_id!);
+    if (
+      !/^sub_[A-Za-z0-9]+$/.test(subscription.id) ||
+      !subscriptionMatches(
+        { ...link, subscription_id: subscription.id },
+        subscription,
+        plan,
+      )
+    )
+      throw new Error("Unexpected subscription binding.");
+    if (created) await store.bind(id, subscription.id);
+    if (subscription.status !== "created")
+      return reply(
+        {
+          state: "pending",
+          error:
+            "This subscription already started. Check its payment status; no second checkout will be opened.",
+        },
+        409,
+      );
+    return reply({
+      state: "created",
+      mode: config.mode,
+      keyId: config.keyId,
+      subscriptionId: subscription.id,
+      amountPaise: 299900,
+      email: checkout.email,
+    });
+  } catch {
+    // Never repeat a provider POST after an unknown result, or expose errors
+    // containing account/provider details. The permanent reservation survives.
+    return reply(
+      {
+        error:
+          "Checkout could not start. An existing or uncertain checkout must be reviewed; no duplicate subscription will be created.",
+      },
+      409,
+    );
+  }
+}

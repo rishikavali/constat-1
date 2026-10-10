@@ -3,6 +3,7 @@ import { testBillingStore } from "@/lib/razorpay/backend";
 import { fetchTestInvoice, fetchTestPayment, fetchTestPlan, fetchTestSubscription, razorpayTestKeyId } from "@/lib/razorpay/client";
 import { processTestWebhook } from "@/lib/razorpay/webhook";
 import { reconcileConfiguredTestPayment, reconcileConfiguredTestRefund, reconcileConfiguredTestSubscription, testEntitlementScope } from "@/lib/razorpay/settlement";
+import { reconcileRegistrationWebhook } from "@/lib/registration-backend";
 
 export const runtime = "nodejs";
 const MAX_BYTES = 1024 * 1024;
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
         subscription: fetchTestSubscription, plan: fetchTestPlan, payment: fetchTestPayment, invoice: fetchTestInvoice,
       }, testEntitlementScope() ? {
         payment: reconcileConfiguredTestPayment, subscription: reconcileConfiguredTestSubscription, refund: reconcileConfiguredTestRefund,
-      } : undefined);
+      } : undefined, id => reconcileRegistrationWebhook(id,"test"));
     return NextResponse.json({ result: result.result }, { status: result.status });
   } catch {
     // Never log raw webhook/card/contact data, signatures, keys or provider bodies.

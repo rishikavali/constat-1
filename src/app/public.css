@@ -2596,6 +2596,47 @@
   width: min(100%, 1080px);
   margin: 40px auto 0;
 }
+.registration-layout {
+  width: min(100%, 1040px);
+  margin: 48px auto;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 56px;
+}
+.registration-intro h1 {
+  margin: 16px 0 24px;
+  font-size: clamp(32px, 3.4vw, 44px);
+  line-height: 1.15;
+}
+.registration-intro p {
+  margin-top: 18px;
+  color: #555;
+  line-height: 1.7;
+}
+.registration-intro a {
+  color: #111;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.registration-form,
+.registration-complete {
+  min-width: 0;
+  padding: 30px;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+}
+.registration-form input {
+  width: 100%;
+  min-width: 0;
+}
+.registration-form input[readonly] {
+  background: #f5f5f3;
+  color: #444;
+}
+.registration-complete {
+  max-width: 620px;
+  margin: 48px auto;
+}
 .public-pricing-billing > h2 {
   margin: 0 0 30px;
   font-size: clamp(27px, 2.7vw, 34px);
@@ -2948,6 +2989,15 @@
   }
 }
 @media (max-width: 700px) {
+  .registration-layout {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    margin-block: 28px;
+  }
+  .registration-form,
+  .registration-complete {
+    padding: 22px 20px;
+  }
   .light-hero {
     min-height: auto;
     display: flex;

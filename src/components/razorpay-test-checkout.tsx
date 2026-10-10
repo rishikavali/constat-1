@@ -18,15 +18,21 @@ type CheckoutOptions = {
   description: string;
   handler: (response: CheckoutResponse) => void;
   modal: { ondismiss: () => void };
+  prefill?: { email: string };
+  readonly?: { email: boolean };
+  retry?: { enabled: boolean };
 };
 
 declare global {
   interface Window {
-    Razorpay?: new (options: CheckoutOptions) => { open: () => void };
+    Razorpay?: new (options: CheckoutOptions) => {
+      open: () => void; close?: () => void;
+      on?: (event: "payment.failed", handler: () => void) => void;
+    };
   }
 }
 
-function loadCheckout(): Promise<void> {
+export function loadCheckout(): Promise<void> {
   if (window.Razorpay) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const script = document.createElement("script");

@@ -29,7 +29,8 @@ const observedKinds = new Set([
 ]);
 
 export async function processTestWebhook(raw: Buffer, signature: string | null, eventId: string | null,
-  secret: string, storeFactory: () => TestBillingStore, provider: Provider, entitlements?: EntitlementHooks) {
+  secret: string, storeFactory: () => TestBillingStore, provider: Provider, entitlements?: EntitlementHooks,
+  registration?: (subscriptionId: string) => Promise<string | null>) {
   if (!verifyRazorpayWebhookSignature(raw, signature, secret)) return { status: 400, result: "invalid_signature" };
   if (!eventId || !/^[A-Za-z0-9_-]{1,200}$/.test(eventId)) return { status: 400, result: "invalid_event_id" };
   let parsed;
@@ -49,6 +50,13 @@ export async function processTestWebhook(raw: Buffer, signature: string | null, 
     provider_subscription: subscriptionId, occurred: new Date(event.created_at * 1000).toISOString(),
   });
   if (!["received", "unlinked"].includes(receipt.result)) {
+    // Guest receipts cannot activate a site. Recheck their reservation while
+    // it has no claimed billing link, including retries delivered out of order.
+    if (registration && subscriptionId && receipt.result === "observed" && !(await store.find(subscriptionId))) {
+      const result = await registration(subscriptionId);
+      if (result === "awaiting_registration_payment") return {status:503,result};
+      if (result) return {status:200,result:"duplicate"};
+    }
     // Recovery after evidence committed but settlement failed. Never short-cut
     // fresh provider checks, and never rerun a rejected charge as a settlement.
     if (entitlements && receipt.result === "verified" && event.event === "subscription.charged" && event.payload.payment) {
@@ -80,7 +88,12 @@ export async function processTestWebhook(raw: Buffer, signature: string | null, 
   const link = await store.find(subscriptionId);
   // No notes-based adoption or retrospective attribution. A race with the
   // durable bind can be retried; the old cookie-only checkout stays unlinked.
-  if (!link) return finish("unlinked");
+  if (!link) {
+    const result = await registration?.(subscriptionId);
+    if (result === "awaiting_registration_payment") return {status:503,result};
+    if (result === "observed" || result === "rejected") return finish(result);
+    return finish("unlinked");
+  }
   const [subscription, plan] = await Promise.all([provider.subscription(subscriptionId), provider.plan(link.plan_id)]);
   if (!subscriptionMatches(link, subscription, plan)) return finish("rejected", link.id);
   if (event.event !== "subscription.charged") {

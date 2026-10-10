@@ -4,6 +4,7 @@
 // Regenerate from the applied schema before any hosted release.
 import type { RazorpayTestTables, RazorpayTestFunctions } from "./razorpay-test.types";
 import type { RazorpayLiveTables, RazorpayLiveFunctions } from "./razorpay-live.types";
+import type { RegistrationTables, RegistrationFunctions } from "./registration.types";
 
 export type Json =
   | string
@@ -40,7 +41,7 @@ export type Database = {
     }
   }
   public: {
-    Tables: RazorpayTestTables & RazorpayLiveTables & {
+    Tables: RegistrationTables & RazorpayTestTables & RazorpayLiveTables & {
       account_categories: {
         Row: {
           created_at: string
@@ -1591,7 +1592,7 @@ export type Database = {
     Views: {
       [_ in never]: never
     }
-    Functions: RazorpayTestFunctions & RazorpayLiveFunctions & {
+    Functions: RegistrationFunctions & RazorpayTestFunctions & RazorpayLiveFunctions & {
       billing_runtime_mode: { Args: Record<PropertyKey, never>; Returns: string };
       accept_employee_invitation: {
         Args: { invitation_code: string }

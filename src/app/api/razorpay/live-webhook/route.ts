@@ -3,6 +3,7 @@ import { liveBillingStore } from "@/lib/razorpay/live-backend";
 import { fetchLiveInvoice, fetchLivePayment, fetchLivePlan, fetchLiveSubscription, razorpayLiveKeyId } from "@/lib/razorpay/live-client";
 import { processTestWebhook as processLiveWebhook } from "@/lib/razorpay/webhook";
 import { reconcileConfiguredLivePayment, reconcileConfiguredLiveRefund, reconcileConfiguredLiveSubscription, liveEntitlementScope } from "@/lib/razorpay/live-settlement";
+import { reconcileRegistrationWebhook } from "@/lib/registration-backend";
 
 export const runtime = "nodejs";
 const MAX_BYTES = 1024 * 1024;
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
         subscription: fetchLiveSubscription, plan: fetchLivePlan, payment: fetchLivePayment, invoice: fetchLiveInvoice,
       }, liveEntitlementScope() ? {
         payment: reconcileConfiguredLivePayment, subscription: reconcileConfiguredLiveSubscription, refund: reconcileConfiguredLiveRefund,
-      } : undefined);
+      } : undefined, id => reconcileRegistrationWebhook(id,"live"));
     return NextResponse.json({ result: result.result }, { status: result.status });
   } catch {
     // Never log raw webhook/card/contact data, signatures, keys or provider bodies.
