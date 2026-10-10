@@ -984,18 +984,28 @@
   }
   .landing-footer-top {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
     gap: 28px;
     padding-bottom: 28px;
   }
+  .landing-footer-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .landing-footer-brand p {
+    text-align: center;
+  }
   .landing-footer-links {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
     gap: 22px;
     width: 100%;
   }
   .landing-footer-links nav {
     flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
     column-gap: 18px;
     row-gap: 10px;
     white-space: normal;
@@ -1066,6 +1076,11 @@
   .user-details {
     grid-template-columns: 90px 1fr;
     padding: 20px;
+  }
+}
+@media (max-width: 360px) {
+  .landing-footer-links nav:last-child {
+    max-width: 220px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
