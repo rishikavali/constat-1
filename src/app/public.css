@@ -2213,15 +2213,16 @@
   padding: 20px 24px;
   border-top: 1px solid #d8d8d3;
   border-bottom: 1px solid #d8d8d3;
-  background: #fff;
+  background: #242424;
 }
 .custom-tracking-note h3 {
   margin: 0;
   flex: 0 0 auto;
   font-size: 14px;
+  color: #fff;
 }
 .custom-tracking-note p {
-  color: #666;
+  color: #d5d5d2;
   font-size: 13px;
   line-height: 1.65;
 }
