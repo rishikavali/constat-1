@@ -2544,9 +2544,9 @@
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     "heading action"
-    "description description";
+    "description action";
   align-items: start;
-  gap: 12px 32px;
+  gap: 12px 16px;
   border-radius: 10px;
   background: linear-gradient(110deg, #b8860b 0%, #dfb843 50%, #ba890e 100%);
   color: #201a12;
@@ -2566,6 +2566,7 @@
 }
 .public-pricing-value-link {
   grid-area: action;
+  align-self: center;
   display: inline-flex;
   align-items: center;
   justify-content: center;
