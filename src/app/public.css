@@ -2563,7 +2563,6 @@
   color: #201a12;
   font-size: 15px;
   line-height: 1.7;
-  text-wrap: balance;
 }
 .public-pricing-value-link {
   grid-area: action;
@@ -2990,9 +2989,6 @@
       "action";
     gap: 12px;
     padding: 20px;
-  }
-  .public-pricing-value p {
-    text-wrap: pretty;
   }
   .public-pricing-billing {
     margin-top: 36px;
