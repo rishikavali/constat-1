@@ -2597,7 +2597,7 @@
   margin: 40px auto 0;
 }
 .registration-layout {
-  width: min(100%, 1040px);
+  width: min(calc(100% - 40px), 1040px);
   margin: 48px auto;
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
@@ -2634,7 +2634,7 @@
   color: #444;
 }
 .registration-complete {
-  max-width: 620px;
+  width: min(calc(100% - 40px), 620px);
   margin: 48px auto;
 }
 .public-pricing-billing > h2 {
