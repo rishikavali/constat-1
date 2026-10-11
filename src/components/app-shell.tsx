@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard,
   Fuel,
@@ -53,13 +53,11 @@ const groups = [
     label: "MACHINERY",
     items: [
       { href: "/diesel", label: "Diesel Log", icon: Fuel },
-      { href: "/machinery", label: "Machinery", icon: Truck },
     ],
   },
   {
     label: "ATTENDANCE",
     items: [
-      { href: "/employees", label: "Technical Employees", icon: Users },
       { href: "/attendance", label: "Daily Attendance", icon: ClipboardCheck },
       { href: "/labour", label: "Labour Attendance", icon: HardHat },
     ],
@@ -80,24 +78,26 @@ const groups = [
       { href: "/work", label: "Daily Work", icon: NotebookPen },
       { href: "/accounts", label: "Site Accounts", icon: Wallet },
       { href: "/issues", label: "Reports / Issues", icon: CircleAlert },
-      {
-        href: "/custom-tracking",
-        label: "Custom Tracking",
-        icon: SlidersHorizontal,
-      },
     ],
   },
   {
-    label: "WORKSPACE",
+    label: "Site Settings",
     items: [
-      { href: "/my-sites", label: "My Sites", icon: Building2 },
       { href: "/users", label: "User Management", icon: Users },
+      {
+        href: "/custom-tracking",
+        label: "Manage Tracking Metrics",
+        icon: SlidersHorizontal,
+      },
+      { href: "/projects", label: "Manage Projects", icon: FolderKanban },
+      { href: "/my-sites", label: "My Sites", icon: Building2 },
+      { href: "/machinery", label: "Machinery", icon: Truck },
+      { href: "/employees", label: "Technical Employees", icon: Users },
       {
         href: "/purchase-requests",
         label: "Purchase Requests",
         icon: ShoppingBag,
       },
-      { href: "/projects", label: "Projects", icon: FolderKanban },
       { href: "/data", label: "Data Management", icon: Database },
     ],
   },
@@ -107,6 +107,24 @@ export function AppShell() {
   const pathname = usePathname();
   const { companyId: selectedCompany, projectId: selectedProject } = selection;
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const navigationToggle = useRef<HTMLButtonElement>(null);
+  const collapseToggle = useRef<HTMLButtonElement>(null);
+  const previouslyCollapsed = useRef(false);
+  useEffect(() => {
+    if (sidebarCollapsed !== previouslyCollapsed.current) {
+      (sidebarCollapsed ? navigationToggle : collapseToggle).current?.focus();
+      previouslyCollapsed.current = sidebarCollapsed;
+    }
+  }, [sidebarCollapsed]);
+  const collapseSidebar = () => {
+    setMobileOpen(false);
+    if (window.matchMedia("(min-width: 851px)").matches) {
+      setSidebarCollapsed(true);
+    } else {
+      navigationToggle.current?.focus();
+    }
+  };
   const companyId = db.companies.some((c) => c.id === selectedCompany)
     ? selectedCompany
     : (db.companies[0]?.id ?? "");
@@ -234,7 +252,9 @@ export function AppShell() {
       />
     );
   return (
-    <div className="app-shell">
+    <div
+      className={`app-shell ${sidebarCollapsed ? "sidebar-is-collapsed" : ""}`}
+    >
       {mobileOpen && (
         <button
           className="sidebar-backdrop"
@@ -242,7 +262,10 @@ export function AppShell() {
           onClick={() => setMobileOpen(false)}
         />
       )}
-      <aside className={`sidebar ${mobileOpen ? "is-open" : ""}`}>
+      <aside
+        id="workspace-sidebar"
+        className={`sidebar ${mobileOpen ? "is-open" : ""}`}
+      >
         <PublicBrand
           href="/dashboard"
           ariaLabel="ConStat dashboard"
@@ -267,6 +290,13 @@ export function AppShell() {
               key={`${pathname}:${g.label}`}
               label={g.label}
               initiallyOpen={g.items.some((item) => item.href === pathname)}
+              className={
+                g.label === "Site Settings"
+                  ? "site-settings"
+                  : !g.label
+                    ? "sidebar-dashboard"
+                    : undefined
+              }
             >
               {g.items
                 .filter(
@@ -302,14 +332,19 @@ export function AppShell() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="local-badge">
-            <span />
-            {mode === "demo" ? "Local demo" : "Supabase identity"}
-          </div>
           <p>Simple records. Clear decisions.</p>
           <div className="sidebar-version">
             ConStat V1 beta
-            <PanelLeftClose size={15} />
+            <button
+              ref={collapseToggle}
+              type="button"
+              className="icon-button sidebar-collapse"
+              aria-label="Collapse sidebar"
+              aria-controls="workspace-sidebar"
+              onClick={collapseSidebar}
+            >
+              <PanelLeftClose size={17} aria-hidden="true" />
+            </button>
           </div>
         </div>
       </aside>
@@ -317,9 +352,20 @@ export function AppShell() {
         <header className="topbar">
           <div className="breadcrumb">
             <button
+              ref={navigationToggle}
+              type="button"
               className="icon-button mobile-menu"
-              aria-label="Open navigation"
-              onClick={() => setMobileOpen(true)}
+              aria-label={
+                sidebarCollapsed ? "Expand sidebar" : "Open navigation"
+              }
+              aria-controls="workspace-sidebar"
+              aria-expanded={sidebarCollapsed ? false : mobileOpen}
+              onClick={() => {
+                setSidebarCollapsed(false);
+                if (window.matchMedia("(max-width: 850px)").matches) {
+                  setMobileOpen(true);
+                }
+              }}
             >
               <Menu size={21} />
             </button>

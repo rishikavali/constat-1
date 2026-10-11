@@ -297,6 +297,7 @@ textarea::placeholder {
   color: #555;
   letter-spacing: 1.2px;
   font-weight: 600;
+  text-transform: uppercase;
 }
 .nav-group-toggle:hover {
   background: #efefef;
@@ -348,6 +349,9 @@ textarea::placeholder {
 .nav-link > svg:last-child:not(:first-child) {
   margin-left: auto;
 }
+.nav-link > svg {
+  flex-shrink: 0;
+}
 .nav-link:hover {
   background: #efefef;
 }
@@ -388,6 +392,23 @@ textarea::placeholder {
   padding-top: 15px;
   font-size: 10px;
   color: #777;
+}
+.sidebar-collapse:focus-visible,
+.mobile-menu:focus-visible {
+  outline: 2px solid #555;
+  outline-offset: -2px;
+}
+@media (min-width: 851px) {
+  .sidebar-is-collapsed .sidebar {
+    display: none;
+  }
+  .sidebar-is-collapsed .main-shell {
+    width: 100%;
+    margin-left: 0;
+  }
+  .sidebar-is-collapsed .mobile-menu {
+    display: inline-flex;
+  }
 }
 .main-shell {
   width: calc(100% - 228px);
@@ -1780,20 +1801,38 @@ td strong {
 }
 /* Extended V1 operations */
 .sidebar nav {
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
+  scroll-padding-top: 48px;
   min-height: 0;
   flex: 1;
   margin: 0 -5px;
   padding: 0 5px;
 }
 .sidebar .brand {
+  flex-shrink: 0;
   margin-bottom: 20px;
 }
 .sidebar .workspace-label {
+  flex-shrink: 0;
   margin-bottom: 14px;
 }
 .sidebar .nav-group {
+  flex-shrink: 0;
   margin-bottom: 14px;
+}
+.sidebar .nav-group.sidebar-dashboard {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fafafa;
+}
+.sidebar .nav-group.site-settings {
+  margin-top: auto;
+  margin-bottom: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 .sidebar .nav-link {
   padding-top: 8px;

@@ -7,18 +7,20 @@ export function SidebarGroup({
   label,
   initiallyOpen,
   children,
+  className = "",
 }: {
   label: string;
   initiallyOpen: boolean;
   children: ReactNode;
+  className?: string;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
   const panelId = useId();
 
-  if (!label) return <div className="nav-group">{children}</div>;
+  if (!label) return <div className={`nav-group ${className}`}>{children}</div>;
 
   return (
-    <div className="nav-group nav-group-collapsible">
+    <div className={`nav-group nav-group-collapsible ${className}`}>
       <button
         type="button"
         className="nav-group-toggle"
