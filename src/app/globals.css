@@ -2159,3 +2159,21 @@ td strong {
     white-space: nowrap;
   }
 }
+
+/* Per-site tracking choices: keep controls compact and usable in a narrow workspace. */
+.tracking-workspace-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.tracking-workspace-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.tracking-workspace-group { border: 1px solid var(--border); border-radius: 10px; padding: 18px; min-width: 0; background: var(--surface); }
+.tracking-workspace-group h3 { margin: 0 0 10px; font-size: 15px; }
+.tracking-workspace-group ul { list-style: none; margin: 0; padding: 0; }
+.tracking-workspace-group li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.tracking-workspace-group li:last-child { border-bottom: 0; }
+.tracking-workspace-group li a { font-size: 14px; overflow-wrap: anywhere; }
+.tracking-remove { flex-shrink: 0; font-size: 12px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.tracking-remove:hover { color: var(--foreground); background: #ededed; }
+.tracking-remove:disabled { opacity: .5; cursor: wait; }
+.tracking-workspace-add { display: flex; gap: 8px; margin-top: 12px; }
+.tracking-workspace-add select { min-width: 0; flex: 1; width: 0; }
+.tracking-workspace-add .btn { flex-shrink: 0; }
+.tracking-workspace-notice, .tracking-workspace-empty { font-size: 13px; color: var(--muted); margin: 12px 0 0; }
+@media (max-width: 650px) { .tracking-workspace-groups { grid-template-columns: 1fr; } .tracking-workspace-group { padding: 14px; } }

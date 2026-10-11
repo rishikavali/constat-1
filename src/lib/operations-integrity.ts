@@ -17,8 +17,15 @@ export const projectCollections = [
   "concrete",
   "customTrackingDefinitions",
   "customTrackingEntries",
+  "trackingWorkspaces",
 ] as const;
 export function validateOperations(db: Database) {
+  for (const settings of db.trackingWorkspaces) {
+    for (const item of settings.customItems) {
+      if (!db.customTrackingDefinitions.some((row) => row.id === item.definitionId && row.projectId === settings.projectId))
+        throw new Error("Choose a custom metric belonging to this site.");
+    }
+  }
   const sameProject = (
     rows: { id: string; projectId: string }[],
     id: string,

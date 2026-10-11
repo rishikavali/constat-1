@@ -44,6 +44,7 @@ import { DailyWorkPage } from "./cloud-daily-work";
 import { CloudDomainGate } from "./cloud-domain";
 import { CloudBillingGate } from "./cloud-billing-gate";
 import { SidebarGroup } from "./sidebar-group";
+import { workspaceTrackingItems } from "@/lib/tracking-workspace";
 const groups = [
   {
     label: "",
@@ -132,7 +133,15 @@ export function AppShell() {
   const projectId = projects.some((p) => p.id === selectedProject)
     ? selectedProject
     : (projects[0]?.id ?? "");
-  const current = groups
+  const tracking = workspaceTrackingItems(db, projectId);
+  const navigationGroups = groups.map((group) => !group.label || group.label === "Site Settings" ? group : {
+    ...group,
+    items: tracking.filter((item) => item.group.toUpperCase() === group.label).map((item) => ({
+      href: item.href, label: item.label,
+      icon: group.items.find((original) => original.href === item.href)?.icon ?? SlidersHorizontal,
+    })),
+  });
+  const current = navigationGroups
     .flatMap((g) => g.items)
     .find((i) => i.href === pathname);
   const selectCompany = (id: string) => {
@@ -197,9 +206,9 @@ export function AppShell() {
       <CloudDomainGate domains={["workforce"]}>
         <AttendancePage projectId={projectId} />
       </CloudDomainGate>
-    ) : pathname === "/custom-tracking" ? (
+    ) : pathname === "/custom-tracking" || pathname.startsWith("/custom-tracking/") ? (
       <CloudDomainGate domains={["customTracking"]}>
-        <CustomTrackingPage projectId={projectId} />
+        <CustomTrackingPage key={`${projectId}:${pathname}`} projectId={projectId} metricId={pathname.startsWith("/custom-tracking/") ? decodeURIComponent(pathname.slice(17)) : ""} />
       </CloudDomainGate>
     ) : pathname === "/diesel" ? (
       <CloudDomainGate domains={["machinery", "costs"]}>
@@ -285,7 +294,7 @@ export function AppShell() {
           <span className="workspace-dot" />
         </div>
         <nav aria-label="Main navigation">
-          {groups.map((g) => (
+          {navigationGroups.filter((group) => group.items.length).map((g) => (
             <SidebarGroup
               key={`${pathname}:${g.label}`}
               label={g.label}

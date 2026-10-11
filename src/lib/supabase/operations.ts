@@ -8,6 +8,7 @@ import type {
   CustomTrackingEntry,
 } from "@/lib/custom-tracking";
 import { createClient } from "./client";
+import { trackingWorkspaceSchema } from "@/lib/tracking-workspace";
 import type { Database } from "./database.types";
 
 export type CloudDomain =
@@ -41,6 +42,7 @@ export const collectionDomain: Record<CloudCollection, CloudDomain> = {
   concrete: "materials",
   customTrackingDefinitions: "customTracking",
   customTrackingEntries: "customTracking",
+  trackingWorkspaces: "customTracking",
 };
 
 type Client = ReturnType<typeof createClient>;
@@ -370,6 +372,13 @@ function commonInsert(record: { id: string; projectId: string }, organizationId:
   };
 }
 
+export function trackingWorkspaceFromRow(row: Tables["project_tracking_workspaces"]["Row"]) {
+  return trackingWorkspaceSchema.parse({
+    id: row.id, projectId: row.project_id, hiddenItems: row.hidden_items,
+    customItems: row.custom_items, ...timestamps(row),
+  });
+}
+
 async function resultOrThrow<T>(result: { data: T | null; error: { message: string; code?: string } | null }) {
   if (result.error) throw result.error;
   if (!result.data) throw new Error("The saved record was not returned.");
@@ -385,6 +394,14 @@ export async function saveCloudRecord<K extends CloudCollection>(
   exists: boolean,
 ): Promise<RecordFor<K>> {
   switch (collection) {
+    case "trackingWorkspaces": {
+      const value = trackingWorkspaceSchema.parse(record);
+      const row = await resultOrThrow(await supabase.from("project_tracking_workspaces").upsert({
+        ...commonInsert(value, organizationId),
+        hidden_items: value.hiddenItems, custom_items: value.customItems,
+      }, { onConflict: "id" }).select("*").single());
+      return trackingWorkspaceFromRow(row) as RecordFor<K>;
+    }
     case "employees": {
       const value = record as RecordFor<"employees">;
       const payload = {
@@ -612,6 +629,7 @@ const collectionTable = {
   issues: "site_issues",
   customTrackingDefinitions: "custom_tracking_definitions",
   customTrackingEntries: "custom_tracking_entries",
+  trackingWorkspaces: "project_tracking_workspaces",
 } as const;
 
 export async function deleteCloudRecord(
@@ -621,7 +639,7 @@ export async function deleteCloudRecord(
   organizationId: string,
   projectId: string,
 ) {
-  if (collection === "customTrackingEntries")
+  if (collection === "customTrackingEntries" || collection === "trackingWorkspaces")
     throw new Error("Custom Tracking history cannot be deleted.");
   const result = await supabase
     .from(collectionTable[collection])

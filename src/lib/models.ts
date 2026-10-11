@@ -38,6 +38,7 @@ import {
   customTrackingDefinitionSchema,
   customTrackingEntrySchema,
 } from "./custom-tracking";
+import { trackingWorkspaceSchema } from "./tracking-workspace";
 export { daySchema, photoSchema, consumptionAreas } from "./schema-fields";
 export const companySchema = z.object({ ...base, name: required });
 export const projectSchema = z.object({
@@ -152,6 +153,7 @@ export const databaseSchema = z.object({
   concrete: z.array(concreteSchema),
   customTrackingDefinitions: z.array(customTrackingDefinitionSchema),
   customTrackingEntries: z.array(customTrackingEntrySchema),
+  trackingWorkspaces: z.array(trackingWorkspaceSchema).default([]),
 });
 export type Database = z.infer<typeof databaseSchema>;
 export type Company = z.infer<typeof companySchema>;
@@ -183,6 +185,7 @@ export const schemas = {
   concrete: concreteSchema,
   customTrackingDefinitions: customTrackingDefinitionSchema,
   customTrackingEntries: customTrackingEntrySchema,
+  trackingWorkspaces: trackingWorkspaceSchema,
 };
 export const emptyDatabase = (): Database => ({
   version: 3,
@@ -204,4 +207,5 @@ export const emptyDatabase = (): Database => ({
   concrete: [],
   customTrackingDefinitions: [],
   customTrackingEntries: [],
+  trackingWorkspaces: [],
 });

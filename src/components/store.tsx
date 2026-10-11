@@ -47,6 +47,7 @@ import {
   concreteFromRow,
   customDefinitionFromRow,
   customEntryFromRow,
+  trackingWorkspaceFromRow,
   deleteCloudRecord,
   dieselFromRow,
   employeeFromRow,
@@ -970,7 +971,7 @@ export function StoreProvider({
           labour: (labour.data ?? []).map(labourFromRow),
         };
         } else if (domain === "customTracking") {
-        const [definitions, entries] = await Promise.all([
+        const [definitions, entries, trackingWorkspace] = await Promise.all([
           supabase
             .from("custom_tracking_definitions")
             .select("*")
@@ -983,13 +984,16 @@ export function StoreProvider({
             .eq("organization_id", organizationId)
             .eq("project_id", projectId)
             .order("record_date", { ascending: false }),
+          supabase.from("project_tracking_workspaces").select("*")
+            .eq("organization_id", organizationId).eq("project_id", projectId),
         ]);
-        firstError = definitions.error ?? entries.error;
+        firstError = definitions.error ?? entries.error ?? trackingWorkspace.error;
         data = {
           customTrackingDefinitions: (definitions.data ?? []).map(
             customDefinitionFromRow,
           ),
           customTrackingEntries: (entries.data ?? []).map(customEntryFromRow),
+          trackingWorkspaces: (trackingWorkspace.data ?? []).map(trackingWorkspaceFromRow),
         };
         } else if (domain === "materials") {
         const [transactions, items, usage, concrete] = await Promise.all([
@@ -1495,6 +1499,7 @@ export function useStore() {
           customTrackingDefinitions:
             customTracking.customTrackingDefinitions ?? [],
           customTrackingEntries: customTracking.customTrackingEntries ?? [],
+          trackingWorkspaces: customTracking.trackingWorkspaces ?? [],
           transactions: materials.transactions ?? [],
           storeItems: materials.storeItems ?? [],
           storeUsage: materials.storeUsage ?? [],

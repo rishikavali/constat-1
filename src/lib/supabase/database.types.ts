@@ -42,6 +42,64 @@ export type Database = {
   }
   public: {
     Tables: RegistrationTables & RazorpayTestTables & RazorpayLiveTables & {
+      project_tracking_workspaces: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          custom_items: Json
+          hidden_items: string[]
+          id: string
+          organization_id: string
+          project_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          custom_items?: Json
+          hidden_items?: string[]
+          id: string
+          organization_id: string
+          project_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          custom_items?: Json
+          hidden_items?: string[]
+          id?: string
+          organization_id?: string
+          project_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_tracking_workspaces_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_tracking_workspaces_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tracking_workspace_project"
+            columns: ["organization_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
       account_categories: {
         Row: {
           created_at: string

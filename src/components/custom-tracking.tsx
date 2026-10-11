@@ -17,6 +17,7 @@ import { newId } from "@/lib/id";
 import { useStore } from "./store";
 import { Badge, Button, Confirm, Field, Modal, PageHeading, Table } from "./ui";
 import { RowActions } from "./records";
+import { TrackingWorkspaceSettings } from "./tracking-workspace";
 
 function DefinitionForm({
   projectId,
@@ -364,7 +365,7 @@ function displayValue(
   return entry.value;
 }
 
-export function CustomTrackingPage({ projectId }: { projectId: string }) {
+export function CustomTrackingPage({ projectId, metricId = "" }: { projectId: string; metricId?: string }) {
   const { db, role, saveOperationalRecord, deleteOperationalRecord } =
     useStore();
   const isAdmin = role === "Super Admin";
@@ -377,7 +378,7 @@ export function CustomTrackingPage({ projectId }: { projectId: string }) {
   const [deleting, setDeleting] = useState<CustomTrackingDefinition | null>(
     null,
   );
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useState(metricId);
   const [busyDefinitionId, setBusyDefinitionId] = useState("");
 
   const definitions = useMemo(
@@ -394,7 +395,7 @@ export function CustomTrackingPage({ projectId }: { projectId: string }) {
     [db.customTrackingDefinitions, projectId],
   );
   const activeDefinitions = definitions.filter(
-    (row) => row.status === "Active",
+    (row) => row.status === "Active" && (!metricId || row.id === metricId),
   );
   const entries = useMemo(
     () =>
@@ -419,8 +420,8 @@ export function CustomTrackingPage({ projectId }: { projectId: string }) {
   return (
     <>
       <PageHeading
-        title="Custom tracking"
-        description="Record the additional metrics and parameters this site needs."
+        title={metricId ? (definitions.find((row) => row.id === metricId)?.name ?? "Custom metric") : "Manage Tracking Metrics"}
+        description={metricId ? "Enter and view this site's recorded values." : "Configure this site's workspace and record the additional metrics it needs."}
         action={
           <Button
             disabled={!activeDefinitions.length}
@@ -431,17 +432,21 @@ export function CustomTrackingPage({ projectId }: { projectId: string }) {
         }
       />
 
+      {isAdmin && !metricId && <TrackingWorkspaceSettings key={projectId} projectId={projectId} onNewMetric={() => setDefinitionEditor("new")} />}
+
       {!activeDefinitions.length && (
         <div className="info-note tracking-empty-note">
           <p>
-            {isAdmin
-              ? "Add an active tracking definition before recording values."
-              : "A Super Admin has not added any active custom tracking parameters for this site yet."}
+            {metricId
+              ? "This metric is unavailable for new entries on this site. Any recorded values are kept below."
+              : isAdmin
+                ? "Add an active tracking definition before recording values."
+                : "A Super Admin has not added any active custom tracking parameters for this site yet."}
           </p>
         </div>
       )}
 
-      {isAdmin && (
+      {isAdmin && !metricId && (
         <section
           className="tracking-section"
           aria-labelledby="tracking-definitions-title"
@@ -501,7 +506,7 @@ export function CustomTrackingPage({ projectId }: { projectId: string }) {
                     <RowActions
                       onEdit={() => setDefinitionEditor(row)}
                       onDelete={
-                        !historyCount(row.id)
+                        !historyCount(row.id) && !db.trackingWorkspaces.some((settings) => settings.projectId === projectId && settings.customItems.some((item) => item.definitionId === row.id))
                           ? () => setDeleting(row)
                           : undefined
                       }
@@ -561,9 +566,10 @@ export function CustomTrackingPage({ projectId }: { projectId: string }) {
             aria-label="Filter custom tracking history"
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
+            disabled={!!metricId}
           >
-            <option value="">All parameters</option>
-            {definitions.map((row) => (
+            {!metricId && <option value="">All parameters</option>}
+            {definitions.filter((row) => !metricId || row.id === metricId).map((row) => (
               <option value={row.id} key={row.id}>
                 {row.name}
               </option>

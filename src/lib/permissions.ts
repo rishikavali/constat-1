@@ -9,6 +9,7 @@ export const masterCollections: Collection[] = [
   "workActivities",
   "accountCategories",
   "customTrackingDefinitions",
+  "trackingWorkspaces",
 ];
 export const canConfigure = (role: TestingRole) => role === "Super Admin";
 export function canWrite(role: TestingRole, collection: Collection) {
