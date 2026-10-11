@@ -1,16 +1,117 @@
 "use client";
-import { useState } from "react";
-import { today, shiftDay } from "@/lib/format";
+import { useId, useRef, useState } from "react";
+import { CalendarDays } from "lucide-react";
+import { displayDate, today, shiftDay } from "@/lib/format";
+
+function readableDateValue(text: string) {
+  const match = text.trim().match(/^(\d{1,2})\s+([a-z]{3,4})\s+(\d{4})$/i);
+  if (!match) return null;
+  const month = "jan feb mar apr may jun jul aug sep oct nov dec"
+    .split(" ")
+    .indexOf(match[2].toLowerCase().replace(/^sept$/, "sep"));
+  if (month < 0) return null;
+  const day = `${match[3]}-${String(month + 1).padStart(2, "0")}-${match[1].padStart(2, "0")}`;
+  const date = new Date(`${day}T12:00:00`);
+  return date.getFullYear() === Number(match[3]) &&
+    date.getMonth() === month &&
+    date.getDate() === Number(match[1])
+    ? day
+    : null;
+}
+
+function ReadableDateInput({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  min?: string;
+  max?: string;
+  onChange: (day: string) => void;
+}) {
+  const id = useId();
+  const picker = useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = useState({
+    value,
+    text: value ? displayDate(value) : "",
+  });
+  const [touched, setTouched] = useState(false);
+  const text =
+    draft.value === value ? draft.text : value ? displayDate(value) : "";
+  const invalid = touched && !!text && !readableDateValue(text);
+  return (
+    <div className="date-readable-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="date-readable-control">
+        <input
+          id={id}
+          aria-label={`${label} date`}
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? `${id}-error` : undefined}
+          type="text"
+          placeholder="11 Oct 2026"
+          value={text}
+          onChange={(e) => {
+            const nextText = e.target.value;
+            const day = nextText ? readableDateValue(nextText) : "";
+            setDraft({ value: day ?? value, text: nextText });
+            setTouched(false);
+            if (day !== null) onChange(day);
+          }}
+          onBlur={() => {
+            setTouched(true);
+            if (readableDateValue(text))
+              setDraft({ value, text: displayDate(value) });
+          }}
+        />
+        <button
+          className="icon-button"
+          type="button"
+          aria-label={`Choose ${label.toLowerCase()} date`}
+          onClick={() => picker.current?.showPicker()}
+        >
+          <CalendarDays size={16} aria-hidden="true" />
+        </button>
+        <input
+          ref={picker}
+          className="date-picker-input"
+          type="date"
+          aria-hidden="true"
+          tabIndex={-1}
+          value={value}
+          min={min}
+          max={max}
+          onChange={(e) => {
+            const day = e.target.value;
+            setDraft({ value: day, text: day ? displayDate(day) : "" });
+            setTouched(false);
+            onChange(day);
+          }}
+        />
+      </div>
+      {invalid && (
+        <span id={`${id}-error`} className="date-field-error" role="alert">
+          Use a date like 11 Oct 2026.
+        </span>
+      )}
+    </div>
+  );
+}
 export function DateRange({
   from,
   to,
   onChange,
   compact = false,
+  summary = false,
 }: {
   from: string;
   to: string;
   onChange: (from: string, to: string) => void;
   compact?: boolean;
+  summary?: boolean;
 }) {
   const [custom, setCustom] = useState(false);
   const now = today();
@@ -24,11 +125,14 @@ export function DateRange({
           : !from && !to
             ? "All time"
             : "Custom";
+  const selected = custom ? "Custom" : preset;
   return (
-    <div className="date-filter">
+    <div
+      className={`date-filter${summary ? " dashboard-date-filter" : ""}${summary && selected === "Custom" ? " is-custom" : ""}`}
+    >
       <select
         aria-label="Date range"
-        value={custom ? "Custom" : preset}
+        value={selected}
         onChange={(e) => {
           const v = e.target.value;
           setCustom(v === "Custom");
@@ -56,33 +160,71 @@ export function DateRange({
           <option key={v}>{v}</option>
         ))}
       </select>
-      <label className="date-input-label">
-        From
-        <input
-          aria-label="From date"
-          type="date"
-          value={from}
-          max={to || undefined}
-          onChange={(e) => {
-            setCustom(true);
-            onChange(e.target.value, to);
-          }}
-        />
-      </label>
-      <span className="date-separator">—</span>
-      <label className="date-input-label">
-        To
-        <input
-          aria-label="To date"
-          type="date"
-          value={to}
-          min={from || undefined}
-          onChange={(e) => {
-            setCustom(true);
-            onChange(from, e.target.value);
-          }}
-        />
-      </label>
+      {summary && selected !== "Custom" ? (
+        <span className="date-period-summary">
+          {selected === "All time" ? (
+            "All recorded dates"
+          ) : from === to ? (
+            <time dateTime={from}>{displayDate(from)}</time>
+          ) : (
+            <>
+              <time dateTime={from}>{displayDate(from)}</time> –{" "}
+              <time dateTime={to}>{displayDate(to)}</time>
+            </>
+          )}
+        </span>
+      ) : summary ? (
+        <>
+          <ReadableDateInput
+            label="From"
+            value={from}
+            max={to || undefined}
+            onChange={(day) => {
+              setCustom(true);
+              onChange(day, to);
+            }}
+          />
+          <ReadableDateInput
+            label="To"
+            value={to}
+            min={from || undefined}
+            onChange={(day) => {
+              setCustom(true);
+              onChange(from, day);
+            }}
+          />
+        </>
+      ) : (
+        <>
+          <label className="date-input-label">
+            From
+            <input
+              aria-label="From date"
+              type="date"
+              value={from}
+              max={to || undefined}
+              onChange={(e) => {
+                setCustom(true);
+                onChange(e.target.value, to);
+              }}
+            />
+          </label>
+          <span className="date-separator">—</span>
+          <label className="date-input-label">
+            To
+            <input
+              aria-label="To date"
+              type="date"
+              value={to}
+              min={from || undefined}
+              onChange={(e) => {
+                setCustom(true);
+                onChange(from, e.target.value);
+              }}
+            />
+          </label>
+        </>
+      )}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyDatabase, type Database } from "../src/lib/models";
 import { createSeed } from "../src/lib/seed";
-import { money, shiftDay, today } from "../src/lib/format";
+import { displayDate, money, shiftDay, today } from "../src/lib/format";
 import { inventory, statistics } from "../src/lib/statistics";
 import {
   dashboardPresence,
@@ -76,8 +76,9 @@ describe("dashboard record-aware empty states", () => {
     expect(text(html)).toContain(welcome);
     expect(html).toContain('href="/labour"');
     expect(html).toContain('href="/materials"');
-    expect(html).toContain('aria-label="From date"');
-    expect(html).toContain('aria-label="To date"');
+    expect(text(html)).toContain(displayDate(today()));
+    expect(html).not.toContain('aria-label="From date"');
+    expect(html).not.toContain('aria-label="To date"');
     expect(html).not.toContain('class="stat"');
     expect(html).not.toContain("Diesel trend");
     expect(html).not.toContain("Material inventory");

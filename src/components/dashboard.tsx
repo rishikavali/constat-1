@@ -26,7 +26,7 @@ import {
 import { OperationsOverview } from "./operations-overview";
 import { useStore } from "./store";
 import { inventory, statistics } from "@/lib/statistics";
-import { displayDate, money, number, shortDate, today } from "@/lib/format";
+import { displayDate, money, number, today } from "@/lib/format";
 import { units } from "@/lib/models";
 import { DateRange } from "./filters";
 import { Badge, Button, PageHeading, Stat } from "./ui";
@@ -230,26 +230,28 @@ export function Dashboard({ projectId }: { projectId: string }) {
     domains.every(([domain]) => statusFor(domain) === "ready");
   return (
     <>
-      <PageHeading
-        title="Site overview"
-        description={`A clear picture of your site, all in one place.`}
-        action={
-          <div className="overview-date">
-            {displayDate(today())}
-            <Badge>{project?.status ?? "Active"}</Badge>
-          </div>
-        }
-      />
+      <div className="dashboard-heading">
+        <PageHeading
+          title="Site overview"
+          description={`A clear picture of your site, all in one place.`}
+          action={
+            <div className="overview-status">
+              <Badge>{project?.status ?? "Active"}</Badge>
+            </div>
+          }
+        />
+      </div>
       <div className="dashboard-toolbar">
-        <div className="period-label">
+        <h2 className="period-label">
           <span className="live-dot" />
           {from === today() && to === today()
             ? "Today’s activity"
             : "Selected period"}
           <span className="muted">· {project?.siteName}</span>
-        </div>
+        </h2>
         <DateRange
           compact
+          summary
           from={from}
           to={to}
           onChange={(a, b) => {
@@ -553,7 +555,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                         />
                         <XAxis
                           dataKey="date"
-                          tickFormatter={shortDate}
+                          tickFormatter={displayDate}
                           axisLine={false}
                           tickLine={false}
                           fontSize={11}
@@ -637,7 +639,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                           />
                           <XAxis
                             dataKey="date"
-                            tickFormatter={shortDate}
+                            tickFormatter={displayDate}
                             axisLine={false}
                             tickLine={false}
                             fontSize={11}
