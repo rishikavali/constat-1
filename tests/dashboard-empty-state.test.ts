@@ -1,0 +1,268 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { emptyDatabase, type Database } from "../src/lib/models";
+import { createSeed } from "../src/lib/seed";
+import { money, shiftDay, today } from "../src/lib/format";
+import { inventory, statistics } from "../src/lib/statistics";
+import {
+  dashboardPresence,
+  dashboardTrend,
+} from "../src/lib/dashboard-presence";
+
+const store = vi.hoisted(() => ({
+  db: null as unknown as Database,
+  mode: "demo",
+  selection: { companyId: "company-demo", projectId: "project-demo" },
+  cloudDomains: {} as Record<
+    string,
+    {
+      organizationId: string;
+      projectId: string;
+      loading: boolean;
+      error: string | null;
+    }
+  >,
+  cloudDailyWork: {
+    organizationId: "company-demo",
+    projectId: "project-demo",
+    loading: false,
+    error: null as string | null,
+  },
+  refreshDailyWork: vi.fn(),
+  refreshCloudDomain: vi.fn(),
+}));
+vi.mock("../src/components/store", () => ({ useStore: () => store }));
+import { Dashboard } from "../src/components/dashboard";
+
+const site = "project-demo";
+const photo = "data:image/png;base64,test";
+const welcome =
+  "Your site is ready. Add your first entry to see activity and trends here.";
+function render() {
+  return renderToStaticMarkup(createElement(Dashboard, { projectId: site }));
+}
+function text(html: string) {
+  return html.replace(/<[^>]+>/g, "");
+}
+beforeEach(() => {
+  const seed = createSeed(photo);
+  store.db = {
+    ...emptyDatabase(),
+    companies: seed.companies,
+    projects: seed.projects,
+  };
+  store.mode = "demo";
+  store.cloudDailyWork.error = null;
+  store.cloudDailyWork.loading = false;
+  store.cloudDomains = Object.fromEntries(
+    ["costs", "workforce", "materials", "customTracking", "issues"].map(
+      (domain) => [
+        domain,
+        {
+          organizationId: "company-demo",
+          projectId: site,
+          loading: false,
+          error: null,
+        },
+      ],
+    ),
+  );
+});
+
+describe("dashboard record-aware empty states", () => {
+  it("replaces an unused site's cards and charts with one welcome and two existing entry links", () => {
+    const html = render();
+    expect(text(html)).toContain(welcome);
+    expect(html).toContain('href="/labour"');
+    expect(html).toContain('href="/materials"');
+    expect(html).toContain('aria-label="From date"');
+    expect(html).toContain('aria-label="To date"');
+    expect(html).not.toContain('class="stat"');
+    expect(html).not.toContain("Diesel trend");
+    expect(html).not.toContain("Material inventory");
+    expect(html).not.toContain("No numeric metrics");
+  });
+  it("does not mistake site setup or another site's entries for this site's activity", () => {
+    const seed = createSeed(photo);
+    store.db.machines = seed.machines;
+    store.db.employees = seed.employees;
+    store.db.workActivities = seed.workActivities;
+    store.db.labour = [
+      { ...seed.labour[0], projectId: "another-site", count: 0 },
+    ];
+    expect(text(render())).toContain(welcome);
+  });
+  it("keeps a saved zero labour headcount and hides unrelated zero cards and empty axes", () => {
+    store.db.labour = [
+      { ...createSeed(photo).labour[0], date: today(), count: 0 },
+    ];
+    const html = render();
+    expect(text(html)).toContain("Labourers present0People on selected day");
+    expect(text(html)).toContain("Total workforce0Technical present + labour");
+    expect(html).not.toContain(welcome);
+    expect(html).not.toContain('class="stat-label">Diesel filled');
+    expect(html).not.toContain('class="stat-label">Technical present');
+    expect(html).toContain("No diesel entries in this period.");
+    expect(html.match(/class="chart"/g)).toHaveLength(1);
+  });
+  it("keeps depleted stock at zero but omits materials with no transactions", () => {
+    const base = createSeed(photo).transactions[0];
+    store.db.transactions = [
+      {
+        ...base,
+        id: "received",
+        material: "Steel",
+        type: "Received",
+        quantity: 10,
+      },
+      {
+        ...base,
+        id: "consumed",
+        material: "Steel",
+        type: "Consumed",
+        area: "Foundation",
+        quantity: 10,
+      },
+    ];
+    const html = render();
+    expect(text(html)).toContain("Steel0 tonnesCurrent stock · all dates");
+    expect(html).toContain("Material inventory");
+    expect(html).not.toContain("Cement");
+    expect(html).not.toContain("Coarse Aggregate");
+    expect(inventory(store.db, site)[0].available).toBe(0);
+  });
+  it("uses a missing-data mark for an inventory column with no source entries", () => {
+    store.db.transactions = [
+      {
+        ...createSeed(photo).transactions[0],
+        material: "Steel",
+        type: "Received",
+        quantity: 10,
+      },
+    ];
+    const html = render();
+    expect(html).toContain('aria-label="No consumption entries">—');
+    expect(html).not.toContain('aria-label="No receipt entries">—');
+  });
+  it("displays a saved custom value of zero and names a configured metric without entries", () => {
+    const base = {
+      id: "metric-zero",
+      projectId: site,
+      createdAt: "2026-10-11T00:00:00Z",
+      updatedAt: "2026-10-11T00:00:00Z",
+    };
+    store.db.customTrackingDefinitions = [
+      {
+        ...base,
+        name: "Measured waste",
+        description: "",
+        dataType: "number",
+        unit: "kg",
+        showOnDashboard: true,
+        status: "Active",
+      },
+      {
+        ...base,
+        id: "missing",
+        name: "Concrete tests",
+        description: "",
+        dataType: "number",
+        unit: "",
+        showOnDashboard: true,
+        status: "Active",
+      },
+    ];
+    store.db.customTrackingEntries = [
+      {
+        ...base,
+        id: "entry-zero",
+        definitionId: base.id,
+        date: today(),
+        value: "0",
+      },
+    ];
+    const html = render();
+    expect(text(html)).toContain("Measured waste0 kg1 entry");
+    expect(text(html)).toContain(
+      "No entries in this period for Concrete tests.",
+    );
+    expect(html).not.toContain('class="stat-label">Concrete tests');
+  });
+  it("keeps recorded equipment non-use at zero", () => {
+    store.db.storeUsage = [
+      {
+        ...createSeed(photo).storeUsage[0],
+        date: today(),
+        used: "No",
+        quantity: null,
+      },
+    ];
+    expect(text(render())).toContain("Equipment usage0Items marked used");
+  });
+  it("retains current issues outside the selected period and populated calculations", () => {
+    const seed = createSeed(photo);
+    store.db = seed;
+    store.db.issues = [
+      { ...seed.issues[0], date: shiftDay(today(), -40), status: "Open" },
+    ];
+    const calculated = statistics(store.db, site, today(), today());
+    const html = render();
+    expect(text(html)).toContain(`Diesel cost${money(calculated.cost)}`);
+    expect(text(html)).toContain(`Total workforce${calculated.workforce}`);
+    expect(text(html)).toContain("Open site issues1Current");
+    expect(html).not.toContain(welcome);
+    expect(html.match(/class="chart"/g)).toHaveLength(2);
+  });
+  it("does not call a previously used site new just because the selected date is empty", () => {
+    store.db.diesel = [
+      { ...createSeed(photo).diesel[0], date: shiftDay(today(), -2) },
+    ];
+    const html = render();
+    expect(text(html)).not.toContain(welcome);
+    expect(html).toContain("No diesel or attendance entries in this period.");
+    expect(html).not.toContain('class="chart"');
+  });
+  it("keeps missing trend days null and a recorded zero as zero without changing statistics", () => {
+    store.db.labour = [
+      { ...createSeed(photo).labour[0], date: today(), count: 0 },
+    ];
+    const from = shiftDay(today(), -1);
+    const raw = statistics(store.db, site, from, today()).trend;
+    const before = JSON.stringify(raw);
+    const trend = dashboardTrend(
+      raw,
+      dashboardPresence(store.db, site, from, today()),
+    );
+    expect(trend[0].workforce).toBeNull();
+    expect(trend[0].labour).toBeNull();
+    expect(trend[1].workforce).toBe(0);
+    expect(trend[1].labour).toBe(0);
+    expect(trend[1].present).toBeNull();
+    expect(trend[1].litres).toBeNull();
+    expect(JSON.stringify(raw)).toBe(before);
+  });
+  it("waits for scoped cloud reads before claiming the site is empty", () => {
+    store.mode = "supabase";
+    store.cloudDomains.costs.loading = true;
+    expect(text(render())).toContain("Loading site activity…");
+    expect(text(render())).not.toContain(welcome);
+    store.cloudDomains.costs.loading = false;
+    store.cloudDomains.costs.projectId = "previous-site";
+    expect(text(render())).not.toContain(welcome);
+    store.cloudDomains.costs.projectId = site;
+    expect(text(render())).toContain(welcome);
+  });
+  it("reports failed reads with a retry rather than claiming no records", () => {
+    store.mode = "supabase";
+    store.cloudDomains.materials.error = "Unavailable";
+    const html = render();
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Retry Materials");
+    expect(text(html)).not.toContain(welcome);
+    store.cloudDomains.materials.error = null;
+    store.cloudDailyWork.error = "Unavailable";
+    expect(render()).toContain("Retry Daily Work");
+    expect(text(render())).not.toContain(welcome);
+  });
+});

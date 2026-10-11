@@ -514,6 +514,62 @@ main {
   gap: 16px;
   margin-bottom: 19px;
 }
+.dashboard-welcome {
+  padding: 24px;
+  background: #fafafa;
+}
+.dashboard-welcome > p {
+  color: #333;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.dashboard-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.dashboard-section-empty {
+  padding: 16px 18px;
+  margin-bottom: 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fafafa;
+}
+.dashboard-section-empty h3 {
+  font-size: 12px;
+  color: #333;
+  margin-bottom: 5px;
+}
+.dashboard-section-empty p,
+.dashboard-chart-empty,
+.dashboard-section-notes {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #666;
+  overflow-wrap: anywhere;
+}
+.dashboard-section-empty a,
+.dashboard-section-notes a {
+  display: inline-block;
+  margin-top: 5px;
+  font-size: 12px;
+  color: #333;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dashboard-section-notes {
+  margin-bottom: 18px;
+}
+.dashboard-section-notes p + p {
+  margin-top: 5px;
+}
+.dashboard-chart-empty {
+  margin: 16px 0 8px;
+}
+.dashboard-charts {
+  align-items: start;
+}
 .period-label {
   display: flex;
   align-items: center;

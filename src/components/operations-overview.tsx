@@ -3,7 +3,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { operationsStatistics } from "@/lib/operations-statistics";
-import { number, money } from "@/lib/format";
+import { number, money, today } from "@/lib/format";
+import { dashboardPresence } from "@/lib/dashboard-presence";
+import { DashboardEmptySection } from "./dashboard-empty-section";
 import { useStore } from "./store";
 import { Stat, Badge, Button } from "./ui";
 import { OperationChart } from "./operation-charts";
@@ -26,6 +28,7 @@ export function OperationsOverview({
     refreshCloudDomain,
   } = useStore();
   const s = operationsStatistics(db, projectId, from, to);
+  const presence = dashboardPresence(db, projectId, from, to);
   const [expanded, setExpanded] = useState(false);
   const cloudWorkIsScoped =
     cloudDailyWork.organizationId === selection.companyId &&
@@ -54,6 +57,30 @@ export function OperationsOverview({
   const issuesState = domainState("issues");
   const summaryDetail = (state: "ready" | "loading" | "error") =>
     state === "loading" ? "Loading…" : "Records unavailable";
+  const hasOperations =
+    presence.equipment ||
+    presence.work ||
+    presence.accounts ||
+    presence.issues ||
+    presence.steel ||
+    presence.concrete;
+  if (
+    [workState, materialsState, costsState, issuesState].every(
+      (state) => state === "ready",
+    ) &&
+    !hasOperations
+  ) {
+    return (
+      <section className="operations-overview">
+        <DashboardEmptySection
+          title="Site operations"
+          message="No work, equipment use, expenses or consumption entries in this period, and no site issues yet."
+          href="/work"
+          action="Record daily work"
+        />
+      </section>
+    );
+  }
   return (
     <section className="operations-overview">
       <div className="section-heading">
@@ -61,64 +88,110 @@ export function OperationsOverview({
         <span className="muted">Selected period unless noted</span>
       </div>
       <div className="stats-grid dashboard-stats">
-        <Stat
-          label="Equipment usage"
-          value={materialsState === "ready" ? s.used : "—"}
-          detail={
-            materialsState === "ready"
-              ? from === to
-                ? "Items marked used"
-                : "Equipment-days marked used"
-              : summaryDetail(materialsState)
-          }
-        />
-        <Stat
-          label="Work activities"
-          value={workState === "ready" ? s.activities : "—"}
-          detail={
-            workState === "loading"
-              ? "Loading Daily Work…"
-              : workState === "error"
-                ? "Daily Work unavailable"
-                : `${s.completed} completed · ${s.ongoing} ongoing`
-          }
-        />
-        <Stat
-          label="Site expenses"
-          value={costsState === "ready" ? money(s.expenses) : "—"}
-          detail={
-            costsState === "ready"
-              ? `${money(s.net)} net cash movement`
-              : summaryDetail(costsState)
-          }
-        />
-        <Stat
-          label="Open site issues"
-          value={issuesState === "ready" ? s.open : "—"}
-          detail={
-            issuesState === "ready"
-              ? `Current · ${s.high} high / ${s.critical} critical unresolved`
-              : summaryDetail(issuesState)
-          }
-        />
-        <Stat
-          label="Steel consumed"
-          value={materialsState === "ready" ? `${number(s.steel)} tonnes` : "—"}
-          detail={
-            materialsState === "ready"
-              ? "Included in steel inventory"
-              : summaryDetail(materialsState)
-          }
-        />
-        <Stat
-          label="Concrete consumed"
-          value={materialsState === "ready" ? `${number(s.concrete)} m³` : "—"}
-          detail={
-            materialsState === "ready"
-              ? `${number(s.monthlyConcrete)} m³ this month`
-              : summaryDetail(materialsState)
-          }
-        />
+        {(materialsState !== "ready" || presence.equipment) && (
+          <Stat
+            label="Equipment usage"
+            value={materialsState === "ready" ? s.used : "—"}
+            detail={
+              materialsState === "ready"
+                ? from === to
+                  ? "Items marked used"
+                  : "Equipment-days marked used"
+                : summaryDetail(materialsState)
+            }
+          />
+        )}
+        {(workState !== "ready" || presence.work) && (
+          <Stat
+            label="Work activities"
+            value={workState === "ready" ? s.activities : "—"}
+            detail={
+              workState === "loading"
+                ? "Loading Daily Work…"
+                : workState === "error"
+                  ? "Daily Work unavailable"
+                  : `${s.completed} completed · ${s.ongoing} ongoing`
+            }
+          />
+        )}
+        {(costsState !== "ready" || presence.accounts) && (
+          <Stat
+            label="Site expenses"
+            value={
+              costsState === "ready" && presence.expenses
+                ? money(s.expenses)
+                : "—"
+            }
+            detail={
+              costsState === "ready"
+                ? `${presence.expenses ? "" : "No expense entries · "}${money(s.net)} net cash movement`
+                : summaryDetail(costsState)
+            }
+          />
+        )}
+        {(issuesState !== "ready" || presence.issues) && (
+          <Stat
+            label="Open site issues"
+            value={issuesState === "ready" ? s.open : "—"}
+            detail={
+              issuesState === "ready"
+                ? `Current · ${s.high} high / ${s.critical} critical unresolved`
+                : summaryDetail(issuesState)
+            }
+          />
+        )}
+        {(materialsState !== "ready" || presence.steel) && (
+          <Stat
+            label="Steel consumed"
+            value={
+              materialsState === "ready" ? `${number(s.steel)} tonnes` : "—"
+            }
+            detail={
+              materialsState === "ready"
+                ? "Included in steel inventory"
+                : summaryDetail(materialsState)
+            }
+          />
+        )}
+        {(materialsState !== "ready" || presence.concrete) && (
+          <Stat
+            label="Concrete consumed"
+            value={
+              materialsState === "ready" ? `${number(s.concrete)} m³` : "—"
+            }
+            detail={
+              materialsState === "ready"
+                ? db.concrete.some(
+                    (row) =>
+                      row.projectId === projectId &&
+                      row.date.startsWith(today().slice(0, 7)),
+                  )
+                  ? `${number(s.monthlyConcrete)} m³ this month`
+                  : "No concrete entries this month"
+                : summaryDetail(materialsState)
+            }
+          />
+        )}
+      </div>
+      <div className="dashboard-section-notes">
+        {materialsState === "ready" && !presence.equipment && (
+          <p>No equipment usage in this period.</p>
+        )}
+        {workState === "ready" && !presence.work && (
+          <p>No daily work entries in this period.</p>
+        )}
+        {costsState === "ready" && !presence.accounts && (
+          <p>No site account entries in this period.</p>
+        )}
+        {issuesState === "ready" && !presence.issues && (
+          <p>No site issues recorded.</p>
+        )}
+        {materialsState === "ready" && !presence.steel && (
+          <p>No steel consumption entries in this period.</p>
+        )}
+        {materialsState === "ready" && !presence.concrete && (
+          <p>No concrete consumption entries in this period.</p>
+        )}
       </div>
       {workState === "error" && (
         <div className="info-note" role="alert">
@@ -142,7 +215,9 @@ export function OperationsOverview({
               : "Reports / Issues";
         return (
           <div className="info-note" role="alert" key={domain}>
-            <p>{label} could not be loaded. Other summaries remain available.</p>
+            <p>
+              {label} could not be loaded. Other summaries remain available.
+            </p>
             <Button
               type="button"
               variant="secondary"
@@ -162,24 +237,45 @@ export function OperationsOverview({
       </button>
       {expanded && (
         <>
-          {materialsState === "ready" && <div className="charts-grid">
-            <OperationChart
-              title="Steel by consumption area"
-              data={s.areas}
-              dataKey="steel"
-              nameKey="area"
-              dateAxis={false}
-              unit="tonnes"
-            />
-            <OperationChart
-              title="Concrete by consumption area"
-              data={s.areas}
-              dataKey="concrete"
-              nameKey="area"
-              dateAxis={false}
-              unit="m³"
-            />
-          </div>}
+          {materialsState === "ready" && (
+            <div className="charts-grid">
+              {presence.steelAreas.size &&
+              s.areas.some((area) => presence.steelAreas.has(area.area)) ? (
+                <OperationChart
+                  title="Steel by consumption area"
+                  data={s.areas.filter((area) =>
+                    presence.steelAreas.has(area.area),
+                  )}
+                  dataKey="steel"
+                  nameKey="area"
+                  dateAxis={false}
+                  unit="tonnes"
+                />
+              ) : (
+                <DashboardEmptySection
+                  title="Steel consumption"
+                  message="No steel entries with a consumption area in this period."
+                />
+              )}
+              {presence.concrete ? (
+                <OperationChart
+                  title="Concrete by consumption area"
+                  data={s.areas.filter((area) =>
+                    presence.concreteAreas.has(area.area),
+                  )}
+                  dataKey="concrete"
+                  nameKey="area"
+                  dateAxis={false}
+                  unit="m³"
+                />
+              ) : (
+                <DashboardEmptySection
+                  title="Concrete consumption"
+                  message="No concrete entries in this period."
+                />
+              )}
+            </div>
+          )}
           {materialsState === "ready" && s.unclassifiedSteel > 0 && (
             <p className="hint">
               Unclassified legacy steel consumption:{" "}
@@ -218,17 +314,26 @@ export function OperationsOverview({
                 <p role="status">Loading issues…</p>
               ) : issuesState === "error" ? (
                 <p>Issues unavailable. Retry the summary above.</p>
-              ) : (<>
-                <p>
-                  {s.raised} raised · {s.resolved} resolved in selected period
-                </p>
-                {s.recentIssues.length ? s.recentIssues.map((r) => (
-                <p key={r.id}>
-                  <Link href="/issues">{r.title}</Link>
-                  <Badge>{r.status}</Badge>
-                </p>
-                )) : <p>No issues in this period.</p>}
-              </>)}
+              ) : (
+                <>
+                  {(s.recentIssues.length > 0 || s.resolved > 0) && (
+                    <p>
+                      {s.raised} raised · {s.resolved} resolved in selected
+                      period
+                    </p>
+                  )}
+                  {s.recentIssues.length ? (
+                    s.recentIssues.map((r) => (
+                      <p key={r.id}>
+                        <Link href="/issues">{r.title}</Link>
+                        <Badge>{r.status}</Badge>
+                      </p>
+                    ))
+                  ) : (
+                    <p>No issues in this period.</p>
+                  )}
+                </>
+              )}
             </div>
           </div>
         </>
