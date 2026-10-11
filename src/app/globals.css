@@ -281,13 +281,58 @@ textarea::placeholder {
 .nav-group {
   margin-bottom: 21px;
 }
-.nav-group-label {
-  font-size: 9px;
-  color: #777;
+.nav-group-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  font-size: 10px;
+  color: #555;
   letter-spacing: 1.2px;
   font-weight: 600;
-  display: block;
-  margin: 0 11px 8px;
+}
+.nav-group-toggle:hover {
+  background: #efefef;
+  color: #111;
+}
+.nav-group-toggle:focus-visible,
+.nav-link:focus-visible {
+  outline: 2px solid #555;
+  outline-offset: -2px;
+}
+.nav-group-toggle > svg {
+  flex-shrink: 0;
+  transition: transform 260ms ease;
+}
+.nav-group-toggle[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+.nav-group-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 260ms ease, opacity 260ms ease;
+}
+.nav-group-content.is-expanded {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.nav-group-links {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-group-content,
+  .nav-group-toggle > svg {
+    transition: none;
+  }
 }
 .nav-link {
   display: flex;

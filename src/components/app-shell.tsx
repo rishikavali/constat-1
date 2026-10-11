@@ -43,6 +43,7 @@ import { MachineryPage } from "./cloud-machinery";
 import { DailyWorkPage } from "./cloud-daily-work";
 import { CloudDomainGate } from "./cloud-domain";
 import { CloudBillingGate } from "./cloud-billing-gate";
+import { SidebarGroup } from "./sidebar-group";
 const groups = [
   {
     label: "",
@@ -262,8 +263,11 @@ export function AppShell() {
         </div>
         <nav aria-label="Main navigation">
           {groups.map((g) => (
-            <div className="nav-group" key={g.label}>
-              {g.label && <span className="nav-group-label">{g.label}</span>}
+            <SidebarGroup
+              key={`${pathname}:${g.label}`}
+              label={g.label}
+              initiallyOpen={g.items.some((item) => item.href === pathname)}
+            >
               {g.items
                 .filter(
                   (item) =>
@@ -294,7 +298,7 @@ export function AppShell() {
                     {pathname === item.href && <ChevronRight size={14} />}
                   </Link>
                 ))}
-            </div>
+            </SidebarGroup>
           ))}
         </nav>
         <div className="sidebar-bottom">
