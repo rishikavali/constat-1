@@ -1,5 +1,5 @@
 "use client";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type Ref } from "react";
 import { CalendarDays } from "lucide-react";
 import { displayDate, today, shiftDay } from "@/lib/format";
 
@@ -44,8 +44,8 @@ function ReadableDateInput({
   const invalid = touched && !!text && !readableDateValue(text);
   return (
     <div className="date-readable-field">
-      <label htmlFor={id}>{label}</label>
       <div className="date-readable-control">
+        <label htmlFor={id}>{label}</label>
         <input
           id={id}
           aria-label={`${label} date`}
@@ -126,56 +126,84 @@ export function DateRange({
             ? "All time"
             : "Custom";
   const selected = custom ? "Custom" : preset;
-  return (
-    <div
-      className={`date-filter${summary ? " dashboard-date-filter" : ""}${summary && selected === "Custom" ? " is-custom" : ""}`}
+  const isCustom = selected === "Custom";
+  const presetSelect = useRef<HTMLSelectElement>(null);
+  const customSelect = useRef<HTMLSelectElement>(null);
+  const moveFocus = useRef(false);
+  useEffect(() => {
+    if (summary && moveFocus.current) {
+      (isCustom ? customSelect : presetSelect).current?.focus({
+        preventScroll: true,
+      });
+      moveFocus.current = false;
+    }
+  }, [summary, isCustom]);
+  const selector = (ref?: Ref<HTMLSelectElement>) => (
+    <select
+      ref={ref}
+      aria-label="Date range"
+      value={selected}
+      onChange={(e) => {
+        const v = e.target.value;
+        moveFocus.current = summary && (v === "Custom") !== isCustom;
+        setCustom(v === "Custom");
+        onChange(
+          v === "Today"
+            ? now
+            : v === "7 days"
+              ? shiftDay(now, -6)
+              : v === "30 days"
+                ? shiftDay(now, -29)
+                : v === "All time"
+                  ? ""
+                  : from || now,
+          v === "All time" ? "" : now,
+        );
+      }}
     >
-      <select
-        aria-label="Date range"
-        value={selected}
-        onChange={(e) => {
-          const v = e.target.value;
-          setCustom(v === "Custom");
-          onChange(
-            v === "Today"
-              ? now
-              : v === "7 days"
-                ? shiftDay(now, -6)
-                : v === "30 days"
-                  ? shiftDay(now, -29)
-                  : v === "All time"
-                    ? ""
-                    : from || now,
-            v === "All time" ? "" : now,
-          );
-        }}
+      {[
+        "Today",
+        "7 days",
+        "30 days",
+        ...(!compact ? ["All time"] : []),
+        "Custom",
+      ].map((v) => (
+        <option key={v}>{v}</option>
+      ))}
+    </select>
+  );
+  if (summary)
+    return (
+      <div
+        className={`date-filter dashboard-date-filter${isCustom ? " is-custom" : ""}`}
       >
-        {[
-          "Today",
-          "7 days",
-          "30 days",
-          ...(!compact ? ["All time"] : []),
-          "Custom",
-        ].map((v) => (
-          <option key={v}>{v}</option>
-        ))}
-      </select>
-      {summary && selected !== "Custom" ? (
-        <span className="date-period-summary">
-          {selected === "All time" ? (
-            "All recorded dates"
-          ) : from === to ? (
-            <time dateTime={from}>{displayDate(from)}</time>
-          ) : (
-            <>
-              <time dateTime={from}>{displayDate(from)}</time> –{" "}
-              <time dateTime={to}>{displayDate(to)}</time>
-            </>
-          )}
-        </span>
-      ) : summary ? (
-        <>
+        <div
+          className={`date-filter-presentation date-preset-controls${!isCustom ? " is-active" : ""}`}
+          aria-hidden={isCustom}
+          inert={isCustom}
+        >
+          {selector(presetSelect)}
+          <span className="date-period-summary" aria-live="polite">
+            {selected === "All time" ? (
+              "All recorded dates"
+            ) : from === to ? (
+              <time dateTime={from}>{displayDate(from)}</time>
+            ) : (
+              <>
+                <time dateTime={from}>{displayDate(from)}</time> –{" "}
+                <time dateTime={to}>{displayDate(to)}</time>
+              </>
+            )}
+          </span>
+        </div>
+        <div
+          className={`date-filter-presentation date-custom-controls${isCustom ? " is-active" : ""}`}
+          aria-hidden={!isCustom}
+          inert={!isCustom}
+        >
+          {selector(customSelect)}
           <ReadableDateInput
+            key={`${selected}:from`}
             label="From"
             value={from}
             max={to || undefined}
@@ -185,6 +213,7 @@ export function DateRange({
             }}
           />
           <ReadableDateInput
+            key={`${selected}:to`}
             label="To"
             value={to}
             min={from || undefined}
@@ -193,38 +222,39 @@ export function DateRange({
               onChange(from, day);
             }}
           />
-        </>
-      ) : (
-        <>
-          <label className="date-input-label">
-            From
-            <input
-              aria-label="From date"
-              type="date"
-              value={from}
-              max={to || undefined}
-              onChange={(e) => {
-                setCustom(true);
-                onChange(e.target.value, to);
-              }}
-            />
-          </label>
-          <span className="date-separator">—</span>
-          <label className="date-input-label">
-            To
-            <input
-              aria-label="To date"
-              type="date"
-              value={to}
-              min={from || undefined}
-              onChange={(e) => {
-                setCustom(true);
-                onChange(from, e.target.value);
-              }}
-            />
-          </label>
-        </>
-      )}
+        </div>
+      </div>
+    );
+  return (
+    <div className="date-filter">
+      {selector()}
+      <label className="date-input-label">
+        From
+        <input
+          aria-label="From date"
+          type="date"
+          value={from}
+          max={to || undefined}
+          onChange={(e) => {
+            setCustom(true);
+            onChange(e.target.value, to);
+          }}
+        />
+      </label>
+      <span className="date-separator">—</span>
+      <label className="date-input-label">
+        To
+        <input
+          aria-label="To date"
+          type="date"
+          value={to}
+          min={from || undefined}
+          onChange={(e) => {
+            setCustom(true);
+            onChange(from, e.target.value);
+          }}
+        />
+      </label>
     </div>
   );
 }

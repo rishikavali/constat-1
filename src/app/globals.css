@@ -579,6 +579,7 @@ main {
   margin-bottom: 14px;
 }
 .dashboard-toolbar .period-label {
+  flex: 1 1 240px;
   min-width: 0;
   flex-wrap: wrap;
   font-size: 12px;
@@ -590,13 +591,46 @@ main {
   overflow-wrap: anywhere;
 }
 .dashboard-date-filter {
-  gap: 8px;
+  position: relative;
+  display: block;
+  flex: 0 1 426px;
+  width: 426px;
+  height: 38px;
+  margin-left: auto;
   min-width: 0;
   max-width: 100%;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+  transition: height 260ms ease;
 }
-.dashboard-date-filter select,
-.dashboard-date-filter input {
+.dashboard-date-filter select {
   font-size: 12px;
+  height: 38px;
+  min-height: 38px;
+  width: 82px;
+}
+.date-filter-presentation {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition: opacity 260ms ease, transform 260ms ease;
+}
+.date-filter-presentation.is-active {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.date-custom-controls {
+  display: grid;
+  grid-template-columns: 82px repeat(2, minmax(0, 1fr));
 }
 .date-period-summary {
   font-size: 12px;
@@ -612,17 +646,41 @@ main {
   gap: 3px;
   font-size: 11px;
   color: #666;
+  min-width: 0;
 }
 .date-readable-control {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
+  height: 38px;
+  padding: 4px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  background: #fff;
+}
+.date-readable-control > label {
+  flex-shrink: 0;
+  font-size: 10px;
+}
+.date-readable-control > button {
+  flex-shrink: 0;
+  min-width: 22px;
+  min-height: 28px;
 }
 .date-readable-control > input[type="text"] {
-  width: 130px;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  font-size: 12px;
   color: #333;
 }
-.date-readable-control > input:focus-visible,
+.date-readable-control:focus-within,
 .date-readable-control > button:focus-visible,
 .dashboard-date-filter select:focus-visible {
   outline: 2px solid #555;
@@ -642,6 +700,18 @@ main {
   max-width: 164px;
   font-size: 11px;
   color: #a22;
+}
+.dashboard-date-filter.is-custom:has(.date-field-error) {
+  height: 70px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-date-filter,
+  .date-filter-presentation {
+    transition: none;
+  }
+  .date-filter-presentation {
+    transform: none;
+  }
 }
 .dashboard-welcome {
   padding: 24px;
@@ -1665,23 +1735,18 @@ td strong {
     width: 111px;
     min-height: 34px;
   }
-  .dashboard-date-filter.is-custom {
-    display: grid;
+  .date-custom-controls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    width: 100%;
   }
-  .dashboard-date-filter.is-custom > select {
+  .date-custom-controls > select {
     grid-column: 1 / -1;
-    justify-self: start;
+    justify-self: end;
   }
-  .dashboard-date-filter .date-readable-field {
-    min-width: 0;
+  .dashboard-date-filter.is-custom {
+    height: 84px;
   }
-  .dashboard-date-filter .date-readable-control > input[type="text"] {
-    flex: 1;
-    min-width: 0;
-    width: 100%;
+  .dashboard-date-filter.is-custom:has(.date-field-error) {
+    height: 116px;
   }
   .date-separator {
     display: none;
@@ -1868,6 +1933,13 @@ td strong {
   }
   .chart-legend {
     font-size: 10px;
+  }
+}
+@media (max-width: 360px) {
+  .date-readable-control {
+    gap: 3px;
+    padding-left: 2px;
+    padding-right: 2px;
   }
 }
 /* Extended V1 operations */
