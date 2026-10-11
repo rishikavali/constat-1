@@ -363,6 +363,7 @@ textarea::placeholder {
   margin-top: 0;
   padding: 4px 4px 0 11px;
   flex-shrink: 0;
+  border-top: 1px solid var(--border);
 }
 .local-badge {
   font-size: 11px;
@@ -1825,8 +1826,7 @@ td strong {
 .sidebar .nav-group.site-settings {
   margin-top: auto;
   margin-bottom: 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
+  padding-bottom: 8px;
 }
 .sidebar .nav-link {
   padding-top: 8px;
