@@ -336,21 +336,12 @@ export function AppShell() {
         </header>
         <div className="project-bar">
           <Building2 size={19} />
-          <label>
+          <div className="company-display">
             <span>Company</span>
-            <select
-              aria-label="Current company"
-              value={companyId}
-              onChange={(e) => selectCompany(e.target.value)}
-            >
-              {!companyId && <option value="">No company</option>}
-              {db.companies.map((c) => (
-                <option value={c.id} key={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
+            <strong>
+              {db.companies.find((c) => c.id === companyId)?.name ?? "No company"}
+            </strong>
+          </div>
           <span className="project-divider" />
           <label className="project-selector">
             <span>Current project</span>

@@ -403,15 +403,27 @@ textarea::placeholder {
 .project-bar > svg {
   color: #777;
 }
-.project-bar label {
+.project-bar label,
+.project-bar .company-display {
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
-.project-bar label > span {
+.project-bar label > span,
+.project-bar .company-display > span {
   font-size: 9px;
   color: #777;
   letter-spacing: 0.2px;
+}
+.project-bar .company-display {
+  min-width: 0;
+  max-width: 380px;
+}
+.project-bar .company-display strong {
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 23px;
+  overflow-wrap: anywhere;
 }
 .project-bar select {
   padding: 0 23px 0 0;
@@ -1424,7 +1436,8 @@ td strong {
   .project-divider {
     display: none;
   }
-  .project-bar label {
+  .project-bar label,
+  .project-bar .company-display {
     flex: 1;
     min-width: 100px;
   }
@@ -1829,14 +1842,14 @@ td strong {
   }
 }
 
-.mobile-header-brand {
+.topbar .mobile-header-brand {
   display: none;
 }
 @media (max-width: 850px) {
   .breadcrumb .desktop-breadcrumb {
     display: none;
   }
-  .mobile-header-brand.public-brand {
+  .topbar .mobile-header-brand.public-brand {
     display: inline-flex;
     align-items: center;
     gap: 7px;
