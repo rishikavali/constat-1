@@ -53,11 +53,13 @@ const groups = [
     label: "MACHINERY",
     items: [
       { href: "/diesel", label: "Diesel Log", icon: Fuel },
+      { href: "/machinery", label: "Machinery", icon: Truck },
     ],
   },
   {
     label: "ATTENDANCE",
     items: [
+      { href: "/employees", label: "Technical Employees", icon: Users },
       { href: "/attendance", label: "Daily Attendance", icon: ClipboardCheck },
       { href: "/labour", label: "Labour Attendance", icon: HardHat },
     ],
@@ -91,8 +93,6 @@ const groups = [
       },
       { href: "/projects", label: "Manage Projects", icon: FolderKanban },
       { href: "/my-sites", label: "My Sites", icon: Building2 },
-      { href: "/machinery", label: "Machinery", icon: Truck },
-      { href: "/employees", label: "Technical Employees", icon: Users },
       {
         href: "/purchase-requests",
         label: "Purchase Requests",
@@ -332,7 +332,6 @@ export function AppShell() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <p>Simple records. Clear decisions.</p>
           <div className="sidebar-version">
             ConStat V1 beta
             <button

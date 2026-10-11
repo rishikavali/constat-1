@@ -360,8 +360,9 @@ textarea::placeholder {
   color: white;
 }
 .sidebar-bottom {
-  margin-top: auto;
-  padding: 22px 10px 0;
+  margin-top: 0;
+  padding: 4px 4px 0 11px;
+  flex-shrink: 0;
 }
 .local-badge {
   font-size: 11px;
@@ -379,17 +380,10 @@ textarea::placeholder {
   background: #4d7b54;
   display: inline-block;
 }
-.sidebar-bottom p {
-  font-size: 10px;
-  margin: 7px 0 21px;
-  color: #777;
-}
 .sidebar-version {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1px solid #e5e5e5;
-  padding-top: 15px;
   font-size: 10px;
   color: #777;
 }
@@ -1831,19 +1825,12 @@ td strong {
 .sidebar .nav-group.site-settings {
   margin-top: auto;
   margin-bottom: 0;
-  padding-top: 12px;
+  padding-top: 8px;
   border-top: 1px solid var(--border);
 }
 .sidebar .nav-link {
   padding-top: 8px;
   padding-bottom: 8px;
-}
-.sidebar-bottom {
-  padding-top: 12px;
-  flex-shrink: 0;
-}
-.sidebar-bottom p {
-  margin-bottom: 10px;
 }
 .module-tabs {
   display: flex;
