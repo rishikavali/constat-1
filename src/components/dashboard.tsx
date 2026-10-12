@@ -33,6 +33,7 @@ import { Badge, Button, PageHeading, Stat } from "./ui";
 import { customMetricSummaries } from "@/lib/custom-tracking";
 import type { CloudDomain } from "@/lib/supabase/operations";
 import { dashboardPresence, dashboardTrend } from "@/lib/dashboard-presence";
+import { TodayOnSite } from "./today-on-site";
 import { DashboardEmptySection } from "./dashboard-empty-section";
 
 type DomainStatus = "loading" | "error" | "ready";
@@ -166,6 +167,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
     cloudDomains,
     cloudDailyWork,
     refreshDailyWork,
+    refreshCloudDomain,
   } = useStore();
   const [from, setFrom] = useState(today());
   const [to, setTo] = useState(today());
@@ -218,16 +220,25 @@ export function Dashboard({ projectId }: { projectId: string }) {
         : cloudDailyWork.error
           ? "error"
           : "ready";
-  const domains = [
-    ["costs", "Costs"],
-    ["workforce", "Workforce"],
-    ["materials", "Materials"],
-    ["customTracking", "Custom Tracking"],
-    ["issues", "Reports / Issues"],
-  ] as const;
-  const allReady =
-    workStatus === "ready" &&
-    domains.every(([domain]) => statusFor(domain) === "ready");
+  const todayPanel = (
+    <TodayOnSite
+      db={db}
+      projectId={projectId}
+      date={today()}
+      hasSiteRecords={presence.hasRecords}
+      states={{
+        costs: costsStatus,
+        workforce: workforceStatus,
+        materials: materialsStatus,
+        customTracking: customStatus,
+        issues: statusFor("issues"),
+        dailyWork: workStatus,
+      }}
+      onRetry={(source) =>
+        source === "dailyWork" ? refreshDailyWork() : refreshCloudDomain(source)
+      }
+    />
+  );
   return (
     <>
       <div className="dashboard-heading">
@@ -266,56 +277,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
         </p>
       )}
       {!presence.hasRecords ? (
-        allReady ? (
-          <section
-            className="panel dashboard-welcome"
-            aria-label="Your new site"
-          >
-            <p>
-              Your site is ready. Add your first entry to see activity and
-              trends here.
-            </p>
-            <div className="dashboard-welcome-actions">
-              <Link className="btn btn-primary" href="/labour">
-                Record labour
-              </Link>
-              <Link className="btn btn-secondary" href="/materials">
-                Add a material entry
-              </Link>
-            </div>
-          </section>
-        ) : (
-          <>
-            {(workStatus === "loading" ||
-              domains.some(([domain]) => statusFor(domain) === "loading")) && (
-              <div className="panel dashboard-welcome" role="status">
-                <p>Loading site activity…</p>
-              </div>
-            )}
-            {domains
-              .filter(([domain]) => statusFor(domain) === "error")
-              .map(([domain, label]) => (
-                <DomainFeedback
-                  key={domain}
-                  domain={domain}
-                  label={label}
-                  status="error"
-                />
-              ))}
-            {workStatus === "error" && (
-              <div className="info-note" role="alert">
-                <p>Daily Work could not be loaded.</p>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={refreshDailyWork}
-                >
-                  Retry Daily Work
-                </Button>
-              </div>
-            )}
-          </>
-        )
+        todayPanel
       ) : (
         <>
           {(presence.diesel || presence.attendance || presence.labour) && (
@@ -724,21 +686,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
             </>
           )}
           <OperationsOverview projectId={projectId} from={from} to={to} />
-          <div className="quick-actions">
-            <span>Quick entry</span>
-            <Link href="/diesel">
-              Diesel log <ArrowUpRight size={15} />
-            </Link>
-            <Link href="/attendance">
-              Mark attendance <ArrowUpRight size={15} />
-            </Link>
-            <Link href="/labour">
-              Labour headcount <ArrowUpRight size={15} />
-            </Link>
-            <Link href="/materials">
-              Material log <ArrowUpRight size={15} />
-            </Link>
-          </div>
+          {todayPanel}
         </>
       )}
     </>
