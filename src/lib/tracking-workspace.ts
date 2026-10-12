@@ -83,7 +83,7 @@ export const trackingWorkspaceSchema = z
       .default([]),
     customItems: z
       .array(
-        z.object({ definitionId: required, group: z.enum(trackingGroups) }),
+        z.object({ definitionId: required, group: z.enum(trackingGroups), hidden: z.boolean().optional() }),
       )
       .default([]),
   })
@@ -132,7 +132,7 @@ export function workspaceTrackingItems(db: Database, projectId: string) {
     const definition = db.customTrackingDefinitions.find(
       (row) => row.projectId === projectId && row.id === item.definitionId,
     );
-    return definition
+    return definition && !item.hidden
       ? [
           {
             id: `custom:${definition.id}`,

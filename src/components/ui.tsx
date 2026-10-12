@@ -201,7 +201,7 @@ export function Table<T extends { id: string }>({
   action,
 }: {
   rows: T[];
-  columns: { title: string; render: (row: T) => React.ReactNode }[];
+  columns: { id?: string; title: string; render: (row: T) => React.ReactNode }[];
   empty?: string;
   action?: React.ReactNode;
 }) {
@@ -221,7 +221,7 @@ export function Table<T extends { id: string }>({
           <thead>
             <tr>
               {columns.map((c) => (
-                <th key={c.title}>{c.title}</th>
+                <th key={c.id ?? c.title}>{c.title}</th>
               ))}
             </tr>
           </thead>
@@ -229,7 +229,7 @@ export function Table<T extends { id: string }>({
             {rows.slice(current * 15, current * 15 + 15).map((row) => (
               <tr key={row.id}>
                 {columns.map((c) => (
-                  <td key={c.title}>{c.render(row)}</td>
+                  <td key={c.id ?? c.title}>{c.render(row)}</td>
                 ))}
               </tr>
             ))}

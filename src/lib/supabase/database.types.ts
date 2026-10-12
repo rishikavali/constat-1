@@ -348,6 +348,7 @@ export type Database = {
           id: string
           name: string
           organization_id: string
+          parameters: Json
           project_id: string
           show_on_dashboard: boolean
           status: Database["public"]["Enums"]["active_status"]
@@ -364,6 +365,7 @@ export type Database = {
           id?: string
           name: string
           organization_id: string
+          parameters?: Json
           project_id: string
           show_on_dashboard?: boolean
           status?: Database["public"]["Enums"]["active_status"]
@@ -380,6 +382,7 @@ export type Database = {
           id?: string
           name?: string
           organization_id?: string
+          parameters?: Json
           project_id?: string
           show_on_dashboard?: boolean
           status?: Database["public"]["Enums"]["active_status"]
@@ -407,6 +410,7 @@ export type Database = {
           id: string
           number_value: number | null
           organization_id: string
+          parameter_values: Json | null
           project_id: string
           record_date: string
           text_value: string | null
@@ -422,6 +426,7 @@ export type Database = {
           id?: string
           number_value?: number | null
           organization_id: string
+          parameter_values?: Json | null
           project_id: string
           record_date: string
           text_value?: string | null
@@ -437,6 +442,7 @@ export type Database = {
           id?: string
           number_value?: number | null
           organization_id?: string
+          parameter_values?: Json | null
           project_id?: string
           record_date?: string
           text_value?: string | null
@@ -1651,6 +1657,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: RegistrationFunctions & RazorpayTestFunctions & RazorpayLiveFunctions & {
+      save_tracking_metric: {
+        Args: {
+          metric_description: string
+          metric_id: string
+          metric_name: string
+          metric_parameters: Json
+          metric_status?: Database["public"]["Enums"]["active_status"]
+          sidebar_group: string
+          target_project_id: string
+        }
+        Returns: Json
+      }
       billing_runtime_mode: { Args: Record<PropertyKey, never>; Returns: string };
       accept_employee_invitation: {
         Args: { invitation_code: string }

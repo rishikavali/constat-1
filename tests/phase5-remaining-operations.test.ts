@@ -207,6 +207,7 @@ describe("remaining Phase 5 Supabase mappings", () => {
       show_on_dashboard: true,
       status: "active",
       has_recorded_history: true,
+      parameters: [],
       ...audit,
     });
     expect(definition).toMatchObject({
@@ -223,6 +224,7 @@ describe("remaining Phase 5 Supabase mappings", () => {
         definition_id: id,
         record_date: "2026-09-25",
         number_value: 225.5,
+        parameter_values: null,
         text_value: null,
         boolean_value: null,
         date_value: null,

@@ -5,6 +5,7 @@ import { canWrite } from "./permissions";
 import { newId } from "./id";
 import { addProjectDefaults } from "./project-defaults";
 import { today } from "./format";
+import { siteTrackingWorkspace, type TrackingGroup } from "./tracking-workspace";
 import {
   Collection,
   Database,
@@ -13,9 +14,9 @@ import {
   emptyDatabase,
 } from "./models";
 import { inventory } from "./statistics";
-import type {
-  CustomTrackingDefinition,
-  CustomTrackingEntry,
+import { protectMetricHistory, validateMetricEntry, customTrackingDefinitionSchema,
+  type CustomTrackingDefinition,
+  type CustomTrackingEntry,
 } from "./custom-tracking";
 
 export interface StorageAdapter {
@@ -247,6 +248,58 @@ export class Repository {
     this.db = next;
     this.emit();
   }
+  saveTrackingMetric(input: CustomTrackingDefinition, group: TrackingGroup) {
+    this.assertWrite("customTrackingDefinitions");
+    this.assertProject(input.projectId);
+    const definition = customTrackingDefinitionSchema.parse(input);
+    const previous = this.db.customTrackingDefinitions.find(
+      (row) => row.id === definition.id,
+    );
+    if (previous) {
+      this.assertProject(previous.projectId);
+      if (previous.projectId !== definition.projectId)
+        throw new Error("Metrics cannot move to another site.");
+      protectMetricHistory(
+        previous,
+        definition,
+        this.db.customTrackingEntries.some(
+          (row) => row.definitionId === definition.id,
+        ),
+      );
+    }
+    const next = structuredClone(this.db);
+    next.customTrackingDefinitions = [
+      ...next.customTrackingDefinitions.filter(
+        (row) => row.id !== definition.id,
+      ),
+      definition,
+    ];
+    const settings = siteTrackingWorkspace(next, definition.projectId);
+    const workspace = {
+      ...settings,
+      updatedAt: definition.updatedAt,
+      customItems: [
+        ...settings.customItems.filter(
+          (row) => row.definitionId !== definition.id,
+        ),
+        {
+          definitionId: definition.id,
+          group,
+          hidden:
+            settings.customItems.find(
+              (row) => row.definitionId === definition.id,
+            )?.hidden ?? false,
+        },
+      ],
+    };
+    next.trackingWorkspaces = [
+      ...next.trackingWorkspaces.filter(
+        (row) => row.projectId !== definition.projectId,
+      ),
+      workspace,
+    ];
+    this.commit(next);
+  }
   save<K extends Collection>(collection: K, record: RecordFor<K>) {
     this.assertWrite(collection);
     this.assertRecord(record);
@@ -258,14 +311,7 @@ export class Repository {
       const hasHistory = this.db.customTrackingEntries.some(
         (entry) => entry.definitionId === definition.id,
       );
-      if (
-        hasHistory &&
-        (previous.dataType !== definition.dataType ||
-          previous.unit !== definition.unit.trim())
-      )
-        throw new Error(
-          "The type and unit cannot change after values have been recorded. Deactivate this definition and create another one instead.",
-        );
+      protectMetricHistory(previous, definition, hasHistory);
     }
     if (collection === "customTrackingEntries") {
       const entry = record as CustomTrackingEntry;
@@ -286,6 +332,7 @@ export class Repository {
         throw new Error(
           "This custom tracking parameter is inactive and cannot accept new entries.",
         );
+      validateMetricEntry(definition, entry);
     }
     const next = structuredClone(this.db);
     if (collection === "accounts") {

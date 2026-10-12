@@ -432,21 +432,21 @@ export function Dashboard({ projectId }: { projectId: string }) {
                   </span>
                 </div>
                 <Link href="/custom-tracking">
-                  Open custom tracking <ArrowUpRight size={15} />
+                  Manage tracking metrics <ArrowUpRight size={15} />
                 </Link>
               </div>
               {customMetrics.some((metric) => metric.count > 0) && (
                 <div className="stats-grid custom-metric-stats">
                   {customMetrics
                     .filter((metric) => metric.count > 0)
-                    .map(({ definition, count, total }) => (
+                    .map(({ key, label, unit, count, total }) => (
                       <Stat
-                        key={definition.id}
-                        label={definition.name}
+                        key={key}
+                        label={label}
                         value={
                           <>
                             {number(total)}{" "}
-                            {definition.unit && <em>{definition.unit}</em>}
+                            {unit && <em>{unit}</em>}
                           </>
                         }
                         detail={`${count} ${count === 1 ? "entry" : "entries"} · sum · ${displayDate(from)}${from === to ? "" : ` – ${displayDate(to)}`}`}
@@ -459,7 +459,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                   No entries in this period for{" "}
                   {customMetrics
                     .filter((metric) => metric.count === 0)
-                    .map((metric) => metric.definition.name)
+                    .map((metric) => metric.label)
                     .join(", ")}
                   .
                 </p>

@@ -36,6 +36,9 @@ import {
   publicUserFromWorkspace,
   type CloudWorkspace,
 } from "@/lib/supabase/workspace";
+import type { CustomTrackingDefinition } from "@/lib/custom-tracking";
+import type { TrackingGroup } from "@/lib/tracking-workspace";
+import type { Database as SupabaseDatabase } from "@/lib/supabase/database.types";
 import type { WorkActivity, WorkLog } from "@/lib/operations-models";
 import { machineFromRow } from "@/lib/supabase/machinery";
 import {
@@ -127,6 +130,7 @@ type ContextValue = {
     collection: K,
     record: RecordFor<K>,
   ) => Promise<void>;
+  saveTrackingMetric: (definition: CustomTrackingDefinition, group: TrackingGroup) => Promise<void>;
   deleteOperationalRecord: (collection: Collection, id: string) => Promise<void>;
   saveAttendanceDay: (
     date: string,
@@ -1176,6 +1180,64 @@ export function StoreProvider({
     void load();
   }, [dailyWorkReloadToken, mode, selection, supabase]);
 
+  async function saveTrackingMetric(
+    definition: CustomTrackingDefinition,
+    group: TrackingGroup,
+  ) {
+    if (modeRef.current === "demo") {
+      repo.saveTrackingMetric(definition, group);
+      return;
+    }
+    const { companyId, projectId } = selectionRef.current;
+    const state = cloudDomains.customTracking;
+    if (
+      definition.projectId !== projectId ||
+      state.projectId !== projectId ||
+      state.organizationId !== companyId ||
+      state.loading ||
+      state.error
+    )
+      throw new Error(
+        "These site records are not ready. Retry the page first.",
+      );
+    const { data, error } = await supabase.rpc("save_tracking_metric", {
+      target_project_id: projectId,
+      metric_id: definition.id,
+      metric_name: definition.name,
+      metric_description: definition.description,
+      metric_parameters: definition.parameters ?? [],
+      sidebar_group: group,
+      metric_status: definition.status === "Active" ? "active" : "inactive",
+    });
+    if (error) throw new Error(error.message);
+    const result = data as unknown as {
+      definition: SupabaseDatabase["public"]["Tables"]["custom_tracking_definitions"]["Row"];
+      workspace: SupabaseDatabase["public"]["Tables"]["project_tracking_workspaces"]["Row"];
+    };
+    const saved = customDefinitionFromRow(result.definition);
+    const workspaceSettings = trackingWorkspaceFromRow(result.workspace);
+    setCloudDomains((current) => {
+      const active = current.customTracking;
+      if (active.projectId !== projectId || active.organizationId !== companyId)
+        return current;
+      return {
+        ...current,
+        customTracking: {
+          ...active,
+          data: {
+            ...active.data,
+            customTrackingDefinitions: [
+              saved,
+              ...(active.data.customTrackingDefinitions ?? []).filter(
+                (row) => row.id !== saved.id,
+              ),
+            ],
+            trackingWorkspaces: [workspaceSettings],
+          },
+        },
+      };
+    });
+  }
   async function saveOperationalRecord<K extends Collection>(
     collection: K,
     record: RecordFor<K>,
@@ -1426,6 +1488,7 @@ export function StoreProvider({
         cloudDomains,
         refreshCloudDomain,
         saveOperationalRecord,
+        saveTrackingMetric,
         deleteOperationalRecord,
         saveAttendanceDay,
         clearAttendanceDay,

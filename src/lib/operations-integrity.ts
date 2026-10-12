@@ -1,5 +1,5 @@
 import { Database } from "./models";
-import { validateCustomTrackingValue } from "./custom-tracking";
+import { validateMetricEntry } from "./custom-tracking";
 export const projectCollections = [
   "machines",
   "diesel",
@@ -54,7 +54,7 @@ export function validateOperations(db: Database) {
     "This custom tracking name already exists in the project.",
   );
   unique(
-    db.customTrackingEntries.map(
+    db.customTrackingEntries.filter((entry) => entry.values === undefined).map(
       (r) => `${r.projectId}:${r.definitionId}:${r.date}`,
     ),
     "A value already exists for this parameter and date. Edit the existing record.",
@@ -94,6 +94,6 @@ export function validateOperations(db: Database) {
       throw new Error(
         "Custom tracking definition must belong to the selected project.",
       );
-    validateCustomTrackingValue(definition, entry.value);
+    validateMetricEntry(definition, entry, false);
   }
 }

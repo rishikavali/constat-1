@@ -2177,3 +2177,36 @@ td strong {
 .tracking-workspace-add .btn { flex-shrink: 0; }
 .tracking-workspace-notice, .tracking-workspace-empty { font-size: 13px; color: var(--muted); margin: 12px 0 0; }
 @media (max-width: 650px) { .tracking-workspace-groups { grid-template-columns: 1fr; } .tracking-workspace-group { padding: 14px; } }
+
+/* Parameter configuration and the same per-metric entry screens on every site. */
+.metric-form-fields { border: 0; padding: 0; margin: 0; display: grid; gap: 16px; min-width: 0; }
+.modal:has(.metric-configuration-form) { width: min(760px, calc(100vw - 32px)); }
+.metric-form-fields .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.metric-parameter-options .tracking-checkbox { padding: 0; border: 0; align-items: center; font-size: 13px; }
+.metric-parameter-options .tracking-checkbox input { flex-shrink: 0; margin: 0; }
+.metric-configuration-form .form-error, .modal .metric-form-fields + .form-error { color: #ae2c2c; font-size: 13px; margin-top: 16px; }
+.metric-parameters-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.metric-parameters-heading h3 { margin: 0; font-size: 16px; }
+.metric-parameters-heading span { color: var(--muted); font-size: 13px; }
+.metric-parameter { border: 1px solid var(--border); border-radius: 8px; padding: 16px; min-width: 0; }
+.metric-parameter legend { padding: 0 6px; font-size: 13px; font-weight: 600; }
+.metric-parameter-options { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 12px; }
+.metric-parameter-options .tracking-remove { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.tracking-item-label { min-width: 0; }
+.tracking-item-label small { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }
+.tracking-item-actions { display: flex; gap: 10px; flex-shrink: 0; }
+.tracking-item-hidden { background: var(--background); }
+.metric-record-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
+.metric-record-toolbar > a { font-size: 13px; }
+.metric-history-filter { display: flex; align-items: end; gap: 10px; margin-left: auto; flex-wrap: wrap; }
+.metric-history-filter .field { margin: 0; }
+.metric-history-filter input { width: 150px; }
+@media (max-width: 650px) {
+  .metric-parameter { padding: 12px; }
+  .metric-parameter .form-grid, .metric-configuration-form > .metric-form-fields > .form-grid { grid-template-columns: 1fr; }
+  .metric-history-filter { width: 100%; margin-left: 0; }
+  .metric-history-filter .field { flex: 1; min-width: 0; }
+  .metric-history-filter input { width: 100%; min-width: 0; }
+  .tracking-workspace-group li { align-items: start; flex-wrap: wrap; gap: 8px; }
+  .tracking-item-actions { margin-left: auto; }
+}

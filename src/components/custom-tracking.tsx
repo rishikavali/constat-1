@@ -1,671 +1,614 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Plus } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   customTrackingDataTypes,
   customTrackingDefinitionSchema,
   customTrackingEntrySchema,
   customTrackingTypeLabels,
-  validateCustomTrackingValue,
+  entryParameterValues,
+  metricParameters,
+  validateMetricEntry,
   type CustomTrackingDefinition,
   type CustomTrackingEntry,
+  type TrackingParameter,
 } from "@/lib/custom-tracking";
+import {
+  siteTrackingWorkspace,
+  trackingGroups,
+  type TrackingGroup,
+} from "@/lib/tracking-workspace";
 import { displayDate, number, today } from "@/lib/format";
 import { newId } from "@/lib/id";
 import { useStore } from "./store";
-import { Badge, Button, Confirm, Field, Modal, PageHeading, Table } from "./ui";
-import { RowActions } from "./records";
+import { Badge, Button, Field, Modal, PageHeading, Table } from "./ui";
 import { TrackingWorkspaceSettings } from "./tracking-workspace";
 
-function DefinitionForm({
+const newParameter = (): TrackingParameter => ({
+  id: newId(),
+  name: "",
+  dataType: "number",
+  unit: "",
+  required: true,
+  showOnDashboard: false,
+});
+function MetricForm({
   projectId,
   definition,
-  hasHistory,
   onClose,
 }: {
   projectId: string;
   definition?: CustomTrackingDefinition;
-  hasHistory: boolean;
   onClose: () => void;
 }) {
-  const { saveOperationalRecord } = useStore();
+  const { db, saveTrackingMetric } = useStore();
+  const [metricId] = useState(() => definition?.id ?? newId());
   const [name, setName] = useState(definition?.name ?? "");
   const [description, setDescription] = useState(definition?.description ?? "");
-  const [dataType, setDataType] = useState(
-    definition?.dataType ?? ("number" as const),
+  const [group, setGroup] = useState<TrackingGroup>(
+    siteTrackingWorkspace(db, projectId).customItems.find(
+      (row) => row.definitionId === definition?.id,
+    )?.group ?? "Site Operations",
   );
-  const [unit, setUnit] = useState(definition?.unit ?? "");
-  const [showOnDashboard, setShowOnDashboard] = useState(
-    definition?.showOnDashboard ?? false,
+  const [status, setStatus] = useState(definition?.status ?? "Active");
+  const [parameters, setParameters] = useState<TrackingParameter[]>(() =>
+    definition ? metricParameters(definition) : [newParameter()],
   );
-  const [status, setStatus] = useState(
-    definition?.status ?? ("Active" as const),
+  const hasHistory =
+    !!definition &&
+    (definition.hasRecordedHistory ||
+      db.customTrackingEntries.some(
+        (row) =>
+          row.projectId === projectId && row.definitionId === definition.id,
+      ));
+  const originalIds = new Set(
+    definition ? metricParameters(definition).map((p) => p.id) : [],
   );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-
-  const submit = async (event: React.FormEvent) => {
+  const update = (id: string, changes: Partial<TrackingParameter>) =>
+    setParameters((rows) =>
+      rows.map((row) => (row.id === id ? { ...row, ...changes } : row)),
+    );
+  async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving) return;
     setError("");
     const stamp = new Date().toISOString();
-    const result = customTrackingDefinitionSchema.safeParse({
-      id: definition?.id ?? newId(),
+    const parsed = customTrackingDefinitionSchema.safeParse({
+      id: metricId,
       projectId,
       name,
       description,
-      dataType,
-      unit: dataType === "number" ? unit : "",
-      showOnDashboard:
-        dataType === "number" && status === "Active" && showOnDashboard,
+      parameters,
       status,
+      dataType: definition?.dataType ?? "text",
+      unit: definition?.unit ?? "",
+      showOnDashboard:
+        status === "Active" && (definition?.showOnDashboard ?? false),
       createdAt: definition?.createdAt ?? stamp,
       updatedAt: stamp,
     });
-    if (!result.success) {
-      setError(result.error.issues[0]?.message ?? "Check the details.");
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? "Check the metric details.");
       return;
     }
-    if (saving) return;
     setSaving(true);
     try {
-      await saveOperationalRecord("customTrackingDefinitions", result.data);
+      await saveTrackingMetric(parsed.data, group);
       toast.success(
         definition
-          ? "Tracking definition updated."
-          : "Tracking definition added.",
+          ? "Tracking metric configured."
+          : "Tracking metric added to this site's sidebar.",
       );
       onClose();
     } catch (caught) {
       setError(
-        caught instanceof Error
-          ? caught.message
-          : "Could not save the definition.",
+        caught instanceof Error ? caught.message : "Could not save the metric.",
       );
     } finally {
       setSaving(false);
     }
-  };
-
+  }
   return (
     <Modal
       open
       onClose={onClose}
-      title={
-        definition ? "Edit tracking definition" : "Add tracking definition"
-      }
-      description="Set what this project should record."
+      title={definition ? "Configure tracking metric" : "Add tracking metric"}
+      description="Choose its sidebar group and the parameters your site team will record."
     >
-      <form onSubmit={submit}>
-        <div className="form-fields">
-          <Field label="Name" required>
-            <input
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </Field>
-          <Field label="Description">
-            <textarea
-              rows={3}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              placeholder="Optional guidance for the site team…"
-            />
-          </Field>
-          <Field label="Data type" required>
-            <select
-              value={dataType}
-              disabled={hasHistory}
-              onChange={(event) => {
-                const next = event.target.value as typeof dataType;
-                setDataType(next);
-                if (next !== "number") {
-                  setUnit("");
-                  setShowOnDashboard(false);
-                }
-              }}
-            >
-              {customTrackingDataTypes.map((type) => (
-                <option value={type} key={type}>
-                  {customTrackingTypeLabels[type]}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {dataType === "number" && (
-            <Field label="Unit">
+      <form className="metric-configuration-form" onSubmit={submit}>
+        <fieldset disabled={saving} className="metric-form-fields">
+          <div className="form-grid">
+            <Field label="Metric name" required>
               <input
-                value={unit}
-                disabled={hasHistory}
-                onChange={(event) => setUnit(event.target.value)}
-                placeholder="For example: m³, hours or bags"
+                required
+                maxLength={200}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Blasting"
               />
             </Field>
+            <Field label="Sidebar group" required>
+              <select
+                value={group}
+                onChange={(e) => setGroup(e.target.value as TrackingGroup)}
+              >
+                {trackingGroups.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <Field label="Description">
+            <textarea
+              rows={2}
+              maxLength={2000}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Optional guidance for the site team"
+            />
+          </Field>
+          <div className="metric-parameters-heading">
+            <h3>Parameters</h3>
+            <span>{parameters.length} / 20</span>
+          </div>
+          {hasHistory && (
+            <p className="tracking-guidance">
+              Recorded parameters keep their type and unit so existing records
+              stay readable. You can rename them, change their settings, or add
+              parameters.
+            </p>
           )}
+          {parameters.map((parameter, index) => {
+            const locked = hasHistory && originalIds.has(parameter.id);
+            return (
+              <fieldset className="metric-parameter" key={parameter.id}>
+                <legend>Parameter {index + 1}</legend>
+                <div className="form-grid">
+                  <Field label="Parameter name" required>
+                    <input
+                      required
+                      maxLength={200}
+                      value={parameter.name}
+                      onChange={(e) =>
+                        update(parameter.id, { name: e.target.value })
+                      }
+                    />
+                  </Field>
+                  <Field label="Type" required>
+                    <select
+                      disabled={locked}
+                      value={parameter.dataType}
+                      onChange={(e) =>
+                        update(parameter.id, {
+                          dataType: e.target
+                            .value as TrackingParameter["dataType"],
+                          unit: "",
+                          showOnDashboard: false,
+                        })
+                      }
+                    >
+                      {customTrackingDataTypes.map((type) => (
+                        <option value={type} key={type}>
+                          {customTrackingTypeLabels[type]}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  {parameter.dataType === "number" && (
+                    <Field label="Unit">
+                      <input
+                        disabled={locked}
+                        maxLength={50}
+                        value={parameter.unit}
+                        placeholder="e.g. kg, holes, hours"
+                        onChange={(e) =>
+                          update(parameter.id, { unit: e.target.value })
+                        }
+                      />
+                    </Field>
+                  )}
+                </div>
+                <div className="metric-parameter-options">
+                  <label className="tracking-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={parameter.required}
+                      onChange={(e) =>
+                        update(parameter.id, { required: e.target.checked })
+                      }
+                    />{" "}
+                    Required
+                  </label>
+                  {parameter.dataType === "number" && (
+                    <label className="tracking-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={parameter.showOnDashboard}
+                        onChange={(e) =>
+                          update(parameter.id, {
+                            showOnDashboard: e.target.checked,
+                          })
+                        }
+                      />{" "}
+                      Show total on dashboard
+                    </label>
+                  )}
+                  <button
+                    type="button"
+                    className="tracking-remove"
+                    disabled={locked || parameters.length === 1}
+                    aria-label={`Remove parameter ${index + 1}`}
+                    onClick={() =>
+                      setParameters((rows) =>
+                        rows.filter((p) => p.id !== parameter.id),
+                      )
+                    }
+                  >
+                    <Trash2 size={14} /> Remove
+                  </button>
+                </div>
+              </fieldset>
+            );
+          })}
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={parameters.length >= 20}
+            onClick={() => setParameters((rows) => [...rows, newParameter()])}
+          >
+            <Plus size={16} /> Add parameter
+          </Button>
           {definition && (
-            <Field label="Status" required>
+            <Field label="Status">
               <select
                 value={status}
-                onChange={(event) => {
-                  const next = event.target.value as "Active" | "Inactive";
-                  setStatus(next);
-                  if (next === "Inactive") setShowOnDashboard(false);
-                }}
+                onChange={(e) =>
+                  setStatus(e.target.value as "Active" | "Inactive")
+                }
               >
                 <option>Active</option>
                 <option>Inactive</option>
               </select>
             </Field>
           )}
-          {dataType === "number" && status === "Active" && (
-            <label className="tracking-checkbox">
-              <input
-                type="checkbox"
-                checked={showOnDashboard}
-                onChange={(event) => setShowOnDashboard(event.target.checked)}
-              />
-              <span>
-                <strong>Show on project dashboard</strong>
-                <small>
-                  The dashboard will show the sum for its selected date range.
-                </small>
-              </span>
-            </label>
-          )}
-          {hasHistory && (
-            <p className="hint">
-              Type and unit are locked because this definition has recorded
-              values.
-            </p>
-          )}
-          {error && (
-            <div className="error-message" role="alert">
-              {error}
-            </div>
-          )}
-        </div>
+        </fieldset>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
         <div className="form-actions">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={saving}
+            onClick={onClose}
+          >
             Cancel
           </Button>
           <Button type="submit" disabled={saving}>
-            {saving
-              ? "Saving…"
-              : definition
-                ? "Save changes"
-                : "Add definition"}
+            {saving ? "Saving…" : "Save metric"}
           </Button>
         </div>
       </form>
     </Modal>
   );
 }
-
 function EntryForm({
-  projectId,
-  definitions,
+  definition,
   entry,
   onClose,
 }: {
-  projectId: string;
-  definitions: CustomTrackingDefinition[];
+  definition: CustomTrackingDefinition;
   entry?: CustomTrackingEntry;
   onClose: () => void;
 }) {
   const { saveOperationalRecord } = useStore();
-  const [definitionId, setDefinitionId] = useState(
-    entry?.definitionId ?? definitions[0]?.id ?? "",
-  );
+  const [recordId] = useState(() => entry?.id ?? newId());
   const [date, setDate] = useState(entry?.date ?? today());
-  const [value, setValue] = useState(entry?.value ?? "");
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    entry ? entryParameterValues(entry) : {},
+  );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const definition = definitions.find((row) => row.id === definitionId);
-
-  const submit = async (event: React.FormEvent) => {
+  async function submit(event: React.FormEvent) {
     event.preventDefault();
-    setError("");
-    if (!definition) {
-      setError("Choose a tracking parameter.");
-      return;
-    }
     if (saving) return;
-    setSaving(true);
+    setError("");
+    const stamp = new Date().toISOString();
     try {
-      validateCustomTrackingValue(definition, value);
-      const stamp = new Date().toISOString();
-      const result = customTrackingEntrySchema.safeParse({
-        id: entry?.id ?? newId(),
-        projectId,
-        definitionId,
+      const parsed = customTrackingEntrySchema.safeParse({
+        id: recordId,
+        projectId: definition.projectId,
+        definitionId: definition.id,
         date,
-        value: value.trim(),
+        value: definition.parameters ? "" : (values.value ?? ""),
+        ...(definition.parameters ? { values } : {}),
         createdAt: entry?.createdAt ?? stamp,
         updatedAt: stamp,
       });
-      if (!result.success)
-        throw new Error(result.error.issues[0]?.message ?? "Check the entry.");
-      await saveOperationalRecord("customTrackingEntries", result.data);
-      toast.success(
-        entry ? "Tracking entry corrected." : "Tracking entry saved.",
-      );
+      if (!parsed.success)
+        throw new Error(
+          parsed.error.issues[0]?.message ?? "Check the record details.",
+        );
+      const record = parsed.data;
+      validateMetricEntry(definition, record);
+      setSaving(true);
+      await saveOperationalRecord("customTrackingEntries", record);
+      toast.success(entry ? "Record corrected." : "Record added.");
       onClose();
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Could not save the entry.",
+        caught instanceof Error ? caught.message : "Could not save the record.",
       );
     } finally {
       setSaving(false);
     }
-  };
-
+  }
   return (
     <Modal
       open
       onClose={onClose}
-      title={entry ? "Correct tracking entry" : "Add tracking entry"}
-      description="Record a dated value for this project."
+      title={
+        entry
+          ? `Edit ${definition.name} record`
+          : `Add ${definition.name} record`
+      }
+      description="The record date determines which dashboard period includes this entry."
     >
       <form onSubmit={submit}>
-        <div className="form-fields">
-          <Field label="Parameter" required>
-            <select
-              value={definitionId}
-              disabled={!!entry}
-              onChange={(event) => {
-                setDefinitionId(event.target.value);
-                setValue("");
-              }}
-            >
-              <option value="" disabled>
-                Select a parameter
-              </option>
-              {definitions.map((row) => (
-                <option value={row.id} key={row.id}>
-                  {row.name}
-                </option>
-              ))}
-            </select>
-          </Field>
+        <fieldset disabled={saving} className="metric-form-fields">
           <Field label="Record date" required>
             <input
               type="date"
+              required
               value={date}
-              onChange={(event) => setDate(event.target.value)}
+              onChange={(e) => setDate(e.target.value)}
             />
           </Field>
-          {definition && (
+          {metricParameters(definition).map((p) => (
             <Field
-              label={`Value${definition.unit ? ` (${definition.unit})` : ""}`}
-              required
+              key={p.id}
+              label={`${p.name}${p.unit ? ` (${p.unit})` : ""}`}
+              required={p.required}
             >
-              {definition.dataType === "yes_no" ? (
+              {p.dataType === "yes_no" ? (
                 <select
-                  value={value}
-                  onChange={(event) => setValue(event.target.value)}
+                  required={p.required}
+                  value={values[p.id] ?? ""}
+                  onChange={(e) =>
+                    setValues({ ...values, [p.id]: e.target.value })
+                  }
                 >
-                  <option value="" disabled>
-                    Choose Yes or No
+                  <option value="">
+                    {p.required ? "Choose Yes or No" : "Not recorded"}
                   </option>
                   <option>Yes</option>
                   <option>No</option>
                 </select>
-              ) : definition.dataType === "text" ? (
+              ) : p.dataType === "text" ? (
                 <textarea
-                  rows={3}
-                  value={value}
-                  onChange={(event) => setValue(event.target.value)}
+                  rows={2}
+                  required={p.required}
+                  maxLength={2000}
+                  value={values[p.id] ?? ""}
+                  onChange={(e) =>
+                    setValues({ ...values, [p.id]: e.target.value })
+                  }
                 />
               ) : (
                 <input
-                  type={definition.dataType === "date" ? "date" : "number"}
-                  step={definition.dataType === "number" ? "any" : undefined}
-                  value={value}
-                  onChange={(event) => setValue(event.target.value)}
+                  type={p.dataType === "number" ? "number" : "date"}
+                  step={p.dataType === "number" ? "any" : undefined}
+                  required={p.required}
+                  value={values[p.id] ?? ""}
+                  onChange={(e) =>
+                    setValues({ ...values, [p.id]: e.target.value })
+                  }
                 />
               )}
             </Field>
-          )}
-          {definition?.description && (
-            <p className="hint tracking-guidance">{definition.description}</p>
-          )}
-          {entry && definition?.status === "Inactive" && (
-            <p className="info-note">
-              This parameter is inactive. You can correct this saved value, but
-              no new entries can be added.
-            </p>
-          )}
-          {error && (
-            <div className="error-message" role="alert">
-              {error}
-            </div>
-          )}
-        </div>
+          ))}
+        </fieldset>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
         <div className="form-actions">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={saving}
+            onClick={onClose}
+          >
             Cancel
           </Button>
           <Button type="submit" disabled={saving}>
-            {saving ? "Saving…" : entry ? "Save correction" : "Save entry"}
+            {saving ? "Saving…" : entry ? "Save correction" : "Save record"}
           </Button>
         </div>
       </form>
     </Modal>
   );
 }
-
 function displayValue(
   entry: CustomTrackingEntry,
-  definition: CustomTrackingDefinition,
+  parameter: TrackingParameter,
 ) {
-  if (definition.dataType === "number")
-    return `${number(Number(entry.value))}${definition.unit ? ` ${definition.unit}` : ""}`;
-  if (definition.dataType === "date") return displayDate(entry.value);
-  return entry.value;
+  const value = entryParameterValues(entry)[parameter.id];
+  if (value === undefined || value.trim() === "")
+    return <span className="text-muted">—</span>;
+  if (parameter.dataType === "number")
+    return `${number(Number(value))}${parameter.unit ? ` ${parameter.unit}` : ""}`;
+  if (parameter.dataType === "date") return displayDate(value);
+  return value;
 }
-
-export function CustomTrackingPage({ projectId, metricId = "" }: { projectId: string; metricId?: string }) {
-  const { db, role, saveOperationalRecord, deleteOperationalRecord } =
-    useStore();
-  const isAdmin = role === "Super Admin";
-  const [definitionEditor, setDefinitionEditor] = useState<
-    CustomTrackingDefinition | "new" | null
-  >(null);
+export function CustomTrackingPage({
+  projectId,
+  metricId = "",
+}: {
+  projectId: string;
+  metricId?: string;
+}) {
+  const { db, role } = useStore();
+  const [editor, setEditor] = useState<CustomTrackingDefinition | "new" | null>(
+    null,
+  );
   const [entryEditor, setEntryEditor] = useState<
     CustomTrackingEntry | "new" | null
   >(null);
-  const [deleting, setDeleting] = useState<CustomTrackingDefinition | null>(
-    null,
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const definition = db.customTrackingDefinitions.find(
+    (row) => row.projectId === projectId && row.id === metricId,
   );
-  const [filter, setFilter] = useState(metricId);
-  const [busyDefinitionId, setBusyDefinitionId] = useState("");
-
-  const definitions = useMemo(
-    () =>
-      db.customTrackingDefinitions
-        .filter((row) => row.projectId === projectId)
-        .sort((a, b) =>
-          a.status === b.status
-            ? a.name.localeCompare(b.name)
-            : a.status === "Active"
-              ? -1
-              : 1,
-        ),
-    [db.customTrackingDefinitions, projectId],
-  );
-  const activeDefinitions = definitions.filter(
-    (row) => row.status === "Active" && (!metricId || row.id === metricId),
-  );
-  const entries = useMemo(
-    () =>
-      db.customTrackingEntries
-        .filter(
-          (row) =>
-            row.projectId === projectId &&
-            (!filter || row.definitionId === filter),
-        )
-        .sort(
-          (a, b) =>
-            b.date.localeCompare(a.date) ||
-            b.updatedAt.localeCompare(a.updatedAt),
-        ),
-    [db.customTrackingEntries, filter, projectId],
-  );
-  const definitionFor = (id: string) =>
-    definitions.find((row) => row.id === id);
-  const historyCount = (id: string) =>
-    db.customTrackingEntries.filter((row) => row.definitionId === id).length;
-
+  const entries = db.customTrackingEntries
+    .filter(
+      (row) =>
+        row.projectId === projectId &&
+        row.definitionId === metricId &&
+        (!from || row.date >= from) &&
+        (!to || row.date <= to),
+    )
+    .sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
+    );
+  if (metricId && !definition)
+    return (
+      <PageHeading
+        title="Tracking metric unavailable"
+        description="This metric does not belong to the selected site. Choose a metric from its sidebar."
+      />
+    );
   return (
     <>
       <PageHeading
-        title={metricId ? (definitions.find((row) => row.id === metricId)?.name ?? "Custom metric") : "Manage Tracking Metrics"}
-        description={metricId ? "Enter and view this site's recorded values." : "Configure this site's workspace and record the additional metrics it needs."}
+        title={definition?.name ?? "Manage Tracking Metrics"}
+        description={
+          definition
+            ? definition.description || "Enter and review this site's records."
+            : "Add, configure and remove tracking items in this site's existing sidebar groups."
+        }
         action={
-          <Button
-            disabled={!activeDefinitions.length}
-            onClick={() => setEntryEditor("new")}
-          >
-            <Plus size={16} /> Add entry
-          </Button>
+          definition ? (
+            <Button
+              disabled={definition.status !== "Active"}
+              onClick={() => setEntryEditor("new")}
+            >
+              <Plus size={16} /> Add record
+            </Button>
+          ) : undefined
         }
       />
-
-      {isAdmin && !metricId && <TrackingWorkspaceSettings key={projectId} projectId={projectId} onNewMetric={() => setDefinitionEditor("new")} />}
-
-      {!activeDefinitions.length && (
-        <div className="info-note tracking-empty-note">
-          <p>
-            {metricId
-              ? "This metric is unavailable for new entries on this site. Any recorded values are kept below."
-              : isAdmin
-                ? "Add an active tracking definition before recording values."
-                : "A Super Admin has not added any active custom tracking parameters for this site yet."}
-          </p>
-        </div>
-      )}
-
-      {isAdmin && !metricId && (
-        <section
-          className="tracking-section"
-          aria-labelledby="tracking-definitions-title"
-        >
-          <div className="section-heading tracking-section-heading">
-            <div>
-              <h2 id="tracking-definitions-title">Project definitions</h2>
-              <p>
-                Choose what this site records and which number totals appear on
-                its dashboard.
-              </p>
+      {!definition ? (
+        <TrackingWorkspaceSettings
+          projectId={projectId}
+          onEditMetric={setEditor}
+        />
+      ) : (
+        <>
+          <div className="metric-record-toolbar">
+            <Link href="/custom-tracking">Manage Tracking Metrics</Link>
+            <Badge>{definition.status}</Badge>
+            <div className="metric-history-filter">
+              <Field label="From">
+                <input
+                  type="date"
+                  value={from}
+                  max={to || undefined}
+                  onChange={(e) => setFrom(e.target.value)}
+                />
+              </Field>
+              <Field label="To">
+                <input
+                  type="date"
+                  value={to}
+                  min={from || undefined}
+                  onChange={(e) => setTo(e.target.value)}
+                />
+              </Field>
+              {(from || to) && (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setFrom("");
+                    setTo("");
+                  }}
+                >
+                  Clear dates
+                </Button>
+              )}
             </div>
-            <Button
-              variant="secondary"
-              onClick={() => setDefinitionEditor("new")}
-            >
-              <Plus size={16} /> Add definition
-            </Button>
           </div>
-          <Table
-            rows={definitions}
-            empty="No custom tracking definitions yet."
-            action={
-              <Button onClick={() => setDefinitionEditor("new")}>
-                Add definition
-              </Button>
-            }
-            columns={[
-              {
-                title: "Definition",
-                render: (row) => (
-                  <div className="tracking-definition-cell">
-                    <strong>{row.name}</strong>
-                    {row.description && <small>{row.description}</small>}
-                  </div>
-                ),
-              },
-              {
-                title: "Type",
-                render: (row) => customTrackingTypeLabels[row.dataType],
-              },
-              { title: "Unit", render: (row) => row.unit || "—" },
-              {
-                title: "Dashboard",
-                render: (row) =>
-                  row.showOnDashboard ? "Sum shown" : "Not shown",
-              },
-              {
-                title: "Entries",
-                render: (row) => number(historyCount(row.id), 0),
-              },
-              { title: "Status", render: (row) => <Badge>{row.status}</Badge> },
-              {
-                title: "Actions",
-                render: (row) => (
-                  <div className="tracking-row-actions">
-                    <RowActions
-                      onEdit={() => setDefinitionEditor(row)}
-                      onDelete={
-                        !historyCount(row.id) && !db.trackingWorkspaces.some((settings) => settings.projectId === projectId && settings.customItems.some((item) => item.definitionId === row.id))
-                          ? () => setDeleting(row)
-                          : undefined
-                      }
-                    />
-                    {!!historyCount(row.id) && row.status === "Active" && (
-                      <Button
-                        variant="secondary"
-                        disabled={busyDefinitionId === row.id}
-                        onClick={() => void (async () => {
-                          if (busyDefinitionId) return;
-                          setBusyDefinitionId(row.id);
-                          try {
-                            await saveOperationalRecord(
-                              "customTrackingDefinitions",
-                              {
-                              ...row,
-                              status: "Inactive",
-                              showOnDashboard: false,
-                              updatedAt: new Date().toISOString(),
-                              },
-                            );
-                            toast.success(
-                              "Tracking definition deactivated. Historical entries were kept.",
-                            );
-                          } catch (caught) {
-                            toast.error(
-                              caught instanceof Error
-                                ? caught.message
-                                : "Could not deactivate the definition.",
-                            );
-                          } finally {
-                            setBusyDefinitionId("");
-                          }
-                        })()}
-                      >
-                        Deactivate
-                      </Button>
-                    )}
-                  </div>
-                ),
-              },
-            ]}
-          />
-        </section>
-      )}
-
-      <section
-        className="tracking-section"
-        aria-labelledby="tracking-history-title"
-      >
-        <div className="section-heading tracking-section-heading">
-          <div>
-            <h2 id="tracking-history-title">Recorded values</h2>
-            <p>Project history. Use edit to correct a saved value or date.</p>
-          </div>
-          <select
-            aria-label="Filter custom tracking history"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-            disabled={!!metricId}
+          {definition.status !== "Active" && (
+            <p className="info-note">
+              This metric is inactive. Existing records remain available for
+              review and correction.
+            </p>
+          )}
+          <section
+            className="tracking-section"
+            aria-label={`${definition.name} recorded values`}
           >
-            {!metricId && <option value="">All parameters</option>}
-            {definitions.filter((row) => !metricId || row.id === metricId).map((row) => (
-              <option value={row.id} key={row.id}>
-                {row.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Table
-          key={filter}
-          rows={entries}
-          empty="No custom tracking values recorded yet."
-          action={
-            !!activeDefinitions.length && (
-              <Button onClick={() => setEntryEditor("new")}>Add entry</Button>
-            )
-          }
-          columns={[
-            { title: "Date", render: (row) => displayDate(row.date) },
-            {
-              title: "Parameter",
-              render: (row) =>
-                definitionFor(row.definitionId)?.name ?? "Unknown parameter",
-            },
-            {
-              title: "Value",
-              render: (row) => {
-                const definition = definitionFor(row.definitionId);
-                return definition ? displayValue(row, definition) : row.value;
-              },
-            },
-            {
-              title: "Actions",
-              render: (row) => (
-                <RowActions onEdit={() => setEntryEditor(row)} />
-              ),
-            },
-          ]}
-        />
-      </section>
-
-      {definitionEditor && (
-        <DefinitionForm
-          key={definitionEditor === "new" ? "new" : definitionEditor.id}
+            <div className="section-heading">
+              <h2>Recorded values</h2>
+              <span>
+                {entries.length} {entries.length === 1 ? "record" : "records"}
+              </span>
+            </div>
+            <Table
+              rows={entries}
+              columns={[
+                {
+                  id: "record-date",
+                  title: "Record date",
+                  render: (row: CustomTrackingEntry) => displayDate(row.date),
+                },
+                ...metricParameters(definition).map((p) => ({
+                  id: p.id,
+                  title: `${p.name}${p.unit ? ` (${p.unit})` : ""}`,
+                  render: (row: CustomTrackingEntry) => displayValue(row, p),
+                })),
+                {
+                  id: "record-actions",
+                  title: "",
+                  render: (row: CustomTrackingEntry) => (
+                    <Button
+                      variant="ghost"
+                      onClick={() => setEntryEditor(row)}
+                      aria-label={`Edit record from ${displayDate(row.date)}`}
+                    >
+                      Edit
+                    </Button>
+                  ),
+                },
+              ]}
+              empty="No records in this period"
+            />
+          </section>
+        </>
+      )}
+      {role === "Super Admin" && editor && (
+        <MetricForm
           projectId={projectId}
-          definition={definitionEditor === "new" ? undefined : definitionEditor}
-          hasHistory={
-            definitionEditor === "new"
-              ? false
-              : historyCount(definitionEditor.id) > 0
-          }
-          onClose={() => setDefinitionEditor(null)}
+          definition={editor === "new" ? undefined : editor}
+          onClose={() => setEditor(null)}
         />
       )}
-      {entryEditor && (
+      {definition && entryEditor && (
         <EntryForm
-          key={entryEditor === "new" ? "new" : entryEditor.id}
-          projectId={projectId}
+          definition={definition}
           entry={entryEditor === "new" ? undefined : entryEditor}
-          definitions={
-            entryEditor === "new"
-              ? activeDefinitions
-              : definitions.filter(
-                  (row) =>
-                    row.status === "Active" ||
-                    row.id === entryEditor.definitionId,
-                )
-          }
           onClose={() => setEntryEditor(null)}
         />
       )}
-      <Confirm
-        open={!!deleting}
-        onClose={() => setDeleting(null)}
-        busy={!!busyDefinitionId}
-        onConfirm={() => void (async () => {
-          if (!deleting) return;
-          setBusyDefinitionId(deleting.id);
-          try {
-            await deleteOperationalRecord(
-              "customTrackingDefinitions",
-              deleting.id,
-            );
-            toast.success("Unused tracking definition deleted.");
-            setDeleting(null);
-          } catch (caught) {
-            toast.error(
-              caught instanceof Error
-                ? caught.message
-                : "Could not delete the definition.",
-            );
-          } finally {
-            setBusyDefinitionId("");
-          }
-        })()}
-        title="Delete unused definition?"
-        description="This definition has no recorded values. This action cannot be undone."
-      />
     </>
   );
 }
