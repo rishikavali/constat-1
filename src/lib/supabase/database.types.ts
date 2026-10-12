@@ -47,10 +47,12 @@ export type Database = {
           created_at: string
           created_by: string | null
           custom_items: Json
+          hidden_groups: string[]
           hidden_items: string[]
           id: string
           organization_id: string
           project_id: string
+          tracking_groups: Json
           updated_at: string
           updated_by: string | null
         }
@@ -58,10 +60,12 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           custom_items?: Json
+          hidden_groups?: string[]
           hidden_items?: string[]
           id: string
           organization_id: string
           project_id: string
+          tracking_groups?: Json
           updated_at?: string
           updated_by?: string | null
         }
@@ -69,10 +73,12 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           custom_items?: Json
+          hidden_groups?: string[]
           hidden_items?: string[]
           id?: string
           organization_id?: string
           project_id?: string
+          tracking_groups?: Json
           updated_at?: string
           updated_by?: string | null
         }

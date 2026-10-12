@@ -8,7 +8,14 @@ export const trackingGroups = [
   "Materials",
   "Site Operations",
 ] as const;
-export type TrackingGroup = (typeof trackingGroups)[number];
+// Default names remain their original identifiers; custom groups use stable IDs.
+export type TrackingGroup = string;
+export const trackingGroupSchema = z.object({
+  id: z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/),
+  name: required.max(100),
+  description: z.string().trim().max(2000).default(""),
+});
+export type SiteTrackingGroup = z.infer<typeof trackingGroupSchema>;
 // Only existing, functional record screens can be added to the workspace.
 export const trackingItems = [
   { id: "diesel", label: "Diesel Log", group: "Machinery", href: "/diesel" },
@@ -83,9 +90,16 @@ export const trackingWorkspaceSchema = z
       .default([]),
     customItems: z
       .array(
-        z.object({ definitionId: required, group: z.enum(trackingGroups), hidden: z.boolean().optional() }),
+        z.object({
+          definitionId: required,
+          group: required,
+          hidden: z.boolean().optional(),
+        }),
       )
+      .max(200)
       .default([]),
+    groups: z.array(trackingGroupSchema).max(50).optional(),
+    hiddenGroups: z.array(required).optional(),
   })
   .superRefine((row, ctx) => {
     if (row.id !== row.projectId)
@@ -103,6 +117,33 @@ export const trackingWorkspaceSchema = z
         code: "custom",
         message: "Tracking items cannot be duplicated.",
         path: ["customItems"],
+      });
+    const groups = row.groups ?? [];
+    const names = [
+      ...trackingGroups,
+      "Dashboard",
+      "Site Settings",
+      ...groups.map((group) => group.name),
+    ].map((name) => name.toLowerCase());
+    const ids = [...trackingGroups, ...groups.map((group) => group.id)];
+    if (
+      new Set(names).size !== names.length ||
+      new Set(ids).size !== ids.length
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Choose a unique tracking group name and ID.",
+        path: ["groups"],
+      });
+    if (
+      row.customItems.some((item) => !ids.includes(item.group)) ||
+      (row.hiddenGroups ?? []).some((id) => !ids.includes(id)) ||
+      new Set(row.hiddenGroups).size !== (row.hiddenGroups ?? []).length
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Choose a tracking group belonging to this site.",
+        path: ["groups"],
       });
   });
 export type TrackingWorkspace = z.infer<typeof trackingWorkspaceSchema>;
@@ -126,13 +167,17 @@ export function siteTrackingWorkspace(
 export function workspaceTrackingItems(db: Database, projectId: string) {
   const settings = siteTrackingWorkspace(db, projectId);
   const builtins = trackingItems.filter(
-    (item) => !settings.hiddenItems.includes(item.id),
+    (item) =>
+      !settings.hiddenItems.includes(item.id) &&
+      !(settings.hiddenGroups ?? []).includes(item.group),
   );
   const custom = settings.customItems.flatMap((item) => {
     const definition = db.customTrackingDefinitions.find(
       (row) => row.projectId === projectId && row.id === item.definitionId,
     );
-    return definition && !item.hidden
+    return definition &&
+      !item.hidden &&
+      !(settings.hiddenGroups ?? []).includes(item.group)
       ? [
           {
             id: `custom:${definition.id}`,
@@ -146,8 +191,30 @@ export function workspaceTrackingItems(db: Database, projectId: string) {
   return [...builtins, ...custom];
 }
 
+export function workspaceTrackingGroups(settings: TrackingWorkspace) {
+  return [
+    ...trackingGroups.map((name) => ({
+      id: name,
+      name,
+      description: "",
+      custom: false,
+    })),
+    ...(settings.groups ?? []).map((group) => ({ ...group, custom: true })),
+  ].map((group) => ({
+    ...group,
+    hidden: (settings.hiddenGroups ?? []).includes(group.id),
+  }));
+}
+
 export function loadTrackingDefaults(
   settings: TrackingWorkspace,
 ): TrackingWorkspace {
-  return { ...settings, hiddenItems: [], updatedAt: new Date().toISOString() };
+  return {
+    ...settings,
+    hiddenItems: [],
+    hiddenGroups: (settings.hiddenGroups ?? []).filter(
+      (id) => !trackingGroups.some((name) => name === id),
+    ),
+    updatedAt: new Date().toISOString(),
+  };
 }

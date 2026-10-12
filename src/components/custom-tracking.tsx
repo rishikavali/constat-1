@@ -18,7 +18,7 @@ import {
 } from "@/lib/custom-tracking";
 import {
   siteTrackingWorkspace,
-  trackingGroups,
+  workspaceTrackingGroups,
   type TrackingGroup,
 } from "@/lib/tracking-workspace";
 import { displayDate, number, today } from "@/lib/format";
@@ -38,10 +38,12 @@ const newParameter = (): TrackingParameter => ({
 function MetricForm({
   projectId,
   definition,
+  initialGroup,
   onClose,
 }: {
   projectId: string;
   definition?: CustomTrackingDefinition;
+  initialGroup: TrackingGroup;
   onClose: () => void;
 }) {
   const { db, saveTrackingMetric } = useStore();
@@ -51,7 +53,7 @@ function MetricForm({
   const [group, setGroup] = useState<TrackingGroup>(
     siteTrackingWorkspace(db, projectId).customItems.find(
       (row) => row.definitionId === definition?.id,
-    )?.group ?? "Site Operations",
+    )?.group ?? initialGroup,
   );
   const [status, setStatus] = useState(definition?.status ?? "Active");
   const [parameters, setParameters] = useState<TrackingParameter[]>(() =>
@@ -117,8 +119,8 @@ function MetricForm({
     <Modal
       open
       onClose={onClose}
-      title={definition ? "Configure tracking metric" : "Add tracking metric"}
-      description="Choose its sidebar group and the parameters your site team will record."
+      title={definition ? "Configure tracking metric" : "Add metric"}
+      description={`Define the parameters for ${workspaceTrackingGroups(siteTrackingWorkspace(db, projectId)).find((item) => item.id === group)?.name ?? "this group"}.`}
     >
       <form className="metric-configuration-form" onSubmit={submit}>
         <fieldset disabled={saving} className="metric-form-fields">
@@ -129,19 +131,26 @@ function MetricForm({
                 maxLength={200}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Blasting"
+                placeholder="e.g. Drilling"
               />
             </Field>
-            <Field label="Sidebar group" required>
-              <select
-                value={group}
-                onChange={(e) => setGroup(e.target.value as TrackingGroup)}
-              >
-                {trackingGroups.map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
-            </Field>
+            {definition && (
+              <Field label="Sidebar group" required>
+                <select
+                  value={group}
+                  onChange={(e) => setGroup(e.target.value as TrackingGroup)}
+                >
+                  {workspaceTrackingGroups(
+                    siteTrackingWorkspace(db, projectId),
+                  ).map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                      {item.hidden ? " (hidden)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
           </div>
           <Field label="Description">
             <textarea
@@ -457,9 +466,10 @@ export function CustomTrackingPage({
   metricId?: string;
 }) {
   const { db, role } = useStore();
-  const [editor, setEditor] = useState<CustomTrackingDefinition | "new" | null>(
-    null,
-  );
+  const [editor, setEditor] = useState<{
+    metric: CustomTrackingDefinition | "new";
+    group: TrackingGroup;
+  } | null>(null);
   const [entryEditor, setEntryEditor] = useState<
     CustomTrackingEntry | "new" | null
   >(null);
@@ -494,7 +504,7 @@ export function CustomTrackingPage({
         description={
           definition
             ? definition.description || "Enter and review this site's records."
-            : "Add, configure and remove tracking items in this site's existing sidebar groups."
+            : "Create tracking groups and configure the metrics your site team records."
         }
         action={
           definition ? (
@@ -510,7 +520,7 @@ export function CustomTrackingPage({
       {!definition ? (
         <TrackingWorkspaceSettings
           projectId={projectId}
-          onEditMetric={setEditor}
+          onEditMetric={(metric, group) => setEditor({ metric, group })}
         />
       ) : (
         <>
@@ -598,7 +608,8 @@ export function CustomTrackingPage({
       {role === "Super Admin" && editor && (
         <MetricForm
           projectId={projectId}
-          definition={editor === "new" ? undefined : editor}
+          definition={editor.metric === "new" ? undefined : editor.metric}
+          initialGroup={editor.group}
           onClose={() => setEditor(null)}
         />
       )}

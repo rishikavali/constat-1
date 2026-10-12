@@ -2210,3 +2210,11 @@ td strong {
   .tracking-workspace-group li { align-items: start; flex-wrap: wrap; gap: 8px; }
   .tracking-item-actions { margin-left: auto; }
 }
+
+.tracking-group-heading { display: grid; gap: 10px; margin-bottom: 6px; }
+.tracking-group-heading h3 { margin: 0; overflow-wrap: anywhere; }
+.tracking-group-heading p { margin: 5px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.tracking-group-heading small { display: block; margin-top: 5px; font-size: 12px; color: var(--muted); }
+.tracking-group-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.tracking-group-add { margin-top: 12px; }
+.nav-group-toggle > span { min-width: 0; overflow-wrap: anywhere; }

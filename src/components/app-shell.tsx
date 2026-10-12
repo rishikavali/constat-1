@@ -44,7 +44,11 @@ import { DailyWorkPage } from "./cloud-daily-work";
 import { CloudDomainGate } from "./cloud-domain";
 import { CloudBillingGate } from "./cloud-billing-gate";
 import { SidebarGroup } from "./sidebar-group";
-import { workspaceTrackingItems } from "@/lib/tracking-workspace";
+import {
+  siteTrackingWorkspace,
+  workspaceTrackingGroups,
+  workspaceTrackingItems,
+} from "@/lib/tracking-workspace";
 const groups = [
   {
     label: "",
@@ -104,7 +108,8 @@ const groups = [
   },
 ];
 export function AppShell() {
-  const { db, ready, error, mode, selection, selectWorkspace, role } = useStore();
+  const { db, ready, error, mode, selection, selectWorkspace, role } =
+    useStore();
   const pathname = usePathname();
   const { companyId: selectedCompany, projectId: selectedProject } = selection;
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -134,13 +139,27 @@ export function AppShell() {
     ? selectedProject
     : (projects[0]?.id ?? "");
   const tracking = workspaceTrackingItems(db, projectId);
-  const navigationGroups = groups.map((group) => !group.label || group.label === "Site Settings" ? group : {
-    ...group,
-    items: tracking.filter((item) => item.group.toUpperCase() === group.label).map((item) => ({
-      href: item.href, label: item.label,
-      icon: group.items.find((original) => original.href === item.href)?.icon ?? SlidersHorizontal,
-    })),
-  });
+  const navigationGroups = [
+    { ...groups[0], id: "dashboard" },
+    ...workspaceTrackingGroups(siteTrackingWorkspace(db, projectId))
+      .filter((group) => !group.hidden)
+      .map((group) => ({
+        id: group.id,
+        label: group.name,
+        items: tracking
+          .filter((item) => item.group === group.id)
+          .map((item) => ({
+            href: item.href,
+            label: item.label,
+            icon:
+              groups
+                .flatMap((original) => original.items)
+                .find((original) => original.href === item.href)?.icon ??
+              SlidersHorizontal,
+          })),
+      })),
+    { ...groups[groups.length - 1], id: "settings" },
+  ];
   const current = navigationGroups
     .flatMap((g) => g.items)
     .find((i) => i.href === pathname);
@@ -206,9 +225,18 @@ export function AppShell() {
       <CloudDomainGate domains={["workforce"]}>
         <AttendancePage projectId={projectId} />
       </CloudDomainGate>
-    ) : pathname === "/custom-tracking" || pathname.startsWith("/custom-tracking/") ? (
+    ) : pathname === "/custom-tracking" ||
+      pathname.startsWith("/custom-tracking/") ? (
       <CloudDomainGate domains={["customTracking"]}>
-        <CustomTrackingPage key={`${projectId}:${pathname}`} projectId={projectId} metricId={pathname.startsWith("/custom-tracking/") ? decodeURIComponent(pathname.slice(17)) : ""} />
+        <CustomTrackingPage
+          key={`${projectId}:${pathname}`}
+          projectId={projectId}
+          metricId={
+            pathname.startsWith("/custom-tracking/")
+              ? decodeURIComponent(pathname.slice(17))
+              : ""
+          }
+        />
       </CloudDomainGate>
     ) : pathname === "/diesel" ? (
       <CloudDomainGate domains={["machinery", "costs"]}>
@@ -230,9 +258,7 @@ export function AppShell() {
       <CloudDomainGate domains={["materials"]}>
         <RecordsPage kind="transactions" steelOnly {...props} />
       </CloudDomainGate>
-    ) : ["/stores", "/accounts", "/issues", "/concrete"].includes(
-        pathname,
-      ) ? (
+    ) : ["/stores", "/accounts", "/issues", "/concrete"].includes(pathname) ? (
       <CloudDomainGate
         domains={
           pathname === "/accounts"
@@ -294,9 +320,9 @@ export function AppShell() {
           <span className="workspace-dot" />
         </div>
         <nav aria-label="Main navigation">
-          {navigationGroups.filter((group) => group.items.length).map((g) => (
+          {navigationGroups.map((g) => (
             <SidebarGroup
-              key={`${pathname}:${g.label}`}
+              key={`${projectId}:${pathname}:${g.id}`}
               label={g.label}
               initiallyOpen={g.items.some((item) => item.href === pathname)}
               className={
@@ -397,7 +423,8 @@ export function AppShell() {
           <div className="company-display">
             <span>Company</span>
             <strong>
-              {db.companies.find((c) => c.id === companyId)?.name ?? "No company"}
+              {db.companies.find((c) => c.id === companyId)?.name ??
+                "No company"}
             </strong>
           </div>
           <span className="project-divider" />
@@ -425,19 +452,24 @@ export function AppShell() {
         {/* Project management belongs to the company. Selecting the site just
             created must not discard its checkout continuation. Operational
             pages still remount immediately on every project change. */}
-        <main key={`${pathname}:${pathname === "/projects" ? selectedCompany : projectId}:${role}`} id="main-content">
+        <main
+          key={`${pathname}:${pathname === "/projects" ? selectedCompany : projectId}:${role}`}
+          id="main-content"
+        >
           {error && (
             <div className="error-message" role="alert">
               {error}
             </div>
           )}
-          {mode === "supabase" && projectId && ![
-            "/projects", "/users", "/my-sites", "/data",
-          ].includes(pathname) ? (
+          {mode === "supabase" &&
+          projectId &&
+          !["/projects", "/users", "/my-sites", "/data"].includes(pathname) ? (
             <CloudBillingGate key={projectId} projectId={projectId}>
               {content}
             </CloudBillingGate>
-          ) : content}
+          ) : (
+            content
+          )}
           <footer className="page-footer">
             <span>ConStat · Construction Statistics Tracker</span>
             <span>
