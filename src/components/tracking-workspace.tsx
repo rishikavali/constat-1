@@ -297,7 +297,7 @@ export function TrackingWorkspaceSettings({
       )}
       <p className="tracking-workspace-notice" role="status">
         {notice ||
-          "Dashboard and Site Settings are always available. Load defaults restores the original items without changing your metrics or records."}
+          "Dashboard and Settings are always available. Load defaults restores the original items without changing your metrics or records."}
       </p>
     </section>
   );

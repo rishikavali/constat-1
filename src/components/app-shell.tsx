@@ -88,12 +88,12 @@ const groups = [
     ],
   },
   {
-    label: "Site Settings",
+    label: "Settings",
     items: [
       { href: "/users", label: "User Management", icon: Users },
       {
         href: "/custom-tracking",
-        label: "Manage Tracking Metrics",
+        label: "Manage Metrics",
         icon: SlidersHorizontal,
       },
       { href: "/projects", label: "Manage Projects", icon: FolderKanban },
@@ -326,7 +326,7 @@ export function AppShell() {
               label={g.label}
               initiallyOpen={g.items.some((item) => item.href === pathname)}
               className={
-                g.label === "Site Settings"
+                g.id === "settings"
                   ? "site-settings"
                   : !g.label
                     ? "sidebar-dashboard"

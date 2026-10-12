@@ -500,7 +500,7 @@ export function CustomTrackingPage({
   return (
     <>
       <PageHeading
-        title={definition?.name ?? "Manage Tracking Metrics"}
+        title={definition?.name ?? "Manage Metrics"}
         description={
           definition
             ? definition.description || "Enter and review this site's records."
@@ -525,7 +525,7 @@ export function CustomTrackingPage({
       ) : (
         <>
           <div className="metric-record-toolbar">
-            <Link href="/custom-tracking">Manage Tracking Metrics</Link>
+            <Link href="/custom-tracking">Manage Metrics</Link>
             <Badge>{definition.status}</Badge>
             <div className="metric-history-filter">
               <Field label="From">

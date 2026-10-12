@@ -1,5 +1,18 @@
+import type { Metadata } from "next";
 import { AppShell } from "@/components/app-shell";
 import { AuthGuard } from "@/components/auth-guard";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string[] }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  return slug.length === 1 && slug[0] === "custom-tracking"
+    ? { title: "Manage Metrics — ConStat" }
+    : {};
+}
+
 export default function Page() {
   return (
     <AuthGuard>
