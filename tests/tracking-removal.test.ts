@@ -86,6 +86,7 @@ describe("removed tracking items", () => {
   });
   it("removes individual rows and restores one child with its parent without restoring siblings", () => {
     const repo = setup();
+    const originalOrder = siteTrackingWorkspace(repo.getSnapshot(), site).customItems.map((item) => item.definitionId);
     removeGroup(repo, "blasting");
     const child = trackingLayout(repo.getSnapshot(), site).removedGroups[0]
       .items[0];
@@ -104,6 +105,7 @@ describe("removed tracking items", () => {
       "explosives",
     ]);
     expect(repo.getSnapshot().customTrackingEntries).toHaveLength(3);
+    expect(siteTrackingWorkspace(repo.getSnapshot(), site).customItems.map((item) => item.definitionId)).toEqual(originalOrder);
   });
   it("loads defaults while keeping custom items from a removed default group archived", () => {
     const repo = setup();

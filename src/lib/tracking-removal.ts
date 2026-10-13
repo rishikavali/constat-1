@@ -79,12 +79,11 @@ export function setMetricRemoved(
   return item.definition
     ? {
         ...settings,
-        customItems: [
-          ...settings.customItems.filter(
-            (row) => row.definitionId !== item.definition!.id,
-          ),
-          { definitionId: item.definition.id, group: item.group, hidden },
-        ],
+        customItems: settings.customItems.some((row) => row.definitionId === item.definition!.id)
+          ? settings.customItems.map((row) => row.definitionId === item.definition!.id
+              ? { ...row, group: item.group, hidden }
+              : row)
+          : [...settings.customItems, { definitionId: item.definition.id, group: item.group, hidden }],
       }
     : {
         ...settings,
