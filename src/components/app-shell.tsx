@@ -389,12 +389,12 @@ export function AppShell() {
                     role="search"
                     aria-label="Tracking groups"
                   >
-                    <Search size={14} aria-hidden="true" />
+                    <Search size={12} aria-hidden="true" />
                     <input
                       ref={groupSearchInput}
                       type="search"
                       aria-label="Search tracking groups"
-                      placeholder="Search tracking groups…"
+                      placeholder="Search"
                       value={searchValue}
                       onChange={(event) =>
                         setGroupSearch({ projectId, value: event.target.value })
