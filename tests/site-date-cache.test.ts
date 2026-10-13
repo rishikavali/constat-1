@@ -93,6 +93,25 @@ describe("paid site date loading and cache", () => {
       });
     }
   });
+  it("caches the bounded legacy response without confusing it with unrestricted demo dates", async () => {
+    const cache = new SiteDateCache();
+    const read = vi.fn(async () => "2026-09-24");
+    await cache.load("legacy-site", read);
+    await cache.load("legacy-site", read);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(
+      siteDateAvailability(
+        "supabase",
+        "legacy-site",
+        cache.snapshot("legacy-site"),
+      ),
+    ).toEqual({
+      ready: true,
+      minimumDate: "2026-09-24",
+      loading: false,
+      error: null,
+    });
+  });
   it("scopes results to account, company and site", () => {
     expect(siteDateKey("one", "company-a", "site-a")).not.toBe(
       siteDateKey("two", "company-a", "site-a"),

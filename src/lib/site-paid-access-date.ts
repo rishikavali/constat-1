@@ -2,7 +2,7 @@ import "server-only";
 import { createClient as createBackendClient } from "@supabase/supabase-js";
 import { createClient } from "./supabase/server";
 import type { Database } from "./supabase/database.types";
-import { kolkataDay } from "./dashboard-date-range";
+import { isCalendarDay, kolkataDay } from "./dashboard-date-range";
 
 export class SiteDateBoundaryError extends Error {
   constructor(
@@ -13,8 +13,8 @@ export class SiteDateBoundaryError extends Error {
   }
 }
 
-/** Read existing verified entitlement evidence only. No provider or settlement calls. */
-export async function firstPaidSiteDate(projectId: string) {
+/** Read existing site metadata and verified entitlement evidence. No provider or settlement calls. */
+export async function siteDashboardDateBoundary(projectId: string) {
   const userClient = await createClient();
   // These session-scoped reads enforce RLS independently and can overlap. The
   // privileged reader is created only after user, site and paid access checks pass.
@@ -23,7 +23,7 @@ export async function firstPaidSiteDate(projectId: string) {
       userClient.auth.getUser(),
       userClient
         .from("projects")
-        .select("organization_id, requires_payment")
+        .select("organization_id, requires_payment, start_date")
         .eq("id", projectId)
         .maybeSingle(),
       userClient.rpc("project_billing_access_status", {
@@ -86,11 +86,27 @@ export async function firstPaidSiteDate(projectId: string) {
       throw new SiteDateBoundaryError("Site dates could not be loaded.", 503);
     firstStart = period?.period_start ?? null;
   }
-  if (!firstStart && project.requires_payment)
-    throw new SiteDateBoundaryError(
-      "The site's first verified paid access date could not be loaded.",
-      503,
-    );
   // A later refund or renewal does not change when historical paid access first began.
-  return firstStart ? kolkataDay(firstStart) : null;
+  if (firstStart)
+    return {
+      minimumDate: kolkataDay(firstStart),
+      basis: "first_verified_paid_period" as const,
+    };
+  // Legacy sites predate paid access. Use their own existing calendar start date,
+  // explicitly distinguished from payment evidence. Never use this for a paid site
+  // or when the entitlement query failed, and never return an unrestricted null.
+  if (
+    !project.requires_payment &&
+    access === "legacy" &&
+    isCalendarDay(project.start_date) &&
+    project.start_date <= kolkataDay()
+  )
+    return {
+      minimumDate: project.start_date,
+      basis: "legacy_site_start" as const,
+    };
+  throw new SiteDateBoundaryError(
+    "The site's date boundary could not be verified.",
+    503,
+  );
 }

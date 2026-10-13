@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import {
-  firstPaidSiteDate,
+  siteDashboardDateBoundary,
   SiteDateBoundaryError,
 } from "@/lib/site-paid-access-date";
 
@@ -21,8 +21,8 @@ export async function GET(
       { status: 400, headers },
     );
   try {
-    const minimumDate = await firstPaidSiteDate(projectId);
-    return NextResponse.json({ projectId, minimumDate }, { headers });
+    const boundary = await siteDashboardDateBoundary(projectId);
+    return NextResponse.json({ projectId, ...boundary }, { headers });
   } catch (error) {
     return NextResponse.json(
       {

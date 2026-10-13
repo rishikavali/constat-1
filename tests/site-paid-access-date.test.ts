@@ -17,7 +17,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: m.backend }));
-import { firstPaidSiteDate } from "../src/lib/site-paid-access-date";
+import { siteDashboardDateBoundary } from "../src/lib/site-paid-access-date";
 import { GET } from "../src/app/api/sites/[projectId]/date-boundary/route";
 
 const siteA = "81000000-0000-0000-0000-000000000001",
@@ -71,8 +71,18 @@ beforeEach(() => {
   m.access.mockResolvedValue({ data: "covered", error: null });
   m.mode.mockResolvedValue({ data: "test", error: null });
   projectRows = [
-    { id: siteA, organization_id: "company-a", requires_payment: true },
-    { id: siteB, organization_id: "company-a", requires_payment: true },
+    {
+      id: siteA,
+      organization_id: "company-a",
+      requires_payment: true,
+      start_date: "2026-09-01",
+    },
+    {
+      id: siteB,
+      organization_id: "company-a",
+      requires_payment: true,
+      start_date: "2026-09-01",
+    },
   ];
   tables = {
     razorpay_test_subscription_sites: [
@@ -132,8 +142,14 @@ afterEach(() => {
 
 describe("read-only first paid site date", () => {
   it("reads the earliest verified period across replacements and renewals for this site only", async () => {
-    expect(await firstPaidSiteDate(siteA)).toBe("2026-09-11");
-    expect(await firstPaidSiteDate(siteB)).toBe("2026-08-01");
+    expect(await siteDashboardDateBoundary(siteA)).toEqual({
+      minimumDate: "2026-09-11",
+      basis: "first_verified_paid_period",
+    });
+    expect(await siteDashboardDateBoundary(siteB)).toEqual({
+      minimumDate: "2026-08-01",
+      basis: "first_verified_paid_period",
+    });
   });
   it("overlaps session-scoped reads while withholding the privileged client until authorization passes", async () => {
     let authorize!: (value: unknown) => void;
@@ -142,7 +158,7 @@ describe("read-only first paid site date", () => {
         authorize = resolve;
       }),
     );
-    const pending = firstPaidSiteDate(siteA);
+    const pending = siteDashboardDateBoundary(siteA);
     await Promise.resolve();
     expect(m.userFrom).toHaveBeenCalledWith("projects");
     expect(m.access).toHaveBeenCalledWith("project_billing_access_status", {
@@ -151,7 +167,10 @@ describe("read-only first paid site date", () => {
     expect(m.mode).toHaveBeenCalledWith("billing_runtime_mode");
     expect(m.backend).not.toHaveBeenCalled();
     authorize({ data: { user: { id: "approved-member" } }, error: null });
-    expect(await pending).toBe("2026-09-11");
+    expect(await pending).toEqual({
+      minimumDate: "2026-09-11",
+      basis: "first_verified_paid_period",
+    });
   });
   it("selects only the database's active payment mode", async () => {
     m.mode.mockResolvedValue({ data: "live", error: null });
@@ -165,7 +184,10 @@ describe("read-only first paid site date", () => {
         period_start: "2026-10-11T18:30:00Z",
       },
     ];
-    expect(await firstPaidSiteDate(siteA)).toBe("2026-10-12");
+    expect(await siteDashboardDateBoundary(siteA)).toEqual({
+      minimumDate: "2026-10-12",
+      basis: "first_verified_paid_period",
+    });
     expect(m.backendFrom).not.toHaveBeenCalledWith(
       "razorpay_test_entitlement_periods",
     );
@@ -178,19 +200,63 @@ describe("read-only first paid site date", () => {
         period_start: "2026-11-01T00:00:00Z",
       },
     ];
-    await expect(firstPaidSiteDate(siteA)).rejects.toMatchObject({
+    await expect(siteDashboardDateBoundary(siteA)).rejects.toMatchObject({
       status: 503,
     });
   });
-  it("allows a legacy site with no entitlement without manufacturing a paid date", async () => {
+  it("returns an explicit bounded legacy site date rather than a null the client rejects", async () => {
     projectRows[0].requires_payment = false;
     m.access.mockResolvedValue({ data: "legacy", error: null });
     tables.razorpay_test_entitlement_periods = [];
-    expect(await firstPaidSiteDate(siteA)).toBeNull();
+    projectRows[0].start_date = "2026-09-24";
+    const response = await GET(new Request("https://staging.example.test"), {
+      params: Promise.resolve({ projectId: siteA }),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      projectId: siteA,
+      minimumDate: "2026-09-24",
+      basis: "legacy_site_start",
+    });
+  });
+  it("uses verified paid history even when a legacy flag remains on the site", async () => {
+    projectRows[0].requires_payment = false;
+    m.access.mockResolvedValue({ data: "legacy", error: null });
+    expect(await siteDashboardDateBoundary(siteA)).toEqual({
+      minimumDate: "2026-09-11",
+      basis: "first_verified_paid_period",
+    });
+  });
+  it("never substitutes the site start date for missing paid evidence or a failed lookup", async () => {
+    tables.razorpay_test_entitlement_periods = [];
+    await expect(siteDashboardDateBoundary(siteA)).rejects.toMatchObject({
+      status: 503,
+    });
+    projectRows[0].requires_payment = false;
+    // A covered site is not explicitly authorized for the legacy boundary.
+    await expect(siteDashboardDateBoundary(siteA)).rejects.toMatchObject({
+      status: 503,
+    });
+    m.access.mockResolvedValue({ data: "legacy", error: null });
+    m.backendFrom.mockImplementation(() => query([], { code: "unavailable" }));
+    await expect(siteDashboardDateBoundary(siteA)).rejects.toMatchObject({
+      status: 503,
+    });
+  });
+  it("fails closed for missing, invalid or future legacy site dates", async () => {
+    projectRows[0].requires_payment = false;
+    m.access.mockResolvedValue({ data: "legacy", error: null });
+    tables.razorpay_test_entitlement_periods = [];
+    for (const start of ["", "2026-02-30", "2027-04-01"]) {
+      projectRows[0].start_date = start;
+      await expect(siteDashboardDateBoundary(siteA)).rejects.toMatchObject({
+        status: 503,
+      });
+    }
   });
   it("does not expose billing evidence to an unauthenticated or unassigned user", async () => {
     m.user.mockResolvedValue({ data: { user: null }, error: null });
-    await expect(firstPaidSiteDate(siteA)).rejects.toMatchObject({
+    await expect(siteDashboardDateBoundary(siteA)).rejects.toMatchObject({
       status: 401,
     });
     expect(m.backend).not.toHaveBeenCalled();
@@ -199,20 +265,20 @@ describe("read-only first paid site date", () => {
       error: null,
     });
     projectRows = [];
-    await expect(firstPaidSiteDate(siteA)).rejects.toMatchObject({
+    await expect(siteDashboardDateBoundary(siteA)).rejects.toMatchObject({
       status: 403,
     });
     expect(m.backend).not.toHaveBeenCalled();
   });
   it("keeps the existing paid access gate and reports lookup failures instead of lifting the limit", async () => {
     m.access.mockResolvedValue({ data: "expired", error: null });
-    await expect(firstPaidSiteDate(siteA)).rejects.toMatchObject({
+    await expect(siteDashboardDateBoundary(siteA)).rejects.toMatchObject({
       status: 403,
     });
     expect(m.backend).not.toHaveBeenCalled();
     m.access.mockResolvedValue({ data: "covered", error: null });
     m.backendFrom.mockImplementation(() => query([], { code: "unavailable" }));
-    await expect(firstPaidSiteDate(siteA)).rejects.toMatchObject({
+    await expect(siteDashboardDateBoundary(siteA)).rejects.toMatchObject({
       status: 503,
     });
   });
@@ -225,6 +291,7 @@ describe("read-only first paid site date", () => {
     expect(await response.json()).toEqual({
       projectId: siteA,
       minimumDate: "2026-09-11",
+      basis: "first_verified_paid_period",
     });
     expect(m.mode).toHaveBeenCalledWith("billing_runtime_mode");
   });
