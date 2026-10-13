@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState, type Ref } from "react";
 import { CalendarDays } from "lucide-react";
+import { boundedDashboardRange, dashboardPresetRange } from "@/lib/dashboard-date-range";
 import { displayDate, today, shiftDay } from "@/lib/format";
 
 function readableDateValue(text: string) {
@@ -50,7 +51,7 @@ function ReadableDateInput({
           id={id}
           aria-label={`${label} date`}
           aria-invalid={invalid || undefined}
-          aria-describedby={invalid ? `${id}-error` : undefined}
+          aria-describedby={[invalid ? `${id}-error` : "", min ? `${id}-minimum` : ""].filter(Boolean).join(" ") || undefined}
           type="text"
           placeholder="11 Oct 2026"
           value={text}
@@ -92,6 +93,7 @@ function ReadableDateInput({
           }}
         />
       </div>
+      {min && <span id={`${id}-minimum`} hidden>Earliest available date: {displayDate(min)}.</span>}
       {invalid && (
         <span id={`${id}-error`} className="date-field-error" role="alert">
           Use a date like 11 Oct 2026.
@@ -106,26 +108,43 @@ export function DateRange({
   onChange,
   compact = false,
   summary = false,
+  minimumDate = null,
+  currentDay,
+  bounded = false,
 }: {
   from: string;
   to: string;
   onChange: (from: string, to: string) => void;
   compact?: boolean;
   summary?: boolean;
+  minimumDate?: string | null;
+  currentDay?: string;
+  bounded?: boolean;
 }) {
   const [custom, setCustom] = useState(false);
-  const now = today();
+  const [chosenPreset, setChosenPreset] = useState<string | null>(null);
+  const customInitialized = useRef(false);
+  const now = currentDay ?? today();
+  const change = (a: string, b: string) => {
+    if (!bounded) return onChange(a, b);
+    const next = boundedDashboardRange(a, b, minimumDate, now);
+    onChange(next.from, next.to);
+  };
+  const weekFrom = bounded ? dashboardPresetRange("7 days", minimumDate, now).from : shiftDay(now, -6);
+  const monthFrom = bounded ? dashboardPresetRange("30 days", minimumDate, now).from : shiftDay(now, -29);
   const preset =
     to === now && from === now
       ? "Today"
-      : to === now && from === shiftDay(now, -6)
+      : to === now && from === weekFrom
         ? "7 days"
-        : to === now && from === shiftDay(now, -29)
+        : to === now && from === monthFrom
           ? "30 days"
           : !from && !to
             ? "All time"
             : "Custom";
-  const selected = custom ? "Custom" : preset;
+  const chosenMatches = bounded && chosenPreset && to === now &&
+    from === dashboardPresetRange(chosenPreset, minimumDate, now).from;
+  const selected = custom ? "Custom" : chosenMatches ? chosenPreset : preset;
   const isCustom = selected === "Custom";
   const presetSelect = useRef<HTMLSelectElement>(null);
   const customSelect = useRef<HTMLSelectElement>(null);
@@ -147,7 +166,16 @@ export function DateRange({
         const v = e.target.value;
         moveFocus.current = summary && (v === "Custom") !== isCustom;
         setCustom(v === "Custom");
-        onChange(
+        setChosenPreset(v);
+        if (bounded && v !== "All time") {
+          const next = v === "Custom" && customInitialized.current
+            ? boundedDashboardRange(from, to, minimumDate, now)
+            : dashboardPresetRange(v, minimumDate, now);
+          if (v === "Custom") customInitialized.current = true;
+          change(next.from, next.to);
+          return;
+        }
+        change(
           v === "Today"
             ? now
             : v === "7 days"
@@ -206,10 +234,11 @@ export function DateRange({
             key={`${selected}:from`}
             label="From"
             value={from}
+            min={minimumDate || undefined}
             max={to || undefined}
             onChange={(day) => {
               setCustom(true);
-              onChange(day, to);
+              change(day, to);
             }}
           />
           <ReadableDateInput
@@ -219,7 +248,7 @@ export function DateRange({
             min={from || undefined}
             onChange={(day) => {
               setCustom(true);
-              onChange(from, day);
+              change(from, day);
             }}
           />
         </div>
@@ -234,10 +263,11 @@ export function DateRange({
           aria-label="From date"
           type="date"
           value={from}
+          min={minimumDate || undefined}
           max={to || undefined}
           onChange={(e) => {
             setCustom(true);
-            onChange(e.target.value, to);
+            change(e.target.value, to);
           }}
         />
       </label>
@@ -251,7 +281,7 @@ export function DateRange({
           min={from || undefined}
           onChange={(e) => {
             setCustom(true);
-            onChange(from, e.target.value);
+            change(from, e.target.value);
           }}
         />
       </label>

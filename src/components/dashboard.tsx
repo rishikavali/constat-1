@@ -26,13 +26,15 @@ import {
 import { OperationsOverview } from "./operations-overview";
 import { useStore } from "./store";
 import { inventory, statistics } from "@/lib/statistics";
-import { displayDate, money, number, today } from "@/lib/format";
+import { displayDate, money, number } from "@/lib/format";
+import { boundedDashboardRange, kolkataDay } from "@/lib/dashboard-date-range";
 import { units } from "@/lib/models";
 import { DateRange } from "./filters";
 import { Badge, Button, PageHeading, Stat } from "./ui";
 import { customMetricSummaries } from "@/lib/custom-tracking";
 import type { CloudDomain } from "@/lib/supabase/operations";
 import { dashboardPresence, dashboardTrend } from "@/lib/dashboard-presence";
+import { useSiteDateBoundary } from "./site-date-boundary";
 import { TodayOnSite } from "./today-on-site";
 import { DashboardEmptySection } from "./dashboard-empty-section";
 
@@ -169,8 +171,12 @@ export function Dashboard({ projectId }: { projectId: string }) {
     refreshDailyWork,
     refreshCloudDomain,
   } = useStore();
-  const [from, setFrom] = useState(today());
-  const [to, setTo] = useState(today());
+  const now = kolkataDay();
+  const [range, setRange] = useState(() => ({ projectId, from: now, to: now }));
+  const boundary = useSiteDateBoundary(projectId, mode);
+  const minimumDate = boundary.minimumDate;
+  // Normalize every render before any calculation: restored ranges cannot bypass the boundary.
+  const { from, to } = boundedDashboardRange(range.projectId === projectId ? range.from : now, range.projectId === projectId ? range.to : now, minimumDate, now);
   const [dieselMode, setDieselMode] = useState("litres");
   const [workforceMode, setWorkforceMode] = useState("workforce");
   const s = useMemo(
@@ -224,7 +230,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
     <TodayOnSite
       db={db}
       projectId={projectId}
-      date={today()}
+      date={now}
       hasSiteRecords={presence.hasRecords}
       states={{
         costs: costsStatus,
@@ -239,6 +245,16 @@ export function Dashboard({ projectId }: { projectId: string }) {
       }
     />
   );
+  if (boundary.loading || boundary.error)
+    return (
+      <div className="panel empty" role={boundary.error ? "alert" : "status"}>
+        <h2>{boundary.error ? "Site dates could not be loaded" : "Loading site dates…"}</h2>
+        {boundary.error && <>
+          <p>{boundary.error}</p>
+          <Button variant="secondary" onClick={boundary.retry}>Retry site dates</Button>
+        </>}
+      </div>
+    );
   return (
     <>
       <div className="dashboard-heading">
@@ -255,19 +271,23 @@ export function Dashboard({ projectId }: { projectId: string }) {
       <div className="dashboard-toolbar">
         <h2 className="period-label">
           <span className="live-dot" />
-          {from === today() && to === today()
+          {from === now && to === now
             ? "Today’s activity"
             : "Selected period"}
           <span className="muted">· {project?.siteName}</span>
         </h2>
         <DateRange
+          key={projectId}
+          bounded
+          minimumDate={minimumDate}
+          currentDay={now}
           compact
           summary
           from={from}
           to={to}
           onChange={(a, b) => {
-            setFrom(a);
-            setTo(b);
+            const next = boundedDashboardRange(a, b, minimumDate, now);
+            setRange({ projectId, ...next });
           }}
         />
       </div>

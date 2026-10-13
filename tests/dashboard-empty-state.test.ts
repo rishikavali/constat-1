@@ -33,6 +33,8 @@ const store = vi.hoisted(() => ({
   refreshCloudDomain: vi.fn(),
 }));
 vi.mock("../src/components/store", () => ({ useStore: () => store }));
+const boundary = vi.hoisted(() => ({ minimumDate: null as string | null, loading: false, error: null as string | null, retry: vi.fn() }));
+vi.mock("../src/components/site-date-boundary", () => ({ useSiteDateBoundary: () => boundary }));
 import { Dashboard } from "../src/components/dashboard";
 
 const site = "project-demo";
@@ -46,6 +48,7 @@ function text(html: string) {
   return html.replace(/<[^>]+>/g, "");
 }
 beforeEach(() => {
+  boundary.minimumDate = null; boundary.loading = false; boundary.error = null;
   const seed = createSeed(photo);
   store.db = {
     ...emptyDatabase(),
@@ -245,6 +248,16 @@ describe("dashboard record-aware empty states", () => {
     expect(trend[1].present).toBeNull();
     expect(trend[1].litres).toBeNull();
     expect(JSON.stringify(raw)).toBe(before);
+  });
+  it("waits for the paid date boundary and reports a failed lookup before showing a dashboard range", () => {
+    store.mode = "supabase";
+    boundary.loading = true;
+    expect(text(render())).toContain("Loading site dates…");
+    expect(text(render())).not.toContain(welcome);
+    boundary.loading = false; boundary.error = "Verified site date unavailable";
+    expect(render()).toContain('role="alert"');
+    expect(text(render())).toContain("Retry site dates");
+    expect(text(render())).not.toContain(welcome);
   });
   it("waits for scoped cloud reads before claiming the site is empty", () => {
     store.mode = "supabase";
