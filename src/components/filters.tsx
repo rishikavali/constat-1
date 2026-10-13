@@ -1,5 +1,5 @@
 "use client";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { CalendarDays } from "lucide-react";
 import {
   boundedDashboardRange,
@@ -172,6 +172,19 @@ export function DateRange({
   const [chosenPreset, setChosenPreset] = useState<string | null>(null);
   const [lastCustom, setLastCustom] = useState({ from, to });
   const [lastPreset, setLastPreset] = useState({ from, to, allTime: false });
+  const summaryMeasure = useRef<HTMLSpanElement>(null);
+  const [summaryWidth, setSummaryWidth] = useState<number | null>(null);
+  useEffect(() => {
+    const measure = summaryMeasure.current;
+    if (!summary || !measure) return;
+    // Measure only the label, independent of the hidden Custom fields or a
+    // narrow mobile container. Font, date and loading-indicator changes resize it.
+    const observer = new ResizeObserver(([entry]) => {
+      setSummaryWidth(Math.ceil(entry.contentRect.width));
+    });
+    observer.observe(measure);
+    return () => observer.disconnect();
+  }, [summary]);
   const customInitialized = useRef(false);
   const now = currentDay ?? today();
   const change = (a: string, b: string) => {
@@ -216,6 +229,16 @@ export function DateRange({
   const allTimeSummary = isCustom
     ? lastPreset.allTime
     : selected === "All time";
+  const summaryLabel = allTimeSummary ? (
+    "All recorded dates"
+  ) : summaryFrom === summaryTo ? (
+    <time dateTime={summaryFrom}>{displayDate(summaryFrom)}</time>
+  ) : (
+    <>
+      <time dateTime={summaryFrom}>{displayDate(summaryFrom)}</time> –{" "}
+      <time dateTime={summaryTo}>{displayDate(summaryTo)}</time>
+    </>
+  );
   const selector = () => (
     <select
       aria-label="Date range"
@@ -269,6 +292,11 @@ export function DateRange({
     return (
       <div
         className={`date-filter dashboard-date-filter${isCustom ? " is-custom" : ""}${summaryFrom === summaryTo ? " is-single-day" : ""}`}
+        style={
+          summaryWidth === null
+            ? undefined
+            : ({ "--date-summary-width": `${summaryWidth}px` } as CSSProperties)
+        }
       >
         {selector()}
         <div className="date-filter-details">
@@ -278,16 +306,7 @@ export function DateRange({
             inert={isCustom}
           >
             <span className="date-period-summary" aria-live="polite">
-              {allTimeSummary ? (
-                "All recorded dates"
-              ) : summaryFrom === summaryTo ? (
-                <time dateTime={summaryFrom}>{displayDate(summaryFrom)}</time>
-              ) : (
-                <>
-                  <time dateTime={summaryFrom}>{displayDate(summaryFrom)}</time>{" "}
-                  – <time dateTime={summaryTo}>{displayDate(summaryTo)}</time>
-                </>
-              )}
+              {summaryLabel}
               {loading && (
                 <span
                   className="date-loading-indicator"
@@ -301,6 +320,14 @@ export function DateRange({
               )}
             </span>
           </div>
+          <span
+            ref={summaryMeasure}
+            className="date-summary-measure"
+            aria-hidden="true"
+          >
+            {summaryLabel}
+            {loading && <span className="date-summary-loading-space" />}
+          </span>
           <div
             className={`date-filter-presentation date-custom-controls${isCustom ? " is-active" : ""}`}
             aria-hidden={!isCustom}
