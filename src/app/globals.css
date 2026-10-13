@@ -603,6 +603,11 @@ main {
   overflow-clip-margin: 4px;
   transition: height 260ms ease;
 }
+.dashboard-date-options { margin-left: auto; flex: 0 1 426px; width: 426px; min-width: 0; max-width: 100%; }
+.dashboard-date-options .dashboard-date-filter { width: 100%; }
+.dashboard-date-status { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px 8px; margin-top: 5px; color: var(--muted); font-size: 11px; }
+.dashboard-date-status button { font-size: 11px; }
+.dashboard-date-filter :disabled { cursor: wait; opacity: .65; }
 .dashboard-date-filter select {
   font-size: 12px;
   height: 38px;

@@ -4,6 +4,8 @@ import {
   dashboardPresetRange,
   isCalendarDay,
   kolkataDay,
+  readableDateValue,
+  dateInputError,
 } from "../src/lib/dashboard-date-range";
 
 const today = "2026-10-13";
@@ -48,6 +50,33 @@ describe("dashboard paid-date boundary", () => {
     expect(
       boundedDashboardRange("2026-10-12", "2026-10-10", "2026-10-11", today),
     ).toEqual({ from: "2026-10-12", to: "2026-10-12" });
+  });
+  it("caps future and saved ranges at today, including the reported dates", () => {
+    expect(
+      boundedDashboardRange("2025-09-04", "2027-04-01", "2026-09-30", today),
+    ).toEqual({ from: "2026-09-30", to: today });
+    expect(
+      boundedDashboardRange("2027-04-01", "2025-09-04", "2026-09-30", today),
+    ).toEqual({ from: today, to: today });
+    expect(
+      boundedDashboardRange("2025-09-04", "2027-04-01", null, today),
+    ).toEqual({ from: "2025-09-04", to: today });
+  });
+  it("validates typed and pasted dates against both bounds before committing", () => {
+    expect(
+      dateInputError(readableDateValue("4 Sep 2025"), "2026-09-30", today),
+    ).toMatch(/or later/);
+    expect(
+      dateInputError(readableDateValue("1 Apr 2027"), "2026-09-30", today),
+    ).toMatch(/or earlier/);
+    expect(
+      dateInputError(readableDateValue("1 Oct 2026"), "2026-09-30", today),
+    ).toBeNull();
+    expect(readableDateValue("1 Oct 202")).toBeNull();
+    expect(readableDateValue("31 Sep 2026")).toBeNull();
+    expect(dateInputError("2026-10-01", "2026-10-02", today)).toMatch(
+      /or later/,
+    );
   });
   it("keeps valid demo dates without requiring a payment", () => {
     expect(boundedDashboardRange("2025-01-01", today, null, today).from).toBe(

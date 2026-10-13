@@ -33,8 +33,8 @@ const store = vi.hoisted(() => ({
   refreshCloudDomain: vi.fn(),
 }));
 vi.mock("../src/components/store", () => ({ useStore: () => store }));
-const boundary = vi.hoisted(() => ({ minimumDate: null as string | null, loading: false, error: null as string | null, retry: vi.fn() }));
-vi.mock("../src/components/site-date-boundary", () => ({ useSiteDateBoundary: () => boundary }));
+const boundary = vi.hoisted(() => ({ ready: true, minimumDate: null as string | null, loading: false, error: null as string | null, retry: vi.fn() }));
+vi.mock("../src/components/site-date-boundary", () => ({ useSiteDateBoundary: () => boundary, useKolkataToday: () => today() }));
 import { Dashboard } from "../src/components/dashboard";
 
 const site = "project-demo";
@@ -48,7 +48,7 @@ function text(html: string) {
   return html.replace(/<[^>]+>/g, "");
 }
 beforeEach(() => {
-  boundary.minimumDate = null; boundary.loading = false; boundary.error = null;
+  boundary.ready = true; boundary.minimumDate = null; boundary.loading = false; boundary.error = null;
   const seed = createSeed(photo);
   store.db = {
     ...emptyDatabase(),
@@ -249,15 +249,18 @@ describe("dashboard record-aware empty states", () => {
     expect(trend[1].litres).toBeNull();
     expect(JSON.stringify(raw)).toBe(before);
   });
-  it("waits for the paid date boundary and reports a failed lookup before showing a dashboard range", () => {
+  it("shows Today data while dates load, with only date controls disabled and an inline retry", () => {
     store.mode = "supabase";
-    boundary.loading = true;
-    expect(text(render())).toContain("Loading site dates…");
-    expect(text(render())).not.toContain(welcome);
+    boundary.ready = false; boundary.loading = true;
+    expect(text(render())).toContain("Loading date options… Today is available.");
+    expect(text(render())).toContain(welcome);
+    expect(render()).toContain('aria-label="Date range" disabled=""');
+    store.db.labour = [{ ...createSeed(photo).labour[0], id: "today-record", projectId: site, date: today(), count: 7 }];
+    expect(text(render())).toContain("Labourers present7");
     boundary.loading = false; boundary.error = "Verified site date unavailable";
     expect(render()).toContain('role="alert"');
-    expect(text(render())).toContain("Retry site dates");
-    expect(text(render())).not.toContain(welcome);
+    expect(text(render())).toContain("Retry date options");
+    expect(text(render())).toContain("Labourers present7");
   });
   it("waits for scoped cloud reads before claiming the site is empty", () => {
     store.mode = "supabase";

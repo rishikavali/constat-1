@@ -29,9 +29,41 @@ export function boundedDashboardRange(
   now: string,
 ) {
   const start = isCalendarDay(from) ? from : minimum || now;
-  const boundedFrom = minimum && start < minimum ? minimum : start;
+  const lower = minimum && minimum <= now ? minimum : minimum ? now : null;
+  const boundedFrom =
+    start > now ? now : lower && start < lower ? lower : start;
   const end = isCalendarDay(to) ? to : now;
-  return { from: boundedFrom, to: end < boundedFrom ? boundedFrom : end };
+  const boundedTo = end > now ? now : end;
+  return {
+    from: boundedFrom,
+    to: boundedTo < boundedFrom ? boundedFrom : boundedTo,
+  };
+}
+
+export function readableDateValue(text: string) {
+  const match = text.trim().match(/^(\d{1,2})\s+([a-z]{3,4})\s+(\d{4})$/i);
+  if (!match) return null;
+  const month = "jan feb mar apr may jun jul aug sep oct nov dec"
+    .split(" ")
+    .indexOf(match[2].toLowerCase().replace(/^sept$/, "sep"));
+  if (month < 0) return null;
+  const day = `${match[3]}-${String(month + 1).padStart(2, "0")}-${match[1].padStart(2, "0")}`;
+  return isCalendarDay(day) ? day : null;
+}
+
+export function dateInputError(day: string | null, min?: string, max?: string) {
+  if (!day || !isCalendarDay(day)) return "Use a date like 11 Oct 2026.";
+  if (min && day < min) return `Choose ${displayBound(min)} or later.`;
+  if (max && day > max) return `Choose ${displayBound(max)} or earlier.`;
+  return null;
+}
+function displayBound(day: string) {
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export function dashboardPresetRange(

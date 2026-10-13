@@ -12,7 +12,8 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser: m.user },
     from: m.userFrom,
-    rpc: m.access,
+    rpc: (name: string, args?: unknown) =>
+      name === "billing_runtime_mode" ? m.mode(name) : m.access(name, args),
   }),
 }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: m.backend }));
@@ -133,6 +134,24 @@ describe("read-only first paid site date", () => {
   it("reads the earliest verified period across replacements and renewals for this site only", async () => {
     expect(await firstPaidSiteDate(siteA)).toBe("2026-09-11");
     expect(await firstPaidSiteDate(siteB)).toBe("2026-08-01");
+  });
+  it("overlaps session-scoped reads while withholding the privileged client until authorization passes", async () => {
+    let authorize!: (value: unknown) => void;
+    m.user.mockReturnValue(
+      new Promise((resolve) => {
+        authorize = resolve;
+      }),
+    );
+    const pending = firstPaidSiteDate(siteA);
+    await Promise.resolve();
+    expect(m.userFrom).toHaveBeenCalledWith("projects");
+    expect(m.access).toHaveBeenCalledWith("project_billing_access_status", {
+      target_project_id: siteA,
+    });
+    expect(m.mode).toHaveBeenCalledWith("billing_runtime_mode");
+    expect(m.backend).not.toHaveBeenCalled();
+    authorize({ data: { user: { id: "approved-member" } }, error: null });
+    expect(await pending).toBe("2026-09-11");
   });
   it("selects only the database's active payment mode", async () => {
     m.mode.mockResolvedValue({ data: "live", error: null });

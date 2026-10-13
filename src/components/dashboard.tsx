@@ -27,14 +27,14 @@ import { OperationsOverview } from "./operations-overview";
 import { useStore } from "./store";
 import { inventory, statistics } from "@/lib/statistics";
 import { displayDate, money, number } from "@/lib/format";
-import { boundedDashboardRange, kolkataDay } from "@/lib/dashboard-date-range";
+import { boundedDashboardRange } from "@/lib/dashboard-date-range";
 import { units } from "@/lib/models";
 import { DateRange } from "./filters";
 import { Badge, Button, PageHeading, Stat } from "./ui";
 import { customMetricSummaries } from "@/lib/custom-tracking";
 import type { CloudDomain } from "@/lib/supabase/operations";
 import { dashboardPresence, dashboardTrend } from "@/lib/dashboard-presence";
-import { useSiteDateBoundary } from "./site-date-boundary";
+import { useSiteDateBoundary, useKolkataToday } from "./site-date-boundary";
 import { TodayOnSite } from "./today-on-site";
 import { DashboardEmptySection } from "./dashboard-empty-section";
 
@@ -165,18 +165,21 @@ export function Dashboard({ projectId }: { projectId: string }) {
   const {
     db,
     mode,
+    user,
     selection,
     cloudDomains,
     cloudDailyWork,
     refreshDailyWork,
     refreshCloudDomain,
   } = useStore();
-  const now = kolkataDay();
+  const now = useKolkataToday();
   const [range, setRange] = useState(() => ({ projectId, from: now, to: now }));
-  const boundary = useSiteDateBoundary(projectId, mode);
+  const boundary = useSiteDateBoundary(projectId, mode, user?.id ?? "", selection.companyId);
   const minimumDate = boundary.minimumDate;
   // Normalize every render before any calculation: restored ranges cannot bypass the boundary.
-  const { from, to } = boundedDashboardRange(range.projectId === projectId ? range.from : now, range.projectId === projectId ? range.to : now, minimumDate, now);
+  const { from, to } = boundary.ready
+    ? boundedDashboardRange(range.projectId === projectId ? range.from : now, range.projectId === projectId ? range.to : now, minimumDate, now)
+    : { from: now, to: now };
   const [dieselMode, setDieselMode] = useState("litres");
   const [workforceMode, setWorkforceMode] = useState("workforce");
   const s = useMemo(
@@ -245,16 +248,6 @@ export function Dashboard({ projectId }: { projectId: string }) {
       }
     />
   );
-  if (boundary.loading || boundary.error)
-    return (
-      <div className="panel empty" role={boundary.error ? "alert" : "status"}>
-        <h2>{boundary.error ? "Site dates could not be loaded" : "Loading site dates…"}</h2>
-        {boundary.error && <>
-          <p>{boundary.error}</p>
-          <Button variant="secondary" onClick={boundary.retry}>Retry site dates</Button>
-        </>}
-      </div>
-    );
   return (
     <>
       <div className="dashboard-heading">
@@ -276,10 +269,12 @@ export function Dashboard({ projectId }: { projectId: string }) {
             : "Selected period"}
           <span className="muted">· {project?.siteName}</span>
         </h2>
+        <div className="dashboard-date-options">
         <DateRange
           key={projectId}
           bounded
-          minimumDate={minimumDate}
+          disabled={!boundary.ready}
+          minimumDate={boundary.ready ? minimumDate : now}
           currentDay={now}
           compact
           summary
@@ -290,6 +285,11 @@ export function Dashboard({ projectId }: { projectId: string }) {
             setRange({ projectId, ...next });
           }}
         />
+        {!boundary.ready && <div className="dashboard-date-status" role={boundary.error ? "alert" : "status"}>
+          <span>{boundary.error ? "Date options could not be loaded. Today is still available." : "Loading date options… Today is available."}</span>
+          {boundary.error && <button type="button" className="text-link" onClick={boundary.retry}>Retry date options</button>}
+        </div>}
+        </div>
       </div>
       {from > to && (
         <p className="error-message">

@@ -1,58 +1,66 @@
 "use client";
-import { useEffect, useState } from "react";
-import { isCalendarDay, kolkataDay } from "@/lib/dashboard-date-range";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  SiteDateCache,
+  idleSiteDate,
+  siteDateKey,
+  siteDateAvailability,
+} from "@/lib/site-date-cache";
+import { kolkataDay } from "@/lib/dashboard-date-range";
 
-export function useSiteDateBoundary(projectId: string, mode: string) {
-  const [result, setResult] = useState<{
-    projectId: string;
-    minimumDate: string | null;
-    error: string | null;
-  } | null>(null);
-  const [reload, setReload] = useState(0);
+export function useKolkataToday() {
+  const [day, setDay] = useState(kolkataDay);
   useEffect(() => {
-    if (mode !== "supabase") return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const response = await fetch(
-          `/api/sites/${encodeURIComponent(projectId)}/date-boundary`,
-          { cache: "no-store", signal: controller.signal },
-        );
-        const data = await response.json();
-        if (
-          !response.ok ||
-          data.projectId !== projectId ||
-          (data.minimumDate !== null &&
-            (!isCalendarDay(data.minimumDate) ||
-              data.minimumDate > kolkataDay()))
-        )
-          throw new Error(data.error || "Site dates could not be loaded.");
-        if (!controller.signal.aborted)
-          setResult({ projectId, minimumDate: data.minimumDate, error: null });
-      } catch (error) {
-        if (!controller.signal.aborted)
-          setResult({
-            projectId,
-            minimumDate: null,
-            error:
-              error instanceof Error
-                ? error.message
-                : "Site dates could not be loaded.",
-          });
-      }
-    })();
-    return () => controller.abort();
-  }, [mode, projectId, reload]);
+    const refresh = () => setDay(kolkataDay());
+    const interval = window.setInterval(refresh, 60_000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+  return day;
+}
+
+const cache = new SiteDateCache();
+export function useSiteDateBoundary(
+  projectId: string,
+  mode: string,
+  actorId: string,
+  companyId: string,
+) {
+  const key = siteDateKey(actorId, companyId, projectId);
+  const subscribe = useCallback(
+    (listener: () => void) => cache.subscribe(key, listener),
+    [key],
+  );
+  const snapshot = useCallback(() => cache.snapshot(key), [key]);
+  const result = useSyncExternalStore(subscribe, snapshot, () => idleSiteDate);
+  const read = useCallback(async () => {
+    const response = await fetch(
+      `/api/sites/${encodeURIComponent(projectId)}/date-boundary`,
+      { cache: "no-store" },
+    );
+    const data = await response.json();
+    if (
+      !response.ok ||
+      data.projectId !== projectId ||
+      typeof data.minimumDate !== "string"
+    )
+      throw new Error(
+        data.error || "The site's verified paid start date is unavailable.",
+      );
+    return data.minimumDate as string;
+  }, [projectId]);
+  useEffect(() => {
+    if (mode === "supabase" && key) void cache.load(key, read);
+  }, [mode, key, read]);
   return {
-    minimumDate:
-      mode === "supabase" && result?.projectId === projectId
-        ? result.minimumDate
-        : null,
-    loading: mode === "supabase" && result?.projectId !== projectId,
-    error:
-      mode === "supabase" && result?.projectId === projectId
-        ? result.error
-        : null,
-    retry: () => setReload((value) => value + 1),
+    ...siteDateAvailability(mode, key, result),
+    retry: () => {
+      if (mode === "supabase" && key) void cache.load(key, read, true);
+    },
   };
 }
