@@ -112,6 +112,10 @@ describe("dashboard record-aware empty states", () => {
     expect(html).not.toContain('class="stat-label">Technical present');
     expect(html).toContain("No diesel entries in this period.");
     expect(html.match(/class="chart"/g)).toHaveLength(1);
+    expect(html.indexOf('class="dashboard-toolbar"')).toBeLessThan(html.indexOf('class="today-on-site"'));
+    expect(html.indexOf('class="today-on-site"')).toBeLessThan(html.indexOf('class="stat"'));
+    expect(html.match(/id="today-on-site-title"/g)).toHaveLength(1);
+    expect(html).not.toContain("Custom site metrics");
   });
   it("keeps depleted stock at zero but omits materials with no transactions", () => {
     const base = createSeed(photo).transactions[0];
@@ -220,6 +224,7 @@ describe("dashboard record-aware empty states", () => {
     expect(text(html)).toContain("Open site issues1Current");
     expect(html).not.toContain(welcome);
     expect(html.match(/class="chart"/g)).toHaveLength(2);
+    expect(html.indexOf('class="operations-overview"')).toBeLessThan(html.indexOf('class="charts-grid dashboard-charts"'));
   });
   it("does not call a previously used site new just because the selected date is empty", () => {
     store.db.diesel = [

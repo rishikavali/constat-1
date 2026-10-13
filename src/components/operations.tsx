@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { RecordFor } from "@/lib/models";
@@ -77,12 +78,14 @@ export function OperationsModule({
           ))}
         </div>
       )}
-      <OperationsPage
-        key={tab}
-        kind={tab}
-        projectId={projectId}
-        companyId={companyId}
-      />
+      <Suspense fallback={<p role="status">Loading records…</p>}>
+        <OperationsPage
+          key={tab}
+          kind={tab}
+          projectId={projectId}
+          companyId={companyId}
+        />
+      </Suspense>
     </>
   );
 }
@@ -119,6 +122,14 @@ function OperationsPage({
   const all = db[kind].filter(
     (r) => r.projectId === projectId,
   ) as OperationRecord[];
+  const requestedIssueId = useSearchParams().get("issue");
+  const [dismissedIssueId, setDismissedIssueId] = useState<string | null>(null);
+  // Resolve the link only against the selected site's already-loaded records.
+  const linkedIssue =
+    kind === "issues" && requestedIssueId !== dismissedIssueId
+      ? all.find((row) => row.id === requestedIssueId) ?? null
+      : null;
+  const displayedView = view ?? linkedIssue;
   const value = (row: OperationRecord, key: string) =>
     String((row as unknown as Record<string, unknown>)[key] ?? "");
   const rows = all
@@ -449,22 +460,25 @@ function OperationsPage({
           onClose={() => setEditing(null)}
         />
       )}
-      {view && (
+      {displayedView && (
         <Modal
           open
-          onClose={() => setView(null)}
+          onClose={() => {
+            setView(null);
+            setDismissedIssueId(requestedIssueId);
+          }}
           title={`${singular} details`}
           description="Saved details for this project."
         >
           <dl className="details">
-            {"entryNumber" in view && (
+            {"entryNumber" in displayedView && (
               <div>
                 <dt>Entry number</dt>
-                <dd>{view.entryNumber}</dd>
+                <dd>{displayedView.entryNumber}</dd>
               </div>
             )}
             {fields[kind]?.map((f) => {
-              const v = value(view, f.key);
+              const v = value(displayedView, f.key);
               if (f.type === "photo")
                 return v ? (
                   <div key={f.key}>

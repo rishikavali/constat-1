@@ -301,9 +301,8 @@ export function Dashboard({ projectId }: { projectId: string }) {
           The start date must be before the end date.
         </p>
       )}
-      {!presence.hasRecords ? (
-        todayPanel
-      ) : (
+      {todayPanel}
+      {presence.hasRecords && (
         <>
           {(presence.diesel || presence.attendance || presence.labour) && (
             <div className="stats-grid dashboard-stats">
@@ -452,14 +451,8 @@ export function Dashboard({ projectId }: { projectId: string }) {
                 </p>
               )}
             </>
-          ) : (
-            <DashboardEmptySection
-              title="Custom site metrics"
-              message="No numeric metrics are selected for this dashboard."
-              href="/custom-tracking"
-              action="Manage tracking metrics"
-            />
-          )}
+          ) : null}
+          <OperationsOverview projectId={projectId} from={from} to={to} />
           <div className="section-heading">
             <h2>Materials at a glance</h2>
             <Link href="/inventory">
@@ -710,8 +703,6 @@ export function Dashboard({ projectId }: { projectId: string }) {
               </p>
             </>
           )}
-          <OperationsOverview projectId={projectId} from={from} to={to} />
-          {todayPanel}
         </>
       )}
     </>

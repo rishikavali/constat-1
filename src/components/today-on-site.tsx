@@ -6,9 +6,11 @@ import type { Database } from "@/lib/models";
 import { displayDate } from "@/lib/format";
 import {
   todayOnSiteItems,
+  mostUrgentSiteIssue,
   type TodaySource,
   type TodayLoadStates,
 } from "@/lib/today-on-site";
+import { workspaceTrackingItems } from "@/lib/tracking-workspace";
 import { Button } from "./ui";
 
 const sourceLabels: Record<TodaySource, string> = {
@@ -45,6 +47,21 @@ export function TodayOnSite({
     states.customTracking === "error" ? "customTracking" : failed;
   const first = items.find((item) => item.id === "work") ?? items[0];
   const starting = !hasSiteRecords && !blocked && first;
+  const attention = items.filter(
+    (item) => states[item.source] !== "ready" || (item.daily && !item.recorded),
+  );
+  const completed = items.filter(
+    (item) => states[item.source] === "ready" && item.recorded,
+  );
+  const optional = items.filter(
+    (item) => states[item.source] === "ready" && !item.daily && !item.recorded,
+  );
+  const caughtUp = !attention.length && items.some((item) => item.daily);
+  const showIssues =
+    states.customTracking === "ready" &&
+    workspaceTrackingItems(db, projectId).some((item) => item.id === "issues");
+  const issue =
+    states.issues === "ready" ? mostUrgentSiteIssue(db, projectId) : undefined;
   const statusText = (item: (typeof items)[number]) =>
     item.recorded
       ? "Recorded today"
@@ -107,50 +124,123 @@ export function TodayOnSite({
           </nav>
         </>
       ) : (
-        <ul className="today-on-site-items">
-          {items.map((item) => {
-            const state = states[item.source];
-            return (
-              <li key={item.id}>
-                <div>
-                  <Link
-                    href={item.href}
-                    aria-label={`${item.recorded && state === "ready" ? "Review" : "Open"} ${item.label}`}
-                  >
-                    {item.label}
-                    <ArrowUpRight size={13} aria-hidden="true" />
-                  </Link>
-                  <span
-                    className="today-on-site-status"
-                    role={
-                      state === "error"
-                        ? "alert"
-                        : state === "loading"
-                          ? "status"
-                          : undefined
-                    }
-                  >
-                    {state === "error"
-                      ? "Could not load entries"
-                      : state === "loading"
-                        ? "Loading…"
-                        : statusText(item)}
-                  </span>
-                </div>
-                {state === "error" && (
-                  <button
-                    type="button"
-                    className="today-on-site-retry"
-                    onClick={() => onRetry(item.source)}
-                    aria-label={`Retry ${item.label}`}
-                  >
-                    Retry
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          {caughtUp && (
+            <p className="today-on-site-caught-up">All caught up for today</p>
+          )}
+          {attention.length > 0 && (
+            <ul
+              className="today-on-site-items"
+              aria-label="Today’s entries to record or check"
+            >
+              {attention.map((item) => {
+                const state = states[item.source];
+                return (
+                  <li key={item.id}>
+                    <div>
+                      <Link
+                        href={item.href}
+                        aria-label={`${item.recorded && state === "ready" ? "Review" : "Open"} ${item.label}`}
+                      >
+                        {item.label}
+                        <ArrowUpRight size={13} aria-hidden="true" />
+                      </Link>
+                      <span
+                        className="today-on-site-status"
+                        role={
+                          state === "error"
+                            ? "alert"
+                            : state === "loading"
+                              ? "status"
+                              : undefined
+                        }
+                      >
+                        {state === "error"
+                          ? "Could not load entries"
+                          : state === "loading"
+                            ? "Loading…"
+                            : statusText(item)}
+                      </span>
+                    </div>
+                    {state === "error" && (
+                      <button
+                        type="button"
+                        className="today-on-site-retry"
+                        onClick={() => onRetry(item.source)}
+                        aria-label={`Retry ${item.label}`}
+                      >
+                        Retry
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {completed.length > 0 && (
+            <nav
+              className="today-on-site-completed"
+              aria-label="Recorded today"
+            >
+              <span>Recorded today:</span>
+              {completed.map((item) => (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  aria-label={`Review ${item.label}`}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
+          )}
+          {optional.length > 0 && (
+            <nav
+              className="today-on-site-optional"
+              aria-label="Optional site entries"
+            >
+              {optional.map((item) => (
+                <Link key={item.id} href={item.href}>
+                  {item.label}
+                  <span>No entry today</span>
+                </Link>
+              ))}
+            </nav>
+          )}
+        </>
+      )}
+      {showIssues && (
+        <aside className="today-on-site-issue" aria-label="Current site issue">
+          {states.issues === "loading" ? (
+            <span role="status">Loading site issues…</span>
+          ) : states.issues === "error" ? (
+            <>
+              <span role="alert">Site issues could not be loaded.</span>
+              <button
+                type="button"
+                className="today-on-site-retry"
+                onClick={() => onRetry("issues")}
+              >
+                Retry issues
+              </button>
+            </>
+          ) : issue ? (
+            <>
+              <span className="today-on-site-issue-label">
+                Priority issue{" "}
+                <strong data-severity={issue.severity}>{issue.severity}</strong>
+              </span>
+              <Link
+                href={`/issues?issue=${encodeURIComponent(issue.id)}`}
+                aria-label={`View issue: ${issue.title}`}
+              >
+                {issue.title} <ArrowUpRight size={13} aria-hidden="true" />
+              </Link>
+            </>
+          ) : (
+            <span>No open site issues.</span>
+          )}
+        </aside>
       )}
     </section>
   );

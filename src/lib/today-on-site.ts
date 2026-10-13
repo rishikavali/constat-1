@@ -1,4 +1,5 @@
 import type { Database } from "./models";
+import { severities } from "./operations-models";
 import { workspaceTrackingItems } from "./tracking-workspace";
 
 export type TodaySource =
@@ -84,4 +85,19 @@ export function todayOnSiteItems(
         (row) => row.projectId === projectId && row.date === date,
       ),
     }));
+}
+
+// Current unresolved issues are independent of the dashboard's selected dates.
+export function mostUrgentSiteIssue(db: Database, projectId: string) {
+  return db.issues
+    .filter(
+      (issue) => issue.projectId === projectId && issue.status !== "Resolved",
+    )
+    .sort(
+      (a, b) =>
+        severities.indexOf(b.severity) - severities.indexOf(a.severity) ||
+        a.date.localeCompare(b.date) ||
+        a.createdAt.localeCompare(b.createdAt) ||
+        a.id.localeCompare(b.id),
+    )[0];
 }

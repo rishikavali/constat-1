@@ -2306,11 +2306,11 @@ td strong {
 .nav-group-toggle > span { min-width: 0; overflow-wrap: anywhere; }
 
 /* A quiet, record-aware replacement for dashboard quick entry. */
-.today-on-site { border: 1px solid var(--border); border-radius: 8px; background: #fafafa; padding: 16px 18px; margin-top: 22px; }
+.today-on-site { border: 1px solid var(--border); border-radius: 8px; background: #fafafa; padding: 16px 18px; margin: 0 0 22px; }
 .today-on-site-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .today-on-site-heading h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .today-on-site-heading > span { color: var(--muted); font-size: 12px; white-space: nowrap; }
-.today-on-site-items { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 24px; }
+.today-on-site-items { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 24px; }
 .today-on-site-items li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .today-on-site-items li > div { min-width: 0; }
 .today-on-site-items a { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: #333; }
@@ -2329,12 +2329,26 @@ td strong {
 .today-on-site-start-links a { font-size: 12px; color: #555; }
 .today-on-site-start-links span { display: block; font-size: 11px; margin-top: 3px; color: var(--muted); }
 .today-on-site-feedback { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.today-on-site-caught-up { margin: 0; color: #444; font-size: 13px; font-weight: 500; }
+.today-on-site-completed { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; color: var(--muted); font-size: 12px; }
+.today-on-site-completed a { color: #666; }
+.today-on-site-optional { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 12px; }
+.today-on-site-optional a { color: #666; font-size: 12px; }
+.today-on-site-optional span { color: var(--muted); margin-left: 7px; font-size: 11px; }
+.today-on-site-issue { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+.today-on-site-issue-label { display: inline-flex; align-items: center; gap: 8px; }
+.today-on-site-issue strong { font-size: 11px; font-weight: 500; color: #555; }
+.today-on-site-issue strong[data-severity="High"], .today-on-site-issue strong[data-severity="Critical"] { color: #9b3030; }
+.today-on-site-issue a { display: inline-flex; align-items: baseline; gap: 5px; min-width: 0; color: #333; overflow-wrap: anywhere; }
+.today-on-site-issue svg { flex-shrink: 0; align-self: center; }
 @media (max-width: 650px) {
   .today-on-site { padding: 14px; }
   .today-on-site-items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
   .today-on-site-start, .today-on-site-feedback { align-items: start; flex-direction: column; }
   .today-on-site-start-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .today-on-site-items a, .today-on-site-start-links a { overflow-wrap: anywhere; }
+  .today-on-site-optional { gap: 8px 16px; }
+  .today-on-site-optional span { display: block; margin: 3px 0 0; }
 }
 
 /* Removed tracking items stay separate from the active workspace. */

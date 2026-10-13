@@ -5,6 +5,7 @@ import { createSeed } from "../src/lib/seed";
 import { emptyDatabase, type Database } from "../src/lib/models";
 import {
   todayOnSiteItems,
+  mostUrgentSiteIssue,
   type TodayLoadStates,
 } from "../src/lib/today-on-site";
 import { TodayOnSite } from "../src/components/today-on-site";
@@ -56,9 +57,93 @@ describe("Today on site", () => {
       items.filter((item) => item.recorded).map((item) => item.id),
     ).toEqual(["attendance", "labour", "work"]);
     const html = render(db);
-    expect(text(html).match(/Recorded today/g)).toHaveLength(3);
+    expect(text(html)).toContain("All caught up for today");
+    expect(text(html).match(/Recorded today/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Review Labour attendance"');
+    expect(html).not.toContain('class="today-on-site-items"');
     expect(text(html).match(/No entry today/g)).toHaveLength(3);
     expect(text(html)).not.toMatch(/overdue|incomplete|missing/i);
+  });
+  it("puts daily entries needing attention before the quieter recorded and optional summaries", () => {
+    const db = unused();
+    db.attendance = [{ ...seed().attendance[0], date }];
+    const html = render(db);
+    expect(html.indexOf('aria-label="Open Daily Work"')).toBeLessThan(
+      html.indexOf('aria-label="Review Technical attendance"'),
+    );
+    expect(html.indexOf('aria-label="Open Labour attendance"')).toBeLessThan(
+      html.indexOf('aria-label="Optional site entries"'),
+    );
+    expect(text(html)).not.toContain("All caught up");
+    expect(text(html).match(/Not recorded today/g)).toHaveLength(2);
+  });
+  it("shows only the most urgent unresolved issue for this site, regardless of its date", () => {
+    const db = unused();
+    const base = seed().issues[0];
+    db.issues = [
+      {
+        ...base,
+        id: "recent",
+        title: "Recent critical",
+        date,
+        status: "Open",
+        severity: "Critical",
+      },
+      {
+        ...base,
+        id: "high",
+        title: "Older high",
+        date: "2026-08-01",
+        status: "Open",
+        severity: "High",
+      },
+      {
+        ...base,
+        id: "old",
+        title: "Older critical",
+        date: "2026-09-01",
+        status: "In Progress",
+        severity: "Critical",
+      },
+      {
+        ...base,
+        id: "resolved",
+        title: "Resolved critical",
+        date: "2026-08-01",
+        status: "Resolved",
+        severity: "Critical",
+      },
+      {
+        ...base,
+        id: "foreign",
+        title: "Other site's issue",
+        date: "2026-07-01",
+        projectId: "another-site",
+        status: "Open",
+        severity: "Critical",
+      },
+    ];
+    const before = JSON.stringify(db.issues);
+    expect(mostUrgentSiteIssue(db, site)?.id).toBe("old");
+    const html = render(db);
+    expect(html).toContain('href="/issues?issue=old"');
+    expect(text(html)).toContain("CriticalOlder critical");
+    expect(text(html)).not.toMatch(
+      /Recent critical|Older high|Resolved critical|Other site's issue/,
+    );
+    expect(JSON.stringify(db.issues)).toBe(before);
+  });
+  it("keeps issue absence compact, respects site settings and does not mislabel failed reads", () => {
+    const db = unused();
+    expect(text(render(db))).toContain("No open site issues.");
+    const error = render(db, { ...ready, issues: "error" });
+    expect(text(error)).toContain("Site issues could not be loaded.");
+    expect(text(error)).toContain("Retry issues");
+    expect(text(error)).not.toContain("No open site issues.");
+    db.trackingWorkspaces = [
+      { ...siteTrackingWorkspace(db, site), hiddenItems: ["issues"] },
+    ];
+    expect(render(db)).not.toContain('aria-label="Current site issue"');
   });
   it("keeps the six existing entry destinations and marks optional absence neutrally", () => {
     const html = render(unused());
