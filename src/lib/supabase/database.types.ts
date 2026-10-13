@@ -47,6 +47,8 @@ export type Database = {
           created_at: string
           created_by: string | null
           custom_items: Json
+          deleted_groups: string[]
+          deleted_items: string[]
           hidden_groups: string[]
           hidden_items: string[]
           id: string
@@ -60,6 +62,8 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           custom_items?: Json
+          deleted_groups?: string[]
+          deleted_items?: string[]
           hidden_groups?: string[]
           hidden_items?: string[]
           id: string
@@ -73,6 +77,8 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           custom_items?: Json
+          deleted_groups?: string[]
+          deleted_items?: string[]
           hidden_groups?: string[]
           hidden_items?: string[]
           id?: string
@@ -1663,6 +1669,24 @@ export type Database = {
       [_ in never]: never
     }
     Functions: RegistrationFunctions & RazorpayTestFunctions & RazorpayLiveFunctions & {
+      preview_tracking_deletion: {
+        Args: {
+          target_id: string
+          target_kind: string
+          target_project_id: string
+        }
+        Returns: Json
+      }
+      permanently_delete_tracking: {
+        Args: {
+          confirm_erase: boolean
+          expected_signature: string
+          target_id: string
+          target_kind: string
+          target_project_id: string
+        }
+        Returns: Json
+      }
       save_tracking_metric: {
         Args: {
           metric_description: string

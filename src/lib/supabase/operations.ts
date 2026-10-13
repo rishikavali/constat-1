@@ -378,7 +378,7 @@ function commonInsert(record: { id: string; projectId: string }, organizationId:
 export function trackingWorkspaceFromRow(row: Tables["project_tracking_workspaces"]["Row"]) {
   return trackingWorkspaceSchema.parse({
     id: row.id, projectId: row.project_id, hiddenItems: row.hidden_items,
-    customItems: row.custom_items, groups: row.tracking_groups ?? [], hiddenGroups: row.hidden_groups ?? [], ...timestamps(row),
+    customItems: row.custom_items, groups: row.tracking_groups ?? [], hiddenGroups: row.hidden_groups ?? [], deletedItems: row.deleted_items ?? [], deletedGroups: row.deleted_groups ?? [], ...timestamps(row),
   });
 }
 
@@ -402,7 +402,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const row = await resultOrThrow(await supabase.from("project_tracking_workspaces").upsert({
         ...commonInsert(value, organizationId),
         hidden_items: value.hiddenItems, custom_items: value.customItems,
-        tracking_groups: value.groups ?? [], hidden_groups: value.hiddenGroups ?? [],
+        tracking_groups: value.groups ?? [], hidden_groups: value.hiddenGroups ?? [], deleted_items: value.deletedItems ?? [], deleted_groups: value.deletedGroups ?? [],
       }, { onConflict: "id" }).select("*").single());
       return trackingWorkspaceFromRow(row) as RecordFor<K>;
     }

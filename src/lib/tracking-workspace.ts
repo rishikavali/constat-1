@@ -100,6 +100,10 @@ export const trackingWorkspaceSchema = z
       .default([]),
     groups: z.array(trackingGroupSchema).max(50).optional(),
     hiddenGroups: z.array(required).optional(),
+    deletedItems: z
+      .array(z.enum(trackingItems.map((item) => item.id)))
+      .optional(),
+    deletedGroups: z.array(z.enum(trackingGroups)).optional(),
   })
   .superRefine((row, ctx) => {
     if (row.id !== row.projectId)
@@ -118,6 +122,9 @@ export const trackingWorkspaceSchema = z
         message: "Tracking items cannot be duplicated.",
         path: ["customItems"],
       });
+    if ((row.deletedItems ?? []).some((id) => !row.hiddenItems.includes(id)) ||
+        (row.deletedGroups ?? []).some((id) => !(row.hiddenGroups ?? []).includes(id)))
+      ctx.addIssue({code: "custom", message: "Permanently removed templates must stay out of the active layout.", path: ["deletedItems"]});
     const groups = row.groups ?? [];
     const names = [
       ...trackingGroups,
@@ -169,7 +176,9 @@ export function workspaceTrackingItems(db: Database, projectId: string) {
   const builtins = trackingItems.filter(
     (item) =>
       !settings.hiddenItems.includes(item.id) &&
-      !(settings.hiddenGroups ?? []).includes(item.group),
+      !(settings.hiddenGroups ?? []).includes(item.group) &&
+      !(settings.deletedItems ?? []).includes(item.id) &&
+      !(settings.deletedGroups ?? []).some((id) => id === item.group),
   );
   const custom = settings.customItems.flatMap((item) => {
     const definition = db.customTrackingDefinitions.find(
@@ -177,7 +186,8 @@ export function workspaceTrackingItems(db: Database, projectId: string) {
     );
     return definition &&
       !item.hidden &&
-      !(settings.hiddenGroups ?? []).includes(item.group)
+      !(settings.hiddenGroups ?? []).includes(item.group) &&
+      !(settings.deletedGroups ?? []).some((id) => id === item.group)
       ? [
           {
             id: `custom:${definition.id}`,
@@ -202,7 +212,10 @@ export function workspaceTrackingGroups(settings: TrackingWorkspace) {
     ...(settings.groups ?? []).map((group) => ({ ...group, custom: true })),
   ].map((group) => ({
     ...group,
-    hidden: (settings.hiddenGroups ?? []).includes(group.id),
+    hidden:
+      (settings.hiddenGroups ?? []).includes(group.id) ||
+      (settings.deletedGroups ?? []).some((id) => id === group.id),
+    deleted: (settings.deletedGroups ?? []).some((id) => id === group.id),
   }));
 }
 
@@ -212,6 +225,14 @@ export function loadTrackingDefaults(
   return {
     ...settings,
     hiddenItems: [],
+    deletedItems: [],
+    deletedGroups: [],
+    customItems: settings.customItems.map((item) =>
+      (settings.hiddenGroups ?? []).includes(item.group) &&
+      trackingGroups.some((name) => name === item.group)
+        ? { ...item, hidden: true }
+        : item,
+    ),
     hiddenGroups: (settings.hiddenGroups ?? []).filter(
       (id) => !trackingGroups.some((name) => name === id),
     ),

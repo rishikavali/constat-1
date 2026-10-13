@@ -1,23 +1,34 @@
 "use client";
-
 import Link from "next/link";
 import { useState } from "react";
 import { Plus, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import {
   loadTrackingDefaults,
-  siteTrackingWorkspace,
-  workspaceTrackingGroups,
   trackingWorkspaceSchema,
   type SiteTrackingGroup,
-  trackingItems,
   type TrackingWorkspace,
 } from "@/lib/tracking-workspace";
+import {
+  trackingLayout,
+  setMetricRemoved,
+  restoreTrackingMetric,
+  type ManagedMetric,
+  type TrackingTarget,
+  type TrackingDeletionPlan,
+} from "@/lib/tracking-removal";
 import type { CustomTrackingDefinition } from "@/lib/custom-tracking";
-import { useStore } from "./store";
 import { newId } from "@/lib/id";
-import { Button, Field, Modal } from "./ui";
+import { useStore } from "./store";
+import { Button, Confirm, Field, Modal } from "./ui";
 
+type Pending = {
+  title: string;
+  description: string;
+  run: () => Promise<boolean>;
+  destructive?: boolean;
+  label: string;
+};
 export function TrackingWorkspaceSettings({
   projectId,
   onEditMetric,
@@ -28,11 +39,19 @@ export function TrackingWorkspaceSettings({
     group: string,
   ) => void;
 }) {
-  const { db, role, saveOperationalRecord } = useStore();
+  const {
+    db,
+    role,
+    saveOperationalRecord,
+    previewTrackingDeletion,
+    permanentlyDeleteTracking,
+  } = useStore();
+  const layout = trackingLayout(db, projectId),
+    settings = layout.settings;
   const isAdmin = role === "Super Admin";
-  const settings = siteTrackingWorkspace(db, projectId);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false),
+    [notice, setNotice] = useState("");
+  const [pending, setPending] = useState<Pending | null>(null);
   const [groupEditor, setGroupEditor] = useState<
     SiteTrackingGroup | "new" | null
   >(null);
@@ -51,13 +70,157 @@ export function TrackingWorkspaceSettings({
       toast.error(
         error instanceof Error
           ? error.message
-          : "Could not update this site's tracking items.",
+          : "Could not update this site's metrics.",
       );
       return false;
     } finally {
       setBusy(false);
     }
   }
+  function removeMetric(item: ManagedMetric) {
+    setPending({
+      title: `Remove ${item.label}?`,
+      label: "Remove metric",
+      description: `Remove ${item.label} from this site's sidebar and active Manage Metrics layout. Its records will be kept in Removed groups and metrics, where you can restore it.`,
+      run: () =>
+        save(
+          setMetricRemoved(settings, item, true),
+          `${item.label} removed. Its records were kept.`,
+        ),
+    });
+  }
+  function removeGroup(group: (typeof layout.groups)[number]) {
+    const children = group.items
+      .filter((item) => !item.hidden)
+      .map((item) => item.label);
+    setPending({
+      title: `Remove ${group.name} group?`,
+      label: "Remove group",
+      description: `Remove this group and its ${children.length} active metrics${children.length ? ` (${children.join(", ")})` : ""} from this site's sidebar and active layout. The group, its metrics and their records will be kept together in Removed groups and metrics.`,
+      run: () =>
+        save(
+          {
+            ...settings,
+            hiddenGroups: [...(settings.hiddenGroups ?? []), group.id],
+          },
+          `${group.name} group removed. Its metrics and records were kept.`,
+        ),
+    });
+  }
+  function defaults() {
+    const changed = layout.groups
+      .filter((group) => !group.custom)
+      .flatMap((group) =>
+        group.items
+          .filter((item) => !item.definition && (group.hidden || item.hidden))
+          .map((item) => item.label),
+      );
+    setPending({
+      title: "Load defaults?",
+      label: "Load defaults",
+      description: `Restore the original default groups and metrics for this site${changed.length ? `, including ${changed.join(", ")}` : ""}. Deleted default templates will also be re-added with empty data. Active custom groups and metrics stay as they are. Removed custom items and all retained records stay in the bottom section. No records will be erased.`,
+      run: () =>
+        save(
+          loadTrackingDefaults(settings),
+          "Defaults restored. Removed custom items and retained records were kept.",
+        ),
+    });
+  }
+  async function askDelete(target: TrackingTarget) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const plan: TrackingDeletionPlan = await previewTrackingDeletion(
+        projectId,
+        target,
+      );
+      setPending({
+        title: `Permanently delete ${plan.label}?`,
+        label: "Permanently delete",
+        destructive: true,
+        description: `${plan.recordCount ? `${plan.recordCount} associated records or setup items will be erased.` : "No recorded data will be erased."} ${plan.details} Attached private photos will also be removed.`,
+        run: async () => {
+          setBusy(true);
+          try {
+            const cleaned = await permanentlyDeleteTracking(
+              projectId,
+              target,
+              plan.signature,
+            );
+            setNotice(
+              `${plan.label} permanently deleted.${cleaned ? "" : " Records were erased; photo cleanup is queued for retry."}`,
+            );
+            return true;
+          } catch (error) {
+            toast.error(
+              error instanceof Error
+                ? error.message
+                : "Could not delete this item.",
+            );
+            return false;
+          } finally {
+            setBusy(false);
+          }
+        },
+      });
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not check this item's records.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  const archiveActions = (
+    target: TrackingTarget,
+    label: string,
+    restore: () => void,
+  ) =>
+    isAdmin && (
+      <div className="tracking-item-actions">
+        <button
+          type="button"
+          className="tracking-remove"
+          disabled={busy}
+          aria-label={`Restore ${label}`}
+          onClick={restore}
+        >
+          Restore
+        </button>
+        <button
+          type="button"
+          className="tracking-remove tracking-delete"
+          disabled={busy}
+          aria-label={`Permanently delete ${label}`}
+          onClick={() => void askDelete(target)}
+        >
+          Permanently delete
+        </button>
+      </div>
+    );
+  const removedMetric = (item: ManagedMetric, nested = false) => (
+    <li key={item.id}>
+      <div className="tracking-item-label">
+        <Link href={item.href}>{item.label}</Link>
+        <small>
+          {nested
+            ? "Records kept"
+            : `${layout.groups.find((group) => group.id === item.group)?.name ?? "Site Operations"} · records kept`}
+        </small>
+      </div>
+      {archiveActions(
+        { kind: "metric", id: item.id },
+        item.label,
+        () =>
+          void save(
+            restoreTrackingMetric(db, projectId, item),
+            `${item.label} restored to the active layout and sidebar.`,
+          ),
+      )}
+    </li>
+  );
   return (
     <section
       className="tracking-section"
@@ -67,22 +230,13 @@ export function TrackingWorkspaceSettings({
         <div>
           <h2 id="workspace-tracking-title">Tracking groups</h2>
           <p>
-            Create a group, then add metrics inside it. Removing a group or
-            metric hides it from the sidebar and keeps its records.
+            Create groups and add their metrics. Removed items and their records
+            are kept in the section below.
           </p>
         </div>
         {isAdmin && (
           <div className="tracking-workspace-actions">
-            <Button
-              variant="secondary"
-              disabled={busy}
-              onClick={() =>
-                void save(
-                  loadTrackingDefaults(settings),
-                  "Default items restored. Your metrics and records were kept.",
-                )
-              }
-            >
+            <Button variant="secondary" disabled={busy} onClick={defaults}>
               <RotateCcw size={16} /> Load defaults
             </Button>
             <Button disabled={busy} onClick={() => setGroupEditor("new")}>
@@ -93,39 +247,12 @@ export function TrackingWorkspaceSettings({
       </div>
       {!isAdmin && (
         <p className="info-note">
-          A Super Admin can configure this site&apos;s sidebar metrics.
+          A Super Admin can configure this site’s metrics.
         </p>
       )}
       <div className="tracking-workspace-groups" aria-busy={busy}>
-        {workspaceTrackingGroups(settings).map((group) => {
-          const items = [
-            ...trackingItems
-              .filter((item) => item.group === group.id)
-              .map((item) => ({
-                ...item,
-                hidden: settings.hiddenItems.includes(item.id),
-                definition: undefined as CustomTrackingDefinition | undefined,
-              })),
-            ...db.customTrackingDefinitions
-              .filter((row) => row.projectId === projectId)
-              .flatMap((definition) => {
-                const placement = settings.customItems.find(
-                  (row) => row.definitionId === definition.id,
-                );
-                if ((placement?.group ?? "Site Operations") !== group.id)
-                  return [];
-                return [
-                  {
-                    id: `custom:${definition.id}`,
-                    label: definition.name,
-                    group: group.id,
-                    href: `/custom-tracking/${encodeURIComponent(definition.id)}`,
-                    hidden: !placement || !!placement.hidden,
-                    definition,
-                  },
-                ];
-              }),
-          ];
+        {layout.active.map((group) => {
+          const items = group.items.filter((item) => !item.hidden);
           return (
             <section
               key={group.id}
@@ -136,9 +263,6 @@ export function TrackingWorkspaceSettings({
                 <div>
                   <h3>{group.name}</h3>
                   {group.description && <p>{group.description}</p>}
-                  {group.hidden && (
-                    <small>Group hidden · metrics and records kept</small>
-                  )}
                 </div>
                 {isAdmin && (
                   <div className="tracking-group-actions">
@@ -157,37 +281,19 @@ export function TrackingWorkspaceSettings({
                       type="button"
                       className="tracking-remove"
                       disabled={busy}
-                      aria-label={`${group.hidden ? "Restore" : "Remove"} ${group.name} group`}
-                      onClick={() =>
-                        void save(
-                          {
-                            ...settings,
-                            hiddenGroups: group.hidden
-                              ? (settings.hiddenGroups ?? []).filter(
-                                  (id) => id !== group.id,
-                                )
-                              : [...(settings.hiddenGroups ?? []), group.id],
-                          },
-                          `${group.name} ${group.hidden ? "restored" : "hidden; its metrics and records were kept"}.`,
-                        )
-                      }
+                      aria-label={`Remove ${group.name} group`}
+                      onClick={() => removeGroup(group)}
                     >
-                      {group.hidden ? "Restore group" : "Remove group"}
+                      Remove group
                     </button>
                   </div>
                 )}
               </div>
               <ul>
                 {items.map((item) => (
-                  <li
-                    key={item.id}
-                    className={item.hidden ? "tracking-item-hidden" : undefined}
-                  >
+                  <li key={item.id}>
                     <div className="tracking-item-label">
                       <Link href={item.href}>{item.label}</Link>
-                      {item.hidden && (
-                        <small>Hidden from sidebar · records kept</small>
-                      )}
                       {item.definition?.status === "Inactive" && (
                         <small>Inactive · history available</small>
                       )}
@@ -196,8 +302,8 @@ export function TrackingWorkspaceSettings({
                       <div className="tracking-item-actions">
                         {item.definition && (
                           <button
-                            className="tracking-remove"
                             type="button"
+                            className="tracking-remove"
                             disabled={busy}
                             aria-label={`Configure ${item.label}`}
                             onClick={() =>
@@ -208,45 +314,13 @@ export function TrackingWorkspaceSettings({
                           </button>
                         )}
                         <button
-                          className="tracking-remove"
                           type="button"
+                          className="tracking-remove"
                           disabled={busy}
-                          aria-label={`${item.hidden ? "Restore" : "Remove"} ${item.label} ${item.hidden ? "to" : "from"} this site's sidebar`}
-                          onClick={() => {
-                            const next = item.definition
-                              ? {
-                                  ...settings,
-                                  customItems: [
-                                    ...settings.customItems.filter(
-                                      (row) =>
-                                        row.definitionId !==
-                                        item.definition!.id,
-                                    ),
-                                    {
-                                      definitionId: item.definition.id,
-                                      group: group.id,
-                                      hidden: !item.hidden,
-                                    },
-                                  ],
-                                }
-                              : {
-                                  ...settings,
-                                  hiddenItems: item.hidden
-                                    ? settings.hiddenItems.filter(
-                                        (id) => id !== item.id,
-                                      )
-                                    : [
-                                        ...settings.hiddenItems,
-                                        item.id as TrackingWorkspace["hiddenItems"][number],
-                                      ],
-                                };
-                            void save(
-                              next,
-                              `${item.label} ${item.hidden ? "restored to the sidebar" : "hidden; its records were kept"}.`,
-                            );
-                          }}
+                          aria-label={`Remove ${item.label}`}
+                          onClick={() => removeMetric(item)}
                         >
-                          {item.hidden ? "Restore" : "Remove"}
+                          Remove
                         </button>
                       </div>
                     )}
@@ -255,14 +329,14 @@ export function TrackingWorkspaceSettings({
               </ul>
               {!items.length && (
                 <p className="tracking-workspace-empty">
-                  No metrics yet. Add the first metric to this group.
+                  No active metrics. Add a metric or restore one below.
                 </p>
               )}
               {isAdmin && (
                 <Button
                   variant="secondary"
                   className="tracking-group-add"
-                  disabled={busy || group.hidden}
+                  disabled={busy}
                   aria-label={`Add metric to ${group.name}`}
                   onClick={() => onEditMetric("new", group.id)}
                 >
@@ -273,19 +347,84 @@ export function TrackingWorkspaceSettings({
           );
         })}
       </div>
+      {!layout.active.length && (
+        <p className="tracking-workspace-empty">
+          No active groups. Add a group, restore one below, or load defaults.
+        </p>
+      )}
+      <details className="tracking-removed">
+        <summary>
+          Removed groups and metrics{" "}
+          <span>
+            {layout.removedGroups.length + layout.removedMetrics.length}
+          </span>
+        </summary>
+        {!layout.removedGroups.length && !layout.removedMetrics.length && (
+          <p className="tracking-workspace-empty">No removed items.</p>
+        )}
+        {layout.removedGroups.map((group) => (
+          <section
+            className="tracking-removed-group"
+            key={group.id}
+            aria-label={`Removed ${group.name} group`}
+          >
+            <div className="tracking-removed-heading">
+              <h3>{group.name}</h3>
+              {archiveActions(
+                { kind: "group", id: group.id },
+                `${group.name} group`,
+                () =>
+                  void save(
+                    {
+                      ...settings,
+                      hiddenGroups: (settings.hiddenGroups ?? []).filter(
+                        (id) => id !== group.id,
+                      ),
+                    },
+                    `${group.name} group restored. Individually removed metrics stay below.`,
+                  ),
+              )}
+            </div>
+            <ul>{group.items.map((item) => removedMetric(item, true))}</ul>
+          </section>
+        ))}
+        {!!layout.removedMetrics.length && (
+          <ul className="tracking-removed-metrics">
+            {layout.removedMetrics.map((item) => removedMetric(item))}
+          </ul>
+        )}
+      </details>
+      {pending && (
+        <Confirm
+          open
+          onClose={() => {
+            if (!busy) setPending(null);
+          }}
+          title={pending.title}
+          description={pending.description}
+          busy={busy}
+          confirmLabel={pending.label}
+          busyLabel="Working…"
+          variant={pending.destructive ? "danger" : "primary"}
+          onConfirm={() =>
+            void pending.run().then((done) => {
+              if (done) setPending(null);
+            })
+          }
+        />
+      )}
       {isAdmin && groupEditor && (
         <TrackingGroupForm
           group={groupEditor === "new" ? undefined : groupEditor}
           onClose={() => setGroupEditor(null)}
           onSave={async (group) => {
-            const next = {
+            const parsed = trackingWorkspaceSchema.safeParse({
               ...settings,
               groups: [
                 ...(settings.groups ?? []).filter((row) => row.id !== group.id),
                 group,
               ],
-            };
-            const parsed = trackingWorkspaceSchema.safeParse(next);
+            });
             if (!parsed.success)
               throw new Error(
                 parsed.error.issues[0]?.message ?? "Check the group details.",
@@ -297,7 +436,7 @@ export function TrackingWorkspaceSettings({
       )}
       <p className="tracking-workspace-notice" role="status">
         {notice ||
-          "Dashboard and Settings are always available. Load defaults restores the original items without changing your metrics or records."}
+          "Dashboard and Settings are always available. Permanent deletion cannot be undone."}
       </p>
     </section>
   );

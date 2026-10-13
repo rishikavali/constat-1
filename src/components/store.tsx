@@ -37,6 +37,7 @@ import {
   type CloudWorkspace,
 } from "@/lib/supabase/workspace";
 import type { CustomTrackingDefinition } from "@/lib/custom-tracking";
+import type { TrackingTarget, TrackingDeletionPlan } from "@/lib/tracking-removal";
 import type { TrackingGroup } from "@/lib/tracking-workspace";
 import type { Database as SupabaseDatabase } from "@/lib/supabase/database.types";
 import type { WorkActivity, WorkLog } from "@/lib/operations-models";
@@ -69,6 +70,7 @@ import {
   isMediaCollection,
   mediaPaths,
   removePrivateMedia,
+  queueMediaCleanup,
   retryPendingMediaCleanup,
   uploadRecordMedia,
   type MediaRecord,
@@ -130,6 +132,8 @@ type ContextValue = {
     collection: K,
     record: RecordFor<K>,
   ) => Promise<void>;
+  previewTrackingDeletion: (projectId: string, target: TrackingTarget) => Promise<TrackingDeletionPlan>;
+  permanentlyDeleteTracking: (projectId: string, target: TrackingTarget, signature: string) => Promise<boolean>;
   saveTrackingMetric: (definition: CustomTrackingDefinition, group: TrackingGroup) => Promise<void>;
   deleteOperationalRecord: (collection: Collection, id: string) => Promise<void>;
   saveAttendanceDay: (
@@ -1180,6 +1184,34 @@ export function StoreProvider({
     void load();
   }, [dailyWorkReloadToken, mode, selection, supabase]);
 
+  async function previewTrackingDeletion(projectId: string, target: TrackingTarget): Promise<TrackingDeletionPlan> {
+    if (projectId !== selectionRef.current.projectId) throw new Error("Select this site before deleting its metrics.");
+    if (modeRef.current === "demo") return repo.previewTrackingDeletion(projectId, target);
+    const { data, error } = await supabase.rpc("preview_tracking_deletion", { target_project_id: projectId, target_kind: target.kind, target_id: target.id });
+    if (error) throw new Error(error.message);
+    return data as unknown as TrackingDeletionPlan;
+  }
+  async function permanentlyDeleteTracking(projectId: string, target: TrackingTarget, signature: string) {
+    if (projectId !== selectionRef.current.projectId) throw new Error("Select this site before deleting its metrics.");
+    if (modeRef.current === "demo") { repo.permanentlyDeleteTracking(projectId, target, signature); return true; }
+    const companyId = selectionRef.current.companyId;
+    const { data, error } = await supabase.rpc("permanently_delete_tracking", { target_project_id: projectId, target_kind: target.kind, target_id: target.id, expected_signature: signature, confirm_erase: true });
+    if (error) throw new Error(error.message);
+    const result = data as unknown as { workspace: SupabaseDatabase["public"]["Tables"]["project_tracking_workspaces"]["Row"]; deleted_definition_ids: string[]; media_paths: string[] };
+    const settings = trackingWorkspaceFromRow(result.workspace);
+    setCloudDomains((current) => {
+      const active = current.customTracking;
+      if (active.projectId !== projectId || active.organizationId !== companyId) return current;
+      return { ...current, customTracking: { ...active, data: { ...active.data, trackingWorkspaces: [settings], customTrackingDefinitions: (active.data.customTrackingDefinitions ?? []).filter((row) => !result.deleted_definition_ids.includes(row.id)), customTrackingEntries: (active.data.customTrackingEntries ?? []).filter((row) => !result.deleted_definition_ids.includes(row.definitionId)) } } };
+    });
+    if (selectionRef.current.projectId === projectId && selectionRef.current.companyId === companyId) {
+      for (const domain of ["machinery", "workforce", "materials", "costs", "issues"] as const) refreshCloudDomain(domain);
+      refreshDailyWork();
+    }
+    try { return await removePrivateMedia(supabase, result.media_paths); }
+    catch { queueMediaCleanup(result.media_paths); return false; }
+
+  }
   async function saveTrackingMetric(
     definition: CustomTrackingDefinition,
     group: TrackingGroup,
@@ -1489,6 +1521,8 @@ export function StoreProvider({
         refreshCloudDomain,
         saveOperationalRecord,
         saveTrackingMetric,
+        previewTrackingDeletion,
+        permanentlyDeleteTracking,
         deleteOperationalRecord,
         saveAttendanceDay,
         clearAttendanceDay,

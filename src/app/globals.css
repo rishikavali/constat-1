@@ -2250,3 +2250,23 @@ td strong {
   .today-on-site-start-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .today-on-site-items a, .today-on-site-start-links a { overflow-wrap: anywhere; }
 }
+
+/* Removed tracking items stay separate from the active workspace. */
+.tracking-removed { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 14px; }
+.tracking-removed > summary { cursor: pointer; font-size: 14px; font-weight: 600; padding: 6px 0; }
+.tracking-removed > summary > span { margin-left: 8px; color: var(--muted); font-size: 12px; }
+.tracking-removed ul { list-style: none; margin: 0; padding: 0; }
+.tracking-removed li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.tracking-removed li:last-child { border-bottom: 0; }
+.tracking-removed li a { font-size: 13px; overflow-wrap: anywhere; }
+.tracking-removed-group { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.tracking-removed-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tracking-removed-heading h3 { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.tracking-removed-group ul { padding-left: 18px; margin-top: 6px; border-left: 2px solid var(--border); }
+.tracking-removed-metrics { margin-top: 8px !important; }
+.tracking-delete { color: #9b3030; }
+@media (max-width: 650px) {
+  .tracking-removed li, .tracking-removed-heading { flex-wrap: wrap; gap: 8px; align-items: start; }
+  .tracking-removed .tracking-item-actions { margin-left: auto; flex-wrap: wrap; gap: 6px; }
+  .tracking-removed-group ul { padding-left: 12px; }
+}

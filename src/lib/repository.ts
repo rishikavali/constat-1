@@ -1,3 +1,4 @@
+import { trackingDeletionPlan, deleteTrackingSelection, type TrackingTarget } from "./tracking-removal";
 import type { Access } from "./auth-models";
 import { migrateDatabase } from "./migrations";
 import { projectCollections, validateOperations } from "./operations-integrity";
@@ -247,6 +248,14 @@ export class Repository {
     }
     this.db = next;
     this.emit();
+  }
+  previewTrackingDeletion(projectId: string, target: TrackingTarget) {
+    this.assertWrite("trackingWorkspaces"); this.assertProject(projectId);
+    return trackingDeletionPlan(this.db, projectId, target);
+  }
+  permanentlyDeleteTracking(projectId: string, target: TrackingTarget, signature: string) {
+    this.assertWrite("trackingWorkspaces"); this.assertProject(projectId);
+    this.commit(deleteTrackingSelection(this.db, projectId, target, signature));
   }
   saveTrackingMetric(input: CustomTrackingDefinition, group: TrackingGroup) {
     this.assertWrite("customTrackingDefinitions");

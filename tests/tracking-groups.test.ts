@@ -208,6 +208,8 @@ describe("site tracking groups", () => {
         { id: "group", name: "Blasting", description: "Notes" },
       ],
       hidden_groups: ["group"],
+    deleted_groups: [],
+    deleted_items: [],
       hidden_items: [],
       custom_items: [{ definitionId: "metric", group: "group", hidden: false }],
       created_at: stamp,

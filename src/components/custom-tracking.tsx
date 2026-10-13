@@ -142,7 +142,7 @@ function MetricForm({
                 >
                   {workspaceTrackingGroups(
                     siteTrackingWorkspace(db, projectId),
-                  ).map((item) => (
+                  ).filter((item) => !item.deleted).map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
                       {item.hidden ? " (hidden)" : ""}
