@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard,
   Fuel,
@@ -26,6 +26,7 @@ import {
   Boxes,
   ShoppingBag,
   SlidersHorizontal,
+  Search,
 } from "lucide-react";
 import { useStore } from "./store";
 import { Dashboard, InventoryPage } from "./dashboard";
@@ -138,6 +139,15 @@ export function AppShell() {
   const projectId = projects.some((p) => p.id === selectedProject)
     ? selectedProject
     : (projects[0]?.id ?? "");
+  const [groupSearch, setGroupSearch] = useState({ projectId, value: "" });
+  const groupSearchInput = useRef<HTMLInputElement>(null);
+  // Reset before rendering the new site, including switches outside this sidebar.
+  if (groupSearch.projectId !== projectId) {
+    setGroupSearch({ projectId, value: "" });
+  }
+  const searchValue =
+    groupSearch.projectId === projectId ? groupSearch.value : "";
+  const searchQuery = searchValue.trim().toLowerCase();
   const tracking = workspaceTrackingItems(db, projectId);
   const navigationGroups = [
     { ...groups[0], id: "dashboard" },
@@ -163,6 +173,13 @@ export function AppShell() {
   const current = navigationGroups
     .flatMap((g) => g.items)
     .find((i) => i.href === pathname);
+  const isTrackingGroup = (id: string) =>
+    id !== "dashboard" && id !== "settings";
+  const matchesGroup = (label: string) =>
+    label.toLowerCase().includes(searchQuery);
+  const hasMatchingGroups = navigationGroups.some(
+    (group) => isTrackingGroup(group.id) && matchesGroup(group.label),
+  );
   const selectCompany = (id: string) => {
     selectWorkspace(id, "");
   };
@@ -321,49 +338,89 @@ export function AppShell() {
         </div>
         <nav aria-label="Main navigation">
           {navigationGroups.map((g) => (
-            <SidebarGroup
-              key={`${projectId}:${pathname}:${g.id}`}
-              label={g.label}
-              initiallyOpen={g.items.some((item) => item.href === pathname)}
-              className={
-                g.id === "settings"
-                  ? "site-settings"
-                  : !g.label
-                    ? "sidebar-dashboard"
-                    : undefined
-              }
-            >
-              {g.items
-                .filter(
-                  (item) =>
-                    role === "Super Admin" ||
-                    ![
-                      "/users",
-                      "/purchase-requests",
-                      "/projects",
-                      "/data",
-                    ].includes(item.href),
-                )
-                .filter(
-                  (item) =>
-                    mode === "demo" || item.href !== "/purchase-requests",
-                )
-                .map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={
-                      pathname === item.href ? "nav-link active" : "nav-link"
-                    }
-                    aria-current={pathname === item.href ? "page" : undefined}
+            <Fragment key={`${projectId}:${pathname}:${g.id}`}>
+              <SidebarGroup
+                label={g.label}
+                initiallyOpen={g.items.some((item) => item.href === pathname)}
+                hidden={isTrackingGroup(g.id) && !matchesGroup(g.label)}
+                className={
+                  g.id === "settings"
+                    ? "site-settings"
+                    : !g.label
+                      ? "sidebar-dashboard"
+                      : undefined
+                }
+              >
+                {g.items
+                  .filter(
+                    (item) =>
+                      role === "Super Admin" ||
+                      ![
+                        "/users",
+                        "/purchase-requests",
+                        "/projects",
+                        "/data",
+                      ].includes(item.href),
+                  )
+                  .filter(
+                    (item) =>
+                      mode === "demo" || item.href !== "/purchase-requests",
+                  )
+                  .map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      className={
+                        pathname === item.href ? "nav-link active" : "nav-link"
+                      }
+                      aria-current={pathname === item.href ? "page" : undefined}
+                    >
+                      <item.icon size={18} />
+                      {item.label}
+                      {pathname === item.href && <ChevronRight size={14} />}
+                    </Link>
+                  ))}
+              </SidebarGroup>
+              {g.id === "dashboard" && (
+                <>
+                  <div
+                    className="sidebar-group-search"
+                    role="search"
+                    aria-label="Tracking groups"
                   >
-                    <item.icon size={18} />
-                    {item.label}
-                    {pathname === item.href && <ChevronRight size={14} />}
-                  </Link>
-                ))}
-            </SidebarGroup>
+                    <Search size={14} aria-hidden="true" />
+                    <input
+                      ref={groupSearchInput}
+                      type="search"
+                      aria-label="Search tracking groups"
+                      placeholder="Search tracking groups…"
+                      value={searchValue}
+                      onChange={(event) =>
+                        setGroupSearch({ projectId, value: event.target.value })
+                      }
+                    />
+                    {searchValue && (
+                      <button
+                        type="button"
+                        aria-label="Clear tracking group search"
+                        onClick={() => {
+                          setGroupSearch({ projectId, value: "" });
+                          groupSearchInput.current?.focus();
+                        }}
+                      >
+                        <X size={14} aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                  {!hasMatchingGroups && (
+                    <p className="sidebar-group-search-empty" role="status">
+                      No tracking groups found
+                    </p>
+                  )}
+                </>
+              )}
+            </Fragment>
           ))}
         </nav>
         <div className="sidebar-bottom">
