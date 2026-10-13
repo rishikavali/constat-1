@@ -269,26 +269,31 @@ export function Dashboard({ projectId }: { projectId: string }) {
             : "Selected period"}
           <span className="muted">· {project?.siteName}</span>
         </h2>
-        <div className="dashboard-date-options">
-        <DateRange
-          key={projectId}
-          bounded
-          disabled={!boundary.ready}
-          minimumDate={boundary.ready ? minimumDate : now}
-          currentDay={now}
-          compact
-          summary
-          from={from}
-          to={to}
-          onChange={(a, b) => {
-            const next = boundedDashboardRange(a, b, minimumDate, now);
-            setRange({ projectId, ...next });
-          }}
-        />
-        {!boundary.ready && <div className="dashboard-date-status" role={boundary.error ? "alert" : "status"}>
-          <span>{boundary.error ? "Date options could not be loaded. Today is still available." : "Loading date options… Today is available."}</span>
-          {boundary.error && <button type="button" className="text-link" onClick={boundary.retry}>Retry date options</button>}
-        </div>}
+        <div className="dashboard-date-options" aria-busy={boundary.loading}>
+          <DateRange
+            key={projectId}
+            bounded
+            disabled={!boundary.ready}
+            loading={boundary.showLoading}
+            minimumDate={boundary.ready ? minimumDate : now}
+            currentDay={now}
+            compact
+            summary
+            from={from}
+            to={to}
+            onChange={(a, b) => {
+              const next = boundedDashboardRange(a, b, minimumDate, now);
+              setRange({ projectId, ...next });
+            }}
+          />
+          {boundary.error && (
+            <div className="dashboard-date-status" role="alert">
+              <span>Date options could not be loaded. Today is still available.</span>
+              <button type="button" className="text-link" onClick={boundary.retry}>
+                Retry date options
+              </button>
+            </div>
+          )}
         </div>
       </div>
       {from > to && (

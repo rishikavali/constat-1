@@ -38,6 +38,21 @@ export function useSiteDateBoundary(
   );
   const snapshot = useCallback(() => cache.snapshot(key), [key]);
   const result = useSyncExternalStore(subscribe, snapshot, () => idleSiteDate);
+  const availability = siteDateAvailability(mode, key, result);
+  const [slowRequest, setSlowRequest] = useState<{
+    key: string;
+    state: typeof result;
+  } | null>(null);
+  useEffect(() => {
+    if (!availability.loading) return;
+    // Brief background reads should not flash a loading message. A new site or
+    // retry has a different snapshot, so it never inherits a previous indicator.
+    const timeout = window.setTimeout(
+      () => setSlowRequest({ key, state: result }),
+      700,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [availability.loading, key, result]);
   const read = useCallback(async () => {
     const response = await fetch(
       `/api/sites/${encodeURIComponent(projectId)}/date-boundary`,
@@ -58,7 +73,11 @@ export function useSiteDateBoundary(
     if (mode === "supabase" && key) void cache.load(key, read);
   }, [mode, key, read]);
   return {
-    ...siteDateAvailability(mode, key, result),
+    ...availability,
+    showLoading:
+      availability.loading &&
+      slowRequest?.key === key &&
+      slowRequest.state === result,
     retry: () => {
       if (mode === "supabase" && key) void cache.load(key, read, true);
     },

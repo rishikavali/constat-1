@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useRef, useState, type Ref } from "react";
+import { useId, useRef, useState } from "react";
 import { CalendarDays } from "lucide-react";
 import {
   boundedDashboardRange,
@@ -155,6 +155,7 @@ export function DateRange({
   currentDay,
   bounded = false,
   disabled = false,
+  loading = false,
 }: {
   from: string;
   to: string;
@@ -165,9 +166,12 @@ export function DateRange({
   currentDay?: string;
   bounded?: boolean;
   disabled?: boolean;
+  loading?: boolean;
 }) {
   const [custom, setCustom] = useState(false);
   const [chosenPreset, setChosenPreset] = useState<string | null>(null);
+  const [lastCustom, setLastCustom] = useState({ from, to });
+  const [lastPreset, setLastPreset] = useState({ from, to, allTime: false });
   const customInitialized = useRef(false);
   const now = currentDay ?? today();
   const change = (a: string, b: string) => {
@@ -205,27 +209,26 @@ export function DateRange({
         ? chosenPreset
         : preset;
   const isCustom = selected === "Custom";
-  const presetSelect = useRef<HTMLSelectElement>(null);
-  const customSelect = useRef<HTMLSelectElement>(null);
-  const moveFocus = useRef(false);
-  useEffect(() => {
-    if (summary && moveFocus.current) {
-      (isCustom ? customSelect : presetSelect).current?.focus({
-        preventScroll: true,
-      });
-      moveFocus.current = false;
-    }
-  }, [summary, isCustom]);
-  const selector = (ref?: Ref<HTMLSelectElement>) => (
+  const customFrom = isCustom ? from : lastCustom.from;
+  const customTo = isCustom ? to : lastCustom.to;
+  const summaryFrom = isCustom ? lastPreset.from : from;
+  const summaryTo = isCustom ? lastPreset.to : to;
+  const allTimeSummary = isCustom
+    ? lastPreset.allTime
+    : selected === "All time";
+  const selector = () => (
     <select
-      ref={ref}
       aria-label="Date range"
       disabled={disabled}
       value={selected}
       onChange={(e) => {
         if (disabled) return;
         const v = e.target.value;
-        moveFocus.current = summary && (v === "Custom") !== isCustom;
+        // Both presentations stay mounted while they crossfade. Preserve the
+        // outgoing values, and keep focus on this one persistent selector.
+        if (summary && isCustom && v !== "Custom") setLastCustom({ from, to });
+        if (summary && !isCustom && v === "Custom")
+          setLastPreset({ from, to, allTime: selected === "All time" });
         setCustom(v === "Custom");
         setChosenPreset(v);
         if (bounded && v !== "All time") {
@@ -265,57 +268,73 @@ export function DateRange({
   if (summary)
     return (
       <div
-        className={`date-filter dashboard-date-filter${isCustom ? " is-custom" : ""}`}
+        className={`date-filter dashboard-date-filter${isCustom ? " is-custom" : ""}${summaryFrom === summaryTo ? " is-single-day" : ""}`}
       >
-        <div
-          className={`date-filter-presentation date-preset-controls${!isCustom ? " is-active" : ""}`}
-          aria-hidden={isCustom}
-          inert={isCustom}
-        >
-          {selector(presetSelect)}
-          <span className="date-period-summary" aria-live="polite">
-            {selected === "All time" ? (
-              "All recorded dates"
-            ) : from === to ? (
-              <time dateTime={from}>{displayDate(from)}</time>
-            ) : (
-              <>
-                <time dateTime={from}>{displayDate(from)}</time> –{" "}
-                <time dateTime={to}>{displayDate(to)}</time>
-              </>
-            )}
-          </span>
-        </div>
-        <div
-          className={`date-filter-presentation date-custom-controls${isCustom ? " is-active" : ""}`}
-          aria-hidden={!isCustom}
-          inert={!isCustom}
-        >
-          {selector(customSelect)}
-          <ReadableDateInput
-            key={`${selected}:from`}
-            label="From"
-            value={from}
-            min={minimumDate || undefined}
-            max={bounded ? (to && to < now ? to : now) : to || undefined}
-            disabled={disabled}
-            onChange={(day) => {
-              setCustom(true);
-              change(day, to);
-            }}
-          />
-          <ReadableDateInput
-            key={`${selected}:to`}
-            label="To"
-            value={to}
-            min={from || undefined}
-            max={bounded ? now : undefined}
-            disabled={disabled}
-            onChange={(day) => {
-              setCustom(true);
-              change(from, day);
-            }}
-          />
+        {selector()}
+        <div className="date-filter-details">
+          <div
+            className={`date-filter-presentation date-preset-controls${!isCustom ? " is-active" : ""}`}
+            aria-hidden={isCustom}
+            inert={isCustom}
+          >
+            <span className="date-period-summary" aria-live="polite">
+              {allTimeSummary ? (
+                "All recorded dates"
+              ) : summaryFrom === summaryTo ? (
+                <time dateTime={summaryFrom}>{displayDate(summaryFrom)}</time>
+              ) : (
+                <>
+                  <time dateTime={summaryFrom}>{displayDate(summaryFrom)}</time>{" "}
+                  – <time dateTime={summaryTo}>{displayDate(summaryTo)}</time>
+                </>
+              )}
+              {loading && (
+                <span
+                  className="date-loading-indicator"
+                  role="status"
+                  title="Loading date options. Today is available."
+                >
+                  <span className="visually-hidden">
+                    Loading date options. Today is available.
+                  </span>
+                </span>
+              )}
+            </span>
+          </div>
+          <div
+            className={`date-filter-presentation date-custom-controls${isCustom ? " is-active" : ""}`}
+            aria-hidden={!isCustom}
+            inert={!isCustom}
+          >
+            <ReadableDateInput
+              label="From"
+              value={customFrom}
+              min={minimumDate || undefined}
+              max={
+                bounded
+                  ? customTo && customTo < now
+                    ? customTo
+                    : now
+                  : customTo || undefined
+              }
+              disabled={disabled || !isCustom}
+              onChange={(day) => {
+                setCustom(true);
+                change(day, to);
+              }}
+            />
+            <ReadableDateInput
+              label="To"
+              value={customTo}
+              min={customFrom || undefined}
+              max={bounded ? now : undefined}
+              disabled={disabled || !isCustom}
+              onChange={(day) => {
+                setCustom(true);
+                change(from, day);
+              }}
+            />
+          </div>
         </div>
       </div>
     );

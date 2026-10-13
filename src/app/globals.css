@@ -590,43 +590,79 @@ main {
 .dashboard-toolbar .period-label .muted {
   overflow-wrap: anywhere;
 }
-.dashboard-date-filter {
-  position: relative;
-  display: block;
-  flex: 0 1 426px;
-  width: 426px;
-  height: 38px;
+.dashboard-date-options {
   margin-left: auto;
+  flex: 0 1 434px;
+  width: 434px;
   min-width: 0;
   max-width: 100%;
-  overflow: clip;
-  overflow-clip-margin: 4px;
-  transition: height 260ms ease;
 }
-.dashboard-date-options { margin-left: auto; flex: 0 1 426px; width: 426px; min-width: 0; max-width: 100%; }
-.dashboard-date-options .dashboard-date-filter { width: 100%; }
-.dashboard-date-status { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px 8px; margin-top: 5px; color: var(--muted); font-size: 11px; }
+.dashboard-date-filter.date-filter {
+  --date-details-width: 226px;
+  --date-details-height: 38px;
+  --date-bar-height: 38px;
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  height: var(--date-bar-height);
+  transition: height 280ms cubic-bezier(.4, 0, .2, 1);
+}
+.dashboard-date-filter.is-single-day { --date-details-width: 112px; }
+.dashboard-date-filter.is-custom { --date-details-width: 336px; }
+.dashboard-date-filter.is-custom:has(.date-field-error) {
+  --date-details-height: 70px;
+  --date-bar-height: 70px;
+}
+.dashboard-date-status {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
 .dashboard-date-status button { font-size: 11px; }
-.dashboard-date-filter :disabled { cursor: wait; opacity: .65; }
-.dashboard-date-filter select {
-  font-size: 12px;
+.dashboard-date-filter :disabled { cursor: wait; }
+.dashboard-date-filter.date-filter > select {
+  flex: 0 0 90px;
+  width: 90px;
   height: 38px;
   min-height: 38px;
-  width: 82px;
+  padding: 6px 24px 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.dashboard-date-filter > select:disabled { opacity: .65; }
+.date-filter-details {
+  position: relative;
+  flex: 0 1 auto;
+  width: var(--date-details-width);
+  height: var(--date-details-height);
+  min-width: 0;
+  overflow: clip;
+  transition: width 280ms cubic-bezier(.4, 0, .2, 1), height 280ms cubic-bezier(.4, 0, .2, 1);
 }
 .date-filter-presentation {
   position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
+  inset: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
+  min-height: 38px;
   opacity: 0;
-  transform: translateY(4px);
+  transform: translateY(3px);
   pointer-events: none;
-  transition: opacity 260ms ease, transform 260ms ease;
+  transition: opacity 280ms cubic-bezier(.4, 0, .2, 1), transform 280ms cubic-bezier(.4, 0, .2, 1);
 }
 .date-filter-presentation.is-active {
   opacity: 1;
@@ -635,43 +671,67 @@ main {
 }
 .date-custom-controls {
   display: grid;
-  grid-template-columns: 82px repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
 }
-.date-custom-controls:has(.date-field-error) { align-items: start; }
 .date-period-summary {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0 4px;
   font-size: 12px;
   color: #555;
   line-height: 1.5;
 }
-.date-period-summary time {
+.date-period-summary time { white-space: nowrap; }
+.date-loading-indicator {
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+  margin-left: 2px;
+  border: 1.5px solid #ddd;
+  border-top-color: #666;
+  border-radius: 50%;
+  animation: date-loading-turn 900ms linear infinite;
+}
+@keyframes date-loading-turn { to { transform: rotate(360deg); } }
+.date-loading-indicator .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 .date-readable-field {
   position: relative;
   display: grid;
   gap: 3px;
-  font-size: 11px;
-  color: #666;
   min-width: 0;
+  font-size: 12px;
+  color: #666;
 }
 .date-readable-control {
   display: flex;
   align-items: center;
   gap: 4px;
   height: 38px;
-  padding: 4px;
-  border: 1px solid #ddd;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
   border-radius: 6px;
   background: #fff;
 }
 .date-readable-control > label {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 11px;
+  line-height: 1.5;
 }
 .date-readable-control > button {
   flex-shrink: 0;
   min-width: 22px;
-  min-height: 28px;
+  min-height: 26px;
 }
 .date-readable-control > input[type="text"] {
   flex: 1;
@@ -684,13 +744,20 @@ main {
   box-shadow: none;
   background: transparent;
   font-size: 12px;
+  line-height: 1.5;
   color: #333;
 }
-.date-readable-control:focus-within,
-.date-readable-control > button:focus-visible,
-.dashboard-date-filter select:focus-visible {
+.dashboard-date-filter > select:focus,
+.dashboard-date-filter .date-readable-control > button:focus-visible {
+  box-shadow: none;
+  outline: none;
+}
+.dashboard-date-filter > select:focus-visible,
+.dashboard-date-filter .date-readable-control:has(:focus-visible) {
+  border-color: #555;
   outline: 2px solid #555;
-  outline-offset: 2px;
+  outline-offset: -2px;
+  box-shadow: none;
 }
 .dashboard-date-filter .date-picker-input {
   position: absolute;
@@ -703,21 +770,18 @@ main {
   pointer-events: none;
 }
 .date-field-error {
-  max-width: 164px;
+  max-width: 100%;
   font-size: 11px;
   color: #a22;
 }
-.dashboard-date-filter.is-custom:has(.date-field-error) {
-  height: 70px;
-}
 @media (prefers-reduced-motion: reduce) {
-  .dashboard-date-filter,
+  .dashboard-date-filter.date-filter,
+  .date-filter-details,
   .date-filter-presentation {
     transition: none;
   }
-  .date-filter-presentation {
-    transform: none;
-  }
+  .date-filter-presentation { transform: none; }
+  .date-loading-indicator { animation: none; }
 }
 .dashboard-welcome {
   padding: 24px;
@@ -1741,19 +1805,19 @@ td strong {
     width: 111px;
     min-height: 34px;
   }
-  .date-custom-controls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .dashboard-date-options { flex-basis: 100%; }
+  .dashboard-date-filter.date-filter { display: block; }
+  .dashboard-date-filter.date-filter > select { position: absolute; top: 0; right: 0; }
+  .date-filter-details {
+    position: absolute;
+    top: 0;
+    right: 98px;
+    width: min(var(--date-details-width), calc(100% - 98px));
+    transition: width 280ms cubic-bezier(.4, 0, .2, 1), height 280ms cubic-bezier(.4, 0, .2, 1), top 280ms cubic-bezier(.4, 0, .2, 1), right 280ms cubic-bezier(.4, 0, .2, 1);
   }
-  .date-custom-controls > select {
-    grid-column: 1 / -1;
-    justify-self: end;
-  }
-  .dashboard-date-filter.is-custom {
-    height: 84px;
-  }
-  .dashboard-date-filter.is-custom:has(.date-field-error) {
-    height: 116px;
-  }
+  .dashboard-date-filter.is-custom { --date-bar-height: 84px; }
+  .dashboard-date-filter.is-custom .date-filter-details { top: 46px; right: 0; width: 100%; }
+  .dashboard-date-filter.is-custom:has(.date-field-error) { --date-bar-height: 116px; }
   .date-separator {
     display: none;
   }
@@ -1942,11 +2006,9 @@ td strong {
   }
 }
 @media (max-width: 360px) {
-  .date-readable-control {
-    gap: 3px;
-    padding-left: 2px;
-    padding-right: 2px;
-  }
+  .dashboard-date-filter.is-custom { --date-details-height: 84px; --date-bar-height: 130px; }
+  .date-custom-controls { grid-template-columns: 1fr; }
+  .dashboard-date-filter.is-custom:has(.date-field-error) { --date-details-height: 124px; --date-bar-height: 170px; }
 }
 /* Extended V1 operations */
 .sidebar nav {
@@ -2275,4 +2337,8 @@ td strong {
   .tracking-removed li, .tracking-removed-heading { flex-wrap: wrap; gap: 8px; align-items: start; }
   .tracking-removed .tracking-item-actions { margin-left: auto; flex-wrap: wrap; gap: 6px; }
   .tracking-removed-group ul { padding-left: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-date-filter.date-filter, .date-filter-details, .date-filter-presentation { transition: none; }
 }

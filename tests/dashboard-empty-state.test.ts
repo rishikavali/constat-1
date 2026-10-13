@@ -33,7 +33,7 @@ const store = vi.hoisted(() => ({
   refreshCloudDomain: vi.fn(),
 }));
 vi.mock("../src/components/store", () => ({ useStore: () => store }));
-const boundary = vi.hoisted(() => ({ ready: true, minimumDate: null as string | null, loading: false, error: null as string | null, retry: vi.fn() }));
+const boundary = vi.hoisted(() => ({ ready: true, minimumDate: null as string | null, loading: false, showLoading: false, error: null as string | null, retry: vi.fn() }));
 vi.mock("../src/components/site-date-boundary", () => ({ useSiteDateBoundary: () => boundary, useKolkataToday: () => today() }));
 import { Dashboard } from "../src/components/dashboard";
 
@@ -48,7 +48,7 @@ function text(html: string) {
   return html.replace(/<[^>]+>/g, "");
 }
 beforeEach(() => {
-  boundary.ready = true; boundary.minimumDate = null; boundary.loading = false; boundary.error = null;
+  boundary.ready = true; boundary.minimumDate = null; boundary.loading = false; boundary.showLoading = false; boundary.error = null;
   const seed = createSeed(photo);
   store.db = {
     ...emptyDatabase(),
@@ -252,7 +252,11 @@ describe("dashboard record-aware empty states", () => {
   it("shows Today data while dates load, with only date controls disabled and an inline retry", () => {
     store.mode = "supabase";
     boundary.ready = false; boundary.loading = true;
-    expect(text(render())).toContain("Loading date options… Today is available.");
+    expect(text(render())).not.toContain("Loading date options");
+    expect(render()).toContain('aria-busy="true"');
+    expect(render().match(/aria-label="Date range"/g)).toHaveLength(1);
+    boundary.showLoading = true;
+    expect(text(render())).toContain("Loading date options. Today is available.");
     expect(text(render())).toContain(welcome);
     expect(render()).toContain('aria-label="Date range" disabled=""');
     store.db.labour = [{ ...createSeed(photo).labour[0], id: "today-record", projectId: site, date: today(), count: 7 }];
