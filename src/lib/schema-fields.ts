@@ -52,6 +52,8 @@ export const base = {
 export const projectBase = {
   ...base,
   projectId: required,
+  trackingDefinition: z.unknown().optional(),
+  versionedEntryId: z.string().optional(),
   trackingValues: z.record(z.string(), z.string().trim().max(2000)).optional(),
 };
 export const consumptionAreas = [

@@ -4,6 +4,14 @@ import {
   defaultExtraParameters,
   type TrackingValues,
 } from "@/lib/default-tracking";
+import { PhotoUpload } from "./photo-upload";
+import { fields } from "./form-fields";
+import {
+  defaultTrackingCatalog,
+  type DefaultMetricId,
+} from "@/lib/default-tracking";
+import { useStore } from "./store";
+import { projectVersionedEntries } from "@/lib/versioned-tracking";
 import { Field } from "./ui";
 export function DefaultTrackingFields({
   config,
@@ -11,24 +19,96 @@ export function DefaultTrackingFields({
   onChange,
   isNew,
   prefix = "",
+  all = false,
+  onBusyChange = () => {},
 }: {
   config: DefaultMetricOverride;
   values: TrackingValues;
   onChange: (values: TrackingValues) => void;
   isNew: boolean;
   prefix?: string;
+  all?: boolean;
+  onBusyChange?: (busy: boolean) => void;
 }) {
+  const store = useStore();
+  const db = projectVersionedEntries(store.db);
+  const options = (id: string) =>
+    fields[
+      defaultTrackingCatalog[config.id as DefaultMetricId]
+        .collection as keyof typeof fields
+    ]?.find((field) => field.key === id)?.options;
+  const choices = (id: string) => {
+    const rows =
+      id === "machineId"
+        ? db.machines
+        : id === "employeeId"
+          ? db.employees
+          : id === "activityId"
+            ? db.workActivities
+            : id === "storeItemId"
+              ? db.storeItems
+              : id === "categoryId"
+                ? db.accountCategories
+                : [];
+    return rows
+      .filter((row) => row.projectId === store.selection.projectId)
+      .map((row) => ({ id: row.id, name: row.name }));
+  };
   return (
     <>
-      {defaultExtraParameters(config).map((p) => (
+      {(all ? config.parameters : defaultExtraParameters(config)).map((p) => (
         <Field
           literalLabel
           key={p.id}
           label={`${prefix}${p.name}${p.unit ? ` (${p.unit})` : ""}`}
           required={isNew && p.required}
         >
-          {p.dataType === "yes_no" ? (
+          {all &&
+          config.id === "diesel" &&
+          p.dataType === "text" &&
+          ["photo", "billPhoto"].includes(p.id) ? (
+            <PhotoUpload
+              onBusyChange={onBusyChange}
+              label={p.name}
+              value={values[p.id] ?? ""}
+              optional={!p.required}
+              onChange={(value) => onChange({ ...values, [p.id]: value })}
+            />
+          ) : all && p.dataType === "text" && options(p.id) ? (
             <select
+              required={isNew && p.required}
+              value={values[p.id] ?? ""}
+              onChange={(e) => onChange({ ...values, [p.id]: e.target.value })}
+            >
+              <option value="">Not recorded</option>
+              {options(p.id)!.map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+          ) : all &&
+            p.dataType === "text" &&
+            [
+              "machineId",
+              "employeeId",
+              "activityId",
+              "storeItemId",
+              "categoryId",
+            ].includes(p.id) ? (
+            <select
+              required={isNew && p.required}
+              value={values[p.id] ?? ""}
+              onChange={(e) => onChange({ ...values, [p.id]: e.target.value })}
+            >
+              <option value="">Not recorded</option>
+              {choices(p.id).map((row) => (
+                <option key={row.id} value={row.id}>
+                  {row.name}
+                </option>
+              ))}
+            </select>
+          ) : p.dataType === "yes_no" ? (
+            <select
+              required={isNew && p.required}
               value={values[p.id] ?? ""}
               onChange={(e) => onChange({ ...values, [p.id]: e.target.value })}
             >
@@ -47,6 +127,7 @@ export function DefaultTrackingFields({
               }
               step={p.dataType === "number" ? "any" : undefined}
               maxLength={2000}
+              required={isNew && p.required}
               value={values[p.id] ?? ""}
               onChange={(e) => onChange({ ...values, [p.id]: e.target.value })}
             />

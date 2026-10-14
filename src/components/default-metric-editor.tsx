@@ -7,12 +7,10 @@ import {
   type TrackingWorkspace,
 } from "@/lib/tracking-workspace";
 import {
-  coreParameters,
   defaultMetricConfiguration,
-  lockedDefaultReason,
-  recordedDefaultParameter,
   type DefaultMetricId,
 } from "@/lib/default-tracking";
+import { trackingConsequences } from "@/lib/versioned-tracking";
 import { useStore } from "./store";
 import { Button, Field, Modal } from "./ui";
 import { MetricParametersEditor } from "./tracking-parameters";
@@ -37,8 +35,8 @@ export function DefaultMetricEditor({
   const [parameters, setParameters] = useState(config.parameters);
   const [saving, setSaving] = useState(false),
     [error, setError] = useState("");
-  const core = coreParameters(id),
-    coreIds = new Set(core.map((p) => p.id));
+  const consequences = trackingConsequences({ ...config, parameters });
+  const [accepted, setAccepted] = useState(false);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (saving) return;
@@ -62,7 +60,7 @@ export function DefaultMetricEditor({
       open
       onClose={onClose}
       title="Configure tracking metric"
-      description="Configure this site's display and additional fields. The existing route and records stay connected."
+      description="Edit this site’s starting template. Record identities and site ownership stay separate from tracking fields."
     >
       <form className="metric-configuration-form" onSubmit={submit}>
         <fieldset disabled={saving} className="metric-form-fields">
@@ -106,19 +104,29 @@ export function DefaultMetricEditor({
           <MetricParametersEditor
             parameters={parameters}
             setParameters={setParameters}
-            defaultFields
-            maxParameters={core.length + 20}
-            fixedSettings={(p) => coreIds.has(p.id)}
-            lockedReason={(p) =>
-              coreIds.has(p.id)
-                ? lockedDefaultReason(id, p.id)
-                : recordedDefaultParameter(db, projectId, id, p.id)
-                  ? "Recorded parameters keep their type and unit so historical values remain readable."
-                  : undefined
-            }
-            guidance="Existing field names can change; their types, units and validation stay fixed. Existing calculations provide core totals. Additional number fields can show dashboard totals. Required additional fields apply only to new entries; historical records can remain blank. Machinery and employee totals use the date the record was added."
+            maxParameters={50}
+            reorderable
+            guidance="All fields are editable. Structural changes create a new version for future entries. Earlier entries retain their field names, types, units and values. Units are never converted automatically."
           />
         </fieldset>
+        {consequences.length > 0 && (
+          <div className="info-note">
+            <h3>Effect on this configuration</h3>
+            <ul>
+              {consequences.map((message) => (
+                <li key={message}>{message}</li>
+              ))}
+            </ul>
+            <label className="tracking-checkbox">
+              <input
+                type="checkbox"
+                checked={accepted}
+                onChange={(e) => setAccepted(e.target.checked)}
+              />{" "}
+              I understand these changes apply to future entries.
+            </label>
+          </div>
+        )}
         {error && (
           <p className="form-error" role="alert">
             {error}
@@ -133,7 +141,10 @@ export function DefaultMetricEditor({
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={saving}>
+          <Button
+            type="submit"
+            disabled={saving || (consequences.length > 0 && !accepted)}
+          >
             {saving ? "Saving…" : "Save metric"}
           </Button>
         </div>

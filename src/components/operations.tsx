@@ -21,7 +21,7 @@ import {
 } from "./ui";
 import { DateRange } from "./filters";
 import { RecordForm } from "./record-form";
-import { TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
+import { RecordDefinitionBoundary, useLegacyHistory, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import { RowActions } from "./records";
 import {
   OperationKind,
@@ -107,6 +107,7 @@ function OperationsPage({
 }) {
   const { db, role, deleteOperationalRecord, initializeAccountCategories } =
     useStore();
+  const legacyOnly=useLegacyHistory();
   const [search, setSearch] = useState(""),
     [from, setFrom] = useState(expensesOnly ? today() : ""),
     [to, setTo] = useState(expensesOnly ? today() : "");
@@ -212,7 +213,7 @@ function OperationsPage({
         description={description}
         action={
           writable && (
-            <Button onClick={() => setEditing("new")}>
+            <Button disabled={legacyOnly && !master} onClick={() => setEditing("new")}>
               <Plus size={16} />
               Add {singular}
             </Button>
@@ -442,7 +443,7 @@ function OperationsPage({
         empty={`No ${title.toLowerCase()} records found.`}
         action={
           writable && (
-            <Button onClick={() => setEditing("new")}>Add {singular}</Button>
+            <Button disabled={legacyOnly && !master} onClick={() => setEditing("new")}>Add {singular}</Button>
           )
         }
       />
@@ -535,7 +536,7 @@ function OperationsPage({
         />
       )}
       {displayedView && (
-        <Modal
+        <RecordDefinitionBoundary record={displayedView}><Modal
           open
           onClose={() => {
             setView(null);
@@ -581,7 +582,7 @@ function OperationsPage({
             })}
             <TrackingRecordValues record={displayedView} details/>
           </dl>
-        </Modal>
+        </Modal></RecordDefinitionBoundary>
       )}
       {photo && (
         <Modal

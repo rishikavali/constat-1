@@ -11,9 +11,7 @@ const mediaPathPattern =
 
 type Client = ReturnType<typeof createClient>;
 export type MediaRecord =
-  | RecordFor<"diesel">
-  | RecordFor<"accounts">
-  | RecordFor<"issues">;
+  RecordFor<"diesel"> | RecordFor<"accounts"> | RecordFor<"issues">;
 
 export function isMediaCollection(
   collection: CloudCollection,
@@ -38,9 +36,7 @@ export function mediaPathBelongsToRecord(
 ) {
   return (
     isPrivateMediaPath(path) &&
-    path.startsWith(
-      `${organizationId}/${projectId}/${collection}/${recordId}/`,
-    )
+    path.startsWith(`${organizationId}/${projectId}/${collection}/${recordId}/`)
   );
 }
 
@@ -50,6 +46,24 @@ export function mediaPaths(record: MediaRecord) {
       (value) => value && !isEmbeddedPhoto(value),
     );
   return record.photo && !isEmbeddedPhoto(record.photo) ? [record.photo] : [];
+}
+
+export function versionedMediaRecord(
+  entry: RecordFor<"defaultTrackingEntries">,
+): MediaRecord | null {
+  if (entry.metricId !== "diesel") return null;
+  const value = (id: string) =>
+    entry.definition.parameters.some(
+      (p) => p.id === id && p.dataType === "text",
+    )
+      ? (entry.values[id] ?? "")
+      : "";
+  return {
+    id: entry.id,
+    projectId: entry.projectId,
+    photo: value("photo"),
+    billPhoto: value("billPhoto"),
+  } as MediaRecord;
 }
 
 function dataUrlToBlob(value: string) {
@@ -83,7 +97,8 @@ function readCleanupQueue(organizationId?: string, projectId?: string) {
 function writeCleanupQueue(paths: string[]) {
   try {
     const unique = [...new Set(paths)];
-    if (unique.length) localStorage.setItem(CLEANUP_KEY, JSON.stringify(unique));
+    if (unique.length)
+      localStorage.setItem(CLEANUP_KEY, JSON.stringify(unique));
     else localStorage.removeItem(CLEANUP_KEY);
   } catch {
     // Cleanup remains best-effort if browser storage is unavailable.
@@ -104,13 +119,12 @@ function clearConfirmedMediaCleanup(paths: string[]) {
   writeCleanupQueue(readCleanupQueue().filter((path) => !removed.has(path)));
 }
 
-export async function removePrivateMedia(
-  supabase: Client,
-  paths: string[],
-) {
+export async function removePrivateMedia(supabase: Client, paths: string[]) {
   const unique = [...new Set(paths.filter(isPrivateMediaPath))];
   if (!unique.length) return true;
-  const result = await supabase.storage.from(PRIVATE_MEDIA_BUCKET).remove(unique);
+  const result = await supabase.storage
+    .from(PRIVATE_MEDIA_BUCKET)
+    .remove(unique);
   // Storage may report no API error while RLS silently removes zero rows.
   const removed = new Set(result.data?.map((file) => file.name) ?? []);
   const pending = unique.filter((path) => !removed.has(path));
@@ -128,7 +142,9 @@ export async function retryPendingMediaCleanup(
   const allQueued = readCleanupQueue();
   const queued = readCleanupQueue(organizationId, projectId);
   if (!queued.length) return;
-  const result = await supabase.storage.from(PRIVATE_MEDIA_BUCKET).remove(queued);
+  const result = await supabase.storage
+    .from(PRIVATE_MEDIA_BUCKET)
+    .remove(queued);
   if (!result.error) {
     const removed = new Set(result.data?.map((file) => file.name) ?? []);
     writeCleanupQueue(allQueued.filter((path) => !removed.has(path)));

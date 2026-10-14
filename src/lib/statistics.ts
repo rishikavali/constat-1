@@ -1,3 +1,4 @@
+import { projectVersionedEntries } from "./versioned-tracking";
 import { Database, materials } from "./models";
 import { inRange, shiftDay } from "./format";
 export function inventory(
@@ -5,6 +6,7 @@ export function inventory(
   projectId: string,
   through = "9999-12-31",
 ) {
+  db=projectVersionedEntries(db);
   return materials.map((material) => {
     const rows = db.transactions.filter(
       (r) =>
@@ -32,6 +34,7 @@ export function statistics(
   from: string,
   to: string,
 ) {
+  db=projectVersionedEntries(db);
   const diesel = db.diesel.filter(
     (r) => r.projectId === projectId && inRange(r.date, from, to),
   );

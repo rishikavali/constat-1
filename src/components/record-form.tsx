@@ -9,6 +9,8 @@ import {
   MaterialType,
   MaterialTransaction,
 } from "@/lib/models";
+import { recordDefinition } from "@/lib/versioned-tracking";
+import { TrackingDefinitionProvider, useLegacyHistory } from "./tracking-display";
 import { materialEntryPayload } from "@/lib/material-entry";
 import { defaultMetricConfiguration, defaultMetricForRecord, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
 import { DefaultTrackingFields } from "./default-tracking-fields";
@@ -40,6 +42,7 @@ export function RecordForm<K extends Collection>({
   lockedFields?: string[];
 }) {
   const { db, saveOperationalRecord } = useStore();
+  const legacyOnly=useLegacyHistory();
   const [busyCount, setBusyCount] = useState(0);
   const [saveError, setSaveError] = useState("");
   const [trackingValues,setTrackingValues]=useState<TrackingValues>(record && "trackingValues" in record ? record.trackingValues ?? {} : {});
@@ -113,7 +116,7 @@ export function RecordForm<K extends Collection>({
   const values = useWatch({ control });
   const material = values.material as MaterialType;
   const metricId=defaultMetricForRecord(collection,values);
-  const metricConfig=metricId?defaultMetricConfiguration(db,projectId,metricId):undefined;
+  const metricConfig=metricId?recordDefinition(record??{},defaultMetricConfiguration(db,projectId,metricId)):undefined;
   const choices = (key: string) => {
     const source =
       key === "machineId"
@@ -146,6 +149,7 @@ export function RecordForm<K extends Collection>({
   const submit = handleSubmit(async (values) => {
     try {
       setSaveError("");
+      if(legacyOnly&&!record)throw new Error("Use the current configuration form for new entries.");
       if(metricConfig)validateDefaultValues(metricConfig,trackingValues,!record);
       if (collection === "transactions" && values.type === "Consumed") {
         const stock =
@@ -173,7 +177,7 @@ export function RecordForm<K extends Collection>({
       );
     }
   });
-  return (
+  const content = (
     <Modal open onClose={onClose} title={title}>
       <form className="record-form" onSubmit={submit} noValidate>
         <div className="form-fields">
@@ -321,4 +325,5 @@ export function RecordForm<K extends Collection>({
       </form>
     </Modal>
   );
+  return metricConfig?<TrackingDefinitionProvider config={metricConfig}>{content}</TrackingDefinitionProvider>:content;
 }

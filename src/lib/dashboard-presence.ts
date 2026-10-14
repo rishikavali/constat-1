@@ -1,3 +1,7 @@
+import {
+  projectVersionedEntries,
+  recordedMaterialStock,
+} from "./versioned-tracking";
 import type { Database } from "./models";
 import { inRange } from "./format";
 
@@ -9,6 +13,7 @@ export function dashboardPresence(
   from: string,
   to: string,
 ) {
+  db = projectVersionedEntries(db);
   const site = <T extends { projectId: string }>(rows: T[]) =>
     rows.filter((row) => row.projectId === projectId);
   const period = <T extends { projectId: string; date: string }>(rows: T[]) =>
@@ -34,6 +39,7 @@ export function dashboardPresence(
       db.issues,
       db.concrete,
       db.customTrackingEntries,
+      db.defaultTrackingEntries,
     ].some((rows) => rows.some((row) => row.projectId === projectId)),
     diesel: diesel.length > 0,
     attendance: attendance.length > 0,
@@ -41,7 +47,19 @@ export function dashboardPresence(
     dieselDates: new Set(diesel.map((row) => row.date)),
     attendanceDates: new Set(attendance.map((row) => row.date)),
     labourDates: new Set(labour.map((row) => row.date)),
-    materials: new Set(transactions.map((row) => row.material)),
+    materials: new Set([
+      ...transactions.map((row) => row.material),
+      ...(
+        [
+          ["steel", "Steel"],
+          ["cement", "Cement"],
+          ["fine-aggregate", "Fine Aggregate"],
+          ["coarse-aggregate", "Coarse Aggregate"],
+        ] as const
+      )
+        .filter(([id]) => recordedMaterialStock(db, projectId, id).length > 0)
+        .map(([, name]) => name),
+    ]),
     equipment: period(db.storeUsage).length > 0,
     work: period(db.workLogs).length > 0,
     accounts: accounts.length > 0,

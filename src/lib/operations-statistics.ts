@@ -1,3 +1,4 @@
+import { hasRecordedDate, projectVersionedEntries } from "./versioned-tracking";
 import { Database, consumptionAreas } from "./models";
 import { inRange, today } from "./format";
 export function operationsStatistics(
@@ -6,8 +7,9 @@ export function operationsStatistics(
   from: string,
   to: string,
 ) {
+  db=projectVersionedEntries(db);
   const scoped = <T extends { projectId: string; date: string }>(rows: T[]) =>
-    rows.filter((r) => r.projectId === projectId && inRange(r.date, from, to));
+    rows.filter((r) => r.projectId === projectId && hasRecordedDate(r) && inRange(r.date, from, to));
   const accounts = scoped(db.accounts),
     work = scoped(db.workLogs),
     usage = scoped(db.storeUsage),

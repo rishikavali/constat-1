@@ -15,6 +15,7 @@ import {
   trackingItems,
   type DefaultMetricOverride,
 } from "@/lib/tracking-workspace";
+import { recordDefinition } from "@/lib/versioned-tracking";
 import { displayDate, number } from "@/lib/format";
 
 type Display = {
@@ -22,6 +23,10 @@ type Display = {
   overridden: boolean;
   originalName: string;
 };
+const LegacyHistoryContext=createContext(false);
+export const useLegacyHistory=()=>useContext(LegacyHistoryContext);
+export function LegacyHistoryProvider({children}:{children:React.ReactNode}){return <LegacyHistoryContext.Provider value={true}>{children}</LegacyHistoryContext.Provider>;}
+export function TrackingDefinitionProvider({config,children}:{config:DefaultMetricOverride;children:React.ReactNode}){return <TrackingDisplayContext.Provider value={{config,overridden:true,originalName:trackingItems.find(item=>item.id===config.id)!.label}}>{children}</TrackingDisplayContext.Provider>;}
 const TrackingDisplayContext = createContext<Display | null>(null);
 export function TrackingDisplayProvider({
   db,
@@ -153,7 +158,7 @@ export function TrackingRecordValues({
   record,
   details = false,
 }: {
-  record: { trackingValues?: TrackingValues };
+  record: { trackingValues?: TrackingValues; trackingDefinition?:unknown };
   details?: boolean;
 }) {
   const display = useTrackingDisplay();
@@ -162,7 +167,7 @@ export function TrackingRecordValues({
     !defaultRecordSupports(display, record as Record<string, unknown>)
   )
     return null;
-  const parameters = defaultExtraParameters(display.config);
+  const parameters = defaultExtraParameters(recordDefinition(record,display.config));
   if (details)
     return (
       <>
@@ -194,3 +199,5 @@ export function TrackingRecordValues({
     </span>
   );
 }
+
+export function RecordDefinitionBoundary({record,children}:{record:object;children:React.ReactNode}){const display=useTrackingDisplay();return display?<TrackingDefinitionProvider config={recordDefinition(record,display.config)}>{children}</TrackingDefinitionProvider>:children;}

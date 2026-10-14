@@ -1,9 +1,11 @@
 "use client";
+import { recordDefinition } from "@/lib/versioned-tracking";
 import { useState } from "react";
 import Link from "next/link";
 import { Check, Save, Users, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
+import { useLegacyHistory } from "./tracking-display";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { TrackingFieldLabel } from "./tracking-display";
 import { employeeTypeOf } from "@/lib/models";
@@ -59,7 +61,8 @@ function DailyAttendance({
   >({});
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
-  const config=defaultMetricConfiguration(db,projectId,"attendance");
+  const config=recordDefinition(db.attendance.find(row=>row.projectId===projectId&&row.date===date)??{},defaultMetricConfiguration(db,projectId,"attendance"));
+  const legacyOnly=useLegacyHistory();
   const saved = db.attendance.filter(
     (r) => r.projectId === projectId && r.date === date,
   );
@@ -67,7 +70,7 @@ function DailyAttendance({
     .filter(
       (e) =>
         e.projectId === projectId &&
-        (e.status === "Active" || saved.some((r) => r.employeeId === e.id)),
+        (legacyOnly ? saved.some(r=>r.employeeId===e.id) : (e.status === "Active" || saved.some((r) => r.employeeId === e.id))),
     )
     .sort(
       (a, b) =>
@@ -90,7 +93,7 @@ function DailyAttendance({
       return;
     }
     if (busy) return;
-    try {for(const entry of entries)validateDefaultValues(config,entry.trackingValues,!saved.some(row=>row.employeeId===entry.employeeId));}
+    try {for(const entry of entries)validateDefaultValues(recordDefinition(saved.find(row=>row.employeeId===entry.employeeId)??{},config),entry.trackingValues,!saved.some(row=>row.employeeId===entry.employeeId));}
     catch(e){toast.error(e instanceof Error?e.message:"Check the additional fields.");return;}
     setBusy(true);
     try {
@@ -117,7 +120,7 @@ function DailyAttendance({
     return (
       <div className="panel">
         <Empty
-          title="No employees yet."
+          title={legacyOnly?"No original attendance sheet for this date.":"No employees yet."}
           action={
             <Link className="btn btn-primary" href="/employees">
               Add employee
@@ -230,7 +233,7 @@ function DailyAttendance({
               />
             </div>
             <div className="attendance-additional-fields">
-              <DefaultTrackingFields config={config} prefix={`${e.name} · `} values={get(e.id)?.trackingValues??{}} isNew={!saved.some(row=>row.employeeId===e.id)} onChange={values=>{
+              <DefaultTrackingFields config={recordDefinition(saved.find(row=>row.employeeId===e.id)??{},config)} prefix={`${e.name} · `} values={get(e.id)?.trackingValues??{}} isNew={!saved.some(row=>row.employeeId===e.id)} onChange={values=>{
                 const current=get(e.id);if(!current){toast.error("Choose Present or Absent first.");return;}
                 setDraft({...draft,[e.id]:{...current,status:current.status,notes:current.notes,trackingValues:values}});
               }}/>

@@ -1,11 +1,12 @@
 "use client";
+import { recordDefinition } from "@/lib/versioned-tracking";
 
 import { useRef, useState, type FormEvent } from "react";
 import { Plus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
 import { DefaultTrackingFields } from "./default-tracking-fields";
-import { TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
+import { useLegacyHistory, TrackingDefinitionProvider, RecordDefinitionBoundary, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import { toast } from "sonner";
 import { newId } from "@/lib/id";
 import {
@@ -234,7 +235,7 @@ function WorkLogForm({
   onSaved: () => void;
 }) {
   const { supabase,db } = useStore();
-  const config=defaultMetricConfiguration(db,projectId,"work");
+  const config=recordDefinition(log??{},defaultMetricConfiguration(db,projectId,"work"));
   const [trackingValues,setTrackingValues]=useState<TrackingValues>(log?.trackingValues??{});
   const availableActivities = activities.filter(
     (row) => row.status === "Active" || row.id === log?.activityId,
@@ -352,7 +353,7 @@ function WorkLogForm({
   };
 
   return (
-    <Modal
+    <TrackingDefinitionProvider config={config}><Modal
       open
       onClose={onClose}
       title={`${log ? "Edit" : "Add"} Work Entry`}
@@ -470,7 +471,7 @@ function WorkLogForm({
           </Button>
         </div>
       </form>
-    </Modal>
+    </Modal></TrackingDefinitionProvider>
   );
 }
 
@@ -485,7 +486,7 @@ function WorkLogDetails({
 }) {
   const activity = activities.find((row) => row.id === log.activityId);
   return (
-    <Modal open onClose={onClose} title="Work entry details">
+    <RecordDefinitionBoundary record={log}><Modal open onClose={onClose} title="Work entry details">
       <dl className="details">
         <div><dt><TrackingFieldLabel label="Date"/></dt><dd>{displayDate(log.date)}</dd></div>
         <div><dt><TrackingFieldLabel label="Activity"/></dt><dd>{activity?.name ?? "Unavailable"}</dd></div>
@@ -499,7 +500,7 @@ function WorkLogDetails({
         <div><dt><TrackingFieldLabel label="Notes"/></dt><dd>{log.notes || "—"}</dd></div>
       <TrackingRecordValues record={log} details/>
       </dl>
-    </Modal>
+    </Modal></RecordDefinitionBoundary>
   );
 }
 
@@ -516,6 +517,7 @@ function SupabaseDailyWorkPage({
     cloudDailyWork,
     refreshDailyWork,
   } = useStore();
+  const legacyOnly=useLegacyHistory();
   const [tab, setTab] = useState<"logs" | "activities">("logs");
   const [search, setSearch] = useState("");
   const [editingActivity, setEditingActivity] = useState<
@@ -639,8 +641,7 @@ function SupabaseDailyWorkPage({
         action={
           tab === "logs" ? (
             <Button
-              onClick={() => setEditingLog("new")}
-              disabled={loading || !!error || !visibleActivities.some((row) => row.status === "Active")}
+              onClick={() => setEditingLog("new")} disabled={legacyOnly || (loading || !!error || !visibleActivities.some((row) => row.status === "Active"))}
             >
               <Plus size={16} /> Add Work Entry
             </Button>

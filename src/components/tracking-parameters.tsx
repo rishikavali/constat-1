@@ -1,5 +1,5 @@
 "use client";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, ArrowUp, ArrowDown } from "lucide-react";
 import {
   customTrackingDataTypes,
   customTrackingTypeLabels,
@@ -24,6 +24,7 @@ export function MetricParametersEditor({
   guidance,
   maxParameters = 20,
   defaultFields = false,
+  reorderable = false,
 }: {
   parameters: TrackingParameter[];
   setParameters: Dispatch<SetStateAction<TrackingParameter[]>>;
@@ -32,6 +33,7 @@ export function MetricParametersEditor({
   guidance?: string;
   maxParameters?: number;
   defaultFields?: boolean;
+  reorderable?: boolean;
 }) {
   const update = (id: string, changes: Partial<TrackingParameter>) =>
     setParameters((rows) =>
@@ -90,6 +92,47 @@ export function MetricParametersEditor({
             )}
           </div>
           <div className="metric-parameter-options">
+            {reorderable && (
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  aria-label={`Move ${parameter.name || `field ${index + 1}`} up`}
+                  disabled={index === 0}
+                  onClick={() =>
+                    setParameters((rows) => {
+                      const result = [...rows];
+                      [result[index - 1], result[index]] = [
+                        result[index],
+                        result[index - 1],
+                      ];
+                      return result;
+                    })
+                  }
+                >
+                  <ArrowUp size={14} /> Up
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  aria-label={`Move ${parameter.name || `field ${index + 1}`} down`}
+                  disabled={index === parameters.length - 1}
+                  onClick={() =>
+                    setParameters((rows) => {
+                      const result = [...rows];
+                      [result[index + 1], result[index]] = [
+                        result[index],
+                        result[index + 1],
+                      ];
+                      return result;
+                    })
+                  }
+                >
+                  <ArrowDown size={14} /> Down
+                </Button>
+              </>
+            )}
+
             <label className="tracking-checkbox">
               <input
                 type="checkbox"

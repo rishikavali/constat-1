@@ -45,6 +45,8 @@ import { DailyWorkPage } from "./cloud-daily-work";
 import { CloudDomainGate } from "./cloud-domain";
 import { CloudBillingGate } from "./cloud-billing-gate";
 import { SidebarGroup } from "./sidebar-group";
+import { trackingItems } from "@/lib/tracking-workspace";
+import { VersionedTrackingPage } from "./versioned-tracking";
 import { TrackingDisplayProvider } from "./tracking-display";
 import {
   siteTrackingWorkspace,
@@ -202,7 +204,7 @@ export function AppShell() {
       </div>
     );
   const props = { projectId, companyId };
-  const content =
+  const baseContent =
     pathname === "/purchase-requests" &&
     role === "Super Admin" &&
     mode === "demo" ? (
@@ -346,6 +348,8 @@ export function AppShell() {
         action={<Link href="/dashboard">Go to dashboard</Link>}
       />
     );
+  const selectedTemplate = trackingItems.find(item=>item.href===pathname&&!("retired" in item));
+  const content = selectedTemplate && projectId ? <CloudDomainGate domains={["customTracking"]}><VersionedTrackingPage key={`${projectId}:${selectedTemplate.id}`} id={selectedTemplate.id as import("@/lib/default-tracking").DefaultMetricId} projectId={projectId} legacy={baseContent}/></CloudDomainGate> : baseContent;
   return (
     <div
       className={`app-shell ${sidebarCollapsed ? "sidebar-is-collapsed" : ""}`}

@@ -42,9 +42,15 @@ export type Database = {
   }
   public: {
     Tables: RegistrationTables & RazorpayTestTables & RazorpayLiveTables & {
+      default_tracking_entries: {
+        Row: {id:string;organization_id:string;project_id:string;metric_id:string;definition:Json;field_values:Json;record_date:string;created_at:string;updated_at:string};
+        Insert: {id:string;organization_id:string;project_id:string;metric_id:string;definition:Json;field_values:Json;record_date:string};
+        Update: {definition?:Json;field_values?:Json;record_date?:string}; Relationships: [];
+      }
       project_tracking_workspaces: {
         Row: {
           default_group_overrides?: Json
+          default_metric_versions?: Json
           default_metric_overrides?: Json
           created_at: string
           created_by: string | null
@@ -63,6 +69,7 @@ export type Database = {
         }
         Insert: {
           default_group_overrides?: Json
+          default_metric_versions?: Json
           default_metric_overrides?: Json
           created_at?: string
           created_by?: string | null
@@ -81,6 +88,7 @@ export type Database = {
         }
         Update: {
           default_group_overrides?: Json
+          default_metric_versions?: Json
           default_metric_overrides?: Json
           created_at?: string
           created_by?: string | null

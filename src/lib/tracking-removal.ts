@@ -223,6 +223,22 @@ function deletionSelection(
         )
           add(key, row.id);
     }
+  const machineIds = new Set([
+    ...db.machines.filter(r => r.projectId === projectId).map(r => r.id),
+    ...db.defaultTrackingEntries.filter(r => r.projectId === projectId && r.metricId === "machinery").map(r => r.id),
+  ]);
+  const employeeIds = new Set([
+    ...db.employees.filter(r => r.projectId === projectId && builtinIds.includes((r.employeeType ?? "Technical") === "Technical" ? "employees" : "non-technical-employees")).map(r => r.id),
+    ...db.defaultTrackingEntries.filter(r => r.projectId === projectId && ["employees", "non-technical-employees"].includes(r.metricId) && builtinIds.includes(r.metricId)).map(r => r.id),
+  ]);
+  for (const row of db.defaultTrackingEntries) {
+    if (row.projectId !== projectId) continue;
+    if (builtinIds.includes(row.metricId) ||
+        (builtinIds.includes("machinery") && row.metricId === "diesel" && machineIds.has(row.values.machineId)) ||
+        (row.metricId === "attendance" && employeeIds.has(row.values.employeeId))) {
+      add("defaultTrackingEntries", row.id);
+    }
+  }
   for (const row of db.customTrackingDefinitions)
     if (row.projectId === projectId && definitionIds.includes(row.id))
       add("customTrackingDefinitions", row.id);

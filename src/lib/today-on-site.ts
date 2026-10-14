@@ -1,3 +1,4 @@
+import { projectVersionedEntries } from "./versioned-tracking";
 import type { Database } from "./models";
 import { severities } from "./operations-models";
 import { workspaceTrackingItems, siteTrackingWorkspace } from "./tracking-workspace";
@@ -75,6 +76,7 @@ export function todayOnSiteItems(
   projectId: string,
   date: string,
 ) {
+  db=projectVersionedEntries(db);
   const enabled = new Set(
     workspaceTrackingItems(db, projectId).map((item) => item.id),
   );
@@ -101,7 +103,7 @@ export function todayOnSiteItems(
             )!.href,
           }
         : {}),
-      recorded: db[item.collection].some(
+      recorded: db.defaultTrackingEntries.some(row=>row.projectId===projectId&&row.date===date&&(item.id==="materials" ? ["steel","cement","fine-aggregate","coarse-aggregate"].includes(row.metricId)&&enabled.has(row.metricId) : item.id===row.metricId)) || db[item.collection].some(
         (row) =>
           row.projectId === projectId &&
           row.date === date &&
@@ -119,6 +121,7 @@ export function todayOnSiteItems(
 
 // Current unresolved issues are independent of the dashboard's selected dates.
 export function mostUrgentSiteIssue(db: Database, projectId: string) {
+  db=projectVersionedEntries(db);
   return db.issues
     .filter(
       (issue) => issue.projectId === projectId && issue.status !== "Resolved",

@@ -115,7 +115,8 @@ export const defaultMetricOverrideSchema = z.object({
   name: required,
   description: z.string().trim().max(2000).default(""),
   group: required,
-  parameters: z.array(trackingParameterSchema).max(50),
+  parameters: z.array(trackingParameterSchema).min(1).max(50),
+  version: z.number().int().positive().optional(),
 }).superRefine((metric, ctx) => {
   if (new Set(metric.parameters.map(p => p.id)).size !== metric.parameters.length ||
       new Set(metric.parameters.map(p => p.name.toLowerCase())).size !== metric.parameters.length)
@@ -128,6 +129,7 @@ export const trackingWorkspaceSchema = z
     defaultsVersion: z.literal(2).optional(),
     defaultGroupOverrides: z.array(trackingGroupSchema.extend({id:z.enum(trackingGroups)})).max(6).optional(),
     defaultMetricOverrides: z.array(defaultMetricOverrideSchema).max(14).optional(),
+    defaultMetricVersions: z.array(defaultMetricOverrideSchema).optional(),
     hiddenItems: z
       .array(z.enum(trackingItems.map((item) => item.id)))
       .default([]),

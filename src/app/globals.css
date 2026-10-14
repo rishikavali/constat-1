@@ -2286,6 +2286,11 @@ td strong {
 .metric-form-fields .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .metric-parameter-options .tracking-checkbox { padding: 0; border: 0; align-items: center; font-size: 13px; }
 .metric-parameter-options .tracking-checkbox input { flex-shrink: 0; margin: 0; }
+/* Keep template consequences readable instead of inheriting the horizontal info-note layout. */
+.metric-configuration-form > .info-note { display: block; }
+.metric-configuration-form > .info-note h3 { margin: 0 0 10px; }
+.metric-configuration-form > .info-note ul { margin: 0 0 14px; padding-left: 20px; }
+.metric-configuration-form > .info-note .tracking-checkbox { max-width: 100%; }
 .metric-configuration-form .form-error, .modal .metric-form-fields + .form-error { color: #ae2c2c; font-size: 13px; margin-top: 16px; }
 .metric-parameters-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .metric-parameters-heading h3 { margin: 0; font-size: 16px; }

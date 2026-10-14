@@ -1,4 +1,5 @@
 "use client";
+import { recordDefinition } from "@/lib/versioned-tracking";
 
 import { useState } from "react";
 import { Plus } from "lucide-react";
@@ -8,7 +9,7 @@ import { machineSchema, machineTypes, type Machine } from "@/lib/models";
 import { newId } from "@/lib/id";
 import { defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
 import { DefaultTrackingFields } from "./default-tracking-fields";
-import { TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
+import { useLegacyHistory, TrackingDefinitionProvider, RecordDefinitionBoundary, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import {
   machineFromRow,
   machineryErrorMessage,
@@ -43,7 +44,7 @@ function MachineDetails({
   onClose: () => void;
 }) {
   return (
-    <Modal
+    <RecordDefinitionBoundary record={machine}><Modal
       open
       onClose={onClose}
       title="Record details"
@@ -76,7 +77,7 @@ function MachineDetails({
           <dd>{new Date(machine.updatedAt).toLocaleString("en-IN")}</dd>
         </div>
       </dl>
-    </Modal>
+    </Modal></RecordDefinitionBoundary>
   );
 }
 
@@ -94,7 +95,7 @@ function MachineForm({
   onSaved: (machine: Machine) => void;
 }) {
   const { supabase, db } = useStore();
-  const config=defaultMetricConfiguration(db,projectId,"machinery");
+  const config=recordDefinition(machine??{},defaultMetricConfiguration(db,projectId,"machinery"));
   const [trackingValues,setTrackingValues]=useState<TrackingValues>(machine?.trackingValues??{});
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -162,7 +163,7 @@ function MachineForm({
   });
 
   return (
-    <Modal
+    <TrackingDefinitionProvider config={config}><Modal
       open
       onClose={onClose}
       title={`${machine ? "Edit" : "Add"} Machine`}
@@ -238,7 +239,7 @@ function MachineForm({
           </Button>
         </div>
       </form>
-    </Modal>
+    </Modal></TrackingDefinitionProvider>
   );
 }
 
@@ -250,6 +251,7 @@ function SupabaseMachineryPage({
   companyId: string;
 }) {
   const { supabase, role, cloudDomains, refreshCloudDomain } = useStore();
+  const legacyOnly=useLegacyHistory();
   const domain = cloudDomains.machinery;
   const scoped =
     domain.organizationId === companyId && domain.projectId === projectId;
@@ -307,8 +309,7 @@ function SupabaseMachineryPage({
         description="Manage the machines working on this site."
         action={
           <Button
-            onClick={() => setEditing("new")}
-            disabled={!writable || loading || !!loadError}
+            onClick={() => setEditing("new")} disabled={legacyOnly || (!writable || loading || !!loadError)}
           >
             <Plus size={16} />
             Add Machine
@@ -358,8 +359,7 @@ function SupabaseMachineryPage({
           action={
             <Button
               variant="secondary"
-              onClick={() => setEditing("new")}
-              disabled={!writable}
+              onClick={() => setEditing("new")} disabled={legacyOnly || (!writable)}
             >
               Add Machine
             </Button>

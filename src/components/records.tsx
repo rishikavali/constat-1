@@ -30,7 +30,7 @@ import {
   Table,
 } from "./ui";
 import { RecordForm } from "./record-form";
-import { TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
+import { useLegacyHistory, RecordDefinitionBoundary, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import { canWrite } from "@/lib/permissions";
 import { ConsumptionSummary } from "./consumption-summary";
 import { DateRange } from "./filters";
@@ -127,7 +127,7 @@ export function RecordDetails({
   db: Database;
 }) {
   return (
-    <Modal
+    <RecordDefinitionBoundary record={row}><Modal
       open
       onClose={onClose}
       title="Record details"
@@ -195,7 +195,7 @@ export function RecordDetails({
           alt="Saved meter photo"
         />
       )}
-    </Modal>
+    </Modal></RecordDefinitionBoundary>
   );
 }
 export function RecordsPage({
@@ -215,6 +215,7 @@ export function RecordsPage({
 }) {
   const { db, repo, role, deleteOperationalRecord } = useStore();
   const writable = canWrite(role, kind);
+  const legacyOnly=useLegacyHistory();
   const [area, setArea] = useState("");
   const [search, setSearch] = useState("");
   const [from, setFrom] = useState("");
@@ -502,7 +503,7 @@ export function RecordsPage({
         title={title}
         description={description}
         action={
-          <Button onClick={add} disabled={!writable}>
+          <Button onClick={add} disabled={legacyOnly || !writable}>
             <Plus size={16} />
             Add {singular}
           </Button>
@@ -620,7 +621,7 @@ export function RecordsPage({
         columns={columns}
         empty={`No ${title.toLowerCase()} records found.`}
         action={
-          <Button variant="secondary" onClick={add} disabled={!writable}>
+          <Button variant="secondary" onClick={add} disabled={legacyOnly || !writable}>
             Add {singular}
           </Button>
         }

@@ -1,3 +1,4 @@
+import { versionedNumericSummaries } from "./versioned-tracking";
 import catalog from "./default-tracking-catalog.json";
 import type { Collection, Database } from "./models";
 import {
@@ -14,14 +15,15 @@ import {
 export const defaultTrackingCatalog = catalog;
 export type DefaultMetricId = keyof typeof catalog;
 export type TrackingValues = Record<string, string>;
-export function trackingValuesFromRow(row: { tracking_values?: unknown }) {
+export function trackingValuesFromRow(row: { tracking_values?: unknown; tracking_definition?: unknown }) {
   const value = row.tracking_values;
+  const snapshot = row.tracking_definition ? {trackingDefinition:row.tracking_definition} : {};
   return value &&
     typeof value === "object" &&
     !Array.isArray(value) &&
     Object.keys(value).length
-    ? { trackingValues: value as TrackingValues }
-    : {};
+    ? { ...snapshot, trackingValues: value as TrackingValues }
+    : snapshot;
 }
 export function coreParameters(id: DefaultMetricId): TrackingParameter[] {
   return catalog[id].parameters as TrackingParameter[];
@@ -40,6 +42,7 @@ export function defaultMetricConfiguration(
       description: catalog[id].description,
       group: item.group,
       parameters: coreParameters(id),
+      version: Math.max(1,...(settings.defaultMetricVersions??[]).filter(v=>v.id===id).map(v=>v.version??1)),
     }
   );
 }
@@ -93,6 +96,7 @@ export function defaultMetricRecords(
       projectId?: string;
       createdAt: string;
       trackingValues?: TrackingValues;
+      trackingDefinition?: unknown;
     }>
   ).filter(
     (row) =>
@@ -122,56 +126,10 @@ export function validateDefaultConfiguration(
   next: TrackingWorkspace,
 ) {
   for (const config of next.defaultMetricOverrides ?? []) {
-    const id = config.id as DefaultMetricId;
-    for (const core of coreParameters(id)) {
-      const p = config.parameters.find((row) => row.id === core.id);
-      if (
-        !p ||
-        p.dataType !== core.dataType ||
-        p.unit !== core.unit ||
-        p.required !== core.required ||
-        p.showOnDashboard
-      )
-        throw new Error(
-          `${core.name} must keep its existing type, unit and validation rules.`,
-        );
-    }
-    if (defaultExtraParameters(config).length > 20)
-      throw new Error("Add up to 20 additional parameters per metric.");
-    const previous = defaultMetricConfiguration(db, projectId, id);
-    for (const p of defaultExtraParameters(previous)) {
-      const replacement = config.parameters.find((row) => row.id === p.id);
-      if (
-        recordedDefaultParameter(db, projectId, id, p.id) &&
-        (!replacement ||
-          replacement.dataType !== p.dataType ||
-          replacement.unit !== p.unit)
-      )
-        throw new Error(
-          "Recorded parameters must keep their type and unit. Add a new parameter instead.",
-        );
-    }
+    if (config.parameters.length < 1 || config.parameters.length > 50)
+      throw new Error("Use between 1 and 50 fields per metric.");
   }
-  // Dropping an override with recorded values would orphan their definitions.
-  for (const previous of siteTrackingWorkspace(db, projectId)
-    .defaultMetricOverrides ?? []) {
-    if (
-      !(next.defaultMetricOverrides ?? []).some(
-        (row) => row.id === previous.id,
-      ) &&
-      defaultExtraParameters(previous).some((p) =>
-        recordedDefaultParameter(
-          db,
-          projectId,
-          previous.id as DefaultMetricId,
-          p.id,
-        ),
-      )
-    )
-      throw new Error(
-        "Keep the configuration for additional fields with recorded data.",
-      );
-  }
+
 }
 export function validateDefaultValues(
   config: DefaultMetricOverride,
@@ -224,41 +182,5 @@ export function defaultMetricSummaries(
   from: string,
   to: string,
 ) {
-  const settings = siteTrackingWorkspace(db, projectId);
-  return (settings.defaultMetricOverrides ?? [])
-    .filter(
-      (config) =>
-        !settings.hiddenItems.includes(config.id) &&
-        !(settings.hiddenGroups ?? []).includes(config.group) &&
-        !(settings.deletedItems ?? []).includes(config.id),
-    )
-    .flatMap((config) =>
-      defaultExtraParameters(config)
-        .filter((p) => p.dataType === "number" && p.showOnDashboard)
-        .map((p) => {
-          const values = defaultMetricRecords(
-            db,
-            projectId,
-            config.id as DefaultMetricId,
-          )
-            .filter((row) => {
-              const date =
-                "date" in row
-                  ? String(row.date)
-                  : new Date(row.createdAt).toLocaleDateString("en-CA", {
-                      timeZone: "Asia/Kolkata",
-                    });
-              return date >= from && date <= to;
-            })
-            .map((row) => row.trackingValues?.[p.id])
-            .filter((v): v is string => !!v?.trim());
-          return {
-            key: `default:${config.id}:${p.id}`,
-            label: `${config.name} · ${p.name}`,
-            unit: p.unit,
-            count: values.length,
-            total: values.reduce((sum, v) => sum + Number(v), 0),
-          };
-        }),
-    );
+  return versionedNumericSummaries(db,projectId,from,to);
 }

@@ -1,3 +1,4 @@
+import { versionedTrackingEntrySchema } from "@/lib/versioned-tracking";
 import type {
   Collection,
   Database as LocalDatabase,
@@ -44,6 +45,7 @@ export const collectionDomain: Record<CloudCollection, CloudDomain> = {
   customTrackingDefinitions: "customTracking",
   customTrackingEntries: "customTracking",
   trackingWorkspaces: "customTracking",
+  defaultTrackingEntries: "customTracking",
 };
 
 type Client = ReturnType<typeof createClient>;
@@ -378,10 +380,13 @@ function commonInsert(record: { id: string; projectId: string }, organizationId:
   };
 }
 
+export function versionedEntryFromRow(row: Tables["default_tracking_entries"]["Row"]) {
+ return versionedTrackingEntrySchema.parse({id:row.id,projectId:row.project_id,metricId:row.metric_id,definition:row.definition,values:row.field_values,date:row.record_date,...timestamps(row)});
+}
 export function trackingWorkspaceFromRow(row: Tables["project_tracking_workspaces"]["Row"]) {
   return upgradeTrackingWorkspace(trackingWorkspaceSchema.parse({
     id: row.id, projectId: row.project_id, defaultsVersion: row.defaults_version === 2 ? 2 : undefined, hiddenItems: row.hidden_items,
-    customItems: row.custom_items, groups: row.tracking_groups ?? [], hiddenGroups: row.hidden_groups ?? [], deletedItems: row.deleted_items ?? [], deletedGroups: row.deleted_groups ?? [], defaultGroupOverrides:row.default_group_overrides ?? [],defaultMetricOverrides:row.default_metric_overrides ?? [], ...timestamps(row),
+    customItems: row.custom_items, groups: row.tracking_groups ?? [], hiddenGroups: row.hidden_groups ?? [], deletedItems: row.deleted_items ?? [], deletedGroups: row.deleted_groups ?? [], defaultGroupOverrides:row.default_group_overrides ?? [],defaultMetricOverrides:row.default_metric_overrides ?? [],defaultMetricVersions:row.default_metric_versions??[], ...timestamps(row),
   }));
 }
 
@@ -400,6 +405,12 @@ export async function saveCloudRecord<K extends CloudCollection>(
   exists: boolean,
 ): Promise<RecordFor<K>> {
   switch (collection) {
+    case "defaultTrackingEntries": {
+      const value=versionedTrackingEntrySchema.parse(record);
+      const payload={definition:value.definition,field_values:value.values,record_date:value.date};
+      const query=exists?supabase.from("default_tracking_entries").update(payload).eq("id",value.id).eq("project_id",value.projectId):supabase.from("default_tracking_entries").insert({...payload,id:value.id,organization_id:organizationId,project_id:value.projectId,metric_id:value.metricId});
+      return versionedEntryFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+    }
     case "trackingWorkspaces": {
       const value = upgradeTrackingWorkspace(trackingWorkspaceSchema.parse(record));
       const row = await resultOrThrow(await supabase.from("project_tracking_workspaces").upsert({
@@ -648,6 +659,7 @@ const collectionTable = {
   customTrackingDefinitions: "custom_tracking_definitions",
   customTrackingEntries: "custom_tracking_entries",
   trackingWorkspaces: "project_tracking_workspaces",
+  defaultTrackingEntries: "default_tracking_entries",
 } as const;
 
 export async function deleteCloudRecord(
@@ -657,7 +669,7 @@ export async function deleteCloudRecord(
   organizationId: string,
   projectId: string,
 ) {
-  if (collection === "customTrackingEntries" || collection === "trackingWorkspaces")
+  if (collection === "defaultTrackingEntries" || collection === "customTrackingEntries" || collection === "trackingWorkspaces")
     throw new Error("Custom Tracking history cannot be deleted.");
   const result = await supabase
     .from(collectionTable[collection])

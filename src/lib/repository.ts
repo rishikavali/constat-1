@@ -1,3 +1,4 @@
+import { advanceDefaultVersions, validateVersionedStock, recordDefinition, validateVersionedValues, legacyMetricRecords } from "./versioned-tracking";
 import { trackingDeletionPlan, deleteTrackingSelection, type TrackingTarget } from "./tracking-removal";
 import type { Access } from "./auth-models";
 import { migrateDatabase } from "./migrations";
@@ -16,7 +17,7 @@ import {
   employeeTypeOf,
 } from "./models";
 import { inventory } from "./statistics";
-import { defaultMetricConfiguration, defaultMetricForRecord, validateDefaultConfiguration, validateDefaultValues } from "./default-tracking";
+import { defaultTrackingCatalog, type DefaultMetricId, defaultMetricConfiguration, defaultMetricForRecord, validateDefaultConfiguration, validateDefaultValues } from "./default-tracking";
 import { protectMetricHistory, validateMetricEntry, customTrackingDefinitionSchema,
   type CustomTrackingDefinition,
   type CustomTrackingEntry,
@@ -316,9 +317,31 @@ export class Repository {
     this.assertRecord(record);
     const oldRecord = this.db[collection].find((r) => r.id === record.id);
     if (oldRecord) this.assertRecord(oldRecord);
-    if (collection === "trackingWorkspaces") validateDefaultConfiguration(this.db, record.id, record as RecordFor<"trackingWorkspaces">);
+    if (collection === "trackingWorkspaces") {
+      validateDefaultConfiguration(this.db, record.id, record as RecordFor<"trackingWorkspaces">);
+      // Snapshot legacy definitions before any site configuration changes.
+      const oldDb=structuredClone(this.db);
+      for(const id of Object.keys(defaultTrackingCatalog) as DefaultMetricId[])for(const r of legacyMetricRecords(this.db,record.id,id)){
+        const stored=(oldDb[defaultTrackingCatalog[id].collection as Collection] as Array<{id:string;trackingDefinition?:unknown}>).find(row=>row.id===r.id)!;
+        stored.trackingDefinition ??= defaultMetricConfiguration(this.db,record.id,id);
+      }
+      this.db=oldDb;
+      record=advanceDefaultVersions(this.db,record.id,record as RecordFor<"trackingWorkspaces">) as RecordFor<K>;
+    }
+    if(collection === "defaultTrackingEntries") {
+      const entry=record as RecordFor<"defaultTrackingEntries">;
+      if(oldRecord){const previous=oldRecord as typeof entry;if(previous.projectId!==entry.projectId||previous.metricId!==entry.metricId||JSON.stringify(previous.definition)!==JSON.stringify(entry.definition))throw new Error("Historical configuration cannot change.");}
+      else if(JSON.stringify(entry.definition)!==JSON.stringify(defaultMetricConfiguration(this.db,entry.projectId,entry.metricId)))throw new Error("The configuration changed. Reopen the entry form.");
+      if(!canWrite(this.access()!.role,defaultTrackingCatalog[entry.metricId].collection as Collection))throw new Error("Only a Super Admin can configure master data.");
+      validateVersionedValues(entry.definition,entry.values);
+      validateVersionedStock(this.db,entry);
+    }
     const metricId = defaultMetricForRecord(collection, record as unknown as Record<string, unknown>);
-    if (metricId && "projectId" in record) validateDefaultValues(defaultMetricConfiguration(this.db, record.projectId, metricId), record.trackingValues ?? {}, !oldRecord);
+    if (metricId && "projectId" in record) {
+      const definition=recordDefinition(oldRecord??record,defaultMetricConfiguration(this.db,record.projectId,metricId));
+      record={...record,trackingDefinition:definition};
+      validateDefaultValues(definition,"trackingValues" in record ? record.trackingValues??{} : {},!oldRecord);
+    }
     if (collection === "customTrackingDefinitions" && oldRecord) {
       const previous = oldRecord as CustomTrackingDefinition;
       const definition = record as CustomTrackingDefinition;
@@ -509,13 +532,14 @@ export class Repository {
       const record = {
         ...entry,
         trackingValues:entry.trackingValues??old?.trackingValues,
+        trackingDefinition:old?.trackingDefinition??defaultMetricConfiguration(this.db,projectId,"attendance"),
         projectId,
         date,
         id: old?.id ?? newId(),
         createdAt: old?.createdAt ?? stamp,
         updatedAt: stamp,
       };
-      validateDefaultValues(defaultMetricConfiguration(this.db, projectId, "attendance"), record.trackingValues ?? {}, !old);
+      validateDefaultValues(recordDefinition(record,defaultMetricConfiguration(this.db, projectId, "attendance")), record.trackingValues ?? {}, !old);
       next.attendance = next.attendance.filter((r) => r.id !== record.id);
       next.attendance.push(record);
     }

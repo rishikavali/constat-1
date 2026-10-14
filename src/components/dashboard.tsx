@@ -25,13 +25,19 @@ import {
 } from "lucide-react";
 import { OperationsOverview } from "./operations-overview";
 import { useStore } from "./store";
-import { inventory, statistics } from "@/lib/statistics";
+import { configuredMaterialInventory } from "@/lib/versioned-tracking";
+import { statistics } from "@/lib/statistics";
 import { displayDate, money, number } from "@/lib/format";
 import { boundedDashboardRange } from "@/lib/dashboard-date-range";
-import { units } from "@/lib/models";
+
 import { DateRange } from "./filters";
 import { Badge, Button, PageHeading, Stat } from "./ui";
-import { defaultMetricSummaries, defaultMetricLabel, materialMetricIds, type DefaultMetricId } from "@/lib/default-tracking";
+import {
+  defaultMetricSummaries,
+  defaultMetricLabel,
+  materialMetricIds,
+  type DefaultMetricId,
+} from "@/lib/default-tracking";
 import { siteTrackingWorkspace, trackingItems } from "@/lib/tracking-workspace";
 import { customMetricSummaries } from "@/lib/custom-tracking";
 import type { CloudDomain } from "@/lib/supabase/operations";
@@ -113,13 +119,9 @@ function Inventory({
   recordedOnly?: boolean;
 }) {
   const { db } = useStore();
-  const entries = db.transactions.filter((row) => row.projectId === projectId);
-  const rows = inventory(db, projectId).filter(
-    (row) =>
-      !recordedOnly || entries.some((entry) => entry.material === row.material),
+  const rows = configuredMaterialInventory(db, projectId).filter(
+    (row) => !recordedOnly || row.count > 0,
   );
-  const hasType = (material: string, type: string) =>
-    entries.some((entry) => entry.material === material && entry.type === type);
   return (
     <div className="panel table-scroll">
       <table>
@@ -134,19 +136,26 @@ function Inventory({
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.material}>
+            <tr key={`${r.material}:${r.unit}`}>
               <td>
-                <strong>{defaultMetricLabel(db,projectId,materialMetricIds[r.material],r.material)}</strong>
+                <strong>
+                  {defaultMetricLabel(
+                    db,
+                    projectId,
+                    materialMetricIds[r.material],
+                    r.material,
+                  )}
+                </strong>
               </td>
               <td>
-                {!recordedOnly || hasType(r.material, "Received") ? (
+                {!recordedOnly || r.received > 0 ? (
                   number(r.received)
                 ) : (
                   <span aria-label="No receipt entries">—</span>
                 )}
               </td>
               <td>
-                {!recordedOnly || hasType(r.material, "Consumed") ? (
+                {!recordedOnly || r.consumed > 0 ? (
                   number(r.consumed)
                 ) : (
                   <span aria-label="No consumption entries">—</span>
@@ -155,7 +164,7 @@ function Inventory({
               <td>
                 <strong>{number(r.available)}</strong>
               </td>
-              <td className="muted">{units[r.material]}</td>
+              <td className="muted">{r.unit || "—"}</td>
             </tr>
           ))}
         </tbody>
@@ -176,11 +185,21 @@ export function Dashboard({ projectId }: { projectId: string }) {
   } = useStore();
   const now = useKolkataToday();
   const [range, setRange] = useState(() => ({ projectId, from: now, to: now }));
-  const boundary = useSiteDateBoundary(projectId, mode, user?.id ?? "", selection.companyId);
+  const boundary = useSiteDateBoundary(
+    projectId,
+    mode,
+    user?.id ?? "",
+    selection.companyId,
+  );
   const minimumDate = boundary.minimumDate;
   // Normalize every render before any calculation: restored ranges cannot bypass the boundary.
   const { from, to } = boundary.ready
-    ? boundedDashboardRange(range.projectId === projectId ? range.from : now, range.projectId === projectId ? range.to : now, minimumDate, now)
+    ? boundedDashboardRange(
+        range.projectId === projectId ? range.from : now,
+        range.projectId === projectId ? range.to : now,
+        minimumDate,
+        now,
+      )
     : { from: now, to: now };
   const [dieselMode, setDieselMode] = useState("litres");
   const [workforceMode, setWorkforceMode] = useState("workforce");
@@ -188,9 +207,15 @@ export function Dashboard({ projectId }: { projectId: string }) {
     () => statistics(db, projectId, from, to),
     [db, projectId, from, to],
   );
-  const stock = useMemo(() => inventory(db, projectId), [db, projectId]);
+  const stock = useMemo(
+    () => configuredMaterialInventory(db, projectId),
+    [db, projectId],
+  );
   const customMetrics = useMemo(
-    () => [...customMetricSummaries(db, projectId, from, to), ...defaultMetricSummaries(db, projectId, from, to)],
+    () => [
+      ...customMetricSummaries(db, projectId, from, to),
+      ...defaultMetricSummaries(db, projectId, from, to),
+    ],
     [db, projectId, from, to],
   );
   const presence = useMemo(
@@ -201,9 +226,18 @@ export function Dashboard({ projectId }: { projectId: string }) {
     () => dashboardTrend(s.trend, presence),
     [s.trend, presence],
   );
-  const settings=siteTrackingWorkspace(db,projectId);
-  const metricText=(id:DefaultMetricId,fallback:string,suffix="")=>settings.defaultMetricOverrides?.some(row=>row.id===id && row.name!==trackingItems.find(item=>item.id===id)?.label)?`${defaultMetricLabel(db,projectId,id)}${suffix?` · ${suffix}`:""}`:fallback;
-  const groupText=(id:string,fallback:string)=>settings.defaultGroupOverrides?.find(row=>row.id===id)?.name??fallback;
+  const settings = siteTrackingWorkspace(db, projectId);
+  const metricText = (id: DefaultMetricId, fallback: string, suffix = "") =>
+    settings.defaultMetricOverrides?.some(
+      (row) =>
+        row.id === id &&
+        row.name !== trackingItems.find((item) => item.id === id)?.label,
+    )
+      ? `${defaultMetricLabel(db, projectId, id)}${suffix ? ` · ${suffix}` : ""}`
+      : fallback;
+  const groupText = (id: string, fallback: string) =>
+    settings.defaultGroupOverrides?.find((row) => row.id === id)?.name ??
+    fallback;
   const multi = from !== to;
   const project = db.projects.find((p) => p.id === projectId);
   const daily = multi
@@ -269,9 +303,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
       <div className="dashboard-toolbar">
         <h2 className="period-label">
           <span className="live-dot" />
-          {from === now && to === now
-            ? "Today’s activity"
-            : "Selected period"}
+          {from === now && to === now ? "Today’s activity" : "Selected period"}
           <span className="muted">· {project?.siteName}</span>
         </h2>
         <div className="dashboard-date-options" aria-busy={boundary.loading}>
@@ -293,8 +325,14 @@ export function Dashboard({ projectId }: { projectId: string }) {
           />
           {boundary.error && (
             <div className="dashboard-date-status" role="alert">
-              <span>Date options could not be loaded. Today is still available.</span>
-              <button type="button" className="text-link" onClick={boundary.retry}>
+              <span>
+                Date options could not be loaded. Today is still available.
+              </span>
+              <button
+                type="button"
+                className="text-link"
+                onClick={boundary.retry}
+              >
                 Retry date options
               </button>
             </div>
@@ -307,14 +345,26 @@ export function Dashboard({ projectId }: { projectId: string }) {
         </p>
       )}
       {todayPanel}
-      {(presence.hasRecords || customMetrics.some(metric=>metric.key.startsWith("default:")&&metric.count>0)) && (
+      {db.defaultTrackingEntries.some(
+        (entry) => entry.projectId === projectId,
+      ) && (
+        <p className="hint">
+          Standard summaries use compatible field types and units. Other values
+          remain in each metric’s history and selected numeric totals; units are
+          never converted automatically.
+        </p>
+      )}
+      {(presence.hasRecords ||
+        customMetrics.some(
+          (metric) => metric.key.startsWith("default:") && metric.count > 0,
+        )) && (
         <>
           {(presence.diesel || presence.attendance || presence.labour) && (
             <div className="stats-grid dashboard-stats">
               {costsStatus === "ready" && presence.diesel && (
                 <>
                   <Stat
-                    label={metricText("diesel","Diesel filled","filled")}
+                    label={metricText("diesel", "Diesel filled", "filled")}
                     value={
                       <>
                         {number(s.litres)} <em>L</em>
@@ -324,7 +374,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                     icon={<Fuel size={17} />}
                   />
                   <Stat
-                    label={metricText("diesel","Diesel cost","cost")}
+                    label={metricText("diesel", "Diesel cost", "cost")}
                     value={money(s.cost)}
                     detail={`${money(s.average)} average / L`}
                     icon={<IndianRupee size={17} />}
@@ -417,7 +467,13 @@ export function Dashboard({ projectId }: { projectId: string }) {
             <>
               <div className="section-heading custom-metrics-heading">
                 <div>
-                  <h2>{customMetrics.some(metric=>metric.key.startsWith("default:"))?"Site metrics":"Custom site metrics"}</h2>
+                  <h2>
+                    {customMetrics.some((metric) =>
+                      metric.key.startsWith("default:"),
+                    )
+                      ? "Site metrics"
+                      : "Custom site metrics"}
+                  </h2>
                   <span>
                     Sum of recorded values · selected dashboard period
                   </span>
@@ -436,8 +492,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                         label={label}
                         value={
                           <>
-                            {number(total)}{" "}
-                            {unit && <em>{unit}</em>}
+                            {number(total)} {unit && <em>{unit}</em>}
                           </>
                         }
                         detail={`${count} ${count === 1 ? "entry" : "entries"} · sum · ${displayDate(from)}${from === to ? "" : ` – ${displayDate(to)}`}`}
@@ -459,7 +514,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
           ) : null}
           <OperationsOverview projectId={projectId} from={from} to={to} />
           <div className="section-heading">
-            <h2>{groupText("Materials","Materials")} at a glance</h2>
+            <h2>{groupText("Materials", "Materials")} at a glance</h2>
             <Link href="/inventory">
               View inventory <ArrowUpRight size={15} />
             </Link>
@@ -477,17 +532,29 @@ export function Dashboard({ projectId }: { projectId: string }) {
               href="/materials"
               action="Add a material entry"
             />
+          ) : !stock.some((row) => presence.materials.has(row.material)) ? (
+            <DashboardEmptySection
+              title="Material inventory"
+              message="Stock calculation is unavailable for the current material templates. Their historical records are preserved."
+              href="/custom-tracking"
+              action="Manage Metrics"
+            />
           ) : (
             <div className="stats-grid four stock-stats">
               {stock
                 .filter((row) => presence.materials.has(row.material))
                 .map((r) => (
                   <Stat
-                    key={r.material}
-                    label={defaultMetricLabel(db,projectId,materialMetricIds[r.material],r.material)}
+                    key={`${r.material}:${r.unit}`}
+                    label={defaultMetricLabel(
+                      db,
+                      projectId,
+                      materialMetricIds[r.material],
+                      r.material,
+                    )}
                     value={
                       <>
-                        {number(r.available)} <em>{units[r.material]}</em>
+                        {number(r.available)} <em>{r.unit || "—"}</em>
                       </>
                     }
                     detail="Current stock · all dates"
@@ -506,7 +573,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
               <div className="panel chart-panel">
                 <div className="chart-heading">
                   <div>
-                    <h2>{metricText("diesel","Diesel")} trend</h2>
+                    <h2>{metricText("diesel", "Diesel")} trend</h2>
                     <p>
                       {dieselMode === "cost"
                         ? "Refuelling cost in rupees"
@@ -589,7 +656,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
               <div className="panel chart-panel">
                 <div className="chart-heading">
                   <div>
-                    <h2>{groupText("Attendance","Workforce")} trend</h2>
+                    <h2>{groupText("Attendance", "Workforce")} trend</h2>
                     <p>Daily attendance on site</p>
                   </div>
                   <select
@@ -694,20 +761,23 @@ export function Dashboard({ projectId }: { projectId: string }) {
               </div>
             )}
           </div>
-          {materialsStatus === "ready" && presence.materials.size > 0 && (
-            <>
-              <div className="section-heading">
-                <h2>Material inventory</h2>
-                <Link href="/materials">
-                  Open material log <ArrowUpRight size={15} />
-                </Link>
-              </div>
-              <Inventory projectId={projectId} recordedOnly />
-              <p className="hint">
-                — means no entries of that type. Stock uses all recorded dates.
-              </p>
-            </>
-          )}
+          {materialsStatus === "ready" &&
+            presence.materials.size > 0 &&
+            stock.some((row) => presence.materials.has(row.material)) && (
+              <>
+                <div className="section-heading">
+                  <h2>Material inventory</h2>
+                  <Link href="/materials">
+                    Open material log <ArrowUpRight size={15} />
+                  </Link>
+                </div>
+                <Inventory projectId={projectId} recordedOnly />
+                <p className="hint">
+                  — means no entries of that type. Stock uses all recorded
+                  dates.
+                </p>
+              </>
+            )}
         </>
       )}
     </>

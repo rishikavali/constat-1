@@ -27,17 +27,17 @@ import {
   WorkspaceReadGate,
   workspaceReadFailureMessage,
 } from "@/lib/supabase/session-state";
-import {
-  workActivityFromRow,
-  workLogFromRow,
-} from "@/lib/supabase/daily-work";
+import { workActivityFromRow, workLogFromRow } from "@/lib/supabase/daily-work";
 import {
   emptyCloudWorkspace,
   publicUserFromWorkspace,
   type CloudWorkspace,
 } from "@/lib/supabase/workspace";
 import type { CustomTrackingDefinition } from "@/lib/custom-tracking";
-import type { TrackingTarget, TrackingDeletionPlan } from "@/lib/tracking-removal";
+import type {
+  TrackingTarget,
+  TrackingDeletionPlan,
+} from "@/lib/tracking-removal";
 import type { TrackingGroup } from "@/lib/tracking-workspace";
 import type { Database as SupabaseDatabase } from "@/lib/supabase/database.types";
 import type { WorkActivity, WorkLog } from "@/lib/operations-models";
@@ -52,6 +52,7 @@ import {
   customDefinitionFromRow,
   customEntryFromRow,
   trackingWorkspaceFromRow,
+  versionedEntryFromRow,
   deleteCloudRecord,
   dieselFromRow,
   employeeFromRow,
@@ -68,6 +69,7 @@ import {
 } from "@/lib/supabase/operations";
 import {
   isMediaCollection,
+  versionedMediaRecord,
   mediaPaths,
   removePrivateMedia,
   queueMediaCleanup,
@@ -132,17 +134,30 @@ type ContextValue = {
     collection: K,
     record: RecordFor<K>,
   ) => Promise<void>;
-  previewTrackingDeletion: (projectId: string, target: TrackingTarget) => Promise<TrackingDeletionPlan>;
-  permanentlyDeleteTracking: (projectId: string, target: TrackingTarget, signature: string) => Promise<boolean>;
-  saveTrackingMetric: (definition: CustomTrackingDefinition, group: TrackingGroup) => Promise<void>;
-  deleteOperationalRecord: (collection: Collection, id: string) => Promise<void>;
+  previewTrackingDeletion: (
+    projectId: string,
+    target: TrackingTarget,
+  ) => Promise<TrackingDeletionPlan>;
+  permanentlyDeleteTracking: (
+    projectId: string,
+    target: TrackingTarget,
+    signature: string,
+  ) => Promise<boolean>;
+  saveTrackingMetric: (
+    definition: CustomTrackingDefinition,
+    group: TrackingGroup,
+  ) => Promise<void>;
+  deleteOperationalRecord: (
+    collection: Collection,
+    id: string,
+  ) => Promise<void>;
   saveAttendanceDay: (
     date: string,
     entries: Array<{
       employeeId: string;
       status: "Present" | "Absent";
       notes: string;
-      trackingValues?:Record<string,string>;
+      trackingValues?: Record<string, string>;
     }>,
   ) => Promise<void>;
   clearAttendanceDay: (date: string) => Promise<void>;
@@ -246,20 +261,23 @@ export function StoreProvider({
   const { repo, auth, purchases, supabase } = services;
   const [selection, setSelection] = useState({ companyId: "", projectId: "" });
   const [mode, setMode] = useState<IdentityMode>("loading");
-  const [workspace, setWorkspace] = useState<CloudWorkspace>(
-    emptyCloudWorkspace,
-  );
+  const [workspace, setWorkspace] =
+    useState<CloudWorkspace>(emptyCloudWorkspace);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [authError, setAuthError] = useState("");
-  const [cloudDailyWork, setCloudDailyWork] = useState<CloudDailyWorkState>(
-    emptyCloudDailyWork,
-  );
+  const [cloudDailyWork, setCloudDailyWork] =
+    useState<CloudDailyWorkState>(emptyCloudDailyWork);
   const [dailyWorkReloadToken, setDailyWorkReloadToken] = useState(0);
   const [cloudDomains, setCloudDomains] = useState(emptyCloudDomains);
   const [cloudDomainReloads, setCloudDomainReloads] = useState<
     Record<CloudDomain, number>
-  >(() => Object.fromEntries(cloudDomainNames.map((domain) => [domain, 0])) as Record<CloudDomain, number>);
+  >(
+    () =>
+      Object.fromEntries(
+        cloudDomainNames.map((domain) => [domain, 0]),
+      ) as Record<CloudDomain, number>,
+  );
   const modeRef = useRef<IdentityMode>("loading");
   const workspaceRef = useRef(workspace);
   const selectionRef = useRef(selection);
@@ -268,7 +286,10 @@ export function StoreProvider({
   const workspaceReadGateRef = useRef(new WorkspaceReadGate());
   const dailyWorkRequestRef = useRef(0);
   const cloudDomainRequestsRef = useRef<Record<CloudDomain, number>>(
-    Object.fromEntries(cloudDomainNames.map((domain) => [domain, 0])) as Record<CloudDomain, number>,
+    Object.fromEntries(cloudDomainNames.map((domain) => [domain, 0])) as Record<
+      CloudDomain,
+      number
+    >,
   );
 
   const switchRepositoryStorage = useCallback(
@@ -285,10 +306,13 @@ export function StoreProvider({
     setMode(next);
   }, []);
 
-  const updateSelection = useCallback((next: { companyId: string; projectId: string }) => {
-    selectionRef.current = next;
-    setSelection(next);
-  }, []);
+  const updateSelection = useCallback(
+    (next: { companyId: string; projectId: string }) => {
+      selectionRef.current = next;
+      setSelection(next);
+    },
+    [],
+  );
 
   const clearCloudWorkspace = useCallback(() => {
     const empty = emptyCloudWorkspace();
@@ -307,12 +331,15 @@ export function StoreProvider({
     repo.refreshAccess();
   }, [repo, switchRepositoryStorage, updateMode, updateSelection]);
 
-  const transitionIdentity = useCallback((userId: string | null, loading: boolean) => {
-    workspaceReadGateRef.current.transition(userId);
-    clearCloudWorkspace();
-    setAuthError("");
-    setReady(!loading);
-  }, [clearCloudWorkspace]);
+  const transitionIdentity = useCallback(
+    (userId: string | null, loading: boolean) => {
+      workspaceReadGateRef.current.transition(userId);
+      clearCloudWorkspace();
+      setAuthError("");
+      setReady(!loading);
+    },
+    [clearCloudWorkspace],
+  );
 
   const refreshDailyWork = useCallback(() => {
     setCloudDailyWork((current) =>
@@ -353,7 +380,9 @@ export function StoreProvider({
     return {
       role: membership.role === "super_admin" ? "Super Admin" : "Employee",
       projectIds: current.projects
-        .filter((project) => project.organization_id === membership.organization_id)
+        .filter(
+          (project) => project.organization_id === membership.organization_id,
+        )
         .map((project) => project.id),
       allProjects: false,
       organizationId: membership.organization_id,
@@ -407,41 +436,45 @@ export function StoreProvider({
     }
   }
 
-  const loadWorkspace = useCallback(async (
-    authUserOverride?: CloudWorkspace["authUser"],
-  ) => {
-    const gate = workspaceReadGateRef.current;
-    const requestId = gate.begin();
-    let requestUserId: string | null | undefined;
-    try {
-      const authUser =
-        authUserOverride === undefined
-          ? authUserFromResult(await supabase.auth.getUser())
-          : authUserOverride;
-      if (!gate.isLatest(requestId)) return false;
-      requestUserId = authUser?.id ?? null;
-      const adopted = gate.adopt(requestId, requestUserId);
-      if (!adopted.current) return false;
-      if (adopted.changed) {
-        clearCloudWorkspace();
-        setReady(false);
-      }
-      if (!authUser) {
-        clearCloudWorkspace();
+  const loadWorkspace = useCallback(
+    async (authUserOverride?: CloudWorkspace["authUser"]) => {
+      const gate = workspaceReadGateRef.current;
+      const requestId = gate.begin();
+      let requestUserId: string | null | undefined;
+      try {
+        const authUser =
+          authUserOverride === undefined
+            ? authUserFromResult(await supabase.auth.getUser())
+            : authUserOverride;
+        if (!gate.isLatest(requestId)) return false;
+        requestUserId = authUser?.id ?? null;
+        const adopted = gate.adopt(requestId, requestUserId);
+        if (!adopted.current) return false;
+        if (adopted.changed) {
+          clearCloudWorkspace();
+          setReady(false);
+        }
+        if (!authUser) {
+          clearCloudWorkspace();
+          if (!gate.isCurrent(requestId, requestUserId)) return false;
+          setAuthError("");
+          setReady(true);
+          return true;
+        }
+
+        switchRepositoryStorage(operationalStorageKey(authUser.id));
+
+        const profileResult = await supabase.rpc("ensure_my_profile");
+        if (profileResult.error) throw profileResult.error;
         if (!gate.isCurrent(requestId, requestUserId)) return false;
-        setAuthError("");
-        setReady(true);
-        return true;
-      }
 
-      switchRepositoryStorage(operationalStorageKey(authUser.id));
-
-      const profileResult = await supabase.rpc("ensure_my_profile");
-      if (profileResult.error) throw profileResult.error;
-      if (!gate.isCurrent(requestId, requestUserId)) return false;
-
-      const [profile, organizations, memberships, projects, projectMemberships] =
-        await Promise.all([
+        const [
+          profile,
+          organizations,
+          memberships,
+          projects,
+          projectMemberships,
+        ] = await Promise.all([
           supabase.from("profiles").select("*").eq("id", authUser.id).single(),
           supabase
             .from("organizations")
@@ -453,121 +486,124 @@ export function StoreProvider({
             .select("*")
             .order("created_at"),
           supabase.from("projects").select("*").order("name"),
-          supabase
-            .from("project_memberships")
-            .select("*")
-            .order("created_at"),
+          supabase.from("project_memberships").select("*").order("created_at"),
         ]);
-      const firstError = [
-        profile.error,
-        organizations.error,
-        memberships.error,
-        projects.error,
-        projectMemberships.error,
-      ].find(Boolean);
-      if (firstError) throw firstError;
+        const firstError = [
+          profile.error,
+          organizations.error,
+          memberships.error,
+          projects.error,
+          projectMemberships.error,
+        ].find(Boolean);
+        if (firstError) throw firstError;
 
-      const memberRows = memberships.data ?? [];
-      const profileIds = [...new Set(memberRows.map((row) => row.profile_id))];
-      const memberProfiles = profileIds.length
-        ? await supabase
-            .from("profiles")
-            .select("id, full_name, username")
-            .in("id", profileIds)
-        : { data: [], error: null };
-      if (memberProfiles.error) throw memberProfiles.error;
-      const profileById = new Map(
-        (memberProfiles.data ?? []).map((row) => [row.id, row]),
-      );
+        const memberRows = memberships.data ?? [];
+        const profileIds = [
+          ...new Set(memberRows.map((row) => row.profile_id)),
+        ];
+        const memberProfiles = profileIds.length
+          ? await supabase
+              .from("profiles")
+              .select("id, full_name, username")
+              .in("id", profileIds)
+          : { data: [], error: null };
+        if (memberProfiles.error) throw memberProfiles.error;
+        const profileById = new Map(
+          (memberProfiles.data ?? []).map((row) => [row.id, row]),
+        );
 
-      if (!gate.isCurrent(requestId, requestUserId)) return false;
-      const next: CloudWorkspace = {
-        authUser,
-        profile: profile.data,
-        organizations: organizations.data ?? [],
-        organizationMemberships: memberRows.map((row) => ({
-          ...row,
-          profile: profileById.get(row.profile_id) ?? null,
-        })),
-        projects: projects.data ?? [],
-        projectMemberships: projectMemberships.data ?? [],
-      };
-      workspaceRef.current = next;
-      setWorkspace(next);
-      updateMode("supabase");
+        if (!gate.isCurrent(requestId, requestUserId)) return false;
+        const next: CloudWorkspace = {
+          authUser,
+          profile: profile.data,
+          organizations: organizations.data ?? [],
+          organizationMemberships: memberRows.map((row) => ({
+            ...row,
+            profile: profileById.get(row.profile_id) ?? null,
+          })),
+          projects: projects.data ?? [],
+          projectMemberships: projectMemberships.data ?? [],
+        };
+        workspaceRef.current = next;
+        setWorkspace(next);
+        updateMode("supabase");
 
-      const ownOrganizationIds = new Set(
-        next.organizationMemberships
-          .filter(
-            (row) => row.profile_id === authUser.id && row.status === "approved",
-          )
-          .map((row) => row.organization_id),
-      );
-      let saved = { companyId: "", projectId: "" };
-      try {
-        saved = JSON.parse(
-          localStorage.getItem(workspacePreferenceKey(authUser.id)) ?? "null",
-        ) ?? { companyId: "", projectId: "" };
-      } catch {
-        /* Workspace selection is optional. */
-      }
-      const companyId = ownOrganizationIds.has(saved.companyId)
-        ? saved.companyId
-        : next.organizations.find((row) => ownOrganizationIds.has(row.id))?.id ??
-          "";
-      const allowedProjects = next.projects.filter(
-        (project) => project.organization_id === companyId,
-      );
-      const projectId = allowedProjects.some(
-        (project) => project.id === saved.projectId,
-      )
-        ? saved.projectId
-        : allowedProjects[0]?.id ?? "";
-      updateSelection({ companyId, projectId });
+        const ownOrganizationIds = new Set(
+          next.organizationMemberships
+            .filter(
+              (row) =>
+                row.profile_id === authUser.id && row.status === "approved",
+            )
+            .map((row) => row.organization_id),
+        );
+        let saved = { companyId: "", projectId: "" };
+        try {
+          saved = JSON.parse(
+            localStorage.getItem(workspacePreferenceKey(authUser.id)) ?? "null",
+          ) ?? { companyId: "", projectId: "" };
+        } catch {
+          /* Workspace selection is optional. */
+        }
+        const companyId = ownOrganizationIds.has(saved.companyId)
+          ? saved.companyId
+          : (next.organizations.find((row) => ownOrganizationIds.has(row.id))
+              ?.id ?? "");
+        const allowedProjects = next.projects.filter(
+          (project) => project.organization_id === companyId,
+        );
+        const projectId = allowedProjects.some(
+          (project) => project.id === saved.projectId,
+        )
+          ? saved.projectId
+          : (allowedProjects[0]?.id ?? "");
+        updateSelection({ companyId, projectId });
 
-      repo.syncWorkspaceCatalog(
-        next.organizations.map((organization) => ({
-          id: organization.id,
-          name: organization.name,
-          createdAt: isoTimestamp(organization.created_at),
-          updatedAt: isoTimestamp(organization.updated_at),
-        })),
-        next.projects.map((project) => ({
-          id: project.id,
-          companyId: project.organization_id,
-          name: project.name,
-          siteName: project.site_name,
-          location: project.location,
-          description: project.description ?? "",
-          startDate: project.start_date,
-          status: statusLabel(project.status),
-          createdAt: isoTimestamp(project.created_at),
-          updatedAt: isoTimestamp(project.updated_at),
-        })),
-      );
-      repo.refreshAccess();
-      setAuthError("");
-      setReady(true);
-      return true;
-    } catch (caught) {
-      if (
-        gate.isLatest(requestId) &&
-        (requestUserId === undefined || gate.isCurrent(requestId, requestUserId))
-      ) {
-        setAuthError(workspaceReadFailureMessage(caught));
+        repo.syncWorkspaceCatalog(
+          next.organizations.map((organization) => ({
+            id: organization.id,
+            name: organization.name,
+            createdAt: isoTimestamp(organization.created_at),
+            updatedAt: isoTimestamp(organization.updated_at),
+          })),
+          next.projects.map((project) => ({
+            id: project.id,
+            companyId: project.organization_id,
+            name: project.name,
+            siteName: project.site_name,
+            location: project.location,
+            description: project.description ?? "",
+            startDate: project.start_date,
+            status: statusLabel(project.status),
+            createdAt: isoTimestamp(project.created_at),
+            updatedAt: isoTimestamp(project.updated_at),
+          })),
+        );
+        repo.refreshAccess();
+        setAuthError("");
         setReady(true);
-        throw caught;
+        return true;
+      } catch (caught) {
+        if (
+          gate.isLatest(requestId) &&
+          (requestUserId === undefined ||
+            gate.isCurrent(requestId, requestUserId))
+        ) {
+          setAuthError(workspaceReadFailureMessage(caught));
+          setReady(true);
+          throw caught;
+        }
+        return false;
       }
-      return false;
-    }
-  }, [
-    clearCloudWorkspace,
-    repo,
-    supabase,
-    switchRepositoryStorage,
-    updateMode,
-    updateSelection,
-  ]);
+    },
+    [
+      clearCloudWorkspace,
+      repo,
+      supabase,
+      switchRepositoryStorage,
+      updateMode,
+      updateSelection,
+    ],
+  );
 
   async function login(identifier: string, password: string) {
     setAuthError("");
@@ -730,17 +766,32 @@ export function StoreProvider({
     await loadWorkspace(workspaceRef.current.authUser);
   }
 
-  async function createProject(input: ProjectInput, requestId = crypto.randomUUID()) {
+  async function createProject(
+    input: ProjectInput,
+    requestId = crypto.randomUUID(),
+  ) {
     const organizationId = selectionRef.current.companyId;
     if (!organizationId) throw new Error("Create or select a company first.");
     const projectId = requestId;
     const mode = await supabase.rpc("billing_runtime_mode");
-    if (mode.error || !["test", "live"].includes(mode.data ?? "")) throw new Error("Site billing configuration could not be checked. Please try again.");
-    const result = await supabase.rpc(mode.data === "live" ? "create_pending_live_paid_site" : "create_pending_paid_site", {
-      request_id: projectId, target_organization: organizationId,
-      project_name: input.name.trim(), site_label: input.siteName.trim(),
-      site_location: input.location.trim(), details: input.description.trim(), starts: input.startDate,
-    });
+    if (mode.error || !["test", "live"].includes(mode.data ?? ""))
+      throw new Error(
+        "Site billing configuration could not be checked. Please try again.",
+      );
+    const result = await supabase.rpc(
+      mode.data === "live"
+        ? "create_pending_live_paid_site"
+        : "create_pending_paid_site",
+      {
+        request_id: projectId,
+        target_organization: organizationId,
+        project_name: input.name.trim(),
+        site_label: input.siteName.trim(),
+        site_location: input.location.trim(),
+        details: input.description.trim(),
+        starts: input.startDate,
+      },
+    );
     if (result.error) throw new Error(result.error.message);
     await loadWorkspace(workspaceRef.current.authUser);
     selectWorkspace(organizationId, projectId);
@@ -834,55 +885,62 @@ export function StoreProvider({
       } finally {
         if (
           active &&
-          (modeRef.current === "demo" || !workspaceReadGateRef.current.hasStarted)
+          (modeRef.current === "demo" ||
+            !workspaceReadGateRef.current.hasStarted)
         )
           setReady(true);
       }
     };
     void initialize();
 
-    const authSubscription = supabase.auth.onAuthStateChange((event, session) => {
-      const eventUserId = session?.user.id ?? null;
-      if (
-        !active ||
-        modeRef.current === "demo" ||
-        explicitAuthOperationRef.current ||
-        !shouldReloadWorkspaceForAuthEvent(
-          event,
-          eventUserId,
-          workspaceReadGateRef.current.currentUserId,
-        )
-      )
-        return;
-      if (event === "SIGNED_OUT") {
-        transitionIdentity(null, false);
-        return;
-      }
-      if (event === "SIGNED_IN" && eventUserId)
-        transitionIdentity(eventUserId, true);
-      window.setTimeout(() => {
+    const authSubscription = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        const eventUserId = session?.user.id ?? null;
         if (
           !active ||
           modeRef.current === "demo" ||
-          workspaceReadGateRef.current.currentUserId !== eventUserId
+          explicitAuthOperationRef.current ||
+          !shouldReloadWorkspaceForAuthEvent(
+            event,
+            eventUserId,
+            workspaceReadGateRef.current.currentUserId,
+          )
         )
           return;
-        void loadWorkspace(session?.user ?? null).catch(() => undefined);
-      }, 0);
-    });
+        if (event === "SIGNED_OUT") {
+          transitionIdentity(null, false);
+          return;
+        }
+        if (event === "SIGNED_IN" && eventUserId)
+          transitionIdentity(eventUserId, true);
+        window.setTimeout(() => {
+          if (
+            !active ||
+            modeRef.current === "demo" ||
+            workspaceReadGateRef.current.currentUserId !== eventUserId
+          )
+            return;
+          void loadWorkspace(session?.user ?? null).catch(() => undefined);
+        }, 0);
+      },
+    );
     const storageHandler = (event: StorageEvent) => {
       try {
         if (event.key === repositoryKeyRef.current || event.key === null)
           repo.reload();
         if (
           modeRef.current === "demo" &&
-          (event.key === AUTH_KEY || event.key === SESSION_KEY || event.key === null)
+          (event.key === AUTH_KEY ||
+            event.key === SESSION_KEY ||
+            event.key === null)
         )
           auth.reload();
         if (event.key === PURCHASE_KEY || event.key === null)
           purchases.hydrate();
       } catch {
-        toast.error("Saved data changed in another tab but could not be loaded.");
+        toast.error(
+          "Saved data changed in another tab but could not be loaded.",
+        );
       }
     };
     window.addEventListener("storage", storageHandler);
@@ -944,137 +1002,158 @@ export function StoreProvider({
         let data: CloudDomainData = {};
         let firstError: { message?: string } | null = null;
         if (domain === "machinery") {
-        const result = await supabase
-          .from("machines")
-          .select("*")
-          .eq("organization_id", organizationId)
-          .eq("project_id", projectId)
-          .order("created_at", { ascending: false });
-        firstError = result.error;
-        data = { machines: (result.data ?? []).map(machineFromRow) };
+          const result = await supabase
+            .from("machines")
+            .select("*")
+            .eq("organization_id", organizationId)
+            .eq("project_id", projectId)
+            .order("created_at", { ascending: false });
+          firstError = result.error;
+          data = { machines: (result.data ?? []).map(machineFromRow) };
         } else if (domain === "workforce") {
-        const [employees, attendance, labour] = await Promise.all([
-          supabase
-            .from("technical_employees")
-            .select("*")
-            .eq("organization_id", organizationId)
-            .eq("project_id", projectId)
-            .order("name"),
-          supabase
-            .from("technical_attendance")
-            .select("*")
-            .eq("organization_id", organizationId)
-            .eq("project_id", projectId)
-            .order("record_date", { ascending: false }),
-          supabase
-            .from("labour_attendance")
-            .select("*")
-            .eq("organization_id", organizationId)
-            .eq("project_id", projectId)
-            .order("record_date", { ascending: false }),
-        ]);
-        firstError = employees.error ?? attendance.error ?? labour.error;
-        data = {
-          employees: (employees.data ?? []).map(employeeFromRow),
-          attendance: (attendance.data ?? []).map(attendanceFromRow),
-          labour: (labour.data ?? []).map(labourFromRow),
-        };
+          const [employees, attendance, labour] = await Promise.all([
+            supabase
+              .from("technical_employees")
+              .select("*")
+              .eq("organization_id", organizationId)
+              .eq("project_id", projectId)
+              .order("name"),
+            supabase
+              .from("technical_attendance")
+              .select("*")
+              .eq("organization_id", organizationId)
+              .eq("project_id", projectId)
+              .order("record_date", { ascending: false }),
+            supabase
+              .from("labour_attendance")
+              .select("*")
+              .eq("organization_id", organizationId)
+              .eq("project_id", projectId)
+              .order("record_date", { ascending: false }),
+          ]);
+          firstError = employees.error ?? attendance.error ?? labour.error;
+          data = {
+            employees: (employees.data ?? []).map(employeeFromRow),
+            attendance: (attendance.data ?? []).map(attendanceFromRow),
+            labour: (labour.data ?? []).map(labourFromRow),
+          };
         } else if (domain === "customTracking") {
-        const [definitions, entries, trackingWorkspace] = await Promise.all([
-          supabase
-            .from("custom_tracking_definitions")
-            .select("*")
-            .eq("organization_id", organizationId)
-            .eq("project_id", projectId)
-            .order("name"),
-          supabase
-            .from("custom_tracking_entries")
-            .select("*")
-            .eq("organization_id", organizationId)
-            .eq("project_id", projectId)
-            .order("record_date", { ascending: false }),
-          supabase.from("project_tracking_workspaces").select("*")
-            .eq("organization_id", organizationId).eq("project_id", projectId),
-        ]);
-        firstError = definitions.error ?? entries.error ?? trackingWorkspace.error;
-        data = {
-          customTrackingDefinitions: (definitions.data ?? []).map(
-            customDefinitionFromRow,
-          ),
-          customTrackingEntries: (entries.data ?? []).map(customEntryFromRow),
-          trackingWorkspaces: (trackingWorkspace.data ?? []).map(trackingWorkspaceFromRow),
-        };
+          const [definitions, entries, trackingWorkspace, versionedEntries] =
+            await Promise.all([
+              supabase
+                .from("custom_tracking_definitions")
+                .select("*")
+                .eq("organization_id", organizationId)
+                .eq("project_id", projectId)
+                .order("name"),
+              supabase
+                .from("custom_tracking_entries")
+                .select("*")
+                .eq("organization_id", organizationId)
+                .eq("project_id", projectId)
+                .order("record_date", { ascending: false }),
+              supabase
+                .from("project_tracking_workspaces")
+                .select("*")
+                .eq("organization_id", organizationId)
+                .eq("project_id", projectId),
+              supabase
+                .from("default_tracking_entries")
+                .select("*")
+                .eq("organization_id", organizationId)
+                .eq("project_id", projectId)
+                .order("record_date", { ascending: false }),
+            ]);
+          firstError =
+            definitions.error ??
+            entries.error ??
+            trackingWorkspace.error ??
+            versionedEntries.error;
+          data = {
+            customTrackingDefinitions: (definitions.data ?? []).map(
+              customDefinitionFromRow,
+            ),
+            customTrackingEntries: (entries.data ?? []).map(customEntryFromRow),
+            trackingWorkspaces: (trackingWorkspace.data ?? []).map(
+              trackingWorkspaceFromRow,
+            ),
+            defaultTrackingEntries: (versionedEntries.data ?? []).map(
+              versionedEntryFromRow,
+            ),
+          };
         } else if (domain === "materials") {
-        const [transactions, items, usage, concrete] = await Promise.all([
-          supabase
-            .from("material_transactions")
-            .select("*")
-            .eq("organization_id", organizationId)
-            .eq("project_id", projectId)
-            .order("record_date", { ascending: false }),
-          supabase
-            .from("store_items")
-            .select("*")
-            .eq("organization_id", organizationId)
-            .eq("project_id", projectId)
-            .order("name"),
-          supabase
-            .from("store_usage")
-            .select("*")
-            .eq("organization_id", organizationId)
-            .eq("project_id", projectId)
-            .order("record_date", { ascending: false }),
-          supabase
-            .from("concrete_consumption")
-            .select("*")
-            .eq("organization_id", organizationId)
-            .eq("project_id", projectId)
-            .order("record_date", { ascending: false }),
-        ]);
-        firstError =
-          transactions.error ?? items.error ?? usage.error ?? concrete.error;
-        data = {
-          transactions: (transactions.data ?? []).map(materialFromRow),
-          storeItems: (items.data ?? []).map(storeItemFromRow),
-          storeUsage: (usage.data ?? []).map(storeUsageFromRow),
-          concrete: (concrete.data ?? []).map(concreteFromRow),
-        };
+          const [transactions, items, usage, concrete] = await Promise.all([
+            supabase
+              .from("material_transactions")
+              .select("*")
+              .eq("organization_id", organizationId)
+              .eq("project_id", projectId)
+              .order("record_date", { ascending: false }),
+            supabase
+              .from("store_items")
+              .select("*")
+              .eq("organization_id", organizationId)
+              .eq("project_id", projectId)
+              .order("name"),
+            supabase
+              .from("store_usage")
+              .select("*")
+              .eq("organization_id", organizationId)
+              .eq("project_id", projectId)
+              .order("record_date", { ascending: false }),
+            supabase
+              .from("concrete_consumption")
+              .select("*")
+              .eq("organization_id", organizationId)
+              .eq("project_id", projectId)
+              .order("record_date", { ascending: false }),
+          ]);
+          firstError =
+            transactions.error ?? items.error ?? usage.error ?? concrete.error;
+          data = {
+            transactions: (transactions.data ?? []).map(materialFromRow),
+            storeItems: (items.data ?? []).map(storeItemFromRow),
+            storeUsage: (usage.data ?? []).map(storeUsageFromRow),
+            concrete: (concrete.data ?? []).map(concreteFromRow),
+          };
         } else if (domain === "costs") {
-        const [diesel, categories, accounts] = await Promise.all([
-          supabase
-            .from("diesel_logs")
-            .select("*")
-            .eq("organization_id", organizationId)
-            .eq("project_id", projectId)
-            .order("record_date", { ascending: false }),
-          supabase
-            .from("account_categories")
-            .select("*")
-            .eq("organization_id", organizationId)
-            .eq("project_id", projectId)
-            .order("name"),
-          supabase
-            .from("account_entries")
-            .select("*")
-            .eq("organization_id", organizationId)
-            .eq("project_id", projectId)
-            .order("record_date", { ascending: false }),
-        ]);
-        firstError = diesel.error ?? categories.error ?? accounts.error;
-        data = {
-          diesel: (diesel.data ?? []).map(dieselFromRow),
-          accountCategories: (categories.data ?? []).map(accountCategoryFromRow),
-          accounts: (accounts.data ?? []).map(accountFromRow),
-        };
+          const [diesel, categories, accounts] = await Promise.all([
+            supabase
+              .from("diesel_logs")
+              .select("*")
+              .eq("organization_id", organizationId)
+              .eq("project_id", projectId)
+              .order("record_date", { ascending: false }),
+            supabase
+              .from("account_categories")
+              .select("*")
+              .eq("organization_id", organizationId)
+              .eq("project_id", projectId)
+              .order("name"),
+            supabase
+              .from("account_entries")
+              .select("*")
+              .eq("organization_id", organizationId)
+              .eq("project_id", projectId)
+              .order("record_date", { ascending: false }),
+          ]);
+          firstError = diesel.error ?? categories.error ?? accounts.error;
+          data = {
+            diesel: (diesel.data ?? []).map(dieselFromRow),
+            accountCategories: (categories.data ?? []).map(
+              accountCategoryFromRow,
+            ),
+            accounts: (accounts.data ?? []).map(accountFromRow),
+          };
         } else {
-        const result = await supabase
-          .from("site_issues")
-          .select("*")
-          .eq("organization_id", organizationId)
-          .eq("project_id", projectId)
-          .order("record_date", { ascending: false });
-        firstError = result.error;
-        data = { issues: (result.data ?? []).map(issueFromRow) };
+          const result = await supabase
+            .from("site_issues")
+            .select("*")
+            .eq("organization_id", organizationId)
+            .eq("project_id", projectId)
+            .order("record_date", { ascending: false });
+          firstError = result.error;
+          data = { issues: (result.data ?? []).map(issueFromRow) };
         }
 
         if (!requestIsCurrent()) return;
@@ -1142,19 +1221,19 @@ export function StoreProvider({
         selectionRef.current.projectId === projectId;
       try {
         const [activitiesResult, logsResult] = await Promise.all([
-        supabase
-          .from("work_activities")
-          .select("*")
-          .eq("organization_id", organizationId)
-          .eq("project_id", projectId)
-          .order("name"),
-        supabase
-          .from("work_logs")
-          .select("*")
-          .eq("organization_id", organizationId)
-          .eq("project_id", projectId)
-          .order("record_date", { ascending: false })
-          .order("created_at", { ascending: false }),
+          supabase
+            .from("work_activities")
+            .select("*")
+            .eq("organization_id", organizationId)
+            .eq("project_id", projectId)
+            .order("name"),
+          supabase
+            .from("work_logs")
+            .select("*")
+            .eq("organization_id", organizationId)
+            .eq("project_id", projectId)
+            .order("record_date", { ascending: false })
+            .order("created_at", { ascending: false }),
         ]);
         if (!requestIsCurrent()) return;
 
@@ -1185,33 +1264,92 @@ export function StoreProvider({
     void load();
   }, [dailyWorkReloadToken, mode, selection, supabase]);
 
-  async function previewTrackingDeletion(projectId: string, target: TrackingTarget): Promise<TrackingDeletionPlan> {
-    if (projectId !== selectionRef.current.projectId) throw new Error("Select this site before deleting its metrics.");
-    if (modeRef.current === "demo") return repo.previewTrackingDeletion(projectId, target);
-    const { data, error } = await supabase.rpc("preview_tracking_deletion", { target_project_id: projectId, target_kind: target.kind, target_id: target.id });
+  async function previewTrackingDeletion(
+    projectId: string,
+    target: TrackingTarget,
+  ): Promise<TrackingDeletionPlan> {
+    if (projectId !== selectionRef.current.projectId)
+      throw new Error("Select this site before deleting its metrics.");
+    if (modeRef.current === "demo")
+      return repo.previewTrackingDeletion(projectId, target);
+    const { data, error } = await supabase.rpc("preview_tracking_deletion", {
+      target_project_id: projectId,
+      target_kind: target.kind,
+      target_id: target.id,
+    });
     if (error) throw new Error(error.message);
     return data as unknown as TrackingDeletionPlan;
   }
-  async function permanentlyDeleteTracking(projectId: string, target: TrackingTarget, signature: string) {
-    if (projectId !== selectionRef.current.projectId) throw new Error("Select this site before deleting its metrics.");
-    if (modeRef.current === "demo") { repo.permanentlyDeleteTracking(projectId, target, signature); return true; }
+  async function permanentlyDeleteTracking(
+    projectId: string,
+    target: TrackingTarget,
+    signature: string,
+  ) {
+    if (projectId !== selectionRef.current.projectId)
+      throw new Error("Select this site before deleting its metrics.");
+    if (modeRef.current === "demo") {
+      repo.permanentlyDeleteTracking(projectId, target, signature);
+      return true;
+    }
     const companyId = selectionRef.current.companyId;
-    const { data, error } = await supabase.rpc("permanently_delete_tracking", { target_project_id: projectId, target_kind: target.kind, target_id: target.id, expected_signature: signature, confirm_erase: true });
+    const { data, error } = await supabase.rpc("permanently_delete_tracking", {
+      target_project_id: projectId,
+      target_kind: target.kind,
+      target_id: target.id,
+      expected_signature: signature,
+      confirm_erase: true,
+    });
     if (error) throw new Error(error.message);
-    const result = data as unknown as { workspace: SupabaseDatabase["public"]["Tables"]["project_tracking_workspaces"]["Row"]; deleted_definition_ids: string[]; media_paths: string[] };
+    const result = data as unknown as {
+      workspace: SupabaseDatabase["public"]["Tables"]["project_tracking_workspaces"]["Row"];
+      deleted_definition_ids: string[];
+      media_paths: string[];
+    };
     const settings = trackingWorkspaceFromRow(result.workspace);
     setCloudDomains((current) => {
       const active = current.customTracking;
-      if (active.projectId !== projectId || active.organizationId !== companyId) return current;
-      return { ...current, customTracking: { ...active, data: { ...active.data, trackingWorkspaces: [settings], customTrackingDefinitions: (active.data.customTrackingDefinitions ?? []).filter((row) => !result.deleted_definition_ids.includes(row.id)), customTrackingEntries: (active.data.customTrackingEntries ?? []).filter((row) => !result.deleted_definition_ids.includes(row.definitionId)) } } };
+      if (active.projectId !== projectId || active.organizationId !== companyId)
+        return current;
+      return {
+        ...current,
+        customTracking: {
+          ...active,
+          data: {
+            ...active.data,
+            trackingWorkspaces: [settings],
+            customTrackingDefinitions: (
+              active.data.customTrackingDefinitions ?? []
+            ).filter((row) => !result.deleted_definition_ids.includes(row.id)),
+            customTrackingEntries: (
+              active.data.customTrackingEntries ?? []
+            ).filter(
+              (row) =>
+                !result.deleted_definition_ids.includes(row.definitionId),
+            ),
+          },
+        },
+      };
     });
-    if (selectionRef.current.projectId === projectId && selectionRef.current.companyId === companyId) {
-      for (const domain of ["machinery", "workforce", "materials", "costs", "issues"] as const) refreshCloudDomain(domain);
+    if (
+      selectionRef.current.projectId === projectId &&
+      selectionRef.current.companyId === companyId
+    ) {
+      for (const domain of [
+        "machinery",
+        "workforce",
+        "materials",
+        "costs",
+        "issues",
+      ] as const)
+        refreshCloudDomain(domain);
       refreshDailyWork();
     }
-    try { return await removePrivateMedia(supabase, result.media_paths); }
-    catch { queueMediaCleanup(result.media_paths); return false; }
-
+    try {
+      return await removePrivateMedia(supabase, result.media_paths);
+    } catch {
+      queueMediaCleanup(result.media_paths);
+      return false;
+    }
   }
   async function saveTrackingMetric(
     definition: CustomTrackingDefinition,
@@ -1280,7 +1418,9 @@ export function StoreProvider({
       return;
     }
     if (!(collection in collectionDomain))
-      throw new Error("This record type is not available in the cloud workspace.");
+      throw new Error(
+        "This record type is not available in the cloud workspace.",
+      );
     const cloudCollection = collection as CloudCollection;
     const cloudRecord = record as RecordFor<CloudCollection>;
     const organizationId = selectionRef.current.companyId;
@@ -1295,12 +1435,44 @@ export function StoreProvider({
       domainState.loading ||
       domainState.error
     )
-      throw new Error("These site records are not ready. Retry the page first.");
+      throw new Error(
+        "These site records are not ready. Retry the page first.",
+      );
 
     const rows = (domainState.data[collection] ?? []) as RecordFor<K>[];
     const previous = rows.find((row) => row.id === record.id);
     let nextRecord = cloudRecord;
     let uploaded: string[] = [];
+    if (cloudCollection === "defaultTrackingEntries") {
+      const entry = cloudRecord as RecordFor<"defaultTrackingEntries">;
+      const source = versionedMediaRecord(entry);
+      if (source) {
+        const media = await uploadRecordMedia(
+          supabase,
+          "diesel",
+          source,
+          organizationId,
+        );
+        const record = media.record as RecordFor<"diesel">;
+        nextRecord = {
+          ...entry,
+          values: {
+            ...entry.values,
+            ...(entry.definition.parameters.some(
+              (p) => p.id === "photo" && p.dataType === "text",
+            )
+              ? { photo: record.photo }
+              : {}),
+            ...(entry.definition.parameters.some(
+              (p) => p.id === "billPhoto" && p.dataType === "text",
+            )
+              ? { billPhoto: record.billPhoto }
+              : {}),
+          },
+        };
+        uploaded = media.uploaded;
+      }
+    }
     if (isMediaCollection(cloudCollection)) {
       const media = await uploadRecordMedia(
         supabase,
@@ -1318,7 +1490,7 @@ export function StoreProvider({
         cloudCollection,
         nextRecord as RecordFor<typeof cloudCollection>,
         organizationId,
-        (cloudDomains.customTracking.data.customTrackingDefinitions ?? []),
+        cloudDomains.customTracking.data.customTrackingDefinitions ?? [],
         !!previous,
       );
       setCloudDomains((current) => {
@@ -1328,7 +1500,8 @@ export function StoreProvider({
           currentDomain.projectId !== projectId
         )
           return current;
-        const currentRows = (currentDomain.data[collection] ?? []) as RecordFor<K>[];
+        const currentRows = (currentDomain.data[collection] ??
+          []) as RecordFor<K>[];
         return {
           ...current,
           [domain]: {
@@ -1342,6 +1515,21 @@ export function StoreProvider({
           },
         };
       });
+      if (previous && cloudCollection === "defaultTrackingEntries") {
+        const before = versionedMediaRecord(
+          previous as RecordFor<"defaultTrackingEntries">,
+        );
+        const after = versionedMediaRecord(
+          saved as RecordFor<"defaultTrackingEntries">,
+        );
+        if (before && after) {
+          const retained = new Set(mediaPaths(after));
+          await removePrivateMedia(
+            supabase,
+            mediaPaths(before).filter((path) => !retained.has(path)),
+          );
+        }
+      }
       if (previous && isMediaCollection(cloudCollection)) {
         const oldPaths = mediaPaths(previous as MediaRecord);
         const retained = new Set(mediaPaths(saved as MediaRecord));
@@ -1356,16 +1544,15 @@ export function StoreProvider({
     }
   }
 
-  async function deleteOperationalRecord(
-    collection: Collection,
-    id: string,
-  ) {
+  async function deleteOperationalRecord(collection: Collection, id: string) {
     if (modeRef.current === "demo") {
       repo.remove(collection, id);
       return;
     }
     if (!(collection in collectionDomain))
-      throw new Error("This record type is not available in the cloud workspace.");
+      throw new Error(
+        "This record type is not available in the cloud workspace.",
+      );
     const cloudCollection = collection as CloudCollection;
     const organizationId = selectionRef.current.companyId;
     const projectId = selectionRef.current.projectId;
@@ -1387,9 +1574,11 @@ export function StoreProvider({
           ...current[domain],
           data: {
             ...current[domain].data,
-            [collection]: ((current[domain].data[collection] ?? []) as Array<{
-              id: string;
-            }>).filter((row) => row.id !== id),
+            [collection]: (
+              (current[domain].data[collection] ?? []) as Array<{
+                id: string;
+              }>
+            ).filter((row) => row.id !== id),
           },
         },
       }));
@@ -1406,7 +1595,7 @@ export function StoreProvider({
       employeeId: string;
       status: "Present" | "Absent";
       notes: string;
-      trackingValues?:Record<string,string>;
+      trackingValues?: Record<string, string>;
     }>,
   ) {
     const projectId = selectionRef.current.projectId;
@@ -1421,7 +1610,9 @@ export function StoreProvider({
         employee_id: entry.employeeId,
         status: entry.status.toLowerCase(),
         notes: entry.notes,
-        ...(entry.trackingValues?{tracking_values:entry.trackingValues}:{}),
+        ...(entry.trackingValues
+          ? { tracking_values: entry.trackingValues }
+          : {}),
       })),
     });
     if (result.error) throw new Error(operationalErrorMessage(result.error));
@@ -1600,6 +1791,7 @@ export function useStore() {
             customTracking.customTrackingDefinitions ?? [],
           customTrackingEntries: customTracking.customTrackingEntries ?? [],
           trackingWorkspaces: customTracking.trackingWorkspaces ?? [],
+          defaultTrackingEntries: customTracking.defaultTrackingEntries ?? [],
           transactions: materials.transactions ?? [],
           storeItems: materials.storeItems ?? [],
           storeUsage: materials.storeUsage ?? [],
@@ -1608,9 +1800,7 @@ export function useStore() {
           accountCategories: costs.accountCategories ?? [],
           accounts: costs.accounts ?? [],
           issues: issues.issues ?? [],
-          workActivities: scopedCloudWork
-            ? ctx.cloudDailyWork.activities
-            : [],
+          workActivities: scopedCloudWork ? ctx.cloudDailyWork.activities : [],
           workLogs: scopedCloudWork ? ctx.cloudDailyWork.logs : [],
         }
       : db;

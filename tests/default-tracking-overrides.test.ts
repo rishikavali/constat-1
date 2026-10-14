@@ -110,7 +110,7 @@ describe("site-owned default configuration", () => {
       expect(defaultMetricConfiguration(saved, "second-site", id)).toEqual(
         defaultMetricConfiguration(before, "second-site", id),
       );
-      expect(defaultMetricRecords(saved, projectId, id)).toEqual(
+      expect(defaultMetricRecords(saved, projectId, id).map(row=>{const copy={...row};delete copy.trackingDefinition;return copy;})).toEqual(
         defaultMetricRecords(before, projectId, id),
       );
       expect(
@@ -130,7 +130,7 @@ describe("site-owned default configuration", () => {
             { ...config, parameters: config.parameters.slice(1) },
           ],
         }),
-      ).toThrow(/keep/);
+      ).not.toThrow();
     });
   }
   for (const id of trackingGroups) {
@@ -182,7 +182,7 @@ describe("site-owned default configuration", () => {
       }
     }
   });
-  it("keeps saved numeric values, including zero, in dated dashboard totals and protects recorded type/unit", () => {
+  it("keeps saved numeric values, including zero, in dated dashboard totals and versions recorded type/unit", () => {
     const { repo, projectId } = setup(),
       db = repo.getSnapshot();
     const config = {
@@ -193,7 +193,7 @@ describe("site-owned default configuration", () => {
       ...siteTrackingWorkspace(db, projectId),
       defaultMetricOverrides: [config],
     });
-    const row = db.labour[0];
+    const row = {...db.labour[0],id:"new-version-row",date:"1900-01-03"};
     repo.save("labour", { ...row, trackingValues: { [extra.id]: "0" } });
     expect(
       defaultMetricSummaries(repo.getSnapshot(), projectId, row.date, row.date),
@@ -216,7 +216,7 @@ describe("site-owned default configuration", () => {
           },
         ],
       }),
-    ).toThrow(/Recorded/);
+    ).not.toThrow();
     expect(repo.getSnapshot().labour.find((r) => r.id === row.id)!.count).toBe(
       row.count,
     );
@@ -226,7 +226,7 @@ describe("site-owned default configuration", () => {
     repo.save("trackingWorkspaces", reset);
     expect(
       defaultMetricSummaries(repo.getSnapshot(), projectId, row.date, row.date),
-    ).toMatchObject([{ count: 1, total: 0 }]);
+    ).toEqual(expect.arrayContaining([expect.objectContaining({count:1,total:0,unit:"m"})]));
   });
   it("requires added fields only on new entries and validates all four types without backfilling historical records", () => {
     const { repo, projectId } = setup();
@@ -389,8 +389,8 @@ describe("site-owned default configuration", () => {
       defaultMetricOverrides: [config],
     });
     // React's typed static-render fixture supplies children explicitly.
-    // eslint-disable-next-line react/no-children-prop
     const html = renderToStaticMarkup(
+      // eslint-disable-next-line react/no-children-prop
       createElement(TrackingDisplayProvider, {
         db: repo.getSnapshot(),
         projectId,
@@ -401,10 +401,11 @@ describe("site-owned default configuration", () => {
             title: "Labour Count / Day",
             description: "Default",
           }),
+          // eslint-disable-next-line react/no-children-prop
           createElement(Field, {
             key: "field",
             label: "Labourers present",
-            children: createElement("input"),
+                children: createElement("input"),
           }),
           createElement(Table, {
             key: "table",

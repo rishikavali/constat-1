@@ -18,6 +18,7 @@ export const projectCollections = [
   "customTrackingDefinitions",
   "customTrackingEntries",
   "trackingWorkspaces",
+  "defaultTrackingEntries",
 ] as const;
 export function validateOperations(db: Database) {
   for (const settings of db.trackingWorkspaces) {
