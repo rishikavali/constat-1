@@ -15,6 +15,7 @@ import {
 export const defaultTrackingCatalog = catalog;
 export type DefaultMetricId = keyof typeof catalog;
 export type TrackingValues = Record<string, string>;
+export const originalWorkflowAdditionalFieldLimit = 20;
 export function trackingValuesFromRow(row: { tracking_values?: unknown; tracking_definition?: unknown }) {
   const value = row.tracking_values;
   const snapshot = row.tracking_definition ? {trackingDefinition:row.tracking_definition} : {};
@@ -136,6 +137,10 @@ export function validateDefaultValues(
   values: TrackingValues,
   isNew: boolean,
 ) {
+  if (Object.keys(values).length > originalWorkflowAdditionalFieldLimit)
+    throw new Error(
+      "The original workflow supports up to 20 additional fields. Use the configurable entry form for this template.",
+    );
   const parameters = defaultExtraParameters(config);
   if (
     Object.keys(values).some(

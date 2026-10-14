@@ -106,7 +106,7 @@ export function DefaultMetricEditor({
             setParameters={setParameters}
             maxParameters={50}
             reorderable
-            guidance="All fields are editable. Structural changes create a new version for future entries. Earlier entries retain their field names, types, units and values. Units are never converted automatically."
+            guidance="Up to 50 fields in total. The original workflow supports 20 additional fields; templates with more additional fields use the configurable entry form. All fields are editable. Structural changes create a new version for future entries. Earlier entries retain their field names, types, units and values. Units are never converted automatically."
           />
         </fieldset>
         {consequences.length > 0 && (

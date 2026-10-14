@@ -5,6 +5,7 @@ import { emptyDatabase, type Database } from "../src/lib/models";
 import { createSeed } from "../src/lib/seed";
 import { displayDate, money, shiftDay, today } from "../src/lib/format";
 import { inventory, statistics } from "../src/lib/statistics";
+import { siteTrackingWorkspace } from "../src/lib/tracking-workspace";
 import {
   dashboardPresence,
   dashboardTrend,
@@ -193,12 +194,76 @@ describe("dashboard record-aware empty states", () => {
         value: "0",
       },
     ];
+    store.db.trackingWorkspaces = [{
+      ...siteTrackingWorkspace(store.db, site),
+      customItems: store.db.customTrackingDefinitions.map((definition) => ({
+        definitionId: definition.id, group: "Materials", hidden: false,
+      })),
+    }];
     const html = render();
     expect(text(html)).toContain("Measured waste0 kg1 entry");
     expect(text(html)).toContain(
       "No entries in this period for Concrete tests.",
     );
     expect(html).not.toContain('class="stat-label">Concrete tests');
+  });
+  it("uses current custom placement and group visibility, restoring totals without changing history", () => {
+    const definition = {
+      id: "custom-visible", projectId: site,
+      createdAt: "2026-10-14T00:00:00Z", updatedAt: "2026-10-14T00:00:00Z",
+      name: "Measured output", description: "", dataType: "number" as const,
+      unit: "kg", showOnDashboard: true, status: "Active" as const,
+    };
+    store.db.customTrackingDefinitions = [definition];
+    store.db.customTrackingEntries = [{
+      ...definition, id: "recorded-zero", definitionId: definition.id,
+      date: today(), value: "0",
+    }];
+    const history = JSON.stringify(store.db.customTrackingEntries);
+    const definitions = JSON.stringify(store.db.customTrackingDefinitions);
+    const settings = {
+      ...siteTrackingWorkspace(store.db, site),
+      groups: [{ id: "custom-group", name: "Renamed group", description: "" }],
+      customItems: [{ definitionId: definition.id, group: "Materials", hidden: false }],
+      hiddenGroups: [] as string[], deletedGroups: [] as "Materials"[],
+    };
+    store.db.trackingWorkspaces = [settings];
+    const visible = () => expect(text(render())).toContain("Measured output0 kg1 entry");
+    const hidden = () => expect(text(render())).not.toContain("Measured output");
+    visible();
+    settings.customItems[0].hidden = true; hidden();
+    settings.customItems[0].hidden = false; visible();
+    settings.hiddenGroups = ["Materials"]; hidden();
+    settings.customItems[0].group = "custom-group"; visible();
+    settings.hiddenGroups.push("custom-group"); hidden();
+    settings.hiddenGroups = []; visible();
+    settings.customItems[0].group = "Materials";
+    settings.deletedGroups = ["Materials"]; hidden();
+    settings.deletedGroups = []; visible();
+    expect(JSON.stringify(store.db.customTrackingEntries)).toBe(history);
+    expect(JSON.stringify(store.db.customTrackingDefinitions)).toBe(definitions);
+  });
+  it("requires a visible placement, this site, Active status and an eligible dashboard total", () => {
+    const base = {
+      projectId: site, createdAt: "2026-10-14T00:00:00Z", updatedAt: "2026-10-14T00:00:00Z",
+      description: "", dataType: "number" as const, unit: "kg",
+      showOnDashboard: true, status: "Active" as const,
+    };
+    store.db.customTrackingDefinitions = [
+      { ...base, id: "unplaced", name: "Unplaced measurement" },
+      { ...base, id: "inactive", name: "Inactive measurement", status: "Inactive" },
+      { ...base, id: "no-total", name: "No dashboard measurement", showOnDashboard: false },
+      { ...base, id: "other-site", name: "Other site measurement", projectId: "another-site" },
+    ];
+    store.db.trackingWorkspaces = [{
+      ...siteTrackingWorkspace(store.db, site),
+      customItems: store.db.customTrackingDefinitions.filter((d) => d.id !== "unplaced")
+        .map((d) => ({ definitionId: d.id, group: "Materials", hidden: false })),
+    }];
+    const html = render();
+    for (const definition of store.db.customTrackingDefinitions)
+      expect(html).not.toContain(definition.name);
+    expect(html).not.toContain("Custom site metrics");
   });
   it("keeps recorded equipment non-use at zero", () => {
     store.db.storeUsage = [

@@ -38,7 +38,11 @@ import {
   materialMetricIds,
   type DefaultMetricId,
 } from "@/lib/default-tracking";
-import { siteTrackingWorkspace, trackingItems } from "@/lib/tracking-workspace";
+import {
+  siteTrackingWorkspace,
+  trackingItems,
+  workspaceTrackingItems,
+} from "@/lib/tracking-workspace";
 import { customMetricSummaries } from "@/lib/custom-tracking";
 import type { CloudDomain } from "@/lib/supabase/operations";
 import { dashboardPresence, dashboardTrend } from "@/lib/dashboard-presence";
@@ -212,10 +216,17 @@ export function Dashboard({ projectId }: { projectId: string }) {
     [db, projectId],
   );
   const customMetrics = useMemo(
-    () => [
-      ...customMetricSummaries(db, projectId, from, to),
-      ...defaultMetricSummaries(db, projectId, from, to),
-    ],
+    () => {
+      const visibleItems = new Set(
+        workspaceTrackingItems(db, projectId).map((item) => item.id),
+      );
+      return [
+        ...customMetricSummaries(db, projectId, from, to).filter((metric) =>
+          visibleItems.has(`custom:${metric.definition.id}`),
+        ),
+        ...defaultMetricSummaries(db, projectId, from, to),
+      ];
+    },
     [db, projectId, from, to],
   );
   const presence = useMemo(

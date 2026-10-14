@@ -185,6 +185,11 @@ export function MetricParametersEditor({
         </span>
       </div>
       {guidance && <p className="tracking-guidance">{guidance}</p>}
+      <p className="tracking-guidance" role="status">
+        Up to {maxParameters} fields per metric.
+        {parameters.length >= maxParameters &&
+          " Remove a field before adding another."}
+      </p>
       {defaultFields ? (
         <>
           <details className="tracking-removed metric-core-fields">
@@ -204,10 +209,11 @@ export function MetricParametersEditor({
         variant="secondary"
         disabled={parameters.length >= maxParameters}
         onClick={() =>
-          setParameters((rows) => [
-            ...rows,
-            { ...newParameter(), required: !defaultFields },
-          ])
+          setParameters((rows) =>
+            rows.length >= maxParameters
+              ? rows
+              : [...rows, { ...newParameter(), required: !defaultFields }],
+          )
         }
       >
         <Plus size={16} /> Add parameter

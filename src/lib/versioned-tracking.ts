@@ -14,6 +14,7 @@ import {
   defaultMetricConfiguration,
   defaultMetricForRecord,
   defaultTrackingCatalog,
+  originalWorkflowAdditionalFieldLimit,
   type DefaultMetricId,
   type TrackingValues,
 } from "./default-tracking";
@@ -50,6 +51,8 @@ export function flexibleTemplate(config: DefaultMetricOverride) {
     core.some((c) => c.id === p.id),
   );
   return (
+    config.parameters.length - present.length >
+      originalWorkflowAdditionalFieldLimit ||
     core.length !== present.length ||
     core.some((p, i) => {
       const next = present[i];
