@@ -18,7 +18,7 @@ import {
 } from "./models";
 import { inventory } from "./statistics";
 import { defaultTrackingCatalog, type DefaultMetricId, defaultMetricConfiguration, defaultMetricForRecord, validateDefaultConfiguration, validateDefaultValues } from "./default-tracking";
-import { protectMetricHistory, validateMetricEntry, customTrackingDefinitionSchema,
+import { advanceCustomConfiguration, customEntryDefinition, customMetricSnapshot, validateMetricEntry, customTrackingDefinitionSchema,
   type CustomTrackingDefinition,
   type CustomTrackingEntry,
 } from "./custom-tracking";
@@ -271,21 +271,17 @@ export class Repository {
       this.assertProject(previous.projectId);
       if (previous.projectId !== definition.projectId)
         throw new Error("Metrics cannot move to another site.");
-      protectMetricHistory(
-        previous,
-        definition,
-        this.db.customTrackingEntries.some(
-          (row) => row.definitionId === definition.id,
-        ),
-      );
     }
+    const versioned = advanceCustomConfiguration(previous, definition);
     const next = structuredClone(this.db);
     next.customTrackingDefinitions = [
       ...next.customTrackingDefinitions.filter(
         (row) => row.id !== definition.id,
       ),
-      definition,
+      versioned,
     ];
+    if (previous) next.customTrackingEntries = next.customTrackingEntries.map(entry =>
+      entry.definitionId === previous.id && entry.projectId === previous.projectId ? {...entry, definition: customEntryDefinition(entry, previous)} : entry);
     const settings = siteTrackingWorkspace(next, definition.projectId);
     const workspace = {
       ...settings,
@@ -342,13 +338,8 @@ export class Repository {
       record={...record,trackingDefinition:definition};
       validateDefaultValues(definition,"trackingValues" in record ? record.trackingValues??{} : {},!oldRecord);
     }
-    if (collection === "customTrackingDefinitions" && oldRecord) {
-      const previous = oldRecord as CustomTrackingDefinition;
-      const definition = record as CustomTrackingDefinition;
-      const hasHistory = this.db.customTrackingEntries.some(
-        (entry) => entry.definitionId === definition.id,
-      );
-      protectMetricHistory(previous, definition, hasHistory);
+    if (collection === "customTrackingDefinitions") {
+      record = advanceCustomConfiguration(oldRecord as CustomTrackingDefinition | undefined, record as CustomTrackingDefinition) as RecordFor<K>;
     }
     if (collection === "customTrackingEntries") {
       const entry = record as CustomTrackingEntry;
@@ -369,7 +360,12 @@ export class Repository {
         throw new Error(
           "This custom tracking parameter is inactive and cannot accept new entries.",
         );
-      validateMetricEntry(definition, entry);
+      const expected = previous ? customEntryDefinition(previous, definition) : customMetricSnapshot(definition);
+      if (entry.definition && JSON.stringify(entry.definition) !== JSON.stringify(expected))
+        throw new Error(previous ? "Historical configuration cannot change." : "The configuration changed. Reopen the entry form.");
+      const versioned = {...entry, definition: expected};
+      validateMetricEntry(expected, versioned);
+      record = versioned as RecordFor<K>;
     }
     if (collection === "employees") {
       const employee = record as RecordFor<"employees">;
@@ -377,6 +373,12 @@ export class Repository {
       if (previous && employeeTypeOf(previous) !== employeeTypeOf(employee) && this.db.attendance.some((row) => row.employeeId === employee.id)) throw new Error("Employee type cannot change after attendance has been recorded.");
     }
     const next = structuredClone(this.db);
+    if (collection === "customTrackingDefinitions" && oldRecord) {
+      const previous = oldRecord as CustomTrackingDefinition;
+      next.customTrackingEntries = next.customTrackingEntries.map(entry =>
+        entry.definitionId === previous.id && entry.projectId === previous.projectId ? {...entry, definition: customEntryDefinition(entry, previous)} : entry);
+    }
+
     if (collection === "accounts") {
       const entry = record as RecordFor<"accounts">;
       const existing = next.accounts.find((r) => r.id === entry.id);

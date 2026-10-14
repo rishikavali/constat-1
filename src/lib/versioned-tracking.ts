@@ -17,7 +17,10 @@ import {
   type DefaultMetricId,
   type TrackingValues,
 } from "./default-tracking";
-import { validateCustomTrackingValue } from "./custom-tracking";
+import {
+  numericParameterSummaries,
+  validateCustomTrackingValue,
+} from "./custom-tracking";
 
 export const versionedTrackingEntrySchema = z.object({
   ...projectBase,
@@ -385,11 +388,14 @@ export function versionedNumericSummaries(
   from: string,
   to: string,
 ) {
-  const settings = siteTrackingWorkspace(db, site),
-    groups = new Map<
-      string,
-      { key: string; label: string; unit: string; count: number; total: number }
-    >();
+  const settings = siteTrackingWorkspace(db, site);
+  const summaries: Array<{
+    key: string;
+    label: string;
+    unit: string;
+    count: number;
+    total: number;
+  }> = [];
   for (const item of trackingItems.filter((i) => !("retired" in i))) {
     const id = item.id as DefaultMetricId,
       current = defaultMetricConfiguration(db, site, id);
@@ -399,18 +405,6 @@ export function versionedNumericSummaries(
       (settings.deletedItems ?? []).includes(id)
     )
       continue;
-    for (const p of current.parameters.filter(
-      (p) => p.dataType === "number" && p.showOnDashboard,
-    )) {
-      const key = `default:${id}:${p.id}:${p.unit}`;
-      groups.set(key, {
-        key,
-        label: `${current.name} · ${p.name}`,
-        unit: p.unit,
-        count: 0,
-        total: 0,
-      });
-    }
     const records = [
       ...legacyMetricRecords(db, site, id).map((r) => ({
         definition: recordDefinition(r, current),
@@ -429,33 +423,25 @@ export function versionedNumericSummaries(
         (r) => r.projectId === site && r.metricId === id,
       ),
     ];
-    for (const r of records) {
-      if ((from && r.date < from) || (to && r.date > to)) continue;
-      for (const p of r.definition.parameters.filter(
-        (p) =>
-          p.dataType === "number" &&
-          current.parameters.some(
-            (q) =>
-              q.id === p.id && q.dataType === "number" && q.showOnDashboard,
-          ),
-      )) {
-        const value = r.values[p.id];
-        if (!value?.trim()) continue;
-        const key = `default:${id}:${p.id}:${p.unit}`,
-          group = groups.get(key) ?? {
-            key,
-            label: `${current.name} · ${p.name}`,
-            unit: p.unit,
-            count: 0,
-            total: 0,
-          };
-        group.count++;
-        group.total += Number(value);
-        groups.set(key, group);
-      }
-    }
+    summaries.push(
+      ...numericParameterSummaries(
+        current.parameters,
+        records
+          .filter((r) => (!from || r.date >= from) && (!to || r.date <= to))
+          .map((r) => ({
+            parameters: r.definition.parameters,
+            values: r.values,
+          })),
+      ).map((row) => ({
+        key: `default:${id}:${row.key}`,
+        label: `${current.name} · ${row.name}`,
+        unit: row.unit,
+        count: row.count,
+        total: row.total,
+      })),
+    );
   }
-  return [...groups.values()];
+  return summaries;
 }
 
 export function validateVersionedStock(

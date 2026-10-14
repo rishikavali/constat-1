@@ -1,3 +1,4 @@
+import { customTrackingConfigurationSchema } from "@/lib/custom-tracking";
 import { versionedTrackingEntrySchema } from "@/lib/versioned-tracking";
 import type {
   Collection,
@@ -340,6 +341,8 @@ export function customDefinitionFromRow(
     description: row.description ?? "",
     dataType: row.data_type,
     hasRecordedHistory: row.has_recorded_history,
+    version: row.configuration_version ?? 1,
+    configurationVersions: Array.isArray(row.configuration_versions) ? row.configuration_versions.map(v => customTrackingConfigurationSchema.parse(v)) : undefined,
     parameters: Array.isArray(row.parameters) && row.parameters.length ? row.parameters as unknown as CustomTrackingDefinition["parameters"] : undefined,
     unit: row.unit ?? "",
     showOnDashboard: row.show_on_dashboard,
@@ -365,6 +368,7 @@ export function customEntryFromRow(
     id: row.id,
     projectId: row.project_id,
     definitionId: row.definition_id,
+    definition: row.definition_snapshot ? customTrackingConfigurationSchema.parse(row.definition_snapshot) : undefined,
     ...(row.parameter_values ? { values: row.parameter_values as Record<string, string> } : {}),
     date: row.record_date,
     value,
@@ -623,18 +627,20 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const value = record as CustomTrackingEntry;
       const definition = definitions.find((row) => row.id === value.definitionId);
       if (!definition) throw new Error("Choose a custom tracking parameter belonging to this project.");
+      const configuration = value.definition ?? definition;
       const typed = {
-        number_value: !value.values && definition.dataType === "number" ? Number(value.value) : null,
-        text_value: !value.values && definition.dataType === "text" ? value.value.trim() : null,
+        number_value: !value.values && configuration.dataType === "number" ? Number(value.value) : null,
+        text_value: !value.values && configuration.dataType === "text" ? value.value.trim() : null,
         boolean_value:
-          !value.values && definition.dataType === "yes_no" ? value.value === "Yes" : null,
-        date_value: !value.values && definition.dataType === "date" ? value.value : null,
+          !value.values && configuration.dataType === "yes_no" ? value.value === "Yes" : null,
+        date_value: !value.values && configuration.dataType === "date" ? value.value : null,
       };
       const payload = {
         ...commonInsert(value, organizationId),
         definition_id: value.definitionId,
         record_date: value.date,
         parameter_values: value.values ?? null,
+        ...(value.definition ? {definition_snapshot: value.definition} : {}),
         ...typed,
       };
       const query = exists

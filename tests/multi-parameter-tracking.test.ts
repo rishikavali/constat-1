@@ -166,7 +166,7 @@ describe("multi-parameter sidebar metrics", () => {
     repo.save("trackingWorkspaces", settings);
     repo.save("trackingWorkspaces", loadTrackingDefaults(settings));
     repo.save("trackingWorkspaces", loadTrackingDefaults(settings));
-    expect(repo.getSnapshot().customTrackingEntries).toEqual([entry]);
+    expect(repo.getSnapshot().customTrackingEntries).toMatchObject([entry]);
     expect(
       workspaceTrackingItems(repo.getSnapshot(), "project-demo").at(-1)?.group,
     ).toBe("Materials");
@@ -174,7 +174,7 @@ describe("multi-parameter sidebar metrics", () => {
       14,
     );
   });
-  it("keeps legacy values while adding parameters and protects recorded type/unit/IDs", () => {
+  it("keeps legacy values while versioning parameter changes", () => {
     const repo = setup();
     const legacy = {
       ...definition,
@@ -213,12 +213,10 @@ describe("multi-parameter sidebar metrics", () => {
         expanded.parameters[1],
       ],
     ])
-      expect(() =>
-        repo.saveTrackingMetric({ ...expanded, parameters }, "Site Operations"),
-      ).toThrow(/Recorded parameters/);
+      repo.saveTrackingMetric({ ...expanded, parameters }, "Site Operations");
     repo.save("customTrackingEntries", {
       ...entry,
-      values: { value: "4", location: "South" },
+      values: { value: "4" },
     });
     expect(repo.getSnapshot().customTrackingEntries[0].values?.value).toBe("4");
   });
@@ -322,6 +320,8 @@ describe("multi-parameter sidebar metrics", () => {
       show_on_dashboard: false,
       status: "active",
       has_recorded_history: true,
+      configuration_version: 1,
+      configuration_versions: [],
       parameters: definition.parameters!,
       ...audit,
     });
@@ -330,6 +330,7 @@ describe("multi-parameter sidebar metrics", () => {
       id: entry.id,
       organization_id: "org",
       project_id: "project-demo",
+      definition_snapshot: null,
       definition_id: "blasting",
       record_date: entry.date,
       number_value: null,

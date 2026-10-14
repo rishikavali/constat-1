@@ -216,16 +216,13 @@ describe("Project custom tracking", () => {
     ).toThrow(/inactive/);
     repo.save("customTrackingEntries", entry({ value: "7" }));
     expect(repo.getSnapshot().customTrackingEntries[0].value).toBe("7");
-    expect(() =>
-      repo.save(
-        "customTrackingDefinitions",
-        definition({
-          status: "Inactive",
-          showOnDashboard: false,
-          unit: "days",
-        }),
-      ),
-    ).toThrow(/type and unit/);
+    repo.save(
+      "customTrackingDefinitions",
+      definition({ status: "Inactive", showOnDashboard: false, unit: "days" }),
+    );
+    expect(repo.getSnapshot().customTrackingEntries[0].definition?.unit).toBe(
+      "hours",
+    );
 
     repo.save(
       "customTrackingDefinitions",

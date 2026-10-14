@@ -208,6 +208,8 @@ describe("remaining Phase 5 Supabase mappings", () => {
       show_on_dashboard: true,
       status: "active",
       has_recorded_history: true,
+      configuration_version: 1,
+      configuration_versions: [],
       parameters: [],
       ...audit,
     });
@@ -222,7 +224,8 @@ describe("remaining Phase 5 Supabase mappings", () => {
         id: "30000000-0000-0000-0000-000000000002",
         organization_id: organizationId,
         project_id: projectId,
-        definition_id: id,
+        definition_snapshot: null,
+      definition_id: id,
         record_date: "2026-09-25",
         number_value: 225.5,
         parameter_values: null,

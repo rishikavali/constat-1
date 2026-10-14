@@ -380,6 +380,8 @@ export type Database = {
           id: string
           name: string
           organization_id: string
+          configuration_version: number
+          configuration_versions: Json
           parameters: Json
           project_id: string
           show_on_dashboard: boolean
@@ -397,6 +399,8 @@ export type Database = {
           id?: string
           name: string
           organization_id: string
+          configuration_version?: number
+          configuration_versions?: Json
           parameters?: Json
           project_id: string
           show_on_dashboard?: boolean
@@ -414,6 +418,8 @@ export type Database = {
           id?: string
           name?: string
           organization_id?: string
+          configuration_version?: number
+          configuration_versions?: Json
           parameters?: Json
           project_id?: string
           show_on_dashboard?: boolean
@@ -434,6 +440,7 @@ export type Database = {
       }
       custom_tracking_entries: {
         Row: {
+          definition_snapshot: Json | null
           boolean_value: boolean | null
           created_at: string
           created_by: string | null
@@ -450,6 +457,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          definition_snapshot?: Json | null
           boolean_value?: boolean | null
           created_at?: string
           created_by?: string | null
@@ -466,6 +474,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          definition_snapshot?: Json | null
           boolean_value?: boolean | null
           created_at?: string
           created_by?: string | null

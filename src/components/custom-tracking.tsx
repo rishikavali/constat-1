@@ -6,6 +6,8 @@ import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
   customTrackingDefinitionSchema,
+  customEntryDefinition,
+  customMetricSnapshot,
   customTrackingEntrySchema,
   entryParameterValues,
   metricParameters,
@@ -57,9 +59,6 @@ function MetricForm({
         (row) =>
           row.projectId === projectId && row.definitionId === definition.id,
       ));
-  const originalIds = new Set(
-    definition ? metricParameters(definition).map((p) => p.id) : [],
-  );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   async function submit(event: React.FormEvent) {
@@ -127,14 +126,14 @@ function MetricForm({
                   value={group}
                   onChange={(e) => setGroup(e.target.value as TrackingGroup)}
                 >
-                  {workspaceTrackingGroups(
-                    siteTrackingWorkspace(db, projectId),
-                  ).filter((item) => !item.deleted).map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                      {item.hidden ? " (hidden)" : ""}
-                    </option>
-                  ))}
+                  {workspaceTrackingGroups(siteTrackingWorkspace(db, projectId))
+                    .filter((item) => !item.deleted)
+                    .map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                        {item.hidden ? " (hidden)" : ""}
+                      </option>
+                    ))}
                 </select>
               </Field>
             )}
@@ -148,9 +147,15 @@ function MetricForm({
               placeholder="Optional guidance for the site team"
             />
           </Field>
-          <MetricParametersEditor parameters={parameters} setParameters={setParameters}
-            lockedReason={p => hasHistory && originalIds.has(p.id) ? "Recorded parameters keep their type and unit so existing records stay readable." : undefined}
-            guidance={hasHistory ? "You can rename recorded parameters, change their settings, or add parameters." : undefined}
+          <MetricParametersEditor
+            parameters={parameters}
+            setParameters={setParameters}
+            reorderable
+            guidance={
+              hasHistory
+                ? "Changes create a new configuration version for future entries. Earlier records retain their original fields, types, units and values. Units are kept separate without automatic conversion."
+                : "Configure fields in the order your team should enter them."
+            }
           />
           {definition && (
             <Field label="Status">
@@ -198,6 +203,11 @@ function EntryForm({
   onClose: () => void;
 }) {
   const { saveOperationalRecord } = useStore();
+  const [configuration] = useState(() =>
+    entry
+      ? customEntryDefinition(entry, definition)
+      : customMetricSnapshot(definition),
+  );
   const [recordId] = useState(() => entry?.id ?? newId());
   const [date, setDate] = useState(entry?.date ?? today());
   const [values, setValues] = useState<Record<string, string>>(() =>
@@ -215,9 +225,10 @@ function EntryForm({
         id: recordId,
         projectId: definition.projectId,
         definitionId: definition.id,
+        definition: configuration,
         date,
-        value: definition.parameters ? "" : (values.value ?? ""),
-        ...(definition.parameters ? { values } : {}),
+        value: configuration.parameters ? "" : (values.value ?? ""),
+        ...(configuration.parameters ? { values } : {}),
         createdAt: entry?.createdAt ?? stamp,
         updatedAt: stamp,
       });
@@ -226,7 +237,7 @@ function EntryForm({
           parsed.error.issues[0]?.message ?? "Check the record details.",
         );
       const record = parsed.data;
-      validateMetricEntry(definition, record);
+      validateMetricEntry(configuration, record);
       setSaving(true);
       await saveOperationalRecord("customTrackingEntries", record);
       toast.success(entry ? "Record corrected." : "Record added.");
@@ -245,10 +256,10 @@ function EntryForm({
       onClose={onClose}
       title={
         entry
-          ? `Edit ${definition.name} record`
-          : `Add ${definition.name} record`
+          ? `Edit ${configuration.name} record`
+          : `Add ${configuration.name} record`
       }
-      description="The record date determines which dashboard period includes this entry."
+      description={`Version ${configuration.version ?? 1}. ${entry ? "This record keeps its original fields and units." : "The record date determines its dashboard period."}`}
     >
       <form onSubmit={submit}>
         <fieldset disabled={saving} className="metric-form-fields">
@@ -260,7 +271,7 @@ function EntryForm({
               onChange={(e) => setDate(e.target.value)}
             />
           </Field>
-          {metricParameters(definition).map((p) => (
+          {metricParameters(configuration).map((p) => (
             <Field
               key={p.id}
               label={`${p.name}${p.unit ? ` (${p.unit})` : ""}`}
@@ -462,11 +473,24 @@ export function CustomTrackingPage({
                   title: "Record date",
                   render: (row: CustomTrackingEntry) => displayDate(row.date),
                 },
-                ...metricParameters(definition).map((p) => ({
-                  id: p.id,
-                  title: `${p.name}${p.unit ? ` (${p.unit})` : ""}`,
-                  render: (row: CustomTrackingEntry) => displayValue(row, p),
-                })),
+                {
+                  id: "configuration",
+                  title: "Configuration",
+                  render: (row: CustomTrackingEntry) =>
+                    `Version ${customEntryDefinition(row, definition).version ?? 1}`,
+                },
+                {
+                  id: "recorded-values",
+                  title: "Recorded values",
+                  render: (row: CustomTrackingEntry) =>
+                    metricParameters(
+                      customEntryDefinition(row, definition),
+                    ).map((p) => (
+                      <div key={p.id}>
+                        {p.name}: {displayValue(row, p)}
+                      </div>
+                    )),
+                },
                 {
                   id: "record-actions",
                   title: "",

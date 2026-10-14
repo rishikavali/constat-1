@@ -38,9 +38,9 @@ export const trackingParameterSchema = z
         message: "Only number parameters can have units or dashboard totals.",
       });
   });
-export const customTrackingDefinitionSchema = z
+export const customTrackingConfigurationSchema = z
   .object({
-    ...projectBase,
+    id: required,
     name: required,
     description: optional,
     // Retained for older definitions and their single-value records.
@@ -48,7 +48,7 @@ export const customTrackingDefinitionSchema = z
     unit: z.string().trim().max(50).default(""),
     showOnDashboard: z.boolean().default(false),
     status: z.enum(activeStatuses),
-    hasRecordedHistory: z.boolean().optional(),
+    version: z.number().int().min(1).optional(),
     parameters: z.array(trackingParameterSchema).min(1).max(20).optional(),
   })
   .superRefine((definition, ctx) => {
@@ -82,9 +82,74 @@ export const customTrackingDefinitionSchema = z
         message: "Parameter names and IDs must be unique within a metric.",
       });
   });
+export const customTrackingDefinitionSchema =
+  customTrackingConfigurationSchema.safeExtend({
+    ...projectBase,
+    hasRecordedHistory: z.boolean().optional(),
+    configurationVersions: z
+      .array(customTrackingConfigurationSchema)
+      .optional(),
+  });
+export type CustomTrackingConfiguration = z.infer<
+  typeof customTrackingConfigurationSchema
+>;
+export function customMetricSnapshot(definition: CustomTrackingConfiguration) {
+  return customTrackingConfigurationSchema.parse({
+    ...definition,
+    version: definition.version ?? 1,
+  });
+}
+export function customEntryDefinition(
+  entry: CustomTrackingEntry,
+  current: CustomTrackingConfiguration,
+) {
+  if (entry.definition) return entry.definition;
+  const snapshot = customMetricSnapshot(current);
+  // Before versioning, newly required fields could be absent in older records.
+  // Preserve that omission in the baseline instead of retroactively requiring them.
+  const values = entryParameterValues(entry);
+  return {
+    ...snapshot,
+    ...(snapshot.parameters
+      ? {
+          parameters: snapshot.parameters.map((p) =>
+            p.required && !values[p.id]?.trim() ? { ...p, required: false } : p,
+          ),
+        }
+      : {}),
+  };
+}
+export function advanceCustomConfiguration(
+  previous: CustomTrackingDefinition | undefined,
+  next: CustomTrackingDefinition,
+) {
+  if (
+    previous &&
+    (previous.id !== next.id || previous.projectId !== next.projectId)
+  )
+    throw new Error("Metrics cannot move to another site.");
+  const old = previous ? customMetricSnapshot(previous) : undefined;
+  const current = customMetricSnapshot({ ...next, version: old?.version ?? 1 });
+  const changed = !!old && JSON.stringify(old) !== JSON.stringify(current);
+  const snapshot = {
+    ...current,
+    version: changed ? (old?.version ?? 1) + 1 : current.version,
+  };
+  const history = previous?.configurationVersions?.length
+    ? previous.configurationVersions
+    : old
+      ? [old]
+      : [];
+  return {
+    ...next,
+    version: snapshot.version,
+    configurationVersions: !old || changed ? [...history, snapshot] : history,
+  };
+}
 export const customTrackingEntrySchema = z.object({
   ...projectBase,
   definitionId: required,
+  definition: customTrackingConfigurationSchema.optional(),
   date: daySchema,
   value: z.string().trim().max(2000),
   values: z.record(z.string(), z.string().trim().max(2000)).optional(),
@@ -103,7 +168,7 @@ export const customTrackingTypeLabels: Record<CustomTrackingDataType, string> =
     date: "Date",
   };
 export function metricParameters(
-  definition: CustomTrackingDefinition,
+  definition: CustomTrackingConfiguration,
 ): TrackingParameter[] {
   return (
     definition.parameters ?? [
@@ -142,11 +207,13 @@ export function validateCustomTrackingValue(
     throw new Error("Choose a valid date value.");
 }
 export function validateMetricEntry(
-  definition: CustomTrackingDefinition,
+  definition: CustomTrackingConfiguration,
   entry: CustomTrackingEntry,
   requireAll = true,
 ) {
-  if (entry.values === undefined) validateCustomTrackingValue(definition, entry.value);
+  definition = entry.definition ?? definition;
+  if (entry.values === undefined)
+    validateCustomTrackingValue(definition, entry.value);
   const parameters = metricParameters(definition);
   const values = entryParameterValues(entry);
   if (Object.keys(values).some((id) => !parameters.some((p) => p.id === id)))
@@ -159,29 +226,63 @@ export function validateMetricEntry(
     } else validateCustomTrackingValue(parameter, value);
   }
 }
-export function protectMetricHistory(
-  previous: CustomTrackingDefinition,
-  next: CustomTrackingDefinition,
-  hasHistory: boolean,
+// Shared with preloaded-template totals: field identity and recorded unit form the boundary.
+export function numericParameterSummaries(
+  selected: TrackingParameter[],
+  records: Array<{
+    parameters: TrackingParameter[];
+    values: Record<string, string>;
+  }>,
 ) {
-  if (!hasHistory) return;
-  if (previous.dataType !== next.dataType || previous.unit !== next.unit.trim())
-    throw new Error(
-      "The type and unit cannot change after values have been recorded.",
-    );
-  for (const parameter of metricParameters(previous)) {
-    const replacement = metricParameters(next).find(
-      (p) => p.id === parameter.id,
-    );
-    if (
-      !replacement ||
-      replacement.dataType !== parameter.dataType ||
-      replacement.unit !== parameter.unit
-    )
-      throw new Error(
-        "Recorded parameters must be kept with the same type and unit. Add a new parameter instead.",
-      );
+  const groups = new Map<
+    string,
+    {
+      key: string;
+      parameterId: string;
+      name: string;
+      unit: string;
+      count: number;
+      total: number;
+    }
+  >();
+  for (const p of selected.filter(
+    (p) => p.dataType === "number" && p.showOnDashboard,
+  )) {
+    const key = `${p.id}:${p.unit}`;
+    groups.set(key, {
+      key,
+      parameterId: p.id,
+      name: p.name,
+      unit: p.unit,
+      count: 0,
+      total: 0,
+    });
   }
+  for (const record of records)
+    for (const p of record.parameters) {
+      if (
+        p.dataType !== "number" ||
+        !selected.some(
+          (q) => q.id === p.id && q.dataType === "number" && q.showOnDashboard,
+        )
+      )
+        continue;
+      const value = record.values[p.id];
+      if (!value?.trim()) continue;
+      const key = `${p.id}:${p.unit}`,
+        group = groups.get(key) ?? {
+          key,
+          parameterId: p.id,
+          name: p.name,
+          unit: p.unit,
+          count: 0,
+          total: 0,
+        };
+      group.count++;
+      group.total += Number(value);
+      groups.set(key, group);
+    }
+  return [...groups.values()];
 }
 export function customMetricSummaries(
   db: Database,
@@ -192,29 +293,29 @@ export function customMetricSummaries(
   return db.customTrackingDefinitions
     .filter((d) => d.projectId === projectId && d.status === "Active")
     .flatMap((definition) =>
-      metricParameters(definition)
-        .filter((p) => p.dataType === "number" && p.showOnDashboard)
-        .map((parameter) => {
-          const values = db.customTrackingEntries
-            .filter(
-              (entry) =>
-                entry.projectId === projectId &&
-                entry.definitionId === definition.id &&
-                (!from || entry.date >= from) &&
-                (!to || entry.date <= to),
-            )
-            .map((entry) => entryParameterValues(entry)[parameter.id])
-            .filter((value) => value !== undefined && value.trim() !== "");
-          return {
-            definition,
-            key: `${definition.id}:${parameter.id}`,
-            label: definition.parameters
-              ? `${definition.name} · ${parameter.name}`
-              : definition.name,
-            unit: parameter.unit,
-            count: values.length,
-            total: values.reduce((sum, value) => sum + Number(value), 0),
-          };
-        }),
+      numericParameterSummaries(
+        metricParameters(definition),
+        db.customTrackingEntries
+          .filter(
+            (entry) =>
+              entry.projectId === projectId &&
+              entry.definitionId === definition.id &&
+              (!from || entry.date >= from) &&
+              (!to || entry.date <= to),
+          )
+          .map((entry) => ({
+            parameters: metricParameters(
+              customEntryDefinition(entry, definition),
+            ),
+            values: entryParameterValues(entry),
+          })),
+      ).map((total) => ({
+        ...total,
+        definition,
+        key: `${definition.id}:${total.key}`,
+        label: definition.parameters
+          ? `${definition.name} · ${total.name}`
+          : definition.name,
+      })),
     );
 }
