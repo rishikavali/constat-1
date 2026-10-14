@@ -1,0 +1,932 @@
+{
+  "machinery": {
+    "collection": "machines",
+    "table": "machines",
+    "description": "Manage the machines working on this site.",
+    "parameters": [
+      {
+        "id": "name",
+        "name": "Machine name",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "type",
+        "name": "Machine type",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "identification",
+        "name": "Registration / identification",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "status",
+        "name": "Status",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      }
+    ]
+  },
+  "diesel": {
+    "collection": "diesel",
+    "table": "diesel_logs",
+    "description": "Track diesel filled into site machinery.",
+    "parameters": [
+      {
+        "id": "date",
+        "name": "Date",
+        "dataType": "date",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "machineId",
+        "name": "Machine",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "litres",
+        "name": "Diesel filled (L)",
+        "dataType": "number",
+        "unit": "L",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "costPerLitre",
+        "name": "Cost per litre (₹)",
+        "dataType": "number",
+        "unit": "₹ / L",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "meterReading",
+        "name": "Meter reading",
+        "dataType": "number",
+        "unit": "machine meter",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "photo",
+        "name": "Meter photo",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "billPhoto",
+        "name": "Diesel bill photo",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "notes",
+        "name": "Notes",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      }
+    ]
+  },
+  "employees": {
+    "collection": "employees",
+    "table": "technical_employees",
+    "description": "Manage this site’s technical employees.",
+    "parameters": [
+      {
+        "id": "employeeType",
+        "name": "Employee type",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "name",
+        "name": "Name",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "designation",
+        "name": "Designation",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "code",
+        "name": "Employee code",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "status",
+        "name": "Status",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      }
+    ]
+  },
+  "non-technical-employees": {
+    "collection": "employees",
+    "table": "technical_employees",
+    "description": "Manage this site’s non-technical employees.",
+    "parameters": [
+      {
+        "id": "employeeType",
+        "name": "Employee type",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "name",
+        "name": "Name",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "designation",
+        "name": "Designation",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "code",
+        "name": "Employee code",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "status",
+        "name": "Status",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      }
+    ]
+  },
+  "attendance": {
+    "collection": "attendance",
+    "table": "technical_attendance",
+    "description": "Mark technical and non-technical employees for the selected day and save together.",
+    "parameters": [
+      {
+        "id": "date",
+        "name": "Date",
+        "dataType": "date",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "employeeId",
+        "name": "Employee",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "status",
+        "name": "Attendance status",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "notes",
+        "name": "Notes",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      }
+    ]
+  },
+  "labour": {
+    "collection": "labour",
+    "table": "labour_attendance",
+    "description": "Record the daily number of labourers on site.",
+    "parameters": [
+      {
+        "id": "date",
+        "name": "Date",
+        "dataType": "date",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "count",
+        "name": "Labourers present",
+        "dataType": "number",
+        "unit": "people",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "notes",
+        "name": "Notes",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      }
+    ]
+  },
+  "accounts": {
+    "collection": "accounts",
+    "table": "account_entries",
+    "description": "Record expenses by date, description and amount in rupees.",
+    "parameters": [
+      {
+        "id": "date",
+        "name": "Date",
+        "dataType": "date",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "type",
+        "name": "Entry type",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "categoryId",
+        "name": "Category",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "description",
+        "name": "Description",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "amount",
+        "name": "Amount (₹)",
+        "dataType": "number",
+        "unit": "₹",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "paymentMode",
+        "name": "Payment mode",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "party",
+        "name": "Paid to / received from",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "reference",
+        "name": "Reference number",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "photo",
+        "name": "Bill / receipt photo",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "notes",
+        "name": "Notes",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      }
+    ]
+  },
+  "work": {
+    "collection": "workLogs",
+    "table": "work_logs",
+    "description": "Record the construction work completed or underway on site.",
+    "parameters": [
+      {
+        "id": "date",
+        "name": "Date",
+        "dataType": "date",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "activityId",
+        "name": "Activity type",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "location",
+        "name": "Location / site area",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "quantity",
+        "name": "Quantity",
+        "dataType": "number",
+        "unit": "activity unit",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "unit",
+        "name": "Unit",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "status",
+        "name": "Status",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "description",
+        "name": "Description",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "notes",
+        "name": "Notes",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "name",
+        "name": "Activity name",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "defaultUnit",
+        "name": "Default unit",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      }
+    ]
+  },
+  "stores": {
+    "collection": "storeUsage",
+    "table": "store_usage",
+    "description": "Record use of the items kept on this site. Item setup and its units stay unchanged.",
+    "parameters": [
+      {
+        "id": "date",
+        "name": "Date",
+        "dataType": "date",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "storeItemId",
+        "name": "Store item",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "used",
+        "name": "Used today?",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "quantity",
+        "name": "Quantity used",
+        "dataType": "number",
+        "unit": "item unit",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "team",
+        "name": "Used by / team",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "workArea",
+        "name": "Work area",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "notes",
+        "name": "Notes",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "name",
+        "name": "Item name",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "category",
+        "name": "Category",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "specification",
+        "name": "Specification",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "totalQuantity",
+        "name": "Total owned quantity",
+        "dataType": "number",
+        "unit": "item unit",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "unit",
+        "name": "Unit",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "status",
+        "name": "Status",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      }
+    ]
+  },
+  "issues": {
+    "collection": "issues",
+    "table": "site_issues",
+    "description": "Report site problems and keep their resolution up to date.",
+    "parameters": [
+      {
+        "id": "date",
+        "name": "Date",
+        "dataType": "date",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "time",
+        "name": "Time",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "type",
+        "name": "Issue type",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "title",
+        "name": "Title",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "description",
+        "name": "Description",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "severity",
+        "name": "Severity",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "status",
+        "name": "Status",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "machineId",
+        "name": "Related machine",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "storeItemId",
+        "name": "Related store item",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "location",
+        "name": "Site location",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "reportedBy",
+        "name": "Reported by",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "photo",
+        "name": "Issue photo",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "resolutionNotes",
+        "name": "Resolution notes",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "resolvedDate",
+        "name": "Resolved date",
+        "dataType": "date",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      }
+    ]
+  },
+  "steel": {
+    "collection": "transactions",
+    "table": "material_transactions",
+    "description": "Record dated steel receipts and consumption in tonnes.",
+    "parameters": [
+      {
+        "id": "type",
+        "name": "Transaction type",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "quantity",
+        "name": "Quantity",
+        "dataType": "number",
+        "unit": "tonnes",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "date",
+        "name": "Date",
+        "dataType": "date",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "supplier",
+        "name": "Supplier",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "reference",
+        "name": "Invoice / challan / reference",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "vehicle",
+        "name": "Vehicle number",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "notes",
+        "name": "Notes",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      }
+    ]
+  },
+  "cement": {
+    "collection": "transactions",
+    "table": "material_transactions",
+    "description": "Record dated cement receipts and consumption in bags.",
+    "parameters": [
+      {
+        "id": "type",
+        "name": "Transaction type",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "quantity",
+        "name": "Quantity",
+        "dataType": "number",
+        "unit": "bags",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "date",
+        "name": "Date",
+        "dataType": "date",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "supplier",
+        "name": "Supplier",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "reference",
+        "name": "Invoice / challan / reference",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "vehicle",
+        "name": "Vehicle number",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "notes",
+        "name": "Notes",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      }
+    ]
+  },
+  "fine-aggregate": {
+    "collection": "transactions",
+    "table": "material_transactions",
+    "description": "Record dated fine aggregate receipts and consumption in m³.",
+    "parameters": [
+      {
+        "id": "type",
+        "name": "Transaction type",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "quantity",
+        "name": "Quantity",
+        "dataType": "number",
+        "unit": "m³",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "date",
+        "name": "Date",
+        "dataType": "date",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "supplier",
+        "name": "Supplier",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "reference",
+        "name": "Invoice / challan / reference",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "vehicle",
+        "name": "Vehicle number",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "notes",
+        "name": "Notes",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      }
+    ]
+  },
+  "coarse-aggregate": {
+    "collection": "transactions",
+    "table": "material_transactions",
+    "description": "Record dated coarse aggregate receipts and consumption in m³.",
+    "parameters": [
+      {
+        "id": "type",
+        "name": "Transaction type",
+        "dataType": "text",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "quantity",
+        "name": "Quantity",
+        "dataType": "number",
+        "unit": "m³",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "date",
+        "name": "Date",
+        "dataType": "date",
+        "unit": "",
+        "required": true,
+        "showOnDashboard": false
+      },
+      {
+        "id": "supplier",
+        "name": "Supplier",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "reference",
+        "name": "Invoice / challan / reference",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "vehicle",
+        "name": "Vehicle number",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      },
+      {
+        "id": "notes",
+        "name": "Notes",
+        "dataType": "text",
+        "unit": "",
+        "required": false,
+        "showOnDashboard": false
+      }
+    ]
+  }
+}

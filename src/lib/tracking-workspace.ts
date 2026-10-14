@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { projectBase, required } from "./schema-fields";
 import type { Database } from "./models";
+import { trackingParameterSchema } from "./custom-tracking";
+import catalog from "./default-tracking-catalog.json";
 
 export const trackingGroups = [
   "Machinery",
@@ -108,10 +110,24 @@ export const trackingItems = [
     href: "/issues",
   },
 ] as const;
+export const defaultMetricOverrideSchema = z.object({
+  id: z.enum(trackingItems.filter((item) => !("retired" in item)).map((item) => item.id)),
+  name: required,
+  description: z.string().trim().max(2000).default(""),
+  group: required,
+  parameters: z.array(trackingParameterSchema).max(50),
+}).superRefine((metric, ctx) => {
+  if (new Set(metric.parameters.map(p => p.id)).size !== metric.parameters.length ||
+      new Set(metric.parameters.map(p => p.name.toLowerCase())).size !== metric.parameters.length)
+    ctx.addIssue({code:"custom",message:"Parameter names and IDs must be unique.",path:["parameters"]});
+});
+export type DefaultMetricOverride = z.infer<typeof defaultMetricOverrideSchema>;
 export const trackingWorkspaceSchema = z
   .object({
     ...projectBase,
     defaultsVersion: z.literal(2).optional(),
+    defaultGroupOverrides: z.array(trackingGroupSchema.extend({id:z.enum(trackingGroups)})).max(6).optional(),
+    defaultMetricOverrides: z.array(defaultMetricOverrideSchema).max(14).optional(),
     hiddenItems: z
       .array(z.enum(trackingItems.map((item) => item.id)))
       .default([]),
@@ -163,12 +179,10 @@ export const trackingWorkspaceSchema = z
       });
     const groups = row.groups ?? [];
     const names = [
-      "Machinery",
-      "Attendance",
-      "Materials",
-      "Site Operations",
+      ...trackingGroups.map(id => row.defaultGroupOverrides?.find(g => g.id === id)?.name ?? trackingGroupName(id)),
       "Dashboard",
       "Site Settings",
+      "Settings",
       ...groups.map((group) => group.name),
     ].map((name) => name.toLowerCase());
     const ids = [...trackingGroups, ...groups.map((group) => group.id)];
@@ -183,6 +197,9 @@ export const trackingWorkspaceSchema = z
       });
     if (
       row.customItems.some((item) => !ids.includes(item.group)) ||
+      (row.defaultMetricOverrides ?? []).some((item) => !ids.includes(item.group) || (row.deletedGroups ?? []).some(id => id === item.group)) ||
+      new Set((row.defaultMetricOverrides ?? []).map(item => item.id)).size !== (row.defaultMetricOverrides ?? []).length ||
+      new Set((row.defaultGroupOverrides ?? []).map(item => item.id)).size !== (row.defaultGroupOverrides ?? []).length ||
       (row.hiddenGroups ?? []).some((id) => !ids.includes(id)) ||
       new Set(row.hiddenGroups).size !== (row.hiddenGroups ?? []).length
     )
@@ -248,9 +265,16 @@ export function siteTrackingWorkspace(
   );
 }
 
+export function configuredDefaultItems(settings: TrackingWorkspace) {
+  return trackingItems.map(item => {
+    const override = settings.defaultMetricOverrides?.find(row => row.id === item.id);
+    return { ...item, label: override?.name ?? item.label, group: override?.group ?? item.group,
+      description: override?.description ?? "" };
+  });
+}
 export function workspaceTrackingItems(db: Database, projectId: string) {
   const settings = siteTrackingWorkspace(db, projectId);
-  const builtins = trackingItems.filter(
+  const builtins = configuredDefaultItems(settings).filter(
     (item) =>
       !("retired" in item) &&
       !settings.hiddenItems.includes(item.id) &&
@@ -283,8 +307,8 @@ export function workspaceTrackingGroups(settings: TrackingWorkspace) {
   return [
     ...trackingGroups.map((name) => ({
       id: name,
-      name: trackingGroupName(name),
-      description: "",
+      name: settings.defaultGroupOverrides?.find(row => row.id === name)?.name ?? trackingGroupName(name),
+      description: settings.defaultGroupOverrides?.find(row => row.id === name)?.description ?? "",
       custom: false,
     })),
     ...(settings.groups ?? []).map((group) => ({ ...group, custom: true })),
@@ -303,6 +327,14 @@ export function loadTrackingDefaults(
   return {
     ...settings,
     defaultsVersion: 2,
+    defaultGroupOverrides: [],
+    defaultMetricOverrides: (settings.defaultMetricOverrides ?? []).flatMap(config => {
+      const original = catalog[config.id as keyof typeof catalog];
+      const extra = config.parameters.filter(p => !original.parameters.some(core => core.id === p.id));
+      const item = trackingItems.find(item => item.id === config.id)!;
+      return extra.length ? [{...config,name:item.label,description:original.description,group:item.group,
+        parameters:[...(original.parameters as typeof config.parameters),...extra]}] : [];
+    }),
     hiddenItems: settings.hiddenItems.filter((id) =>
       trackingItems.some((item) => item.id === id && "retired" in item),
     ),

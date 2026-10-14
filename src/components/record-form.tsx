@@ -10,6 +10,8 @@ import {
   MaterialTransaction,
 } from "@/lib/models";
 import { materialEntryPayload } from "@/lib/material-entry";
+import { defaultMetricConfiguration, defaultMetricForRecord, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
+import { DefaultTrackingFields } from "./default-tracking-fields";
 import { today, money, number } from "@/lib/format";
 import { newId } from "@/lib/id";
 import { inventory } from "@/lib/statistics";
@@ -40,6 +42,7 @@ export function RecordForm<K extends Collection>({
   const { db, saveOperationalRecord } = useStore();
   const [busyCount, setBusyCount] = useState(0);
   const [saveError, setSaveError] = useState("");
+  const [trackingValues,setTrackingValues]=useState<TrackingValues>(record && "trackingValues" in record ? record.trackingValues ?? {} : {});
   const config = fields[collection] ?? [];
   const initial: FormValues = {};
   for (const f of config)
@@ -65,6 +68,7 @@ export function RecordForm<K extends Collection>({
       updatedAt: stamp,
       projectId,
       companyId,
+      ...(defaultMetricForRecord(collection,values)?{trackingValues}:{}),
     };
     if (collection === "diesel") data.legacyMissingBill = false;
     if (collection === "transactions") {
@@ -108,6 +112,8 @@ export function RecordForm<K extends Collection>({
   });
   const values = useWatch({ control });
   const material = values.material as MaterialType;
+  const metricId=defaultMetricForRecord(collection,values);
+  const metricConfig=metricId?defaultMetricConfiguration(db,projectId,metricId):undefined;
   const choices = (key: string) => {
     const source =
       key === "machineId"
@@ -140,6 +146,7 @@ export function RecordForm<K extends Collection>({
   const submit = handleSubmit(async (values) => {
     try {
       setSaveError("");
+      if(metricConfig)validateDefaultValues(metricConfig,trackingValues,!record);
       if (collection === "transactions" && values.type === "Consumed") {
         const stock =
           inventory(
@@ -264,6 +271,7 @@ export function RecordForm<K extends Collection>({
                 )}
               </Field>
             ))}
+          {metricConfig && <DefaultTrackingFields config={metricConfig} values={trackingValues} onChange={setTrackingValues} isNew={!record}/>}
           {collection === "diesel" && (
             <div className="calculation">
               <span>

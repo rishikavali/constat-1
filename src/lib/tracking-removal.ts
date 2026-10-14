@@ -5,6 +5,7 @@ import {
   trackingGroups,
   trackingItems,
   workspaceTrackingGroups,
+  configuredDefaultItems,
   type TrackingWorkspace,
 } from "./tracking-workspace";
 
@@ -30,7 +31,7 @@ export function trackingLayout(db: Database, projectId: string) {
     .map((group) => ({
       ...group,
       items: [
-        ...trackingItems
+        ...configuredDefaultItems(settings)
           .filter(
             (item) =>
               !("retired" in item) &&
@@ -173,11 +174,7 @@ function deletionSelection(
       "Remove this item from the active layout before permanently deleting it.",
     );
   const builtinIds =
-    target.kind === "group"
-      ? trackingItems
-          .filter((item) => !("retired" in item) && item.group === target.id)
-          .map((item) => item.id)
-      : selected.filter((item) => !item.definition).map((item) => item.id);
+    selected.filter((item) => !item.definition).map((item) => item.id);
   const definitionIds = selected.flatMap((item) =>
     item.definition ? [item.definition.id] : [],
   );
@@ -320,6 +317,8 @@ export function deleteTrackingSelection(
     trackingGroups.some((name) => name === target.id);
   const settings: TrackingWorkspace = {
     ...selected.settings,
+    defaultMetricOverrides: (selected.settings.defaultMetricOverrides ?? []).filter(row => !selected.builtinIds.includes(row.id)),
+    defaultGroupOverrides: (selected.settings.defaultGroupOverrides ?? []).filter(row => target.kind !== "group" || row.id !== target.id),
     groups: (selected.settings.groups ?? []).filter(
       (group) => target.kind !== "group" || group.id !== target.id,
     ),

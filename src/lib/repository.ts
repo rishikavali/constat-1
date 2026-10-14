@@ -16,6 +16,7 @@ import {
   employeeTypeOf,
 } from "./models";
 import { inventory } from "./statistics";
+import { defaultMetricConfiguration, defaultMetricForRecord, validateDefaultConfiguration, validateDefaultValues } from "./default-tracking";
 import { protectMetricHistory, validateMetricEntry, customTrackingDefinitionSchema,
   type CustomTrackingDefinition,
   type CustomTrackingEntry,
@@ -315,6 +316,9 @@ export class Repository {
     this.assertRecord(record);
     const oldRecord = this.db[collection].find((r) => r.id === record.id);
     if (oldRecord) this.assertRecord(oldRecord);
+    if (collection === "trackingWorkspaces") validateDefaultConfiguration(this.db, record.id, record as RecordFor<"trackingWorkspaces">);
+    const metricId = defaultMetricForRecord(collection, record as unknown as Record<string, unknown>);
+    if (metricId && "projectId" in record) validateDefaultValues(defaultMetricConfiguration(this.db, record.projectId, metricId), record.trackingValues ?? {}, !oldRecord);
     if (collection === "customTrackingDefinitions" && oldRecord) {
       const previous = oldRecord as CustomTrackingDefinition;
       const definition = record as CustomTrackingDefinition;
@@ -489,6 +493,7 @@ export class Repository {
       employeeId: string;
       status: "Present" | "Absent";
       notes: string;
+      trackingValues?: Record<string,string>;
     }[],
   ) {
     const next = structuredClone(this.db);
@@ -503,12 +508,14 @@ export class Repository {
       );
       const record = {
         ...entry,
+        trackingValues:entry.trackingValues??old?.trackingValues,
         projectId,
         date,
         id: old?.id ?? newId(),
         createdAt: old?.createdAt ?? stamp,
         updatedAt: stamp,
       };
+      validateDefaultValues(defaultMetricConfiguration(this.db, projectId, "attendance"), record.trackingValues ?? {}, !old);
       next.attendance = next.attendance.filter((r) => r.id !== record.id);
       next.attendance.push(record);
     }

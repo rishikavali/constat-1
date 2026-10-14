@@ -3,6 +3,9 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Plus } from "lucide-react";
 import { useForm } from "react-hook-form";
+import { defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
+import { DefaultTrackingFields } from "./default-tracking-fields";
+import { TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import { toast } from "sonner";
 import { newId } from "@/lib/id";
 import {
@@ -230,7 +233,9 @@ function WorkLogForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { supabase } = useStore();
+  const { supabase,db } = useStore();
+  const config=defaultMetricConfiguration(db,projectId,"work");
+  const [trackingValues,setTrackingValues]=useState<TrackingValues>(log?.trackingValues??{});
   const availableActivities = activities.filter(
     (row) => row.status === "Active" || row.id === log?.activityId,
   );
@@ -284,9 +289,11 @@ function WorkLogForm({
     setSaving(true);
     try {
       const timestamp = new Date().toISOString();
+      validateDefaultValues(config,trackingValues,!log);
       const parsed = workLogSchema.parse({
         id,
         projectId,
+        trackingValues,
         date: values.date,
         activityId: values.activityId,
         location: values.location,
@@ -442,6 +449,7 @@ function WorkLogForm({
               })}
             />
           </Field>
+          <DefaultTrackingFields config={config} values={trackingValues} onChange={setTrackingValues} isNew={!log}/>
           {saveError && (
             <div className="error-message" role="alert">
               {saveError}
@@ -479,16 +487,17 @@ function WorkLogDetails({
   return (
     <Modal open onClose={onClose} title="Work entry details">
       <dl className="details">
-        <div><dt>Date</dt><dd>{displayDate(log.date)}</dd></div>
-        <div><dt>Activity</dt><dd>{activity?.name ?? "Unavailable"}</dd></div>
-        <div><dt>Location</dt><dd>{log.location || "—"}</dd></div>
+        <div><dt><TrackingFieldLabel label="Date"/></dt><dd>{displayDate(log.date)}</dd></div>
+        <div><dt><TrackingFieldLabel label="Activity"/></dt><dd>{activity?.name ?? "Unavailable"}</dd></div>
+        <div><dt><TrackingFieldLabel label="Location"/></dt><dd>{log.location || "—"}</dd></div>
         <div>
-          <dt>Quantity</dt>
+          <dt><TrackingFieldLabel label="Quantity"/></dt>
           <dd>{log.quantity === null ? "—" : `${number(log.quantity)} ${log.unit}`}</dd>
         </div>
-        <div><dt>Status</dt><dd>{log.status}</dd></div>
-        <div><dt>Description</dt><dd>{log.description}</dd></div>
-        <div><dt>Notes</dt><dd>{log.notes || "—"}</dd></div>
+        <div><dt><TrackingFieldLabel label="Status"/></dt><dd>{log.status}</dd></div>
+        <div><dt><TrackingFieldLabel label="Description"/></dt><dd>{log.description}</dd></div>
+        <div><dt><TrackingFieldLabel label="Notes"/></dt><dd>{log.notes || "—"}</dd></div>
+      <TrackingRecordValues record={log} details/>
       </dl>
     </Modal>
   );

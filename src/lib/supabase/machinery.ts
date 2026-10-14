@@ -1,5 +1,6 @@
 import type { Machine } from "@/lib/models";
 import type { Database } from "./database.types";
+import { trackingValuesFromRow } from "@/lib/default-tracking";
 
 export type MachineRow = Database["public"]["Tables"]["machines"]["Row"];
 export type MachineInsert =
@@ -34,6 +35,7 @@ const databaseMachineStatuses = {
 export function machineFromRow(row: MachineRow): Machine {
   return {
     id: row.id,
+    ...trackingValuesFromRow(row),
     projectId: row.project_id,
     name: row.name,
     type: machineTypes[row.type],
@@ -50,6 +52,7 @@ export function machineToInsert(
 ): MachineInsert {
   return {
     id: machine.id,
+    ...(machine.trackingValues?{tracking_values:machine.trackingValues}:{}),
     organization_id: organizationId,
     project_id: machine.projectId,
     name: machine.name.trim(),
@@ -61,6 +64,7 @@ export function machineToInsert(
 
 export function machineToUpdate(machine: Machine): MachineUpdate {
   return {
+    ...(machine.trackingValues?{tracking_values:machine.trackingValues}:{}),
     name: machine.name.trim(),
     type: databaseMachineTypes[machine.type],
     identification: machine.identification.trim() || null,

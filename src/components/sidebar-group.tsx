@@ -9,12 +9,14 @@ export function SidebarGroup({
   children,
   className = "",
   hidden = false,
+  description,
 }: {
   label: string;
   initiallyOpen: boolean;
   children: ReactNode;
   className?: string;
   hidden?: boolean;
+  description?: string;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
   const panelId = useId();
@@ -34,6 +36,8 @@ export function SidebarGroup({
       <button
         type="button"
         className="nav-group-toggle"
+        title={description || undefined}
+        aria-describedby={description ? `${panelId}-description` : undefined}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((expanded) => !expanded)}
@@ -41,6 +45,7 @@ export function SidebarGroup({
         <span>{label}</span>
         <ChevronRight size={15} aria-hidden="true" />
       </button>
+      {description && <span id={`${panelId}-description`} className="nav-group-description">{description}</span>}
       <div
         id={panelId}
         className={`nav-group-content ${open ? "is-expanded" : ""}`}

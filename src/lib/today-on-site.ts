@@ -1,6 +1,7 @@
 import type { Database } from "./models";
 import { severities } from "./operations-models";
-import { workspaceTrackingItems } from "./tracking-workspace";
+import { workspaceTrackingItems, siteTrackingWorkspace } from "./tracking-workspace";
+import { defaultMetricLabel, materialMetricIds, type DefaultMetricId } from "./default-tracking";
 
 export type TodaySource =
   | "workforce"
@@ -87,6 +88,7 @@ export function todayOnSiteItems(
     )
     .map((item) => ({
       ...item,
+      ...(item.id!=="materials"?{label:defaultMetricLabel(db,projectId,item.id as DefaultMetricId,item.label),action:siteTrackingWorkspace(db,projectId).defaultMetricOverrides?.some(row=>row.id===item.id)?`Record ${defaultMetricLabel(db,projectId,item.id as DefaultMetricId)}`:item.action}:{}),
       ...(item.id === "materials"
         ? {
             href: workspaceTrackingItems(db, projectId).find((row) =>
@@ -109,7 +111,7 @@ export function todayOnSiteItems(
           (item.id !== "materials" ||
             !("material" in row) ||
             workspaceTrackingItems(db, projectId).some(
-              (metric) => metric.label === row.material,
+              (metric) => metric.id === materialMetricIds[row.material],
             )),
       ),
     }));

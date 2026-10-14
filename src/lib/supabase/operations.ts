@@ -10,6 +10,7 @@ import type {
 import { createClient } from "./client";
 import { trackingWorkspaceSchema, upgradeTrackingWorkspace } from "@/lib/tracking-workspace";
 import type { Database } from "./database.types";
+import { trackingValuesFromRow } from "@/lib/default-tracking";
 
 export type CloudDomain =
   | "machinery"
@@ -133,7 +134,8 @@ const databaseIssueStatus = {
 } as const;
 
 const optional = (value: string) => value.trim() || null;
-const timestamps = (row: { created_at: string; updated_at: string }) => ({
+const timestamps = (row: { created_at: string; updated_at: string; tracking_values?:unknown }) => ({
+  ...trackingValuesFromRow(row),
   createdAt: new Date(row.created_at).toISOString(),
   updatedAt: new Date(row.updated_at).toISOString(),
 });
@@ -379,7 +381,7 @@ function commonInsert(record: { id: string; projectId: string }, organizationId:
 export function trackingWorkspaceFromRow(row: Tables["project_tracking_workspaces"]["Row"]) {
   return upgradeTrackingWorkspace(trackingWorkspaceSchema.parse({
     id: row.id, projectId: row.project_id, defaultsVersion: row.defaults_version === 2 ? 2 : undefined, hiddenItems: row.hidden_items,
-    customItems: row.custom_items, groups: row.tracking_groups ?? [], hiddenGroups: row.hidden_groups ?? [], deletedItems: row.deleted_items ?? [], deletedGroups: row.deleted_groups ?? [], ...timestamps(row),
+    customItems: row.custom_items, groups: row.tracking_groups ?? [], hiddenGroups: row.hidden_groups ?? [], deletedItems: row.deleted_items ?? [], deletedGroups: row.deleted_groups ?? [], defaultGroupOverrides:row.default_group_overrides ?? [],defaultMetricOverrides:row.default_metric_overrides ?? [], ...timestamps(row),
   }));
 }
 
@@ -404,6 +406,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
         ...commonInsert(value, organizationId),
         defaults_version: value.defaultsVersion ?? 2, hidden_items: value.hiddenItems, custom_items: value.customItems,
         tracking_groups: value.groups ?? [], hidden_groups: value.hiddenGroups ?? [], deleted_items: value.deletedItems ?? [], deleted_groups: value.deletedGroups ?? [],
+        default_group_overrides:value.defaultGroupOverrides??[],default_metric_overrides:value.defaultMetricOverrides??[],
       }, { onConflict: "id" }).select("*").single());
       return trackingWorkspaceFromRow(row) as RecordFor<K>;
     }
@@ -411,6 +414,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const value = record as RecordFor<"employees">;
       const payload = {
         ...commonInsert(value, organizationId),
+        ...(value.trackingValues?{tracking_values:value.trackingValues}:{}),
         name: value.name.trim(),
         designation: value.designation.trim(),
         employee_type: value.employeeType === "Non-Technical" ? "non_technical" as const : "technical" as const,
@@ -426,6 +430,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const value = record as RecordFor<"labour">;
       const payload = {
         ...commonInsert(value, organizationId),
+        ...(value.trackingValues?{tracking_values:value.trackingValues}:{}),
         record_date: value.date,
         labour_count: value.count,
         notes: optional(value.notes),
@@ -439,6 +444,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const value = record as RecordFor<"transactions">;
       const payload = {
         ...commonInsert(value, organizationId),
+        ...(value.trackingValues?{tracking_values:value.trackingValues}:{}),
         material: databaseMaterialKind[value.material],
         transaction_type: databaseTransactionType[value.type],
         quantity: value.quantity,
@@ -476,6 +482,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const value = record as RecordFor<"storeUsage">;
       const payload = {
         ...commonInsert(value, organizationId),
+        ...(value.trackingValues?{tracking_values:value.trackingValues}:{}),
         store_item_id: value.storeItemId,
         record_date: value.date,
         used: value.used === "Yes",
@@ -521,6 +528,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const value = record as RecordFor<"accounts">;
       const payload = {
         ...commonInsert(value, organizationId),
+        ...(value.trackingValues?{tracking_values:value.trackingValues}:{}),
         ...(!exists ? { entry_number: "AUTO" } : {}),
         record_date: value.date,
         entry_type: databaseAccountType[value.type],
@@ -542,6 +550,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const value = record as RecordFor<"diesel">;
       const payload = {
         ...commonInsert(value, organizationId),
+        ...(value.trackingValues?{tracking_values:value.trackingValues}:{}),
         machine_id: value.machineId,
         record_date: value.date,
         litres: value.litres,
@@ -561,6 +570,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const value = record as RecordFor<"issues">;
       const payload = {
         ...commonInsert(value, organizationId),
+        ...(value.trackingValues?{tracking_values:value.trackingValues}:{}),
         record_date: value.date,
         recorded_time: optional(value.time),
         type: databaseIssueType[value.type],

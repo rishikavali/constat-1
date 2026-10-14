@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import {
   loadTrackingDefaults,
   trackingWorkspaceSchema,
+  trackingGroups,
   type SiteTrackingGroup,
   type TrackingWorkspace,
 } from "@/lib/tracking-workspace";
@@ -21,6 +22,8 @@ import type { CustomTrackingDefinition } from "@/lib/custom-tracking";
 import { newId } from "@/lib/id";
 import { useStore } from "./store";
 import { Button, Confirm, Field, Modal } from "./ui";
+import { DefaultMetricEditor } from "./default-metric-editor";
+import { validateDefaultConfiguration, type DefaultMetricId } from "@/lib/default-tracking";
 
 type Pending = {
   title: string;
@@ -52,6 +55,7 @@ export function TrackingWorkspaceSettings({
   const [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
+  const [defaultEditor, setDefaultEditor] = useState<DefaultMetricId | null>(null);
   const [groupEditor, setGroupEditor] = useState<
     SiteTrackingGroup | "new" | null
   >(null);
@@ -60,6 +64,7 @@ export function TrackingWorkspaceSettings({
     setBusy(true);
     setNotice("");
     try {
+      validateDefaultConfiguration(db, projectId, next);
       await saveOperationalRecord("trackingWorkspaces", {
         ...next,
         updatedAt: new Date().toISOString(),
@@ -118,7 +123,7 @@ export function TrackingWorkspaceSettings({
     setPending({
       title: "Load defaults?",
       label: "Load defaults",
-      description: `Restore the original default groups and metrics for this site${changed.length ? `, including ${changed.join(", ")}` : ""}. Deleted default templates will also be re-added with empty data. Active custom groups and metrics stay as they are. Removed custom items and all retained records stay in the bottom section. No records will be erased.`,
+      description: `Restore the original default group and metric names, placements and visibility for this site${changed.length ? `, including ${changed.join(", ")}` : ""}. Deleted default templates will also be re-added with empty data. Active custom groups and metrics stay as they are. Removed custom items and all retained records stay in the bottom section. Additional fields and their recorded values will be kept. No records will be erased.`,
       run: () =>
         save(
           loadTrackingDefaults(settings),
@@ -266,7 +271,7 @@ export function TrackingWorkspaceSettings({
                 </div>
                 {isAdmin && (
                   <div className="tracking-group-actions">
-                    {group.custom && (
+                    {(
                       <button
                         type="button"
                         className="tracking-remove"
@@ -300,14 +305,14 @@ export function TrackingWorkspaceSettings({
                     </div>
                     {isAdmin && (
                       <div className="tracking-item-actions">
-                        {item.definition && (
+                        {(
                           <button
                             type="button"
                             className="tracking-remove"
                             disabled={busy}
                             aria-label={`Configure ${item.label}`}
                             onClick={() =>
-                              onEditMetric(item.definition!, group.id)
+                              item.definition ? onEditMetric(item.definition, group.id) : setDefaultEditor(item.id as DefaultMetricId)
                             }
                           >
                             Configure
@@ -433,10 +438,10 @@ export function TrackingWorkspaceSettings({
               throw new Error("Choose a unique tracking group name.");
             const parsed = trackingWorkspaceSchema.safeParse({
               ...settings,
-              groups: [
+              ...(trackingGroups.some(id=>id===group.id) ? {defaultGroupOverrides:[...(settings.defaultGroupOverrides ?? []).filter(row=>row.id!==group.id),group]} : {groups: [
                 ...(settings.groups ?? []).filter((row) => row.id !== group.id),
                 group,
-              ],
+              ]}),
             });
             if (!parsed.success)
               throw new Error(
@@ -447,6 +452,10 @@ export function TrackingWorkspaceSettings({
           }}
         />
       )}
+      {isAdmin && defaultEditor && <DefaultMetricEditor key={`${projectId}:${defaultEditor}`} id={defaultEditor} projectId={projectId} settings={settings} onClose={()=>setDefaultEditor(null)} onSave={async config=>{
+        const next=trackingWorkspaceSchema.parse({...settings,defaultMetricOverrides:[...(settings.defaultMetricOverrides??[]).filter(row=>row.id!==config.id),config]});
+        if(!await save(next,`${config.name} configured.`))throw new Error("The configuration was not saved. Check the error and try again.");
+      }}/>}
       <p className="tracking-workspace-notice" role="status">
         {notice ||
           "Dashboard and Settings are always available. Permanent deletion cannot be undone."}
@@ -518,7 +527,7 @@ function TrackingGroupForm({
           </p>
         )}
         <div className="form-actions">
-          <Button variant="secondary" disabled={saving} onClick={onClose}>
+          <Button type="button" variant="secondary" disabled={saving} onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" disabled={saving}>

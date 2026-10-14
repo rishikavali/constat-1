@@ -142,6 +142,7 @@ type ContextValue = {
       employeeId: string;
       status: "Present" | "Absent";
       notes: string;
+      trackingValues?:Record<string,string>;
     }>,
   ) => Promise<void>;
   clearAttendanceDay: (date: string) => Promise<void>;
@@ -1405,6 +1406,7 @@ export function StoreProvider({
       employeeId: string;
       status: "Present" | "Absent";
       notes: string;
+      trackingValues?:Record<string,string>;
     }>,
   ) {
     const projectId = selectionRef.current.projectId;
@@ -1419,6 +1421,7 @@ export function StoreProvider({
         employee_id: entry.employeeId,
         status: entry.status.toLowerCase(),
         notes: entry.notes,
+        ...(entry.trackingValues?{tracking_values:entry.trackingValues}:{}),
       })),
     });
     if (result.error) throw new Error(operationalErrorMessage(result.error));

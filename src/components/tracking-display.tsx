@@ -1,0 +1,196 @@
+"use client";
+import { createContext, useContext } from "react";
+import type { Database } from "@/lib/models";
+import {
+  coreParameters,
+  defaultExtraParameters,
+  defaultMetricConfiguration,
+  defaultMetricForRecord,
+  defaultTrackingCatalog,
+  type DefaultMetricId,
+  type TrackingValues,
+} from "@/lib/default-tracking";
+import {
+  siteTrackingWorkspace,
+  trackingItems,
+  type DefaultMetricOverride,
+} from "@/lib/tracking-workspace";
+import { displayDate, number } from "@/lib/format";
+
+type Display = {
+  config: DefaultMetricOverride;
+  overridden: boolean;
+  originalName: string;
+};
+const TrackingDisplayContext = createContext<Display | null>(null);
+export function TrackingDisplayProvider({
+  db,
+  projectId,
+  path,
+  children,
+}: {
+  db: Database;
+  projectId: string;
+  path: string;
+  children: React.ReactNode;
+}) {
+  const item = trackingItems.find(
+    (row) => row.href === path && !("retired" in row),
+  );
+  const config = item
+    ? defaultMetricConfiguration(db, projectId, item.id as DefaultMetricId)
+    : null;
+  const overridden =
+    !!item &&
+    !!siteTrackingWorkspace(db, projectId).defaultMetricOverrides?.some(
+      (row) => row.id === item.id,
+    );
+  return (
+    <TrackingDisplayContext.Provider
+      value={config ? { config, overridden, originalName: item!.label } : null}
+    >
+      {children}
+    </TrackingDisplayContext.Provider>
+  );
+}
+export const useTrackingDisplay = () => useContext(TrackingDisplayContext);
+export function renameTrackingText(display: Display | null, text: string) {
+  if (!display?.overridden || display.config.name === display.originalName)
+    return text;
+  const singular: Record<string, string[]> = {
+    machinery: ["Machine"],
+    diesel: ["Diesel Entry"],
+    employees: ["Employee"],
+    "non-technical-employees": ["Employee"],
+    labour: ["Labour Count / Day"],
+    steel: ["Steel Entry"],
+    cement: ["Cement Entry"],
+    "fine-aggregate": ["Fine Aggregate Entry"],
+    "coarse-aggregate": ["Coarse Aggregate Entry"],
+    work: ["Work Entry"],
+    stores: ["Store Usage", "Store Item"],
+    accounts: ["Expense"],
+    issues: ["Site Issue"],
+  };
+  for (const name of [
+    display.originalName,
+    ...(singular[display.config.id] ?? []),
+  ]) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(escaped, "i").test(text))
+      return text.replace(new RegExp(escaped, "gi"), display.config.name);
+  }
+  return text;
+}
+const aliases: Record<string, string> = {
+  machine: "name",
+  identification: "identification",
+  reference: "reference",
+  employee: "employeeId",
+  activity: "activityId",
+  location: "location",
+  amount: "amount",
+  unit: "unit",
+  quantity: "quantity",
+  type: "type",
+  status: "status",
+  present: "status",
+  date: "date",
+  attendancedate: "date",
+};
+const normalized = (text: string) =>
+  text
+    .replace(/\([^)]*\)/g, "")
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toLowerCase();
+export function trackingFieldLabel(display: Display | null, label: string) {
+  if (!display?.overridden) return label;
+  const core =
+    coreParameters(display.config.id as DefaultMetricId).find((p) =>
+      [normalized(p.name), normalized(p.id)].includes(normalized(label)),
+    ) ??
+    coreParameters(display.config.id as DefaultMetricId).find(
+      (p) => p.id === aliases[normalized(label)],
+    );
+  if (!core) return label;
+  const p = display.config.parameters.find((p) => p.id === core.id);
+  if (!p || p.name === core.name) return label;
+  const suffix = label.match(/\s*\([^)]*\)$/)?.[0] ?? "";
+  return p.name + (suffix && !p.name.endsWith(suffix.trim()) ? suffix : "");
+}
+export function TrackingFieldLabel({ label }: { label: string }) {
+  return <>{trackingFieldLabel(useTrackingDisplay(), label)}</>;
+}
+export function defaultRecordSupports(
+  display: Display | null,
+  row: Record<string, unknown>,
+) {
+  if (!display) return false;
+  const id = display.config.id as DefaultMetricId,
+    collection = defaultTrackingCatalog[id].collection;
+  return (
+    (!(collection === "workLogs" || collection === "storeUsage") ||
+      "date" in row) &&
+    defaultMetricForRecord(
+      collection as keyof Omit<Database, "version">,
+      row,
+    ) === id
+  );
+}
+export function defaultTrackingValue(
+  value: string | undefined,
+  type: string,
+  unit: string,
+) {
+  if (!value?.trim()) return "—";
+  return type === "date"
+    ? displayDate(value)
+    : type === "number"
+      ? `${number(Number(value))}${unit ? ` ${unit}` : ""}`
+      : value;
+}
+export function TrackingRecordValues({
+  record,
+  details = false,
+}: {
+  record: { trackingValues?: TrackingValues };
+  details?: boolean;
+}) {
+  const display = useTrackingDisplay();
+  if (
+    !display ||
+    !defaultRecordSupports(display, record as Record<string, unknown>)
+  )
+    return null;
+  const parameters = defaultExtraParameters(display.config);
+  if (details)
+    return (
+      <>
+        {parameters.map((p) => (
+          <div key={p.id}>
+            <dt>
+              {p.name}
+              {p.unit ? ` (${p.unit})` : ""}
+            </dt>
+            <dd>
+              {defaultTrackingValue(
+                record.trackingValues?.[p.id],
+                p.dataType,
+                "",
+              )}
+            </dd>
+          </div>
+        ))}
+      </>
+    );
+  return (
+    <span>
+      {parameters
+        .map(
+          (p) =>
+            `${p.name}: ${defaultTrackingValue(record.trackingValues?.[p.id], p.dataType, p.unit)}`,
+        )
+        .join(" · ")}
+    </span>
+  );
+}

@@ -45,6 +45,7 @@ import { DailyWorkPage } from "./cloud-daily-work";
 import { CloudDomainGate } from "./cloud-domain";
 import { CloudBillingGate } from "./cloud-billing-gate";
 import { SidebarGroup } from "./sidebar-group";
+import { TrackingDisplayProvider } from "./tracking-display";
 import {
   siteTrackingWorkspace,
   workspaceTrackingGroups,
@@ -164,6 +165,7 @@ export function AppShell() {
       .map((group) => ({
         id: group.id,
         label: group.name,
+        description: group.description,
         items: tracking
           .filter((item) => item.group === group.id)
           .map((item) => ({
@@ -382,6 +384,7 @@ export function AppShell() {
             <Fragment key={`${projectId}:${pathname}:${g.id}`}>
               <SidebarGroup
                 label={g.label}
+                description={"description" in g ? g.description : undefined}
                 initiallyOpen={g.items.some((item) => item.href === activePath)}
                 hidden={isTrackingGroup(g.id) && !matchesGroup(g.label)}
                 className={
@@ -567,10 +570,10 @@ export function AppShell() {
           projectId &&
           !["/projects", "/users", "/my-sites", "/data"].includes(pathname) ? (
             <CloudBillingGate key={projectId} projectId={projectId}>
-              {content}
+              <TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{content}</TrackingDisplayProvider>
             </CloudBillingGate>
           ) : (
-            content
+            <TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{content}</TrackingDisplayProvider>
           )}
           <footer className="page-footer">
             <span>ConStat · Construction Statistics Tracker</span>

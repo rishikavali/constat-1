@@ -2,13 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
-  customTrackingDataTypes,
   customTrackingDefinitionSchema,
   customTrackingEntrySchema,
-  customTrackingTypeLabels,
   entryParameterValues,
   metricParameters,
   validateMetricEntry,
@@ -26,15 +24,8 @@ import { newId } from "@/lib/id";
 import { useStore } from "./store";
 import { Badge, Button, Field, Modal, PageHeading, Table } from "./ui";
 import { TrackingWorkspaceSettings } from "./tracking-workspace";
+import { MetricParametersEditor, newParameter } from "./tracking-parameters";
 
-const newParameter = (): TrackingParameter => ({
-  id: newId(),
-  name: "",
-  dataType: "number",
-  unit: "",
-  required: true,
-  showOnDashboard: false,
-});
 function MetricForm({
   projectId,
   definition,
@@ -71,10 +62,6 @@ function MetricForm({
   );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const update = (id: string, changes: Partial<TrackingParameter>) =>
-    setParameters((rows) =>
-      rows.map((row) => (row.id === id ? { ...row, ...changes } : row)),
-    );
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (saving) return;
@@ -161,117 +148,10 @@ function MetricForm({
               placeholder="Optional guidance for the site team"
             />
           </Field>
-          <div className="metric-parameters-heading">
-            <h3>Parameters</h3>
-            <span>{parameters.length} / 20</span>
-          </div>
-          {hasHistory && (
-            <p className="tracking-guidance">
-              Recorded parameters keep their type and unit so existing records
-              stay readable. You can rename them, change their settings, or add
-              parameters.
-            </p>
-          )}
-          {parameters.map((parameter, index) => {
-            const locked = hasHistory && originalIds.has(parameter.id);
-            return (
-              <fieldset className="metric-parameter" key={parameter.id}>
-                <legend>Parameter {index + 1}</legend>
-                <div className="form-grid">
-                  <Field label="Parameter name" required>
-                    <input
-                      required
-                      maxLength={200}
-                      value={parameter.name}
-                      onChange={(e) =>
-                        update(parameter.id, { name: e.target.value })
-                      }
-                    />
-                  </Field>
-                  <Field label="Type" required>
-                    <select
-                      disabled={locked}
-                      value={parameter.dataType}
-                      onChange={(e) =>
-                        update(parameter.id, {
-                          dataType: e.target
-                            .value as TrackingParameter["dataType"],
-                          unit: "",
-                          showOnDashboard: false,
-                        })
-                      }
-                    >
-                      {customTrackingDataTypes.map((type) => (
-                        <option value={type} key={type}>
-                          {customTrackingTypeLabels[type]}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  {parameter.dataType === "number" && (
-                    <Field label="Unit">
-                      <input
-                        disabled={locked}
-                        maxLength={50}
-                        value={parameter.unit}
-                        placeholder="e.g. kg, holes, hours"
-                        onChange={(e) =>
-                          update(parameter.id, { unit: e.target.value })
-                        }
-                      />
-                    </Field>
-                  )}
-                </div>
-                <div className="metric-parameter-options">
-                  <label className="tracking-checkbox">
-                    <input
-                      type="checkbox"
-                      checked={parameter.required}
-                      onChange={(e) =>
-                        update(parameter.id, { required: e.target.checked })
-                      }
-                    />{" "}
-                    Required
-                  </label>
-                  {parameter.dataType === "number" && (
-                    <label className="tracking-checkbox">
-                      <input
-                        type="checkbox"
-                        checked={parameter.showOnDashboard}
-                        onChange={(e) =>
-                          update(parameter.id, {
-                            showOnDashboard: e.target.checked,
-                          })
-                        }
-                      />{" "}
-                      Show total on dashboard
-                    </label>
-                  )}
-                  <button
-                    type="button"
-                    className="tracking-remove"
-                    disabled={locked || parameters.length === 1}
-                    aria-label={`Remove parameter ${index + 1}`}
-                    onClick={() =>
-                      setParameters((rows) =>
-                        rows.filter((p) => p.id !== parameter.id),
-                      )
-                    }
-                  >
-                    <Trash2 size={14} /> Remove
-                  </button>
-                </div>
-              </fieldset>
-            );
-          })}
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={parameters.length >= 20}
-            onClick={() => setParameters((rows) => [...rows, newParameter()])}
-          >
-            <Plus size={16} /> Add parameter
-          </Button>
+          <MetricParametersEditor parameters={parameters} setParameters={setParameters}
+            lockedReason={p => hasHistory && originalIds.has(p.id) ? "Recorded parameters keep their type and unit so existing records stay readable." : undefined}
+            guidance={hasHistory ? "You can rename recorded parameters, change their settings, or add parameters." : undefined}
+          />
           {definition && (
             <Field label="Status">
               <select
@@ -519,6 +399,7 @@ export function CustomTrackingPage({
       />
       {!definition ? (
         <TrackingWorkspaceSettings
+          key={projectId}
           projectId={projectId}
           onEditMetric={(metric, group) => setEditor({ metric, group })}
         />

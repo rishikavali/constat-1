@@ -6,6 +6,9 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { machineSchema, machineTypes, type Machine } from "@/lib/models";
 import { newId } from "@/lib/id";
+import { defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
+import { DefaultTrackingFields } from "./default-tracking-fields";
+import { TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import {
   machineFromRow,
   machineryErrorMessage,
@@ -47,28 +50,29 @@ function MachineDetails({
       description="Saved details for this project."
     >
       <dl className="details">
+        <TrackingRecordValues record={machine} details/>
         <div>
-          <dt>Machine</dt>
+          <dt><TrackingFieldLabel label="Machine"/></dt>
           <dd>{machine.name}</dd>
         </div>
         <div>
-          <dt>Type</dt>
+          <dt><TrackingFieldLabel label="Type"/></dt>
           <dd>{machine.type}</dd>
         </div>
         <div>
-          <dt>Identification</dt>
+          <dt><TrackingFieldLabel label="Identification"/></dt>
           <dd>{machine.identification || "—"}</dd>
         </div>
         <div>
-          <dt>Status</dt>
+          <dt><TrackingFieldLabel label="Status"/></dt>
           <dd>{machine.status}</dd>
         </div>
         <div>
-          <dt>Created at</dt>
+          <dt><TrackingFieldLabel label="Created at"/></dt>
           <dd>{new Date(machine.createdAt).toLocaleString("en-IN")}</dd>
         </div>
         <div>
-          <dt>Updated at</dt>
+          <dt><TrackingFieldLabel label="Updated at"/></dt>
           <dd>{new Date(machine.updatedAt).toLocaleString("en-IN")}</dd>
         </div>
       </dl>
@@ -89,7 +93,9 @@ function MachineForm({
   onClose: () => void;
   onSaved: (machine: Machine) => void;
 }) {
-  const { supabase } = useStore();
+  const { supabase, db } = useStore();
+  const config=defaultMetricConfiguration(db,projectId,"machinery");
+  const [trackingValues,setTrackingValues]=useState<TrackingValues>(machine?.trackingValues??{});
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const [id] = useState(() => machine?.id ?? newId());
@@ -111,8 +117,10 @@ function MachineForm({
     setSaving(true);
     try {
       const timestamp = new Date().toISOString();
+      validateDefaultValues(config,trackingValues,!machine);
       const parsed = machineSchema.parse({
         ...values,
+        trackingValues,
         id,
         projectId,
         createdAt: machine?.createdAt ?? timestamp,
@@ -203,6 +211,7 @@ function MachineForm({
               ))}
             </select>
           </Field>
+          <DefaultTrackingFields config={config} values={trackingValues} onChange={setTrackingValues} isNew={!machine}/>
           {saveError && (
             <div role="alert" className="error-message">
               {saveError}

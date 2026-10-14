@@ -21,6 +21,7 @@ import {
 } from "./ui";
 import { DateRange } from "./filters";
 import { RecordForm } from "./record-form";
+import { TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import { RowActions } from "./records";
 import {
   OperationKind,
@@ -555,7 +556,7 @@ function OperationsPage({
               if (f.type === "photo")
                 return v ? (
                   <div key={f.key}>
-                    <dt>{f.label}</dt>
+                    <dt><TrackingFieldLabel label={f.label}/></dt>
                     <dd>
                       <CloudMediaImage
                         className="large-photo"
@@ -567,7 +568,7 @@ function OperationsPage({
                 ) : null;
               return (
                 <div key={f.key}>
-                  <dt>{f.label}</dt>
+                  <dt><TrackingFieldLabel label={f.label}/></dt>
                   <dd>
                     {f.key.endsWith("Id")
                       ? relationName(db, f.key, v)
@@ -578,6 +579,7 @@ function OperationsPage({
                 </div>
               );
             })}
+            <TrackingRecordValues record={displayedView} details/>
           </dl>
         </Modal>
       )}

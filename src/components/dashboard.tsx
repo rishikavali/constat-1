@@ -31,6 +31,8 @@ import { boundedDashboardRange } from "@/lib/dashboard-date-range";
 import { units } from "@/lib/models";
 import { DateRange } from "./filters";
 import { Badge, Button, PageHeading, Stat } from "./ui";
+import { defaultMetricSummaries, defaultMetricLabel, materialMetricIds, type DefaultMetricId } from "@/lib/default-tracking";
+import { siteTrackingWorkspace, trackingItems } from "@/lib/tracking-workspace";
 import { customMetricSummaries } from "@/lib/custom-tracking";
 import type { CloudDomain } from "@/lib/supabase/operations";
 import { dashboardPresence, dashboardTrend } from "@/lib/dashboard-presence";
@@ -134,7 +136,7 @@ function Inventory({
           {rows.map((r) => (
             <tr key={r.material}>
               <td>
-                <strong>{r.material}</strong>
+                <strong>{defaultMetricLabel(db,projectId,materialMetricIds[r.material],r.material)}</strong>
               </td>
               <td>
                 {!recordedOnly || hasType(r.material, "Received") ? (
@@ -188,7 +190,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
   );
   const stock = useMemo(() => inventory(db, projectId), [db, projectId]);
   const customMetrics = useMemo(
-    () => customMetricSummaries(db, projectId, from, to),
+    () => [...customMetricSummaries(db, projectId, from, to), ...defaultMetricSummaries(db, projectId, from, to)],
     [db, projectId, from, to],
   );
   const presence = useMemo(
@@ -199,6 +201,9 @@ export function Dashboard({ projectId }: { projectId: string }) {
     () => dashboardTrend(s.trend, presence),
     [s.trend, presence],
   );
+  const settings=siteTrackingWorkspace(db,projectId);
+  const metricText=(id:DefaultMetricId,fallback:string,suffix="")=>settings.defaultMetricOverrides?.some(row=>row.id===id && row.name!==trackingItems.find(item=>item.id===id)?.label)?`${defaultMetricLabel(db,projectId,id)}${suffix?` · ${suffix}`:""}`:fallback;
+  const groupText=(id:string,fallback:string)=>settings.defaultGroupOverrides?.find(row=>row.id===id)?.name??fallback;
   const multi = from !== to;
   const project = db.projects.find((p) => p.id === projectId);
   const daily = multi
@@ -302,14 +307,14 @@ export function Dashboard({ projectId }: { projectId: string }) {
         </p>
       )}
       {todayPanel}
-      {presence.hasRecords && (
+      {(presence.hasRecords || customMetrics.some(metric=>metric.key.startsWith("default:")&&metric.count>0)) && (
         <>
           {(presence.diesel || presence.attendance || presence.labour) && (
             <div className="stats-grid dashboard-stats">
               {costsStatus === "ready" && presence.diesel && (
                 <>
                   <Stat
-                    label="Diesel filled"
+                    label={metricText("diesel","Diesel filled","filled")}
                     value={
                       <>
                         {number(s.litres)} <em>L</em>
@@ -319,7 +324,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                     icon={<Fuel size={17} />}
                   />
                   <Stat
-                    label="Diesel cost"
+                    label={metricText("diesel","Diesel cost","cost")}
                     value={money(s.cost)}
                     detail={`${money(s.average)} average / L`}
                     icon={<IndianRupee size={17} />}
@@ -412,7 +417,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
             <>
               <div className="section-heading custom-metrics-heading">
                 <div>
-                  <h2>Custom site metrics</h2>
+                  <h2>{customMetrics.some(metric=>metric.key.startsWith("default:"))?"Site metrics":"Custom site metrics"}</h2>
                   <span>
                     Sum of recorded values · selected dashboard period
                   </span>
@@ -454,7 +459,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
           ) : null}
           <OperationsOverview projectId={projectId} from={from} to={to} />
           <div className="section-heading">
-            <h2>Materials at a glance</h2>
+            <h2>{groupText("Materials","Materials")} at a glance</h2>
             <Link href="/inventory">
               View inventory <ArrowUpRight size={15} />
             </Link>
@@ -479,7 +484,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                 .map((r) => (
                   <Stat
                     key={r.material}
-                    label={r.material}
+                    label={defaultMetricLabel(db,projectId,materialMetricIds[r.material],r.material)}
                     value={
                       <>
                         {number(r.available)} <em>{units[r.material]}</em>
@@ -501,7 +506,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
               <div className="panel chart-panel">
                 <div className="chart-heading">
                   <div>
-                    <h2>Diesel trend</h2>
+                    <h2>{metricText("diesel","Diesel")} trend</h2>
                     <p>
                       {dieselMode === "cost"
                         ? "Refuelling cost in rupees"
@@ -584,7 +589,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
               <div className="panel chart-panel">
                 <div className="chart-heading">
                   <div>
-                    <h2>Workforce trend</h2>
+                    <h2>{groupText("Attendance","Workforce")} trend</h2>
                     <p>Daily attendance on site</p>
                   </div>
                   <select

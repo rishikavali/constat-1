@@ -1,5 +1,6 @@
 import type { WorkActivity, WorkLog } from "@/lib/operations-models";
 import type { Database } from "./database.types";
+import { trackingValuesFromRow } from "@/lib/default-tracking";
 
 export type WorkActivityRow =
   Database["public"]["Tables"]["work_activities"]["Row"];
@@ -73,6 +74,7 @@ export function workActivityToUpdate(
 
 export function workLogFromRow(row: WorkLogRow): WorkLog {
   return {
+    ...trackingValuesFromRow(row),
     id: row.id,
     projectId: row.project_id,
     date: row.record_date,
@@ -94,6 +96,7 @@ export function workLogToInsert(
 ): WorkLogInsert {
   return {
     id: log.id,
+    ...(log.trackingValues?{tracking_values:log.trackingValues}:{}),
     organization_id: organizationId,
     project_id: log.projectId,
     activity_id: log.activityId,
@@ -109,6 +112,7 @@ export function workLogToInsert(
 
 export function workLogToUpdate(log: WorkLog): WorkLogUpdate {
   return {
+    ...(log.trackingValues?{tracking_values:log.trackingValues}:{}),
     activity_id: log.activityId,
     record_date: log.date,
     location: log.location.trim() || null,

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
+import { defaultMetricLabel } from "@/lib/default-tracking";
 import { operationsStatistics } from "@/lib/operations-statistics";
 import { number, money, today } from "@/lib/format";
 import { dashboardPresence } from "@/lib/dashboard-presence";
@@ -90,7 +91,7 @@ export function OperationsOverview({
       <div className="stats-grid dashboard-stats">
         {(materialsState !== "ready" || presence.equipment) && (
           <Stat
-            label="Equipment usage"
+            label={defaultMetricLabel(db,projectId,"stores","Equipment usage")}
             value={materialsState === "ready" ? s.used : "—"}
             detail={
               materialsState === "ready"
@@ -103,7 +104,7 @@ export function OperationsOverview({
         )}
         {(workState !== "ready" || presence.work) && (
           <Stat
-            label="Work activities"
+            label={defaultMetricLabel(db,projectId,"work","Work activities")}
             value={workState === "ready" ? s.activities : "—"}
             detail={
               workState === "loading"
@@ -116,7 +117,7 @@ export function OperationsOverview({
         )}
         {(costsState !== "ready" || presence.accounts) && (
           <Stat
-            label="Site expenses"
+            label={defaultMetricLabel(db,projectId,"accounts","Site expenses")}
             value={
               costsState === "ready" && presence.expenses
                 ? money(s.expenses)
@@ -131,7 +132,7 @@ export function OperationsOverview({
         )}
         {(issuesState !== "ready" || presence.issues) && (
           <Stat
-            label="Open site issues"
+            label={defaultMetricLabel(db,projectId,"issues","Open site issues")}
             value={issuesState === "ready" ? s.open : "—"}
             detail={
               issuesState === "ready"
@@ -142,7 +143,7 @@ export function OperationsOverview({
         )}
         {(materialsState !== "ready" || presence.steel) && (
           <Stat
-            label="Steel consumed"
+            label={defaultMetricLabel(db,projectId,"steel","Steel consumed")}
             value={
               materialsState === "ready" ? `${number(s.steel)} tonnes` : "—"
             }

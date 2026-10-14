@@ -49,7 +49,11 @@ export const base = {
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 };
-export const projectBase = { ...base, projectId: required };
+export const projectBase = {
+  ...base,
+  projectId: required,
+  trackingValues: z.record(z.string(), z.string().trim().max(2000)).optional(),
+};
 export const consumptionAreas = [
   "Foundation",
   "Structural",

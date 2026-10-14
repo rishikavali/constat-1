@@ -30,6 +30,7 @@ import {
   Table,
 } from "./ui";
 import { RecordForm } from "./record-form";
+import { TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import { canWrite } from "@/lib/permissions";
 import { ConsumptionSummary } from "./consumption-summary";
 import { DateRange } from "./filters";
@@ -143,11 +144,12 @@ export function RecordDetails({
                 "billPhoto",
                 "legacyMissingBill",
                 "legacyAreaMissing",
+                "trackingValues",
               ].includes(k),
           )
           .map(([k, v]) => (
             <div key={k}>
-              <dt>{k.replace(/([A-Z])/g, " $1")}</dt>
+              <dt><TrackingFieldLabel label={k.replace(/([A-Z])/g, " $1")}/></dt>
               <dd>
                 {k === "machineId"
                   ? db.machines.find((m) => m.id === v)?.name
@@ -159,6 +161,7 @@ export function RecordDetails({
               </dd>
             </div>
           ))}
+        <TrackingRecordValues record={row} details/>
         {"litres" in row && (
           <div>
             <dt>Total cost</dt>

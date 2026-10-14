@@ -2,8 +2,10 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { X, ChevronLeft, ChevronRight, Search, FolderOpen } from "lucide-react";
-import { useState } from "react";
+import { Children, useState } from "react";
 import { clsx } from "clsx";
+import { useTrackingDisplay, trackingFieldLabel, defaultRecordSupports, TrackingRecordValues, renameTrackingText } from "./tracking-display";
+import { defaultExtraParameters } from "@/lib/default-tracking";
 export function Button({
   className,
   variant = "primary",
@@ -11,8 +13,9 @@ export function Button({
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "ghost" | "danger";
 }) {
+  const display=useTrackingDisplay();
   return (
-    <button className={clsx("btn", `btn-${variant}`, className)} {...props} />
+    <button className={clsx("btn", `btn-${variant}`, className)} {...props}>{Children.map(props.children,child=>typeof child==="string"?renameTrackingText(display,child):child)}</button>
   );
 }
 export function Modal({
@@ -28,6 +31,8 @@ export function Modal({
   description?: string;
   children: React.ReactNode;
 }) {
+  const display=useTrackingDisplay();
+  const displayTitle=renameTrackingText(display,title);
   return (
     <Dialog.Root open={open} onOpenChange={(v) => !v && onClose()}>
       <Dialog.Portal>
@@ -35,7 +40,7 @@ export function Modal({
         <Dialog.Content className="modal">
           <div className="modal-heading">
             <div>
-              <Dialog.Title>{title}</Dialog.Title>
+              <Dialog.Title>{displayTitle}</Dialog.Title>
               <Dialog.Description>
                 {description ??
                   "Enter the details below. Required fields are marked with an asterisk."}
@@ -103,11 +108,12 @@ export function PageHeading({
   description: string;
   action?: React.ReactNode;
 }) {
+  const display=useTrackingDisplay();
   return (
     <div className="page-heading">
       <div>
-        <h1>{title}</h1>
-        <p>{description}</p>
+        <h1>{display?.overridden?display.config.name:title}</h1>
+        <p>{display?.overridden?display.config.description||description:description}</p>
       </div>
       {action}
     </div>
@@ -190,12 +196,14 @@ export function SearchInput({
   onChange: (v: string) => void;
   placeholder?: string;
 }) {
+  const display=useTrackingDisplay();
+  const displayedPlaceholder=renameTrackingText(display,placeholder);
   return (
     <div className="search-input">
       <Search size={16} />
       <input
-        aria-label={placeholder}
-        placeholder={placeholder}
+        aria-label={displayedPlaceholder}
+        placeholder={displayedPlaceholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
@@ -214,6 +222,10 @@ export function Table<T extends { id: string }>({
   action?: React.ReactNode;
 }) {
   const [page, setPage] = useState(0);
+  const display=useTrackingDisplay();
+  const displayedColumns = display && defaultExtraParameters(display.config).length && rows.some(row=>defaultRecordSupports(display,row as unknown as Record<string,unknown>))
+    ? [...columns.filter(c=>c.title!=="Actions"),{id:"tracking-values",title:"Additional fields",render:(row:T)=><TrackingRecordValues record={row as unknown as {trackingValues?:Record<string,string>}}/>},...columns.filter(c=>c.title==="Actions")]
+    : columns;
   const count = Math.ceil(rows.length / 15);
   const current = Math.min(page, Math.max(0, count - 1));
   if (!rows.length)
@@ -228,15 +240,15 @@ export function Table<T extends { id: string }>({
         <table>
           <thead>
             <tr>
-              {columns.map((c) => (
-                <th key={c.id ?? c.title}>{c.title}</th>
+              {displayedColumns.map((c) => (
+                <th key={c.id ?? c.title}>{trackingFieldLabel(display,c.title)}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {rows.slice(current * 15, current * 15 + 15).map((row) => (
               <tr key={row.id}>
-                {columns.map((c) => (
+                {displayedColumns.map((c) => (
                   <td key={c.id ?? c.title}>{c.render(row)}</td>
                 ))}
               </tr>
@@ -279,16 +291,19 @@ export function Field({
   required,
   error,
   children,
+  literalLabel = false,
 }: {
   label: string;
   required?: boolean;
   error?: string;
   children: React.ReactNode;
+  literalLabel?: boolean;
 }) {
+  const display=useTrackingDisplay();
   return (
     <label className="field">
       <span>
-        {label}
+        {literalLabel ? label : trackingFieldLabel(display,label)}
         {required && <b> *</b>}
       </span>
       {children}

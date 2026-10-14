@@ -2390,3 +2390,10 @@ td strong {
 @media (prefers-reduced-motion: reduce) {
   .dashboard-date-filter.date-filter, .date-filter-details, .date-filter-presentation { transition: none; }
 }
+
+.attendance-additional-fields:not(:empty) { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px; width: 100%; }
+.attendance-additional-fields:empty { display: none; }
+
+.metric-core-fields > .metric-parameter { margin-top: 12px; }
+
+.nav-group-description { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

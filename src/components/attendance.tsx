@@ -3,6 +3,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, Save, Users, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
+import { DefaultTrackingFields } from "./default-tracking-fields";
+import { TrackingFieldLabel } from "./tracking-display";
 import { employeeTypeOf } from "@/lib/models";
 import { today, number, displayDate } from "@/lib/format";
 import { useStore } from "./store";
@@ -23,7 +26,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
       />
       <div className="filters">
         <label className="inline-field">
-          Attendance date
+          <TrackingFieldLabel label="Attendance date"/>
           <input
             aria-label="Attendance date"
             type="date"
@@ -52,10 +55,11 @@ function DailyAttendance({
 }) {
   const { db, saveAttendanceDay, clearAttendanceDay } = useStore();
   const [draft, setDraft] = useState<
-    Record<string, { status: "Present" | "Absent"; notes: string }>
+    Record<string, { status: "Present" | "Absent"; notes: string; trackingValues?:TrackingValues }>
   >({});
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
+  const config=defaultMetricConfiguration(db,projectId,"attendance");
   const saved = db.attendance.filter(
     (r) => r.projectId === projectId && r.date === date,
   );
@@ -79,12 +83,15 @@ function DailyAttendance({
       employeeId: e.id,
       status: get(e.id)?.status,
       notes: get(e.id)?.notes ?? "",
+      trackingValues: get(e.id)?.trackingValues ?? {},
     }));
     if (entries.some((e) => !e.status)) {
       toast.error("Mark Present or Absent for every employee before saving.");
       return;
     }
     if (busy) return;
+    try {for(const entry of entries)validateDefaultValues(config,entry.trackingValues,!saved.some(row=>row.employeeId===entry.employeeId));}
+    catch(e){toast.error(e instanceof Error?e.message:"Check the additional fields.");return;}
     setBusy(true);
     try {
       await saveAttendanceDay(
@@ -93,6 +100,7 @@ function DailyAttendance({
           employeeId: string;
           status: "Present" | "Absent";
           notes: string;
+          trackingValues?:TrackingValues;
         }[],
       );
       setDraft({});
@@ -153,7 +161,7 @@ function DailyAttendance({
                 Object.fromEntries(
                   employees.map((e) => [
                     e.id,
-                    { status: "Present", notes: get(e.id)?.notes ?? "" },
+                    { status: "Present", notes: get(e.id)?.notes ?? "", trackingValues:get(e.id)?.trackingValues ?? {} },
                   ]),
                 ),
               )
@@ -195,7 +203,7 @@ function DailyAttendance({
                     onClick={() =>
                       setDraft({
                         ...draft,
-                        [e.id]: { status, notes: get(e.id)?.notes ?? "" },
+                        [e.id]: { status, notes: get(e.id)?.notes ?? "",trackingValues:get(e.id)?.trackingValues ?? {} },
                       })
                     }
                   >
@@ -216,10 +224,16 @@ function DailyAttendance({
                   }
                   setDraft({
                     ...draft,
-                    [e.id]: { status: current.status, notes: ev.target.value },
+                    [e.id]: { ...current, status: current.status, notes: ev.target.value },
                   });
                 }}
               />
+            </div>
+            <div className="attendance-additional-fields">
+              <DefaultTrackingFields config={config} prefix={`${e.name} · `} values={get(e.id)?.trackingValues??{}} isNew={!saved.some(row=>row.employeeId===e.id)} onChange={values=>{
+                const current=get(e.id);if(!current){toast.error("Choose Present or Absent first.");return;}
+                setDraft({...draft,[e.id]:{...current,status:current.status,notes:current.notes,trackingValues:values}});
+              }}/>
             </div>
           </div>
         ))}
