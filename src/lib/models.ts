@@ -119,22 +119,11 @@ export const materialSchema = z
     notes: optional,
   })
   .superRefine((r, ctx) => {
-    if (
-      r.material === "Steel" &&
-      r.type === "Consumed" &&
-      !r.area &&
-      !r.legacyAreaMissing
-    )
+    if (r.material !== "Steel" && r.area)
       ctx.addIssue({
         code: "custom",
         path: ["area"],
-        message: "Select the steel consumption area.",
-      });
-    if ((r.material !== "Steel" || r.type !== "Consumed") && r.area)
-      ctx.addIssue({
-        code: "custom",
-        path: ["area"],
-        message: "Consumption area only applies to steel consumed.",
+        message: "Consumption area only applies to steel.",
       });
   });
 export const databaseSchema = z.object({

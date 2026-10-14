@@ -61,7 +61,7 @@ describe("Extended V1 operations", () => {
     expect(result.customTrackingEntries).toEqual([]);
     expect(result.diesel).toHaveLength(db.diesel.length);
   });
-  it("requires a diesel bill and steel area on new records", () => {
+  it("requires a diesel bill but permits steel consumption without area metadata", () => {
     const { repo, db } = setup();
     expect(() =>
       repo.save("diesel", { ...db.diesel[0], id: "new", billPhoto: "" }),
@@ -71,7 +71,7 @@ describe("Extended V1 operations", () => {
     )!;
     expect(() =>
       repo.save("transactions", { ...consumed, id: "new", area: "" }),
-    ).toThrow(/area/);
+    ).not.toThrow();
   });
   it("keeps store ownership unchanged and prevents duplicate or excess usage", () => {
     const { repo, db } = setup();

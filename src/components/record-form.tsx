@@ -7,7 +7,9 @@ import {
   schemas,
   units,
   MaterialType,
+  MaterialTransaction,
 } from "@/lib/models";
+import { materialEntryPayload } from "@/lib/material-entry";
 import { today, money, number } from "@/lib/format";
 import { newId } from "@/lib/id";
 import { inventory } from "@/lib/statistics";
@@ -66,8 +68,10 @@ export function RecordForm<K extends Collection>({
     };
     if (collection === "diesel") data.legacyMissingBill = false;
     if (collection === "transactions") {
-      data.legacyAreaMissing = false;
-      if (data.material !== "Steel" || data.type !== "Consumed") data.area = "";
+      Object.assign(
+        data,
+        materialEntryPayload(data, record as MaterialTransaction | undefined),
+      );
     }
     if (collection === "storeUsage" && data.used === "No") {
       data.quantity = null;
@@ -177,11 +181,11 @@ export function RecordForm<K extends Collection>({
             </p>
           )}
           {record &&
-            (("legacyMissingBill" in record && record.legacyMissingBill) ||
-              ("legacyAreaMissing" in record && record.legacyAreaMissing)) && (
+            "legacyMissingBill" in record &&
+            record.legacyMissingBill && (
               <p className="info-note">
-                This older record has a missing bill or consumption area.
-                Complete the new required field before saving changes.
+                This older record has a missing bill. Complete the required
+                field before saving changes.
               </p>
             )}
           {config
