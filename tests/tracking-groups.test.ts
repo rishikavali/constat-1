@@ -60,7 +60,7 @@ describe("site tracking groups", () => {
     addGroup(repo, site);
     expect(
       workspaceTrackingGroups(siteTrackingWorkspace(repo.getSnapshot(), site)),
-    ).toHaveLength(5);
+    ).toHaveLength(7);
     expect(
       workspaceTrackingItems(repo.getSnapshot(), site).filter(
         (item) => item.group === "blasting-group",
@@ -180,7 +180,7 @@ describe("site tracking groups", () => {
       workspaceTrackingGroups(
         siteTrackingWorkspace(repo.getSnapshot(), other.id),
       ),
-    ).toHaveLength(4);
+    ).toHaveLength(6);
     expect(() =>
       repo.saveTrackingMetric(metric("Drilling", other.id), "blasting-group"),
     ).toThrow("belonging to this site");
@@ -201,6 +201,7 @@ describe("site tracking groups", () => {
   });
   it("round-trips cloud group metadata without changing metric placement", () => {
     const result = trackingWorkspaceFromRow({
+      defaults_version: 2,
       id: "site",
       project_id: "site",
       organization_id: "org",

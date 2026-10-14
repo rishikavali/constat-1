@@ -6,9 +6,13 @@ export const trackingGroups = [
   "Machinery",
   "Attendance",
   "Materials",
+  "Accounts",
+  "Daily Work",
   "Site Operations",
 ] as const;
-// Default names remain their original identifiers; custom groups use stable IDs.
+// The former Attendance ID stays stable so existing custom placements and preferences survive.
+export const trackingGroupName = (id: string) =>
+  id === "Attendance" ? "Workforce" : id;
 export type TrackingGroup = string;
 export const trackingGroupSchema = z.object({
   id: z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/),
@@ -32,6 +36,12 @@ export const trackingItems = [
     href: "/employees",
   },
   {
+    id: "non-technical-employees",
+    label: "Non-Technical Employees",
+    group: "Attendance",
+    href: "/non-technical-employees",
+  },
+  {
     id: "attendance",
     label: "Daily Attendance",
     group: "Attendance",
@@ -39,40 +49,56 @@ export const trackingItems = [
   },
   {
     id: "labour",
-    label: "Labour Attendance",
+    label: "Labour Count / Day",
     group: "Attendance",
     href: "/labour",
   },
   {
     id: "materials",
+    retired: true,
     label: "Material Log",
     group: "Materials",
     href: "/materials",
   },
   {
     id: "inventory",
+    retired: true,
     label: "Inventory",
     group: "Materials",
     href: "/inventory",
   },
   {
     id: "steel",
-    label: "Steel Consumption",
+    label: "Steel",
     group: "Materials",
     href: "/steel",
   },
   {
     id: "concrete",
+    retired: true,
     label: "Concrete Consumption",
     group: "Materials",
     href: "/concrete",
   },
+  { id: "cement", label: "Cement", group: "Materials", href: "/cement" },
+  {
+    id: "fine-aggregate",
+    label: "Fine Aggregate",
+    group: "Materials",
+    href: "/fine-aggregate",
+  },
+  {
+    id: "coarse-aggregate",
+    label: "Coarse Aggregate",
+    group: "Materials",
+    href: "/coarse-aggregate",
+  },
   { id: "stores", label: "Stores", group: "Site Operations", href: "/stores" },
-  { id: "work", label: "Daily Work", group: "Site Operations", href: "/work" },
+  { id: "work", label: "Daily Work", group: "Daily Work", href: "/work" },
   {
     id: "accounts",
-    label: "Site Accounts",
-    group: "Site Operations",
+    label: "Daily Expenses",
+    group: "Accounts",
     href: "/accounts",
   },
   {
@@ -85,6 +111,7 @@ export const trackingItems = [
 export const trackingWorkspaceSchema = z
   .object({
     ...projectBase,
+    defaultsVersion: z.literal(2).optional(),
     hiddenItems: z
       .array(z.enum(trackingItems.map((item) => item.id)))
       .default([]),
@@ -122,12 +149,24 @@ export const trackingWorkspaceSchema = z
         message: "Tracking items cannot be duplicated.",
         path: ["customItems"],
       });
-    if ((row.deletedItems ?? []).some((id) => !row.hiddenItems.includes(id)) ||
-        (row.deletedGroups ?? []).some((id) => !(row.hiddenGroups ?? []).includes(id)))
-      ctx.addIssue({code: "custom", message: "Permanently removed templates must stay out of the active layout.", path: ["deletedItems"]});
+    if (
+      (row.deletedItems ?? []).some((id) => !row.hiddenItems.includes(id)) ||
+      (row.deletedGroups ?? []).some(
+        (id) => !(row.hiddenGroups ?? []).includes(id),
+      )
+    )
+      ctx.addIssue({
+        code: "custom",
+        message:
+          "Permanently removed templates must stay out of the active layout.",
+        path: ["deletedItems"],
+      });
     const groups = row.groups ?? [];
     const names = [
-      ...trackingGroups,
+      "Machinery",
+      "Attendance",
+      "Materials",
+      "Site Operations",
       "Dashboard",
       "Site Settings",
       ...groups.map((group) => group.name),
@@ -155,19 +194,57 @@ export const trackingWorkspaceSchema = z
   });
 export type TrackingWorkspace = z.infer<typeof trackingWorkspaceSchema>;
 
+// One-time compatibility mapping: never changes custom placements or operational records.
+export function upgradeTrackingWorkspace(
+  settings: TrackingWorkspace,
+): TrackingWorkspace {
+  if (settings.defaultsVersion === 2) return settings;
+  const hiddenItems = new Set(settings.hiddenItems);
+  const deletedItems = new Set(settings.deletedItems ?? []);
+  for (const [oldId, added] of [
+    ["employees", ["non-technical-employees"]],
+    ["materials", ["cement", "fine-aggregate", "coarse-aggregate"]],
+  ] as const) {
+    if (hiddenItems.has(oldId)) for (const id of added) hiddenItems.add(id);
+    if (deletedItems.has(oldId))
+      for (const id of added) {
+        deletedItems.add(id);
+        hiddenItems.add(id);
+      }
+  }
+  const hiddenGroups = new Set(settings.hiddenGroups ?? []);
+  const deletedGroups = new Set<NonNullable<TrackingWorkspace["deletedGroups"]>[number]>(settings.deletedGroups ?? []);
+  for (const id of ["Accounts", "Daily Work"] as const) {
+    if (hiddenGroups.has("Site Operations")) hiddenGroups.add(id);
+    if (deletedGroups.has("Site Operations")) {
+      deletedGroups.add(id);
+      hiddenGroups.add(id);
+    }
+  }
+  return {
+    ...settings,
+    defaultsVersion: 2,
+    hiddenItems: [...hiddenItems],
+    deletedItems: [...deletedItems],
+    hiddenGroups: [...hiddenGroups],
+    deletedGroups: [...deletedGroups],
+  };
+}
+
 export function siteTrackingWorkspace(
   db: Database,
   projectId: string,
 ): TrackingWorkspace {
-  return (
+  return upgradeTrackingWorkspace(
     db.trackingWorkspaces.find((row) => row.projectId === projectId) ?? {
       id: projectId,
       projectId,
+      defaultsVersion: 2,
       hiddenItems: [],
       customItems: [],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-    }
+    },
   );
 }
 
@@ -175,6 +252,7 @@ export function workspaceTrackingItems(db: Database, projectId: string) {
   const settings = siteTrackingWorkspace(db, projectId);
   const builtins = trackingItems.filter(
     (item) =>
+      !("retired" in item) &&
       !settings.hiddenItems.includes(item.id) &&
       !(settings.hiddenGroups ?? []).includes(item.group) &&
       !(settings.deletedItems ?? []).includes(item.id) &&
@@ -205,7 +283,7 @@ export function workspaceTrackingGroups(settings: TrackingWorkspace) {
   return [
     ...trackingGroups.map((name) => ({
       id: name,
-      name,
+      name: trackingGroupName(name),
       description: "",
       custom: false,
     })),
@@ -224,8 +302,13 @@ export function loadTrackingDefaults(
 ): TrackingWorkspace {
   return {
     ...settings,
-    hiddenItems: [],
-    deletedItems: [],
+    defaultsVersion: 2,
+    hiddenItems: settings.hiddenItems.filter((id) =>
+      trackingItems.some((item) => item.id === id && "retired" in item),
+    ),
+    deletedItems: (settings.deletedItems ?? []).filter((id) =>
+      trackingItems.some((item) => item.id === id && "retired" in item),
+    ),
     deletedGroups: [],
     customItems: settings.customItems.map((item) =>
       (settings.hiddenGroups ?? []).includes(item.group) &&

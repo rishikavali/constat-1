@@ -3,6 +3,7 @@ import {
   machineTypes,
   materials,
   consumptionAreas,
+  employeeTypes,
 } from "@/lib/models";
 import { activeStatuses } from "@/lib/schema-fields";
 import {
@@ -79,6 +80,7 @@ export const fields: Partial<Record<Collection, Config[]>> = {
     { key: "notes", label: "Notes", type: "textarea", optional: true },
   ],
   employees: [
+    { key: "employeeType", label: "Employee type", type: "select", options: employeeTypes },
     { key: "name", label: "Name" },
     {
       key: "designation",

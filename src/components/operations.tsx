@@ -1,5 +1,6 @@
 "use client";
 import { Suspense, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -34,8 +35,10 @@ export function OperationsModule({
   module,
   projectId,
   companyId,
+  expensesOnly = false,
 }: {
   module: "stores" | "work" | "accounts" | "issues" | "concrete";
+  expensesOnly?: boolean;
   projectId: string;
   companyId: string;
 }) {
@@ -52,7 +55,7 @@ export function OperationsModule({
           ]
         : module === "accounts"
           ? [
-              { key: "accounts", label: "Entries" },
+              { key: "accounts", label: expensesOnly ? "Expenses" : "Entries" },
               { key: "accountCategories", label: "Categories" },
             ]
           : [{ key: module, label: module }];
@@ -80,7 +83,8 @@ export function OperationsModule({
       )}
       <Suspense fallback={<p role="status">Loading records…</p>}>
         <OperationsPage
-          key={tab}
+          key={`${projectId}:${tab}:${expensesOnly}`}
+          expensesOnly={expensesOnly && tab === "accounts"}
           kind={tab}
           projectId={projectId}
           companyId={companyId}
@@ -93,20 +97,18 @@ function OperationsPage({
   kind,
   projectId,
   companyId,
+  expensesOnly = false,
 }: {
   kind: OperationKind;
+  expensesOnly?: boolean;
   projectId: string;
   companyId: string;
 }) {
-  const {
-    db,
-    role,
-    deleteOperationalRecord,
-    initializeAccountCategories,
-  } = useStore();
+  const { db, role, deleteOperationalRecord, initializeAccountCategories } =
+    useStore();
   const [search, setSearch] = useState(""),
-    [from, setFrom] = useState(""),
-    [to, setTo] = useState("");
+    [from, setFrom] = useState(expensesOnly ? today() : ""),
+    [to, setTo] = useState(expensesOnly ? today() : "");
   const [filter, setFilter] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<OperationRecord | "new" | null>(null),
     [view, setView] = useState<OperationRecord | null>(null),
@@ -118,7 +120,13 @@ function OperationsPage({
     kind,
   );
   const writable = canWrite(role, kind);
-  const [title, description, singular] = operationTitles[kind];
+  const [title, description, singular] = expensesOnly
+    ? [
+        "Daily Expenses",
+        "Record expenses by date, description and amount in rupees.",
+        "Expense",
+      ]
+    : operationTitles[kind];
   const all = db[kind].filter(
     (r) => r.projectId === projectId,
   ) as OperationRecord[];
@@ -127,12 +135,13 @@ function OperationsPage({
   // Resolve the link only against the selected site's already-loaded records.
   const linkedIssue =
     kind === "issues" && requestedIssueId !== dismissedIssueId
-      ? all.find((row) => row.id === requestedIssueId) ?? null
+      ? (all.find((row) => row.id === requestedIssueId) ?? null)
       : null;
   const displayedView = view ?? linkedIssue;
   const value = (row: OperationRecord, key: string) =>
     String((row as unknown as Record<string, unknown>)[key] ?? "");
   const rows = all
+    .filter((r) => !expensesOnly || ("type" in r && r.type === "Expense"))
     .filter((r) => !("date" in r) || inRange(r.date, from, to))
     .filter((r) =>
       Object.entries(filter).every(([k, v]) => !v || value(r, k) === v),
@@ -162,7 +171,9 @@ function OperationsPage({
       : kind === "workLogs"
         ? ["activityId", "status"]
         : kind === "accounts"
-          ? ["type", "categoryId", "paymentMode"]
+          ? expensesOnly
+            ? ["categoryId", "paymentMode"]
+            : ["type", "categoryId", "paymentMode"]
           : kind === "issues"
             ? ["type", "severity", "status"]
             : kind === "concrete"
@@ -207,6 +218,11 @@ function OperationsPage({
           )
         }
       />
+      {kind === "accounts" && !expensesOnly && (
+        <p className="period-summary">
+          <Link href="/accounts">Back to Daily Expenses</Link>
+        </p>
+      )}
       {master && !writable && (
         <p className="info-note">
           Employee view: inventory and configuration are read-only. Use the
@@ -262,7 +278,44 @@ function OperationsPage({
           <Stat label="Ongoing" value={s.ongoing} />
         </div>
       )}
-      {kind === "accounts" && (
+      {expensesOnly && (
+        <>
+          <p className="period-summary">
+            <Link href="/accounts/history">
+              Account history, including earlier receipts
+            </Link>
+          </p>
+          {!db.accountCategories.some(
+            (row) => row.projectId === projectId && row.status === "Active",
+          ) && (
+            <div className="info-note">
+              <p>
+                The site owner needs to configure expense categories before the
+                first entry.
+              </p>
+              {role === "Super Admin" && (
+                <Button
+                  variant="secondary"
+                  disabled={initializeBusy}
+                  onClick={() => void initialize()}
+                >
+                  {initializeBusy ? "Loading…" : "Load default categories"}
+                </Button>
+              )}
+            </div>
+          )}
+        </>
+      )}
+      {expensesOnly && (
+        <div className="stats-grid">
+          <Stat
+            label="Total expenses for selected day"
+            value={money(s.expenses)}
+            detail={displayDate(from)}
+          />
+        </div>
+      )}
+      {kind === "accounts" && !expensesOnly && (
         <>
           <div className="stats-grid three">
             <Stat
@@ -320,7 +373,7 @@ function OperationsPage({
           />
         </div>
       )}
-      <div className="filters">
+      <div className={`filters ${expensesOnly ? "expenses-filters" : ""}`}>
         <SearchInput
           value={search}
           onChange={setSearch}
@@ -347,15 +400,33 @@ function OperationsPage({
             </select>
           );
         })}
-        {!master && (
-          <DateRange
-            from={from}
-            to={to}
-            onChange={(a, b) => {
-              setFrom(a);
-              setTo(b);
-            }}
-          />
+        {expensesOnly ? (
+          <label className="inline-field">
+            Expense date
+            <input
+              aria-label="Expense date"
+              type="date"
+              required
+              value={from}
+              onChange={(event) => {
+                if (event.target.value) {
+                  setFrom(event.target.value);
+                  setTo(event.target.value);
+                }
+              }}
+            />
+          </label>
+        ) : (
+          !master && (
+            <DateRange
+              from={from}
+              to={to}
+              onChange={(a, b) => {
+                setFrom(a);
+                setTo(b);
+              }}
+            />
+          )
         )}
       </div>
       {from && to && from > to && (
@@ -417,7 +488,7 @@ function OperationsPage({
           </div>
         </div>
       )}
-      {kind === "accounts" && (
+      {kind === "accounts" && !expensesOnly && (
         <div className="charts-grid">
           <OperationChart
             title="Daily site expenses"
@@ -450,6 +521,8 @@ function OperationsPage({
       )}
       {editing && (
         <RecordForm
+          defaults={expensesOnly ? { type: "Expense", date: from } : undefined}
+          lockedFields={expensesOnly ? ["type"] : []}
           collection={kind}
           record={
             editing === "new" ? undefined : (editing as RecordFor<typeof kind>)
@@ -528,19 +601,21 @@ function OperationsPage({
         title={`Delete ${singular.toLowerCase()}?`}
         description="This permanently removes the record and recalculates statistics. Referenced inventory and configuration cannot be deleted."
         busy={deleteBusy}
-        onConfirm={() => void (async () => {
-          if (!deleting || deleteBusy) return;
-          setDeleteBusy(true);
-          try {
-            await deleteOperationalRecord(kind, deleting.id);
-            setDeleting(null);
-            toast.success("Record deleted.");
-          } catch (e) {
-            toast.error(e instanceof Error ? e.message : "Could not delete.");
-          } finally {
-            setDeleteBusy(false);
-          }
-        })()}
+        onConfirm={() =>
+          void (async () => {
+            if (!deleting || deleteBusy) return;
+            setDeleteBusy(true);
+            try {
+              await deleteOperationalRecord(kind, deleting.id);
+              setDeleting(null);
+              toast.success("Record deleted.");
+            } catch (e) {
+              toast.error(e instanceof Error ? e.message : "Could not delete.");
+            } finally {
+              setDeleteBusy(false);
+            }
+          })()
+        }
       />
     </>
   );

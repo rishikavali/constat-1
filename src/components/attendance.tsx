@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, Save, Users, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { employeeTypeOf } from "@/lib/models";
 import { today, number, displayDate } from "@/lib/format";
 import { useStore } from "./store";
 import { Button, Confirm, Empty, PageHeading, Stat } from "./ui";
@@ -11,8 +12,8 @@ export function AttendancePage({ projectId }: { projectId: string }) {
   return (
     <>
       <PageHeading
-        title="Technical Attendance"
-        description="Mark your team’s attendance and save the whole day together."
+        title="Daily Attendance"
+        description="Mark technical and non-technical employees for the selected day and save together."
         action={
           <Link className="btn btn-secondary" href="/employees">
             <Users size={16} />
@@ -58,11 +59,17 @@ function DailyAttendance({
   const saved = db.attendance.filter(
     (r) => r.projectId === projectId && r.date === date,
   );
-  const employees = db.employees.filter(
-    (e) =>
-      e.projectId === projectId &&
-      (e.status === "Active" || saved.some((r) => r.employeeId === e.id)),
-  );
+  const employees = db.employees
+    .filter(
+      (e) =>
+        e.projectId === projectId &&
+        (e.status === "Active" || saved.some((r) => r.employeeId === e.id)),
+    )
+    .sort(
+      (a, b) =>
+        employeeTypeOf(a).localeCompare(employeeTypeOf(b)) * -1 ||
+        a.name.localeCompare(b.name),
+    );
   const get = (id: string) =>
     draft[id] ?? saved.find((r) => r.employeeId === id);
   const present = saved.filter((r) => r.status === "Present").length,
@@ -102,7 +109,7 @@ function DailyAttendance({
     return (
       <div className="panel">
         <Empty
-          title="No technical employees yet."
+          title="No employees yet."
           action={
             <Link className="btn btn-primary" href="/employees">
               Add employee
@@ -169,7 +176,7 @@ function DailyAttendance({
               <div>
                 <strong>{e.name}</strong>
                 <small>
-                  {e.designation}
+                  {employeeTypeOf(e)} · {e.designation}
                   {e.status === "Inactive" ? " · Inactive" : ""}
                 </small>
               </div>
@@ -233,24 +240,26 @@ function DailyAttendance({
         open={confirm}
         onClose={() => setConfirm(false)}
         title="Clear this day’s attendance?"
-        description="All technical attendance for this project and date will be deleted. Employee records remain."
+        description="All technical and non-technical attendance for this project and date will be deleted. Employee records remain."
         busy={busy}
-        onConfirm={() => void (async () => {
-          if (busy) return;
-          setBusy(true);
-          try {
-            await clearAttendanceDay(date);
-            setDraft({});
-            setConfirm(false);
-            toast.success("Attendance cleared.");
-          } catch (e) {
-            toast.error(
-              e instanceof Error ? e.message : "Could not clear attendance.",
-            );
-          } finally {
-            setBusy(false);
-          }
-        })()}
+        onConfirm={() =>
+          void (async () => {
+            if (busy) return;
+            setBusy(true);
+            try {
+              await clearAttendanceDay(date);
+              setDraft({});
+              setConfirm(false);
+              toast.success("Attendance cleared.");
+            } catch (e) {
+              toast.error(
+                e instanceof Error ? e.message : "Could not clear attendance.",
+              );
+            } finally {
+              setBusy(false);
+            }
+          })()
+        }
       />
     </>
   );

@@ -13,6 +13,9 @@ import {
   machineTypes,
   materials,
   units,
+  employeeTypeOf,
+  type EmployeeType,
+  type MaterialType,
 } from "@/lib/models";
 import { displayDate, inRange, money, number } from "@/lib/format";
 import { useStore } from "./store";
@@ -55,9 +58,9 @@ const titles: Record<Kind, [string, string, string]> = {
     "Employee",
   ],
   labour: [
-    "Labour Attendance",
+    "Labour Count / Day",
     "Record the daily number of labourers on site.",
-    "Labour Attendance",
+    "Labour Count / Day",
   ],
   transactions: [
     "Material Log",
@@ -197,11 +200,15 @@ export function RecordsPage({
   projectId,
   companyId,
   steelOnly = false,
+  materialType,
+  employeeType = "Technical",
 }: {
   kind: Kind;
   projectId: string;
   companyId: string;
   steelOnly?: boolean;
+  materialType?: MaterialType;
+  employeeType?: EmployeeType;
 }) {
   const { db, repo, role, deleteOperationalRecord } = useStore();
   const writable = canWrite(role, kind);
@@ -217,17 +224,37 @@ export function RecordsPage({
   const [view, setView] = useState<Row | null>(null);
   const [photo, setPhoto] = useState("");
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const [title, description, singular] = steelOnly
+  const [title, description, singular] = materialType
     ? [
-        "Steel Consumption",
-        "Track where steel is consumed. Entries share the main material inventory.",
-        "Steel Consumption",
+        materialType,
+        `Record dated ${materialType.toLowerCase()} receipts and consumption in ${units[materialType]}.`,
+        `${materialType} Entry`,
       ]
-    : titles[kind];
+    : kind === "employees"
+      ? [
+          `${employeeType} Employees`,
+          `Manage this site’s ${employeeType.toLowerCase()} employees.`,
+          "Employee",
+        ]
+      : steelOnly
+        ? [
+            "Steel Consumption",
+            "Track where steel is consumed. Entries share the main material inventory.",
+            "Steel Consumption",
+          ]
+        : titles[kind];
   const add = () => setEditing("new");
   const machineFor = (id: string) => db.machines.find((m) => m.id === id);
   const rows = (db[kind] as Row[])
     .filter((r) => r.projectId === projectId)
+    .filter(
+      (r) => !materialType || ("material" in r && r.material === materialType),
+    )
+    .filter(
+      (r) =>
+        kind !== "employees" ||
+        employeeTypeOf(r as TechnicalEmployee) === employeeType,
+    )
     .filter(
       (r) =>
         !steelOnly ||
@@ -556,7 +583,7 @@ export function RecordsPage({
             ))}
           </select>
         )}
-        {kind === "transactions" && !steelOnly && (
+        {kind === "transactions" && !steelOnly && !materialType && (
           <select
             aria-label="Filter material"
             value={material}
@@ -640,7 +667,22 @@ export function RecordsPage({
       {editing && (
         <RecordForm
           defaults={
-            steelOnly ? { material: "Steel", type: "Consumed" } : undefined
+            steelOnly
+              ? { material: "Steel", type: "Consumed" }
+              : materialType
+                ? { material: materialType }
+                : kind === "employees"
+                  ? { employeeType }
+                  : undefined
+          }
+          lockedFields={
+            steelOnly
+              ? ["material", "type"]
+              : materialType
+                ? ["material"]
+                : kind === "employees"
+                  ? ["employeeType"]
+                  : []
           }
           collection={kind}
           projectId={projectId}
@@ -660,25 +702,27 @@ export function RecordsPage({
             : "This record will be permanently removed and statistics will recalculate."
         }
         busy={deleteBusy}
-        onConfirm={() => void (async () => {
-          if (!deleting || deleteBusy) return;
-          setDeleteBusy(true);
-          try {
-            if (kind === "machines") repo.remove(kind, deleting.id);
-            else await deleteOperationalRecord(kind, deleting.id);
-            setDeleting(null);
-            toast.success("Record deleted.");
-          } catch (e) {
-            const message = e instanceof Error ? e.message : "Delete failed.";
-            toast.error(message);
-            if (kind === "employees" && message.includes("Deactivate")) {
-              setEditing(deleting);
+        onConfirm={() =>
+          void (async () => {
+            if (!deleting || deleteBusy) return;
+            setDeleteBusy(true);
+            try {
+              if (kind === "machines") repo.remove(kind, deleting.id);
+              else await deleteOperationalRecord(kind, deleting.id);
               setDeleting(null);
+              toast.success("Record deleted.");
+            } catch (e) {
+              const message = e instanceof Error ? e.message : "Delete failed.";
+              toast.error(message);
+              if (kind === "employees" && message.includes("Deactivate")) {
+                setEditing(deleting);
+                setDeleting(null);
+              }
+            } finally {
+              setDeleteBusy(false);
             }
-          } finally {
-            setDeleteBusy(false);
-          }
-        })()}
+          })()
+        }
       />
       {view && (
         <RecordDetails row={view} db={db} onClose={() => setView(null)} />

@@ -47,6 +47,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           custom_items: Json
+          defaults_version: number
           deleted_groups: string[]
           deleted_items: string[]
           hidden_groups: string[]
@@ -62,6 +63,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           custom_items?: Json
+          defaults_version?: number
           deleted_groups?: string[]
           deleted_items?: string[]
           hidden_groups?: string[]
@@ -77,6 +79,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           custom_items?: Json
+          defaults_version?: number
           deleted_groups?: string[]
           deleted_items?: string[]
           hidden_groups?: string[]
@@ -1502,6 +1505,7 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          employee_type: "technical" | "non_technical"
           designation: string
           employee_code: string | null
           id: string
@@ -1515,6 +1519,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          employee_type?: "technical" | "non_technical"
           designation: string
           employee_code?: string | null
           id?: string
@@ -1528,6 +1533,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          employee_type?: "technical" | "non_technical"
           designation?: string
           employee_code?: string | null
           id?: string

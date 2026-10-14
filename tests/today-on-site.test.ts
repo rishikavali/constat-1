@@ -59,7 +59,7 @@ describe("Today on site", () => {
     const html = render(db);
     expect(text(html)).toContain("All caught up for today");
     expect(text(html).match(/Recorded today/g)).toHaveLength(1);
-    expect(html).toContain('aria-label="Review Labour attendance"');
+    expect(html).toContain('aria-label="Review Labour Count / Day"');
     expect(html).not.toContain('class="today-on-site-items"');
     expect(text(html).match(/No entry today/g)).toHaveLength(3);
     expect(text(html)).not.toMatch(/overdue|incomplete|missing/i);
@@ -69,9 +69,9 @@ describe("Today on site", () => {
     db.attendance = [{ ...seed().attendance[0], date }];
     const html = render(db);
     expect(html.indexOf('aria-label="Open Daily Work"')).toBeLessThan(
-      html.indexOf('aria-label="Review Technical attendance"'),
+      html.indexOf('aria-label="Review Daily Attendance"'),
     );
-    expect(html.indexOf('aria-label="Open Labour attendance"')).toBeLessThan(
+    expect(html.indexOf('aria-label="Open Labour Count / Day"')).toBeLessThan(
       html.indexOf('aria-label="Optional site entries"'),
     );
     expect(text(html)).not.toContain("All caught up");
@@ -152,7 +152,7 @@ describe("Today on site", () => {
       "labour",
       "work",
       "diesel",
-      "materials",
+      "steel",
       "accounts",
     ])
       expect(html).toContain(`href="/${route}"`);
@@ -194,7 +194,7 @@ describe("Today on site", () => {
     const failed = render(db, { ...ready, workforce: "error" });
     expect(text(failed).match(/Could not load entries/g)).toHaveLength(2);
     expect(failed).toContain('role="alert"');
-    expect(failed).toContain('aria-label="Retry Technical attendance"');
+    expect(failed).toContain('aria-label="Retry Daily Attendance"');
     const loading = render(unused(), { ...ready, workforce: "loading" });
     expect(text(loading).match(/Loading…/g)).toHaveLength(2);
     expect(text(loading).match(/Not recorded today/g)).toHaveLength(1);
@@ -219,6 +219,8 @@ describe("Today on site", () => {
           "Attendance",
           "Materials",
           "Site Operations",
+          "Accounts",
+          "Daily Work",
         ],
       },
     ];

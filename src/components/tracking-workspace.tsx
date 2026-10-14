@@ -418,6 +418,19 @@ export function TrackingWorkspaceSettings({
           group={groupEditor === "new" ? undefined : groupEditor}
           onClose={() => setGroupEditor(null)}
           onSave={async (group) => {
+            if (
+              settings.groups
+                ?.find((old) => old.id === group.id)
+                ?.name.trim()
+                .toLowerCase() !== group.name.trim().toLowerCase() &&
+              layout.groups.some(
+                (existing) =>
+                  existing.id !== group.id &&
+                  existing.name.trim().toLowerCase() ===
+                    group.name.trim().toLowerCase(),
+              )
+            )
+              throw new Error("Choose a unique tracking group name.");
             const parsed = trackingWorkspaceSchema.safeParse({
               ...settings,
               groups: [

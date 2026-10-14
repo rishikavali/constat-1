@@ -80,10 +80,14 @@ export const dieselSchema = z
         message: "Upload the diesel bill photo.",
       });
   });
+export const employeeTypes = ["Technical", "Non-Technical"] as const;
+export type EmployeeType = (typeof employeeTypes)[number];
+export const employeeTypeOf = (employee: { employeeType?: EmployeeType }) => employee.employeeType ?? "Technical";
 export const employeeSchema = z.object({
   ...projectBase,
   name: required,
   designation: required,
+  employeeType: z.enum(employeeTypes).optional(),
   code: optional,
   status: z.enum(["Active", "Inactive"]),
 });

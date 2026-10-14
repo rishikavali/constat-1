@@ -8,7 +8,7 @@ import type {
   CustomTrackingEntry,
 } from "@/lib/custom-tracking";
 import { createClient } from "./client";
-import { trackingWorkspaceSchema } from "@/lib/tracking-workspace";
+import { trackingWorkspaceSchema, upgradeTrackingWorkspace } from "@/lib/tracking-workspace";
 import type { Database } from "./database.types";
 
 export type CloudDomain =
@@ -144,6 +144,7 @@ export function employeeFromRow(
   return {
     id: row.id,
     projectId: row.project_id,
+    employeeType: row.employee_type === "non_technical" ? "Non-Technical" : "Technical",
     name: row.name,
     designation: row.designation,
     code: row.employee_code ?? "",
@@ -376,10 +377,10 @@ function commonInsert(record: { id: string; projectId: string }, organizationId:
 }
 
 export function trackingWorkspaceFromRow(row: Tables["project_tracking_workspaces"]["Row"]) {
-  return trackingWorkspaceSchema.parse({
-    id: row.id, projectId: row.project_id, hiddenItems: row.hidden_items,
+  return upgradeTrackingWorkspace(trackingWorkspaceSchema.parse({
+    id: row.id, projectId: row.project_id, defaultsVersion: row.defaults_version === 2 ? 2 : undefined, hiddenItems: row.hidden_items,
     customItems: row.custom_items, groups: row.tracking_groups ?? [], hiddenGroups: row.hidden_groups ?? [], deletedItems: row.deleted_items ?? [], deletedGroups: row.deleted_groups ?? [], ...timestamps(row),
-  });
+  }));
 }
 
 async function resultOrThrow<T>(result: { data: T | null; error: { message: string; code?: string } | null }) {
@@ -398,10 +399,10 @@ export async function saveCloudRecord<K extends CloudCollection>(
 ): Promise<RecordFor<K>> {
   switch (collection) {
     case "trackingWorkspaces": {
-      const value = trackingWorkspaceSchema.parse(record);
+      const value = upgradeTrackingWorkspace(trackingWorkspaceSchema.parse(record));
       const row = await resultOrThrow(await supabase.from("project_tracking_workspaces").upsert({
         ...commonInsert(value, organizationId),
-        hidden_items: value.hiddenItems, custom_items: value.customItems,
+        defaults_version: value.defaultsVersion ?? 2, hidden_items: value.hiddenItems, custom_items: value.customItems,
         tracking_groups: value.groups ?? [], hidden_groups: value.hiddenGroups ?? [], deleted_items: value.deletedItems ?? [], deleted_groups: value.deletedGroups ?? [],
       }, { onConflict: "id" }).select("*").single());
       return trackingWorkspaceFromRow(row) as RecordFor<K>;
@@ -412,6 +413,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
         ...commonInsert(value, organizationId),
         name: value.name.trim(),
         designation: value.designation.trim(),
+        employee_type: value.employeeType === "Non-Technical" ? "non_technical" as const : "technical" as const,
         employee_code: optional(value.code),
         status: databaseActiveStatus[value.status],
       };

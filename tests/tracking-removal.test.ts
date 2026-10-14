@@ -145,7 +145,7 @@ describe("removed tracking items", () => {
     expect(repo.getSnapshot().projects).toHaveLength(2);
     expect(
       workspaceTrackingItems(repo.getSnapshot(), "other-site"),
-    ).toHaveLength(13);
+    ).toHaveLength(14);
   });
   it("deletes machinery with diesel dependencies, keeps reports, and never changes another site's data", () => {
     const repo = setup();
@@ -191,42 +191,17 @@ describe("removed tracking items", () => {
         .some((item) => item.id === "machinery"),
     ).toBe(false);
   });
-  it("treats Inventory as a derived view and Steel as consumption only", () => {
-    const repo = setup();
-    const db = repo.getSnapshot();
-    for (const id of ["inventory", "steel"]) {
-      const item = trackingLayout(repo.getSnapshot(), site)
-        .groups.flatMap((g) => g.items)
-        .find((row) => row.id === id)!;
-      repo.save(
-        "trackingWorkspaces",
-        setMetricRemoved(
-          siteTrackingWorkspace(repo.getSnapshot(), site),
-          item,
-          true,
-        ),
-      );
-      const target = { kind: "metric" as const, id };
-      const plan = repo.previewTrackingDeletion(site, target);
-      if (id === "inventory") expect(plan.recordCount).toBe(0);
-      repo.permanentlyDeleteTracking(site, target, plan.signature);
-      if (id === "inventory")
-        expect(repo.getSnapshot().transactions).toEqual(db.transactions);
-    }
-    expect(
-      repo
-        .getSnapshot()
-        .transactions.some(
-          (row) => row.material === "Steel" && row.type === "Consumed",
-        ),
-    ).toBe(false);
-    expect(
-      repo
-        .getSnapshot()
-        .transactions.some(
-          (row) => row.material === "Steel" && row.type === "Received",
-        ),
-    ).toBe(true);
+  it("retires old material menu items and deletes only the selected material's records", () => {
+    const repo = setup(), before = repo.getSnapshot();
+    const layout = trackingLayout(before, site);
+    expect(layout.groups.flatMap((group) => group.items).some((item) => ["materials","inventory","concrete"].includes(item.id))).toBe(false);
+    const item = layout.groups.flatMap((group) => group.items).find((row) => row.id === "steel")!;
+    repo.save("trackingWorkspaces", setMetricRemoved(siteTrackingWorkspace(before, site), item, true));
+    const target = {kind: "metric" as const, id: "steel"}, plan = repo.previewTrackingDeletion(site,target);
+    repo.permanentlyDeleteTracking(site,target,plan.signature);
+    expect(repo.getSnapshot().transactions.some((row) => row.material === "Steel")).toBe(false);
+    expect(repo.getSnapshot().transactions).toEqual(before.transactions.filter((row) => row.material !== "Steel"));
+    expect(repo.getSnapshot().concrete).toEqual(before.concrete);
   });
   it("rejects active targets, stale confirmation, employees and cross-site targets atomically", () => {
     const repo = setup();

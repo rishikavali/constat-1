@@ -13,6 +13,7 @@ import {
   RecordFor,
   databaseSchema,
   emptyDatabase,
+  employeeTypeOf,
 } from "./models";
 import { inventory } from "./statistics";
 import { protectMetricHistory, validateMetricEntry, customTrackingDefinitionSchema,
@@ -342,6 +343,11 @@ export class Repository {
           "This custom tracking parameter is inactive and cannot accept new entries.",
         );
       validateMetricEntry(definition, entry);
+    }
+    if (collection === "employees") {
+      const employee = record as RecordFor<"employees">;
+      const previous = this.db.employees.find((row) => row.id === employee.id);
+      if (previous && employeeTypeOf(previous) !== employeeTypeOf(employee) && this.db.attendance.some((row) => row.employeeId === employee.id)) throw new Error("Employee type cannot change after attendance has been recorded.");
     }
     const next = structuredClone(this.db);
     if (collection === "accounts") {

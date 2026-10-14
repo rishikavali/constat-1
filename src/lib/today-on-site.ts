@@ -14,21 +14,21 @@ export type TodayLoadStates = Record<TodaySource, TodayLoadStatus>;
 const entryScreens = [
   {
     id: "attendance",
-    label: "Technical attendance",
+    label: "Daily Attendance",
     href: "/attendance",
     collection: "attendance",
     source: "workforce",
     daily: true,
-    action: "Record technical attendance",
+    action: "Record daily attendance",
   },
   {
     id: "labour",
-    label: "Labour attendance",
+    label: "Labour Count / Day",
     href: "/labour",
     collection: "labour",
     source: "workforce",
     daily: true,
-    action: "Record labour attendance",
+    action: "Record labour count",
   },
   {
     id: "work",
@@ -59,12 +59,12 @@ const entryScreens = [
   },
   {
     id: "accounts",
-    label: "Site Accounts",
+    label: "Daily Expenses",
     href: "/accounts",
     collection: "accounts",
     source: "costs",
     daily: false,
-    action: "Add a site account entry",
+    action: "Add an expense",
   },
 ] as const;
 
@@ -78,11 +78,39 @@ export function todayOnSiteItems(
     workspaceTrackingItems(db, projectId).map((item) => item.id),
   );
   return entryScreens
-    .filter((item) => enabled.has(item.id))
+    .filter((item) =>
+      item.id === "materials"
+        ? ["steel", "cement", "fine-aggregate", "coarse-aggregate"].some((id) =>
+            enabled.has(id),
+          )
+        : enabled.has(item.id),
+    )
     .map((item) => ({
       ...item,
+      ...(item.id === "materials"
+        ? {
+            href: workspaceTrackingItems(db, projectId).find((row) =>
+              [
+                "steel",
+                "cement",
+                "fine-aggregate",
+                "coarse-aggregate",
+              ].includes(row.id),
+            )!.href,
+          }
+        : {}),
       recorded: db[item.collection].some(
-        (row) => row.projectId === projectId && row.date === date,
+        (row) =>
+          row.projectId === projectId &&
+          row.date === date &&
+          (item.id !== "accounts" ||
+            !("type" in row) ||
+            row.type === "Expense") &&
+          (item.id !== "materials" ||
+            !("material" in row) ||
+            workspaceTrackingItems(db, projectId).some(
+              (metric) => metric.label === row.material,
+            )),
       ),
     }));
 }

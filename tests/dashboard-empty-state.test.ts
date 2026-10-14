@@ -78,7 +78,7 @@ describe("dashboard record-aware empty states", () => {
     const html = render();
     expect(text(html)).toContain(welcome);
     expect(html).toContain('href="/labour"');
-    expect(html).toContain('href="/materials"');
+    expect(html).toContain('href="/steel"');
     expect(text(html)).toContain(displayDate(today()));
     const inactiveDates = html.match(
       /<div[^>]*class="[^"]*date-custom-controls[^"]*"[^>]*>/,
@@ -106,10 +106,10 @@ describe("dashboard record-aware empty states", () => {
     ];
     const html = render();
     expect(text(html)).toContain("Labourers present0People on selected day");
-    expect(text(html)).toContain("Total workforce0Technical present + labour");
+    expect(text(html)).toContain("Total workforce0Employees present + labour");
     expect(html).not.toContain(welcome);
     expect(html).not.toContain('class="stat-label">Diesel filled');
-    expect(html).not.toContain('class="stat-label">Technical present');
+    expect(html).not.toContain('class="stat-label">Employees present');
     expect(html).toContain("No diesel entries in this period.");
     expect(html.match(/class="chart"/g)).toHaveLength(1);
     expect(html.indexOf('class="dashboard-toolbar"')).toBeLessThan(html.indexOf('class="today-on-site"'));

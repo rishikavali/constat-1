@@ -63,11 +63,16 @@ const groups = [
     ],
   },
   {
-    label: "ATTENDANCE",
+    label: "WORKFORCE",
     items: [
       { href: "/employees", label: "Technical Employees", icon: Users },
+      {
+        href: "/non-technical-employees",
+        label: "Non-Technical Employees",
+        icon: Users,
+      },
       { href: "/attendance", label: "Daily Attendance", icon: ClipboardCheck },
-      { href: "/labour", label: "Labour Attendance", icon: HardHat },
+      { href: "/labour", label: "Labour Count / Day", icon: HardHat },
     ],
   },
   {
@@ -75,8 +80,10 @@ const groups = [
     items: [
       { href: "/materials", label: "Material Log", icon: Package },
       { href: "/inventory", label: "Inventory", icon: Layers },
-      { href: "/steel", label: "Steel Consumption", icon: Weight },
-      { href: "/concrete", label: "Concrete Consumption", icon: Boxes },
+      { href: "/steel", label: "Steel", icon: Weight },
+      { href: "/cement", label: "Cement", icon: Boxes },
+      { href: "/fine-aggregate", label: "Fine Aggregate", icon: Package },
+      { href: "/coarse-aggregate", label: "Coarse Aggregate", icon: Package },
     ],
   },
   {
@@ -112,6 +119,7 @@ export function AppShell() {
   const { db, ready, error, mode, selection, selectWorkspace, role } =
     useStore();
   const pathname = usePathname();
+  const activePath = pathname === "/accounts/history" ? "/accounts" : pathname;
   const { companyId: selectedCompany, projectId: selectedProject } = selection;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -172,7 +180,7 @@ export function AppShell() {
   ];
   const current = navigationGroups
     .flatMap((g) => g.items)
-    .find((i) => i.href === pathname);
+    .find((i) => i.href === activePath);
   const isTrackingGroup = (id: string) =>
     id !== "dashboard" && id !== "settings";
   const matchesGroup = (label: string) =>
@@ -263,22 +271,52 @@ export function AppShell() {
       <MachineryPage key={projectId} {...props} />
     ) : pathname === "/work" ? (
       <DailyWorkPage key={projectId} {...props} />
-    ) : pathname === "/employees" ? (
+    ) : ["/employees", "/non-technical-employees"].includes(pathname) ? (
       <CloudDomainGate domains={["workforce"]}>
-        <RecordsPage kind="employees" {...props} />
+        <RecordsPage
+          key={`${projectId}:${pathname}`}
+          kind="employees"
+          employeeType={
+            pathname === "/non-technical-employees"
+              ? "Non-Technical"
+              : "Technical"
+          }
+          {...props}
+        />
       </CloudDomainGate>
     ) : pathname === "/labour" ? (
       <CloudDomainGate domains={["workforce"]}>
         <RecordsPage kind="labour" {...props} />
       </CloudDomainGate>
-    ) : pathname === "/steel" ? (
+    ) : ["/steel", "/cement", "/fine-aggregate", "/coarse-aggregate"].includes(
+        pathname,
+      ) ? (
       <CloudDomainGate domains={["materials"]}>
-        <RecordsPage kind="transactions" steelOnly {...props} />
+        <RecordsPage
+          key={`${projectId}:${pathname}`}
+          kind="transactions"
+          materialType={
+            pathname === "/steel"
+              ? "Steel"
+              : pathname === "/cement"
+                ? "Cement"
+                : pathname === "/fine-aggregate"
+                  ? "Fine Aggregate"
+                  : "Coarse Aggregate"
+          }
+          {...props}
+        />
       </CloudDomainGate>
-    ) : ["/stores", "/accounts", "/issues", "/concrete"].includes(pathname) ? (
+    ) : [
+        "/stores",
+        "/accounts",
+        "/accounts/history",
+        "/issues",
+        "/concrete",
+      ].includes(pathname) ? (
       <CloudDomainGate
         domains={
-          pathname === "/accounts"
+          pathname.startsWith("/accounts")
             ? ["costs"]
             : pathname === "/issues"
               ? ["machinery", "materials", "issues"]
@@ -286,8 +324,11 @@ export function AppShell() {
         }
       >
         <OperationsModule
+          expensesOnly={pathname === "/accounts"}
           module={
-            pathname.slice(1) as
+            (pathname.startsWith("/accounts")
+              ? "accounts"
+              : pathname.slice(1)) as
               "stores" | "work" | "accounts" | "issues" | "concrete"
           }
           {...props}
@@ -341,7 +382,7 @@ export function AppShell() {
             <Fragment key={`${projectId}:${pathname}:${g.id}`}>
               <SidebarGroup
                 label={g.label}
-                initiallyOpen={g.items.some((item) => item.href === pathname)}
+                initiallyOpen={g.items.some((item) => item.href === activePath)}
                 hidden={isTrackingGroup(g.id) && !matchesGroup(g.label)}
                 className={
                   g.id === "settings"
@@ -372,13 +413,17 @@ export function AppShell() {
                       href={item.href}
                       onClick={() => setMobileOpen(false)}
                       className={
-                        pathname === item.href ? "nav-link active" : "nav-link"
+                        activePath === item.href
+                          ? "nav-link active"
+                          : "nav-link"
                       }
-                      aria-current={pathname === item.href ? "page" : undefined}
+                      aria-current={
+                        activePath === item.href ? "page" : undefined
+                      }
                     >
                       <item.icon size={18} />
                       {item.label}
-                      {pathname === item.href && <ChevronRight size={14} />}
+                      {activePath === item.href && <ChevronRight size={14} />}
                     </Link>
                   ))}
               </SidebarGroup>

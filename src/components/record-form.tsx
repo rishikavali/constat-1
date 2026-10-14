@@ -24,6 +24,7 @@ export function RecordForm<K extends Collection>({
   onClose,
   title,
   defaults = {},
+  lockedFields = [],
 }: {
   collection: K;
   record?: RecordFor<K>;
@@ -32,6 +33,7 @@ export function RecordForm<K extends Collection>({
   onClose: () => void;
   title: string;
   defaults?: FormValues;
+  lockedFields?: string[];
 }) {
   const { db, saveOperationalRecord } = useStore();
   const [busyCount, setBusyCount] = useState(0);
@@ -186,10 +188,7 @@ export function RecordForm<K extends Collection>({
             .filter(
               (f) =>
                 (!f.visible || f.visible(values)) &&
-                !(
-                  defaults.material === "Steel" &&
-                  ["material", "type"].includes(f.key)
-                ),
+                !lockedFields.includes(f.key),
             )
             .map((f) => (
               <Field
@@ -304,11 +303,7 @@ export function RecordForm<K extends Collection>({
             Cancel
           </Button>
           <Button type="submit" disabled={busyCount > 0 || isSubmitting}>
-            {isSubmitting
-              ? "Saving…"
-              : record
-                ? "Save changes"
-                : "Save record"}
+            {isSubmitting ? "Saving…" : record ? "Save changes" : "Save record"}
           </Button>
         </div>
       </form>

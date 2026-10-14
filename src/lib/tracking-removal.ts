@@ -33,6 +33,7 @@ export function trackingLayout(db: Database, projectId: string) {
         ...trackingItems
           .filter(
             (item) =>
+              !("retired" in item) &&
               item.group === group.id &&
               !(settings.deletedItems ?? []).includes(item.id),
           )
@@ -79,11 +80,18 @@ export function setMetricRemoved(
   return item.definition
     ? {
         ...settings,
-        customItems: settings.customItems.some((row) => row.definitionId === item.definition!.id)
-          ? settings.customItems.map((row) => row.definitionId === item.definition!.id
-              ? { ...row, group: item.group, hidden }
-              : row)
-          : [...settings.customItems, { definitionId: item.definition.id, group: item.group, hidden }],
+        customItems: settings.customItems.some(
+          (row) => row.definitionId === item.definition!.id,
+        )
+          ? settings.customItems.map((row) =>
+              row.definitionId === item.definition!.id
+                ? { ...row, group: item.group, hidden }
+                : row,
+            )
+          : [
+              ...settings.customItems,
+              { definitionId: item.definition.id, group: item.group, hidden },
+            ],
       }
     : {
         ...settings,
@@ -125,6 +133,10 @@ const datasets: Partial<
   diesel: ["diesel"],
   machinery: ["machines", "diesel"],
   employees: ["employees", "attendance"],
+  "non-technical-employees": ["employees", "attendance"],
+  cement: ["transactions"],
+  "fine-aggregate": ["transactions"],
+  "coarse-aggregate": ["transactions"],
   attendance: ["attendance"],
   labour: ["labour"],
   materials: ["transactions"],
@@ -133,7 +145,7 @@ const datasets: Partial<
   concrete: ["concrete"],
   stores: ["storeItems", "storeUsage"],
   work: ["workActivities", "workLogs"],
-  accounts: ["accounts", "accountCategories"],
+  accounts: ["accounts"],
   issues: ["issues"],
 };
 function deletionSelection(
@@ -163,7 +175,7 @@ function deletionSelection(
   const builtinIds =
     target.kind === "group"
       ? trackingItems
-          .filter((item) => item.group === target.id)
+          .filter((item) => !("retired" in item) && item.group === target.id)
           .map((item) => item.id)
       : selected.filter((item) => !item.definition).map((item) => item.id);
   const definitionIds = selected.flatMap((item) =>
@@ -180,12 +192,37 @@ function deletionSelection(
         if (
           "projectId" in row &&
           row.projectId === projectId &&
-          (id !== "steel" ||
+          (!["steel", "cement", "fine-aggregate", "coarse-aggregate"].includes(
+            id,
+          ) ||
             key !== "transactions" ||
             ("material" in row &&
-              row.material === "Steel" &&
-              "type" in row &&
-              row.type === "Consumed"))
+              row.material ===
+                (
+                  {
+                    steel: "Steel",
+                    cement: "Cement",
+                    "fine-aggregate": "Fine Aggregate",
+                    "coarse-aggregate": "Coarse Aggregate",
+                  } as Record<string, string>
+                )[id])) &&
+          (!["employees", "non-technical-employees"].includes(id) ||
+            !["employees", "attendance"].includes(key) ||
+            db.employees.some(
+              (employee) =>
+                employee.projectId === projectId &&
+                employee.id ===
+                  (key === "employees"
+                    ? row.id
+                    : "employeeId" in row
+                      ? row.employeeId
+                      : "") &&
+                (employee.employeeType ?? "Technical") ===
+                  (id === "employees" ? "Technical" : "Non-Technical"),
+            )) &&
+          (id !== "accounts" ||
+            key !== "accounts" ||
+            ("type" in row && row.type === "Expense"))
         )
           add(key, row.id);
     }
@@ -223,7 +260,7 @@ function deletionSelection(
       ? "Inventory has no independent records. Its source Material Log records will be kept."
       : "",
     builtinIds.includes("steel") && !builtinIds.includes("materials")
-      ? "Only Steel consumption entries will be erased; receipts will be kept."
+      ? "Only this material’s receipts and consumption entries will be erased."
       : "",
     builtinIds.length ||
     (target.kind === "group" &&

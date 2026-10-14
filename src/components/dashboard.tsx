@@ -330,14 +330,14 @@ export function Dashboard({ projectId }: { projectId: string }) {
                 <>
                   <Stat
                     label={
-                      multi ? "Technical present days" : "Technical present"
+                      multi ? "Employees present days" : "Employees present"
                     }
                     value={number(s.present)}
                     detail={`${number(s.percentage)}% attendance · ${s.employees} employees`}
                     icon={<UserCheck size={17} />}
                   />
                   <Stat
-                    label={multi ? "Technical absent days" : "Technical absent"}
+                    label={multi ? "Employees absent days" : "Employees absent"}
                     value={number(s.absent)}
                     detail="Based on saved attendance"
                     icon={<UserX size={17} />}
@@ -357,7 +357,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                   <Stat
                     label={multi ? "Workforce person-days" : "Total workforce"}
                     value={number(s.workforce)}
-                    detail="Technical present + labour"
+                    detail="Employees present + labour"
                     icon={<Users size={17} />}
                   />
                 )}
@@ -390,7 +390,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
               )}
               {workforceStatus === "ready" && !presence.attendance && (
                 <p>
-                  No technical attendance in this period.{" "}
+                  No employee attendance in this period.{" "}
                   <Link href="/attendance">Mark attendance</Link>
                 </p>
               )}
@@ -593,7 +593,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                     onChange={(e) => setWorkforceMode(e.target.value)}
                   >
                     <option value="workforce">Workforce</option>
-                    <option value="technical">Technical</option>
+                    <option value="technical">Employees</option>
                   </select>
                 </div>
                 {!(workforceMode === "technical"
@@ -601,7 +601,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                   : presence.attendance || presence.labour) ? (
                   <p className="dashboard-chart-empty">
                     {workforceMode === "technical"
-                      ? "No technical attendance in this period."
+                      ? "No employee attendance in this period."
                       : "No attendance or labour entries in this period."}
                   </p>
                 ) : (
@@ -637,7 +637,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                           <Bar
                             isAnimationActive={false}
                             dataKey="present"
-                            name="Technical present"
+                            name="Employees present"
                             fill="#222"
                             radius={[3, 3, 0, 0]}
                             maxBarSize={38}
@@ -651,7 +651,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                             }
                             name={
                               workforceMode === "technical"
-                                ? "Technical absent"
+                                ? "Employees absent"
                                 : "Labourers"
                             }
                             fill="#c7c7c7"
@@ -665,7 +665,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                       {presence.attendance && (
                         <span>
                           <i />
-                          Technical present
+                          Employees present
                         </span>
                       )}
                       {(workforceMode === "technical"
@@ -674,7 +674,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                         <span>
                           <i />
                           {workforceMode === "technical"
-                            ? "Technical absent"
+                            ? "Employees absent"
                             : "Labourers"}
                         </span>
                       )}

@@ -57,6 +57,7 @@ describe("remaining Phase 5 Supabase mappings", () => {
         project_id: projectId,
         name: "Site Engineer",
         designation: "Engineer",
+        employee_type: "technical",
         employee_code: null,
         status: "inactive",
         ...audit,
