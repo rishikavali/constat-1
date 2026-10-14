@@ -45,6 +45,7 @@ import { DailyWorkPage } from "./cloud-daily-work";
 import { CloudDomainGate } from "./cloud-domain";
 import { CloudBillingGate } from "./cloud-billing-gate";
 import { SidebarGroup } from "./sidebar-group";
+import { searchSidebarGroups } from "@/lib/sidebar-search";
 import { trackingItems } from "@/lib/tracking-workspace";
 import { VersionedTrackingPage } from "./versioned-tracking";
 import { TrackingDisplayProvider } from "./tracking-display";
@@ -181,16 +182,25 @@ export function AppShell() {
           })),
       })),
     { ...groups[groups.length - 1], id: "settings" },
-  ];
+  ].map((group) => ({
+    ...group,
+    items: group.items.filter(
+      (item) =>
+        (role === "Super Admin" ||
+          !["/users", "/purchase-requests", "/projects", "/data"].includes(
+            item.href,
+          )) &&
+        (mode === "demo" || item.href !== "/purchase-requests"),
+    ),
+  }));
   const current = navigationGroups
     .flatMap((g) => g.items)
     .find((i) => i.href === activePath);
   const isTrackingGroup = (id: string) =>
     id !== "dashboard" && id !== "settings";
-  const matchesGroup = (label: string) =>
-    label.toLowerCase().includes(searchQuery);
-  const hasMatchingGroups = navigationGroups.some(
-    (group) => isTrackingGroup(group.id) && matchesGroup(group.label),
+  const searchedGroups = searchSidebarGroups(navigationGroups, searchValue);
+  const hasMatchingGroups = searchedGroups.some(
+    (group) => isTrackingGroup(group.id) && !group.hidden,
   );
   const selectCompany = (id: string) => {
     selectWorkspace(id, "");
@@ -384,13 +394,14 @@ export function AppShell() {
           <span className="workspace-dot" />
         </div>
         <nav aria-label="Main navigation">
-          {navigationGroups.map((g) => (
+          {searchedGroups.map((g) => (
             <Fragment key={`${projectId}:${pathname}:${g.id}`}>
               <SidebarGroup
                 label={g.label}
                 description={"description" in g ? g.description : undefined}
                 initiallyOpen={g.items.some((item) => item.href === activePath)}
-                hidden={isTrackingGroup(g.id) && !matchesGroup(g.label)}
+                hidden={g.hidden}
+                searchQuery={isTrackingGroup(g.id) ? searchQuery : ""}
                 className={
                   g.id === "settings"
                     ? "site-settings"
@@ -399,53 +410,34 @@ export function AppShell() {
                       : undefined
                 }
               >
-                {g.items
-                  .filter(
-                    (item) =>
-                      role === "Super Admin" ||
-                      ![
-                        "/users",
-                        "/purchase-requests",
-                        "/projects",
-                        "/data",
-                      ].includes(item.href),
-                  )
-                  .filter(
-                    (item) =>
-                      mode === "demo" || item.href !== "/purchase-requests",
-                  )
-                  .map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileOpen(false)}
-                      className={
-                        activePath === item.href
-                          ? "nav-link active"
-                          : "nav-link"
-                      }
-                      aria-current={
-                        activePath === item.href ? "page" : undefined
-                      }
-                    >
-                      <item.icon size={18} />
-                      {item.label}
-                      {activePath === item.href && <ChevronRight size={14} />}
-                    </Link>
-                  ))}
+                {g.items.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className={
+                      activePath === item.href ? "nav-link active" : "nav-link"
+                    }
+                    aria-current={activePath === item.href ? "page" : undefined}
+                  >
+                    <item.icon size={18} />
+                    {item.label}
+                    {activePath === item.href && <ChevronRight size={14} />}
+                  </Link>
+                ))}
               </SidebarGroup>
               {g.id === "dashboard" && (
                 <>
                   <div
                     className="sidebar-group-search"
                     role="search"
-                    aria-label="Tracking groups"
+                    aria-label="Tracking groups and metrics"
                   >
                     <Search size={12} aria-hidden="true" />
                     <input
                       ref={groupSearchInput}
                       type="search"
-                      aria-label="Search tracking groups"
+                      aria-label="Search tracking groups and metrics"
                       placeholder="Search"
                       value={searchValue}
                       onChange={(event) =>
@@ -455,7 +447,7 @@ export function AppShell() {
                     {searchValue && (
                       <button
                         type="button"
-                        aria-label="Clear tracking group search"
+                        aria-label="Clear tracking search"
                         onClick={() => {
                           setGroupSearch({ projectId, value: "" });
                           groupSearchInput.current?.focus();
@@ -467,7 +459,7 @@ export function AppShell() {
                   </div>
                   {!hasMatchingGroups && (
                     <p className="sidebar-group-search-empty" role="status">
-                      No tracking groups found
+                      No matching groups or metrics
                     </p>
                   )}
                 </>

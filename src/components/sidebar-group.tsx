@@ -10,6 +10,7 @@ export function SidebarGroup({
   className = "",
   hidden = false,
   description,
+  searchQuery = "",
 }: {
   label: string;
   initiallyOpen: boolean;
@@ -17,8 +18,20 @@ export function SidebarGroup({
   className?: string;
   hidden?: boolean;
   description?: string;
+  searchQuery?: string;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
+  // Search expansion is temporary; toggling results never changes normal preferences.
+  const [searchState, setSearchState] = useState({
+    query: searchQuery,
+    open: true,
+  });
+  if (searchState.query !== searchQuery) {
+    setSearchState({ query: searchQuery, open: true });
+  }
+  const expanded = searchQuery
+    ? searchState.query !== searchQuery || searchState.open
+    : open;
   const panelId = useId();
 
   if (!label)
@@ -38,19 +51,27 @@ export function SidebarGroup({
         className="nav-group-toggle"
         title={description || undefined}
         aria-describedby={description ? `${panelId}-description` : undefined}
-        aria-expanded={open}
+        aria-expanded={expanded}
         aria-controls={panelId}
-        onClick={() => setOpen((expanded) => !expanded)}
+        onClick={() =>
+          searchQuery
+            ? setSearchState({ query: searchQuery, open: !expanded })
+            : setOpen((previous) => !previous)
+        }
       >
         <span>{label}</span>
         <ChevronRight size={15} aria-hidden="true" />
       </button>
-      {description && <span id={`${panelId}-description`} className="nav-group-description">{description}</span>}
+      {description && (
+        <span id={`${panelId}-description`} className="nav-group-description">
+          {description}
+        </span>
+      )}
       <div
         id={panelId}
-        className={`nav-group-content ${open ? "is-expanded" : ""}`}
-        aria-hidden={!open}
-        inert={!open}
+        className={`nav-group-content ${expanded ? "is-expanded" : ""}`}
+        aria-hidden={!expanded}
+        inert={!expanded}
       >
         <div className="nav-group-links">{children}</div>
       </div>
