@@ -2428,9 +2428,12 @@ td strong {
 .site-subscription-status { font-weight: 600; }
 .site-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .site-row-actions .btn { min-height: 34px; padding: 7px 10px; font-size: 12px; }
-.site-subscription-options { display: grid; gap: 16px; }
+.site-subscription-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; overflow-wrap: anywhere; }
+.site-subscription-options > * { min-width: 0; }
+.site-subscription-options .btn { max-width: 100%; white-space: normal; }
 .site-subscription-options > p { margin: 0; line-height: 1.6; }
-.site-subscription-options .form-actions { margin: 0; }
+.site-subscription-options .form-actions { margin: 0; padding: 0; border: 0; flex-wrap: wrap; }
+.site-subscription-options .form-actions .btn { flex: 1 1 180px; }
 @media (max-width: 700px) {
   .my-sites-table table { min-width: 0; }
   .my-sites-table thead { display: none; }
