@@ -46,6 +46,10 @@ import { CloudDomainGate } from "./cloud-domain";
 import { CloudBillingGate } from "./cloud-billing-gate";
 import { SidebarGroup } from "./sidebar-group";
 import { searchSidebarGroups } from "@/lib/sidebar-search";
+import {
+  resolveProjectSelection,
+  selectableProjects,
+} from "@/lib/project-selection";
 import { trackingItems } from "@/lib/tracking-workspace";
 import { VersionedTrackingPage } from "./versioned-tracking";
 import { TrackingDisplayProvider } from "./tracking-display";
@@ -148,9 +152,11 @@ export function AppShell() {
     ? selectedCompany
     : (db.companies[0]?.id ?? "");
   const projects = db.projects.filter((p) => p.companyId === companyId);
-  const projectId = projects.some((p) => p.id === selectedProject)
-    ? selectedProject
-    : (projects[0]?.id ?? "");
+  const projectOptions = selectableProjects(projects);
+  const projectId = resolveProjectSelection(projects, selectedProject);
+  const selectorProjectId = projectOptions.some((p) => p.id === projectId)
+    ? projectId
+    : "";
   const [groupSearch, setGroupSearch] = useState({ projectId, value: "" });
   const groupSearchInput = useRef<HTMLInputElement>(null);
   // Reset before rendering the new site, including switches outside this sidebar.
@@ -533,11 +539,17 @@ export function AppShell() {
             <span>Current project</span>
             <select
               aria-label="Current project"
-              value={projectId}
+              value={selectorProjectId}
               onChange={(e) => setProject(e.target.value)}
             >
-              {!projectId && <option value="">No project selected</option>}
-              {projects.map((p) => (
+              {!selectorProjectId && (
+                <option value="" disabled>
+                  {projectId
+                    ? "Viewing completed site history"
+                    : "No project selected"}
+                </option>
+              )}
+              {projectOptions.map((p) => (
                 <option value={p.id} key={p.id}>
                   {p.name} — {p.location}
                 </option>

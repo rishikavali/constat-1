@@ -12,6 +12,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { demoAccounts } from "@/lib/auth-seed";
+import { resolveProjectSelection } from "@/lib/project-selection";
 import type { Access } from "@/lib/auth-models";
 import { AuthRepository, AUTH_KEY, SESSION_KEY } from "@/lib/auth-repository";
 import {
@@ -525,6 +526,7 @@ export function StoreProvider({
           projects: projects.data ?? [],
           projectMemberships: projectMemberships.data ?? [],
         };
+        const previousProjects = workspaceRef.current.projects;
         workspaceRef.current = next;
         setWorkspace(next);
         updateMode("supabase");
@@ -552,12 +554,22 @@ export function StoreProvider({
         const allowedProjects = next.projects.filter(
           (project) => project.organization_id === companyId,
         );
-        const projectId = allowedProjects.some(
-          (project) => project.id === saved.projectId,
-        )
-          ? saved.projectId
-          : (allowedProjects[0]?.id ?? "");
+        const projectId = resolveProjectSelection(
+          allowedProjects,
+          saved.projectId,
+          previousProjects,
+        );
         updateSelection({ companyId, projectId });
+        if (companyId !== saved.companyId || projectId !== saved.projectId) {
+          try {
+            localStorage.setItem(
+              workspacePreferenceKey(authUser.id),
+              JSON.stringify({ companyId, projectId }),
+            );
+          } catch {
+            /* Workspace selection is optional. */
+          }
+        }
 
         repo.syncWorkspaceCatalog(
           next.organizations.map((organization) => ({
