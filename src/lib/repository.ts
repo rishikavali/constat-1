@@ -1,3 +1,4 @@
+import { recordTrackingMetric } from "./tracking-access";
 import { advanceDefaultVersions, validateVersionedStock, recordDefinition, validateVersionedValues, legacyMetricRecords } from "./versioned-tracking";
 import { trackingDeletionPlan, deleteTrackingSelection, type TrackingTarget } from "./tracking-removal";
 import type { Access } from "./auth-models";
@@ -111,7 +112,13 @@ export class Repository {
     )
       throw new Error("You do not have access to this construction site.");
   }
-  private assertRecord(record: RecordFor<Collection>) {
+  private assertMetric(projectId: string, metric: string | undefined) {
+    const access = this.access();
+    if (metric && access?.role === "Employee" && access.trackingMetricIds && !access.trackingMetricIds[projectId]?.includes(metric))
+      throw new Error("Tracking entry permission is not available for this metric. Contact your company Super Admin.");
+  }
+  private assertRecord(record: RecordFor<Collection>, collection: Collection) {
+    if ("projectId" in record) this.assertMetric(record.projectId, recordTrackingMetric(collection, record as unknown as Record<string, unknown>));
     if ("projectId" in record) this.assertProject(record.projectId);
   }
   private visible: Database = emptyDatabase();
@@ -310,9 +317,9 @@ export class Repository {
   }
   save<K extends Collection>(collection: K, record: RecordFor<K>) {
     this.assertWrite(collection);
-    this.assertRecord(record);
+    this.assertRecord(record, collection);
     const oldRecord = this.db[collection].find((r) => r.id === record.id);
-    if (oldRecord) this.assertRecord(oldRecord);
+    if (oldRecord) this.assertRecord(oldRecord, collection);
     if (collection === "trackingWorkspaces") {
       validateDefaultConfiguration(this.db, record.id, record as RecordFor<"trackingWorkspaces">);
       // Snapshot legacy definitions before any site configuration changes.
@@ -424,7 +431,7 @@ export class Repository {
     this.assertWrite(collection);
     const record = this.db[collection].find((r) => r.id === id);
     if (!record) throw new Error("Record not found.");
-    this.assertRecord(record);
+    this.assertRecord(record, collection);
     const next = structuredClone(this.db);
     if (
       collection === "machines" &&
@@ -498,6 +505,7 @@ export class Repository {
   }
   clearAttendance(projectId: string, date: string) {
     this.assertProject(projectId);
+    this.assertMetric(projectId, "attendance");
     this.commit({
       ...this.db,
       attendance: this.db.attendance.filter(
@@ -523,6 +531,7 @@ export class Repository {
   ) {
     const next = structuredClone(this.db);
     this.assertProject(projectId);
+    this.assertMetric(projectId, "attendance");
     const stamp = new Date().toISOString();
     for (const entry of entries) {
       const old = next.attendance.find(

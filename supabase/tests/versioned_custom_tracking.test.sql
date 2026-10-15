@@ -54,7 +54,8 @@ begin
  perform public.save_tracking_metric(site,legacy,'Rollback legacy hours','',params,'Accounts');
  update public.custom_tracking_entries set number_value=7.5 where id=typed;
  if (select definition_snapshot->>'unit' from public.custom_tracking_entries where id=typed)<>'hours' or (select number_value from public.custom_tracking_entries where id=typed)<>7.5 then raise exception 'Typed history was reinterpreted';end if;
- -- Approved staff may record/correct values, but configuration remains owner-only.
+ -- Approved staff need explicit metric entry grants; configuration remains owner-only.
+ update public.project_memberships set tracking_metric_ids=array['custom:'||metric,'custom:'||legacy] where project_id=site and profile_id=current_setting('constat.test_employee')::uuid;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('constat.test_employee')::uuid,'role','authenticated')::text,true);
  update public.custom_tracking_entries set parameter_values='{"quantity":"22"}' where id=bags;
  insert into public.custom_tracking_entries(organization_id,project_id,definition_id,record_date,parameter_values) values(org,site,metric,day,'{"ready":"0"}');

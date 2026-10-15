@@ -45,6 +45,8 @@ import { DailyWorkPage } from "./cloud-daily-work";
 import { CloudDomainGate } from "./cloud-domain";
 import { CloudBillingGate } from "./cloud-billing-gate";
 import { SidebarGroup } from "./sidebar-group";
+import { TrackingEntryGate } from "./tracking-access";
+import { permittedTrackingItems } from "@/lib/tracking-access";
 import { searchSidebarGroups } from "@/lib/sidebar-search";
 import {
   resolveProjectSelection,
@@ -124,7 +126,7 @@ const groups = [
   },
 ];
 export function AppShell() {
-  const { db, ready, error, mode, selection, selectWorkspace, role } =
+  const { db, ready, error, mode, selection, selectWorkspace, role, trackingMetricIds } =
     useStore();
   const pathname = usePathname();
   const activePath = pathname === "/accounts/history" ? "/accounts" : pathname;
@@ -166,7 +168,7 @@ export function AppShell() {
   const searchValue =
     groupSearch.projectId === projectId ? groupSearch.value : "";
   const searchQuery = searchValue.trim().toLowerCase();
-  const tracking = workspaceTrackingItems(db, projectId);
+  const tracking = permittedTrackingItems(workspaceTrackingItems(db, projectId), trackingMetricIds);
   const navigationGroups = [
     { ...groups[0], id: "dashboard" },
     ...workspaceTrackingGroups(siteTrackingWorkspace(db, projectId))
@@ -198,7 +200,7 @@ export function AppShell() {
           )) &&
         (mode === "demo" || item.href !== "/purchase-requests"),
     ),
-  }));
+  })).filter(group => group.id === "dashboard" || group.id === "settings" || group.items.length > 0);
   const current = navigationGroups
     .flatMap((g) => g.items)
     .find((i) => i.href === activePath);
@@ -578,10 +580,10 @@ export function AppShell() {
           projectId &&
           !["/projects", "/users", "/my-sites", "/data"].includes(pathname) ? (
             <CloudBillingGate key={projectId} projectId={projectId}>
-              <TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{content}</TrackingDisplayProvider>
+              <TrackingEntryGate path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{content}</TrackingDisplayProvider></TrackingEntryGate>
             </CloudBillingGate>
           ) : (
-            <TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{content}</TrackingDisplayProvider>
+            <TrackingEntryGate path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{content}</TrackingDisplayProvider></TrackingEntryGate>
           )}
           <footer className="page-footer">
             <span>ConStat · Construction Statistics Tracker</span>

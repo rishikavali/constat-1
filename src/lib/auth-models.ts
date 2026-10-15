@@ -22,6 +22,7 @@ export const membershipSchema = z.object({
   id: z.string(),
   userId: z.string(),
   projectId: z.string(),
+  trackingMetricIds: z.array(z.string()).optional(),
   grantedAt: z.string(),
   grantedBy: z.string(),
   status: z.enum(["active", "revoked"]),
@@ -68,6 +69,7 @@ export type Access = {
   projectIds: string[];
   allProjects?: boolean;
   organizationId?: string;
+  trackingMetricIds?: Record<string, string[]>;
 } | null;
 export const publicUser = ({
   passwordHash: _hash,

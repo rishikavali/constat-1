@@ -996,6 +996,7 @@ export type Database = {
       }
       project_memberships: {
         Row: {
+          tracking_metric_ids: string[]
           created_at: string
           created_by: string | null
           granted_at: string
@@ -1009,6 +1010,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          tracking_metric_ids?: string[]
           created_at?: string
           created_by?: string | null
           granted_at?: string
@@ -1022,6 +1024,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          tracking_metric_ids?: string[]
           created_at?: string
           created_by?: string | null
           granted_at?: string

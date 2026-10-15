@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { TrackingAccessEditor } from "./tracking-access";
 import Link from "next/link";
 import { toast } from "sonner";
 import { useStore } from "./store";
@@ -156,6 +157,7 @@ export function UserManagement() {
 
 function LocalUserManagement() {
   const { users, memberships, requests, db, auth } = useStore();
+  const [trackingAccess, setTrackingAccess] = useState<{projectId:string;profileId:string;employeeName:string;projectName:string}|null>(null);
   const [tab, setTab] = useState("Pending Approvals");
   const [editing, setEditing] = useState<{
     user: PublicUser;
@@ -185,6 +187,7 @@ function LocalUserManagement() {
     );
   return (
     <>
+      {trackingAccess && <TrackingAccessEditor key={`${trackingAccess.projectId}:${trackingAccess.profileId}`} {...trackingAccess} onClose={()=>setTrackingAccess(null)}/>}
       <PageHeading
         title="User Management"
         description="Approve your team and decide which construction sites each employee can access."
@@ -309,6 +312,10 @@ function LocalUserManagement() {
                       .join(", ") || "No sites assigned",
             },
             { title: "Status", render: (u) => <Badge>{u.status}</Badge> },
+            { title: "Tracking access", render: u => u.status === "approved" ? <div className="inline-actions">{accessible(u.id).map(m => {
+              const project = db.projects.find(p => p.id === m.projectId)!;
+              return <Button key={m.id} variant="secondary" onClick={()=>setTrackingAccess({projectId:m.projectId,profileId:u.id,employeeName:u.fullName,projectName:project.name})}>{project.name}</Button>;
+            })}</div> : "—" },
             {
               title: "Actions",
               render: (u) => (

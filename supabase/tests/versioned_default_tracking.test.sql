@@ -83,7 +83,8 @@ begin
  purged:=private.permanently_delete_tracking(site,'metric','diesel',plan->>'signature',true);
  if not (purged->'media_paths' @> jsonb_build_array(photo_path)) then raise exception 'Scoped versioned photo omitted from purge cleanup';end if;
  if exists(select 1 from public.default_tracking_entries where id=photo_id) then raise exception 'Temporary versioned entry not purged';end if;
- -- Approved employees may enter operational values but cannot configure templates or master records.
+ -- Approved employees need explicit grants; master/configuration privileges remain unchanged.
+ update public.project_memberships set tracking_metric_ids=array['labour'] where project_id=site and profile_id=current_setting('constat.test_employee')::uuid;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('constat.test_employee')::uuid,'role','authenticated')::text,true);
  if not exists(select 1 from public.default_tracking_entries where project_id=site) then raise exception 'Approved employee could not read entries';end if;
  config:=private.default_template_snapshot(site,'labour');

@@ -1,4 +1,5 @@
 "use client";
+import { employeeMetricIds } from "@/lib/tracking-access";
 import { SiteReadOnlyContext } from "./site-read-only";
 
 import {
@@ -976,6 +977,33 @@ export function StoreProvider({
     updateSelection,
   ]);
 
+  // Refresh only the signed-in Employee's assignment. Revoked writes are
+  // rejected immediately in Postgres, even before this UI refresh completes.
+  useEffect(() => {
+    const userId = workspace.authUser?.id;
+    const employee = workspace.organizationMemberships.some(m => m.organization_id === selection.companyId && m.profile_id === userId && m.role === "employee");
+    if (mode !== "supabase" || !userId || !employee || !selection.projectId) return;
+    let active = true, pending = false;
+    const check = async () => {
+      if (pending || document.visibilityState !== "visible") return;
+      pending = true;
+      try {
+        const result = await supabase.from("project_memberships").select("*").eq("project_id",selection.projectId).eq("organization_id",selection.companyId).eq("profile_id",userId).maybeSingle();
+        if (!active || result.error) return;
+        const previous = workspaceRef.current.projectMemberships.find(m=>m.project_id===selection.projectId&&m.profile_id===userId);
+        if (result.data?.status !== previous?.status) { await loadWorkspace(workspaceRef.current.authUser); return; }
+        if (result.data && JSON.stringify(result.data.tracking_metric_ids)!==JSON.stringify(previous?.tracking_metric_ids)) {
+          const next={...workspaceRef.current,projectMemberships:workspaceRef.current.projectMemberships.map(m=>m.id===result.data!.id?result.data!:m)};
+          workspaceRef.current=next;setWorkspace(next);
+        }
+      } catch { /* Keep the last UI state; database guards still reject revoked writes. */ } finally { pending=false; }
+    };
+    const onReturn=()=>{void check();};
+    const timer=window.setInterval(onReturn,30_000);
+    window.addEventListener("focus",onReturn);document.addEventListener("visibilitychange",onReturn);
+    return ()=>{active=false;window.clearInterval(timer);window.removeEventListener("focus",onReturn);document.removeEventListener("visibilitychange",onReturn);};
+  },[mode,selection.companyId,selection.projectId,supabase,workspace.authUser?.id,workspace.organizationMemberships,loadWorkspace]);
+
   const loadCloudDomain = useCallback(
     async (domain: CloudDomain) => {
       const organizationId = selectionRef.current.companyId;
@@ -1818,5 +1846,8 @@ export function useStore() {
         }
       : db;
   const readOnly = useContext(SiteReadOnlyContext) || ctx.mode === "supabase" && ctx.workspace.projects.some(p => p.id === ctx.selection.projectId && p.status === "completed");
-  return { ...ctx, db: operationalDb, ...account, purchaseRequests, role, readOnly };
+  const trackingMetricIds = role !== "Employee" ? null : ctx.mode === "supabase"
+    ? employeeMetricIds(ctx.workspace.projectMemberships,ctx.selection.companyId,ctx.selection.projectId,ctx.workspace.authUser?.id ?? "")
+    : ctx.auth.getAccess()?.trackingMetricIds?.[ctx.selection.projectId] ?? [];
+  return { ...ctx, db: operationalDb, ...account, purchaseRequests, role, readOnly, trackingMetricIds };
 }

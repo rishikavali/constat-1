@@ -2402,3 +2402,10 @@ td strong {
 .metric-core-fields > .metric-parameter { margin-top: 12px; }
 
 .nav-group-description { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Employee tracking grants reuse the existing compact checkbox layout. */
+.tracking-access-groups { display: grid; gap: 12px; margin-top: 18px; }
+.tracking-access-groups fieldset { border: 1px solid var(--border, #e5e5e5); border-radius: 8px; padding: 12px; min-width: 0; }
+.tracking-access-groups legend { padding: 0 6px; font-weight: 600; }
+.tracking-access-groups label { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.tracking-access-groups input[type="checkbox"] { flex-shrink: 0; }
