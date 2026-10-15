@@ -100,20 +100,25 @@ function TrackingAccessGroup({
         id={`${id}-metrics`}
         role="group"
         aria-labelledby={`${id}-toggle`}
-        hidden={!expanded}
-        className="tracking-access-items"
+        aria-hidden={!expanded}
+        inert={!expanded}
+        className={`tracking-access-panel${expanded ? " is-expanded" : ""}`}
       >
-        {group.items.map((item) => (
-          <label key={item.id}>
-            <input
-              type="checkbox"
-              checked={selected.includes(item.id)}
-              disabled={disabled}
-              onChange={(event) => onChange([item.id], event.target.checked)}
-            />
-            {item.label}
-          </label>
-        ))}
+        <div className="tracking-access-clip">
+          <div className="tracking-access-items">
+            {group.items.map((item) => (
+              <label key={item.id}>
+                <input
+                  type="checkbox"
+                  checked={selected.includes(item.id)}
+                  disabled={disabled}
+                  onChange={(event) => onChange([item.id], event.target.checked)}
+                />
+                {item.label}
+              </label>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -141,7 +146,7 @@ export function TrackingAccessEditor({
     <Modal
       open
       title="Tracking access"
-      className="tracking-access-modal"
+      className={`tracking-access-modal${project ? " has-site" : ""}`}
       description={employeeName}
       onClose={() => {
         if (!busy) onClose();
