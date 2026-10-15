@@ -98,6 +98,7 @@ export async function siteDashboardDateBoundary(projectId: string) {
   if (
     !project.requires_payment &&
     access === "legacy" &&
+    project.start_date !== null &&
     isCalendarDay(project.start_date) &&
     project.start_date <= kolkataDay()
   )

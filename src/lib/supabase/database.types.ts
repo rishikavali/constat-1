@@ -1073,7 +1073,7 @@ export type Database = {
           next_account_number: number
           organization_id: string
           site_name: string
-          start_date: string
+          start_date: string | null
           status: Database["public"]["Enums"]["project_status"]
           updated_at: string
           updated_by: string | null
@@ -1089,7 +1089,7 @@ export type Database = {
           next_account_number?: number
           organization_id: string
           site_name: string
-          start_date: string
+          start_date: string | null
           status?: Database["public"]["Enums"]["project_status"]
           updated_at?: string
           updated_by?: string | null
@@ -1105,7 +1105,7 @@ export type Database = {
           next_account_number?: number
           organization_id?: string
           site_name?: string
-          start_date?: string
+          start_date?: string | null
           status?: Database["public"]["Enums"]["project_status"]
           updated_at?: string
           updated_by?: string | null

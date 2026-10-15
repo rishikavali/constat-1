@@ -580,7 +580,7 @@ export function StoreProvider({
             siteName: project.site_name,
             location: project.location,
             description: project.description ?? "",
-            startDate: project.start_date,
+            startDate: project.start_date ?? "",
             status: statusLabel(project.status),
             createdAt: isoTimestamp(project.created_at),
             updatedAt: isoTimestamp(project.updated_at),

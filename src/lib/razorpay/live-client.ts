@@ -38,6 +38,7 @@ export type RazorpayPlan = {
 };
 
 export type RazorpayInvoice = {
+  paid_at?: number | null;
   id: string; subscription_id: string; payment_id: string | null; status: string;
   currency: string; amount: number; amount_paid: number; amount_due: number;
   billing_start: number | null; billing_end: number | null;

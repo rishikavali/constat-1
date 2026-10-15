@@ -2,12 +2,13 @@
 import { TrackingAccessEditor } from "./tracking-access";
 import { ProjectAccessEditor } from "./project-access";
 import { CompleteSiteButton, CompletedSites } from "./complete-site";
+import { EditSiteButton } from "./edit-site";
+import { SiteStartDateText, useSiteStartDates } from "./site-start-date";
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Building2, FolderKanban, Plus, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
-import { today, displayDate } from "@/lib/format";
 import { AuthGuard } from "./auth-guard";
 import { PublicBrand } from "./public-brand";
 import { SiteSubscription } from "./site-subscriptions";
@@ -184,6 +185,7 @@ export function CloudMySites() {
     role,
   } = useStore();
   const [open, setOpen] = useState(false);
+  const startDates = useSiteStartDates(selection.companyId);
   const createRequest = useRef<string | null>(null);
   const [checkoutSite, setCheckoutSite] = useState<{ id: string; name: string; company: string } | null>(null);
   const creating = useRef(false);
@@ -193,7 +195,6 @@ export function CloudMySites() {
     name: "",
     location: "",
     description: "",
-    startDate: today(),
   });
   const organization = workspace.organizations.find(
     (row) => row.id === selection.companyId,
@@ -236,7 +237,8 @@ export function CloudMySites() {
               render: (project) => (
                 <div className="site-row-details">
                   <div className="site-name-line"><strong>{project.name}</strong><Badge>{project.status}</Badge></div>
-                  <small className="cell-sub">{project.location} · Started {displayDate(project.start_date)}</small>
+                  <small className="cell-sub">{project.location}</small>
+                  <SiteStartDateText value={startDates.dates[project.id]} error={startDates.error} />
                 </div>
               ),
             },
@@ -246,13 +248,14 @@ export function CloudMySites() {
                 key={`${project.organization_id}:${project.id}`}
                 organizationId={project.organization_id}
                 project={project}
-                actions={<CompleteSiteButton project={project} />}
+                actions={<><EditSiteButton project={project} /><CompleteSiteButton project={project} /></>}
               />,
             }] : []),
           ]}
         />
       </div>
-      <CompletedSites projects={projects} />
+      <CompletedSites projects={projects} startDates={startDates.dates} dateError={startDates.error} />
+      {(startDates.error || Object.values(startDates.dates).some(date => date.status === "missing")) && <p role="status" className="info-note">Some first-payment dates could not be verified. <Button variant="secondary" onClick={startDates.retry}>Retry dates</Button></p>}
       <p className="info-note">
         Registered site records are stored securely in the cloud. New paid sites remain locked until server-verified payment; existing free sites keep their access.
       </p>
@@ -303,9 +306,7 @@ export function CloudMySites() {
           <Field label="Site location" required>
             <input maxLength={200} value={form.location} onChange={(event) => set("location", event.target.value)} />
           </Field>
-          <Field label="Start date" required>
-            <input type="date" value={form.startDate} onChange={(event) => set("startDate", event.target.value)} />
-          </Field>
+          <p className="hint">Start date: Awaiting first payment. Set automatically from the first verified paid period’s payment date (Asia/Kolkata).</p>
           <Field label="Description">
             <textarea maxLength={2000} value={form.description} onChange={(event) => set("description", event.target.value)} />
           </Field>

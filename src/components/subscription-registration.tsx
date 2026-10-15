@@ -55,7 +55,6 @@ export function SubscriptionRegistration() {
     companyName: "",
     siteName: "",
     location: "",
-    startDate: new Date().toISOString().slice(0, 10),
   }));
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -77,7 +76,6 @@ export function SubscriptionRegistration() {
           companyName: data.companyName,
           siteName: data.siteName,
           location: data.location,
-          startDate: data.startDate,
         });
       setError("");
       if (data.state === "paid") router.replace("/signup/paid");
@@ -274,7 +272,6 @@ export function SubscriptionRegistration() {
                 ["companyName", "Company Name", "text"],
                 ["siteName", "Project name", "text"],
                 ["location", "Site location", "text"],
-                ["startDate", "Site Start Date", "date"],
               ] as const
             ).map(([key, label, type]) => (
               <Field key={key} label={label} required>

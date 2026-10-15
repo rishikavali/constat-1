@@ -44,7 +44,6 @@ export async function GET(request: NextRequest) {
       companyName: checkout.company_name,
       siteName: checkout.site_name,
       location: checkout.location,
-      startDate: checkout.start_date,
       periodEnd: result.state === "paid" ? result.periodEnd : undefined,
     });
   } catch {

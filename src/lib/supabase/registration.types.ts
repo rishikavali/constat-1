@@ -12,7 +12,7 @@ export type RegistrationCheckout = {
   company_name: string;
   site_name: string;
   location: string;
-  start_date: string;
+  start_date: string | null;
   subscription_id: string | null;
   created_at: string;
   linked_at: string | null;
@@ -50,7 +50,7 @@ export type RegistrationFunctions = {
       company: string;
       site: string;
       site_location: string;
-      starts: string;
+      starts: string | null;
       payment_mode: string;
       target_plan: string;
     };

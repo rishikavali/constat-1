@@ -40,6 +40,7 @@ export type RazorpayInvoice = {
   id: string; subscription_id: string; payment_id: string | null; status: string;
   currency: string; amount: number; amount_paid: number; amount_due: number;
   billing_start: number | null; billing_end: number | null;
+  paid_at?: number | null;
   line_items: Array<{ type: string; quantity: number; unit_amount: number; amount: number; currency: string }>;
 };
 export type RazorpayRefund = { id: string; payment_id: string; amount: number; currency: string; status: "pending" | "processed" | "failed" };

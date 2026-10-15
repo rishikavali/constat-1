@@ -107,7 +107,7 @@ export function registrationStore() {
         company: details.companyName,
         site: details.siteName,
         site_location: details.location,
-        starts: details.startDate,
+        starts: null,
         payment_mode: mode,
         target_plan: planId,
       });

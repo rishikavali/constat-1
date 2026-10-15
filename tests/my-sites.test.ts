@@ -157,6 +157,7 @@ describe("consolidated My Sites", () => {
       expect(row).toContain(`<strong>Site ${id}</strong>`);
       expect(row).toContain("Manage subscription");
       expect(row).toContain("Complete site");
+      expect(row).toContain("Edit site");
       expect(html.match(new RegExp(`<strong>Site ${id}</strong>`, "g"))).toHaveLength(1);
       expect(html).not.toContain(`<h3>Site ${id}</h3>`);
     }
@@ -188,7 +189,7 @@ describe("consolidated My Sites", () => {
     expect(html).toContain("Site other");
     expect(html).toContain("View history");
     expect(html).not.toMatch(
-      /Add Site|Complete site|Renew site|Manage subscription|Site subscriptions|<th>Completion<\/th>|Open site|Selected/,
+      /Add Site|Edit site|Complete site|Renew site|Manage subscription|Site subscriptions|<th>Completion<\/th>|Open site|Selected/,
     );
     expect(completionRows).toEqual([]);
   });
@@ -207,6 +208,7 @@ describe("consolidated My Sites", () => {
     expect(html).toContain("No active sites.");
     expect(html).toContain("View history");
     expect(html).toContain("Renew site");
+    expect(html).not.toContain("Edit site");
     expect(completionRows).toEqual([]);
   });
 

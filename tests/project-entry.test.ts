@@ -12,7 +12,7 @@ describe("one identifying project name", () => {
   it("offers Project name and Site location, keeping the other project fields", () => {
     expect(fields.projects?.map(({ key, label }) => [key, label])).toEqual([
       ["name", "Project name"], ["location", "Site location"],
-      ["startDate", "Start date"], ["status", "Status"], ["description", "Description"],
+      ["status", "Status"], ["description", "Description"],
     ]);
   });
 
@@ -21,14 +21,14 @@ describe("one identifying project name", () => {
       name: original.name, siteName: original.name, location: original.location,
     });
     expect(projectEntryPayload({ ...visible, name: " New project ", siteName: "stale" }).siteName).toBe("New project");
-    for (const key of ["name", "location", "startDate"])
+    for (const key of ["name", "location"])
       expect(projectSchema.safeParse(projectEntryPayload({ ...visible, [key]: "" })).success).toBe(false);
   });
 
   it("maps the existing paid-site RPC payload without a user-supplied legacy name", () => {
-    expect(pendingSitePayload({ name: " New site ", location: " Pune ", description: " Notes ", startDate: "2026-10-15" }, "company", "request-id")).toEqual({
+    expect(pendingSitePayload({ name: " New site ", location: " Pune ", description: " Notes " }, "company", "request-id")).toEqual({
       request_id: "request-id", target_organization: "company", project_name: "New site",
-      site_label: "New site", site_location: "Pune", details: "Notes", starts: "2026-10-15",
+      site_label: "New site", site_location: "Pune", details: "Notes",
     });
   });
 

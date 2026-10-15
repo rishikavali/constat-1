@@ -50,7 +50,8 @@ export const projectSchema = z.object({
   siteName: required,
   location: required,
   description: optional,
-  startDate: daySchema,
+  // Legacy dates are retained on old records; new sites await verified payment.
+  startDate: z.union([daySchema, z.literal("")]).default(""),
   status: z.enum(["Active", "On Hold", "Completed"]),
 });
 export const machineSchema = z.object({

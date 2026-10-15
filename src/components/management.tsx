@@ -20,7 +20,6 @@ import {
 } from "@/lib/models";
 import { validateDatabase } from "@/lib/repository";
 import { createSeed, samplePhoto } from "@/lib/seed";
-import { displayDate } from "@/lib/format";
 import { useStore } from "./store";
 import { Badge, Button, Confirm, PageHeading, Table } from "./ui";
 import { RowActions } from "./records";
@@ -56,7 +55,7 @@ export function LocalSiteManagement({
       render: (r) => <strong>{r.name}</strong>,
     },
     { title: "Site location", render: (r) => r.location },
-    { title: "Start date", render: (r) => displayDate(r.startDate) },
+    { title: "Start date", render: () => "No verified payment evidence (demo)" },
     { title: "Status", render: (r) => <Badge>{r.status}</Badge> },
     {
       title: "Actions",

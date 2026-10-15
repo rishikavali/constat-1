@@ -77,7 +77,7 @@ export type RazorpayLiveFunctions = {
   claim_razorpay_live_reconciliation: { Args: { target_link: string }; Returns: Json };
   finish_razorpay_live_reconciliation: { Args: { target_link: string; lease: string; next_cursor: number; succeeded: boolean }; Returns: undefined };
   reserve_razorpay_live_site_subscription: { Args: { target_organization: string; actor: string; target_plan: string; target_project: string }; Returns: Json };
-  create_pending_live_paid_site: { Args: { request_id: string; target_organization: string; project_name: string; site_label: string; site_location: string; starts: string; details?: string }; Returns: string };
+  create_pending_live_paid_site: { Args: { request_id: string; target_organization: string; project_name: string; site_label: string; site_location: string; starts?: string | null; details?: string }; Returns: string };
   settle_razorpay_live_charge: { Args: { provider_payment: string; facts: Json; checked: string }; Returns: string };
   project_live_entitlement_status: { Args: { target_project_id: string }; Returns: Json };
   bind_razorpay_live_subscription: { Args: { target_link: string; provider_subscription: string }; Returns: undefined };

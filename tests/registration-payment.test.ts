@@ -40,7 +40,7 @@ describe("registration session and immutable binding", () => {
     expect(readRegistration(cookie, "other-key", now)).toBeNull();
     expect(readRegistration(cookie, "test-secret", now + 1000)).toBeNull();
   });
-  it("normalizes email without accepting invalid dates or empty site details", () => {
+  it("normalizes email, discards client dates and rejects empty site details", () => {
     expect(
       registrationSchema.parse({
         ...details,
@@ -48,9 +48,8 @@ describe("registration session and immutable binding", () => {
       }).email,
     ).toBe(checkout.email);
     expect(
-      registrationSchema.safeParse({ ...details, startDate: "2026-02-30" })
-        .success,
-    ).toBe(false);
+      registrationSchema.parse({ ...details, startDate: "2026-02-30" }),
+    ).not.toHaveProperty("startDate");
     expect(
       registrationSchema.safeParse({ ...details, siteName: " " }).success,
     ).toBe(false);

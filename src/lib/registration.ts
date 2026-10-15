@@ -17,7 +17,6 @@ export const registrationSchema = z.object({
   companyName: z.string().trim().min(1).max(200),
   siteName: z.string().trim().min(1).max(200),
   location: z.string().trim().min(1).max(200),
-  startDate: z.iso.date(),
 });
 export type RegistrationDetails = z.infer<typeof registrationSchema>;
 export type RegistrationState =
