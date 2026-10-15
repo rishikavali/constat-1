@@ -45,7 +45,7 @@ export default function Landing() {
         <section className="light-hero">
           <div className="light-hero-copy">
             <h1>
-              Monitoring construction sites <span>got simpler.</span>
+              Monitoring your sites, <span>got simpler.</span>
             </h1>
             <p>Your team records the day. Management sees the complete picture.</p>
             <p className="light-hero-statement">
