@@ -2,7 +2,6 @@
 import { TrackingAccessEditor } from "./tracking-access";
 import { CompleteSiteButton, CompletedSites } from "./complete-site";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Building2, FolderKanban, Plus, ShieldCheck } from "lucide-react";
@@ -130,7 +129,7 @@ export function CompanyOnboarding() {
                   setSaving(true);
                   try {
                     await createOrganization(name);
-                    router.replace("/projects");
+                    router.replace("/my-sites");
                   } catch (caught) {
                     setError(
                       caught instanceof Error
@@ -176,11 +175,10 @@ export function CompanyOnboarding() {
     </AuthGuard>
   );
 }
-export function CloudProjectsPage() {
+export function CloudMySites() {
   const {
     workspace,
     selection,
-    selectWorkspace,
     createProject,
     role,
   } = useStore();
@@ -203,29 +201,30 @@ export function CloudProjectsPage() {
   const projects = workspace.projects.filter(
     (row) => row.organization_id === selection.companyId,
   );
+  const activeProjects = projects.filter(p => p.status !== "completed");
   const set = (key: keyof typeof form, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
   return (
     <>
       <PageHeading
-        title="Projects"
-        description={`Create and open construction sites for ${organization?.name ?? "your company"}.`}
-        action={
-          <Button onClick={() => { setCheckoutSite(null); setOpen(true); }} disabled={role !== "Super Admin"}>
+        title="My Sites"
+        description={`Sites for ${organization?.name ?? "your company"}. Use Current project in the header to switch active sites.`}
+        action={role === "Super Admin" && (
+          <Button onClick={() => { setCheckoutSite(null); setOpen(true); }}>
             <Plus size={16} /> Add Site
           </Button>
-        }
+        )}
       />
       <div className="section-heading">
         <h2>
-          <FolderKanban size={18} /> Construction sites
+          <FolderKanban size={18} /> Active sites
         </h2>
-        <span className="muted">{projects.length} total</span>
+        <span className="muted">{activeProjects.length} total</span>
       </div>
       <Table
-        rows={projects.filter(p => p.status !== "completed")}
-        empty="No projects yet. Create the first construction site."
-        action={<Button onClick={() => setOpen(true)}>Add Site</Button>}
+        rows={activeProjects}
+        empty={role === "Super Admin" ? "No active sites. Add a site or review completed sites below." : "No active construction sites assigned yet."}
+        action={role === "Super Admin" && <Button onClick={() => { setCheckoutSite(null); setOpen(true); }}>Add Site</Button>}
         columns={[
           {
             title: "Project / site",
@@ -242,23 +241,10 @@ export function CloudProjectsPage() {
             render: (project) => displayDate(project.start_date),
           },
           { title: "Status", render: (project) => <Badge>{project.status}</Badge> },
-          { title: "Completion", render: (project) => <CompleteSiteButton project={project} /> },
-          {
-            title: "Selection",
-            render: (project) =>
-              project.id === selection.projectId ? (
-                <Badge>Selected</Badge>
-              ) : (
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    selectWorkspace(project.organization_id, project.id)
-                  }
-                >
-                  Select project
-                </Button>
-              ),
-          },
+          ...(role === "Super Admin" ? [{
+            title: "Completion",
+            render: (project: (typeof projects)[number]) => <CompleteSiteButton project={project} />,
+          }] : []),
         ]}
       />
       <CompletedSites projects={projects} />
@@ -266,7 +252,7 @@ export function CloudProjectsPage() {
         <SiteSubscriptions
           key={selection.companyId}
           organizationId={selection.companyId}
-          projects={projects.filter(p => p.status !== "completed")}
+          projects={activeProjects}
         />
       )}
       <p className="info-note">
@@ -339,45 +325,6 @@ export function CloudProjectsPage() {
           </div>
         </form>}
       </Modal>
-    </>
-  );
-}
-
-export function CloudMySites() {
-  const { workspace, selection, selectWorkspace } = useStore();
-  return (
-    <>
-      <PageHeading
-        title="My Sites"
-        description="Open a construction site assigned to your account."
-      />
-      <Table
-        rows={workspace.projects.filter(p => p.status !== "completed")}
-        empty="No construction sites assigned yet."
-        columns={[
-          { title: "Construction site", render: (project) => <strong>{project.name}</strong> },
-          { title: "Site", render: (project) => project.site_name },
-          { title: "Location", render: (project) => project.location },
-          {
-            title: "Actions",
-            render: (project) =>
-              project.id === selection.projectId ? (
-                <Badge>Selected</Badge>
-              ) : (
-                <Link
-                  className="btn btn-secondary"
-                  href="/dashboard"
-                  onClick={() =>
-                    selectWorkspace(project.organization_id, project.id)
-                  }
-                >
-                  Open site
-                </Link>
-              ),
-          },
-        ]}
-      />
-      <CompletedSites projects={workspace.projects} />
     </>
   );
 }

@@ -28,7 +28,7 @@ export function RenewSiteButton({ project }: { project: { id: string; name: stri
         selectWorkspace(project.organization_id, project.id);
         toast.success(renewalMessage(result));
         setOpen(false);
-        router.push(`/projects#subscription-${project.id}`);
+        router.push(`/my-sites#subscription-${project.id}`);
       }
     } catch (e) { setError(e instanceof Error ? e.message : "Site renewal could not be confirmed."); }
     finally { inFlight.current = false; setBusy(false); }

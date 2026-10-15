@@ -37,7 +37,7 @@ test("a company Admin can save independent pending sites without payment or acti
   await expect(page).toHaveURL(/\/onboarding\/company$/);
   await page.getByLabel("Company name").fill(`Local Billing ${suffix}`);
   await page.getByRole("button", { name: "Create company" }).click();
-  await expect(page).toHaveURL(/\/projects$/);
+  await expect(page).toHaveURL(/\/my-sites$/);
 
   await page.getByRole("button", { name: "Add Site", exact: true }).first().click();
   const dialog = page.getByRole("dialog");

@@ -10,7 +10,6 @@ import {
   HardHat,
   Package,
   Layers,
-  FolderKanban,
   Database,
   PanelLeftClose,
   Menu,
@@ -32,7 +31,7 @@ import { useStore } from "./store";
 import { Dashboard, InventoryPage } from "./dashboard";
 import { RecordsPage } from "./records";
 import { AttendancePage } from "./attendance";
-import { DataManagement, ProjectsPage } from "./management";
+import { DataManagement } from "./management";
 import { OperationsModule } from "./operations";
 import { AccountMenu } from "./account-menu";
 import { MySites, UserManagement } from "./site-access";
@@ -114,7 +113,6 @@ const groups = [
         label: "Manage Metrics",
         icon: SlidersHorizontal,
       },
-      { href: "/projects", label: "Manage Projects", icon: FolderKanban },
       { href: "/my-sites", label: "My Sites", icon: Building2 },
       {
         href: "/purchase-requests",
@@ -195,7 +193,7 @@ export function AppShell() {
     items: group.items.filter(
       (item) =>
         (role === "Super Admin" ||
-          !["/users", "/purchase-requests", "/projects", "/data"].includes(
+          !["/users", "/purchase-requests", "/data"].includes(
             item.href,
           )) &&
         (mode === "demo" || item.href !== "/purchase-requests"),
@@ -230,15 +228,9 @@ export function AppShell() {
     ) : pathname === "/users" && role === "Super Admin" ? (
       <UserManagement />
     ) : pathname === "/my-sites" ? (
-      <MySites />
+      <MySites {...props} onSelectCompany={selectCompany} />
     ) : pathname === "/data" && role === "Super Admin" ? (
       <DataManagement />
-    ) : pathname === "/projects" && role === "Super Admin" ? (
-      <ProjectsPage
-        {...props}
-        onSelectCompany={selectCompany}
-        onSelectProject={setProject}
-      />
     ) : !projectId ? (
       <Empty
         title={
@@ -256,7 +248,7 @@ export function AppShell() {
         action={
           <Link
             className="btn btn-primary"
-            href={role === "Employee" ? "/my-sites" : "/projects"}
+            href="/my-sites"
           >
             {role === "Employee" ? "View Available Sites" : "Set up a project"}
           </Link>
@@ -559,8 +551,8 @@ export function AppShell() {
             </select>
           </label>
           {role === "Super Admin" && (
-            <Link href="/projects" className="manage-projects">
-              Manage projects <ChevronRight size={14} />
+            <Link href="/my-sites" className="manage-projects">
+              My Sites <ChevronRight size={14} />
             </Link>
           )}
         </div>
@@ -568,7 +560,7 @@ export function AppShell() {
             created must not discard its checkout continuation. Operational
             pages still remount immediately on every project change. */}
         <main
-          key={`${pathname}:${pathname === "/projects" ? selectedCompany : projectId}:${role}`}
+          key={`${pathname}:${pathname === "/my-sites" ? selectedCompany : projectId}:${role}`}
           id="main-content"
         >
           {error && (
@@ -578,7 +570,7 @@ export function AppShell() {
           )}
           {mode === "supabase" &&
           projectId &&
-          !["/projects", "/users", "/my-sites", "/data"].includes(pathname) ? (
+          !["/users", "/my-sites", "/data"].includes(pathname) ? (
             <CloudBillingGate key={projectId} projectId={projectId}>
               <TrackingEntryGate path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{content}</TrackingDisplayProvider></TrackingEntryGate>
             </CloudBillingGate>

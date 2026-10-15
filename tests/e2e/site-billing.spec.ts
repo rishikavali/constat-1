@@ -25,7 +25,7 @@ test("Add Site stays locked until exact server settlement, survives checkout can
   await page.getByRole("button", { name: "Create Account" }).click();
   await page.getByLabel("Company name").fill(`Billing test ${suffix}`);
   await page.getByRole("button", { name: "Create company" }).click();
-  await expect(page).toHaveURL(/\/projects$/);
+  await expect(page).toHaveURL(/\/my-sites$/);
   await page.getByRole("button", { name: "Add Site", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Project name").fill(`Paid site ${suffix}`);
@@ -40,7 +40,7 @@ test("Add Site stays locked until exact server settlement, survives checkout can
   await expect(panel).toContainText("Pending payment — site locked");
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "This site is pending payment" })).toBeVisible();
-  await page.goto("/projects");
+  await page.goto("/my-sites");
   // Browser provider simulation only. No real provider POST or charge.
   let starts = 0;
   await page.route("**/api/razorpay/test-subscription", async route => {
@@ -86,7 +86,7 @@ test("Add Site stays locked until exact server settlement, survives checkout can
   await expect(panel).toContainText("Payment verified");
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Site overview" })).toBeVisible();
-  await page.goto("/projects");
+  await page.goto("/my-sites");
   let cancellations = 0, recoveries = 0;
   await page.route("**/api/razorpay/test-site-management", async route => {
     const body = route.request().postDataJSON();

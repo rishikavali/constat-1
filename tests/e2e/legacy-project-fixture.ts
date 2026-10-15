@@ -10,7 +10,7 @@ export async function createLegacyLocalProject(page: Page, name: string, site = 
   const app = new URL(page.url());
   if ([api, app].some(url => url.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(url.hostname)) ||
     !process.env.SUPABASE_SERVICE_ROLE_KEY) throw new Error("Disposable local fixture target required.");
-  await page.goto("/projects");
+  await page.goto("/my-sites");
   await expect(page.getByLabel("Current company")).toBeVisible();
   const company = await page.getByLabel("Current company").inputValue();
   const db = createClient(api.origin, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });

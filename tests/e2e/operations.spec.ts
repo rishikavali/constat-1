@@ -38,7 +38,7 @@ async function remove(page: Page, text: string) {
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
 }
 async function project(page: Page) {
-  await go(page, "/projects");
+  await go(page, "/my-sites");
   await page.getByRole("button", { name: "Add project", exact: true }).click();
   await fill(page, {
     "Project name": "Operations Test",
@@ -46,12 +46,7 @@ async function project(page: Page) {
     Location: "Chennai",
   });
   await save(page);
-  await page
-    .locator("tbody tr")
-    .filter({ hasText: "Operations Test" })
-    .getByRole("button", { name: "Select project", exact: true })
-    .click();
-  await expect(page.locator("tbody tr").filter({ hasText: "Operations Test" })).toContainText("Selected");
+  await page.getByLabel("Current project").selectOption({ label: "Operations Test — Chennai" });
   await expect(page.getByLabel("Current project").locator("option:checked")).toHaveText("Operations Test — Chennai");
 }
 

@@ -181,7 +181,7 @@ test("bulk attendance, labour uniqueness and workforce", async ({ page }) => {
 test("project isolation, backup round-trip, reset persistence, and sample reload", async ({
   page,
 }) => {
-  await navigate(page, "/projects");
+  await navigate(page, "/my-sites");
   await page.getByRole("button", { name: "Add project", exact: true }).click();
   await form(page, {
     "Project name": "Second site",
@@ -190,11 +190,7 @@ test("project isolation, backup round-trip, reset persistence, and sample reload
   });
   await page.getByRole("button", { name: "Save record", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page
-    .locator("tbody tr")
-    .filter({ hasText: "Second site" })
-    .getByRole("button", { name: "Select project", exact: true })
-    .click();
+  await page.getByLabel("Current project").selectOption({ label: "Second site — Pune" });
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(page.locator(".stat").first().locator("strong")).toHaveText(
     "0 L",
@@ -234,7 +230,7 @@ test("all pages and mobile entry fit the viewport", async ({ page }) => {
     "/labour",
     "/materials",
     "/inventory",
-    "/projects",
+    "/my-sites",
     "/data",
   ]) {
     await navigate(page, path);
@@ -276,7 +272,7 @@ test("company, machinery and employee registry CRUD from an empty workspace", as
     .getByRole("button", { name: "Reset Application Data", exact: true })
     .click();
   await confirm(page);
-  await navigate(page, "/projects");
+  await navigate(page, "/my-sites");
   await page
     .getByRole("button", { name: "Add company", exact: true })
     .first()

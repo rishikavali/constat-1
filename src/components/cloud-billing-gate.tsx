@@ -74,7 +74,7 @@ export function CloudBillingGate({
   if (mode !== "supabase") return children;
   const access = result.projectId === projectId ? result.access : "loading";
   if (access === "completed") return <SiteReadOnlyContext.Provider value={true}><p className="info-note" role="status">Completed site · Read-only history. Records and attachments remain available after paid access ends.</p>{children}</SiteReadOnlyContext.Provider>;
-  const renewalLink = role === "Super Admin" ? <Link href={`/projects#subscription-${projectId}`}>Renew / payment options</Link> : <span>Contact your company Super Admin to renew.</span>;
+  const renewalLink = role === "Super Admin" ? <Link href={`/my-sites#subscription-${projectId}`}>Renew / payment options</Link> : <span>Contact your company Super Admin to renew.</span>;
   if (access === "history") return <SiteReadOnlyContext.Provider value={true}><div className="info-note" role="status"><p>Paid access has ended or is unavailable. This site remains open for read-only history; new tracking requires a verified renewal payment.</p>{renewalLink}</div>{children}</SiteReadOnlyContext.Provider>;
   if (access === "legacy" || access === "covered") return <>{result.renewal?.reopened && <div className="info-note" role="status"><p>{renewalMessage(result.renewal)}</p>{renewalLink}</div>}{children}</>;
   return (

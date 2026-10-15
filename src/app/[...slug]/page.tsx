@@ -10,7 +10,9 @@ export async function generateMetadata({
   const { slug } = await params;
   return slug.length === 1 && slug[0] === "custom-tracking"
     ? { title: "Manage Metrics — ConStat" }
-    : {};
+    : slug.length === 1 && slug[0] === "my-sites"
+      ? { title: "My Sites — ConStat" }
+      : {};
 }
 
 export default function Page() {

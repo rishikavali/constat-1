@@ -19,9 +19,9 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
       : mode === "supabase" && !hasOrganization && path !== "/onboarding/company"
         ? "/onboarding/company"
         : mode === "supabase" && hasOrganization && path === "/onboarding/company"
-          ? user.role === "super_admin" ? "/projects" : "/dashboard"
+          ? user.role === "super_admin" ? "/my-sites" : "/dashboard"
           : user.role !== "super_admin" &&
-              ["/users", "/purchase-requests", "/projects", "/data"].includes(path)
+              ["/users", "/purchase-requests", "/data"].includes(path)
             ? "/dashboard"
             : null;
   useEffect(() => {

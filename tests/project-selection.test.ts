@@ -16,6 +16,7 @@ const store = vi.hoisted(() => ({
   role: "Super Admin",
   selection: { companyId: "company-demo", projectId: "project-demo" },
   selectWorkspace: vi.fn(),
+  trackingMetricIds: null,
 }));
 vi.mock("../src/components/store", () => ({ useStore: () => store }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard" }));
@@ -151,6 +152,14 @@ describe("rendered project selector", () => {
     expect(selector(html)).not.toContain('value="completed"');
     expect(selector(html)).not.toContain('value="other-company"');
     expect(store.db.projects).toHaveLength(3);
+  });
+
+  it("offers only My Sites in the settings navigation", () => {
+    const html = render();
+    const navigation = html.match(/<nav[\s\S]*?<\/nav>/)?.[0] ?? "";
+    expect(navigation.match(/href="\/my-sites"/g)).toHaveLength(1);
+    expect(html).not.toContain('href="/projects"');
+    expect(html).not.toContain("Manage Projects");
   });
 
   it("keeps completed history open while the dropdown offers active sites", () => {

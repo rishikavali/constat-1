@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import {
   Building2,
   Download,
@@ -24,42 +25,18 @@ import { useStore } from "./store";
 import { Badge, Button, Confirm, PageHeading, Table } from "./ui";
 import { RowActions } from "./records";
 import { RecordForm } from "./record-form";
-import { CloudProjectsPage } from "./cloud-workspace";
-export function ProjectsPage({
-  companyId,
-  projectId,
-  onSelectCompany,
-  onSelectProject,
-}: {
+export type SiteManagementProps = {
   companyId: string;
   projectId: string;
   onSelectCompany: (id: string) => void;
-  onSelectProject: (id: string) => void;
-}) {
-  const { mode } = useStore();
-  if (mode === "supabase") return <CloudProjectsPage />;
-  return (
-    <LocalProjectsPage
-      companyId={companyId}
-      projectId={projectId}
-      onSelectCompany={onSelectCompany}
-      onSelectProject={onSelectProject}
-    />
-  );
-}
+};
 
-function LocalProjectsPage({
+export function LocalSiteManagement({
   companyId,
   projectId,
   onSelectCompany,
-  onSelectProject,
-}: {
-  companyId: string;
-  projectId: string;
-  onSelectCompany: (id: string) => void;
-  onSelectProject: (id: string) => void;
-}) {
-  const { db, repo, role } = useStore();
+}: SiteManagementProps) {
+  const { db, repo, role, selectWorkspace } = useStore();
   const isAdmin = role === "Super Admin";
   const [editing, setEditing] = useState<
     | { kind: "companies"; record?: Company }
@@ -71,11 +48,39 @@ function LocalProjectsPage({
     id: string;
     name: string;
   } | null>(null);
+  const projects = db.projects.filter(p => p.companyId === companyId);
+  const completed = projects.filter(p => p.status === "Completed");
+  const projectColumns: { title: string; render: (project: Project) => React.ReactNode }[] = [
+    {
+      title: "Project / site",
+      render: (r) => (
+        <div>
+          <strong>{r.name}</strong>
+          <small className="cell-sub">{r.siteName}</small>
+        </div>
+      ),
+    },
+    { title: "Location", render: (r) => r.location },
+    { title: "Start date", render: (r) => displayDate(r.startDate) },
+    { title: "Status", render: (r) => <Badge>{r.status}</Badge> },
+    {
+      title: "Actions",
+      render: (r) => (
+        <RowActions
+          disabled={!isAdmin}
+          onEdit={() => setEditing({ kind: "projects", record: r })}
+          onDelete={() =>
+            setDeleting({ kind: "projects", id: r.id, name: r.name })
+          }
+        />
+      ),
+    },
+  ];
   return (
     <>
       <PageHeading
-        title="Companies & projects"
-        description="Organize your sites. Each project keeps its own records and statistics."
+        title="My Sites"
+        description="Manage your sites here. Use Current project in the header to switch active sites."
         action={
           <Button
             disabled={!isAdmin}
@@ -142,7 +147,7 @@ function LocalProjectsPage({
       <div className="section-heading projects-heading">
         <h2>
           <FolderKanban size={18} />
-          Projects in{" "}
+          Active sites in{" "}
           {db.companies.find((c) => c.id === companyId)?.name ??
             "selected company"}
         </h2>
@@ -156,8 +161,8 @@ function LocalProjectsPage({
         </Button>
       </div>
       <Table
-        rows={db.projects.filter((p) => p.companyId === companyId)}
-        empty="No projects yet."
+        rows={projects.filter(p => p.status !== "Completed")}
+        empty="No active sites yet."
         action={
           <Button
             disabled={!companyId || !isAdmin}
@@ -166,53 +171,29 @@ function LocalProjectsPage({
             Add project
           </Button>
         }
-        columns={[
-          {
-            title: "Project / site",
-            render: (r) => (
-              <div>
-                <strong>{r.name}</strong>
-                <small className="cell-sub">{r.siteName}</small>
-              </div>
-            ),
-          },
-          { title: "Location", render: (r) => r.location },
-          { title: "Start date", render: (r) => displayDate(r.startDate) },
-          { title: "Status", render: (r) => <Badge>{r.status}</Badge> },
-          {
-            title: "Selection",
-            render: (r) =>
-              r.id === projectId ? (
-                <Badge>Selected</Badge>
-              ) : (
-                <Button
-                  variant="secondary"
-                  onClick={() => onSelectProject(r.id)}
-                >
-                  Select project
-                </Button>
-              ),
-          },
-          {
-            title: "Actions",
-            render: (r) => (
-              <RowActions
-                disabled={!isAdmin}
-                onEdit={() => setEditing({ kind: "projects", record: r })}
-                onDelete={() =>
-                  setDeleting({ kind: "projects", id: r.id, name: r.name })
-                }
-              />
-            ),
-          },
-        ]}
+        columns={projectColumns}
       />
+      <section className="content-section" aria-label="Completed sites">
+        <h2>Completed sites</h2>
+        <Table
+          rows={completed}
+          empty="Completed sites will appear here with access to their history."
+          columns={[
+            ...projectColumns,
+            { title: "History", render: (project) => (
+              <Link className="btn btn-secondary" href="/dashboard" onClick={() => selectWorkspace(project.companyId, project.id)}>
+                View history
+              </Link>
+            ) },
+          ]}
+        />
+      </section>
       {editing && (
         <RecordForm
           collection={editing.kind}
           record={editing.record}
           companyId={companyId}
-          projectId={projectId}
+          projectId={editing.kind === "projects" && editing.record ? editing.record.id : projectId}
           title={`${editing.record ? "Edit" : "Add"} ${editing.kind === "companies" ? "company" : "project"}`}
           onClose={() => setEditing(null)}
         />

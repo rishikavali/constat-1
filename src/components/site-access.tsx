@@ -8,6 +8,7 @@ import { Badge, Button, Field, Modal, PageHeading, Table, Confirm } from "./ui";
 import { PublicUser } from "@/lib/auth-models";
 import { displayDate } from "@/lib/format";
 import { CloudMySites, CloudUserManagement } from "./cloud-workspace";
+import { LocalSiteManagement, type SiteManagementProps } from "./management";
 const date = (value: string) => displayDate(value.slice(0, 10));
 const run = (action: () => void, message: string) => {
   try {
@@ -19,13 +20,14 @@ const run = (action: () => void, message: string) => {
     return false;
   }
 };
-export function MySites() {
-  const { mode } = useStore();
+export function MySites(props: SiteManagementProps) {
+  const { mode, role } = useStore();
   if (mode === "supabase") return <CloudMySites />;
-  return <LocalMySites />;
+  if (role === "Super Admin") return <LocalSiteManagement {...props} />;
+  return <LocalMySites companyId={props.companyId} />;
 }
 
-function LocalMySites() {
+function LocalMySites({ companyId }: { companyId: string }) {
   const { db, repo, user, requests, auth, selectWorkspace } = useStore();
   const sites = repo.getSiteDirectory();
   const [request, setRequest] = useState<string | null>(null);
@@ -37,11 +39,11 @@ function LocalMySites() {
     <>
       <PageHeading
         title="My Sites"
-        description="Open an assigned construction site or ask your administrator for access."
+        description="Use Current project in the header to switch active sites, or ask your administrator for access."
       />
       <h2 className="access-section-title">Sites I Can Access</h2>
       <Table
-        rows={db.projects}
+        rows={db.projects.filter(p => p.companyId === companyId && p.status !== "Completed")}
         empty="No construction sites assigned yet"
         columns={[
           {
@@ -49,20 +51,23 @@ function LocalMySites() {
             render: (p) => <strong>{p.name}</strong>,
           },
           { title: "Site", render: (p) => p.siteName },
-          {
-            title: "Actions",
-            render: (p) => (
-              <Link
-                className="btn btn-secondary"
-                href="/dashboard"
-                onClick={() => selectWorkspace(p.companyId, p.id)}
-              >
-                Open site
-              </Link>
-            ),
-          },
         ]}
       />
+      <section className="content-section" aria-label="Completed sites">
+        <h2>Completed sites</h2>
+        <Table
+          rows={db.projects.filter(p => p.companyId === companyId && p.status === "Completed")}
+          empty="Completed sites will appear here with access to their history."
+          columns={[
+            { title: "Construction site", render: p => <strong>{p.name}</strong> },
+            { title: "History", render: p => (
+              <Link className="btn btn-secondary" href="/dashboard" onClick={() => selectWorkspace(p.companyId, p.id)}>
+                View history
+              </Link>
+            ) },
+          ]}
+        />
+      </section>
       <h2 className="access-section-title">Available Sites</h2>
       <Table
         rows={sites.filter((s) => !assigned.has(s.id))}

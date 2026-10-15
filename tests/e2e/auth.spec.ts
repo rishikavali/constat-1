@@ -191,7 +191,7 @@ test("registered owner signs up, creates a company and creates a project", async
   await expect(page).toHaveURL(/onboarding\/company$/);
   await page.getByLabel("Company name").fill("Phase Two Construction");
   await page.getByRole("button", { name: "Create company" }).click();
-  await expect(page).toHaveURL(/projects$/);
+  await expect(page).toHaveURL(/my-sites$/);
   await page.getByRole("button", { name: "Add Site", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Project name").fill("Bridge Package");

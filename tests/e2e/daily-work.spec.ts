@@ -36,7 +36,7 @@ async function registerOwner(
   await expect(page).toHaveURL(/onboarding\/company$/);
   await page.getByLabel("Company name").fill(`Phase Five ${suffix}`);
   await page.getByRole("button", { name: "Create company" }).click();
-  await expect(page).toHaveURL(/projects$/);
+  await expect(page).toHaveURL(/my-sites$/);
 }
 
 async function createProject(page: Page, name: string, site: string) {

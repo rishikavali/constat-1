@@ -65,7 +65,7 @@ test("verified Employee invitation, approval and first sign-in stay within one p
   expect([...applicationSupabaseHosts]).toEqual([new URL(localSupabaseUrl).hostname]);
   await page.getByLabel("Company name").fill(companyName);
   await page.getByRole("button", { name: "Create company" }).click();
-  await expect(page).toHaveURL(/\/projects$/);
+  await expect(page).toHaveURL(/\/my-sites$/);
   await createProject(page, northName);
   await createProject(page, southName);
 

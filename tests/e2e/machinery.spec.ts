@@ -41,7 +41,7 @@ test("Supabase owner manages isolated machinery across projects and sessions", a
   await expect(page).toHaveURL(/onboarding\/company$/);
   await page.getByLabel("Company name").fill(`Phase Three ${suffix}`);
   await page.getByRole("button", { name: "Create company" }).click();
-  await expect(page).toHaveURL(/projects$/);
+  await expect(page).toHaveURL(/my-sites$/);
 
   await createProject(page, `North Bridge ${suffix}`, "North bank");
   await page.goto("/machinery");

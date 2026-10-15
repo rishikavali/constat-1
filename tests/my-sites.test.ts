@@ -1,0 +1,202 @@
+import { createElement, type ComponentProps, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createSeed } from "../src/lib/seed";
+import type { Database } from "../src/lib/models";
+import config from "../next.config";
+
+const store = vi.hoisted(() => ({
+  mode: "supabase",
+  role: "Super Admin",
+  selection: { companyId: "company", projectId: "selected" },
+  workspace: {
+    organizations: [{ id: "company", name: "Test company" }],
+    projects: [] as Array<{
+      id: string;
+      name: string;
+      organization_id: string;
+      status: string;
+      site_name: string;
+      location: string;
+      start_date: string;
+    }>,
+  },
+  db: null as unknown as Database,
+  repo: {
+    getSiteDirectory: vi.fn(() => [
+      { id: "available", name: "Available site", siteName: "Another site" },
+    ]),
+  },
+  user: { id: "employee" },
+  requests: [],
+  auth: {},
+  selectWorkspace: vi.fn(),
+  createProject: vi.fn(),
+}));
+const links = vi.hoisted(
+  () =>
+    [] as Array<{ href: string; children?: ReactNode; onClick?: () => void }>,
+);
+const completionRows = vi.hoisted(() => [] as string[]);
+vi.mock("../src/components/store", () => ({ useStore: () => store }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/link", () => ({
+  default: (props: (typeof links)[number]) => {
+    links.push(props);
+    return createElement("a", { href: props.href }, props.children);
+  },
+}));
+vi.mock("../src/components/complete-site", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../src/components/complete-site")>();
+  return {
+    ...actual,
+    CompleteSiteButton: (
+      props: ComponentProps<typeof actual.CompleteSiteButton>,
+    ) => {
+      completionRows.push(props.project.id);
+      return createElement(actual.CompleteSiteButton, props);
+    },
+  };
+});
+import { MySites } from "../src/components/site-access";
+
+const props = {
+  companyId: "company",
+  projectId: "selected",
+  onSelectCompany: vi.fn(),
+};
+const render = () => renderToStaticMarkup(createElement(MySites, props));
+const project = (
+  id: string,
+  status = "active",
+  organization_id = "company",
+) => ({
+  id,
+  name: `Site ${id}`,
+  status,
+  organization_id,
+  site_name: `Location ${id}`,
+  location: "Test location",
+  start_date: "2026-10-01",
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  links.length = 0;
+  completionRows.length = 0;
+  store.role = "Super Admin";
+  store.mode = "supabase";
+  store.workspace.projects = [
+    project("selected"),
+    project("other"),
+    project("finished", "completed"),
+    project("unrelated", "active", "another-company"),
+  ];
+  const seed = createSeed("data:image/png;base64,test");
+  store.db = {
+    ...seed,
+    companies: [{ ...seed.companies[0], id: "company" }],
+    projects: [
+      {
+        ...seed.projects[0],
+        companyId: "company",
+        id: "selected",
+        name: "Site selected",
+      },
+      {
+        ...seed.projects[0],
+        companyId: "company",
+        id: "finished",
+        name: "Site finished",
+        status: "Completed",
+      },
+    ],
+  };
+});
+
+describe("consolidated My Sites", () => {
+  it("keeps management attached to each row, independent of the selected site", () => {
+    const html = render();
+    expect(html).toContain("My Sites");
+    expect(html).toContain("Add Site");
+    expect(completionRows).toEqual(["selected", "other"]);
+    expect(html).toContain('id="subscription-selected"');
+    expect(html).toContain('id="subscription-other"');
+    expect(html).not.toContain('id="subscription-finished"');
+    expect(html).not.toContain("Site unrelated");
+    expect(html).toContain("Renew site");
+    expect(html).not.toMatch(
+      /Select project|Open site|<th>Selection<\/th>|>Selected</,
+    );
+    expect(links.filter((link) => link.href === "/dashboard")).toHaveLength(1);
+    expect(store.selectWorkspace).not.toHaveBeenCalled();
+  });
+
+  it("keeps the completed site's explicit history action targeting that site", () => {
+    render();
+    const history = links.find((link) => link.children === "View history");
+    expect(history?.href).toBe("/dashboard");
+    history?.onClick?.();
+    expect(store.selectWorkspace).toHaveBeenCalledExactlyOnceWith(
+      "company",
+      "finished",
+    );
+  });
+
+  it("shows employees their sites/history without creation, completion, renewal or billing controls", () => {
+    store.role = "Employee";
+    const html = render();
+    expect(html).toContain("Site other");
+    expect(html).toContain("View history");
+    expect(html).not.toMatch(
+      /Add Site|Complete site|Renew site|Site subscriptions|<th>Completion<\/th>|Open site|Selected/,
+    );
+    expect(completionRows).toEqual([]);
+  });
+
+  it("does not offer employees Add Site through the empty state", () => {
+    store.role = "Employee";
+    store.workspace.projects = [];
+    const html = render();
+    expect(html).toContain("No active construction sites assigned yet.");
+    expect(html).not.toContain("Add Site");
+  });
+
+  it("retains completed history and renewal when no active sites remain", () => {
+    store.workspace.projects = [project("finished", "completed")];
+    const html = render();
+    expect(html).toContain("No active sites.");
+    expect(html).toContain("View history");
+    expect(html).toContain("Renew site");
+    expect(completionRows).toEqual([]);
+  });
+
+  it("retains demo management tools without an active-site selection action", () => {
+    store.mode = "demo";
+    const html = render();
+    expect(html).toContain("Add company");
+    expect(html).toContain("Add project");
+    expect(html).toContain("Edit record");
+    expect(html).toContain("View history");
+    expect(html).not.toMatch(/Select project|Open site/);
+  });
+
+  it("retains demo employee access requests and completed history", () => {
+    store.mode = "demo";
+    store.role = "Employee";
+    const html = render();
+    expect(html).toContain("Request Access");
+    expect(html).toContain("My Requests");
+    expect(html).toContain("View history");
+    expect(html).not.toMatch(/Add project|Edit record|Open site/);
+  });
+
+  it("redirects the legacy route to My Sites before auth routing", async () => {
+    expect(await config.redirects?.()).toContainEqual({
+      source: "/projects",
+      destination: "/my-sites",
+      permanent: true,
+    });
+  });
+});
