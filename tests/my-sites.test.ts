@@ -133,6 +133,27 @@ describe("consolidated My Sites", () => {
     expect(store.selectWorkspace).not.toHaveBeenCalled();
   });
 
+  it("lists each active site once with its subscription and completion controls in the same row", () => {
+    const html = render();
+    for (const id of ["selected", "other"]) {
+      const row = html.match(/<tr>[\s\S]*?<\/tr>/g)?.find(row => row.includes(`id="subscription-${id}"`));
+      expect(row).toContain(`<strong>Site ${id}</strong>`);
+      expect(row).toContain("Manage subscription");
+      expect(row).toContain("Complete site");
+      expect(html.match(new RegExp(`<strong>Site ${id}</strong>`, "g"))).toHaveLength(1);
+      expect(html).not.toContain(`<h3>Site ${id}</h3>`);
+    }
+    expect(html).not.toContain('aria-label="Site subscriptions"');
+    expect(html).not.toContain("Check payment evidence");
+  });
+
+  it("keeps payment-option anchors available for sites beyond the former table page size", () => {
+    store.workspace.projects = Array.from({ length: 16 }, (_, i) => project(`site-${i}`));
+    const html = render();
+    expect(html).toContain('id="subscription-site-15"');
+    expect(completionRows).toHaveLength(16);
+  });
+
   it("keeps the completed site's explicit history action targeting that site", () => {
     render();
     const history = links.find((link) => link.children === "View history");
@@ -150,7 +171,7 @@ describe("consolidated My Sites", () => {
     expect(html).toContain("Site other");
     expect(html).toContain("View history");
     expect(html).not.toMatch(
-      /Add Site|Complete site|Renew site|Site subscriptions|<th>Completion<\/th>|Open site|Selected/,
+      /Add Site|Complete site|Renew site|Manage subscription|Site subscriptions|<th>Completion<\/th>|Open site|Selected/,
     );
     expect(completionRows).toEqual([]);
   });

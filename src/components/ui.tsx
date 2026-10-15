@@ -215,18 +215,20 @@ export function Table<T extends { id: string }>({
   columns,
   empty = "No records yet.",
   action,
+  pageSize = 15,
 }: {
   rows: T[];
   columns: { id?: string; title: string; render: (row: T) => React.ReactNode }[];
   empty?: string;
   action?: React.ReactNode;
+  pageSize?: number;
 }) {
   const [page, setPage] = useState(0);
   const display=useTrackingDisplay();
   const displayedColumns = display && defaultExtraParameters(display.config).length && rows.some(row=>defaultRecordSupports(display,row as unknown as Record<string,unknown>))
     ? [...columns.filter(c=>c.title!=="Actions"),{id:"tracking-values",title:"Additional fields",render:(row:T)=><TrackingRecordValues record={row as unknown as {trackingValues?:Record<string,string>}}/>},...columns.filter(c=>c.title==="Actions")]
     : columns;
-  const count = Math.ceil(rows.length / 15);
+  const count = Math.ceil(rows.length / pageSize);
   const current = Math.min(page, Math.max(0, count - 1));
   if (!rows.length)
     return (
@@ -246,7 +248,7 @@ export function Table<T extends { id: string }>({
             </tr>
           </thead>
           <tbody>
-            {rows.slice(current * 15, current * 15 + 15).map((row) => (
+            {rows.slice(current * pageSize, current * pageSize + pageSize).map((row) => (
               <tr key={row.id}>
                 {displayedColumns.map((c) => (
                   <td key={c.id ?? c.title}>{c.render(row)}</td>
@@ -258,7 +260,7 @@ export function Table<T extends { id: string }>({
       </div>
       <div className="pagination">
         <span>
-          {current * 15 + 1}–{Math.min(rows.length, (current + 1) * 15)} of{" "}
+          {current * pageSize + 1}–{Math.min(rows.length, (current + 1) * pageSize)} of{" "}
           {rows.length} records
         </span>
         <div>

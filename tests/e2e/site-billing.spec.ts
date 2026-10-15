@@ -36,6 +36,7 @@ test("Add Site stays locked until exact server settlement, survives checkout can
   await expect(dialog.getByRole("button", { name: "Test Razorpay checkout" })).toBeVisible();
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  const subscriptionDialog = page.getByRole("dialog", { name: `Subscription — Paid site ${suffix}`, exact: true });
   const panel = page.getByRole("region", { name: `Subscription for Paid site ${suffix}`, exact: true });
   await expect(panel).toContainText("Pending payment — site locked");
   await page.goto("/dashboard");
@@ -54,9 +55,10 @@ test("Add Site stays locked until exact server settlement, survives checkout can
       open() { this.options.modal.ondismiss(); }
     } as unknown as typeof window.Razorpay;
   });
-  await panel.getByRole("button", { name: "Test Razorpay checkout" }).click();
-  await expect(panel.getByRole("button", { name: "Test Razorpay checkout" })).toBeEnabled();
-  await panel.getByRole("button", { name: "Test Razorpay checkout" }).click();
+  await panel.getByRole("button", { name: "Renew / payment options" }).click();
+  await subscriptionDialog.getByRole("button", { name: "Test Razorpay checkout" }).click();
+  await expect(subscriptionDialog.getByRole("button", { name: "Test Razorpay checkout" })).toBeEnabled();
+  await subscriptionDialog.getByRole("button", { name: "Test Razorpay checkout" }).click();
   await expect(panel).toContainText("Pending payment — site locked");
   expect(starts).toBe(2);
   const { data: project, error } = await db.from("projects").select("*").eq("name", `Paid site ${suffix}`).single();
@@ -95,13 +97,13 @@ test("Add Site stays locked until exact server settlement, survives checkout can
     if (body.action === "cancel") { cancellations++; return route.fulfill({ json: { result: "accepted" } }); }
     expect(body.action).toBe("recover"); recoveries++; return route.fulfill({ json: { result: "checked", verified: 1, more: false } });
   });
-  await panel.getByRole("button", { name: "Recover missing payment updates" }).click();
-  await expect(panel).toContainText("Payment records checked.");
   await panel.getByRole("button", { name: "Manage subscription" }).click();
-  await panel.getByRole("button", { name: "Cancel at period end", exact: true }).click();
+  await subscriptionDialog.getByRole("button", { name: "Recover missing payment updates" }).click();
+  await expect(subscriptionDialog).toContainText("Payment records checked.");
+  await subscriptionDialog.getByRole("button", { name: "Cancel at period end", exact: true }).click();
   expect(cancellations).toBe(0);
-  await panel.getByRole("button", { name: "Confirm period-end cancellation" }).click();
-  await expect(panel).toContainText("Cancellation accepted for the end of the paid period");
+  await subscriptionDialog.getByRole("button", { name: "Confirm period-end cancellation" }).click();
+  await expect(subscriptionDialog).toContainText("Cancellation accepted for the end of the paid period");
   await expect(panel).toContainText("Payment verified");
   expect(cancellations).toBe(1); expect(recoveries).toBe(1);
   // Replacement presentation: browser simulation only. Neither this response
@@ -115,9 +117,9 @@ test("Add Site stays locked until exact server settlement, survives checkout can
   } }));
   await page.reload();
   await expect(panel).toContainText("Paid period ended");
-  await panel.getByRole("button", { name: "Manage subscription" }).click();
+  await panel.getByRole("button", { name: "Renew / payment options" }).click();
   const previousStarts = starts;
-  await panel.getByRole("button", { name: "Replace ended subscription" }).click();
+  await subscriptionDialog.getByRole("button", { name: "Replace ended subscription" }).click();
   expect(starts).toBe(previousStarts);
   await page.route("**/api/razorpay/test-subscription", async route => {
     expect(route.request().postDataJSON()).toEqual({ organizationId: project.organization_id, projectId: project.id, replaceLinkId: link.id });
@@ -128,8 +130,8 @@ test("Add Site stays locked until exact server settlement, survives checkout can
     constructor(private options: { modal: { ondismiss: () => void } }) {}
     open() { this.options.modal.ondismiss(); }
   } as unknown as typeof window.Razorpay; });
-  await panel.getByRole("button", { name: "Test Razorpay checkout" }).click();
-  await expect(panel.getByRole("button", { name: "Test Razorpay checkout" })).toBeEnabled();
+  await subscriptionDialog.getByRole("button", { name: "Test Razorpay checkout" }).click();
+  await expect(subscriptionDialog.getByRole("button", { name: "Test Razorpay checkout" })).toBeEnabled();
   expect(starts).toBe(previousStarts+1);
   await expect(panel).toContainText("Paid period ended");
   // Default-off Live routes cannot reach a provider in this Test deployment.

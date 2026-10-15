@@ -2409,3 +2409,33 @@ td strong {
 .tracking-access-groups legend { padding: 0 6px; font-weight: 600; }
 .tracking-access-groups label { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .tracking-access-groups input[type="checkbox"] { flex-shrink: 0; }
+
+/* My Sites keeps each site's identity, entitlement and actions in one row. */
+.site-billing-note {
+  margin: -4px 0 16px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.my-sites-table table { table-layout: fixed; }
+.my-sites-table th:first-child:not(:last-child) { width: 42%; }
+.my-sites-table td { vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+.site-name-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.site-row-details .cell-sub { margin-top: 5px; font-size: 11px; }
+.site-subscription { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; scroll-margin-top: 24px; }
+.site-subscription > .site-subscription-summary { flex: 1 1 190px; }
+.site-subscription-summary p { margin: 0 0 4px; font-size: 12px; line-height: 1.5; }
+.site-subscription-status { font-weight: 600; }
+.site-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.site-row-actions .btn { min-height: 34px; padding: 7px 10px; font-size: 12px; }
+.site-subscription-options { display: grid; gap: 16px; }
+.site-subscription-options > p { margin: 0; line-height: 1.6; }
+.site-subscription-options .form-actions { margin: 0; }
+@media (max-width: 700px) {
+  .my-sites-table table { min-width: 0; }
+  .my-sites-table thead { display: none; }
+  .my-sites-table tbody, .my-sites-table tr, .my-sites-table td { display: block; width: 100%; }
+  .my-sites-table tr + tr { border-top: 1px solid var(--border); }
+  .my-sites-table td { padding: 16px; border: 0; }
+  .my-sites-table td + td { padding-top: 0; }
+}

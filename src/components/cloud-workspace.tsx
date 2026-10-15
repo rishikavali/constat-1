@@ -9,9 +9,9 @@ import { toast } from "sonner";
 import { today, displayDate } from "@/lib/format";
 import { AuthGuard } from "./auth-guard";
 import { PublicBrand } from "./public-brand";
-import { SiteSubscriptions } from "./site-subscriptions";
+import { SiteSubscription } from "./site-subscriptions";
 import { RazorpayTestCheckout } from "./razorpay-test-checkout";
-import { billingCheckoutVisible } from "@/lib/billing-mode";
+import { billingCheckoutVisible, billingUiMode } from "@/lib/billing-mode";
 import { useStore } from "./store";
 import { Badge, Button, Field, Modal, PageHeading, Table } from "./ui";
 
@@ -221,40 +221,39 @@ export function CloudMySites() {
         </h2>
         <span className="muted">{activeProjects.length} total</span>
       </div>
-      <Table
-        rows={activeProjects}
-        empty={role === "Super Admin" ? "No active sites. Add a site or review completed sites below." : "No active construction sites assigned yet."}
-        action={role === "Super Admin" && <Button onClick={() => { setCheckoutSite(null); setOpen(true); }}>Add Site</Button>}
-        columns={[
-          {
-            title: "Project / site",
-            render: (project) => (
-              <div>
-                <strong>{project.name}</strong>
-                <small className="cell-sub">{project.site_name}</small>
-              </div>
-            ),
-          },
-          { title: "Location", render: (project) => project.location },
-          {
-            title: "Start date",
-            render: (project) => displayDate(project.start_date),
-          },
-          { title: "Status", render: (project) => <Badge>{project.status}</Badge> },
-          ...(role === "Super Admin" ? [{
-            title: "Completion",
-            render: (project: (typeof projects)[number]) => <CompleteSiteButton project={project} />,
-          }] : []),
-        ]}
-      />
-      <CompletedSites projects={projects} />
-      {role === "Super Admin" && (
-        <SiteSubscriptions
-          key={selection.companyId}
-          organizationId={selection.companyId}
-          projects={activeProjects}
+      {role === "Super Admin" && <p className="site-billing-note">
+        {billingUiMode === "test" ? "Test Mode" : "Live Mode"} · Each new site is ₹2,999/month including GST, with its own renewal date. No trial. Cancelling keeps access through its verified paid period. Existing free sites are unchanged.
+      </p>}
+      <div className="my-sites-table">
+        <Table
+          rows={activeProjects}
+          pageSize={Math.max(activeProjects.length, 15)}
+          empty={role === "Super Admin" ? "No active sites. Add a site or review completed sites below." : "No active construction sites assigned yet."}
+          action={role === "Super Admin" && <Button onClick={() => { setCheckoutSite(null); setOpen(true); }}>Add Site</Button>}
+          columns={[
+            {
+              title: "Site",
+              render: (project) => (
+                <div className="site-row-details">
+                  <div className="site-name-line"><strong>{project.name}</strong><Badge>{project.status}</Badge></div>
+                  <small className="cell-sub">{project.site_name}</small>
+                  <small className="cell-sub">{project.location} · Started {displayDate(project.start_date)}</small>
+                </div>
+              ),
+            },
+            ...(role === "Super Admin" ? [{
+              title: "Subscription & actions",
+              render: (project: (typeof projects)[number]) => <SiteSubscription
+                key={`${project.organization_id}:${project.id}`}
+                organizationId={project.organization_id}
+                project={project}
+                actions={<CompleteSiteButton project={project} />}
+              />,
+            }] : []),
+          ]}
         />
-      )}
+      </div>
+      <CompletedSites projects={projects} />
       <p className="info-note">
         Registered site records are stored securely in the cloud. New paid sites remain locked until server-verified payment; existing free sites keep their access.
       </p>
@@ -266,7 +265,7 @@ export function CloudMySites() {
       >
         {checkoutSite && checkoutSite.company === selection.companyId ? <>
           <h3>Continue checkout for {checkoutSite.name}</h3>
-          <p>This saved site remains locked until the server verifies its captured first payment and paid invoice. Closing this dialog keeps it pending; you can retry under Site subscriptions.</p>
+          <p>This saved site remains locked until the server verifies its captured first payment and paid invoice. Closing this dialog keeps it pending; you can retry from this site’s payment options.</p>
           {billingCheckoutVisible ?
             <RazorpayTestCheckout key={checkoutSite.id} organizationId={checkoutSite.company} projectId={checkoutSite.id} siteCount={1} disabled={saving} onBusyChange={setSaving} /> :
             <p role="status">Checkout is not enabled in this environment. Your site remains pending.</p>}

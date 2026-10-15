@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useStore } from "./store";
-import { Button } from "./ui";
+import { Button, Modal } from "./ui";
 import { RazorpayTestCheckout } from "./razorpay-test-checkout";
 import { billingUiMode, billingCheckoutVisible } from "@/lib/billing-mode";
 
 type State = { status: string; effective_slots: number; period_end: string | null; subscription_status: string | null; requires_payment: boolean };
 type Management = { result: string; subscriptionStatus?: string; nextRenewal?: string | null; cancellation?: string; more?: boolean; verified?: number; retryUrl?: string | null; replacementLinkId?: string | null };
 
-function SiteSubscription({ organizationId, project }: { organizationId: string; project: { id: string; name: string } }) {
+export function SiteSubscription({ organizationId, project, actions }: { organizationId: string; project: { id: string; name: string }; actions?: ReactNode }) {
   const { supabase } = useStore();
+  const [open, setOpen] = useState(false);
   const [state, setState] = useState<State | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -61,16 +62,28 @@ function SiteSubscription({ organizationId, project }: { organizationId: string;
     } catch (e) { setMessage(e instanceof Error ? e.message : "Subscription could not be checked."); }
     finally { reconciling.current = false; setBusy(false); }
   }
-  return <section id={`subscription-${project.id}`} className="content-section" aria-label={`Subscription for ${project.name}`}>
-    <h3>{project.name}</h3>
-    {error ? <p role="alert">{error} <Button onClick={() => setRetry(n => n + 1)}>Try again</Button></p> : !state ?
-      <p role="status">Checking subscription…</p> : <>
-        <p role="status">{state.status === "paid" ? "Payment verified" :
-          state.status === "refund_review" ? "Refunded payment — entitlement suspended pending review" :
-          state.status === "expired" ? "Paid period ended" : state.requires_payment ? "Pending payment — site locked" : "Existing free access preserved"}
-          {!state.requires_payment && state.status !== "none" && "; existing free access preserved"}.</p>
-        {state.period_end && <p>Paid through: {new Date(state.period_end).toLocaleString("en-IN")}. This site’s renewal is independent of other sites.</p>}
-        {state.subscription_status && <p>Subscription: {state.subscription_status}.</p>}
+  const summary = error ? <p role="alert">{error} <Button onClick={() => setRetry(n => n + 1)}>Try again</Button></p> : !state ?
+    <p role="status">Checking subscription…</p> : <>
+      <p role="status" className="site-subscription-status">{state.status === "paid" ? "Payment verified" :
+        state.status === "refund_review" ? "Refunded payment — entitlement suspended pending review" :
+        state.status === "expired" ? "Paid period ended" : state.requires_payment ? "Pending payment — site locked" : "Existing free access preserved"}
+        {!state.requires_payment && state.status !== "none" && "; existing free access preserved"}.</p>
+      {state.period_end && <p className="muted">Paid through: {new Date(state.period_end).toLocaleString("en-IN")}.</p>}
+      {state.subscription_status && <p className="muted">Subscription: {state.subscription_status}.</p>}
+    </>;
+  return <section id={`subscription-${project.id}`} className="site-subscription" aria-label={`Subscription for ${project.name}`}>
+    <div className="site-subscription-summary">{summary}</div>
+    <div className="site-row-actions">
+      <Button type="button" variant="secondary" aria-haspopup="dialog" disabled={busy || !state || !!error} onClick={() => { setOpen(true); void manage("status"); }}>
+        {state?.requires_payment && state.status !== "paid" ? "Renew / payment options" : "Manage subscription"}
+      </Button>
+      {actions}
+    </div>
+    <Modal open={open} onClose={() => { if (!busy) setOpen(false); }} title={`Subscription — ${project.name}`} description="Manage this site's subscription. Other sites are unaffected.">
+      <div className="site-subscription-options">
+        <div className="site-subscription-summary">{summary}</div>
+        <p>This site’s renewal is independent of other sites. Cancelling keeps access through its verified paid period.</p>
+        {state && !error && <>
         <Button type="button" variant="secondary" disabled={busy} onClick={async () => {
           if (reconciling.current) return;
           reconciling.current = true; setBusy(true); setMessage("");
@@ -86,7 +99,7 @@ function SiteSubscription({ organizationId, project }: { organizationId: string;
         {message && <p role="status">{message}</p>}
         <div className="form-actions">
           <Button type="button" variant="secondary" disabled={busy} onClick={() => void manage("recover")}>Recover missing payment updates</Button>
-          <Button type="button" variant="secondary" disabled={busy} onClick={() => void manage("status")}>{state.requires_payment && state.status !== "paid" ? "Renew / payment options" : "Manage subscription"}</Button>
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => void manage("status")}>Refresh subscription details</Button>
         </div>
         {management && <div>
           {management.replacementLinkId && state.requires_payment && state.status !== "paid" && billingCheckoutVisible && <div>
@@ -111,14 +124,8 @@ function SiteSubscription({ organizationId, project }: { organizationId: string;
           <RazorpayTestCheckout organizationId={organizationId} projectId={project.id} siteCount={1} disabled={busy} onBusyChange={setBusy} />}
         {state.requires_payment && ["expired", "refund_review"].includes(state.status) &&
           <p>Manage the existing subscription first. Only a verified ended subscription can be replaced; a pending or halted mandate cannot be charged again through a new checkout.</p>}
-      </>}
-  </section>;
-}
-
-export function SiteSubscriptions({ organizationId, projects }: { organizationId: string; projects: Array<{ id: string; name: string }> }) {
-  return <section className="content-section" aria-label="Site subscriptions">
-    <h2>Site subscriptions — {billingUiMode === "test" ? "Test Mode" : "Live Mode"}</h2>
-    <p>Each new site is ₹2,999/month including GST, with its own renewal date. No trial. Cancelling keeps access through its verified paid period. Existing free sites are unchanged.</p>
-    {projects.map(project => <SiteSubscription key={`${organizationId}:${project.id}`} organizationId={organizationId} project={project} />)}
+        </>}
+      </div>
+    </Modal>
   </section>;
 }
