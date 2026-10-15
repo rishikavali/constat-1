@@ -2403,12 +2403,30 @@ td strong {
 
 .nav-group-description { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* Employee tracking grants reuse the existing compact checkbox layout. */
-.tracking-access-groups { display: grid; gap: 12px; margin-top: 18px; }
-.tracking-access-groups fieldset { border: 1px solid var(--border, #e5e5e5); border-radius: 8px; padding: 12px; min-width: 0; }
-.tracking-access-groups legend { padding: 0 6px; font-weight: 600; }
-.tracking-access-groups label { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
-.tracking-access-groups input[type="checkbox"] { flex-shrink: 0; }
+/* Keep site selection and actions visible while tracking groups scroll. */
+.tracking-access-modal { display: flex; flex-direction: column; overflow: hidden; }
+.tracking-access-modal .modal-heading { flex-shrink: 0; margin-bottom: 14px; }
+.tracking-access-site { flex-shrink: 0; min-width: 0; }
+.tracking-access-site select { width: 100%; min-width: 0; }
+.tracking-access-modal .hint { margin: 8px 0; font-size: 12px; line-height: 1.5; }
+.tracking-access-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 3px; }
+.tracking-access-modal .form-actions { flex-shrink: 0; margin-top: 12px; padding-top: 12px; }
+.tracking-access-groups { display: grid; gap: 6px; margin-block: 10px; }
+.tracking-access-group { border: 1px solid var(--border, #e5e5e5); border-radius: 8px; min-width: 0; }
+.tracking-access-group-heading { display: flex; align-items: center; padding: 2px 4px; }
+.tracking-access-select-group { display: grid; place-items: center; flex-shrink: 0; width: 32px; min-height: 36px; cursor: pointer; }
+.tracking-access-toggle { display: flex; align-items: center; flex: 1; min-width: 0; min-height: 36px; gap: 8px; padding: 6px 6px 6px 0; border: 0; border-radius: 4px; background: transparent; text-align: left; font-size: 13px; font-weight: 600; color: inherit; }
+.tracking-access-toggle > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tracking-access-toggle small { flex-shrink: 0; font-size: 11px; font-weight: 400; color: var(--muted); }
+.tracking-access-toggle svg { flex-shrink: 0; transition: transform 160ms ease; }
+.tracking-access-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.tracking-access-toggle:focus-visible { outline: 2px solid #444; outline-offset: 1px; }
+.tracking-access-items:not([hidden]) { display: grid; gap: 2px; padding: 4px 10px 8px 14px; border-top: 1px solid var(--border, #e5e5e5); }
+.tracking-access-items label { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 12px; overflow-wrap: anywhere; cursor: pointer; }
+.tracking-access-groups input[type="checkbox"] { flex-shrink: 0; width: 14px; height: 14px; min-height: 0; padding: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .tracking-access-toggle svg { transition: none; }
+}
 .project-access-options { display: grid; gap: 12px; margin-block: 18px; }
 .project-access-options label { display: flex; align-items: flex-start; gap: 10px; overflow-wrap: anywhere; }
 .project-access-options input { flex-shrink: 0; min-height: 0; padding: 0; margin-top: 3px; }

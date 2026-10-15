@@ -23,12 +23,14 @@ export function Modal({
   onClose,
   title,
   description,
+  className,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   description?: string;
+  className?: string;
   children: React.ReactNode;
 }) {
   const display=useTrackingDisplay();
@@ -37,7 +39,7 @@ export function Modal({
     <Dialog.Root open={open} onOpenChange={(v) => !v && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="overlay" />
-        <Dialog.Content className="modal">
+        <Dialog.Content className={clsx("modal", className)}>
           <div className="modal-heading">
             <div>
               <Dialog.Title>{displayTitle}</Dialog.Title>

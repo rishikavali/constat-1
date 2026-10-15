@@ -1,5 +1,6 @@
 "use client";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { emptyDatabase } from "@/lib/models";
 import {
@@ -39,16 +40,82 @@ function GroupCheckbox({
       ref.current.indeterminate = count > 0 && count < group.items.length;
   }, [count, group.items.length]);
   return (
-    <label>
+    <label className="tracking-access-select-group">
       <input
         ref={ref}
         type="checkbox"
+        aria-label={`Select all ${group.name} metrics`}
         checked={count === group.items.length}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
       />
-      {group.name}
     </label>
+  );
+}
+
+function TrackingAccessGroup({
+  group,
+  selected,
+  disabled,
+  onChange,
+}: {
+  group: Group;
+  selected: string[];
+  disabled: boolean;
+  onChange: (ids: string[], checked: boolean) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const id = useId();
+  const count = group.items.filter((item) => selected.includes(item.id)).length;
+  return (
+    <div className="tracking-access-group">
+      <div className="tracking-access-group-heading">
+        <GroupCheckbox
+          group={group}
+          selected={selected}
+          disabled={disabled}
+          onChange={(checked) =>
+            onChange(
+              group.items.map((item) => item.id),
+              checked,
+            )
+          }
+        />
+        <button
+          type="button"
+          className="tracking-access-toggle"
+          id={`${id}-toggle`}
+          aria-expanded={expanded}
+          aria-controls={`${id}-metrics`}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          <span>{group.name}</span>
+          <small>
+            {count}/{group.items.length} selected
+          </small>
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
+      </div>
+      <div
+        id={`${id}-metrics`}
+        role="group"
+        aria-labelledby={`${id}-toggle`}
+        hidden={!expanded}
+        className="tracking-access-items"
+      >
+        {group.items.map((item) => (
+          <label key={item.id}>
+            <input
+              type="checkbox"
+              checked={selected.includes(item.id)}
+              disabled={disabled}
+              onChange={(event) => onChange([item.id], event.target.checked)}
+            />
+            {item.label}
+          </label>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -74,31 +141,33 @@ export function TrackingAccessEditor({
     <Modal
       open
       title="Tracking access"
+      className="tracking-access-modal"
       description={employeeName}
       onClose={() => {
         if (!busy) onClose();
       }}
     >
-      <Field label="Site">
-        <select
-          value={project?.id ?? ""}
-          disabled={busy || !projects.length}
-          onChange={(event) => setSiteId(event.target.value)}
-        >
-          {!projects.length && <option value="">No assigned sites</option>}
-          {projects.map((site) => (
-            <option key={site.id} value={site.id}>
-              {site.name}
-              {site.completed ? " (completed)" : ""}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <p className="hint">
-        These settings apply only to this Employee on the selected site. Save
-        before switching sites; unsaved changes are discarded. Your workspace
-        site stays unchanged.
-      </p>
+      <div className="tracking-access-site">
+        <Field label="Site">
+          <select
+            value={project?.id ?? ""}
+            disabled={busy || !projects.length}
+            onChange={(event) => setSiteId(event.target.value)}
+          >
+            {!projects.length && <option value="">No assigned sites</option>}
+            {projects.map((site) => (
+              <option key={site.id} value={site.id}>
+                {site.name}
+                {site.completed ? " (completed)" : ""}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <p className="hint">
+          Save before switching sites; unsaved changes are discarded. Your
+          workspace site stays unchanged.
+        </p>
+      </div>
       {project ? (
         <SiteTrackingAccessForm
           key={`${companyId}:${profileId}:${project.id}`}
@@ -263,73 +332,56 @@ function SiteTrackingAccessForm({
   ]);
   return (
     <>
-      <p>
-        Select the metrics this Employee can enter and update. No selection
-        means read-only access. New metrics need explicit permission. Historical
-        viewing and existing admin-only and deletion rules stay unchanged.
-      </p>
-      {readOnly && (
-        <p className="info-note">
-          This site is completed. Historical viewing remains available; tracking
-          entry permissions cannot be changed while it is read-only.
+      <div className="tracking-access-body">
+        <p className="hint">
+          Select metrics this Employee can enter and update on this site.
+          Unselected and new metrics remain read-only.
         </p>
-      )}
-      {!assignmentId && !error && <p role="status">Loading tracking access…</p>}
-      {error && (
-        <p role="alert" className="error-message">
-          {error}{" "}
-          {!assignmentId && (
-            <Button variant="secondary" onClick={() => setRetry((n) => n + 1)}>
-              Retry
-            </Button>
-          )}
+        {readOnly && (
+          <p className="info-note">
+            This site is completed. Historical viewing remains available;
+            tracking entry permissions cannot be changed while it is read-only.
+          </p>
+        )}
+        {!assignmentId && !error && (
+          <p role="status">Loading tracking access…</p>
+        )}
+        {error && (
+          <p role="alert" className="error-message">
+            {error}{" "}
+            {!assignmentId && (
+              <Button
+                variant="secondary"
+                onClick={() => setRetry((n) => n + 1)}
+              >
+                Retry
+              </Button>
+            )}
+          </p>
+        )}
+        <div className="tracking-access-groups">
+          {groups.map((group) => (
+            <TrackingAccessGroup
+              key={group.id}
+              group={group}
+              selected={selected}
+              disabled={busy || readOnly || !assignmentId}
+              onChange={(ids, checked) =>
+                setSelected((current) =>
+                  toggleTrackingGroup(current, ids, checked),
+                )
+              }
+            />
+          ))}
+        </div>
+        {assignmentId && !groups.length && (
+          <p>No tracking metrics are currently enabled for this site.</p>
+        )}
+        <p className="hint">
+          Hidden metrics retain their grants. Existing viewing, admin and
+          deletion rules still apply.
         </p>
-      )}
-      <div className="tracking-access-groups">
-        {groups.map((group) => (
-          <fieldset key={group.id} disabled={busy || readOnly || !assignmentId}>
-            <legend>
-              <GroupCheckbox
-                group={group}
-                selected={selected}
-                disabled={busy || readOnly || !assignmentId}
-                onChange={(checked) =>
-                  setSelected((ids) =>
-                    toggleTrackingGroup(
-                      ids,
-                      group.items.map((item) => item.id),
-                      checked,
-                    ),
-                  )
-                }
-              />
-            </legend>
-            <div className="site-checkboxes cloud-access-checkboxes">
-              {group.items.map((item) => (
-                <label key={item.id}>
-                  <input
-                    type="checkbox"
-                    checked={selected.includes(item.id)}
-                    onChange={(e) =>
-                      setSelected((ids) =>
-                        toggleTrackingGroup(ids, [item.id], e.target.checked),
-                      )
-                    }
-                  />
-                  {item.label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        ))}
       </div>
-      {assignmentId && !groups.length && (
-        <p>No tracking metrics are currently enabled for this site.</p>
-      )}
-      <p className="hint">
-        Assignments for hidden metrics are retained. Hiding or moving a metric
-        does not change its saved permission.
-      </p>
       <div className="form-actions">
         <Button variant="secondary" disabled={busy} onClick={onClose}>
           Cancel
