@@ -264,7 +264,7 @@ function SupabaseMachineryPage({
   const [viewing, setViewing] = useState<Machine | null>(null);
   const [deleting, setDeleting] = useState<Machine | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const writable = role === "Super Admin";
+  const writable = !useStore().readOnly && role === "Super Admin";
 
   const retryLoad = () => refreshCloudDomain("machinery");
 

@@ -303,3 +303,10 @@ describe("read-only first paid site date", () => {
     expect(m.user).not.toHaveBeenCalled();
   });
 });
+
+it("retains the site's historical date range after confirmed completion and expiry", async () => {
+  m.access.mockResolvedValue({ data: "completed", error: null });
+  const result = await siteDashboardDateBoundary(siteA);
+  expect(result).toBeDefined();
+  expect(m.backend).toHaveBeenCalled();
+});

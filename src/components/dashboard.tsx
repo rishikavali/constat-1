@@ -179,6 +179,7 @@ function Inventory({
 export function Dashboard({ projectId }: { projectId: string }) {
   const {
     db,
+    readOnly,
     mode,
     user,
     selection,
@@ -279,7 +280,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
         : cloudDailyWork.error
           ? "error"
           : "ready";
-  const todayPanel = (
+  const todayPanel = readOnly ? null : (
     <TodayOnSite
       db={db}
       projectId={projectId}

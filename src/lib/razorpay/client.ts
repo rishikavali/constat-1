@@ -1,4 +1,5 @@
 import "server-only";
+import { CancellationRejected } from "./cancellation-error";
 
 export type RazorpaySubscription = {
   id: string;
@@ -69,6 +70,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) {
+    if (path.endsWith("/cancel") && [400, 401, 403, 404, 422, 429].includes(response.status)) {
+      throw new CancellationRejected("Razorpay rejected cancellation. No completion was recorded. Please retry after resolving the provider error.");
+    }
     // Do not log response bodies or credentials from a payment provider.
     throw new Error(`Razorpay Test Mode request failed (${response.status}).`);
   }

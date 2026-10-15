@@ -55,7 +55,7 @@ function DailyAttendance({
   projectId: string;
   date: string;
 }) {
-  const { db, saveAttendanceDay, clearAttendanceDay } = useStore();
+  const { db, readOnly, saveAttendanceDay, clearAttendanceDay } = useStore();
   const [draft, setDraft] = useState<
     Record<string, { status: "Present" | "Absent"; notes: string; trackingValues?:TrackingValues }>
   >({});
@@ -92,7 +92,7 @@ function DailyAttendance({
       toast.error("Mark Present or Absent for every employee before saving.");
       return;
     }
-    if (busy) return;
+    if (busy || readOnly) return;
     try {for(const entry of entries)validateDefaultValues(recordDefinition(saved.find(row=>row.employeeId===entry.employeeId)??{},config),entry.trackingValues,!saved.some(row=>row.employeeId===entry.employeeId));}
     catch(e){toast.error(e instanceof Error?e.message:"Check the additional fields.");return;}
     setBusy(true);
@@ -153,12 +153,13 @@ function DailyAttendance({
               {Object.keys(draft).length
                 ? "You have unsaved attendance changes."
                 : saved.length
-                  ? "Saved attendance · edit below to update"
+                  ? readOnly ? "Saved attendance · read-only" : "Saved attendance · edit below to update"
                   : "No attendance saved for this date."}
             </p>
           </div>
           <Button
             variant="secondary"
+            disabled={readOnly}
             onClick={() =>
               setDraft(
                 Object.fromEntries(
@@ -201,6 +202,7 @@ function DailyAttendance({
                 {(["Present", "Absent"] as const).map((status) => (
                   <button
                     key={status}
+                    disabled={readOnly}
                     aria-pressed={get(e.id)?.status === status}
                     className={get(e.id)?.status === status ? "selected" : ""}
                     onClick={() =>
@@ -215,6 +217,7 @@ function DailyAttendance({
                 ))}
               </div>
               <input
+                disabled={readOnly}
                 aria-label={`Notes for ${e.name}`}
                 placeholder="Notes (optional)"
                 value={get(e.id)?.notes ?? ""}
@@ -232,22 +235,22 @@ function DailyAttendance({
                 }}
               />
             </div>
-            <div className="attendance-additional-fields">
+            <fieldset disabled={readOnly} className="attendance-additional-fields" style={{border:0, padding:0, margin:0}}>
               <DefaultTrackingFields config={recordDefinition(saved.find(row=>row.employeeId===e.id)??{},config)} prefix={`${e.name} · `} values={get(e.id)?.trackingValues??{}} isNew={!saved.some(row=>row.employeeId===e.id)} onChange={values=>{
                 const current=get(e.id);if(!current){toast.error("Choose Present or Absent first.");return;}
                 setDraft({...draft,[e.id]:{...current,status:current.status,notes:current.notes,trackingValues:values}});
               }}/>
-            </div>
+            </fieldset>
           </div>
         ))}
         <div className="attendance-footer">
           {saved.length > 0 && (
-            <Button variant="ghost" onClick={() => setConfirm(true)}>
+            <Button disabled={readOnly} variant="ghost" onClick={() => setConfirm(true)}>
               <Trash2 size={15} />
               Clear day
             </Button>
           )}
-          <Button onClick={() => void save()} disabled={busy}>
+          <Button onClick={() => void save()} disabled={busy || readOnly}>
             <Save size={16} />
             {busy ? "Saving…" : "Save attendance"}
           </Button>
@@ -261,7 +264,7 @@ function DailyAttendance({
         busy={busy}
         onConfirm={() =>
           void (async () => {
-            if (busy) return;
+            if (busy || readOnly) return;
             setBusy(true);
             try {
               await clearAttendanceDay(date);

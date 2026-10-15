@@ -1,4 +1,5 @@
 "use client";
+import { CompleteSiteButton, CompletedSites } from "./complete-site";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -221,7 +222,7 @@ export function CloudProjectsPage() {
         <span className="muted">{projects.length} total</span>
       </div>
       <Table
-        rows={projects}
+        rows={projects.filter(p => p.status !== "completed")}
         empty="No projects yet. Create the first construction site."
         action={<Button onClick={() => setOpen(true)}>Add Site</Button>}
         columns={[
@@ -240,6 +241,7 @@ export function CloudProjectsPage() {
             render: (project) => displayDate(project.start_date),
           },
           { title: "Status", render: (project) => <Badge>{project.status}</Badge> },
+          { title: "Completion", render: (project) => <CompleteSiteButton project={project} /> },
           {
             title: "Selection",
             render: (project) =>
@@ -258,11 +260,12 @@ export function CloudProjectsPage() {
           },
         ]}
       />
+      <CompletedSites projects={projects} />
       {role === "Super Admin" && (
         <SiteSubscriptions
           key={selection.companyId}
           organizationId={selection.companyId}
-          projects={projects}
+          projects={projects.filter(p => p.status !== "completed")}
         />
       )}
       <p className="info-note">
@@ -348,7 +351,7 @@ export function CloudMySites() {
         description="Open a construction site assigned to your account."
       />
       <Table
-        rows={workspace.projects}
+        rows={workspace.projects.filter(p => p.status !== "completed")}
         empty="No construction sites assigned yet."
         columns={[
           { title: "Construction site", render: (project) => <strong>{project.name}</strong> },
@@ -373,6 +376,7 @@ export function CloudMySites() {
           },
         ]}
       />
+      <CompletedSites projects={workspace.projects} />
     </>
   );
 }

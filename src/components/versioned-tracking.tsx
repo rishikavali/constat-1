@@ -42,7 +42,7 @@ export function VersionedTrackingPage({
   projectId: string;
   legacy: React.ReactNode;
 }) {
-  const { db, role } = useStore(),
+  const { db, role, readOnly } = useStore(),
     config = defaultMetricConfiguration(db, projectId, id);
   const entries = db.defaultTrackingEntries.filter(
     (r) => r.projectId === projectId && r.metricId === id,
@@ -65,7 +65,7 @@ export function VersionedTrackingPage({
     !hasVersionedDependencies(db, projectId, id)
   )
     return legacy;
-  const writable = canWrite(
+  const writable = !readOnly && canWrite(
     role,
     defaultTrackingCatalog[id].collection as Collection,
   );

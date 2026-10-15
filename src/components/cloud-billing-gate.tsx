@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStore } from "./store";
 import { Button } from "./ui";
+import { SiteReadOnlyContext } from "./site-read-only";
 
-type Access = "loading" | "legacy" | "covered" | "uncovered" | "expired" | "error";
+type Access = "completed" | "loading" | "legacy" | "covered" | "uncovered" | "expired" | "error";
 
 export function CloudBillingGate({
   projectId,
@@ -27,7 +28,7 @@ export function CloudBillingGate({
         target_project_id: projectId,
       });
       if (current !== request.current) return;
-      if (error || !["legacy", "covered", "uncovered", "expired"].includes(data ?? "")) {
+      if (error || !["completed", "legacy", "covered", "uncovered", "expired"].includes(data ?? "")) {
         throw new Error("Site access could not be checked.");
       }
       setResult({ projectId, access: data as Access });
@@ -60,6 +61,7 @@ export function CloudBillingGate({
 
   if (mode !== "supabase") return children;
   const access = result.projectId === projectId ? result.access : "loading";
+  if (access === "completed") return <SiteReadOnlyContext.Provider value={true}><p className="info-note" role="status">Completed site · Read-only history. Records and attachments remain available after paid access ends.</p>{children}</SiteReadOnlyContext.Provider>;
   if (access === "legacy" || access === "covered") return children;
   return (
     <div className="panel empty" role={access === "loading" ? "status" : "alert"}>

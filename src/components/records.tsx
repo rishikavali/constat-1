@@ -213,8 +213,8 @@ export function RecordsPage({
   materialType?: MaterialType;
   employeeType?: EmployeeType;
 }) {
-  const { db, repo, role, deleteOperationalRecord } = useStore();
-  const writable = canWrite(role, kind);
+  const { db, repo, role, readOnly, deleteOperationalRecord } = useStore();
+  const writable = !readOnly && canWrite(role, kind);
   const legacyOnly=useLegacyHistory();
   const [area, setArea] = useState("");
   const [search, setSearch] = useState("");

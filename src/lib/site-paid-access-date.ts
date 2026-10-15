@@ -40,7 +40,7 @@ export async function siteDashboardDateBoundary(projectId: string) {
   if (!project)
     throw new SiteDateBoundaryError("Site access is not available.", 403);
   const { data: access, error: accessError } = accessResult;
-  if (accessError || !["covered", "legacy"].includes(access ?? ""))
+  if (accessError || !["covered", "legacy", "completed"].includes(access ?? ""))
     throw new SiteDateBoundaryError(
       "Site access is not available.",
       accessError && accessError.code !== "42501" ? 503 : 403,

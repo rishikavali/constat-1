@@ -356,7 +356,7 @@ export function CustomTrackingPage({
   projectId: string;
   metricId?: string;
 }) {
-  const { db, role } = useStore();
+  const { db, role, readOnly } = useStore();
   const [editor, setEditor] = useState<{
     metric: CustomTrackingDefinition | "new";
     group: TrackingGroup;
@@ -400,7 +400,7 @@ export function CustomTrackingPage({
         action={
           definition ? (
             <Button
-              disabled={definition.status !== "Active"}
+              disabled={readOnly || definition.status !== "Active"}
               onClick={() => setEntryEditor("new")}
             >
               <Plus size={16} /> Add record
@@ -497,6 +497,7 @@ export function CustomTrackingPage({
                   render: (row: CustomTrackingEntry) => (
                     <Button
                       variant="ghost"
+                      disabled={readOnly}
                       onClick={() => setEntryEditor(row)}
                       aria-label={`Edit record from ${displayDate(row.date)}`}
                     >
@@ -510,7 +511,7 @@ export function CustomTrackingPage({
           </section>
         </>
       )}
-      {role === "Super Admin" && editor && (
+      {!readOnly && role === "Super Admin" && editor && (
         <MetricForm
           projectId={projectId}
           definition={editor.metric === "new" ? undefined : editor.metric}

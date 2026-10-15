@@ -105,7 +105,7 @@ function OperationsPage({
   projectId: string;
   companyId: string;
 }) {
-  const { db, role, deleteOperationalRecord, initializeAccountCategories } =
+  const { db, role, readOnly, deleteOperationalRecord, initializeAccountCategories } =
     useStore();
   const legacyOnly=useLegacyHistory();
   const [search, setSearch] = useState(""),
@@ -121,7 +121,7 @@ function OperationsPage({
   const master = ["storeItems", "workActivities", "accountCategories"].includes(
     kind,
   );
-  const writable = canWrite(role, kind);
+  const writable = !readOnly && canWrite(role, kind);
   const [title, description, singular] = expensesOnly
     ? [
         "Daily Expenses",
@@ -295,7 +295,7 @@ function OperationsPage({
                 The site owner needs to configure expense categories before the
                 first entry.
               </p>
-              {role === "Super Admin" && (
+              {!readOnly && role === "Super Admin" && (
                 <Button
                   variant="secondary"
                   disabled={initializeBusy}

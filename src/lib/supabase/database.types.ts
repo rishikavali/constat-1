@@ -42,6 +42,10 @@ export type Database = {
   }
   public: {
     Tables: RegistrationTables & RazorpayTestTables & RazorpayLiveTables & {
+      project_completions: {
+        Row: {project_id:string;organization_id:string;completed_by:string;completed_at:string;renewal_stops_at:string|null;subscription_id:string|null;payment_mode:string};
+        Insert: never; Update: never; Relationships: [];
+      }
       default_tracking_entries: {
         Row: {id:string;organization_id:string;project_id:string;metric_id:string;definition:Json;field_values:Json;record_date:string;created_at:string;updated_at:string};
         Insert: {id:string;organization_id:string;project_id:string;metric_id:string;definition:Json;field_values:Json;record_date:string};
@@ -1728,6 +1732,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: RegistrationFunctions & RazorpayTestFunctions & RazorpayLiveFunctions & {
+      finish_site_completion: { Args: {target_project:string;actor:string;facts:Json;checked:string}; Returns: Database["public"]["Tables"]["project_completions"]["Row"][] };
+      release_rejected_site_cancellation: { Args: {target_link:string;target_mode:string}; Returns: undefined };
       preview_tracking_deletion: {
         Args: {
           target_id: string

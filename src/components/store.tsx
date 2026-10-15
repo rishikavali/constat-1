@@ -1,4 +1,5 @@
 "use client";
+import { SiteReadOnlyContext } from "./site-read-only";
 
 import {
   createContext,
@@ -1804,5 +1805,6 @@ export function useStore() {
           workLogs: scopedCloudWork ? ctx.cloudDailyWork.logs : [],
         }
       : db;
-  return { ...ctx, db: operationalDb, ...account, purchaseRequests, role };
+  const readOnly = useContext(SiteReadOnlyContext) || ctx.mode === "supabase" && ctx.workspace.projects.some(p => p.id === ctx.selection.projectId && p.status === "completed");
+  return { ...ctx, db: operationalDb, ...account, purchaseRequests, role, readOnly };
 }

@@ -531,7 +531,8 @@ function SupabaseDailyWorkPage({
   const [deletingLog, setDeletingLog] = useState<WorkLog | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [initializing, setInitializing] = useState(false);
-  const isAdmin = role === "Super Admin";
+  const readOnly = useStore().readOnly;
+  const isAdmin = !readOnly && role === "Super Admin";
   const { activities, logs, loading, error } = cloudDailyWork;
   const scoped =
     cloudDailyWork.organizationId === companyId &&
@@ -641,7 +642,7 @@ function SupabaseDailyWorkPage({
         action={
           tab === "logs" ? (
             <Button
-              onClick={() => setEditingLog("new")} disabled={legacyOnly || (loading || !!error || !visibleActivities.some((row) => row.status === "Active"))}
+              onClick={() => setEditingLog("new")} disabled={readOnly || legacyOnly || (loading || !!error || !visibleActivities.some((row) => row.status === "Active"))}
             >
               <Plus size={16} /> Add Work Entry
             </Button>
@@ -739,8 +740,8 @@ function SupabaseDailyWorkPage({
               render: (log) => (
                 <RowActions
                   onView={() => setViewingLog(log)}
-                  onEdit={() => setEditingLog(log)}
-                  onDelete={() => setDeletingLog(log)}
+                  onEdit={readOnly ? undefined : () => setEditingLog(log)}
+                  onDelete={readOnly ? undefined : () => setDeletingLog(log)}
                 />
               ),
             },

@@ -51,7 +51,7 @@ export function TrackingWorkspaceSettings({
   } = useStore();
   const layout = trackingLayout(db, projectId),
     settings = layout.settings;
-  const isAdmin = role === "Super Admin";
+  const isAdmin = !useStore().readOnly && role === "Super Admin";
   const [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
