@@ -161,4 +161,28 @@ describe("site employee metric permissions", () => {
       auth.setTrackingAccess(employee.id, "project-demo", ["labour"]),
     ).toThrow();
   });
+  it("keeps two sites independent through edits, revocation, restoration and reload", async () => {
+    const auth = new AuthRepository(memory(), memory(), () => true);
+    await auth.hydrate("project-demo");
+    await auth.login("superadmin", "Admin@123");
+    const employee = auth.getSnapshot().users.find(u => u.role === "employee")!;
+    auth.setSiteAccess(employee.id, ["project-demo", "other"]);
+    expect(auth.getSnapshot().memberships.find(m => m.userId === employee.id && m.projectId === "other")?.trackingMetricIds ?? []).toEqual([]);
+    auth.setTrackingAccess(employee.id, "project-demo", ["accounts"]);
+    auth.setTrackingAccess(employee.id, "other", ["cement", "custom:one"]);
+    auth.setTrackingAccess(employee.id, "project-demo", ["labour"]);
+    auth.setSiteAccess(employee.id, ["other"]);
+    expect(auth.getSnapshot().memberships.find(m => m.userId === employee.id && m.projectId === "project-demo")?.trackingMetricIds).toEqual(["labour"]);
+    expect(() => auth.setTrackingAccess(employee.id, "project-demo", ["accounts"])).toThrow();
+    auth.reload();
+    await auth.login("siteemployee", "Employee@123");
+    expect(auth.getAccess()?.projectIds).toEqual(["other"]);
+    expect(auth.getAccess()?.trackingMetricIds).toEqual({other: ["cement", "custom:one"]});
+    await auth.login("superadmin", "Admin@123");
+    auth.setSiteAccess(employee.id, ["project-demo", "other"]);
+    auth.reload();
+    await auth.login("siteemployee", "Employee@123");
+    expect(auth.getAccess()?.trackingMetricIds).toEqual({"project-demo": ["labour"], other: ["cement", "custom:one"]});
+  });
+
 });

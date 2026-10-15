@@ -1,5 +1,6 @@
 "use client";
 import { TrackingAccessEditor } from "./tracking-access";
+import { ProjectAccessEditor } from "./project-access";
 import { CompleteSiteButton, CompletedSites } from "./complete-site";
 
 import { useRouter } from "next/navigation";
@@ -332,7 +333,6 @@ export function CloudUserManagement() {
   const {
     workspace,
     selection,
-    setProjectAccess,
     createEmployeeInvitation,
     approveEmployeeMembership,
     deactivateEmployeeMembership,
@@ -342,7 +342,8 @@ export function CloudUserManagement() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteCode, setInviteCode] = useState({ companyId: "", value: "" });
   const [inviteError, setInviteError] = useState("");
-  const [trackingAccess, setTrackingAccess] = useState<{companyId:string;projectId:string;profileId:string;employeeName:string;projectName:string}|null>(null);
+  const [trackingAccess, setTrackingAccess] = useState<{companyId:string;profileId:string;employeeName:string}|null>(null);
+  const [projectAccess, setProjectAccess] = useState<{companyId:string;profileId:string;employeeName:string}|null>(null);
   const [approving, setApproving] = useState("");
   const [deactivating, setDeactivating] = useState("");
   const [selectedProjects, setSelectedProjects] = useState<string[]>([]);
@@ -542,50 +543,18 @@ export function CloudUserManagement() {
           {
             title: "Project access",
             render: (membership) => (
-              <div className="site-checkboxes cloud-access-checkboxes">
-                {projects.map((project) => {
-                  const assignment = workspace.projectMemberships.find(
-                    (row) =>
-                      row.project_id === project.id &&
-                      row.profile_id === membership.profile_id,
-                  );
-                  const key = `${membership.profile_id}:${project.id}`;
-                  return (
-                    <label key={project.id}>
-                      <input
-                        type="checkbox"
-                        checked={assignment?.status === "active"}
-                        disabled={saving === key}
-                        onChange={async (event) => {
-                          setSaving(key);
-                          try {
-                            await setProjectAccess(
-                              membership.profile_id,
-                              project.id,
-                              event.target.checked,
-                            );
-                            toast.success("Project access updated.");
-                          } catch (caught) {
-                            toast.error(
-                              caught instanceof Error
-                                ? caught.message
-                                : "Unable to update access.",
-                            );
-                          } finally {
-                            setSaving("");
-                          }
-                        }}
-                      />
-                      {project.name}
-                    </label>
-                  );
-                })}
-              </div>
+              <Button variant="secondary" onClick={() => setProjectAccess({
+                companyId: selection.companyId, profileId: membership.profile_id,
+                employeeName: membership.profile?.full_name ?? "Employee",
+              })}>Project access</Button>
             ),
           },
           {
             title: "Tracking access",
-            render: (membership) => <div className="site-checkboxes cloud-access-checkboxes">{projects.filter(project=>workspace.projectMemberships.some(row=>row.project_id===project.id&&row.profile_id===membership.profile_id&&row.status==="active")).map(project=><Button key={project.id} variant="secondary" onClick={()=>setTrackingAccess({companyId:selection.companyId,projectId:project.id,profileId:membership.profile_id,employeeName:membership.profile?.full_name??"Employee",projectName:project.name})}>Tracking access · {project.name}</Button>)}</div>,
+            render: (membership) => <Button variant="secondary" onClick={() => setTrackingAccess({
+              companyId: selection.companyId, profileId: membership.profile_id,
+              employeeName: membership.profile?.full_name ?? "Employee",
+            })}>Tracking access</Button>,
           },
           {
             title: "Account access",
@@ -602,7 +571,19 @@ export function CloudUserManagement() {
           },
         ]}
       />
-      {trackingAccess?.companyId === selection.companyId && <TrackingAccessEditor key={`${selection.companyId}:${trackingAccess.projectId}:${trackingAccess.profileId}`} {...trackingAccess} onClose={()=>setTrackingAccess(null)}/>}
+      {projectAccess?.companyId === selection.companyId && <ProjectAccessEditor
+        key={`${projectAccess.companyId}:${projectAccess.profileId}`}
+        {...projectAccess}
+        projects={projects.map(p => ({id:p.id,name:p.name,completed:p.status === "completed"}))}
+        assignedIds={workspace.projectMemberships.filter(m => m.organization_id === projectAccess.companyId && m.profile_id === projectAccess.profileId && m.status === "active").map(m => m.project_id)}
+        onClose={() => setProjectAccess(null)}
+      />}
+      {trackingAccess?.companyId === selection.companyId && <TrackingAccessEditor
+        key={`${trackingAccess.companyId}:${trackingAccess.profileId}`}
+        {...trackingAccess}
+        projects={projects.filter(p => workspace.projectMemberships.some(m => m.project_id === p.id && m.profile_id === trackingAccess.profileId && m.status === "active")).map(p => ({id:p.id,name:p.name,completed:p.status === "completed"}))}
+        onClose={() => setTrackingAccess(null)}
+      />}
       <Modal
         open={Boolean(deactivating)}
         onClose={() => setDeactivating("")}

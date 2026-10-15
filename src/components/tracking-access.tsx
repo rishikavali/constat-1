@@ -13,7 +13,7 @@ import {
 } from "@/lib/tracking-workspace";
 import { pathTrackingMetric, toggleTrackingGroup } from "@/lib/tracking-access";
 import { useStore } from "./store";
-import { Button, Modal } from "./ui";
+import { Button, Field, Modal } from "./ui";
 import { SiteReadOnlyContext } from "./site-read-only";
 
 type Group = {
@@ -52,22 +52,100 @@ function GroupCheckbox({
   );
 }
 
+export type AccessSite = { id: string; name: string; completed?: boolean };
+
 export function TrackingAccessEditor({
-  projectId,
+  companyId,
   profileId,
   employeeName,
-  projectName,
+  projects,
   onClose,
 }: {
-  projectId: string;
+  companyId: string;
   profileId: string;
   employeeName: string;
-  projectName: string;
+  projects: AccessSite[];
+  onClose: () => void;
+}) {
+  const [siteId, setSiteId] = useState(projects[0]?.id ?? "");
+  const [busy, setBusy] = useState(false);
+  const project = projects.find((site) => site.id === siteId) ?? projects[0];
+  return (
+    <Modal
+      open
+      title="Tracking access"
+      description={employeeName}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+    >
+      <Field label="Site">
+        <select
+          value={project?.id ?? ""}
+          disabled={busy || !projects.length}
+          onChange={(event) => setSiteId(event.target.value)}
+        >
+          {!projects.length && <option value="">No assigned sites</option>}
+          {projects.map((site) => (
+            <option key={site.id} value={site.id}>
+              {site.name}
+              {site.completed ? " (completed)" : ""}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <p className="hint">
+        These settings apply only to this Employee on the selected site. Save
+        before switching sites; unsaved changes are discarded. Your workspace
+        site stays unchanged.
+      </p>
+      {project ? (
+        <SiteTrackingAccessForm
+          key={`${companyId}:${profileId}:${project.id}`}
+          companyId={companyId}
+          projectId={project.id}
+          profileId={profileId}
+          readOnly={Boolean(project.completed)}
+          busy={busy}
+          setBusy={setBusy}
+          onClose={onClose}
+        />
+      ) : (
+        <>
+          <p>
+            Assign a site through Project access first. New assignments have no
+            tracking entry permissions.
+          </p>
+          <div className="form-actions">
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+          </div>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+function SiteTrackingAccessForm({
+  companyId,
+  projectId,
+  profileId,
+  readOnly,
+  busy,
+  setBusy,
+  onClose,
+}: {
+  companyId: string;
+  projectId: string;
+  profileId: string;
+  readOnly: boolean;
+  busy: boolean;
+  setBusy: (busy: boolean) => void;
   onClose: () => void;
 }) {
   const {
     supabase,
-    selection,
     refreshWorkspace,
     mode,
     db: localDb,
@@ -79,7 +157,6 @@ export function TrackingAccessEditor({
   const [groups, setGroups] = useState<Group[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [assignmentId, setAssignmentId] = useState("");
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -116,20 +193,20 @@ export function TrackingAccessEditor({
           supabase
             .from("project_memberships")
             .select("id,tracking_metric_ids,status")
-            .eq("organization_id", selection.companyId)
+            .eq("organization_id", companyId)
             .eq("project_id", projectId)
             .eq("profile_id", profileId)
             .single(),
           supabase
             .from("project_tracking_workspaces")
             .select("*")
-            .eq("organization_id", selection.companyId)
+            .eq("organization_id", companyId)
             .eq("project_id", projectId)
             .maybeSingle(),
           supabase
             .from("custom_tracking_definitions")
             .select("*")
-            .eq("organization_id", selection.companyId)
+            .eq("organization_id", companyId)
             .eq("project_id", projectId),
         ]);
         if (
@@ -177,7 +254,7 @@ export function TrackingAccessEditor({
     };
   }, [
     supabase,
-    selection.companyId,
+    companyId,
     projectId,
     profileId,
     retry,
@@ -185,19 +262,18 @@ export function TrackingAccessEditor({
     demoMemberships,
   ]);
   return (
-    <Modal
-      open
-      onClose={() => {
-        if (!busy) onClose();
-      }}
-      title="Tracking access"
-      description={`${employeeName} · ${projectName}`}
-    >
+    <>
       <p>
         Select the metrics this Employee can enter and update. No selection
         means read-only access. New metrics need explicit permission. Historical
         viewing and existing admin-only and deletion rules stay unchanged.
       </p>
+      {readOnly && (
+        <p className="info-note">
+          This site is completed. Historical viewing remains available; tracking
+          entry permissions cannot be changed while it is read-only.
+        </p>
+      )}
       {!assignmentId && !error && <p role="status">Loading tracking access…</p>}
       {error && (
         <p role="alert" className="error-message">
@@ -211,12 +287,12 @@ export function TrackingAccessEditor({
       )}
       <div className="tracking-access-groups">
         {groups.map((group) => (
-          <fieldset key={group.id} disabled={busy || !assignmentId}>
+          <fieldset key={group.id} disabled={busy || readOnly || !assignmentId}>
             <legend>
               <GroupCheckbox
                 group={group}
                 selected={selected}
-                disabled={busy || !assignmentId}
+                disabled={busy || readOnly || !assignmentId}
                 onChange={(checked) =>
                   setSelected((ids) =>
                     toggleTrackingGroup(
@@ -259,7 +335,7 @@ export function TrackingAccessEditor({
           Cancel
         </Button>
         <Button
-          disabled={busy || !assignmentId}
+          disabled={busy || readOnly || !assignmentId}
           onClick={async () => {
             setBusy(true);
             setError("");
@@ -271,7 +347,7 @@ export function TrackingAccessEditor({
                   .from("project_memberships")
                   .update({ tracking_metric_ids: selected })
                   .eq("id", assignmentId)
-                  .eq("organization_id", selection.companyId)
+                  .eq("organization_id", companyId)
                   .eq("project_id", projectId)
                   .eq("profile_id", profileId)
                   .eq("status", "active")
@@ -296,7 +372,7 @@ export function TrackingAccessEditor({
           {busy ? "Saving…" : "Save tracking access"}
         </Button>
       </div>
-    </Modal>
+    </>
   );
 }
 

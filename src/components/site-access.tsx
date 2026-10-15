@@ -161,8 +161,8 @@ export function UserManagement() {
 }
 
 function LocalUserManagement() {
-  const { users, memberships, requests, db, auth } = useStore();
-  const [trackingAccess, setTrackingAccess] = useState<{projectId:string;profileId:string;employeeName:string;projectName:string}|null>(null);
+  const { users, memberships, requests, db, auth, selection } = useStore();
+  const [trackingAccess, setTrackingAccess] = useState<{profileId:string;employeeName:string}|null>(null);
   const [tab, setTab] = useState("Pending Approvals");
   const [editing, setEditing] = useState<{
     user: PublicUser;
@@ -192,7 +192,10 @@ function LocalUserManagement() {
     );
   return (
     <>
-      {trackingAccess && <TrackingAccessEditor key={`${trackingAccess.projectId}:${trackingAccess.profileId}`} {...trackingAccess} onClose={()=>setTrackingAccess(null)}/>}
+      {trackingAccess && <TrackingAccessEditor key={`${selection.companyId}:${trackingAccess.profileId}`} {...trackingAccess}
+        companyId={selection.companyId}
+        projects={db.projects.filter(p => p.companyId === selection.companyId && accessible(trackingAccess.profileId).some(m => m.projectId === p.id)).map(p => ({id:p.id,name:p.name,completed:p.status === "Completed"}))}
+        onClose={()=>setTrackingAccess(null)}/>}
       <PageHeading
         title="User Management"
         description="Approve your team and decide which construction sites each employee can access."
@@ -317,10 +320,8 @@ function LocalUserManagement() {
                       .join(", ") || "No sites assigned",
             },
             { title: "Status", render: (u) => <Badge>{u.status}</Badge> },
-            { title: "Tracking access", render: u => u.status === "approved" ? <div className="inline-actions">{accessible(u.id).map(m => {
-              const project = db.projects.find(p => p.id === m.projectId)!;
-              return <Button key={m.id} variant="secondary" onClick={()=>setTrackingAccess({projectId:m.projectId,profileId:u.id,employeeName:u.fullName,projectName:project.name})}>{project.name}</Button>;
-            })}</div> : "—" },
+            { title: "Tracking access", render: u => u.status === "approved" ?
+              <Button variant="secondary" onClick={() => setTrackingAccess({profileId:u.id,employeeName:u.fullName})}>Tracking access</Button> : "—" },
             {
               title: "Actions",
               render: (u) => (
@@ -343,7 +344,7 @@ function LocalUserManagement() {
                   ) : u.status === "approved" ? (
                     <>
                       <Button variant="secondary" onClick={() => edit(u)}>
-                        Manage Site Access
+                        Project access
                       </Button>
                       {u.id !== "user-demo-employee" && (
                         <Button
@@ -370,7 +371,7 @@ function LocalUserManagement() {
       <Modal
         open={!!editing}
         onClose={() => setEditing(null)}
-        title={`${editing?.approve ? "Approve" : "Site access for"} ${editing?.user.fullName ?? ""}`}
+        title={`${editing?.approve ? "Approve" : "Project access for"} ${editing?.user.fullName ?? ""}`}
         description="Select any number of construction sites. Leaving every box unchecked gives no site access."
       >
         <form
