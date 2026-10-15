@@ -47,10 +47,10 @@ function LocalMySites({ companyId }: { companyId: string }) {
         empty="No construction sites assigned yet"
         columns={[
           {
-            title: "Construction site",
+            title: "Project name",
             render: (p) => <strong>{p.name}</strong>,
           },
-          { title: "Site", render: (p) => p.siteName },
+          { title: "Site location", render: (p) => p.location },
         ]}
       />
       <section className="content-section" aria-label="Completed sites">
@@ -59,7 +59,7 @@ function LocalMySites({ companyId }: { companyId: string }) {
           rows={db.projects.filter(p => p.companyId === companyId && p.status === "Completed")}
           empty="Completed sites will appear here with access to their history."
           columns={[
-            { title: "Construction site", render: p => <strong>{p.name}</strong> },
+            { title: "Project name", render: p => <strong>{p.name}</strong> },
             { title: "History", render: p => (
               <Link className="btn btn-secondary" href="/dashboard" onClick={() => selectWorkspace(p.companyId, p.id)}>
                 View history
@@ -74,10 +74,9 @@ function LocalMySites({ companyId }: { companyId: string }) {
         empty="No additional sites available."
         columns={[
           {
-            title: "Construction site",
+            title: "Project name",
             render: (s) => <strong>{s.name}</strong>,
           },
-          { title: "Site", render: (s) => s.siteName },
           {
             title: "Access",
             render: (s) =>
@@ -107,7 +106,7 @@ function LocalMySites({ companyId }: { companyId: string }) {
         rows={requests.filter((r) => r.userId === user?.id).toReversed()}
         empty="No site requests yet."
         columns={[
-          { title: "Site", render: (r) => siteName(r.projectId) },
+          { title: "Project name", render: (r) => siteName(r.projectId) },
           { title: "Requested", render: (r) => date(r.requestedAt) },
           { title: "Status", render: (r) => <Badge>{r.status}</Badge> },
           { title: "Message", render: (r) => r.optionalMessage || "—" },
@@ -241,7 +240,7 @@ function LocalUserManagement() {
               ),
             },
             {
-              title: "Site",
+              title: "Project name",
               render: (r) =>
                 db.projects.find((p) => p.id === r.projectId)?.name ??
                 "Deleted site",
@@ -411,7 +410,7 @@ function LocalUserManagement() {
                     <strong>{p.name}</strong>
                     <small>
                       {db.companies.find((c) => c.id === p.companyId)?.name} ·{" "}
-                      {p.siteName}
+                      {p.location}
                     </small>
                   </span>
                 </label>

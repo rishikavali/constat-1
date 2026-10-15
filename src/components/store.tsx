@@ -81,6 +81,8 @@ import {
   type MediaRecord,
 } from "@/lib/supabase/media";
 
+import { pendingSitePayload, type ProjectInput } from "@/lib/project-entry";
+
 export type IdentityMode = "loading" | "demo" | "supabase";
 
 type SignupInput = {
@@ -88,14 +90,6 @@ type SignupInput = {
   email: string;
   username: string;
   password: string;
-};
-
-type ProjectInput = {
-  name: string;
-  siteName: string;
-  location: string;
-  description: string;
-  startDate: string;
 };
 
 type ContextValue = {
@@ -796,15 +790,7 @@ export function StoreProvider({
       mode.data === "live"
         ? "create_pending_live_paid_site"
         : "create_pending_paid_site",
-      {
-        request_id: projectId,
-        target_organization: organizationId,
-        project_name: input.name.trim(),
-        site_label: input.siteName.trim(),
-        site_location: input.location.trim(),
-        details: input.description.trim(),
-        starts: input.startDate,
-      },
+      pendingSitePayload(input, organizationId, projectId),
     );
     if (result.error) throw new Error(result.error.message);
     await loadWorkspace(workspaceRef.current.authUser);

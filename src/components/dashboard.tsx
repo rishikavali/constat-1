@@ -316,7 +316,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
         <h2 className="period-label">
           <span className="live-dot" />
           {from === now && to === now ? "Today’s activity" : "Selected period"}
-          <span className="muted">· {project?.siteName}</span>
+          <span className="muted">· {project?.name}</span>
         </h2>
         <div className="dashboard-date-options" aria-busy={boundary.loading}>
           <DateRange

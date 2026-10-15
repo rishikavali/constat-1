@@ -155,10 +155,9 @@ export class Repository {
   // Deliberately minimal discovery catalogue: no location, costs, records or statistics.
   getSiteDirectory() {
     return this.access()
-      ? this.db.projects.map(({ id, name, siteName }) => ({
+      ? this.db.projects.map(({ id, name }) => ({
           id,
           name,
-          siteName,
         }))
       : [];
   }

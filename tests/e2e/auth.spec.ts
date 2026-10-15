@@ -195,8 +195,7 @@ test("registered owner signs up, creates a company and creates a project", async
   await page.getByRole("button", { name: "Add Site", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Project name").fill("Bridge Package");
-  await dialog.getByLabel("Site name").fill("River Crossing");
-  await dialog.getByLabel("Location").fill("Pune");
+  await dialog.getByLabel("Site location").fill("Pune");
   await dialog.getByRole("button", { name: "Save site and continue" }).click();
   await expect(dialog.getByRole("heading", { name: "Continue checkout for Bridge Package" })).toBeVisible();
   await dialog.getByRole("button", { name: "Close", exact: true }).click();

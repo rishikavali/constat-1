@@ -185,8 +185,7 @@ test("project isolation, backup round-trip, reset persistence, and sample reload
   await page.getByRole("button", { name: "Add project", exact: true }).click();
   await form(page, {
     "Project name": "Second site",
-    "Site name": "Block B",
-    Location: "Pune",
+    "Site location": "Pune",
   });
   await page.getByRole("button", { name: "Save record", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -286,8 +285,7 @@ test("company, machinery and employee registry CRUD from an empty workspace", as
     .click();
   await form(page, {
     "Project name": "New Tower",
-    "Site name": "Site 1",
-    Location: "Chennai",
+    "Site location": "Chennai",
   });
   await page.getByRole("button", { name: "Save record", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);

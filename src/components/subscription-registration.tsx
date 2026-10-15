@@ -272,8 +272,8 @@ export function SubscriptionRegistration() {
               [
                 ["email", "Email Address", "email"],
                 ["companyName", "Company Name", "text"],
-                ["siteName", "Site Name", "text"],
-                ["location", "Site Location", "text"],
+                ["siteName", "Project name", "text"],
+                ["location", "Site location", "text"],
                 ["startDate", "Site Start Date", "date"],
               ] as const
             ).map(([key, label, type]) => (

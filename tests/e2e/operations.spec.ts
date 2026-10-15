@@ -42,8 +42,7 @@ async function project(page: Page) {
   await page.getByRole("button", { name: "Add project", exact: true }).click();
   await fill(page, {
     "Project name": "Operations Test",
-    "Site name": "Block T",
-    Location: "Chennai",
+    "Site location": "Chennai",
   });
   await save(page);
   await page.getByLabel("Current project").selectOption({ label: "Operations Test — Chennai" });

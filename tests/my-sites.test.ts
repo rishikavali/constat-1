@@ -116,6 +116,23 @@ beforeEach(() => {
 });
 
 describe("consolidated My Sites", () => {
+  it("uses Project name and location without showing the legacy site name", () => {
+    const html = render();
+    expect(html).toContain("Project name");
+    expect(html).toContain("Test location");
+    expect(html).not.toMatch(/Location selected|Location other|Location finished/);
+    for (const role of ["Super Admin", "Employee"]) {
+      store.mode = "demo";
+      store.role = role;
+      const demo = render();
+      expect(demo).toContain("Project name");
+      expect(demo).toContain("Site location");
+      expect(demo).not.toContain("Block A · Hyderabad");
+      expect(demo).not.toContain("Another site");
+      expect(demo).not.toContain("<th>Site</th>");
+    }
+  });
+
   it("keeps management attached to each row, independent of the selected site", () => {
     const html = render();
     expect(html).toContain("My Sites");

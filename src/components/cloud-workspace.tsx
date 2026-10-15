@@ -191,7 +191,6 @@ export function CloudMySites() {
   const [error, setError] = useState("");
   const [form, setForm] = useState({
     name: "",
-    siteName: "",
     location: "",
     description: "",
     startDate: today(),
@@ -233,11 +232,10 @@ export function CloudMySites() {
           action={role === "Super Admin" && <Button onClick={() => { setCheckoutSite(null); setOpen(true); }}>Add Site</Button>}
           columns={[
             {
-              title: "Site",
+              title: "Project name",
               render: (project) => (
                 <div className="site-row-details">
                   <div className="site-name-line"><strong>{project.name}</strong><Badge>{project.status}</Badge></div>
-                  <small className="cell-sub">{project.site_name}</small>
                   <small className="cell-sub">{project.location} · Started {displayDate(project.start_date)}</small>
                 </div>
               ),
@@ -277,8 +275,8 @@ export function CloudMySites() {
             event.preventDefault();
             if (creating.current) return;
             setError("");
-            if (!form.name.trim() || !form.siteName.trim() || !form.location.trim()) {
-              setError("Project name, site name and location are required.");
+            if (!form.name.trim() || !form.location.trim()) {
+              setError("Project name and site location are required.");
               return;
             }
             creating.current = true;
@@ -302,10 +300,7 @@ export function CloudMySites() {
           <Field label="Project name" required>
             <input maxLength={200} value={form.name} onChange={(event) => set("name", event.target.value)} />
           </Field>
-          <Field label="Site name" required>
-            <input maxLength={200} value={form.siteName} onChange={(event) => set("siteName", event.target.value)} />
-          </Field>
-          <Field label="Location" required>
+          <Field label="Site location" required>
             <input maxLength={200} value={form.location} onChange={(event) => set("location", event.target.value)} />
           </Field>
           <Field label="Start date" required>

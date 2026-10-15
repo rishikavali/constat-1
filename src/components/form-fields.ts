@@ -33,8 +33,7 @@ export const fields: Partial<Record<Collection, Config[]>> = {
   ],
   projects: [
     { key: "name", label: "Project name" },
-    { key: "siteName", label: "Site name" },
-    { key: "location", label: "Location" },
+    { key: "location", label: "Site location" },
     { key: "startDate", label: "Start date", type: "date" },
     {
       key: "status",

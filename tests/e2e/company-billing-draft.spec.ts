@@ -42,8 +42,7 @@ test("a company Admin can save independent pending sites without payment or acti
   await page.getByRole("button", { name: "Add Site", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Project name").fill(projectName);
-  await dialog.getByLabel("Site name").fill(projectName);
-  await dialog.getByLabel("Location").fill("Local test site");
+  await dialog.getByLabel("Site location").fill("Local test site");
   await dialog.getByRole("button", { name: "Save site and continue" }).click();
   await expect(dialog.getByRole("heading", { name: `Continue checkout for ${projectName}` })).toBeVisible();
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
@@ -55,8 +54,7 @@ test("a company Admin can save independent pending sites without payment or acti
   await expect(subscriptions).toContainText("₹2,999/month");
   await page.getByRole("button", { name: "Add Site", exact: true }).first().click();
   await dialog.getByLabel("Project name").fill(secondProjectName);
-  await dialog.getByLabel("Site name").fill(secondProjectName);
-  await dialog.getByLabel("Location").fill("Second local test site");
+  await dialog.getByLabel("Site location").fill("Second local test site");
   await dialog.getByRole("button", { name: "Save site and continue" }).click();
   await expect(dialog.getByRole("heading", { name: `Continue checkout for ${secondProjectName}` })).toBeVisible();
   await dialog.getByRole("button", { name: "Close", exact: true }).click();

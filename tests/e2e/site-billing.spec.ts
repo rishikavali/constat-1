@@ -29,8 +29,7 @@ test("Add Site stays locked until exact server settlement, survives checkout can
   await page.getByRole("button", { name: "Add Site", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Project name").fill(`Paid site ${suffix}`);
-  await dialog.getByLabel("Site name").fill("New site");
-  await dialog.getByLabel("Location").fill("Disposable local");
+  await dialog.getByLabel("Site location").fill("Disposable local");
   await dialog.getByRole("button", { name: "Save site and continue" }).click();
   await expect(dialog.getByRole("heading", { name: `Continue checkout for Paid site ${suffix}` })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Test Razorpay checkout" })).toBeVisible();

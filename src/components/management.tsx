@@ -52,15 +52,10 @@ export function LocalSiteManagement({
   const completed = projects.filter(p => p.status === "Completed");
   const projectColumns: { title: string; render: (project: Project) => React.ReactNode }[] = [
     {
-      title: "Project / site",
-      render: (r) => (
-        <div>
-          <strong>{r.name}</strong>
-          <small className="cell-sub">{r.siteName}</small>
-        </div>
-      ),
+      title: "Project name",
+      render: (r) => <strong>{r.name}</strong>,
     },
-    { title: "Location", render: (r) => r.location },
+    { title: "Site location", render: (r) => r.location },
     { title: "Start date", render: (r) => displayDate(r.startDate) },
     { title: "Status", render: (r) => <Badge>{r.status}</Badge> },
     {

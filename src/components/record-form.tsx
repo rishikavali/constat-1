@@ -8,7 +8,9 @@ import {
   units,
   MaterialType,
   MaterialTransaction,
+  Project,
 } from "@/lib/models";
+import { projectEntryPayload } from "@/lib/project-entry";
 import { recordDefinition } from "@/lib/versioned-tracking";
 import { TrackingDefinitionProvider, useLegacyHistory } from "./tracking-display";
 import { materialEntryPayload } from "@/lib/material-entry";
@@ -73,6 +75,8 @@ export function RecordForm<K extends Collection>({
       companyId,
       ...(defaultMetricForRecord(collection,values)?{trackingValues}:{}),
     };
+    if (collection === "projects")
+      Object.assign(data, projectEntryPayload(data, record as Project | undefined));
     if (collection === "diesel") data.legacyMissingBill = false;
     if (collection === "transactions") {
       Object.assign(
