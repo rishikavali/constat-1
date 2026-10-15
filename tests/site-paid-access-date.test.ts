@@ -310,3 +310,11 @@ it("retains the site's historical date range after confirmed completion and expi
   expect(result).toBeDefined();
   expect(m.backend).toHaveBeenCalled();
 });
+
+it("retains historical date limits when a reopened site expires without being completed again", async () => {
+  m.access.mockResolvedValue({ data: "history", error: null });
+  expect(await siteDashboardDateBoundary(siteA)).toEqual({
+    minimumDate: "2026-09-11",
+    basis: "first_verified_paid_period",
+  });
+});

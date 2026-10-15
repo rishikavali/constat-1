@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useStore } from "./store";
 import { Button, Modal } from "./ui";
+import { RenewSiteButton } from "./renew-site";
 
 export function CompleteSiteButton({ project }: { project: { id: string; name: string; organization_id: string } }) {
   const { role, refreshWorkspace } = useStore();
@@ -63,7 +64,10 @@ export function CompletedSites({ projects }: { projects: Array<{ id: string; nam
     <h2>Completed sites</h2>
     {!completed.length ? <p className="muted">Completed sites will appear here with read-only access to their history.</p> :
       completed.map(p => <div className="section-heading" key={p.id}><div><strong>{p.name}</strong><p className="muted">Read-only history{p.id in dates ? dates[p.id] ? ` · Renewal stops ${new Date(dates[p.id]!).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST` : " · No subscription to renew" : " · Loading cancellation date…"}</p></div>
-        <Link className="btn btn-secondary" href="/dashboard" onClick={() => selectWorkspace(p.organization_id, p.id)}>View history</Link>
+        <div className="form-actions">
+          <Link className="btn btn-secondary" href="/dashboard" onClick={() => selectWorkspace(p.organization_id, p.id)}>View history</Link>
+          <RenewSiteButton project={p} />
+        </div>
       </div>)}
     {dateError && <p role="alert">Cancellation dates could not be loaded. <Button variant="secondary" onClick={() => setRetry(n => n + 1)}>Retry</Button></p>}
   </section>;

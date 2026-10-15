@@ -43,7 +43,7 @@ export type Database = {
   public: {
     Tables: RegistrationTables & RazorpayTestTables & RazorpayLiveTables & {
       project_completions: {
-        Row: {project_id:string;organization_id:string;completed_by:string;completed_at:string;renewal_stops_at:string|null;subscription_id:string|null;payment_mode:string};
+        Row: {project_id:string;organization_id:string;completed_by:string;completed_at:string;renewal_stops_at:string|null;subscription_id:string|null;payment_mode:string;reopened_at:string|null;reopened_by:string|null};
         Insert: never; Update: never; Relationships: [];
       }
       default_tracking_entries: {
@@ -1732,6 +1732,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: RegistrationFunctions & RazorpayTestFunctions & RazorpayLiveFunctions & {
+      project_renewal_status: { Args: {target_project_id:string}; Returns: Json };
+      reopen_completed_site: { Args: {target_project:string;actor:string}; Returns: Json };
       finish_site_completion: { Args: {target_project:string;actor:string;facts:Json;checked:string}; Returns: Database["public"]["Tables"]["project_completions"]["Row"][] };
       release_rejected_site_cancellation: { Args: {target_link:string;target_mode:string}; Returns: undefined };
       preview_tracking_deletion: {

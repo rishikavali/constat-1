@@ -61,7 +61,7 @@ function SiteSubscription({ organizationId, project }: { organizationId: string;
     } catch (e) { setMessage(e instanceof Error ? e.message : "Subscription could not be checked."); }
     finally { reconciling.current = false; setBusy(false); }
   }
-  return <section className="content-section" aria-label={`Subscription for ${project.name}`}>
+  return <section id={`subscription-${project.id}`} className="content-section" aria-label={`Subscription for ${project.name}`}>
     <h3>{project.name}</h3>
     {error ? <p role="alert">{error} <Button onClick={() => setRetry(n => n + 1)}>Try again</Button></p> : !state ?
       <p role="status">Checking subscription…</p> : <>
@@ -86,11 +86,11 @@ function SiteSubscription({ organizationId, project }: { organizationId: string;
         {message && <p role="status">{message}</p>}
         <div className="form-actions">
           <Button type="button" variant="secondary" disabled={busy} onClick={() => void manage("recover")}>Recover missing payment updates</Button>
-          <Button type="button" variant="secondary" disabled={busy} onClick={() => void manage("status")}>Manage subscription</Button>
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => void manage("status")}>{state.requires_payment && state.status !== "paid" ? "Renew / payment options" : "Manage subscription"}</Button>
         </div>
         {management && <div>
           {management.replacementLinkId && state.requires_payment && state.status !== "paid" && billingCheckoutVisible && <div>
-            <p>An ended subscription needs a new authorization. The server will first verify that its invoices and all paid periods have ended. The old records remain intact; this does not cancel an active mandate.</p>
+            <p>An ended subscription needs a new authorization. Choose your payment method in Razorpay checkout. The server will first verify that its invoices and all paid periods have ended. The same site and its history are preserved. Authorization or a payment-method update alone does not extend paid access.</p>
             {!confirmReplace ? <Button disabled={busy} onClick={() => setConfirmReplace(true)}>Replace ended subscription</Button> :
               <RazorpayTestCheckout organizationId={organizationId} projectId={project.id} siteCount={1} disabled={busy} onBusyChange={setBusy} replaceLinkId={management.replacementLinkId} />}
           </div>}
@@ -100,7 +100,7 @@ function SiteSubscription({ organizationId, project }: { organizationId: string;
           {management.subscriptionStatus === "active" && management.cancellation === "none" && !confirmCancel &&
             <Button type="button" variant="secondary" disabled={busy} onClick={() => setConfirmCancel(true)}>Cancel at period end</Button>}
           {["pending", "halted", "paused"].includes(management.subscriptionStatus ?? "") && <p>A failed payment does not extend access. Resolve the existing subscription; another subscription will not be created automatically. If Razorpay cannot offer a payment-method change, contact support.</p>}
-          {management.retryUrl && <a className="btn btn-secondary" href={management.retryUrl} target="_blank" rel="noopener noreferrer">Resolve payment on Razorpay</a>}
+          {management.retryUrl && <><a className="btn btn-secondary" href={management.retryUrl} target="_blank" rel="noopener noreferrer">Update payment method / resolve payment on Razorpay</a><p>Razorpay offers the methods supported for this subscription. Access changes only after a verified paid period.</p></>}
           {confirmCancel && <div role="group" aria-label="Confirm subscription cancellation">
             <p>Stop this site’s future renewals? Access lasts only through its verified paid period. This does not issue a refund or delete site records. Existing free-site access is unchanged.</p>
             <Button type="button" disabled={busy} onClick={() => void manage("cancel")}>Confirm period-end cancellation</Button>

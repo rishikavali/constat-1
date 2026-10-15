@@ -43,8 +43,16 @@ async function startCheckout(request: NextRequest) {
   const { data: project, error: projectError } = await admin.supabase.from("projects")
     .select("id, requires_payment").eq("organization_id", organizationId).eq("id", projectId).maybeSingle();
   if (projectError) return NextResponse.json({ error: "Site could not be checked." }, { status: 503 });
-  if (!project?.requires_payment) {
-    return NextResponse.json({ error: "Existing free sites do not need another checkout." }, { status: 409 });
+  if (!project) return NextResponse.json({ error: "Site access is not available." }, { status: 403 });
+  if (!project.requires_payment) {
+    // Only an explicitly reopened subscription site can use its existing
+    // replacement flow; do not convert ordinary legacy/free sites.
+    const renewal = await admin.supabase.rpc("project_renewal_status", { target_project_id: projectId });
+    const details = renewal.data as { reopened?: boolean; requiresPayment?: boolean } | null;
+    if (renewal.error) return NextResponse.json({ error: "Site renewal could not be checked." }, { status: 503 });
+    if (!details?.reopened || !details.requiresPayment) {
+      return NextResponse.json({ error: "Existing free sites do not need another checkout." }, { status: 409 });
+    }
   }
   const projectIds = [projectId];
 

@@ -15,7 +15,7 @@ export async function completeSite(project: { id: string; organization_id: strin
   });
   const { data: existing, error } = await db.from("project_completions").select("*").eq("project_id", project.id).maybeSingle();
   if (error) throw new Error("Completion status could not be loaded. Please retry.");
-  if (existing) return { completed: true, effective: existing.renewal_stops_at };
+  if (existing && !existing.reopened_at) return { completed: true, effective: existing.renewal_stops_at };
   const link = await (mode === "test" ? testSiteLink : liveSiteLink)(project.organization_id, project.id);
   let facts: import("./complete-site").CompletionEvidence;
   if (!link) {

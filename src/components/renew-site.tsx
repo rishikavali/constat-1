@@ -1,0 +1,51 @@
+"use client";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { useStore } from "./store";
+import { Button, Modal } from "./ui";
+import { renewalMessage, renewalState, type SiteRenewalState } from "@/lib/site-renewal";
+
+export function RenewSiteButton({ project }: { project: { id: string; name: string; organization_id: string } }) {
+  const { role, refreshWorkspace, selectWorkspace } = useStore();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<SiteRenewalState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const inFlight = useRef(false);
+  async function renew(confirm: boolean) {
+    if (inFlight.current) return;
+    inFlight.current = true; setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/sites/${project.id}/renew`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ organizationId: project.organization_id, confirm }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Site renewal could not be checked.");
+      const result = renewalState(data, project.id);
+      setState(result);
+      if (confirm) {
+        await refreshWorkspace();
+        selectWorkspace(project.organization_id, project.id);
+        toast.success(renewalMessage(result));
+        setOpen(false);
+        router.push(`/projects#subscription-${project.id}`);
+      }
+    } catch (e) { setError(e instanceof Error ? e.message : "Site renewal could not be confirmed."); }
+    finally { inFlight.current = false; setBusy(false); }
+  }
+  if (role !== "Super Admin") return null;
+  return <>
+    <Button variant="secondary" onClick={() => { setOpen(true); setState(null); void renew(false); }}>Renew site</Button>
+    <Modal open={open} onClose={() => { if (!busy) setOpen(false); }} title={`Renew ${project.name}?`} description="Reopen the same site and keep all its history.">
+      <p>Reopening does not charge you, extend a paid period, or restart the cancelled subscription. Any later payment requires a separate checkout.</p>
+      {state && <p>{renewalMessage(state)}</p>}
+      {busy && <p role="status">Checking this site’s access…</p>}
+      {error && <p role="alert" className="error-message">{error}</p>}
+      <div className="form-actions">
+        <Button variant="secondary" disabled={busy} onClick={() => setOpen(false)}>Keep completed</Button>
+        {error && <Button variant="secondary" disabled={busy} onClick={() => void renew(false)}>Retry check</Button>}
+        <Button disabled={busy || !state || !!error} onClick={() => void renew(true)}>{state?.renewalNeeded ? "Reopen and choose payment" : "Reopen site"}</Button>
+      </div>
+    </Modal>
+  </>;
+}
