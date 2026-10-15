@@ -1846,8 +1846,12 @@ export function useStore() {
         }
       : db;
   const readOnly = useContext(SiteReadOnlyContext) || ctx.mode === "supabase" && ctx.workspace.projects.some(p => p.id === ctx.selection.projectId && p.status === "completed");
+  // Demo login can briefly have an empty saved selection. Match the visible
+  // site selector's existing fallback, using only this user's authorized sites.
+  const demoCompanyId = db.companies.find(c => c.id === ctx.selection.companyId)?.id ?? db.companies[0]?.id;
+  const demoProjectId = resolveProjectSelection(db.projects.filter(p => p.companyId === demoCompanyId), ctx.selection.projectId);
   const trackingMetricIds = role !== "Employee" ? null : ctx.mode === "supabase"
     ? employeeMetricIds(ctx.workspace.projectMemberships,ctx.selection.companyId,ctx.selection.projectId,ctx.workspace.authUser?.id ?? "")
-    : ctx.auth.getAccess()?.trackingMetricIds?.[ctx.selection.projectId] ?? [];
+    : ctx.auth.getAccess()?.trackingMetricIds?.[demoProjectId] ?? [];
   return { ...ctx, db: operationalDb, ...account, purchaseRequests, role, readOnly, trackingMetricIds };
 }
