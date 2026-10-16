@@ -42,6 +42,7 @@ import { Empty } from "./ui";
 import { CustomTrackingPage } from "./custom-tracking";
 import { MachineryPage } from "./cloud-machinery";
 import { DailyWorkPage } from "./cloud-daily-work";
+import { WorkActivitiesPage } from "./work-activities";
 import { CloudDomainGate } from "./cloud-domain";
 import { CloudBillingGate } from "./cloud-billing-gate";
 import { SidebarGroup } from "./sidebar-group";
@@ -176,7 +177,7 @@ export function AppShell() {
         id: group.id,
         label: group.name,
         description: group.description,
-        items: tracking
+        items: [...tracking
           .filter((item) => item.group === group.id)
           .map((item) => ({
             href: item.href,
@@ -187,6 +188,10 @@ export function AppShell() {
                 .find((original) => original.href === item.href)?.icon ??
               SlidersHorizontal,
           })),
+          ...(group.id === "Daily Work" && (role === "Super Admin" || tracking.some(item => item.group === group.id))
+            ? [{ href: role === "Super Admin" ? "/work-activities/new" : "/work-activities", label: role === "Super Admin" ? "Add work activity" : "Activities & history", icon: NotebookPen }]
+            : []),
+        ],
       })),
     { ...groups[groups.length - 1], id: "settings" },
   ].map((group) => ({
@@ -286,6 +291,10 @@ export function AppShell() {
       </CloudDomainGate>
     ) : pathname === "/machinery" ? (
       <MachineryPage key={projectId} {...props} />
+    ) : pathname === "/work-activities" || pathname === "/work-activities/new" ? (
+      <CloudDomainGate domains={["customTracking"]}>
+        <WorkActivitiesPage key={`${projectId}:${pathname}`} projectId={projectId} add={pathname.endsWith("/new")} />
+      </CloudDomainGate>
     ) : pathname === "/work" ? (
       <DailyWorkPage key={projectId} {...props} />
     ) : ["/employees", "/non-technical-employees"].includes(pathname) ? (
@@ -362,7 +371,9 @@ export function AppShell() {
       />
     );
   const selectedTemplate = trackingItems.find(item=>item.href===pathname&&!("retired" in item));
-  const content = selectedTemplate && projectId ? <CloudDomainGate domains={["customTracking"]}><VersionedTrackingPage key={`${projectId}:${selectedTemplate.id}`} id={selectedTemplate.id as import("@/lib/default-tracking").DefaultMetricId} projectId={projectId} legacy={baseContent}/></CloudDomainGate> : baseContent;
+  const content = selectedTemplate && projectId ? <CloudDomainGate domains={["customTracking"]}>
+    {selectedTemplate.id === "work" && <div className="metric-record-toolbar"><Link href="/work-activities">Work activities</Link><span>Earlier Daily Work records · original history and fields</span></div>}
+    <VersionedTrackingPage key={`${projectId}:${selectedTemplate.id}`} id={selectedTemplate.id as import("@/lib/default-tracking").DefaultMetricId} projectId={projectId} legacy={baseContent}/></CloudDomainGate> : baseContent;
   return (
     <div
       className={`app-shell ${sidebarCollapsed ? "sidebar-is-collapsed" : ""}`}

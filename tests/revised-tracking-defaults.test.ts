@@ -72,10 +72,10 @@ describe("revised tracking defaults", () => {
       ],
       ["Steel", "Cement", "Fine Aggregate", "Coarse Aggregate"],
       ["Daily Expenses"],
-      ["Daily Work"],
+      [],
       ["Stores", "Reports / Issues"],
     ]);
-    expect(items).toHaveLength(14);
+    expect(items).toHaveLength(13);
   });
   it("upgrades old visibility choices once without moving custom groups or changing recorded data", () => {
     const old = {
@@ -288,7 +288,7 @@ describe("revised tracking defaults", () => {
     ).toBe(true);
     expect(
       workspaceTrackingItems(state.db, site).some((i) => i.id === "work"),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       trackingLayout(state.db, site)
         .groups.flatMap((g) => g.items)

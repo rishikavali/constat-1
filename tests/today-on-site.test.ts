@@ -55,7 +55,7 @@ describe("Today on site", () => {
     const items = todayOnSiteItems(db, site, date);
     expect(
       items.filter((item) => item.recorded).map((item) => item.id),
-    ).toEqual(["attendance", "labour", "work"]);
+    ).toEqual(["attendance", "labour"]);
     const html = render(db);
     expect(text(html)).toContain("All caught up for today");
     expect(text(html).match(/Recorded today/g)).toHaveLength(1);
@@ -68,14 +68,14 @@ describe("Today on site", () => {
     const db = unused();
     db.attendance = [{ ...seed().attendance[0], date }];
     const html = render(db);
-    expect(html.indexOf('aria-label="Open Daily Work"')).toBeLessThan(
+    expect(html.indexOf('aria-label="Open Labour Count / Day"')).toBeLessThan(
       html.indexOf('aria-label="Review Daily Attendance"'),
     );
     expect(html.indexOf('aria-label="Open Labour Count / Day"')).toBeLessThan(
       html.indexOf('aria-label="Optional site entries"'),
     );
     expect(text(html)).not.toContain("All caught up");
-    expect(text(html).match(/Not recorded today/g)).toHaveLength(2);
+    expect(text(html).match(/Not recorded today/g)).toHaveLength(1);
   });
   it("shows only the most urgent unresolved issue for this site, regardless of its date", () => {
     const db = unused();
@@ -145,18 +145,17 @@ describe("Today on site", () => {
     ];
     expect(render(db)).not.toContain('aria-label="Current site issue"');
   });
-  it("keeps the six existing entry destinations and marks optional absence neutrally", () => {
+  it("keeps enabled entry destinations and marks optional absence neutrally", () => {
     const html = render(unused());
     for (const route of [
       "attendance",
       "labour",
-      "work",
       "diesel",
       "steel",
       "accounts",
     ])
       expect(html).toContain(`href="/${route}"`);
-    expect(text(html).match(/Not recorded today/g)).toHaveLength(3);
+    expect(text(html).match(/Not recorded today/g)).toHaveLength(2);
     expect(text(html).match(/No entry today/g)).toHaveLength(3);
     expect(html).not.toContain('class="stat"');
   });
@@ -174,7 +173,7 @@ describe("Today on site", () => {
       "materials",
       "accounts",
     ]);
-    expect(todayOnSiteItems(db, "another-site", date)).toHaveLength(6);
+    expect(todayOnSiteItems(db, "another-site", date)).toHaveLength(5);
     const html = render(db);
     expect(html).not.toContain('href="/diesel"');
     expect(html).not.toContain('href="/labour"');
@@ -185,7 +184,7 @@ describe("Today on site", () => {
     expect(text(html)).toContain(
       "Your site is ready. Add your first entry to see activity and trends here.",
     );
-    expect(html).toContain('class="btn btn-secondary" href="/work"');
+    expect(html).toContain('class="btn btn-secondary" href="/attendance"');
     expect(html).not.toContain('class="today-on-site-items"');
     expect(text(html)).not.toMatch(/\b0\b/);
   });
@@ -197,7 +196,7 @@ describe("Today on site", () => {
     expect(failed).toContain('aria-label="Retry Daily Attendance"');
     const loading = render(unused(), { ...ready, workforce: "loading" });
     expect(text(loading).match(/Loading…/g)).toHaveLength(2);
-    expect(text(loading).match(/Not recorded today/g)).toHaveLength(1);
+    expect(text(loading)).not.toContain("Not recorded today");
     const newFailed = render(unused(), { ...ready, dailyWork: "error" }, false);
     expect(text(newFailed)).toContain("Today's entry status is unavailable.");
     expect(text(newFailed)).not.toContain("No entry today");

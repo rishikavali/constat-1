@@ -145,7 +145,7 @@ describe("removed tracking items", () => {
     expect(repo.getSnapshot().projects).toHaveLength(2);
     expect(
       workspaceTrackingItems(repo.getSnapshot(), "other-site"),
-    ).toHaveLength(14);
+    ).toHaveLength(13);
   });
   it("deletes machinery with diesel dependencies, keeps reports, and never changes another site's data", () => {
     const repo = setup();

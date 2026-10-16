@@ -18,6 +18,7 @@ function setup() {
   });
   repo.setAccessProvider(() => ({ role: "Super Admin", projectIds: [] }));
   repo.replace(createSeed("data:image/png;base64,test"));
+  repo.save("trackingWorkspaces", siteTrackingWorkspace(repo.getSnapshot(), repo.getSnapshot().projects[0].id));
   return repo;
 }
 describe("site workspace tracking", () => {
@@ -43,7 +44,7 @@ describe("site workspace tracking", () => {
     expect(repo.getSnapshot().labour).toEqual(before.labour);
     repo.save("trackingWorkspaces", loadTrackingDefaults(settings));
     repo.save("trackingWorkspaces", loadTrackingDefaults(settings));
-    expect(workspaceTrackingItems(repo.getSnapshot(), site)).toHaveLength(14);
+    expect(workspaceTrackingItems(repo.getSnapshot(), site)).toHaveLength(13);
     expect(repo.getSnapshot().trackingWorkspaces).toHaveLength(1);
   });
   it("preserves custom selections and zero-valued entries when restoring defaults", () => {

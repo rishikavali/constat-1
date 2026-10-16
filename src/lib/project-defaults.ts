@@ -10,17 +10,8 @@ export function addProjectDefaults(db: Database, projectId: string) {
     updatedAt: stamp,
     status: "Active" as const,
   });
-  for (const name of ["Earthwork", "Blasting"])
-    if (
-      !db.workActivities.some(
-        (r) => r.projectId === projectId && r.name === name,
-      )
-    )
-      db.workActivities.push({
-        ...base(),
-        name,
-        defaultUnit: name === "Earthwork" ? "m³" : "",
-      });
+  // New sites start with an empty Daily Work group. Activities are configured
+  // through the shared metric editor; existing legacy activities stay intact.
   for (const name of initialAccountCategories)
     if (
       !db.accountCategories.some(

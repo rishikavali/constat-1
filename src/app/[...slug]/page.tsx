@@ -12,7 +12,7 @@ export async function generateMetadata({
     ? { title: "Manage Metrics — ConStat" }
     : slug.length === 1 && slug[0] === "my-sites"
       ? { title: "My Sites — ConStat" }
-      : slug.length === 1 && slug[0] === "profile" ? { title: "Profile — ConStat" } : {};
+      : slug.length === 1 && slug[0] === "profile" ? { title: "Profile — ConStat" } : slug[0] === "work-activities" ? { title: "Daily Work — ConStat" } : {};
 }
 
 export default function Page() {

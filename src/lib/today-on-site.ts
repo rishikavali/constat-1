@@ -35,11 +35,11 @@ const entryScreens = [
   {
     id: "work",
     label: "Daily Work",
-    href: "/work",
+    href: "/work-activities",
     collection: "workLogs",
-    source: "dailyWork",
+    source: "customTracking",
     daily: true,
-    action: "Record daily work",
+    action: "Record work activity",
   },
   {
     id: "diesel",
@@ -77,12 +77,15 @@ export function todayOnSiteItems(
   date: string,
 ) {
   db=projectVersionedEntries(db);
+  const visible = workspaceTrackingItems(db, projectId);
+  const workActivities = visible.filter(item => item.group === "Daily Work" && item.id.startsWith("custom:") &&
+    db.customTrackingDefinitions.some(definition => `custom:${definition.id}` === item.id && definition.status === "Active"));
   const enabled = new Set(
-    workspaceTrackingItems(db, projectId).map((item) => item.id),
+    visible.map((item) => item.id),
   );
   return entryScreens
     .filter((item) =>
-      item.id === "materials"
+      item.id === "work" ? workActivities.length > 0 : item.id === "materials"
         ? ["steel", "cement", "fine-aggregate", "coarse-aggregate"].some((id) =>
             enabled.has(id),
           )
@@ -90,7 +93,8 @@ export function todayOnSiteItems(
     )
     .map((item) => ({
       ...item,
-      ...(item.id!=="materials"?{label:defaultMetricLabel(db,projectId,item.id as DefaultMetricId,item.label),action:siteTrackingWorkspace(db,projectId).defaultMetricOverrides?.some(row=>row.id===item.id)?`Record ${defaultMetricLabel(db,projectId,item.id as DefaultMetricId)}`:item.action}:{}),
+      ...(item.id === "work" ? { label: siteTrackingWorkspace(db, projectId).defaultGroupOverrides?.find(group => group.id === "Daily Work")?.name ?? "Daily Work" } : {}),
+      ...(item.id!=="materials" && item.id!=="work"?{label:defaultMetricLabel(db,projectId,item.id as DefaultMetricId,item.label),action:siteTrackingWorkspace(db,projectId).defaultMetricOverrides?.some(row=>row.id===item.id)?`Record ${defaultMetricLabel(db,projectId,item.id as DefaultMetricId)}`:item.action}:{}),
       ...(item.id === "materials"
         ? {
             href: workspaceTrackingItems(db, projectId).find((row) =>
@@ -103,7 +107,7 @@ export function todayOnSiteItems(
             )!.href,
           }
         : {}),
-      recorded: db.defaultTrackingEntries.some(row=>row.projectId===projectId&&row.date===date&&(item.id==="materials" ? ["steel","cement","fine-aggregate","coarse-aggregate"].includes(row.metricId)&&enabled.has(row.metricId) : item.id===row.metricId)) || db[item.collection].some(
+      recorded: item.id === "work" ? db.customTrackingEntries.some(row => row.projectId === projectId && row.date === date && workActivities.some(activity => activity.id === `custom:${row.definitionId}`)) : db.defaultTrackingEntries.some(row=>row.projectId===projectId&&row.date===date&&(item.id==="materials" ? ["steel","cement","fine-aggregate","coarse-aggregate"].includes(row.metricId)&&enabled.has(row.metricId) : item.id===row.metricId)) || db[item.collection].some(
         (row) =>
           row.projectId === projectId &&
           row.date === date &&

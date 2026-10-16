@@ -28,7 +28,7 @@ import { Badge, Button, Field, Modal, PageHeading, Table } from "./ui";
 import { TrackingWorkspaceSettings } from "./tracking-workspace";
 import { MetricParametersEditor, newParameter } from "./tracking-parameters";
 
-function MetricForm({
+export function MetricForm({
   projectId,
   definition,
   initialGroup,
@@ -61,6 +61,7 @@ function MetricForm({
       ));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const workActivity = !definition && initialGroup === "Daily Work";
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (saving) return;
@@ -105,19 +106,19 @@ function MetricForm({
     <Modal
       open
       onClose={onClose}
-      title={definition ? "Configure tracking metric" : "Add metric"}
+      title={definition ? "Configure tracking metric" : workActivity ? "Add work activity" : "Add metric"}
       description={`Define the parameters for ${workspaceTrackingGroups(siteTrackingWorkspace(db, projectId)).find((item) => item.id === group)?.name ?? "this group"}.`}
     >
       <form className="metric-configuration-form" onSubmit={submit}>
         <fieldset disabled={saving} className="metric-form-fields">
           <div className="form-grid">
-            <Field label="Metric name" required>
+            <Field label={workActivity ? "Activity name" : "Metric name"} required>
               <input
                 required
                 maxLength={200}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Drilling"
+                placeholder={workActivity ? "e.g. Earthwork" : "e.g. Drilling"}
               />
             </Field>
             {definition && (
@@ -186,7 +187,7 @@ function MetricForm({
             Cancel
           </Button>
           <Button type="submit" disabled={saving}>
-            {saving ? "Saving…" : "Save metric"}
+            {saving ? "Saving…" : workActivity ? "Save activity" : "Save metric"}
           </Button>
         </div>
       </form>
@@ -417,6 +418,9 @@ export function CustomTrackingPage({
       ) : (
         <>
           <div className="metric-record-toolbar">
+            {siteTrackingWorkspace(db, projectId).customItems.some(item => item.definitionId === metricId && item.group === "Daily Work") && (
+              <Link href="/work-activities">Work activities & history</Link>
+            )}
             <Link href="/custom-tracking">Manage Metrics</Link>
             <Badge>{definition.status}</Badge>
             <div className="metric-history-filter">

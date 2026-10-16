@@ -257,7 +257,7 @@ export function TrackingWorkspaceSettings({
       )}
       <div className="tracking-workspace-groups" aria-busy={busy}>
         {layout.active.map((group) => {
-          const items = group.items.filter((item) => !item.hidden);
+          const items = group.items.filter((item) => !item.hidden && item.id !== "work");
           return (
             <section
               key={group.id}
@@ -334,7 +334,7 @@ export function TrackingWorkspaceSettings({
               </ul>
               {!items.length && (
                 <p className="tracking-workspace-empty">
-                  No active metrics. Add a metric or restore one below.
+                  {group.id === "Daily Work" ? "No work activities yet. Add a work activity to start recording this site's work." : "No active metrics. Add a metric or restore one below."}
                 </p>
               )}
               {isAdmin && (
@@ -342,12 +342,13 @@ export function TrackingWorkspaceSettings({
                   variant="secondary"
                   className="tracking-group-add"
                   disabled={busy}
-                  aria-label={`Add metric to ${group.name}`}
+                  aria-label={group.id === "Daily Work" ? "Add work activity" : `Add metric to ${group.name}`}
                   onClick={() => onEditMetric("new", group.id)}
                 >
-                  <Plus size={15} /> Add metric
+                  <Plus size={15} /> {group.id === "Daily Work" ? "Add work activity" : "Add metric"}
                 </Button>
               )}
+              {group.id === "Daily Work" && <p className="hint"><Link href="/work-activities">Work activities & earlier records</Link></p>}
             </section>
           );
         })}

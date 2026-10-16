@@ -96,7 +96,8 @@ export const trackingItems = [
     href: "/coarse-aggregate",
   },
   { id: "stores", label: "Stores", group: "Site Operations", href: "/stores" },
-  { id: "work", label: "Daily Work", group: "Daily Work", href: "/work" },
+  // Keep the stable template for old records and configuration versions only.
+  { id: "work", legacyOnly: true, label: "Daily Work", group: "Daily Work", href: "/work" },
   {
     id: "accounts",
     label: "Daily Expenses",
@@ -279,6 +280,7 @@ export function workspaceTrackingItems(db: Database, projectId: string) {
   const builtins = configuredDefaultItems(settings).filter(
     (item) =>
       !("retired" in item) &&
+      !("legacyOnly" in item) &&
       !settings.hiddenItems.includes(item.id) &&
       !(settings.hiddenGroups ?? []).includes(item.group) &&
       !(settings.deletedItems ?? []).includes(item.id) &&
@@ -331,6 +333,7 @@ export function loadTrackingDefaults(
     defaultsVersion: 2,
     defaultGroupOverrides: [],
     defaultMetricOverrides: (settings.defaultMetricOverrides ?? []).flatMap(config => {
+      if (config.id === "work") return [config];
       const original = catalog[config.id as keyof typeof catalog];
       const extra = config.parameters.filter(p => !original.parameters.some(core => core.id === p.id));
       const item = trackingItems.find(item => item.id === config.id)!;
