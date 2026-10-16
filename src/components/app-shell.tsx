@@ -177,7 +177,7 @@ export function AppShell() {
         id: group.id,
         label: group.name,
         description: group.description,
-        items: [...tracking
+        items: tracking
           .filter((item) => item.group === group.id)
           .map((item) => ({
             href: item.href,
@@ -188,10 +188,6 @@ export function AppShell() {
                 .find((original) => original.href === item.href)?.icon ??
               SlidersHorizontal,
           })),
-          ...(group.id === "Daily Work" && (role === "Super Admin" || tracking.some(item => item.group === group.id))
-            ? [{ href: "/work-activities", label: "Activities & history", icon: NotebookPen }]
-            : []),
-        ],
       })),
     { ...groups[groups.length - 1], id: "settings" },
   ].map((group) => ({
@@ -204,10 +200,12 @@ export function AppShell() {
           )) &&
         (mode === "demo" || item.href !== "/purchase-requests"),
     ),
-  })).filter(group => group.id === "dashboard" || group.id === "settings" || group.items.length > 0);
+  })).filter(group => group.id === "dashboard" || group.id === "settings" || group.items.length > 0 || (group.id === "Daily Work" && role === "Super Admin"));
   const current = navigationGroups
     .flatMap((g) => g.items)
-    .find((i) => i.href === activePath);
+    .find((i) => i.href === activePath) ?? navigationGroups.find(
+      (group) => group.id === "Daily Work" && ["/work-activities", "/work-activities/new"].includes(activePath),
+    );
   const isTrackingGroup = (id: string) =>
     id !== "dashboard" && id !== "settings";
   const searchedGroups = searchSidebarGroups(navigationGroups, searchValue);
@@ -413,7 +411,10 @@ export function AppShell() {
               <SidebarGroup
                 label={g.label}
                 description={"description" in g ? g.description : undefined}
-                initiallyOpen={g.items.some((item) => item.href === activePath)}
+                href={g.id === "Daily Work" ? "/work-activities" : undefined}
+                active={g.id === "Daily Work" && activePath === "/work-activities"}
+                onNavigate={() => setMobileOpen(false)}
+                initiallyOpen={g.items.some((item) => item.href === activePath) || (g.id === "Daily Work" && activePath === "/work-activities")}
                 hidden={g.hidden}
                 searchQuery={isTrackingGroup(g.id) ? searchQuery : ""}
                 className={

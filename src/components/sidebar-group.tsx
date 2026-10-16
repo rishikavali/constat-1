@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 
 export function SidebarGroup({
@@ -11,6 +12,9 @@ export function SidebarGroup({
   hidden = false,
   description,
   searchQuery = "",
+  href,
+  active = false,
+  onNavigate,
 }: {
   label: string;
   initiallyOpen: boolean;
@@ -19,6 +23,9 @@ export function SidebarGroup({
   hidden?: boolean;
   description?: string;
   searchQuery?: string;
+  href?: string;
+  active?: boolean;
+  onNavigate?: () => void;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
   // Search expansion is temporary; toggling results never changes normal preferences.
@@ -41,27 +48,52 @@ export function SidebarGroup({
       </div>
     );
 
+  const toggle = (
+    <button
+      type="button"
+      className={`nav-group-toggle${href ? " nav-group-chevron" : ""}`}
+      aria-label={
+        href ? `${expanded ? "Collapse" : "Expand"} ${label}` : undefined
+      }
+      title={description || undefined}
+      aria-describedby={description ? `${panelId}-description` : undefined}
+      aria-expanded={expanded}
+      aria-controls={panelId}
+      onClick={() =>
+        searchQuery
+          ? setSearchState({ query: searchQuery, open: !expanded })
+          : setOpen((previous) => !previous)
+      }
+    >
+      {!href && <span>{label}</span>}
+      <ChevronRight size={15} aria-hidden="true" />
+    </button>
+  );
+
   return (
     <div
       className={`nav-group nav-group-collapsible ${className}`}
       hidden={hidden}
     >
-      <button
-        type="button"
-        className="nav-group-toggle"
-        title={description || undefined}
-        aria-describedby={description ? `${panelId}-description` : undefined}
-        aria-expanded={expanded}
-        aria-controls={panelId}
-        onClick={() =>
-          searchQuery
-            ? setSearchState({ query: searchQuery, open: !expanded })
-            : setOpen((previous) => !previous)
-        }
-      >
-        <span>{label}</span>
-        <ChevronRight size={15} aria-hidden="true" />
-      </button>
+      {href ? (
+        <div className="nav-group-heading">
+          <Link
+            href={href}
+            className="nav-group-page-link"
+            title={description || undefined}
+            aria-describedby={
+              description ? `${panelId}-description` : undefined
+            }
+            aria-current={active ? "page" : undefined}
+            onClick={onNavigate}
+          >
+            <span>{label}</span>
+          </Link>
+          {toggle}
+        </div>
+      ) : (
+        toggle
+      )}
       {description && (
         <span id={`${panelId}-description`} className="nav-group-description">
           {description}

@@ -281,7 +281,8 @@ textarea::placeholder {
 .nav-group {
   margin-bottom: 21px;
 }
-.nav-group-toggle {
+.nav-group-toggle,
+.nav-group-page-link {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -299,11 +300,33 @@ textarea::placeholder {
   font-weight: 600;
   text-transform: uppercase;
 }
-.nav-group-toggle:hover {
+.nav-group-heading {
+  display: flex;
+  align-items: stretch;
+}
+.nav-group-page-link {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+.nav-group-page-link > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.nav-group-chevron {
+  flex-shrink: 0;
+  width: 36px;
+  padding: 8px;
+  justify-content: center;
+}
+.nav-group-toggle:hover,
+.nav-group-page-link:hover,
+.nav-group-page-link[aria-current="page"] {
   background: #efefef;
   color: #111;
 }
 .nav-group-toggle:focus-visible,
+.nav-group-page-link:focus-visible,
 .nav-link:focus-visible {
   outline: 2px solid #555;
   outline-offset: -2px;
