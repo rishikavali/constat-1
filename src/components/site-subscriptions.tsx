@@ -5,6 +5,7 @@ import Link from "next/link";
 import { entitlementFingerprint, notifySiteAccessChanged } from "@/lib/site-access-refresh";
 import { useStore } from "./store";
 import { Button, Modal } from "./ui";
+import { SiteReadOnlyContext } from "./site-read-only";
 import { RazorpayTestCheckout } from "./razorpay-test-checkout";
 import { billingUiMode, billingCheckoutVisible } from "@/lib/billing-mode";
 import { cancellationAccessMessage, renewalState, siteHistoryMessage, replacementRestriction, type SiteRenewalState } from "@/lib/site-renewal";
@@ -16,6 +17,7 @@ export function SiteSubscription({ organizationId, project, actions }: { organiz
   const { supabase } = useStore();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<State | null>(null);
+  const [checkedAt, setCheckedAt] = useState(() => Date.now());
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -28,6 +30,13 @@ export function SiteSubscription({ organizationId, project, actions }: { organiz
   const reconciling = useRef(false);
   const request = useRef(0);
   const previous = useRef<{ projectId: string; fingerprint: string } | null>(null);
+  useEffect(() => {
+    if (!state?.requires_payment || !state.period_end) return;
+    const remaining = Date.parse(state.period_end) - Date.now();
+    if (remaining <= 0) return;
+    const timer = window.setTimeout(() => setCheckedAt(Date.now()), Math.min(remaining, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [state, checkedAt]);
   const replacementBlocked = access?.projectId === project.id ? replacementRestriction(access) : "Checking current site access before renewal…";
   useEffect(() => {
     if (!open) return;
@@ -56,7 +65,7 @@ export function SiteSubscription({ organizationId, project, actions }: { organiz
         const fingerprint = entitlementFingerprint(next);
         if (previous.current?.projectId === project.id && previous.current.fingerprint !== fingerprint) notifySiteAccessChanged(project.id);
         previous.current = { projectId: project.id, fingerprint };
-        setState(next); setError("");
+        setState(next); setCheckedAt(Date.now()); setError("");
       } catch {
         if (active && id === counter.current) setError("Site subscription could not be checked.");
       }
@@ -102,7 +111,10 @@ export function SiteSubscription({ organizationId, project, actions }: { organiz
       <Button type="button" variant="secondary" aria-haspopup="dialog" disabled={busy || !state || !!error} onClick={() => { setOpen(true); void manage("status"); }}>
         {state?.requires_payment && state.status === "refund_review" ? "Review payment restriction" : state?.requires_payment && state.status !== "paid" ? "Renew / payment options" : "Manage subscription"}
       </Button>
-      {actions}
+      <SiteReadOnlyContext.Provider value={!state || !!error || state.requires_payment &&
+        !(state.status === "paid" && !!state.period_end && Date.parse(state.period_end) > checkedAt)}>
+        {actions}
+      </SiteReadOnlyContext.Provider>
     </div>
     <Modal open={open} onClose={() => { if (!busy) setOpen(false); }} title={`Subscription — ${project.name}`} description="Manage this site's subscription. Other sites are unaffected.">
       <div className="site-subscription-options">
@@ -132,7 +144,7 @@ export function SiteSubscription({ organizationId, project, actions }: { organiz
         </div>
         {management && <div>
           {management.replacementLinkId && state.requires_payment && state.status !== "paid" && billingCheckoutVisible && <div>
-            <p>An ended subscription needs a new authorization. Choose your payment method in Razorpay checkout. The server will first verify that its invoices and all paid periods have ended. The same site and its history are preserved. Authorization or a payment-method update alone does not extend paid access.</p>
+            <p>An ended subscription needs a new authorization. Choose your payment method in Razorpay checkout. The server will first verify that its invoices and all paid periods have ended. The new monthly cycle starts with the new paid subscription, not the old expiry; the unpaid gap is not charged. Access follows the verified paid invoice’s start and end dates, not when the webhook arrives. The same site and its history are preserved. Authorization or a payment-method update alone does not extend paid access.</p>
             {!confirmReplace ? <Button disabled={busy || !!replacementBlocked} onClick={() => setConfirmReplace(true)}>Replace ended subscription</Button> :
               <RazorpayTestCheckout organizationId={organizationId} projectId={project.id} siteCount={1} disabled={busy || !!replacementBlocked} onBusyChange={setBusy} replaceLinkId={management.replacementLinkId} />}
           </div>}

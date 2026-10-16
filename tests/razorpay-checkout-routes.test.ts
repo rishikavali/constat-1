@@ -62,6 +62,7 @@ describe("Test Mode checkout route boundaries", () => {
     project = { id: projectId, requires_payment: true };
     // Deliberately read-only: any attempt to write or settle billing fails this mock.
     mocks.admin.mockResolvedValue({ user: { id: userId }, supabase: {
+      rpc: vi.fn().mockResolvedValue({ data: { reopened: false, requiresPayment: false }, error: null }),
       from: (table: string) => {
         expect(table).toBe("projects");
         return { select: () => ({ eq: () => ({ eq: () => ({
@@ -235,6 +236,10 @@ describe("Test Mode checkout route boundaries", () => {
     expect(mocks.replace).toHaveBeenCalledWith(fixture.link.id, userId, expect.objectContaining({ invoices_checked: true, status: "cancelled" }), expect.any(String));
     expect(mocks.bind).toHaveBeenCalledWith(next.id, "sub_Replacement");
     expect(mocks.reserve).not.toHaveBeenCalled();
+    // Immediate provider start: neither the old expiry nor an unpaid gap is
+    // carried into the successor's schedule or charged as an add-on.
+    expect(mocks.create).toHaveBeenCalledWith({ plan_id: planId, quantity: 1,
+      total_count: 120, notes: subscriptionNotes(next) });
     // Repeated request returns the already bound successor; no second POST.
     mocks.replace.mockResolvedValue({ created: false, link: { ...next, subscription_id: "sub_Replacement" } });
     mocks.subscription.mockImplementation(async id => id === subscriptionId ? { ...fixture.subscription, status: "cancelled", ended_at: fixture.invoice.billing_end }

@@ -38,6 +38,7 @@ do $$ declare site uuid:=current_setting('fixture.site')::uuid;org uuid:=current
  perform pg_temp.assert((public.project_renewal_status(site)->>'canTrack')::boolean,'owner can track with cancelled subscription');
  insert into public.technical_employees(organization_id,project_id,name,designation,employee_type)
  values(org,site,'Rollback cancelled technical','Engineer','technical') returning id into employee;
+ perform set_config('fixture.employee',employee::text,true);
  update public.technical_employees set designation='Updated engineer' where id=employee;
  perform pg_temp.assert(found,'technical employee can be edited');
  insert into public.technical_employees(organization_id,project_id,name,designation,employee_type)
@@ -51,6 +52,8 @@ do $$ declare site uuid:=current_setting('fixture.site')::uuid;org uuid:=current
  insert into public.custom_tracking_entries(project_id,organization_id,definition_id,record_date,parameter_values)
  values(site,org,metric,day,'{"qty":"0"}') returning id into entry;
  perform set_config('fixture.custom',entry::text,true);
+ insert into storage.objects(bucket_id,name,owner_id)
+ values('constat-private-media',org||'/'||site||'/issues/'||entry||'/photo.jpg',auth.uid()::text);
  update public.custom_tracking_entries set parameter_values='{"qty":"2"}' where id=entry;
  perform pg_temp.assert(found,'custom activity edit succeeds');
  insert into public.project_memberships(organization_id,project_id,profile_id,status,granted_by)
@@ -75,7 +78,8 @@ reset role;
 update cancellation_test_entitlement_periods set period_end=now(),period_start=now()-interval '30 days';
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('fixture.owner'),'role','authenticated')::text,true);
 set local role authenticated;
-do $$ declare site uuid:=current_setting('fixture.site')::uuid;begin
+do $$ declare site uuid:=current_setting('fixture.site')::uuid; org uuid:=current_setting('fixture.org')::uuid;
+ path text:=org||'/'||site||'/issues/'||current_setting('fixture.custom')||'/photo.jpg';begin
  perform pg_temp.assert(public.project_renewal_status(site)->>'access'='history','expiry retains authorized history');
  perform pg_temp.assert(not (public.project_renewal_status(site)->>'canTrack')::boolean,'expiry blocks tracking');
  perform pg_temp.assert(exists(select 1 from public.labour_attendance where id=current_setting('fixture.entry')::uuid),'native history readable after expiry');
@@ -84,6 +88,49 @@ do $$ declare site uuid:=current_setting('fixture.site')::uuid;begin
    update public.labour_attendance set labour_count=3 where id=current_setting('fixture.entry')::uuid;
    raise exception 'FAIL: expired write accepted';
  exception when insufficient_privilege then null; end;
+ begin
+   delete from public.labour_attendance where id=current_setting('fixture.entry')::uuid;
+   raise exception 'FAIL: expired delete accepted';
+ exception when insufficient_privilege then null; end;
+ begin
+   insert into public.labour_attendance(project_id,organization_id,record_date,labour_count)
+   values(site,org,current_date+1,1);
+   raise exception 'FAIL: expired insert accepted';
+ exception when insufficient_privilege then null; end;
+ begin
+   insert into public.technical_employees(project_id,organization_id,name,designation,employee_type)
+   values(site,org,'Denied after expiry','Helper','non_technical');
+   raise exception 'FAIL: expired workforce insert accepted';
+ exception when insufficient_privilege then null; end;
+ update public.technical_employees set designation='Denied after expiry' where id=current_setting('fixture.employee')::uuid;
+ perform pg_temp.assert(not found,'expired workforce update blocked');
+ delete from public.technical_employees where id=current_setting('fixture.employee')::uuid;
+ perform pg_temp.assert(not found,'expired workforce deletion blocked');
+ begin
+   update public.custom_tracking_entries set parameter_values='{"qty":"9"}' where id=current_setting('fixture.custom')::uuid;
+   raise exception 'FAIL: expired activity update accepted';
+ exception when insufficient_privilege then null; end;
+ begin
+   delete from public.custom_tracking_entries where id=current_setting('fixture.custom')::uuid;
+   raise exception 'FAIL: expired activity deletion accepted';
+ exception when insufficient_privilege then null; end;
+ update public.project_memberships set status='revoked' where project_id=site and profile_id=current_setting('fixture.user')::uuid;
+ perform pg_temp.assert(not found,'already-open Project access form cannot save after expiry');
+ update public.projects set description='Denied after expiry' where id=site;
+ perform pg_temp.assert(not found,'expired site details edit blocked');
+ perform pg_temp.assert(exists(select 1 from storage.objects where name=path),'historical attachment still visible');
+ begin
+   insert into storage.objects(bucket_id,name,owner_id) values('constat-private-media',replace(path,'photo.jpg','new.jpg'),auth.uid()::text);
+   raise exception 'FAIL: expired upload accepted';
+ exception when insufficient_privilege then null; end;
+ update storage.objects set metadata='{"changed":true}' where name=path;
+ perform pg_temp.assert(not found,'expired attachment update blocked');
+ begin
+   delete from storage.objects where name=path;
+   perform pg_temp.assert(not found,'expired attachment deletion blocked');
+ exception when insufficient_privilege then null; end;
+ perform pg_temp.assert(not private.media_site_writable(path),'Storage API write/delete policy denies expired site');
+ perform pg_temp.assert(exists(select 1 from storage.objects where name=path),'attachment preserved after denied changes');
  perform pg_temp.assert((select status='active' from public.projects where id=site),'expiry does not complete construction');
 end $$;
 reset role;
@@ -95,4 +142,4 @@ set local role authenticated;
 select pg_temp.assert(not private.can_access_project(current_setting('fixture.site')::uuid),'unassigned actor cannot view');
 reset role;
 rollback;
-select 'PASS: cancelled status, unchanged paid expiry, both workforce types, native/custom writes, assignments, tracking grants, expiry/history, future period and isolation; all fixtures rolled back' result;
+select 'PASS: cancelled status, unchanged expiry, workforce/native/custom writes, assignments, grants, expiry blocks creates/edits/deletes/uploads/site edits and stale assignment saves, history/media preserved, future period and isolation; all fixtures rolled back' result;

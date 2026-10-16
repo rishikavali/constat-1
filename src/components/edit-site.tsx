@@ -1,21 +1,23 @@
 "use client";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { toast } from "sonner";
 import { siteDetailsSchema, type ProjectInput } from "@/lib/project-entry";
 import { updateSiteDetails } from "@/lib/supabase/projects";
 import type { WorkspaceProject } from "@/lib/supabase/workspace";
 import { useStore } from "./store";
 import { Button, Field, Modal } from "./ui";
+import { SiteReadOnlyContext } from "./site-read-only";
 
 type EditableSite = Pick<WorkspaceProject, "id" | "organization_id" | "name" | "location" | "description" | "status">;
 
 export function EditSiteButton({ project }: { project: EditableSite }) {
   const { role } = useStore();
   const [open, setOpen] = useState(false);
+  const readOnly = useContext(SiteReadOnlyContext);
   if (role !== "Super Admin" || project.status === "completed") return null;
   return <>
-    <Button variant="secondary" aria-haspopup="dialog" onClick={() => setOpen(true)}>Edit site</Button>
-    {open && <EditSiteForm key={project.id} project={project} onClose={() => setOpen(false)} />}
+    <Button variant="secondary" aria-haspopup="dialog" disabled={readOnly} onClick={() => setOpen(true)}>Edit site</Button>
+    {open && !readOnly && <EditSiteForm key={project.id} project={project} onClose={() => setOpen(false)} />}
   </>;
 }
 

@@ -6,7 +6,7 @@ import { Button } from "./ui";
 import { SiteReadOnlyContext } from "./site-read-only";
 import Link from "next/link";
 import { onSiteAccessChanged } from "@/lib/site-access-refresh";
-import { nextAccessCheck, siteHistoryMessage, renewalMessage, renewalState, type SiteRenewalState } from "@/lib/site-renewal";
+import { expireCachedSiteAccess, nextAccessCheck, siteHistoryMessage, renewalMessage, renewalState, type SiteRenewalState } from "@/lib/site-renewal";
 
 type Access = "history" | "completed" | "loading" | "legacy" | "covered" | "uncovered" | "expired" | "error";
 
@@ -20,7 +20,7 @@ export function CloudBillingGate({
   const { mode, supabase, role, refreshSiteData } = useStore();
   const request = useRef(0);
   const previousAccess = useRef<{ projectId: string; access: string; canTrack: boolean } | null>(null);
-  const [result, setResult] = useState<{ projectId: string; access: Access; renewal?: SiteRenewalState }>({
+  const [result, setResult] = useState<{ projectId: string; access: Access; renewal?: SiteRenewalState; checkFailed?: boolean }>({
     projectId: "",
     access: "loading",
   });
@@ -33,7 +33,7 @@ export function CloudBillingGate({
       });
       if (current !== request.current) return;
       if (error) throw new Error("Site access could not be checked.");
-      const renewal = renewalState(data, projectId);
+      const renewal = expireCachedSiteAccess(renewalState(data, projectId));
       if (!["history", "completed", "legacy", "covered", "uncovered", "expired"].includes(renewal.access ?? "")) {
         throw new Error("Site access could not be checked.");
       }
@@ -42,7 +42,14 @@ export function CloudBillingGate({
       previousAccess.current = { projectId, access: renewal.access!, canTrack: renewal.canTrack };
       setResult({ projectId, access: renewal.access as Access, renewal });
     } catch {
-      if (current === request.current) setResult({ projectId, access: "error" });
+      if (current === request.current) setResult(previous => {
+        // A failed refresh must not hide previously authorized history or keep
+        // a cached write grant alive. Initial/other-site failures remain closed.
+        if (previous.projectId === projectId && ["covered", "history", "completed"].includes(previous.access)) {
+          return { ...previous, access: previous.access === "completed" ? "completed" : "history", checkFailed: true };
+        }
+        return { projectId, access: "error" };
+      });
     }
   }, [projectId, supabase, refreshSiteData]);
 
@@ -74,7 +81,16 @@ export function CloudBillingGate({
     if (result.projectId !== projectId || !result.renewal) return;
     const delay = nextAccessCheck(result.renewal);
     if (delay === null) return;
-    const timer = window.setTimeout(() => void check(), delay);
+    const timer = window.setTimeout(() => {
+      // Lock immediately, including closing open write forms, before awaiting
+      // the network. Only the shared server check can restore paid operations.
+      setResult(previous => {
+        if (previous.projectId !== projectId || !previous.renewal) return previous;
+        const renewal = expireCachedSiteAccess(previous.renewal);
+        return renewal === previous.renewal ? previous : { ...previous, renewal, access: renewal.access as Access };
+      });
+      void check();
+    }, delay);
     return () => window.clearTimeout(timer);
   }, [check, projectId, result]);
 
@@ -83,7 +99,7 @@ export function CloudBillingGate({
   if (access === "completed") return <SiteReadOnlyContext.Provider value={true}><p className="info-note" role="status">Completed site · Read-only history. Records and attachments remain available after paid access ends.</p>{children}</SiteReadOnlyContext.Provider>;
   const refundRestricted = result.renewal?.accessReason === "refund_review";
   const renewalLink = role === "Super Admin" ? <Link href={`/my-sites#subscription-${projectId}`}>{refundRestricted ? "Review separate refund restriction" : "Renew / payment options"}</Link> : <span>{refundRestricted ? "Contact your company Super Admin about the recorded refund." : "Contact your company Super Admin to renew."}</span>;
-  if (access === "history") return <SiteReadOnlyContext.Provider value={true}><div className="info-note" role="status"><p>{siteHistoryMessage(result.renewal)}</p>{renewalLink}</div>{children}</SiteReadOnlyContext.Provider>;
+  if (access === "history") return <SiteReadOnlyContext.Provider value={true}><div className="info-note" role="status"><p>{result.checkFailed ? "Site access could not be refreshed. Historical records remain available; site-data changes are locked until current access is verified." : siteHistoryMessage(result.renewal)}</p>{result.checkFailed && <Button variant="secondary" onClick={() => void check()}>Retry access check</Button>}{renewalLink}</div>{children}</SiteReadOnlyContext.Provider>;
   if (access === "legacy" || access === "covered") return <>{result.renewal?.reopened && <div className="info-note" role="status"><p>{renewalMessage(result.renewal)}</p>{renewalLink}</div>}{children}</>;
   return (
     <div className="panel empty" role={access === "loading" ? "status" : "alert"}>

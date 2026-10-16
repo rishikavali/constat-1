@@ -45,7 +45,7 @@ export function siteHistoryMessage(state?: SiteRenewalState) {
   const recovery = state?.accessReason === "refund_review"
     ? " Contact support to review the refunded payment. Reopening, checking payment evidence or updating a payment method does not clear this restriction."
     : "";
-  return `${reason}${scheduled} Adding employees, creating or editing tracking entries, and changing Project access are unavailable. Records and attachments remain available as read-only history.${recovery}`;
+  return `${reason}${scheduled} Adding employees, creating, editing or deleting tracking entries, uploading attachments, and other site-data changes (including Project access) are unavailable. Records and attachments remain available as read-only history.${recovery}`;
 }
 
 /** Cancellation changes renewal only; access still comes from the shared site guard. */
@@ -74,5 +74,14 @@ export function replacementRestriction(state: SiteRenewalState) {
 export function nextAccessCheck(state: SiteRenewalState, now = Date.now()) {
   const next = [state.periodEnd, state.nextPeriodStart].filter((date): date is string => !!date)
     .map(Date.parse).filter(time => time > now).sort((a, b) => a - b)[0];
-  return next === undefined ? null : Math.min(next - now + 50, 2_147_483_647);
+  return next === undefined ? null : Math.min(next - now, 2_147_483_647);
+}
+
+/** A cached grant cannot outlive its verified end. A future start only triggers
+ * a server check; the browser never grants a new paid period by itself. */
+export function expireCachedSiteAccess(state: SiteRenewalState, now = Date.now()): SiteRenewalState {
+  if (!state.requiresPayment || state.completed || !state.canTrack ||
+      state.periodEnd && Date.parse(state.periodEnd) > now) return state;
+  return { ...state, access: "history", canTrack: false, renewalNeeded: true,
+    periodEnd: null, accessReason: "no_current_period" };
 }

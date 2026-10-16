@@ -12,6 +12,20 @@ const scope = { subscriptionId: f.subscription.id, planId: f.plan.id };
 const facts = (overrides: Partial<typeof f.payment> = {}) => entitlementFacts(f.link, charge, f.subscription, f.plan, f.invoice, { ...f.payment, ...overrides }, now);
 
 describe("fresh evidence to Test Mode entitlement", () => {
+  it("keeps a fresh replacement's full provider period across an unpaid gap and a delayed webhook", () => {
+    const start = Date.parse("2026-11-04T18:30:00Z") / 1000; // 5 Nov IST
+    const end = Date.parse("2026-12-04T18:30:00Z") / 1000; // 5 Dec IST
+    const next = { ...f.link, replaces_link_id: "old-link", created_at: new Date(start * 1000).toISOString() };
+    const invoice = { ...f.invoice, billing_start: start, billing_end: end, paid_at: start };
+    const subscription = { ...f.subscription, created_at: start, current_start: start, current_end: end };
+    const paid = { ...charge, period_start: new Date(start * 1000).toISOString(), period_end: new Date(end * 1000).toISOString() };
+    const result = entitlementFacts(next, paid, subscription, f.plan, invoice, f.payment, start * 1000 + 3 * 86400000);
+    expect(result).toMatchObject({ invoice: { start, end } });
+    // Reusing the expired 29 October cycle would predate this replacement.
+    const oldStart = Date.parse("2026-10-28T18:30:00Z") / 1000;
+    expect(() => entitlementFacts(next, { ...paid, period_start: new Date(oldStart * 1000).toISOString() },
+      subscription, f.plan, { ...invoice, billing_start: oldStart }, f.payment, start * 1000)).toThrow("period");
+  });
   let store: TestEntitlementStore;
   const provider = { subscription: vi.fn(), plan: vi.fn(), invoice: vi.fn(), payment: vi.fn() };
   beforeEach(() => {

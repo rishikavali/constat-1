@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { entitlementFingerprint, notifySiteAccessChanged, onSiteAccessChanged } from "../src/lib/site-access-refresh";
-import { nextAccessCheck, renewalState, siteHistoryMessage, type SiteRenewalState } from "../src/lib/site-renewal";
+import { expireCachedSiteAccess, nextAccessCheck, renewalState, siteHistoryMessage, type SiteRenewalState } from "../src/lib/site-renewal";
 const state: SiteRenewalState = { projectId: "site-a", completed: false, reopened: false, hasCompletion: false, periodEnd: null,
   requiresPayment: true, canTrack: false, renewalNeeded: true, access: "history" };
 afterEach(() => vi.unstubAllGlobals());
@@ -37,8 +37,20 @@ it("rejects invalid scheduled timestamps and unknown access reasons", () => {
 it("rechecks ordinary and reopened sites at expiry or the next verified start without a timer loop", () => {
   const now = Date.parse("2026-10-16T00:00:00Z");
   const periodEnd = "2026-10-16T01:00:00Z";
-  expect(nextAccessCheck({ ...state, periodEnd }, now)).toBe(3_600_050);
-  expect(nextAccessCheck({ ...state, nextPeriodStart: periodEnd }, now)).toBe(3_600_050);
+  expect(nextAccessCheck({ ...state, periodEnd }, now)).toBe(3_600_000);
+  expect(nextAccessCheck({ ...state, nextPeriodStart: periodEnd }, now)).toBe(3_600_000);
   expect(nextAccessCheck({ ...state, periodEnd: "2026-10-15T00:00:00Z" }, now)).toBeNull();
   expect(nextAccessCheck({ ...state, periodEnd: "2099-01-01T00:00:00Z" }, now)).toBe(2_147_483_647);
+});
+it("expires a cached grant exactly at the boundary, without granting a future period or changing another site", () => {
+  const end = Date.parse("2026-10-29T18:30:00Z");
+  const paid = { ...state, access: "covered", canTrack: true, renewalNeeded: false, periodEnd: new Date(end).toISOString() };
+  expect(expireCachedSiteAccess(paid, end - 1)).toBe(paid);
+  expect(expireCachedSiteAccess(paid, end)).toMatchObject({ access: "history", canTrack: false, periodEnd: null, completed: false });
+  expect(expireCachedSiteAccess({ ...paid, nextPeriodStart: paid.periodEnd }, end).canTrack).toBe(false);
+  const other = { ...paid, projectId: "site-b", periodEnd: new Date(end + 1000).toISOString() };
+  expect(expireCachedSiteAccess(other, end)).toBe(other);
+  expect(expireCachedSiteAccess({ ...paid, periodEnd: null }, end).canTrack).toBe(false);
+  const completed = { ...paid, completed: true, canTrack: false, access: "completed" };
+  expect(expireCachedSiteAccess(completed, end)).toBe(completed);
 });

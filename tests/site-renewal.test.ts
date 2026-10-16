@@ -11,6 +11,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("../src/components/store", () => ({ useStore: () => ({ role: mocks.role }) }));
 import { POST } from "../src/app/api/sites/[projectId]/renew/route";
 import { RenewSiteButton } from "../src/components/renew-site";
+import { EditSiteButton } from "../src/components/edit-site";
+import { SiteReadOnlyContext } from "../src/components/site-read-only";
 
 const site = "91499a0b-1f64-4483-9155-4947930bc13a";
 const company = "267656d7-80f8-4793-9c8b-61d2f5b26056";
@@ -90,4 +92,11 @@ it("shows Renew site only to the owner", () => {
   expect(renderToStaticMarkup(createElement(RenewSiteButton, props))).toContain("Renew site");
   mocks.role = "Employee";
   expect(renderToStaticMarkup(createElement(RenewSiteButton, props))).toBe("");
+});
+it("disables site editing while keeping renewal available in a read-only row", () => {
+  const project = { id: site, name: "Fixture", organization_id: company, location: "Test", description: "", status: "active" as const };
+  const edit = createElement(EditSiteButton, { project });
+  expect(renderToStaticMarkup(createElement(SiteReadOnlyContext.Provider, { value: true }, edit))).toContain("disabled");
+  expect(renderToStaticMarkup(createElement(SiteReadOnlyContext.Provider, { value: false }, edit))).not.toContain("disabled");
+  expect(renderToStaticMarkup(createElement(SiteReadOnlyContext.Provider, { value: true }, createElement(RenewSiteButton, { project })))).not.toContain("disabled");
 });

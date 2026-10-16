@@ -53,7 +53,7 @@ it("explains the actual refund hold without promising access or offering duplica
   expect(renewalMessage(refund)).toContain("suspended for refund review");
   expect(renewalMessage(refund)).toContain("29 Oct 2026");
   expect(renewalMessage(refund)).not.toContain("Tracking is available");
-  expect(projectAssignmentRestriction(refund)).toContain("changing Project access are unavailable");
+  expect(projectAssignmentRestriction(refund)).toContain("site-data changes (including Project access) are unavailable");
   expect(replacementRestriction(refund)).toContain("Renewal checkout is currently unavailable");
   expect(replacementRestriction({ ...refund, accessReason: "scheduled" })).toContain("future paid period");
   expect(replacementRestriction({ ...refund, accessReason: "no_current_period", nextPeriodStart: null })).toBeNull();
