@@ -42,6 +42,11 @@ create temp table access_original_functions as select pg_get_functiondef(p.oid) 
  where n.nspname='private' and p.proname in ('billing_project_covered','site_has_paid_history','site_renewal_details');
 do $$ declare definition text; old_id uuid:=gen_random_uuid(); new_id uuid:=gen_random_uuid(); begin
  for definition in select a.definition from access_original_functions a loop
+ -- This clock/history fixture models refund_review_at as a full refund.
+ -- Amount-aware partial/full/replay behavior has its own rollback test.
+ definition:=replace(definition,'private.paid_period_refund_eligible(''test'',e.payment_id)','e.refund_review_at is null');
+ definition:=replace(definition,'not private.paid_period_refund_eligible(private.payment_mode(),e.payment_id)','e.refund_review_at is not null');
+ definition:=replace(definition,'private.paid_period_refund_eligible(private.payment_mode(),e.payment_id)','e.refund_review_at is null');
  execute replace(definition,'public.razorpay_','pg_temp.access_');end loop;
  perform set_config('fixture.old_link',old_id::text,true);perform set_config('fixture.new_link',new_id::text,true);
  insert into access_test_subscription_sites values(old_id,current_setting('fixture.org')::uuid,current_setting('fixture.site')::uuid),(new_id,current_setting('fixture.org')::uuid,current_setting('fixture.site')::uuid);

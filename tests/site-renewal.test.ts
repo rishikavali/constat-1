@@ -35,6 +35,12 @@ it("previews the exact current paid expiry without changing the site", async () 
   expect(response.status).toBe(200); expect(await response.json()).toEqual(state);
   expect(mocks.reopen).not.toHaveBeenCalled();
 });
+it("describes restored paid access without inventing a cancellation or advancing future coverage", () => {
+  const message = renewalMessage({ ...state, completed: false, hasCompletion: false, canTrack: true,
+    nextPeriodStart: "2026-10-29T18:30:00Z", accessReason: null });
+  expect(message).toContain("Tracking is available until 30 Oct 2026, 12:00 am IST");
+  expect(message).not.toMatch(/cancel|refund|locked|next verified paid period/);
+});
 it("reopens the same site through the atomic RPC using the authenticated owner", async () => {
   const response = await request({ organizationId: company, confirm: true });
   expect(response.status).toBe(200);

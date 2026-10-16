@@ -27,8 +27,8 @@ export function entitlementFacts(link: TestSubscriptionLink, charge: TestCharge,
     !Number.isSafeInteger(payment.amount_refunded) || payment.amount_refunded < 0 ||
     payment.amount_refunded > payment.amount ||
     !["created", "authenticated", "active", "pending", "halted", "cancelled", "completed", "paused", "expired"].includes(subscription.status) ||
-    // A refund can only suspend an already verified captured charge, never
-    // authorize a new one. Keep every other invoice/payment cross-check.
+    // Refund amounts are evidence for the database eligibility policy, never
+    // a substitute for a verified captured charge. Keep every cross-check.
     !chargeMatches(link, invoice, { ...payment, amount_refunded: 0,
       status: payment.amount_refunded > 0 && payment.status === "refunded" ? "captured" : payment.status })) {
     throw new Error("Provider evidence does not match the durable charge.");

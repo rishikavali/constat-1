@@ -10,6 +10,12 @@ Operations have durable dispatch IDs and completion generations. There is no exp
 
 After expiry, ending the paused subscription enables the existing replacement-subscription checkout. It preserves the site, verifies all previous invoices/periods, rejects existing future coverage, and does not backdate the new cycle. Only independently verified paid evidence grants access. The existing shared database guards continue to enforce completed/expired read-only behavior and historical viewing permissions.
 
+## Legacy Test Mode refund evidence
+
+The historical refund-review timestamp is retained as evidence, not used as a blanket Test Mode access denial. A Test Mode paid period remains eligible while its verified cumulative refunded amount is less than the captured charge. A fully refunded payment cannot fund access, and stale/repeated provider events cannot reduce the stored refund amount. Live Mode refund rules are unchanged. There is no customer refund action.
+
+Coverage, subscription status, completion validation and reconciliation share this rule. Current time must still fall within the original verified period; future periods are not advanced. Completion, employee permissions and company/site isolation still apply. Existing affected sites are corrected by these shared reads, without editing their payment, refund or subscription records.
+
 ## Verification
 
 - `tests/site-subscription-hold.test.ts`: provider mocks, unchanged schedule, rejection/timeout, duplicate operations and expiry boundaries.

@@ -132,8 +132,8 @@ select set_config('request.jwt.claim.sub','e1000000-0000-0000-0000-000000000001'
 select is(public.project_test_entitlement_status('e3000000-0000-0000-0000-000000000001')->>'status','paid','cancelled subscription retains current invoice period');
 select set_config('request.jwt.claim.sub','',true);
 set local role service_role;
-select is(public.settle_razorpay_test_charge('pay_Initial',jsonb_set(pg_temp.facts('pay_Initial'),'{payment,refunded}','1'),clock_timestamp()),'refund_review','partial refund suspends this invoice');
-select is(public.settle_razorpay_test_charge('pay_Initial',pg_temp.facts('pay_Initial'),now()),'refund_review','late unrefunded GET cannot undo refund');
+select is(public.settle_razorpay_test_charge('pay_Initial',jsonb_set(pg_temp.facts('pay_Initial'),'{payment,refunded}','1'),clock_timestamp()),'already_settled','partial Test Mode refund preserves this invoice');
+select is(public.settle_razorpay_test_charge('pay_Initial',pg_temp.facts('pay_Initial'),now()),'already_settled','late unrefunded GET preserves partial refund evidence and access');
 select is(public.settle_razorpay_test_charge('pay_Initial',jsonb_set(jsonb_set(pg_temp.facts('pay_Initial'),'{payment,refunded}','299900'),'{payment,status}','"refunded"'),clock_timestamp()),'refund_review','full refund suspends too');
 reset role;
 select set_config('request.jwt.claim.sub','e1000000-0000-0000-0000-000000000001',true);
@@ -159,7 +159,7 @@ select is(public.project_billing_access_status('e3000000-0000-0000-0000-00000000
 select ok(exists(select 1 from public.audit_events where table_name='razorpay_test_entitlement_periods' and organization_id='e2000000-0000-0000-0000-000000000001'),'entitlement changes are audited');
 
 -- A new current paid renewal is valid even when the predecessor was refunded.
--- Conversely, a refund observed before first settlement must allocate nothing.
+-- A verified partial Test Mode refund also preserves the original paid period.
 insert into public.organizations(id,name) values('e2000000-0000-0000-0000-000000000003','Test renewal company');
 insert into public.organization_memberships(organization_id,profile_id,role,status,approved_at) values
  ('e2000000-0000-0000-0000-000000000003','e1000000-0000-0000-0000-000000000001','super_admin','approved',now());
@@ -174,10 +174,10 @@ select pg_temp.evidence('pay_PriorRefund','sub_Current',now()-interval '29 days'
 select pg_temp.evidence('pay_CurrentRenewal','sub_Current',now()-interval '1 day',now()+interval '27 days');
 select set_config('request.jwt.claim.sub','',true);
 set local role service_role;
-select is(public.settle_razorpay_test_charge('pay_PriorRefund',jsonb_set(pg_temp.facts('pay_PriorRefund'),'{payment,refunded}','100'),now()),'refund_review','refund before first settlement cannot grant');
+select is(public.settle_razorpay_test_charge('pay_PriorRefund',jsonb_set(pg_temp.facts('pay_PriorRefund'),'{payment,refunded}','100'),now()),'settled','verified partial refund before settlement retains its original period');
 reset role;
 select is((select count(*) from public.company_billing_accounts where organization_id='e2000000-0000-0000-0000-000000000003'),0::bigint,'no slots allocated for already-refunded evidence');
-select is((select count(*) from public.company_billing_verified_events where provider_payment_id='pay_PriorRefund'),0::bigint,'refunded evidence is not booked as a successful settlement');
+select is((select count(*) from public.company_billing_verified_events where provider_payment_id='pay_PriorRefund'),1::bigint,'partial Test Mode refund retains the verified payment receipt');
 set local role service_role;
 select is(public.settle_razorpay_test_charge('pay_CurrentRenewal',pg_temp.facts('pay_CurrentRenewal'),now()),'settled','later independently captured renewal grants only its own period');
 reset role;
@@ -227,12 +227,12 @@ select is(public.project_billing_access_status('e3000000-0000-0000-0000-00000000
 reset role;
 select set_config('request.jwt.claim.sub','',true);
 set local role service_role;
-select is(public.settle_razorpay_test_charge('pay_AddedSite',jsonb_set(pg_temp.facts('pay_AddedSite'),'{payment,refunded}','1'),clock_timestamp()),'refund_review','refund suspends added site');
+select is(public.settle_razorpay_test_charge('pay_AddedSite',jsonb_set(pg_temp.facts('pay_AddedSite'),'{payment,refunded}','1'),clock_timestamp()),'already_settled','partial Test Mode refund preserves added site');
 reset role;
 select set_config('request.jwt.claim.sub','e1000000-0000-0000-0000-000000000001',true);
 set local role authenticated;
-select is(public.project_billing_access_status('e3000000-0000-0000-0000-000000000005'),'expired','refunded site loses operational access');
-select is((select count(*) from public.work_activities where project_id='e3000000-0000-0000-0000-000000000005'),0::bigint,'RLS hides refunded site work');
+select is(public.project_billing_access_status('e3000000-0000-0000-0000-000000000005'),'covered','partially refunded Test Mode site keeps operational access');
+select is((select count(*) from public.work_activities where project_id='e3000000-0000-0000-0000-000000000005'),1::bigint,'RLS keeps partially refunded Test Mode site work accessible');
 reset role;
 select is((select count(*) from public.work_activities where project_id='e3000000-0000-0000-0000-000000000005'),1::bigint,'work is preserved, never deleted');
 -- Migration 12: missed-webhook recovery is NOT a forged signed receipt.

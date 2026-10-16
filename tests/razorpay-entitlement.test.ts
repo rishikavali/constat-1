@@ -66,7 +66,7 @@ describe("fresh evidence to Test Mode entitlement", () => {
     await expect(run()).rejects.toThrow("outside");
     expect(provider.payment).not.toHaveBeenCalled(); expect(store.settle).not.toHaveBeenCalled();
   });
-  it.each([1, 299900])("passes a confirmed refund of %i only as suspension evidence", async amount => {
+  it.each([1, 299900])("passes a confirmed refund of %i as evidence for the shared database policy", async amount => {
     provider.payment.mockResolvedValue({ ...f.payment, amount_refunded: amount, status: amount === 299900 ? "refunded" : "captured" });
     await run();
     expect(store.settle).toHaveBeenCalledWith(charge.payment_id, expect.objectContaining({ payment: expect.objectContaining({ refunded: amount }) }), expect.any(String));
