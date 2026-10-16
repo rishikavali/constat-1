@@ -13,6 +13,7 @@ import { permittedTrackingItems } from "@/lib/tracking-access";
 import { useStore } from "./store";
 import { MetricForm } from "./custom-tracking";
 import { Button, PageHeading } from "./ui";
+import { TrackingGroupOverview } from "./tracking-group-overview";
 
 export function WorkActivitiesPage({
   projectId,
@@ -48,30 +49,20 @@ export function WorkActivitiesPage({
           ) : undefined
         }
       />
-      {activities.length ? (
-        <div className="tracking-workspace-groups">
-          {activities.map((activity) => (
-            <section key={activity.id} className="tracking-workspace-group">
-              <h3>
-                <Link href={activity.href}>{activity.label}</Link>
-              </h3>
-              <p className="hint">Entries and history for this activity.</p>
-              <Link className="btn btn-secondary" href={activity.href}>
-                View records
-              </Link>
-            </section>
-          ))}
-        </div>
-      ) : (
-        <section className="panel empty">
-          <h3>No work activities yet</h3>
-          <p>
-            {canManage
-              ? "Add a work activity and choose the fields your site team needs to record."
-              : "Your Super Admin can add work activities and assign tracking access. Existing history remains available below."}
-          </p>
-        </section>
-      )}
+      <TrackingGroupOverview
+        projectId={projectId}
+        items={activities}
+        empty={
+          <section className="panel empty">
+            <h3>No work activities yet</h3>
+            <p>
+              {canManage
+                ? "Add a work activity and choose the fields your site team needs to record."
+                : "Your Super Admin can add work activities and assign tracking access. Existing history remains available below."}
+            </p>
+          </section>
+        }
+      />
       <div className="metric-record-toolbar">
         <Link href="/custom-tracking">Manage Metrics</Link>
         <Link href="/work">Earlier Daily Work records</Link>

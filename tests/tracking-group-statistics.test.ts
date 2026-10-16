@@ -1,0 +1,366 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createSeed } from "@/lib/seed";
+import { kolkataDay } from "@/lib/dashboard-date-range";
+import { shiftDay } from "@/lib/format";
+import { defaultMetricConfiguration } from "@/lib/default-tracking";
+import {
+  customMetricSummaries,
+  type CustomTrackingDefinition,
+} from "@/lib/custom-tracking";
+import {
+  groupMetricStatistics,
+  activeGroupMetrics,
+} from "@/lib/tracking-group-statistics";
+import { visibleTrackingGroups } from "@/lib/tracking-group-navigation";
+import { siteTrackingWorkspace } from "@/lib/tracking-workspace";
+import { statistics } from "@/lib/statistics";
+import { operationsStatistics } from "@/lib/operations-statistics";
+import { configuredMaterialInventory } from "@/lib/versioned-tracking";
+import type { CloudDomain } from "@/lib/supabase/operations";
+
+const site = "project-demo",
+  now = kolkataDay(),
+  stamp = `${now}T06:00:00Z`;
+const state = vi.hoisted(() => ({
+  db: null as unknown as ReturnType<typeof createSeed>,
+  role: "Super Admin",
+  readOnly: false,
+  trackingMetricIds: null as string[] | null,
+  mode: "demo",
+  user: { id: "admin" },
+  selection: { companyId: "company-demo", projectId: "project-demo" },
+  cloudDomains: {} as Record<
+    CloudDomain,
+    {
+      organizationId: string;
+      projectId: string;
+      loading: boolean;
+      error: string;
+    }
+  >,
+  refreshCloudDomain: vi.fn(),
+}));
+vi.mock("@/components/store", () => ({ useStore: () => state }));
+import { TrackingGroupPage } from "@/components/tracking-group-page";
+const groups = () =>
+  visibleTrackingGroups(
+    state.db,
+    site,
+    state.trackingMetricIds,
+    state.role === "Super Admin",
+  );
+const metric = (id: string) =>
+  groups()
+    .flatMap((g) => g.items)
+    .find((i) => i.id === id)!;
+const summary = (id: string, from = now, to = now, target = site) =>
+  groupMetricStatistics(state.db, target, metric(id), from, to);
+const render = (groupId: string) =>
+  renderToStaticMarkup(
+    createElement(TrackingGroupPage, { projectId: site, groupId }),
+  );
+const custom = (id: string, unit = "m³"): CustomTrackingDefinition => ({
+  id,
+  projectId: site,
+  name: "Earthwork",
+  description: "",
+  status: "Active",
+  dataType: "number",
+  unit,
+  showOnDashboard: true,
+  createdAt: stamp,
+  updatedAt: stamp,
+  parameters: [
+    {
+      id: "quantity",
+      name: "Quantity",
+      dataType: "number",
+      unit,
+      required: true,
+      showOnDashboard: true,
+    },
+    {
+      id: "hours",
+      name: "Hours",
+      dataType: "number",
+      unit: "hours",
+      required: false,
+      showOnDashboard: true,
+    },
+  ],
+});
+function addCustom() {
+  const definition = custom("earthwork");
+  state.db.customTrackingDefinitions.push(definition);
+  state.db.trackingWorkspaces = [
+    {
+      ...siteTrackingWorkspace(state.db, site),
+      groups: [{ id: "new-group", name: "Groundworks", description: "" }],
+      customItems: [
+        { definitionId: definition.id, group: "new-group", hidden: false },
+      ],
+    },
+  ];
+  return definition;
+}
+beforeEach(() => {
+  state.db = createSeed("data:image/png;base64,test");
+  state.role = "Super Admin";
+  state.trackingMetricIds = null;
+  state.readOnly = false;
+  state.mode = "demo";
+  state.cloudDomains = Object.fromEntries(
+    [
+      "machinery",
+      "workforce",
+      "materials",
+      "costs",
+      "issues",
+      "customTracking",
+    ].map((d) => [
+      d,
+      {
+        organizationId: "company-demo",
+        projectId: site,
+        loading: false,
+        error: "",
+      },
+    ]),
+  ) as typeof state.cloudDomains;
+});
+
+describe("tracking group summaries", () => {
+  it("reuses native diesel, attendance, labour, expense and stock calculations for the selected period", () => {
+    const db = state.db,
+      s = statistics(db, site, now, now),
+      o = operationsStatistics(db, site, now, now);
+    expect(summary("diesel").values).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ key: "litres", value: s.litres }),
+        expect.objectContaining({ key: "cost", value: s.cost }),
+      ]),
+    );
+    expect(summary("attendance").values).toContainEqual(
+      expect.objectContaining({ key: "present", value: s.present }),
+    );
+    expect(summary("labour").values).toContainEqual(
+      expect.objectContaining({ key: "count", value: s.labourers }),
+    );
+    expect(summary("accounts").values).toContainEqual(
+      expect.objectContaining({ key: "amount", value: o.expenses }),
+    );
+    for (const row of configuredMaterialInventory(
+      { ...db, transactions: db.transactions.filter((r) => r.date === now) },
+      site,
+    )) {
+      const id = {
+        Steel: "steel",
+        Cement: "cement",
+        "Fine Aggregate": "fine-aggregate",
+        "Coarse Aggregate": "coarse-aggregate",
+      }[row.material];
+      expect(summary(id).values).toContainEqual(
+        expect.objectContaining({
+          key: `net:${row.unit}`,
+          value: row.count ? row.available : null,
+        }),
+      );
+    }
+    expect(summary("machinery").count).toBe(db.machines.length);
+    expect(summary("employees").note).toContain("date each record was added");
+    expect(
+      summary("diesel", shiftDay(now, -20), shiftDay(now, -20)).count,
+    ).toBe(0);
+    expect(summary("diesel", now, now, "other-site").count).toBe(0);
+  });
+  it("distinguishes a recorded zero, no values and no records", () => {
+    state.db.labour = [{ ...state.db.labour[0], date: now, count: 0 }];
+    expect(summary("labour")).toMatchObject({
+      count: 1,
+      latest: now,
+      values: [
+        { key: "count", label: "Labour count", unit: "people", value: 0 },
+      ],
+    });
+    const d = addCustom();
+    state.db.customTrackingEntries.push({
+      id: "zero",
+      projectId: site,
+      definitionId: d.id,
+      date: now,
+      value: "",
+      values: { quantity: "0" },
+      definition: d,
+      createdAt: stamp,
+      updatedAt: stamp,
+    });
+    expect(summary("custom:earthwork").values).toEqual([
+      expect.objectContaining({ unit: "m³", value: 0 }),
+      expect.objectContaining({ unit: "hours", value: null }),
+    ]);
+    expect(render("new-group")).toContain("No values");
+    expect(render("new-group")).not.toContain("No records in this period");
+    expect(
+      summary("custom:earthwork", shiftDay(now, -1), shiftDay(now, -1)).count,
+    ).toBe(0);
+  });
+  it("keeps old/new configuration units and different fields separate, respecting enabled totals", () => {
+    const old = addCustom(),
+      current = {
+        ...old,
+        parameters: old.parameters!.map((p) => ({
+          ...p,
+          unit: p.id === "quantity" ? "kg" : p.unit,
+        })),
+      };
+    state.db.customTrackingDefinitions = [current];
+    for (const [id, definition, quantity, hours] of [
+      ["old", old, "20", "2"],
+      ["new", current, "30", "3"],
+    ] as const)
+      state.db.customTrackingEntries.push({
+        id,
+        projectId: site,
+        definitionId: old.id,
+        date: now,
+        value: "",
+        values: { quantity, hours },
+        definition,
+        createdAt: stamp,
+        updatedAt: stamp,
+      });
+    const result = summary("custom:earthwork");
+    expect(result.values.map((r) => [r.unit, r.value])).toEqual([
+      ["kg", 30],
+      ["hours", 5],
+      ["m³", 20],
+    ]);
+    expect(result.values.map((r) => r.value)).toEqual(
+      customMetricSummaries(state.db, site, now, now).map((r) => r.total),
+    );
+    current.parameters.forEach((p) => (p.showOnDashboard = false));
+    expect(summary("custom:earthwork")).toMatchObject({
+      count: 2,
+      latest: now,
+      values: [],
+    });
+    expect(render("new-group")).toContain("2 records");
+  });
+  it("keeps preloaded material versions separated by unit and does not reinterpret historical quantities", () => {
+    state.db.transactions = [];
+    const old = defaultMetricConfiguration(state.db, site, "cement"),
+      current = {
+        ...old,
+        version: 2,
+        parameters: old.parameters.map((p) =>
+          p.id === "quantity" ? { ...p, unit: "kg", showOnDashboard: true } : p,
+        ),
+      };
+    state.db.trackingWorkspaces = [
+      {
+        ...siteTrackingWorkspace(state.db, site),
+        defaultMetricOverrides: [current],
+      },
+    ];
+    for (const [id, definition, quantity] of [
+      ["old", old, "20"],
+      ["new", current, "30"],
+    ] as const)
+      state.db.defaultTrackingEntries.push({
+        id,
+        projectId: site,
+        metricId: "cement",
+        date: now,
+        definition,
+        values: { date: now, type: "Received", quantity },
+        createdAt: stamp,
+        updatedAt: stamp,
+      });
+    expect(summary("cement").values).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ key: "net:bags", value: 20 }),
+        expect.objectContaining({ key: "net:kg", value: 30 }),
+      ]),
+    );
+    expect(summary("cement").count).toBe(2);
+    expect(summary("cement", now, now, "other-site").count).toBe(0);
+  });
+  it("refreshes names, placement, visibility, Active state and grants without changing records", () => {
+    const d = addCustom();
+    const workspace = state.db.trackingWorkspaces[0];
+    workspace.defaultMetricOverrides = [
+      {
+        ...defaultMetricConfiguration(state.db, site, "cement"),
+        name: "Binder stock",
+        group: "new-group",
+      },
+    ];
+    d.name = "Excavation";
+    expect(render("new-group")).toContain("Binder stock");
+    expect(render("Materials")).not.toContain("Binder stock");
+    expect(render("new-group")).toContain("Excavation");
+    state.role = "Employee";
+    state.trackingMetricIds = ["custom:earthwork"];
+    expect(render("new-group")).not.toContain("Binder stock");
+    workspace.customItems[0].hidden = true;
+    expect(render("new-group")).toContain("Tracking group unavailable");
+    workspace.customItems[0].hidden = false;
+    d.status = "Inactive";
+    expect(
+      activeGroupMetrics(
+        state.db,
+        groups().flatMap((g) => g.items),
+      ),
+    ).toHaveLength(0);
+    d.status = "Active";
+    workspace.hiddenGroups = ["new-group"];
+    expect(render("new-group")).toContain("Tracking group unavailable");
+  });
+  it("refreshes after entries change and keeps another site's records out", () => {
+    const d = addCustom();
+    const before = summary("custom:earthwork").count;
+    const entry = {
+      id: "new",
+      projectId: site,
+      definitionId: d.id,
+      date: now,
+      value: "",
+      values: { quantity: "7" },
+      definition: d,
+      createdAt: stamp,
+      updatedAt: stamp,
+    };
+    state.db.customTrackingEntries.push(entry, {
+      ...entry,
+      id: "other",
+      projectId: "other-site",
+      values: { quantity: "999" },
+    });
+    expect(summary("custom:earthwork")).toMatchObject({
+      count: before + 1,
+      values: expect.arrayContaining([expect.objectContaining({ value: 7 })]),
+    });
+    expect(render("new-group")).not.toContain("999");
+  });
+  it("keeps Today available while paid limits load and displays loading/errors instead of false empty statistics", () => {
+    state.mode = "supabase";
+    state.cloudDomains.materials.loading = true;
+    let html = render("Materials");
+    expect(html).toContain("Loading materials");
+    expect(html).not.toContain("No records in this period");
+    expect(html).toContain("disabled");
+    state.cloudDomains.materials.loading = false;
+    state.cloudDomains.materials.error = "Fixture load failure";
+    html = render("Materials");
+    expect(html).toContain("Materials could not be loaded");
+    expect(html).toContain("Try again");
+    expect(html).not.toContain("No records in this period");
+    state.cloudDomains.materials.error = "";
+    state.readOnly = true;
+    html = render("Materials");
+    expect(html).toContain('href="/cement"');
+    expect(html).toContain("Today’s records");
+  });
+});

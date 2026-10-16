@@ -160,7 +160,7 @@ describe("tracking group main pages", () => {
       },
     ];
     const before = structuredClone(state.db);
-    expect(renderGroup("empty")).toContain("No metrics in this group");
+    expect(renderGroup("empty")).toContain("No active metrics in this group");
     expect(renderGroup("empty")).toContain('href="/custom-tracking"');
     expect(navigation().find((group) => group.id === "empty")?.items).toEqual(
       [],

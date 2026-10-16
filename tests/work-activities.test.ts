@@ -22,6 +22,8 @@ import { defaultMetricConfiguration } from "@/lib/default-tracking";
 const state = vi.hoisted(() => ({
   db: null as unknown as ReturnType<typeof createSeed>,
   role: "Super Admin",
+  mode: "demo",
+  selection: { companyId: "company-demo", projectId: "project-demo" },
   readOnly: false,
   trackingMetricIds: null as string[] | null,
 }));
