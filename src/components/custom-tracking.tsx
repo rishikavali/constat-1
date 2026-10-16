@@ -1,5 +1,8 @@
 "use client";
 
+import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
+import { RowActions } from "./records";
+import { businessDay } from "@/lib/entry-edit-window";
 import Link from "next/link";
 import { useState } from "react";
 import { Plus } from "lucide-react";
@@ -21,7 +24,7 @@ import {
   workspaceTrackingGroups,
   type TrackingGroup,
 } from "@/lib/tracking-workspace";
-import { displayDate, number, today } from "@/lib/format";
+import { displayDate, number } from "@/lib/format";
 import { newId } from "@/lib/id";
 import { useStore } from "./store";
 import { Badge, Button, Field, Modal, PageHeading, Table } from "./ui";
@@ -204,13 +207,14 @@ function EntryForm({
   onClose: () => void;
 }) {
   const { saveOperationalRecord } = useStore();
+  const window = useEntryWindow(entry);
   const [configuration] = useState(() =>
     entry
       ? customEntryDefinition(entry, definition)
       : customMetricSnapshot(definition),
   );
   const [recordId] = useState(() => entry?.id ?? newId());
-  const [date, setDate] = useState(entry?.date ?? today());
+  const [date, setDate] = useState(entry?.date ?? businessDay());
   const [values, setValues] = useState<Record<string, string>>(() =>
     entry ? entryParameterValues(entry) : {},
   );
@@ -222,6 +226,7 @@ function EntryForm({
     setError("");
     const stamp = new Date().toISOString();
     try {
+      window.check(date);
       const parsed = customTrackingEntrySchema.safeParse({
         id: recordId,
         projectId: definition.projectId,
@@ -263,10 +268,12 @@ function EntryForm({
       description={`Version ${configuration.version ?? 1}. ${entry ? "This record keeps its original fields and units." : "The record date determines its dashboard period."}`}
     >
       <form onSubmit={submit}>
-        <fieldset disabled={saving} className="metric-form-fields">
+        <EntryWindowNotice record={entry}/>
+        <fieldset disabled={saving || window.locked} className="metric-form-fields">
           <Field label="Record date" required>
             <input
               type="date"
+              {...window.dateProps}
               required
               value={date}
               onChange={(e) => setDate(e.target.value)}
@@ -330,7 +337,7 @@ function EntryForm({
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" disabled={saving || window.locked}>
             {saving ? "Saving…" : entry ? "Save correction" : "Save record"}
           </Button>
         </div>
@@ -499,14 +506,7 @@ export function CustomTrackingPage({
                   id: "record-actions",
                   title: "",
                   render: (row: CustomTrackingEntry) => (
-                    <Button
-                      variant="ghost"
-                      disabled={readOnly}
-                      onClick={() => setEntryEditor(row)}
-                      aria-label={`Edit record from ${displayDate(row.date)}`}
-                    >
-                      Edit
-                    </Button>
+                    <RowActions record={row} onEdit={() => setEntryEditor(row)} disabled={readOnly}/>
                   ),
                 },
               ]}

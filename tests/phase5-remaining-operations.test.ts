@@ -34,6 +34,7 @@ const organizationId = "10000000-0000-0000-0000-000000000001";
 const projectId = "20000000-0000-0000-0000-000000000001";
 const id = "30000000-0000-0000-0000-000000000001";
 const audit = {
+  entry_created_at: null,
   created_at: stamp,
   updated_at: stamp,
   created_by: null,

@@ -186,6 +186,7 @@ function OperationsPage({
     title: "Actions",
     render: (r) => (
       <RowActions
+        record={r}
         onView={() => setView(r)}
         onEdit={writable ? () => setEditing(r) : undefined}
         onDelete={writable ? () => setDeleting(r) : undefined}

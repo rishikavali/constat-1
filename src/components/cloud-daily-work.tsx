@@ -27,6 +27,8 @@ import {
   workLogToUpdate,
 } from "@/lib/supabase/daily-work";
 import { OperationsModule } from "./operations";
+import { useEntryWindow } from "./entry-edit-window";
+import { businessDay } from "@/lib/entry-edit-window";
 import { RowActions } from "./records";
 import { useStore } from "./store";
 import {
@@ -235,6 +237,7 @@ function WorkLogForm({
   onSaved: () => void;
 }) {
   const { supabase,db } = useStore();
+  const window = useEntryWindow(log);
   const config=recordDefinition(log??{},defaultMetricConfiguration(db,projectId,"work"));
   const [trackingValues,setTrackingValues]=useState<TrackingValues>(log?.trackingValues??{});
   const availableActivities = activities.filter(
@@ -254,7 +257,7 @@ function WorkLogForm({
     formState: { errors, isSubmitting },
   } = useForm<LogValues>({
     defaultValues: {
-      date: log?.date ?? today(),
+      date: log?.date ?? businessDay(),
       activityId: log?.activityId ?? firstActivity?.id ?? "",
       location: log?.location ?? "",
       quantity: log?.quantity === null || log?.quantity === undefined
@@ -289,6 +292,7 @@ function WorkLogForm({
     }
     setSaving(true);
     try {
+      window.check(values.date);
       const timestamp = new Date().toISOString();
       validateDefaultValues(config,trackingValues,!log);
       const parsed = workLogSchema.parse({
@@ -360,9 +364,10 @@ function WorkLogForm({
       description="Record work completed or underway on the selected site."
     >
       <form className="record-form" onSubmit={submit} noValidate>
-        <div className="form-fields">
+        {window.message && <p className="hint" role="status">{window.message}</p>}
+        <fieldset className="form-fields entry-window-fields" disabled={window.locked}>
           <Field label="Date" required error={errors.date?.message}>
-            <input type="date" {...register("date", { required: true })} />
+            <input type="date" {...window.dateProps} {...register("date", { required: true })} />
           </Field>
           <Field label="Activity" required error={errors.activityId?.message}>
             <select
@@ -456,7 +461,7 @@ function WorkLogForm({
               {saveError}
             </div>
           )}
-        </div>
+        </fieldset>
         <div className="form-actions">
           <Button
             type="button"
@@ -466,7 +471,7 @@ function WorkLogForm({
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={saving || isSubmitting}>
+          <Button type="submit" disabled={window.locked || saving || isSubmitting}>
             {saving || isSubmitting ? "Saving…" : "Save work entry"}
           </Button>
         </div>
@@ -739,6 +744,7 @@ function SupabaseDailyWorkPage({
               title: "Actions",
               render: (log) => (
                 <RowActions
+                  record={log}
                   onView={() => setViewingLog(log)}
                   onEdit={readOnly ? undefined : () => setEditingLog(log)}
                   onDelete={readOnly ? undefined : () => setDeletingLog(log)}

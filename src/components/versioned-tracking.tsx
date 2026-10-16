@@ -1,4 +1,7 @@
 "use client";
+import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
+import { businessDay } from "@/lib/entry-edit-window";
+import { RowActions } from "./records";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -19,7 +22,7 @@ import {
   type VersionedTrackingEntry,
 } from "@/lib/versioned-tracking";
 import { newId } from "@/lib/id";
-import { today, displayDate } from "@/lib/format";
+import { displayDate } from "@/lib/format";
 import { canWrite } from "@/lib/permissions";
 import { defaultTrackingCatalog } from "@/lib/default-tracking";
 import type { Collection } from "@/lib/models";
@@ -160,20 +163,7 @@ export function VersionedTrackingPage({
                         ))}
                       </td>
                       <td>
-                        <Button
-                          variant="secondary"
-                          onClick={() => setView(entry)}
-                        >
-                          View
-                        </Button>
-                        {writable && (
-                          <Button
-                            variant="secondary"
-                            onClick={() => setEditing(entry)}
-                          >
-                            Edit
-                          </Button>
-                        )}
+                        <RowActions record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined}/>
                       </td>
                     </tr>
                   ))}
@@ -252,6 +242,7 @@ function VersionedEntryForm({
   onClose: () => void;
 }) {
   const { db, saveOperationalRecord } = useStore();
+  const window = useEntryWindow(record);
   const [definition] = useState(
       () => record?.definition ?? defaultMetricConfiguration(db, projectId, id),
     ),
@@ -260,7 +251,7 @@ function VersionedEntryForm({
         Object.fromEntries(
           definition.parameters
             .filter((p) => p.id === "date" && p.dataType === "date")
-            .map((p) => [p.id, today()]),
+            .map((p) => [p.id, businessDay()]),
         ),
     ),
     [error, setError] = useState(""),
@@ -273,6 +264,7 @@ function VersionedEntryForm({
     setSaving(true);
     setError("");
     try {
+      window.check(definition.parameters.some(p => p.id === "date" && p.dataType === "date") && values.date ? values.date : record?.date ?? businessDay());
       validateVersionedValues(definition, values);
       const stamp = new Date().toISOString();
       await saveOperationalRecord("defaultTrackingEntries", {
@@ -286,7 +278,7 @@ function VersionedEntryForm({
             (p) => p.id === "date" && p.dataType === "date",
           ) && values.date
             ? values.date
-            : (record?.date ?? today()),
+            : (record?.date ?? businessDay()),
         createdAt: record?.createdAt ?? stamp,
         updatedAt: stamp,
       });
@@ -306,10 +298,12 @@ function VersionedEntryForm({
       description={`Version ${definition.version ?? 1}. ${record ? "This record keeps its original fields and units." : "Saved changes apply only to this site."}`}
     >
       <form className="record-form" onSubmit={save}>
-        <fieldset className="metric-form-fields form-fields" disabled={saving}>
+        <EntryWindowNotice record={record}/>
+        <fieldset className="metric-form-fields form-fields" disabled={saving || window.locked}>
           <DefaultTrackingFields
             onBusyChange={(busy) => setBusyCount((n) => n + (busy ? 1 : -1))}
             all
+            workDateProps={window.dateProps}
             config={{
               ...definition,
               parameters: effectiveEntryParameters(definition, values),
@@ -333,7 +327,7 @@ function VersionedEntryForm({
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={saving || busyCount > 0}>
+          <Button type="submit" disabled={window.locked || saving || busyCount > 0}>
             {saving ? "Saving…" : "Save record"}
           </Button>
         </div>

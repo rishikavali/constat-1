@@ -1,3 +1,4 @@
+import { entryRuleMessage } from "@/lib/entry-edit-window";
 import type { WorkActivity, WorkLog } from "@/lib/operations-models";
 import type { Database } from "./database.types";
 import { trackingValuesFromRow } from "@/lib/default-tracking";
@@ -77,6 +78,7 @@ export function workLogFromRow(row: WorkLogRow): WorkLog {
     ...trackingValuesFromRow(row),
     id: row.id,
     projectId: row.project_id,
+    entryCreatedAt: row.entry_created_at ?? null,
     date: row.record_date,
     activityId: row.activity_id,
     location: row.location ?? "",
@@ -127,6 +129,7 @@ export function workLogToUpdate(log: WorkLog): WorkLogUpdate {
 type SupabaseError = { code?: string; message?: string };
 
 export function dailyWorkErrorMessage(error: SupabaseError) {
+  if (entryRuleMessage(error.message)) return entryRuleMessage(error.message)!;
   if (error.code === "23505")
     return "An activity with this name already exists for the selected site.";
   if (error.code === "23503")

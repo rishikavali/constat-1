@@ -101,6 +101,7 @@ describe("Supabase Daily Work mapping", () => {
         description: "Started excavation",
         status: "started",
         notes: null,
+        entry_created_at: null,
         created_at: log.createdAt,
         updated_at: log.updatedAt,
         created_by: null,

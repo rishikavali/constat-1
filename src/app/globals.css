@@ -2530,3 +2530,9 @@ td strong {
 @media (max-width: 700px) {
   .completed-site-row { grid-template-columns: 1fr; gap: 10px; }
 }
+
+/* Entry deadlines sit beside actions without widening small-screen tables. */
+.entry-window-notice { max-width: 22rem; white-space: normal; color: var(--muted); font-size: 0.75rem; line-height: 1.45; }
+.entry-window-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+.row-actions:has(.entry-window-notice) { flex-wrap: wrap; }
+.row-actions .entry-window-notice { flex-basis: 100%; }

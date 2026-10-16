@@ -50,9 +50,12 @@ export type Database = {
         Insert: never; Update: never; Relationships: [];
       }
       default_tracking_entries: {
-        Row: {id:string;organization_id:string;project_id:string;metric_id:string;definition:Json;field_values:Json;record_date:string;created_at:string;updated_at:string};
-        Insert: {id:string;organization_id:string;project_id:string;metric_id:string;definition:Json;field_values:Json;record_date:string};
-        Update: {definition?:Json;field_values?:Json;record_date?:string}; Relationships: [];
+        Row: {
+          entry_created_at: string | null; id:string;organization_id:string;project_id:string;metric_id:string;definition:Json;field_values:Json;record_date:string;created_at:string;updated_at:string};
+        Insert: {
+          entry_created_at?: string | null; id:string;organization_id:string;project_id:string;metric_id:string;definition:Json;field_values:Json;record_date:string};
+        Update: {
+          entry_created_at?: string | null; definition?:Json;field_values?:Json;record_date?:string}; Relationships: [];
       }
       project_tracking_workspaces: {
         Row: {
@@ -182,6 +185,7 @@ export type Database = {
       }
       account_entries: {
         Row: {
+          entry_created_at: string | null
           tracking_values?: Json
           amount: number
           category_id: string
@@ -203,6 +207,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          entry_created_at?: string | null
           tracking_values?: Json
           amount: number
           category_id: string
@@ -224,6 +229,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          entry_created_at?: string | null
           tracking_values?: Json
           amount?: number
           category_id?: string
@@ -323,6 +329,7 @@ export type Database = {
       }
       concrete_consumption: {
         Row: {
+          entry_created_at: string | null
           consumption_area: Database["public"]["Enums"]["consumption_area"]
           created_at: string
           created_by: string | null
@@ -338,6 +345,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          entry_created_at?: string | null
           consumption_area: Database["public"]["Enums"]["consumption_area"]
           created_at?: string
           created_by?: string | null
@@ -353,6 +361,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          entry_created_at?: string | null
           consumption_area?: Database["public"]["Enums"]["consumption_area"]
           created_at?: string
           created_by?: string | null
@@ -447,6 +456,7 @@ export type Database = {
       }
       custom_tracking_entries: {
         Row: {
+          entry_created_at: string | null
           definition_snapshot: Json | null
           boolean_value: boolean | null
           created_at: string
@@ -464,6 +474,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          entry_created_at?: string | null
           definition_snapshot?: Json | null
           boolean_value?: boolean | null
           created_at?: string
@@ -481,6 +492,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          entry_created_at?: string | null
           definition_snapshot?: Json | null
           boolean_value?: boolean | null
           created_at?: string
@@ -516,6 +528,7 @@ export type Database = {
       }
       diesel_logs: {
         Row: {
+          entry_created_at: string | null
           tracking_values?: Json
           bill_photo: string | null
           cost_per_litre: number
@@ -535,6 +548,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          entry_created_at?: string | null
           tracking_values?: Json
           bill_photo?: string | null
           cost_per_litre: number
@@ -554,6 +568,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          entry_created_at?: string | null
           tracking_values?: Json
           bill_photo?: string | null
           cost_per_litre?: number
@@ -641,6 +656,7 @@ export type Database = {
       }
       labour_attendance: {
         Row: {
+          entry_created_at: string | null
           tracking_values?: Json
           created_at: string
           created_by: string | null
@@ -654,6 +670,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          entry_created_at?: string | null
           tracking_values?: Json
           created_at?: string
           created_by?: string | null
@@ -667,6 +684,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          entry_created_at?: string | null
           tracking_values?: Json
           created_at?: string
           created_by?: string | null
@@ -744,6 +762,7 @@ export type Database = {
       }
       material_transactions: {
         Row: {
+          entry_created_at: string | null
           tracking_values?: Json
           consumption_area:
             | Database["public"]["Enums"]["consumption_area"]
@@ -766,6 +785,7 @@ export type Database = {
           vehicle: string | null
         }
         Insert: {
+          entry_created_at?: string | null
           tracking_values?: Json
           consumption_area?:
             | Database["public"]["Enums"]["consumption_area"]
@@ -788,6 +808,7 @@ export type Database = {
           vehicle?: string | null
         }
         Update: {
+          entry_created_at?: string | null
           tracking_values?: Json
           consumption_area?:
             | Database["public"]["Enums"]["consumption_area"]
@@ -1275,6 +1296,7 @@ export type Database = {
       }
       site_issues: {
         Row: {
+          entry_created_at: string | null
           tracking_values?: Json
           created_at: string
           created_by: string | null
@@ -1299,6 +1321,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          entry_created_at?: string | null
           tracking_values?: Json
           created_at?: string
           created_by?: string | null
@@ -1323,6 +1346,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          entry_created_at?: string | null
           tracking_values?: Json
           created_at?: string
           created_by?: string | null
@@ -1431,6 +1455,7 @@ export type Database = {
       }
       store_usage: {
         Row: {
+          entry_created_at: string | null
           tracking_values?: Json
           created_at: string
           created_by: string | null
@@ -1448,6 +1473,7 @@ export type Database = {
           work_area: string | null
         }
         Insert: {
+          entry_created_at?: string | null
           tracking_values?: Json
           created_at?: string
           created_by?: string | null
@@ -1465,6 +1491,7 @@ export type Database = {
           work_area?: string | null
         }
         Update: {
+          entry_created_at?: string | null
           tracking_values?: Json
           created_at?: string
           created_by?: string | null
@@ -1500,6 +1527,7 @@ export type Database = {
       }
       technical_attendance: {
         Row: {
+          entry_created_at: string | null
           tracking_values?: Json
           created_at: string
           created_by: string | null
@@ -1514,6 +1542,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          entry_created_at?: string | null
           tracking_values?: Json
           created_at?: string
           created_by?: string | null
@@ -1528,6 +1557,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          entry_created_at?: string | null
           tracking_values?: Json
           created_at?: string
           created_by?: string | null
@@ -1663,6 +1693,7 @@ export type Database = {
       }
       work_logs: {
         Row: {
+          entry_created_at: string | null
           tracking_values?: Json
           activity_id: string
           created_at: string
@@ -1681,6 +1712,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          entry_created_at?: string | null
           tracking_values?: Json
           activity_id: string
           created_at?: string
@@ -1699,6 +1731,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          entry_created_at?: string | null
           tracking_values?: Json
           activity_id?: string
           created_at?: string
@@ -1738,6 +1771,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: RegistrationFunctions & RazorpayTestFunctions & RazorpayLiveFunctions & {
+      tracking_entry_clock: { Args: Record<PropertyKey, never>; Returns: string }
       reserve_site_delete_attempt: { Args: { target_project: string; actor: string }; Returns: string };
       site_deletion_step: { Args: { target_project: string; actor: string; proof: string; action: string; subscription_key?: string; provider_status?: string }; Returns: Json };
       begin_site_subscription_hold: { Args: {target_project:string;actor:string;action:string;facts:Json;expected_generation?:string}; Returns: SubscriptionHold };

@@ -1,4 +1,6 @@
 "use client";
+import { useEntryWindow } from "./entry-edit-window";
+import { businessDay, timedEntryCollections } from "@/lib/entry-edit-window";
 import { useState } from "react";
 import { FieldErrors, useForm, useWatch } from "react-hook-form";
 import {
@@ -45,6 +47,7 @@ export function RecordForm<K extends Collection>({
 }) {
   const { db, saveOperationalRecord } = useStore();
   const legacyOnly=useLegacyHistory();
+  const window = useEntryWindow(record, timedEntryCollections.includes(collection));
   const [busyCount, setBusyCount] = useState(0);
   const [saveError, setSaveError] = useState("");
   const [trackingValues,setTrackingValues]=useState<TrackingValues>(record && "trackingValues" in record ? record.trackingValues ?? {} : {});
@@ -53,7 +56,7 @@ export function RecordForm<K extends Collection>({
   for (const f of config)
     initial[f.key] =
       f.type === "date" && !f.optional
-        ? today()
+        ? (window.employee ? businessDay() : today())
         : f.type === "select" && !f.optional
           ? (f.options?.[0] ?? "")
           : "";
@@ -153,6 +156,7 @@ export function RecordForm<K extends Collection>({
   const submit = handleSubmit(async (values) => {
     try {
       setSaveError("");
+      window.check(String(values.date ?? ""));
       if(legacyOnly&&!record)throw new Error("Use the current configuration form for new entries.");
       if(metricConfig)validateDefaultValues(metricConfig,trackingValues,!record);
       if (collection === "transactions" && values.type === "Consumed") {
@@ -184,7 +188,8 @@ export function RecordForm<K extends Collection>({
   const content = (
     <Modal open onClose={onClose} title={title}>
       <form className="record-form" onSubmit={submit} noValidate>
-        <div className="form-fields">
+        {window.message && <p className="hint" role="status">{window.message}</p>}
+        <fieldset className="form-fields entry-window-fields" disabled={window.locked}>
           {collection === "accounts" && (
             <p className="hint">
               Entry number:{" "}
@@ -270,6 +275,7 @@ export function RecordForm<K extends Collection>({
                   <input
                     aria-invalid={!!errors[f.key]}
                     type={f.type ?? "text"}
+                    {...(f.key === "date" ? window.dateProps : {})}
                     step={f.key === "count" ? "1" : "any"}
                     placeholder={
                       f.placeholder ?? (f.type === "number" ? "0" : undefined)
@@ -317,12 +323,12 @@ export function RecordForm<K extends Collection>({
               {saveError}
             </div>
           )}
-        </div>
+        </fieldset>
         <div className="form-actions">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={busyCount > 0 || isSubmitting}>
+          <Button type="submit" disabled={window.locked || busyCount > 0 || isSubmitting}>
             {isSubmitting ? "Saving…" : record ? "Save changes" : "Save record"}
           </Button>
         </div>

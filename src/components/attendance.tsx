@@ -1,4 +1,6 @@
 "use client";
+import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
+import { businessDay, entryTimeError, entryWindowLocked } from "@/lib/entry-edit-window";
 import { recordDefinition } from "@/lib/versioned-tracking";
 import { useState } from "react";
 import Link from "next/link";
@@ -9,11 +11,11 @@ import { useLegacyHistory } from "./tracking-display";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { TrackingFieldLabel } from "./tracking-display";
 import { employeeTypeOf } from "@/lib/models";
-import { today, number, displayDate } from "@/lib/format";
+import { number, displayDate } from "@/lib/format";
 import { useStore } from "./store";
 import { Button, Confirm, Empty, PageHeading, Stat } from "./ui";
 export function AttendancePage({ projectId }: { projectId: string }) {
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState(businessDay());
   return (
     <>
       <PageHeading
@@ -56,6 +58,7 @@ function DailyAttendance({
   date: string;
 }) {
   const { db, readOnly, saveAttendanceDay, clearAttendanceDay } = useStore();
+  const window = useEntryWindow();
   const [draft, setDraft] = useState<
     Record<string, { status: "Present" | "Absent"; notes: string; trackingValues?:TrackingValues }>
   >({});
@@ -66,17 +69,25 @@ function DailyAttendance({
   const saved = db.attendance.filter(
     (r) => r.projectId === projectId && r.date === date,
   );
+  const savedOnly = legacyOnly || (window.employee && date !== window.today);
   const employees = db.employees
     .filter(
       (e) =>
         e.projectId === projectId &&
-        (legacyOnly ? saved.some(r=>r.employeeId===e.id) : (e.status === "Active" || saved.some((r) => r.employeeId === e.id))),
+        (savedOnly ? saved.some(r=>r.employeeId===e.id) : (e.status === "Active" || saved.some((r) => r.employeeId === e.id))),
     )
     .sort(
       (a, b) =>
         employeeTypeOf(a).localeCompare(employeeTypeOf(b)) * -1 ||
         a.name.localeCompare(b.name),
     );
+  const rowLocked = (id: string) => {
+    if (readOnly) return true;
+    if (!window.employee) return false;
+    const record = saved.find(row => row.employeeId === id);
+    return record ? entryWindowLocked(record, window.now, window.demo) : window.now === null || date !== window.today;
+  };
+  const hasEditable = employees.some(e => !rowLocked(e.id));
   const get = (id: string) =>
     draft[id] ?? saved.find((r) => r.employeeId === id);
   const present = saved.filter((r) => r.status === "Present").length,
@@ -92,11 +103,17 @@ function DailyAttendance({
       toast.error("Mark Present or Absent for every employee before saving.");
       return;
     }
-    if (busy || readOnly) return;
+    if (busy || readOnly || !hasEditable) return;
     try {for(const entry of entries)validateDefaultValues(recordDefinition(saved.find(row=>row.employeeId===entry.employeeId)??{},config),entry.trackingValues,!saved.some(row=>row.employeeId===entry.employeeId));}
     catch(e){toast.error(e instanceof Error?e.message:"Check the additional fields.");return;}
     setBusy(true);
     try {
+      if (window.employee) for (const entry of entries) {
+        const previous = saved.find(row => row.employeeId === entry.employeeId);
+        if (previous && !draft[entry.employeeId]) continue;
+        const error = entryTimeError(previous, date, window.now, window.demo);
+        if (error) throw new Error(error);
+      }
       await saveAttendanceDay(
         date,
         entries as {
@@ -120,8 +137,8 @@ function DailyAttendance({
     return (
       <div className="panel">
         <Empty
-          title={legacyOnly?"No original attendance sheet for this date.":"No employees yet."}
-          action={
+          title={savedOnly?"No saved attendance for this date.":"No employees yet."}
+          action={savedOnly ? undefined :
             <Link className="btn btn-primary" href="/employees">
               Add employee
             </Link>
@@ -145,6 +162,7 @@ function DailyAttendance({
           detail="Present / marked employees"
         />
       </div>
+      {window.employee && date !== window.today && !saved.length && <p className="info-note">Employees can create attendance only for today in Asia/Kolkata.</p>}
       <div className="panel attendance-panel">
         <div className="attendance-header">
           <div>
@@ -159,11 +177,11 @@ function DailyAttendance({
           </div>
           <Button
             variant="secondary"
-            disabled={readOnly}
+            disabled={!hasEditable}
             onClick={() =>
               setDraft(
                 Object.fromEntries(
-                  employees.map((e) => [
+                  employees.filter(e => !rowLocked(e.id)).map((e) => [
                     e.id,
                     { status: "Present", notes: get(e.id)?.notes ?? "", trackingValues:get(e.id)?.trackingValues ?? {} },
                   ]),
@@ -191,8 +209,10 @@ function DailyAttendance({
                   {employeeTypeOf(e)} · {e.designation}
                   {e.status === "Inactive" ? " · Inactive" : ""}
                 </small>
+                <EntryWindowNotice record={saved.find(row => row.employeeId === e.id)}/>
               </div>
             </div>
+
             <div className="attendance-controls">
               <div
                 className="attendance-toggle"
@@ -202,7 +222,7 @@ function DailyAttendance({
                 {(["Present", "Absent"] as const).map((status) => (
                   <button
                     key={status}
-                    disabled={readOnly}
+                    disabled={rowLocked(e.id)}
                     aria-pressed={get(e.id)?.status === status}
                     className={get(e.id)?.status === status ? "selected" : ""}
                     onClick={() =>
@@ -217,7 +237,7 @@ function DailyAttendance({
                 ))}
               </div>
               <input
-                disabled={readOnly}
+                disabled={rowLocked(e.id)}
                 aria-label={`Notes for ${e.name}`}
                 placeholder="Notes (optional)"
                 value={get(e.id)?.notes ?? ""}
@@ -235,7 +255,7 @@ function DailyAttendance({
                 }}
               />
             </div>
-            <fieldset disabled={readOnly} className="attendance-additional-fields" style={{border:0, padding:0, margin:0}}>
+            <fieldset disabled={rowLocked(e.id)} className="attendance-additional-fields" style={{border:0, padding:0, margin:0}}>
               <DefaultTrackingFields config={recordDefinition(saved.find(row=>row.employeeId===e.id)??{},config)} prefix={`${e.name} · `} values={get(e.id)?.trackingValues??{}} isNew={!saved.some(row=>row.employeeId===e.id)} onChange={values=>{
                 const current=get(e.id);if(!current){toast.error("Choose Present or Absent first.");return;}
                 setDraft({...draft,[e.id]:{...current,status:current.status,notes:current.notes,trackingValues:values}});
@@ -245,12 +265,12 @@ function DailyAttendance({
         ))}
         <div className="attendance-footer">
           {saved.length > 0 && (
-            <Button disabled={readOnly} variant="ghost" onClick={() => setConfirm(true)}>
+            <Button disabled={readOnly || saved.some(row => rowLocked(row.employeeId))} variant="ghost" onClick={() => setConfirm(true)}>
               <Trash2 size={15} />
               Clear day
             </Button>
           )}
-          <Button onClick={() => void save()} disabled={busy || readOnly}>
+          <Button onClick={() => void save()} disabled={busy || !hasEditable}>
             <Save size={16} />
             {busy ? "Saving…" : "Save attendance"}
           </Button>

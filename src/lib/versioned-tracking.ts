@@ -332,6 +332,7 @@ export function projectVersionedEntries(db: Database): Database {
       id: entry.id,
       projectId: entry.projectId,
       createdAt: entry.createdAt,
+      entryCreatedAt: entry.entryCreatedAt,
       updatedAt: entry.updatedAt,
       trackingDefinition: entry.definition,
       versionedEntryId: entry.id,

@@ -1,3 +1,4 @@
+import { entryRuleMessage } from "@/lib/entry-edit-window";
 import { customTrackingConfigurationSchema } from "@/lib/custom-tracking";
 import { versionedTrackingEntrySchema } from "@/lib/versioned-tracking";
 import type {
@@ -137,8 +138,9 @@ const databaseIssueStatus = {
 } as const;
 
 const optional = (value: string) => value.trim() || null;
-const timestamps = (row: { created_at: string; updated_at: string; tracking_values?:unknown }) => ({
+const timestamps = (row: { created_at: string; updated_at: string; tracking_values?:unknown; entry_created_at?:string | null }) => ({
   ...trackingValuesFromRow(row),
+  entryCreatedAt: row.entry_created_at ?? null,
   createdAt: new Date(row.created_at).toISOString(),
   updatedAt: new Date(row.updated_at).toISOString(),
 });
@@ -690,6 +692,7 @@ export async function deleteCloudRecord(
 
 export function operationalErrorMessage(error: unknown) {
   const value = error as { code?: string; message?: string };
+  if (entryRuleMessage(value.message)) return entryRuleMessage(value.message)!;
   if (value.code === "23503")
     return "This record has related site history. Deactivate it instead of deleting it.";
   if (value.code === "23505" && (value.message?.includes("Labour count already exists") || value.message?.includes("labour_attendance_unique")))

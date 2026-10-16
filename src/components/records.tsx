@@ -35,6 +35,8 @@ import { canWrite } from "@/lib/permissions";
 import { ConsumptionSummary } from "./consumption-summary";
 import { DateRange } from "./filters";
 import { CloudMediaImage } from "./cloud-media";
+import { useEntryWindow } from "./entry-edit-window";
+import type { TimedEntry } from "@/lib/entry-edit-window";
 type Kind = "machines" | "diesel" | "employees" | "labour" | "transactions";
 type Row =
   | Machine
@@ -74,14 +76,19 @@ export function RowActions({
   onEdit,
   onDelete,
   disabled = false,
+  record,
 }: {
   onView?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
   disabled?: boolean;
+  record?: TimedEntry;
 }) {
+  const window = useEntryWindow(record, !!record && "date" in record);
+  disabled = disabled || window.locked;
   return (
     <div className="row-actions">
+      {window.message && <small className="entry-window-notice">{window.message}</small>}
       {onView && (
         <button
           className="icon-button"
@@ -304,6 +311,7 @@ export function RecordsPage({
     );
   const actions = (r: Row) => (
     <RowActions
+      record={r}
       onView={() => setView(r)}
       onEdit={writable ? () => setEditing(r) : undefined}
       onDelete={writable ? () => setDeleting(r) : undefined}

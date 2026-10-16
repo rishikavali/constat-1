@@ -20,6 +20,7 @@ export function DefaultTrackingFields({
   isNew,
   prefix = "",
   all = false,
+  workDateProps,
   onBusyChange = () => {},
 }: {
   config: DefaultMetricOverride;
@@ -28,6 +29,7 @@ export function DefaultTrackingFields({
   isNew: boolean;
   prefix?: string;
   all?: boolean;
+  workDateProps?: { min?: string; max?: string; readOnly?: boolean };
   onBusyChange?: (busy: boolean) => void;
 }) {
   const store = useStore();
@@ -126,6 +128,7 @@ export function DefaultTrackingFields({
                     : "text"
               }
               step={p.dataType === "number" ? "any" : undefined}
+              {...(all && p.id === "date" && p.dataType === "date" ? workDateProps : {})}
               maxLength={2000}
               required={isNew && p.required}
               value={values[p.id] ?? ""}
