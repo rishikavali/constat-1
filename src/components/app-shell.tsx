@@ -189,7 +189,7 @@ export function AppShell() {
               SlidersHorizontal,
           })),
           ...(group.id === "Daily Work" && (role === "Super Admin" || tracking.some(item => item.group === group.id))
-            ? [{ href: role === "Super Admin" ? "/work-activities/new" : "/work-activities", label: role === "Super Admin" ? "Add work activity" : "Activities & history", icon: NotebookPen }]
+            ? [{ href: "/work-activities", label: "Activities & history", icon: NotebookPen }]
             : []),
         ],
       })),
