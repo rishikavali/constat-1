@@ -8,6 +8,8 @@ import { fetchTestSubscription, fetchTestPlan, cancelTestSubscription } from "./
 import { fetchLiveSubscription, fetchLivePlan, cancelLiveSubscription } from "./razorpay/live-client";
 import { testEntitlementScope } from "./razorpay/settlement";
 import { liveEntitlementScope } from "./razorpay/live-settlement";
+import { beginSiteHold, holdProvider, settleSiteHold, siteHold } from "./site-subscription-hold-server";
+import { holdFacts } from "./site-subscription-hold";
 
 export async function completeSite(project: { id: string; organization_id: string; requires_payment: boolean }, actor: string, mode: "test" | "live", confirm: boolean) {
   const db = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
@@ -15,6 +17,12 @@ export async function completeSite(project: { id: string; organization_id: strin
   });
   const { data: existing, error } = await db.from("project_completions").select("*").eq("project_id", project.id).maybeSingle();
   if (error) throw new Error("Completion status could not be loaded. Please retry.");
+  const hold = await siteHold(project.id);
+  if (hold && existing && !existing.reopened_at) {
+    if (!confirm && hold.phase === "pausing") return { completed: false, effective: hold.period_end, resumable: true };
+    if (confirm && hold.phase === "pausing") await settleSiteHold(hold);
+    return { completed: true, effective: hold.period_end, resumable: hold.phase !== "active" };
+  }
   if (existing && !existing.reopened_at) return { completed: true, effective: existing.renewal_stops_at };
   const link = await (mode === "test" ? testSiteLink : liveSiteLink)(project.organization_id, project.id);
   let facts: import("./complete-site").CompletionEvidence;
@@ -26,6 +34,16 @@ export async function completeSite(project: { id: string; organization_id: strin
     if (!scope || process.env[`RAZORPAY_${mode.toUpperCase()}_SITE_BILLING_ENABLED`] !== "true" ||
       link.plan_id !== scope.planId || scope.subscriptionId && link.subscription_id !== scope.subscriptionId) {
       throw new Error("Site cancellation is unavailable in this environment.");
+    }
+    const management = await (mode === "test" ? testSubscriptionManagement : liveSubscriptionManagement)(link.id);
+    const provider = await holdProvider(project.organization_id, project.id, mode);
+    const subscription = await provider.read();
+    if (subscription.status === "active" && (!management || management.cancellation_state === "none")) {
+      if (!confirm) return { completed: false, effective: holdFacts(subscription).end, resumable: true };
+      const pending = await beginSiteHold(project.id, actor, "complete", { ...holdFacts(subscription), link: link.id, mode, checked: new Date().toISOString() });
+      if (!pending) throw new Error("Site completion could not be reserved.");
+      const finished = await settleSiteHold(pending);
+      return { completed: true, effective: finished.period_end, resumable: true };
     }
     facts = await completeSiteCancellation(link, project.id, actor, {
       ...(mode === "test" ? testCancellation() : liveCancellation()),

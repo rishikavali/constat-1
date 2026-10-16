@@ -10,6 +10,9 @@ export type SiteRenewalState = {
   access?: string;
   nextPeriodStart?: string | null;
   accessReason?: "refund_review" | "scheduled" | "no_current_period" | null;
+  billingHold?: "pausing" | "paused" | "resuming" | "active" | "ending" | "ended" | null;
+  billingHoldError?: string | null;
+  originalBillingDate?: string | null;
 };
 
 export function renewalState(value: unknown, projectId: string): SiteRenewalState {
@@ -28,8 +31,9 @@ export function renewalState(value: unknown, projectId: string): SiteRenewalStat
 }
 
 export function renewalMessage(state: SiteRenewalState) {
+  if (state.billingHold && ["pausing", "resuming", "ending"].includes(state.billingHold)) return state.billingHoldError || "Billing confirmation is pending. This site remains read-only until the provider confirms the operation. Retry checks the existing request safely.";
   if (!state.requiresPayment) return "This site's existing free access is unchanged. No subscription will be started.";
-  if (state.periodEnd && !state.renewalNeeded) return `Tracking is available until ${new Date(state.periodEnd).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST using verified paid access. Reopening itself does not charge you or restart automatic billing.`;
+  if (state.periodEnd && !state.renewalNeeded) return `Tracking ${state.completed ? "can resume" : "is available"} until ${new Date(state.periodEnd).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST using verified paid access. ${state.billingHold ? "Renewing before expiry resumes the same subscription and its original renewal schedule, without another charge now or a changed paid expiry." : "This older cancellation cannot be undone. Reopening itself does not charge you or restart automatic billing."}`;
   if (state.accessReason === "refund_review" || state.nextPeriodStart) return siteHistoryMessage(state);
   return "New tracking stays locked until a renewal payment is verified. Historical records remain available. Updating a payment method alone does not grant access.";
 }

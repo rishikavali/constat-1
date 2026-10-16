@@ -2,10 +2,13 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { X, ChevronLeft, ChevronRight, Search, FolderOpen } from "lucide-react";
-import { Children, useState } from "react";
+import { Children, createContext, useContext, useState } from "react";
+import { flushSync } from "react-dom";
 import { clsx } from "clsx";
 import { useTrackingDisplay, trackingFieldLabel, defaultRecordSupports, TrackingRecordValues, renameTrackingText } from "./tracking-display";
 import { defaultExtraParameters } from "@/lib/default-tracking";
+const ExternalDialogContext = createContext<null | (() => () => void)>(null);
+export const useExternalDialogHandoff = () => useContext(ExternalDialogContext);
 export function Button({
   className,
   variant = "primary",
@@ -35,8 +38,16 @@ export function Modal({
 }) {
   const display=useTrackingDisplay();
   const displayTitle=renameTrackingText(display,title);
+  const [externalOpen, setExternalOpen] = useState(false);
+  function handoff() {
+    // Unmount Radix's focus/pointer/aria lock before Razorpay mounts its own
+    // dialog. The Modal owner stays mounted and can restore it on dismissal.
+    flushSync(() => setExternalOpen(true));
+    return () => setExternalOpen(false);
+  }
   return (
-    <Dialog.Root open={open} onOpenChange={(v) => !v && onClose()}>
+    <ExternalDialogContext.Provider value={handoff}>
+    <Dialog.Root open={open && !externalOpen} onOpenChange={(v) => !v && !externalOpen && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="overlay" />
         <Dialog.Content className={clsx("modal", className)}>
@@ -56,6 +67,7 @@ export function Modal({
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+    </ExternalDialogContext.Provider>
   );
 }
 export function Confirm({

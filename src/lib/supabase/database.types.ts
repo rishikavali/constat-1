@@ -4,6 +4,7 @@
 // Regenerate from the applied schema before any hosted release.
 import type { RazorpayTestTables, RazorpayTestFunctions } from "./razorpay-test.types";
 import type { RazorpayLiveTables, RazorpayLiveFunctions } from "./razorpay-live.types";
+import type { SubscriptionHold } from "../site-subscription-hold";
 import type { RegistrationTables, RegistrationFunctions } from "./registration.types";
 
 export type Json =
@@ -42,6 +43,7 @@ export type Database = {
   }
   public: {
     Tables: RegistrationTables & RazorpayTestTables & RazorpayLiveTables & {
+      site_subscription_holds: { Row: SubscriptionHold; Insert: never; Update: never; Relationships: [] };
       project_completions: {
         Row: {project_id:string;organization_id:string;completed_by:string;completed_at:string;renewal_stops_at:string|null;subscription_id:string|null;payment_mode:string;reopened_at:string|null;reopened_by:string|null};
         Insert: never; Update: never; Relationships: [];
@@ -1735,6 +1737,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: RegistrationFunctions & RazorpayTestFunctions & RazorpayLiveFunctions & {
+      begin_site_subscription_hold: { Args: {target_project:string;actor:string;action:string;facts:Json;expected_generation?:string}; Returns: SubscriptionHold };
+      dispatch_site_subscription_hold: { Args: {target_project:string;operation:string}; Returns: boolean };
+      fail_site_subscription_hold: { Args: {target_project:string;operation:string;rejected:boolean}; Returns: undefined };
+      finish_site_subscription_hold: { Args: {target_project:string;operation:string;facts:Json;checked:string}; Returns: SubscriptionHold };
+      due_site_subscription_holds: { Args: Record<never,never>; Returns: SubscriptionHold[] };
+      authorize_site_lifecycle_worker: { Args: {token:string}; Returns: boolean };
       project_renewal_status: { Args: {target_project_id:string}; Returns: Json };
       reopen_completed_site: { Args: {target_project:string;actor:string}; Returns: Json };
       finish_site_completion: { Args: {target_project:string;actor:string;facts:Json;checked:string}; Returns: Database["public"]["Tables"]["project_completions"]["Row"][] };

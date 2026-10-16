@@ -1,0 +1,18 @@
+# Complete / Renew lifecycle
+
+Completion uses Razorpay's immediate `pause_at: now`, not irreversible cycle-end cancellation. It records an audited, site-specific hold and makes the site read-only before calling the provider. A failed or uncertain pause is shown as pending; it is never reported as confirmed.
+
+Before the existing paid expiry, Renew uses `resume_at: now`. Provider identity, start/end, paid count and next charge must match the original cycle before the site is reopened. No payment evidence or dates are written by this flow. Old cancellation receipts retain their existing behavior because cancelled subscriptions cannot be resumed.
+
+A paused completed site cannot be charged. A staging Supabase Cron job runs every minute and ends due, still-completed paused subscriptions through `/api/sites/lifecycle-expiry`. The worker is cleanup, not the protection against the next charge. Vault holds its generated secret. The endpoint validates that secret through a service-only RPC and refuses non-Test Mode work. This scheduler is explicitly for the existing staging alias; a future production scheduler requires separate environment configuration.
+
+Operations have durable dispatch IDs and completion generations. There is no expiring lease that could allow an old request to cancel a resumed subscription. Definite provider rejection permits retry. An uncertain request is reconciled by GET without sending the mutation again. Persistent uncertainty requires provider review, while the site remains read-only. A delayed worker must match the current generation, completed status and phase. It cannot claim a resuming/reopened site.
+
+After expiry, ending the paused subscription enables the existing replacement-subscription checkout. It preserves the site, verifies all previous invoices/periods, rejects existing future coverage, and does not backdate the new cycle. Only independently verified paid evidence grants access. The existing shared database guards continue to enforce completed/expired read-only behavior and historical viewing permissions.
+
+## Verification
+
+- `tests/site-subscription-hold.test.ts`: provider mocks, unchanged schedule, rejection/timeout, duplicate operations and expiry boundaries.
+- `supabase/tests/resumable_site_completion.test.sql`: one rollback-only transaction on the named disposable fixture; generation, operation, RLS, completion writes and billing evidence preservation. Provider confirmations are mocked. Run the whole file in one connection with failure rollback.
+- Existing renewal, cancellation-access, checkout/replacement and access-refresh regression tests remain applicable.
+- Actual Razorpay Test Mode pause/resume was verified on 16 Oct 2026 for disposable subscription `sub_ToaCsOglwddy4b`: one captured ₹2,999 payment; pause removed charge_at; resume restored it; current period and paid_count stayed unchanged. This is not proof of a future scheduled charge or post-expiry provider cancellation.

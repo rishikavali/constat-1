@@ -40,7 +40,7 @@ export function RenewSiteButton({ project }: { project: { id: string; name: stri
   return <>
     <Button variant="secondary" onClick={() => { setOpen(true); setState(null); void renew(false); }}>Renew site</Button>
     <Modal open={open} onClose={() => { if (!busy) setOpen(false); }} title={`Renew ${project.name}?`} description="Reopen the same site and keep all its history.">
-      <p>Reopening does not charge you, extend a paid period, or restart the cancelled subscription. Any later payment requires a separate checkout.</p>
+      <p>Renew before paid expiry to restore this site’s operations and continue its existing subscription schedule. After expiry, a new verified payment is required; the inactive gap is not charged. Historical records and permissions are preserved.</p>
       {state && <p>{renewalMessage(state)}</p>}
       {busy && <p role="status">Checking this site’s access…</p>}
       {error && <p role="alert" className="error-message">{error}</p>}

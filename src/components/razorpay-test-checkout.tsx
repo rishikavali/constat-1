@@ -2,7 +2,9 @@
 
 import { useRef, useState } from "react";
 import { SITE_MONTHLY_PAISE } from "@/lib/company-billing";
-import { Button } from "./ui";
+import { Button, useExternalDialogHandoff } from "./ui";
+import { toast } from "sonner";
+import { notifySiteAccessChanged } from "@/lib/site-access-refresh";
 import { billingUiMode, billingCheckoutVisible } from "@/lib/billing-mode";
 
 type CheckoutResponse = {
@@ -59,12 +61,20 @@ export function RazorpayTestCheckout({ organizationId, projectId, siteCount, dis
   const verifying = useRef(false);
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
+  const handoff = useExternalDialogHandoff();
+  const restoreDialog = useRef<(() => void) | null>(null);
+  function report(message: string, failed = false) {
+    if (restoreDialog.current) { if (failed) toast.error(message); else toast.info(message); }
+    if (failed) setError(message); else setResult(message);
+  }
 
   function finish() {
     inFlight.current = false;
     verifying.current = false;
     setBusy(false);
     onBusyChange(false);
+    restoreDialog.current?.(); restoreDialog.current = null;
+    notifySiteAccessChanged(projectId);
   }
 
   async function verify(response: CheckoutResponse) {
@@ -78,18 +88,18 @@ export function RazorpayTestCheckout({ organizationId, projectId, siteCount, dis
       });
       const data = await confirmation.json();
       if (confirmation.status === 202) {
-        setResult("Checkout returned; authorization is still processing. Access has not been granted.");
+        report("Checkout returned; authorization is still processing. Access has not been granted.");
         return;
       }
       if (!confirmation.ok) {
         throw new Error(data.error ?? "Test checkout could not be verified.");
       }
       if (!data.verified) throw new Error("Checkout could not be verified.");
-      setResult(data.initialChargeCaptured
+      report(data.initialChargeCaptured
         ? "Payment captured. Waiting for independently verified server settlement; this page will update when the site is unlocked."
         : "Razorpay confirmed authorization. The first monthly charge has not been confirmed. Paid sites are not activated.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Checkout could not be verified.");
+      report(caught instanceof Error ? caught.message : "Checkout could not be verified.", true);
     } finally {
       finish();
     }
@@ -124,9 +134,10 @@ export function RazorpayTestCheckout({ organizationId, projectId, siteCount, dis
         handler: (checkoutResponse) => { void verify(checkoutResponse); },
         modal: { ondismiss: () => { if (!verifying.current) finish(); } },
       });
+      restoreDialog.current = handoff?.() ?? null;
       checkout.open();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Test checkout could not start.");
+      report(caught instanceof Error ? caught.message : "Test checkout could not start.", true);
       finish();
     }
   }

@@ -4,7 +4,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { renewalMessage, renewalState, type SiteRenewalState } from "../src/lib/site-renewal";
 
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), site: vi.fn(), preview: vi.fn(), reopen: vi.fn(), role: "Super Admin" }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), site: vi.fn(), preview: vi.fn(), reopen: vi.fn(), hold: vi.fn(), settle: vi.fn(), role: "Super Admin" }));
+vi.mock("@/lib/site-subscription-hold-server", () => ({ beginSiteHold: mocks.hold, settleSiteHold: mocks.settle }));
 vi.mock("@/lib/razorpay/test-auth", () => ({ authenticatedCompanyAdmin: mocks.auth }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ rpc: mocks.reopen }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -99,4 +100,20 @@ it("disables site editing while keeping renewal available in a read-only row", (
   expect(renderToStaticMarkup(createElement(SiteReadOnlyContext.Provider, { value: true }, edit))).toContain("disabled");
   expect(renderToStaticMarkup(createElement(SiteReadOnlyContext.Provider, { value: false }, edit))).not.toContain("disabled");
   expect(renderToStaticMarkup(createElement(SiteReadOnlyContext.Provider, { value: true }, createElement(RenewSiteButton, { project })))).not.toContain("disabled");
+});
+
+it("confirms provider resumption before reopening a held site", async () => {
+  mocks.preview.mockResolvedValue({data:{...state,billingHold:"paused"},error:null});
+  mocks.hold.mockResolvedValue({project_id:site,phase:"resuming"});
+  mocks.settle.mockResolvedValue({phase:"active"});
+  expect((await request({organizationId:company,confirm:true})).status).toBe(200);
+  expect(mocks.hold).toHaveBeenCalledWith(site,"owner","reopen");
+  expect(mocks.settle.mock.invocationCallOrder[0]).toBeLessThan(mocks.reopen.mock.invocationCallOrder[0]);
+});
+it("provider failure never reports restored access", async () => {
+  mocks.preview.mockResolvedValue({data:{...state,billingHold:"paused"},error:null});
+  mocks.hold.mockResolvedValue({project_id:site,phase:"resuming"});
+  mocks.settle.mockRejectedValue(new Error("Provider confirmation is pending"));
+  expect((await request({organizationId:company,confirm:true})).status).toBe(503);
+  expect(mocks.reopen).not.toHaveBeenCalled();
 });
