@@ -34,11 +34,16 @@ export async function holdProvider(company: string, projectId: string, mode: "te
     (mode === "test" ? changeTestSubscriptionHold : changeLiveSubscriptionHold)(link.subscription_id!, action) };
 }
 export async function settleSiteHold(hold: SubscriptionHold) {
+  if (hold.phase === "resuming" && !hold.dispatched && Date.parse(hold.period_end) <= Date.now()) {
+    const recovered = await beginSiteHold(hold.project_id, hold.actor, "expire", {}, hold.generation);
+    if (!recovered) throw new Error("Site lifecycle changed. Refresh before retrying.");
+    hold = recovered;
+  }
   const provider = await holdProvider(hold.organization_id, hold.project_id, hold.payment_mode);
   if (provider.link.id !== hold.link_id || provider.link.subscription_id !== hold.subscription_id) throw new Error("The site's subscription binding changed.");
   const db = holdDatabase();
   const args = { target_project: hold.project_id, operation: hold.operation_id };
-  return settleSubscriptionHold(hold, { ...provider,
+  const settled = await settleSubscriptionHold(hold, { ...provider,
     async dispatch() {
       const r = await db.rpc("dispatch_site_subscription_hold", args);
       if (r.error) throw new Error("Billing operation could not be reserved.");
@@ -54,6 +59,13 @@ export async function settleSiteHold(hold: SubscriptionHold) {
       return r.data;
     },
   });
+  // A late pause confirmation can now proceed to expiry cleanup. The database
+  // generation check prevents this follow-up from ending a reopened site.
+  if (settled.phase === "paused" && Date.parse(settled.period_end) <= Date.now()) {
+    const ending = await beginSiteHold(settled.project_id, settled.actor, "expire", {}, settled.generation);
+    if (ending?.phase === "ending") return settleSiteHold(ending);
+  }
+  return settled;
 }
 export async function beginSiteHold(projectId: string, actor: string, action: "complete" | "reopen" | "expire", facts: Json = {}, generation?: string) {
   const r = await holdDatabase().rpc("begin_site_subscription_hold", { target_project: projectId, actor, action, facts, expected_generation: generation });

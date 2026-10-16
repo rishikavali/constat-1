@@ -43,7 +43,7 @@ describe("distinct tracking field limits", () => {
     expect(original.parameters.length).toBeGreaterThan(20);
     expect(flexibleTemplate(original)).toBe(false);
     const old = {
-      id: "original", projectId: site, date: "2026-10-14", count: 0,
+      id: "original", projectId: site, date: "2026-10-13", count: 0,
       notes: "", trackingValues: values(20), createdAt: stamp, updatedAt: stamp,
     };
     repo.save("labour", old);

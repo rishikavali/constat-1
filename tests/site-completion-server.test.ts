@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 const m=vi.hoisted(()=>({single:vi.fn(),existing:vi.fn(),link:vi.fn(),rpc:vi.fn()}));
 vi.mock("@supabase/supabase-js",()=>({createClient:()=>({
-  from:()=>{const q={select:()=>q,eq:()=>q,maybeSingle:m.existing};return q;},rpc:m.rpc,
+  from:(table:string)=>{const q={select:()=>q,eq:()=>q,maybeSingle:table==="project_completions"?m.existing:async()=>({data:null,error:null})};return q;},rpc:m.rpc,
 })}));
 vi.mock("@/lib/razorpay/backend",()=>({testSiteLink:m.link,cancellationStore:vi.fn(),testSubscriptionManagement:vi.fn()}));
 import { completeSite } from "../src/lib/site-completion-server";

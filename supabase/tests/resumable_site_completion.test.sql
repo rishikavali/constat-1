@@ -95,6 +95,39 @@ do $$ declare h public.site_subscription_holds%rowtype; s uuid:=current_setting(
  perform pg_temp.assert((select status='completed' from public.projects where id=s),'ending does not reopen site');
 end $$;
 reset role;
+-- A rejected resume crossing expiry becomes a fresh ending operation, while
+-- an uncertain dispatch retains its owner and can only be reconciled by GET.
+update public.project_completions set reopened_at=null,reopened_by=null where project_id=current_setting('qa.site')::uuid;
+update public.projects set status='completed' where id=current_setting('qa.site')::uuid and status<>'completed';
+update public.site_subscription_holds set phase='resuming',operation_id=gen_random_uuid(),dispatched=false,last_error='Provider rejected the request. Retry is available.' where project_id=current_setting('qa.site')::uuid;
+set local role service_role;
+do $$ declare h public.site_subscription_holds%rowtype; old_op uuid; s uuid:=current_setting('qa.site')::uuid; a uuid:=current_setting('qa.actor')::uuid; begin
+ select * into h from public.site_subscription_holds where project_id=s; old_op:=h.operation_id;
+ perform pg_temp.assert(exists(select 1 from public.due_site_subscription_holds() where project_id=s),'failed expired resume is queued');
+ h:=public.begin_site_subscription_hold(s,a,'reopen','{}');
+ perform pg_temp.assert(h.phase='ending' and h.operation_id<>old_op,'rejected resume advances safely after expiry');
+ perform pg_temp.assert(not public.dispatch_site_subscription_hold(s,old_op),'stale resume cannot dispatch after ending claim');
+ perform pg_temp.assert(public.dispatch_site_subscription_hold(s,h.operation_id),'ending dispatched once');
+ perform public.finish_site_subscription_hold(s,h.operation_id,pg_temp.facts()||'{"status":"cancelled"}',now());
+ perform pg_temp.assert((public.reopen_completed_site(s,a)->>'completed')::boolean=false,'payment renewal path reachable on same site');
+end $$;
+reset role;
+update public.project_completions set reopened_at=null,reopened_by=null where project_id=current_setting('qa.site')::uuid;
+update public.projects set status='completed' where id=current_setting('qa.site')::uuid and status<>'completed';
+update public.site_subscription_holds set phase='resuming',operation_id=gen_random_uuid(),dispatched=true where project_id=current_setting('qa.site')::uuid;
+set local role service_role;
+do $$ declare h public.site_subscription_holds%rowtype; old_op uuid; f jsonb; s uuid:=current_setting('qa.site')::uuid; a uuid:=current_setting('qa.actor')::uuid; begin
+ select * into h from public.site_subscription_holds where project_id=s;old_op:=h.operation_id;
+ h:=public.begin_site_subscription_hold(s,a,'expire','{}',h.generation);
+ perform pg_temp.assert(h.phase='resuming' and h.operation_id=old_op and h.dispatched,'uncertain resume ownership preserved across expiry');
+ perform pg_temp.assert(not public.dispatch_site_subscription_hold(s,old_op),'uncertain resume never repeated');
+ f:=jsonb_build_object('subscription',h.subscription_id,'status','active','start',h.period_start,'end',h.period_end,'charge',h.next_charge_at,'paidCount',h.paid_count);
+ begin perform public.finish_site_subscription_hold(s,old_op,f||'{"status":"paused","charge":null}',now());raise exception 'FAIL: uncertain pause assumed rejected';exception when raise_exception then if sqlerrm like 'FAIL:%' then raise;end if;end;
+ h:=public.finish_site_subscription_hold(s,old_op,f,now());
+ perform pg_temp.assert(h.phase='active','late confirmed resume resolved without cancellation');
+ perform pg_temp.assert((public.begin_site_subscription_hold(s,a,'expire','{}',h.generation)).project_id is null,'stale worker cannot end resumed site');
+end $$;
+reset role;
 select pg_temp.assert((select md5(string_agg(to_jsonb(e)::text,',' order by payment_id)) from public.razorpay_test_entitlement_periods e)=(select periods from qa_before),'all paid evidence unchanged');
 select pg_temp.assert((select md5(string_agg(to_jsonb(s)::text,',' order by id)) from public.razorpay_test_subscriptions s)=(select subscriptions from qa_before),'subscriptions unchanged');
 select pg_temp.assert((select md5(string_agg(to_jsonb(s)::text,',' order by link_id)) from public.razorpay_test_subscription_management s)=(select cancellations from qa_before),'cancellation ledger unchanged');

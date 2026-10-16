@@ -54,3 +54,12 @@ it("expires a cached grant exactly at the boundary, without granting a future pe
   const completed = { ...paid, completed: true, canTrack: false, access: "completed" };
   expect(expireCachedSiteAccess(completed, end)).toBe(completed);
 });
+
+it('finishes Add Site only for server-confirmed current paid access',async()=>{
+ const {verifiedSitePayment}=await import('../src/lib/site-access-refresh');
+ const now=Date.parse('2026-10-16T00:00:00Z');const paid={status:'paid',effective_slots:1,period_end:'2026-11-16T00:00:00Z'};
+ expect(verifiedSitePayment(paid,now)).toBe(true);
+ for(const status of ['pending','authenticated','failed','refund_review','future','expired'])expect(verifiedSitePayment({...paid,status},now)).toBe(false);
+ expect(verifiedSitePayment({...paid,effective_slots:0},now)).toBe(false);
+ expect(verifiedSitePayment({...paid,period_end:new Date(now).toISOString()},now)).toBe(false);
+});

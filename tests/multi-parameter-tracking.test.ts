@@ -171,7 +171,7 @@ describe("multi-parameter sidebar metrics", () => {
       workspaceTrackingItems(repo.getSnapshot(), "project-demo").at(-1)?.group,
     ).toBe("Materials");
     expect(workspaceTrackingItems(repo.getSnapshot(), "other")).toHaveLength(
-      14,
+      13,
     );
   });
   it("keeps legacy values while versioning parameter changes", () => {

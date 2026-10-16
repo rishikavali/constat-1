@@ -692,6 +692,8 @@ export function operationalErrorMessage(error: unknown) {
   const value = error as { code?: string; message?: string };
   if (value.code === "23503")
     return "This record has related site history. Deactivate it instead of deleting it.";
+  if (value.code === "23505" && (value.message?.includes("Labour count already exists") || value.message?.includes("labour_attendance_unique")))
+    return "Labour count already exists for this site and date. Edit the existing count.";
   if (value.code === "23505")
     return "A matching record already exists for this site.";
   if (value.code === "23514" || value.message?.includes("invalid"))

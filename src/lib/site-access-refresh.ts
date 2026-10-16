@@ -17,3 +17,9 @@ export function onSiteAccessChanged(listener: (projectId: string) => void) {
 export function entitlementFingerprint(state: { status: string; effective_slots: number; period_end: string | null; requires_payment: boolean }) {
   return JSON.stringify([state.status, state.effective_slots, state.period_end, state.requires_payment]);
 }
+
+/** Only a current server-verified paid period completes Add Site. Mandate
+ * authorization, a future period, or a provider checkout callback cannot. */
+export function verifiedSitePayment(state: { status: string; effective_slots: number; period_end: string | null }, now = Date.now()) {
+  return state.status === "paid" && state.effective_slots > 0 && Boolean(state.period_end && Date.parse(state.period_end) > now);
+}

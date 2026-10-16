@@ -1,5 +1,5 @@
 import { recordTrackingMetric } from "./tracking-access";
-import { advanceDefaultVersions, validateVersionedStock, recordDefinition, validateVersionedValues, legacyMetricRecords } from "./versioned-tracking";
+import { advanceDefaultVersions, validateVersionedStock, recordDefinition, validateVersionedValues, legacyMetricRecords, recordedMaterialStock, compatibleDailyLabour } from "./versioned-tracking";
 import { trackingDeletionPlan, deleteTrackingSelection, type TrackingTarget } from "./tracking-removal";
 import type { Access } from "./auth-models";
 import { migrateDatabase } from "./migrations";
@@ -17,7 +17,6 @@ import {
   emptyDatabase,
   employeeTypeOf,
 } from "./models";
-import { inventory } from "./statistics";
 import { defaultTrackingCatalog, type DefaultMetricId, defaultMetricConfiguration, defaultMetricForRecord, validateDefaultConfiguration, validateDefaultValues } from "./default-tracking";
 import { advanceCustomConfiguration, customEntryDefinition, customMetricSnapshot, validateMetricEntry, customTrackingDefinitionSchema,
   type CustomTrackingDefinition,
@@ -82,10 +81,11 @@ export function validateDatabase(input: unknown): Database {
     "Attendance already exists for this employee and date.",
   );
   for (const p of db.projects)
-    for (const row of inventory(db, p.id))
+    for (const metric of ["steel", "cement", "fine-aggregate", "coarse-aggregate"] as const)
+    for (const row of recordedMaterialStock(db, p.id, metric))
       if (row.available < -0.000001)
         throw new Error(
-          `Only ${Math.max(0, row.received)} received for ${row.material}. This change would leave stock below zero. Reduce consumption or add a receipt first.`,
+          `Only ${Math.max(0, row.received)} received for ${metric} (${row.unit}). This change would leave stock below zero. Reduce consumption or add a receipt first.`,
         );
   validateOperations(db);
   return db;
@@ -377,6 +377,14 @@ export class Repository {
       const employee = record as RecordFor<"employees">;
       const previous = this.db.employees.find((row) => row.id === employee.id);
       if (previous && employeeTypeOf(previous) !== employeeTypeOf(employee) && this.db.attendance.some((row) => row.employeeId === employee.id)) throw new Error("Employee type cannot change after attendance has been recorded.");
+    }
+    if (collection === "labour" || collection === "defaultTrackingEntries" && compatibleDailyLabour(record as RecordFor<"defaultTrackingEntries">)) {
+      const row = record as RecordFor<"labour">;
+      const existing = [
+        ...this.db.labour.filter(r => collection !== "labour" || r.id !== row.id),
+        ...this.db.defaultTrackingEntries.filter(compatibleDailyLabour).filter(r => collection !== "defaultTrackingEntries" || r.id !== row.id),
+      ];
+      if (existing.some(r => r.projectId === row.projectId && r.date === row.date)) throw new Error("Labour count already exists for this site and date. Edit the existing count.");
     }
     const next = structuredClone(this.db);
     if (collection === "customTrackingDefinitions" && oldRecord) {

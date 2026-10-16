@@ -146,6 +146,11 @@ export function trackingConsequences(config: DefaultMetricOverride) {
     );
   return messages;
 }
+export function compatibleDailyLabour(entry: Pick<VersionedTrackingEntry, "metricId" | "definition" | "values">) {
+  return entry.metricId === "labour" && entry.definition.parameters.some(p => p.id === "date" && p.dataType === "date" && p.unit === "") &&
+    entry.definition.parameters.some(p => p.id === "count" && p.dataType === "number" && p.unit === "people") && Boolean(entry.values.count?.trim());
+}
+
 export function validateVersionedValues(
   config: DefaultMetricOverride,
   values: TrackingValues,
@@ -156,6 +161,10 @@ export function validateVersionedValues(
     )
   )
     throw new Error("This entry contains an unknown field.");
+  if (compatibleDailyLabour({metricId: config.id as DefaultMetricId, definition: config, values})) {
+    const count = Number(values.count);
+    if (!Number.isInteger(count) || count < 0 || count > 100000) throw new Error("Daily labour count must be a whole number from 0 to 100000.");
+  }
   for (const p of effectiveEntryParameters(config, values)) {
     const value = values[p.id]?.trim() ?? "";
     if (!value && p.required) throw new Error(`${p.name} is required.`);
@@ -501,7 +510,7 @@ export function validateVersionedStock(
         q.id === "quantity" && q.dataType === "number" && q.unit === p.unit,
     );
     if (
-      field &&
+      field && row.definition.parameters.some(p => p.id === "type" && p.dataType === "text") &&
       row.values.quantity?.trim() &&
       ["Received", "Consumed"].includes(row.values.type)
     )
@@ -596,7 +605,7 @@ export function recordedMaterialStock(
     const p = entry.definition.parameters.find(
       (p) => p.id === "quantity" && p.dataType === "number",
     );
-    if (p && entry.values.quantity?.trim())
+    if (p && entry.definition.parameters.some(field => field.id === "type" && field.dataType === "text") && entry.values.quantity?.trim())
       add(p.unit, entry.values.type, Number(entry.values.quantity));
   }
   return [...groups.values()].map((group) => ({

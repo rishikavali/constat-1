@@ -17,6 +17,14 @@ export function holdConfirmed(h: SubscriptionHold, s: RazorpaySubscription, now 
   if (s.id !== h.subscription_id) return false;
   if (h.phase === "ending") return Date.parse(h.period_end) <= now && ["cancelled", "completed", "expired"].includes(s.status);
   const sameCycle = s.current_start! * 1000 === Date.parse(h.period_start) && s.current_end! * 1000 === Date.parse(h.period_end) && s.paid_count === h.paid_count;
+  if (h.phase === "resuming" && h.dispatched && now >= Date.parse(h.period_end)) {
+    // Resolve an already sent request without granting time or cancelling a
+    // resumed subscription. Paid access still comes only from invoice evidence.
+    return ["cancelled", "completed", "expired"].includes(s.status) || s.status === "active" && (
+      sameCycle && s.charge_at! * 1000 === Date.parse(h.next_charge_at) ||
+      s.current_start! * 1000 >= Date.parse(h.period_end) && s.current_end! > s.current_start! &&
+      s.paid_count > h.paid_count && s.charge_at === s.current_end);
+  }
   return sameCycle && (h.phase === "pausing" ? s.status === "paused" && s.charge_at === null
     : h.phase === "resuming" && now < Date.parse(h.period_end) && s.status === "active" && s.charge_at! * 1000 === Date.parse(h.next_charge_at));
 }
@@ -43,6 +51,11 @@ export async function settleSubscriptionHold(h: SubscriptionHold, io: {
   if (!allowed && !holdConfirmed(h, before, now())) throw new Error("The subscription changed. No billing request was sent; review its current status.");
   if (!await io.dispatch()) throw new Error("Another billing operation is in progress. Retry to check its result.");
   if (holdConfirmed(h, before, now())) return io.finish(before);
+  if (h.phase === "resuming" && now() >= Date.parse(h.period_end)) {
+    // This owner has not sent a provider request. Releasing its claim is safe.
+    await io.fail(true);
+    throw new Error("The paid period ended before resumption. Retry renewal to end the paused subscription and continue to payment.");
+  }
   let confirmed: RazorpaySubscription;
   try {
     confirmed = await io.mutate(h.phase === "pausing" ? "pause" : h.phase === "resuming" ? "resume" : "end");
@@ -51,7 +64,7 @@ export async function settleSubscriptionHold(h: SubscriptionHold, io: {
     throw new Error(error instanceof CancellationRejected ? "Razorpay rejected the request. The site remains read-only; retry is available."
       : "Provider confirmation is pending. The site remains read-only; retry checks status without repeating the request.");
   }
-  if (!holdConfirmed(h, confirmed, now())) {
+  if (!holdConfirmed({ ...h, dispatched: true }, confirmed, now())) {
     await io.fail(false);
     throw new Error("The original billing schedule was not confirmed. The site remains read-only; retry checks provider status.");
   }

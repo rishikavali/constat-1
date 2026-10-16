@@ -2,18 +2,18 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { entitlementFingerprint, notifySiteAccessChanged } from "@/lib/site-access-refresh";
+import { entitlementFingerprint, verifiedSitePayment, notifySiteAccessChanged, onSiteAccessChanged } from "@/lib/site-access-refresh";
 import { useStore } from "./store";
 import { Button, Modal } from "./ui";
 import { SiteReadOnlyContext } from "./site-read-only";
-import { RazorpayTestCheckout } from "./razorpay-test-checkout";
+import { RazorpayTestCheckout, useSiteCheckout } from "./razorpay-test-checkout";
 import { billingUiMode, billingCheckoutVisible } from "@/lib/billing-mode";
 import { cancellationAccessMessage, renewalState, siteHistoryMessage, replacementRestriction, type SiteRenewalState } from "@/lib/site-renewal";
 
 type State = { status: string; effective_slots: number; period_end: string | null; subscription_status: string | null; requires_payment: boolean };
 type Management = { result: string; subscriptionStatus?: string; nextRenewal?: string | null; cancellation?: string; more?: boolean; verified?: number; retryUrl?: string | null; replacementLinkId?: string | null };
 
-export function SiteSubscription({ organizationId, project, actions }: { organizationId: string; project: { id: string; name: string }; actions?: ReactNode }) {
+export function SiteSubscription({ organizationId, project, actions, onPaid }: { organizationId: string; project: { id: string; name: string }; actions?: ReactNode; onPaid?: (projectId: string) => void }) {
   const { supabase } = useStore();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<State | null>(null);
@@ -38,6 +38,11 @@ export function SiteSubscription({ organizationId, project, actions }: { organiz
     return () => window.clearTimeout(timer);
   }, [state, checkedAt]);
   const replacementBlocked = access?.projectId === project.id ? replacementRestriction(access) : "Checking current site access before renewal…";
+  const checkout = useSiteCheckout({ organizationId, projectId: project.id, siteCount: 1,
+    disabled: busy, onBusyChange: setBusy, replaceLinkId: confirmReplace ? management?.replacementLinkId ?? undefined : undefined });
+  useEffect(() => {
+    if (state && verifiedSitePayment(state)) onPaid?.(project.id);
+  }, [state, project.id, onPaid]);
   useEffect(() => {
     if (!open) return;
     let active = true;
@@ -63,16 +68,18 @@ export function SiteSubscription({ organizationId, project, actions }: { organiz
         if (result.error || !result.data || typeof result.data !== "object" || Array.isArray(result.data)) throw new Error();
         const next = result.data as State;
         const fingerprint = entitlementFingerprint(next);
-        if (previous.current?.projectId === project.id && previous.current.fingerprint !== fingerprint) notifySiteAccessChanged(project.id);
+        const changed = previous.current?.projectId === project.id && previous.current.fingerprint !== fingerprint;
         previous.current = { projectId: project.id, fingerprint };
         setState(next); setCheckedAt(Date.now()); setError("");
+        if (changed) notifySiteAccessChanged(project.id);
       } catch {
         if (active && id === counter.current) setError("Site subscription could not be checked.");
       }
     }
     void load();
+    const unsubscribe = onSiteAccessChanged(id => { if (id === project.id) void load(); });
     const timer = window.setInterval(() => void load(), 5000);
-    return () => { active = false; counter.current++; window.clearInterval(timer); };
+    return () => { active = false; counter.current++; unsubscribe(); window.clearInterval(timer); };
   }, [project.id, supabase, retry]);
   async function manage(action: "status" | "recover" | "cancel") {
     if (reconciling.current) return;
@@ -146,7 +153,7 @@ export function SiteSubscription({ organizationId, project, actions }: { organiz
           {management.replacementLinkId && state.requires_payment && state.status !== "paid" && billingCheckoutVisible && <div>
             <p>An ended subscription needs a new authorization. Choose your payment method in Razorpay checkout. The server will first verify that its invoices and all paid periods have ended. The new monthly cycle starts with the new paid subscription, not the old expiry; the unpaid gap is not charged. Access follows the verified paid invoice’s start and end dates, not when the webhook arrives. The same site and its history are preserved. Authorization or a payment-method update alone does not extend paid access.</p>
             {!confirmReplace ? <Button disabled={busy || !!replacementBlocked} onClick={() => setConfirmReplace(true)}>Replace ended subscription</Button> :
-              <RazorpayTestCheckout organizationId={organizationId} projectId={project.id} siteCount={1} disabled={busy || !!replacementBlocked} onBusyChange={setBusy} replaceLinkId={management.replacementLinkId} />}
+              <RazorpayTestCheckout controller={checkout} siteCount={1} disabled={busy || !!replacementBlocked} />}
           </div>}
           <p>Provider status: {management.subscriptionStatus ?? (management.result === "reservation_pending" ? "Checkout reservation needs support review" : "Not started")}.</p>
           {management.nextRenewal && management.cancellation === "none" && !["cancelled", "completed", "expired"].includes(management.subscriptionStatus ?? "") && <p>Next scheduled payment: {new Date(management.nextRenewal).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST.</p>}
@@ -163,7 +170,7 @@ export function SiteSubscription({ organizationId, project, actions }: { organiz
           </div>}
         </div>}
         {state.requires_payment && state.status === "none" && !confirmReplace && billingCheckoutVisible &&
-          <RazorpayTestCheckout organizationId={organizationId} projectId={project.id} siteCount={1} disabled={busy} onBusyChange={setBusy} />}
+          <RazorpayTestCheckout controller={checkout} siteCount={1} disabled={busy} />}
         {state.requires_payment && ["expired", "refund_review"].includes(state.status) &&
           <p>Manage the existing subscription first. Only a verified ended subscription can be replaced; a pending or halted mandate cannot be charged again through a new checkout.</p>}
         </>}

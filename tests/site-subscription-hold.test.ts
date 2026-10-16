@@ -21,3 +21,21 @@ describe('resumable completion',()=>{
  it('expiry never cancels an active or resumed subscription',async()=>{const ops=io(active);await expect(settleSubscriptionHold({...hold,phase:'ending'},ops,()=>end)).rejects.toThrow();expect(ops.mutate).not.toHaveBeenCalled();});
  it('settled holds are idempotent',async()=>{const ops=io();await settleSubscriptionHold({...hold,phase:'active'},ops,now);expect(ops.read).not.toHaveBeenCalled();});
 });
+
+it('reconciles an uncertain resume after expiry without sending another request or cancelling it',async()=>{
+ const h={...hold,phase:'resuming' as const,dispatched:true};const ops=io(active,active);
+ await settleSubscriptionHold(h,ops,()=>end+1);expect(ops.finish).toHaveBeenCalledWith(active);expect(ops.mutate).not.toHaveBeenCalled();
+});
+it('accepts provider-confirmed terminal outcomes after expiry, but not a still-paused uncertain resume',async()=>{
+ const h={...hold,phase:'resuming' as const,dispatched:true};
+ for(const status of ['cancelled','completed','expired']){const ops=io({...paused,status});await settleSubscriptionHold(h,ops,()=>end+1);expect(ops.finish).toHaveBeenCalled();expect(ops.mutate).not.toHaveBeenCalled();}
+ const ops=io(paused);await expect(settleSubscriptionHold(h,ops,()=>end+1)).rejects.toThrow('pending');expect(ops.fail).not.toHaveBeenCalled();expect(ops.mutate).not.toHaveBeenCalled();
+});
+it('resolves a confirmed later provider cycle without inventing a paid grant',async()=>{
+ const later={...active,current_start:end/1000,current_end:end/1000+86400,charge_at:end/1000+86400,paid_count:2};const ops=io(later);
+ await settleSubscriptionHold({...hold,phase:'resuming',dispatched:true},ops,()=>end+1);expect(ops.finish).toHaveBeenCalledWith(later);expect(ops.mutate).not.toHaveBeenCalled();
+});
+it('does not send a resume if expiry crosses after dispatch reservation',async()=>{
+ const ops=io(paused,active);const clock=vi.fn().mockReturnValueOnce(end-1).mockReturnValue(end);
+ await expect(settleSubscriptionHold({...hold,phase:'resuming'},ops,clock)).rejects.toThrow('period ended');expect(ops.mutate).not.toHaveBeenCalled();expect(ops.fail).toHaveBeenCalledWith(true);
+});

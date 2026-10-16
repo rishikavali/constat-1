@@ -100,9 +100,11 @@ describe("site-owned default configuration", () => {
       });
       repo.save("trackingWorkspaces", settings);
       const saved = repo.getSnapshot();
-      expect(
-        workspaceTrackingItems(saved, projectId).find((row) => row.id === id),
-      ).toMatchObject({
+      const item = workspaceTrackingItems(saved, projectId).find((row) => row.id === id);
+      // The legacy Daily Work definition/history remains configurable, but its
+      // retired link must not return to the activity-only sidebar.
+      if (id === "work") expect(item).toBeUndefined();
+      else expect(item).toMatchObject({
         label: `Named ${id}`,
         group: "Accounts",
         href: trackingItems.find((row) => row.id === id)!.href,
@@ -353,7 +355,7 @@ describe("site-owned default configuration", () => {
       }),
     );
     expect((html.match(/>Configure group</g) ?? []).length).toBe(6);
-    expect((html.match(/>Configure</g) ?? []).length).toBe(14);
+    expect((html.match(/>Configure</g) ?? []).length).toBe(13);
     mock.value = { db: repo.getSnapshot(), role: "Employee" };
     html = renderToStaticMarkup(
       createElement(TrackingWorkspaceSettings, {

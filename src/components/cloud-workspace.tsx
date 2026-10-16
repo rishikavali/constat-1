@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { AuthGuard } from "./auth-guard";
 import { PublicBrand } from "./public-brand";
 import { SiteSubscription } from "./site-subscriptions";
-import { RazorpayTestCheckout } from "./razorpay-test-checkout";
+import { RazorpayTestCheckout, useSiteCheckout } from "./razorpay-test-checkout";
 import { billingCheckoutVisible, billingUiMode } from "@/lib/billing-mode";
 import { useStore } from "./store";
 import { Badge, Button, Field, Modal, PageHeading, Table } from "./ui";
@@ -190,6 +190,7 @@ export function CloudMySites() {
   const [checkoutSite, setCheckoutSite] = useState<{ id: string; name: string; company: string } | null>(null);
   const creating = useRef(false);
   const [saving, setSaving] = useState(false);
+  const checkout = useSiteCheckout({ organizationId: checkoutSite?.company ?? "", projectId: checkoutSite?.id ?? "", siteCount: 1, disabled: saving, onBusyChange: setSaving });
   const [error, setError] = useState("");
   const [form, setForm] = useState({
     name: "",
@@ -211,7 +212,7 @@ export function CloudMySites() {
         title="My Sites"
         description={`Sites for ${organization?.name ?? "your company"}. Use Current project in the header to switch active sites.`}
         action={role === "Super Admin" && (
-          <Button onClick={() => { setCheckoutSite(null); setOpen(true); }}>
+          <Button disabled={saving} onClick={() => { checkout.reset(); setCheckoutSite(null); setOpen(true); }}>
             <Plus size={16} /> Add Site
           </Button>
         )}
@@ -230,7 +231,7 @@ export function CloudMySites() {
           rows={activeProjects}
           pageSize={Math.max(activeProjects.length, 15)}
           empty={role === "Super Admin" ? "No active sites. Add a site or review completed sites below." : "No active construction sites assigned yet."}
-          action={role === "Super Admin" && <Button onClick={() => { setCheckoutSite(null); setOpen(true); }}>Add Site</Button>}
+          action={role === "Super Admin" && <Button disabled={saving} onClick={() => { checkout.reset(); setCheckoutSite(null); setOpen(true); }}>Add Site</Button>}
           columns={[
             {
               title: "Project name",
@@ -248,6 +249,11 @@ export function CloudMySites() {
                 key={`${project.organization_id}:${project.id}`}
                 organizationId={project.organization_id}
                 project={project}
+                onPaid={(projectId) => {
+                  if (projectId !== checkoutSite?.id) return;
+                  setOpen(false); setCheckoutSite(null);
+                  toast.success("Payment verified. Your site is ready for tracking.");
+                }}
                 actions={<><EditSiteButton project={project} /><CompleteSiteButton project={project} /></>}
               />,
             }] : []),
@@ -269,7 +275,7 @@ export function CloudMySites() {
           <h3>Continue checkout for {checkoutSite.name}</h3>
           <p>This saved site remains locked until the server verifies its captured first payment and paid invoice. Closing this dialog keeps it pending; you can retry from this site’s payment options.</p>
           {billingCheckoutVisible ?
-            <RazorpayTestCheckout key={checkoutSite.id} organizationId={checkoutSite.company} projectId={checkoutSite.id} siteCount={1} disabled={saving} onBusyChange={setSaving} /> :
+            <RazorpayTestCheckout controller={checkout} siteCount={1} disabled={saving} /> :
             <p role="status">Checkout is not enabled in this environment. Your site remains pending.</p>}
           <Button type="button" variant="secondary" disabled={saving} onClick={() => setOpen(false)}>Return to sites</Button>
         </> : <form
