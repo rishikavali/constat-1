@@ -35,6 +35,7 @@ describe("Razorpay Test Mode adapter", () => {
   it("cancels only at cycle end, with no refund or immediate cancellation request", async () => {
     fetchMock.mockResolvedValue(Response.json({ id: "sub_Fixture" }));
     await cancelTestSubscription("sub_Fixture");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe("https://api.razorpay.com/v1/subscriptions/sub_Fixture/cancel");
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ cancel_at_cycle_end: true });
     expect(fetchMock.mock.calls[0][1].method).toBe("POST");

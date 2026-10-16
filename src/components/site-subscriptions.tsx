@@ -7,7 +7,7 @@ import { useStore } from "./store";
 import { Button, Modal } from "./ui";
 import { RazorpayTestCheckout } from "./razorpay-test-checkout";
 import { billingUiMode, billingCheckoutVisible } from "@/lib/billing-mode";
-import { renewalState, siteHistoryMessage, replacementRestriction, type SiteRenewalState } from "@/lib/site-renewal";
+import { cancellationAccessMessage, renewalState, siteHistoryMessage, replacementRestriction, type SiteRenewalState } from "@/lib/site-renewal";
 
 type State = { status: string; effective_slots: number; period_end: string | null; subscription_status: string | null; requires_payment: boolean };
 type Management = { result: string; subscriptionStatus?: string; nextRenewal?: string | null; cancellation?: string; more?: boolean; verified?: number; retryUrl?: string | null; replacementLinkId?: string | null };
@@ -79,7 +79,7 @@ export function SiteSubscription({ organizationId, project, actions }: { organiz
         : data.result === "in_progress" ? "Another check is running. Try again shortly." : "No linked subscription yet. This site remains pending.");
       if (action === "cancel") {
         setConfirmCancel(false); setManagement(null);
-        setMessage(data.result === "accepted" ? "Cancellation accepted for the end of the paid period. Existing verified access is retained."
+        setMessage(data.result === "accepted" ? `Cancellation accepted for the end of the paid period. ${cancellationAccessMessage(access)}`
           : data.result === "already_ended" ? "This subscription has already ended."
             : "Cancellation was already requested. Check subscription details; an uncertain response needs support review.");
       }
@@ -93,7 +93,7 @@ export function SiteSubscription({ organizationId, project, actions }: { organiz
         state.status === "refund_review" ? "Refunded payment — entitlement suspended pending review" :
         state.status === "expired" ? "Paid period ended" : state.requires_payment ? "Pending payment — site locked" : "Existing free access preserved"}
         {!state.requires_payment && state.status !== "none" && "; existing free access preserved"}.</p>
-      {state.period_end && <p className="muted">Paid through: {new Date(state.period_end).toLocaleString("en-IN")}.</p>}
+      {state.period_end && <p className="muted">Verified period ends: {new Date(state.period_end).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST.</p>}
       {state.subscription_status && <p className="muted">Subscription: {state.subscription_status}.</p>}
     </>;
   return <section id={`subscription-${project.id}`} className="site-subscription" aria-label={`Subscription for ${project.name}`}>
@@ -111,7 +111,7 @@ export function SiteSubscription({ organizationId, project, actions }: { organiz
         {accessError && <p role="alert">Current access could not be checked. Use Refresh subscription details to retry; do not assume tracking access has been restored.</p>}
         {access && !access.canTrack && replacementBlocked && <p role="status">{replacementBlocked}</p>}
         {access?.accessReason === "refund_review" && <Link href="/policies/support">Contact support about the refunded payment</Link>}
-        <p>This site’s renewal is independent of other sites. Cancelling keeps access through its verified paid period.</p>
+        {(!access || access.canTrack || access.completed) && <p>{cancellationAccessMessage(access)}</p>}
         {state && !error && <>
         <Button type="button" variant="secondary" disabled={busy} onClick={async () => {
           if (reconciling.current) return;
@@ -137,7 +137,7 @@ export function SiteSubscription({ organizationId, project, actions }: { organiz
               <RazorpayTestCheckout organizationId={organizationId} projectId={project.id} siteCount={1} disabled={busy || !!replacementBlocked} onBusyChange={setBusy} replaceLinkId={management.replacementLinkId} />}
           </div>}
           <p>Provider status: {management.subscriptionStatus ?? (management.result === "reservation_pending" ? "Checkout reservation needs support review" : "Not started")}.</p>
-          {management.nextRenewal && <p>Next scheduled payment: {new Date(management.nextRenewal).toLocaleString("en-IN")}.</p>}
+          {management.nextRenewal && management.cancellation === "none" && !["cancelled", "completed", "expired"].includes(management.subscriptionStatus ?? "") && <p>Next scheduled payment: {new Date(management.nextRenewal).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST.</p>}
           {management.cancellation && management.cancellation !== "none" && <p role="status">Cancellation: {management.cancellation === "review" || management.cancellation === "requested" ? "Awaiting provider confirmation — contact support; do not assume billing has stopped." : "Accepted for the end of the paid period."}</p>}
           {management.subscriptionStatus === "active" && management.cancellation === "none" && !confirmCancel &&
             <Button type="button" variant="secondary" disabled={busy} onClick={() => setConfirmCancel(true)}>Cancel at period end</Button>}
@@ -145,7 +145,7 @@ export function SiteSubscription({ organizationId, project, actions }: { organiz
           {["pending", "halted", "paused"].includes(management.subscriptionStatus ?? "") && <p>A failed payment does not extend access. Resolve the existing subscription; another subscription will not be created automatically. If Razorpay cannot offer a payment-method change, contact support.</p>}
           {management.retryUrl && <><a className="btn btn-secondary" href={management.retryUrl} target="_blank" rel="noopener noreferrer">Update payment method / resolve payment on Razorpay</a><p>Razorpay offers the methods supported for this subscription. Access changes only after a verified paid period.</p></>}
           {confirmCancel && <div role="group" aria-label="Confirm subscription cancellation">
-            <p>Stop this site’s future renewals? Access lasts only through its verified paid period. This does not issue a refund or delete site records. Existing free-site access is unchanged.</p>
+            <p>Stop this site’s future renewals? {cancellationAccessMessage(access)} Other sites and saved records are unchanged.</p>
             <Button type="button" disabled={busy} onClick={() => void manage("cancel")}>Confirm period-end cancellation</Button>
             <Button type="button" variant="secondary" disabled={busy} onClick={() => setConfirmCancel(false)}>Keep subscription</Button>
           </div>}

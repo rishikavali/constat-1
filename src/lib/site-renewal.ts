@@ -36,7 +36,7 @@ export function renewalMessage(state: SiteRenewalState) {
 
 export function siteHistoryMessage(state?: SiteRenewalState) {
   const reason = state?.accessReason === "refund_review"
-    ? "The current paid period is suspended for refund review."
+    ? "The current paid period is suspended for refund review because of a separately recorded refund. Subscription cancellation does not issue a refund or remove remaining paid access."
     : "There is no current verified paid period.";
   const scheduled = state?.nextPeriodStart
     ? ` The next verified paid period begins ${new Date(state.nextPeriodStart).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST; it does not grant access before then.`
@@ -46,6 +46,17 @@ export function siteHistoryMessage(state?: SiteRenewalState) {
     ? " Contact support to review the refunded payment. Reopening, checking payment evidence or updating a payment method does not clear this restriction."
     : "";
   return `${reason}${scheduled} Adding employees, creating or editing tracking entries, and changing Project access are unavailable. Records and attachments remain available as read-only history.${recovery}`;
+}
+
+/** Cancellation changes renewal only; access still comes from the shared site guard. */
+export function cancellationAccessMessage(state: SiteRenewalState | null) {
+  const policy = "Cancellation stops future renewals and does not issue a refund.";
+  if (!state) return `${policy} Current site access is being checked; cancellation alone does not change it.`;
+  if (state.completed) return `${policy} This site was separately marked completed and stays read-only until explicitly reopened.`;
+  if (!state.canTrack) return `${policy} ${siteHistoryMessage(state)}`;
+  if (!state.requiresPayment) return `${policy} Existing free-site access and permissions are unchanged.`;
+  if (!state.periodEnd) return `${policy} Access remains subject to the site's verified paid period and permissions.`;
+  return `${policy} Adding employees, assigning Project access, and creating or editing records remain available within your permissions until ${new Date(state.periodEnd).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST. After expiry, history remains available; further tracking requires a verified renewal payment. Complete site is a separate action that stops tracking immediately.`;
 }
 
 export function projectAssignmentRestriction(state: SiteRenewalState) {
