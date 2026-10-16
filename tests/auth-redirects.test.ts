@@ -173,3 +173,11 @@ describe("same-origin authentication redirects", () => {
     );
   });
 });
+
+it("lets only the exact lifecycle worker path authenticate itself", async () => {
+  authState.claims = null;
+  const worker = await updateSession(new NextRequest("https://constat-staging-app.vercel.app/api/sites/lifecycle-expiry"));
+  expect(worker.headers.get("location")).toBeNull();
+  const browser = await updateSession(new NextRequest("https://constat-staging-app.vercel.app/api/sites/example/renew"));
+  expect(browser.headers.get("location")).toContain("/login?");
+});

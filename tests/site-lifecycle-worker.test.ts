@@ -1,0 +1,11 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+const m=vi.hoisted(()=>({rpc:vi.fn(),begin:vi.fn(),settle:vi.fn()}));
+vi.mock('@/lib/site-subscription-hold-server',()=>({holdDatabase:()=>({rpc:m.rpc}),beginSiteHold:m.begin,settleSiteHold:m.settle}));
+import { POST } from '../src/app/api/sites/lifecycle-expiry/route';
+const request=(token='x'.repeat(64))=>POST(new NextRequest('https://constat-staging-app.vercel.app/api/sites/lifecycle-expiry',{method:'POST',headers:{authorization:`Bearer ${token}`}}));
+beforeEach(()=>{vi.clearAllMocks();vi.stubEnv('RAZORPAY_TEST_SITE_BILLING_ENABLED','true');m.rpc.mockImplementation(async(name)=>({data:name==='authorize_site_lifecycle_worker'?true:[],error:null}));});
+it('rejects missing and invalid worker authorization',async()=>{expect((await request('')).status).toBe(403);m.rpc.mockResolvedValue({data:false,error:null});expect((await request()).status).toBe(403);expect(m.begin).not.toHaveBeenCalled();});
+it('returns JSON without a browser session when authenticated by the worker secret',async()=>{const r=await request();expect(r.status).toBe(200);expect(await r.json()).toEqual({checked:0,failed:0});});
+it('does not dispatch a stale generation or Live Mode record',async()=>{m.rpc.mockImplementation(async(name)=>({data:name==='authorize_site_lifecycle_worker'?true:[{project_id:'site',actor:'owner',payment_mode:'test',generation:'old'}],error:null}));m.begin.mockResolvedValue(null);expect((await request()).status).toBe(200);expect(m.begin).toHaveBeenCalledWith('site','owner','expire',{},'old');expect(m.settle).not.toHaveBeenCalled();m.rpc.mockImplementation(async(name)=>({data:name==='authorize_site_lifecycle_worker'?true:[{payment_mode:'live'}],error:null}));expect((await request()).status).toBe(503);expect(m.settle).not.toHaveBeenCalled();});
+it('surfaces queue failures and never assumes cancellation succeeded',async()=>{m.rpc.mockImplementation(async(name)=>name==='authorize_site_lifecycle_worker'?{data:true,error:null}:{data:null,error:{message:'failure'}});expect((await request()).status).toBe(503);expect(m.settle).not.toHaveBeenCalled();});
