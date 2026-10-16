@@ -1,5 +1,6 @@
 "use client";
 import { employeeMetricIds } from "@/lib/tracking-access";
+import { onSiteAccessChanged } from "@/lib/site-access-refresh";
 import { SiteReadOnlyContext } from "./site-read-only";
 
 import {
@@ -109,6 +110,7 @@ type ContextValue = {
   signup: (input: SignupInput) => Promise<{ confirmationRequired: boolean }>;
   logout: () => Promise<void>;
   refreshWorkspace: () => Promise<void>;
+  refreshSiteData: (projectId: string) => void;
   createOrganization: (name: string) => Promise<string>;
   createEmployeeInvitation: (email: string) => Promise<string>;
   acceptEmployeeInvitation: (code: string) => Promise<void>;
@@ -362,6 +364,14 @@ export function StoreProvider({
       [domain]: current[domain] + 1,
     }));
   }, []);
+
+  const refreshSiteData = useCallback((projectId: string) => {
+    if (modeRef.current !== "supabase" || selectionRef.current.projectId !== projectId) return;
+    for (const domain of cloudDomainNames) refreshCloudDomain(domain);
+    refreshDailyWork();
+  }, [refreshCloudDomain, refreshDailyWork]);
+
+  useEffect(() => onSiteAccessChanged(refreshSiteData), [refreshSiteData]);
 
   const cloudAccess = useCallback((): Access => {
     const current = workspaceRef.current;
@@ -1738,6 +1748,7 @@ export function StoreProvider({
         setProjectAccess,
         cloudDailyWork,
         refreshDailyWork,
+        refreshSiteData,
         cloudDomains,
         refreshCloudDomain,
         saveOperationalRecord,

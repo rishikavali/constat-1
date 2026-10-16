@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { entitlementFingerprint, notifySiteAccessChanged } from "@/lib/site-access-refresh";
 import { useStore } from "./store";
 import { Button, Modal } from "./ui";
 import { RazorpayTestCheckout } from "./razorpay-test-checkout";
@@ -22,6 +23,7 @@ export function SiteSubscription({ organizationId, project, actions }: { organiz
   const [confirmReplace, setConfirmReplace] = useState(false);
   const reconciling = useRef(false);
   const request = useRef(0);
+  const previous = useRef<{ projectId: string; fingerprint: string } | null>(null);
   useEffect(() => {
     let active = true;
     const counter = request;
@@ -31,7 +33,11 @@ export function SiteSubscription({ organizationId, project, actions }: { organiz
         const result = await supabase.rpc(billingUiMode === "live" ? "project_live_entitlement_status" : "project_test_entitlement_status", { target_project_id: project.id });
         if (!active || id !== counter.current) return;
         if (result.error || !result.data || typeof result.data !== "object" || Array.isArray(result.data)) throw new Error();
-        setState(result.data as State); setError("");
+        const next = result.data as State;
+        const fingerprint = entitlementFingerprint(next);
+        if (previous.current?.projectId === project.id && previous.current.fingerprint !== fingerprint) notifySiteAccessChanged(project.id);
+        previous.current = { projectId: project.id, fingerprint };
+        setState(next); setError("");
       } catch {
         if (active && id === counter.current) setError("Site subscription could not be checked.");
       }

@@ -1,0 +1,44 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { entitlementFingerprint, notifySiteAccessChanged, onSiteAccessChanged } from "../src/lib/site-access-refresh";
+import { nextAccessCheck, renewalState, siteHistoryMessage, type SiteRenewalState } from "../src/lib/site-renewal";
+const state: SiteRenewalState = { projectId: "site-a", completed: false, reopened: false, hasCompletion: false, periodEnd: null,
+  requiresPayment: true, canTrack: false, renewalNeeded: true, access: "history" };
+afterEach(() => vi.unstubAllGlobals());
+it("invalidates the affected site only, without fabricating paid access; unsubscribes cleanly", () => {
+  vi.stubGlobal("window", new EventTarget());
+  const calls: string[] = [];
+  const stop = onSiteAccessChanged(site => { if (site === "site-a") calls.push(site); });
+  notifySiteAccessChanged("site-b"); expect(calls).toEqual([]);
+  notifySiteAccessChanged("site-a"); expect(calls).toEqual(["site-a"]);
+  stop(); notifySiteAccessChanged("site-a"); expect(calls).toHaveLength(1);
+});
+it("only changes the entitlement fingerprint when access evidence changes", () => {
+  const paid = { status: "paid", effective_slots: 1, period_end: "2026-10-29T18:30:00Z", requires_payment: true, subscription_status: "active" };
+  expect(entitlementFingerprint(paid)).toBe(entitlementFingerprint({ ...paid, ...{ subscription_status: "cancelled" } }));
+  expect(entitlementFingerprint(paid)).not.toBe(entitlementFingerprint({ ...paid, status: "refund_review", effective_slots: 0 }));
+  expect(entitlementFingerprint(paid)).not.toBe(entitlementFingerprint({ ...paid, period_end: "2026-11-29T18:30:00Z" }));
+});
+it("explains refund suspension and scheduled paid time without calling it expired or granting early access", () => {
+  const actual = renewalState({ ...state, accessReason: "refund_review", nextPeriodStart: "2026-10-28T18:30:00Z" }, "site-a");
+  expect(siteHistoryMessage(actual)).toContain("suspended for refund review");
+  expect(siteHistoryMessage(actual)).toContain("29 Oct 2026");
+  expect(siteHistoryMessage(actual)).toContain("does not grant access before then");
+  expect(actual.canTrack).toBe(false);
+});
+it("keeps expired history visible, distinct from completed construction", () => {
+  expect(siteHistoryMessage(state)).toContain("read-only history");
+  expect(siteHistoryMessage(state)).toContain("verified renewal payment");
+  expect(state.completed).toBe(false);
+});
+it("rejects invalid scheduled timestamps and unknown access reasons", () => {
+  expect(() => renewalState({ ...state, nextPeriodStart: "bad" }, "site-a")).toThrow();
+  expect(() => renewalState({ ...state, accessReason: "paid-anyway" }, "site-a")).toThrow();
+});
+it("rechecks ordinary and reopened sites at expiry or the next verified start without a timer loop", () => {
+  const now = Date.parse("2026-10-16T00:00:00Z");
+  const periodEnd = "2026-10-16T01:00:00Z";
+  expect(nextAccessCheck({ ...state, periodEnd }, now)).toBe(3_600_050);
+  expect(nextAccessCheck({ ...state, nextPeriodStart: periodEnd }, now)).toBe(3_600_050);
+  expect(nextAccessCheck({ ...state, periodEnd: "2026-10-15T00:00:00Z" }, now)).toBeNull();
+  expect(nextAccessCheck({ ...state, periodEnd: "2099-01-01T00:00:00Z" }, now)).toBe(2_147_483_647);
+});

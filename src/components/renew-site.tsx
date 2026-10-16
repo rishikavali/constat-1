@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { notifySiteAccessChanged } from "@/lib/site-access-refresh";
 import { toast } from "sonner";
 import { useStore } from "./store";
 import { Button, Modal } from "./ui";
@@ -26,6 +27,7 @@ export function RenewSiteButton({ project }: { project: { id: string; name: stri
       if (confirm) {
         await refreshWorkspace();
         selectWorkspace(project.organization_id, project.id);
+        notifySiteAccessChanged(project.id);
         toast.success(renewalMessage(result));
         setOpen(false);
         router.push(`/my-sites#subscription-${project.id}`);

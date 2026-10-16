@@ -5,7 +5,8 @@ import { useStore } from "./store";
 import { Button } from "./ui";
 import { SiteReadOnlyContext } from "./site-read-only";
 import Link from "next/link";
-import { renewalMessage, renewalState, type SiteRenewalState } from "@/lib/site-renewal";
+import { onSiteAccessChanged } from "@/lib/site-access-refresh";
+import { nextAccessCheck, siteHistoryMessage, renewalMessage, renewalState, type SiteRenewalState } from "@/lib/site-renewal";
 
 type Access = "history" | "completed" | "loading" | "legacy" | "covered" | "uncovered" | "expired" | "error";
 
@@ -16,8 +17,9 @@ export function CloudBillingGate({
   projectId: string;
   children: React.ReactNode;
 }) {
-  const { mode, supabase, role } = useStore();
+  const { mode, supabase, role, refreshSiteData } = useStore();
   const request = useRef(0);
+  const previousAccess = useRef<{ projectId: string; access: string; canTrack: boolean } | null>(null);
   const [result, setResult] = useState<{ projectId: string; access: Access; renewal?: SiteRenewalState }>({
     projectId: "",
     access: "loading",
@@ -35,11 +37,14 @@ export function CloudBillingGate({
       if (!["history", "completed", "legacy", "covered", "uncovered", "expired"].includes(renewal.access ?? "")) {
         throw new Error("Site access could not be checked.");
       }
+      const previous = previousAccess.current;
+      if (previous?.projectId === projectId && (previous.access !== renewal.access || previous.canTrack !== renewal.canTrack)) refreshSiteData(projectId);
+      previousAccess.current = { projectId, access: renewal.access!, canTrack: renewal.canTrack };
       setResult({ projectId, access: renewal.access as Access, renewal });
     } catch {
       if (current === request.current) setResult({ projectId, access: "error" });
     }
-  }, [projectId, supabase]);
+  }, [projectId, supabase, refreshSiteData]);
 
   useEffect(() => {
     if (mode !== "supabase") return;
@@ -51,23 +56,25 @@ export function CloudBillingGate({
     const onReturn = () => {
       if (document.visibilityState === "visible") void check();
     };
+    const unsubscribe = onSiteAccessChanged(id => { if (id === projectId) void check(); });
     window.addEventListener("focus", onReturn);
     document.addEventListener("visibilitychange", onReturn);
     const interval = window.setInterval(() => void check(), 60_000);
     return () => {
       active = false;
+      unsubscribe();
       requests.current++;
       window.removeEventListener("focus", onReturn);
       document.removeEventListener("visibilitychange", onReturn);
       window.clearInterval(interval);
     };
-  }, [check, mode]);
+  }, [check, mode, projectId]);
 
   useEffect(() => {
-    if (result.projectId !== projectId || !result.renewal?.reopened || !result.renewal.periodEnd) return;
-    const remaining = Date.parse(result.renewal.periodEnd) - Date.now();
-    if (remaining <= 0) return;
-    const timer = window.setTimeout(() => void check(), Math.min(remaining + 50, 2_147_483_647));
+    if (result.projectId !== projectId || !result.renewal) return;
+    const delay = nextAccessCheck(result.renewal);
+    if (delay === null) return;
+    const timer = window.setTimeout(() => void check(), delay);
     return () => window.clearTimeout(timer);
   }, [check, projectId, result]);
 
@@ -75,7 +82,7 @@ export function CloudBillingGate({
   const access = result.projectId === projectId ? result.access : "loading";
   if (access === "completed") return <SiteReadOnlyContext.Provider value={true}><p className="info-note" role="status">Completed site · Read-only history. Records and attachments remain available after paid access ends.</p>{children}</SiteReadOnlyContext.Provider>;
   const renewalLink = role === "Super Admin" ? <Link href={`/my-sites#subscription-${projectId}`}>Renew / payment options</Link> : <span>Contact your company Super Admin to renew.</span>;
-  if (access === "history") return <SiteReadOnlyContext.Provider value={true}><div className="info-note" role="status"><p>Paid access has ended or is unavailable. This site remains open for read-only history; new tracking requires a verified renewal payment.</p>{renewalLink}</div>{children}</SiteReadOnlyContext.Provider>;
+  if (access === "history") return <SiteReadOnlyContext.Provider value={true}><div className="info-note" role="status"><p>{siteHistoryMessage(result.renewal)}</p>{renewalLink}</div>{children}</SiteReadOnlyContext.Provider>;
   if (access === "legacy" || access === "covered") return <>{result.renewal?.reopened && <div className="info-note" role="status"><p>{renewalMessage(result.renewal)}</p>{renewalLink}</div>}{children}</>;
   return (
     <div className="panel empty" role={access === "loading" ? "status" : "alert"}>
@@ -84,7 +91,7 @@ export function CloudBillingGate({
           access === "error" ? "Site access could not be checked" :
           access === "expired" ? "This site's paid access has ended" : "This site is pending payment"}
       </h2>
-      {access === "uncovered" && <p>Your company Super Admin can continue this site’s checkout from Projects. Only a verified captured payment unlocks it.</p>}
+      {access === "uncovered" && <p>Your company Super Admin can continue this site’s checkout from My Sites. Only a verified captured payment unlocks it.</p>}
       {access === "expired" && <p>Contact your company Super Admin about the paid period.</p>}
       {access === "error" && (
         <Button type="button" variant="secondary" onClick={() => void check(true)}>
