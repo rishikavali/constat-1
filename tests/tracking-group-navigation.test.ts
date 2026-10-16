@@ -1,0 +1,170 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createSeed } from "@/lib/seed";
+import { siteTrackingWorkspace } from "@/lib/tracking-workspace";
+import { defaultMetricConfiguration } from "@/lib/default-tracking";
+import {
+  trackingGroupHref,
+  trackingGroupIdFromPath,
+  visibleTrackingGroups,
+} from "@/lib/tracking-group-navigation";
+
+const state = vi.hoisted(() => ({
+  db: null as unknown as ReturnType<typeof createSeed>,
+  role: "Super Admin",
+  trackingMetricIds: null as string[] | null,
+  ready: true,
+  error: "",
+  mode: "demo",
+  selection: { companyId: "company-demo", projectId: "project-demo" },
+  selectWorkspace: vi.fn(),
+}));
+vi.mock("@/components/store", () => ({ useStore: () => state }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/tracking-groups/Materials",
+}));
+vi.mock("@/components/account-menu", () => ({ AccountMenu: () => null }));
+import { AppShell } from "@/components/app-shell";
+import { TrackingGroupPage } from "@/components/tracking-group-page";
+
+const site = "project-demo";
+const navigation = () =>
+  visibleTrackingGroups(
+    state.db,
+    site,
+    state.trackingMetricIds,
+    state.role === "Super Admin",
+  );
+const renderGroup = (groupId: string) =>
+  renderToStaticMarkup(
+    createElement(TrackingGroupPage, { projectId: site, groupId }),
+  );
+
+beforeEach(() => {
+  state.db = createSeed("data:image/png;base64,test");
+  state.role = "Super Admin";
+  state.trackingMetricIds = null;
+});
+
+describe("tracking group main pages", () => {
+  it("gives all six default groups stable routes, retaining Workforce's Attendance ID and Daily Work's page", () => {
+    expect(navigation().map((group) => group.name)).toEqual([
+      "Machinery",
+      "Workforce",
+      "Materials",
+      "Accounts",
+      "Daily Work",
+      "Site Operations",
+    ]);
+    for (const group of navigation()) {
+      expect(trackingGroupIdFromPath(group.href)).toBe(group.id);
+    }
+    expect(trackingGroupHref("Attendance")).toBe("/tracking-groups/Attendance");
+    expect(trackingGroupHref("Daily Work")).toBe("/work-activities");
+    expect(trackingGroupIdFromPath("/tracking-groups/%E0%A4")).toBe("");
+    expect(trackingGroupIdFromPath("/tracking-groups/a/b")).toBe("");
+  });
+
+  it("renders separate group links and chevrons while preserving metric routes and Settings", () => {
+    const html = renderToStaticMarkup(createElement(AppShell));
+    for (const group of navigation()) {
+      expect(html).toContain(`href="${group.href}"`);
+      expect(html).toContain(
+        `aria-label="${group.id === "Materials" ? "Collapse" : "Expand"} ${group.name}"`,
+      );
+    }
+    expect(html).toContain('href="/cement"');
+    expect(html).toContain('href="/custom-tracking"');
+    expect(html).not.toContain("Activities &amp; history");
+    expect(html).not.toContain('href="/tracking-groups/settings"');
+  });
+
+  it("uses current custom group names, custom metrics and effective default placement for this site only", () => {
+    const db = state.db;
+    const stamp = "2026-10-16T06:00:00Z";
+    db.customTrackingDefinitions.push({
+      id: "drilling",
+      projectId: site,
+      name: "Drilling",
+      description: "",
+      status: "Active",
+      dataType: "number",
+      unit: "holes",
+      showOnDashboard: false,
+      createdAt: stamp,
+      updatedAt: stamp,
+    });
+    db.trackingWorkspaces = [
+      {
+        ...siteTrackingWorkspace(db, site),
+        groups: [
+          { id: "blasting", name: "Excavation", description: "Site work" },
+        ],
+        customItems: [
+          { definitionId: "drilling", group: "blasting", hidden: false },
+        ],
+        defaultMetricOverrides: [
+          {
+            ...defaultMetricConfiguration(db, site, "cement"),
+            name: "Bag stock",
+            group: "blasting",
+          },
+        ],
+      },
+    ];
+    const group = navigation().find((group) => group.id === "blasting")!;
+    expect(group.items.map((item) => item.label)).toEqual([
+      "Bag stock",
+      "Drilling",
+    ]);
+    expect(group.href).toBe("/tracking-groups/blasting");
+    expect(renderGroup("blasting")).toContain(
+      'href="/custom-tracking/drilling"',
+    );
+    expect(renderGroup("blasting")).toContain("Excavation");
+    expect(renderGroup("Materials")).not.toContain("Bag stock");
+    expect(
+      visibleTrackingGroups(db, "other-site", null, true).some(
+        (group) => group.id === "blasting",
+      ),
+    ).toBe(false);
+  });
+
+  it("limits employee group pages to permitted visible metrics and denies empty, hidden and unknown groups", () => {
+    state.role = "Employee";
+    state.trackingMetricIds = ["cement", "steel", "diesel"];
+    state.db.trackingWorkspaces = [
+      {
+        ...siteTrackingWorkspace(state.db, site),
+        hiddenItems: ["steel"],
+        hiddenGroups: ["Machinery"],
+      },
+    ];
+    expect(navigation().map((group) => group.id)).toEqual(["Materials"]);
+    const html = renderGroup("Materials");
+    expect(html).toContain('href="/cement"');
+    expect(html).not.toContain('href="/steel"');
+    expect(html).not.toContain("Manage Metrics");
+    for (const id of ["Machinery", "Accounts", "unknown"])
+      expect(renderGroup(id)).toContain("Tracking group unavailable");
+    state.trackingMetricIds = [];
+    expect(renderGroup("Materials")).toContain("Tracking group unavailable");
+  });
+
+  it("keeps empty groups reachable for the Super Admin and changes no records", () => {
+    state.db.trackingWorkspaces = [
+      {
+        ...siteTrackingWorkspace(state.db, site),
+        groups: [{ id: "empty", name: "New group", description: "" }],
+      },
+    ];
+    const before = structuredClone(state.db);
+    expect(renderGroup("empty")).toContain("No metrics in this group");
+    expect(renderGroup("empty")).toContain('href="/custom-tracking"');
+    expect(navigation().find((group) => group.id === "empty")?.items).toEqual(
+      [],
+    );
+    expect(state.db).toEqual(before);
+  });
+});

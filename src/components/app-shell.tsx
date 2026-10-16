@@ -43,11 +43,12 @@ import { CustomTrackingPage } from "./custom-tracking";
 import { MachineryPage } from "./cloud-machinery";
 import { DailyWorkPage } from "./cloud-daily-work";
 import { WorkActivitiesPage } from "./work-activities";
+import { TrackingGroupPage } from "./tracking-group-page";
 import { CloudDomainGate } from "./cloud-domain";
 import { CloudBillingGate } from "./cloud-billing-gate";
 import { SidebarGroup } from "./sidebar-group";
 import { TrackingEntryGate } from "./tracking-access";
-import { permittedTrackingItems } from "@/lib/tracking-access";
+import { trackingGroupIdFromPath, visibleTrackingGroups } from "@/lib/tracking-group-navigation";
 import { searchSidebarGroups } from "@/lib/sidebar-search";
 import {
   resolveProjectSelection,
@@ -56,11 +57,6 @@ import {
 import { trackingItems } from "@/lib/tracking-workspace";
 import { VersionedTrackingPage } from "./versioned-tracking";
 import { TrackingDisplayProvider } from "./tracking-display";
-import {
-  siteTrackingWorkspace,
-  workspaceTrackingGroups,
-  workspaceTrackingItems,
-} from "@/lib/tracking-workspace";
 const groups = [
   {
     label: "",
@@ -168,17 +164,16 @@ export function AppShell() {
   const searchValue =
     groupSearch.projectId === projectId ? groupSearch.value : "";
   const searchQuery = searchValue.trim().toLowerCase();
-  const tracking = permittedTrackingItems(workspaceTrackingItems(db, projectId), trackingMetricIds);
+  const activeGroupId = trackingGroupIdFromPath(activePath);
   const navigationGroups = [
     { ...groups[0], id: "dashboard" },
-    ...workspaceTrackingGroups(siteTrackingWorkspace(db, projectId))
-      .filter((group) => !group.hidden)
+    ...visibleTrackingGroups(db, projectId, trackingMetricIds, role === "Super Admin")
       .map((group) => ({
         id: group.id,
         label: group.name,
         description: group.description,
-        items: tracking
-          .filter((item) => item.group === group.id)
+        href: group.href,
+        items: group.items
           .map((item) => ({
             href: item.href,
             label: item.label,
@@ -200,11 +195,11 @@ export function AppShell() {
           )) &&
         (mode === "demo" || item.href !== "/purchase-requests"),
     ),
-  })).filter(group => group.id === "dashboard" || group.id === "settings" || group.items.length > 0 || (group.id === "Daily Work" && role === "Super Admin"));
+  }));
   const current = navigationGroups
     .flatMap((g) => g.items)
     .find((i) => i.href === activePath) ?? navigationGroups.find(
-      (group) => group.id === "Daily Work" && ["/work-activities", "/work-activities/new"].includes(activePath),
+      (group) => group.id === activeGroupId,
     );
   const isTrackingGroup = (id: string) =>
     id !== "dashboard" && id !== "settings";
@@ -292,6 +287,10 @@ export function AppShell() {
     ) : pathname === "/work-activities" || pathname === "/work-activities/new" ? (
       <CloudDomainGate domains={["customTracking"]}>
         <WorkActivitiesPage key={`${projectId}:${pathname}`} projectId={projectId} add={pathname.endsWith("/new")} />
+      </CloudDomainGate>
+    ) : pathname.startsWith("/tracking-groups/") ? (
+      <CloudDomainGate domains={["customTracking"]}>
+        <TrackingGroupPage key={`${projectId}:${activeGroupId}`} projectId={projectId} groupId={activeGroupId} />
       </CloudDomainGate>
     ) : pathname === "/work" ? (
       <DailyWorkPage key={projectId} {...props} />
@@ -411,10 +410,10 @@ export function AppShell() {
               <SidebarGroup
                 label={g.label}
                 description={"description" in g ? g.description : undefined}
-                href={g.id === "Daily Work" ? "/work-activities" : undefined}
-                active={g.id === "Daily Work" && activePath === "/work-activities"}
+                href={"href" in g ? g.href : undefined}
+                active={g.id === activeGroupId}
                 onNavigate={() => setMobileOpen(false)}
-                initiallyOpen={g.items.some((item) => item.href === activePath) || (g.id === "Daily Work" && activePath === "/work-activities")}
+                initiallyOpen={g.items.some((item) => item.href === activePath) || g.id === activeGroupId}
                 hidden={g.hidden}
                 searchQuery={isTrackingGroup(g.id) ? searchQuery : ""}
                 className={
