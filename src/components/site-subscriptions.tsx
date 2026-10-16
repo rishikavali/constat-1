@@ -5,6 +5,8 @@ import Link from "next/link";
 import { entitlementFingerprint, verifiedSitePayment, notifySiteAccessChanged, onSiteAccessChanged } from "@/lib/site-access-refresh";
 import { useStore } from "./store";
 import { Button, Modal } from "./ui";
+import { SiteActionMenu } from "./site-action-menu";
+import { DeleteSiteButton } from "./delete-site";
 import { SiteReadOnlyContext } from "./site-read-only";
 import { RazorpayTestCheckout, useSiteCheckout } from "./razorpay-test-checkout";
 import { billingUiMode, billingCheckoutVisible } from "@/lib/billing-mode";
@@ -16,6 +18,7 @@ type Management = { result: string; subscriptionStatus?: string; nextRenewal?: s
 export function SiteSubscription({ organizationId, project, actions, onPaid }: { organizationId: string; project: { id: string; name: string }; actions?: ReactNode; onPaid?: (projectId: string) => void }) {
   const { supabase } = useStore();
   const [open, setOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [state, setState] = useState<State | null>(null);
   const [checkedAt, setCheckedAt] = useState(() => Date.now());
   const [error, setError] = useState("");
@@ -63,6 +66,8 @@ export function SiteSubscription({ organizationId, project, actions, onPaid }: {
     async function load() {
       const id = ++counter.current;
       try {
+        const deletion = await supabase.from("site_deletions").select("project_id").eq("project_id", project.id).maybeSingle();
+        if (active && id === counter.current) setDeleting(!!deletion.data);
         const result = await supabase.rpc(billingUiMode === "live" ? "project_live_entitlement_status" : "project_test_entitlement_status", { target_project_id: project.id });
         if (!active || id !== counter.current) return;
         if (result.error || !result.data || typeof result.data !== "object" || Array.isArray(result.data)) throw new Error();
@@ -105,27 +110,29 @@ export function SiteSubscription({ organizationId, project, actions, onPaid }: {
   }
   const summary = error ? <p role="alert">{error} <Button onClick={() => setRetry(n => n + 1)}>Try again</Button></p> : !state ?
     <p role="status">Checking subscription…</p> : <>
-      <p role="status" className="site-subscription-status">{state.status === "paid" ? "Payment verified" :
+      <p role="status" className="site-subscription-status">{deleting ? "Deletion pending — changes blocked. Use Delete site to retry." : state.status === "paid" ? "Payment verified" :
         state.status === "refund_review" ? "Refunded payment — entitlement suspended pending review" :
         state.status === "expired" ? "Paid period ended" : state.requires_payment ? "Pending payment — site locked" : "Existing free access preserved"}
         {!state.requires_payment && state.status !== "none" && "; existing free access preserved"}.</p>
       {state.period_end && <p className="muted">Verified period ends: {new Date(state.period_end).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST.</p>}
-      {state.subscription_status && <p className="muted">Subscription: {state.subscription_status}.</p>}
+
     </>;
   return <section id={`subscription-${project.id}`} className="site-subscription" aria-label={`Subscription for ${project.name}`}>
     <div className="site-subscription-summary">{summary}</div>
     <div className="site-row-actions">
-      <Button type="button" variant="secondary" aria-haspopup="dialog" disabled={busy || !state || !!error} onClick={() => { setOpen(true); void manage("status"); }}>
-        {state?.requires_payment && state.status === "refund_review" ? "Review payment restriction" : state?.requires_payment && state.status !== "paid" ? "Renew / payment options" : "Manage subscription"}
-      </Button>
-      <SiteReadOnlyContext.Provider value={!state || !!error || state.requires_payment &&
+      <SiteReadOnlyContext.Provider value={deleting || !state || !!error || state.requires_payment &&
         !(state.status === "paid" && !!state.period_end && Date.parse(state.period_end) > checkedAt)}>
-        {actions}
+        <SiteActionMenu name={project.name}>
+          <Button role="menuitem" type="button" variant="secondary" aria-haspopup="dialog" disabled={busy || !state || !!error || deleting} onClick={() => { setOpen(true); void manage("status"); }}>Manage subscription</Button>
+          {deleting ? <p className="muted">Deletion pending. Retry below.</p> : actions}
+          <hr role="separator" />
+          <DeleteSiteButton project={{ ...project, organization_id: organizationId }} />
+        </SiteActionMenu>
       </SiteReadOnlyContext.Provider>
     </div>
     <Modal open={open} onClose={() => { if (!busy) setOpen(false); }} title={`Subscription — ${project.name}`} description="Manage this site's subscription. Other sites are unaffected.">
       <div className="site-subscription-options">
-        <div className="site-subscription-summary">{summary}</div>
+        <div className="site-subscription-summary">{summary}{state?.subscription_status && <p className="muted">Subscription: {state.subscription_status}.</p>}</div>
         {access && access.projectId === project.id && !access.canTrack && !access.completed && <p className="info-note" role="status">{siteHistoryMessage(access)} Opening these payment options does not reopen a site, make a payment or restore tracking access.</p>}
         {accessError && <p role="alert">Current access could not be checked. Use Refresh subscription details to retry; do not assume tracking access has been restored.</p>}
         {access && !access.canTrack && replacementBlocked && <p role="status">{replacementBlocked}</p>}

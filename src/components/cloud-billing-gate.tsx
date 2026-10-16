@@ -8,7 +8,7 @@ import Link from "next/link";
 import { onSiteAccessChanged } from "@/lib/site-access-refresh";
 import { expireCachedSiteAccess, nextAccessCheck, siteHistoryMessage, renewalMessage, renewalState, type SiteRenewalState } from "@/lib/site-renewal";
 
-type Access = "history" | "completed" | "loading" | "legacy" | "covered" | "uncovered" | "expired" | "error";
+type Access = "history" | "completed" | "loading" | "legacy" | "covered" | "uncovered" | "expired" | "error" | "unavailable";
 
 export function CloudBillingGate({
   projectId,
@@ -32,6 +32,13 @@ export function CloudBillingGate({
         target_project_id: projectId,
       });
       if (current !== request.current) return;
+      if (error?.code === "42501") {
+        // A deleted site or revoked assignment is an authorization denial, not
+        // a transient refresh failure. Never keep its cached history on screen.
+        previousAccess.current = null;
+        setResult({ projectId, access: "unavailable" });
+        return;
+      }
       if (error) throw new Error("Site access could not be checked.");
       const renewal = expireCachedSiteAccess(renewalState(data, projectId));
       if (!["history", "completed", "legacy", "covered", "uncovered", "expired"].includes(renewal.access ?? "")) {
@@ -98,16 +105,18 @@ export function CloudBillingGate({
   const access = result.projectId === projectId ? result.access : "loading";
   if (access === "completed") return <SiteReadOnlyContext.Provider value={true}><p className="info-note" role="status">Completed site · Read-only history. Records and attachments remain available after paid access ends.</p>{children}</SiteReadOnlyContext.Provider>;
   const refundRestricted = result.renewal?.accessReason === "refund_review";
-  const renewalLink = role === "Super Admin" ? <Link href={`/my-sites#subscription-${projectId}`}>{refundRestricted ? "Review separate refund restriction" : "Renew / payment options"}</Link> : <span>{refundRestricted ? "Contact your company Super Admin about the recorded refund." : "Contact your company Super Admin to renew."}</span>;
+  const renewalLink = result.renewal?.deleting ? <Link href="/my-sites">My Sites</Link> : role === "Super Admin" ? <Link href={`/my-sites#subscription-${projectId}`}>{refundRestricted ? "Review separate refund restriction" : "Renew / payment options"}</Link> : <span>{refundRestricted ? "Contact your company Super Admin about the recorded refund." : "Contact your company Super Admin to renew."}</span>;
   if (access === "history") return <SiteReadOnlyContext.Provider value={true}><div className="info-note" role="status"><p>{result.checkFailed ? "Site access could not be refreshed. Historical records remain available; site-data changes are locked until current access is verified." : siteHistoryMessage(result.renewal)}</p>{result.checkFailed && <Button variant="secondary" onClick={() => void check()}>Retry access check</Button>}{renewalLink}</div>{children}</SiteReadOnlyContext.Provider>;
   if (access === "legacy" || access === "covered") return <>{result.renewal?.reopened && <div className="info-note" role="status"><p>{renewalMessage(result.renewal)}</p>{renewalLink}</div>}{children}</>;
   return (
     <div className="panel empty" role={access === "loading" ? "status" : "alert"}>
       <h2>
         {access === "loading" ? "Checking site access…" :
+          access === "unavailable" ? "This site is no longer available" :
           access === "error" ? "Site access could not be checked" :
           access === "expired" ? "This site's paid access has ended" : "This site is pending payment"}
       </h2>
+      {access === "unavailable" && <Link href="/my-sites">Return to My Sites</Link>}
       {access === "uncovered" && <p>Your company Super Admin can continue this site’s checkout from My Sites. Only a verified captured payment unlocks it.</p>}
       {access === "expired" && <p>Contact your company Super Admin about the paid period.</p>}
       {access === "error" && (

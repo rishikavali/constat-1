@@ -39,6 +39,7 @@ const links = vi.hoisted(
 );
 const completionRows = vi.hoisted(() => [] as string[]);
 vi.mock("../src/components/store", () => ({ useStore: () => store }));
+vi.mock("../src/components/site-action-menu", () => ({ SiteActionMenu: ({ name, children }: { name: string; children: ReactNode }) => createElement("div", { "aria-label": `Manage site: ${name}` }, "Manage site", children) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("next/link", () => ({
   default: (props: (typeof links)[number]) => {
@@ -140,7 +141,7 @@ describe("consolidated My Sites", () => {
     expect(completionRows).toEqual(["selected", "other"]);
     expect(html).toContain('id="subscription-selected"');
     expect(html).toContain('id="subscription-other"');
-    expect(html).not.toContain('id="subscription-finished"');
+    expect(html).toContain('id="subscription-finished"');
     expect(html).not.toContain("Site unrelated");
     expect(html).toContain("Renew site");
     expect(html).not.toMatch(
@@ -208,7 +209,8 @@ describe("consolidated My Sites", () => {
     expect(html).toContain("No active sites.");
     expect(html).toContain("View history");
     expect(html).toContain("Renew site");
-    expect(html).not.toContain("Edit site");
+    expect(html).toContain("Delete site");
+    expect(html).toMatch(/disabled=""[^>]*>Edit site/);
     expect(completionRows).toEqual([]);
   });
 

@@ -38,7 +38,7 @@ export function RenewSiteButton({ project }: { project: { id: string; name: stri
   }
   if (role !== "Super Admin") return null;
   return <>
-    <Button variant="secondary" onClick={() => { setOpen(true); setState(null); void renew(false); }}>Renew site</Button>
+    <Button role="menuitem" variant="secondary" onClick={() => { setOpen(true); setState(null); void renew(false); }}>Renew site</Button>
     <Modal open={open} onClose={() => { if (!busy) setOpen(false); }} title={`Renew ${project.name}?`} description="Reopen the same site and keep all its history.">
       <p>Renew before paid expiry to restore this site’s operations and continue its existing subscription schedule. After expiry, a new verified payment is required; the inactive gap is not charged. Historical records and permissions are preserved.</p>
       {state && <p>{renewalMessage(state)}</p>}

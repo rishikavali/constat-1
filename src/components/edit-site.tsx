@@ -14,9 +14,9 @@ export function EditSiteButton({ project }: { project: EditableSite }) {
   const { role } = useStore();
   const [open, setOpen] = useState(false);
   const readOnly = useContext(SiteReadOnlyContext);
-  if (role !== "Super Admin" || project.status === "completed") return null;
+  if (role !== "Super Admin") return null;
   return <>
-    <Button variant="secondary" aria-haspopup="dialog" disabled={readOnly} onClick={() => setOpen(true)}>Edit site</Button>
+    <Button role="menuitem" variant="secondary" aria-haspopup="dialog" disabled={readOnly || project.status === "completed"} onClick={() => setOpen(true)}>Edit site</Button>
     {open && !readOnly && <EditSiteForm key={project.id} project={project} onClose={() => setOpen(false)} />}
   </>;
 }

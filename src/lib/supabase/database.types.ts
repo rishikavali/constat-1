@@ -43,6 +43,7 @@ export type Database = {
   }
   public: {
     Tables: RegistrationTables & RazorpayTestTables & RazorpayLiveTables & {
+      site_deletions: { Row: import("../site-deletion").SiteDeletion; Insert: never; Update: never; Relationships: [] };
       site_subscription_holds: { Row: SubscriptionHold; Insert: never; Update: never; Relationships: [] };
       project_completions: {
         Row: {project_id:string;organization_id:string;completed_by:string;completed_at:string;renewal_stops_at:string|null;subscription_id:string|null;payment_mode:string;reopened_at:string|null;reopened_by:string|null};
@@ -1737,6 +1738,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: RegistrationFunctions & RazorpayTestFunctions & RazorpayLiveFunctions & {
+      reserve_site_delete_attempt: { Args: { target_project: string; actor: string }; Returns: string };
+      site_deletion_step: { Args: { target_project: string; actor: string; proof: string; action: string; subscription_key?: string; provider_status?: string }; Returns: Json };
       begin_site_subscription_hold: { Args: {target_project:string;actor:string;action:string;facts:Json;expected_generation?:string}; Returns: SubscriptionHold };
       dispatch_site_subscription_hold: { Args: {target_project:string;operation:string}; Returns: boolean };
       fail_site_subscription_hold: { Args: {target_project:string;operation:string;rejected:boolean}; Returns: undefined };

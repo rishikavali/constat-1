@@ -6,6 +6,7 @@ export type SiteRenewalState = {
   periodEnd: string | null;
   requiresPayment: boolean;
   canTrack: boolean;
+  deleting?: boolean;
   renewalNeeded: boolean;
   access?: string;
   nextPeriodStart?: string | null;
@@ -44,6 +45,7 @@ export function renewalMessage(state: SiteRenewalState) {
 }
 
 export function siteHistoryMessage(state?: SiteRenewalState) {
+  if (state?.deleting) return "Site deletion is pending. New changes are blocked. Use My Sites → Manage site → Delete site to finish safely.";
   const reason = state?.accessReason === "refund_review"
     ? "The current paid period is suspended for refund review because of a separately recorded refund. Subscription cancellation does not issue a refund or remove remaining paid access."
     : "There is no current verified paid period.";

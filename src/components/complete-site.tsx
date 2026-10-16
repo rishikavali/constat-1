@@ -3,6 +3,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useStore } from "./store";
 import { Button, Modal } from "./ui";
+import { SiteSubscription } from "./site-subscriptions";
+import { EditSiteButton } from "./edit-site";
+import type { WorkspaceProject } from "@/lib/supabase/workspace";
 import { RenewSiteButton } from "./renew-site";
 import { notifySiteAccessChanged } from "@/lib/site-access-refresh";
 import { SiteStartDateText } from "./site-start-date";
@@ -31,7 +34,7 @@ export function CompleteSiteButton({ project, label = "Complete site" }: { label
   }
   if (role !== "Super Admin") return null;
   return <>
-    <Button variant="secondary" onClick={() => { setOpen(true); setPreview(null); setAttempted(false); void check(false); }}>{label}</Button>
+    <Button role="menuitem" variant="secondary" onClick={() => { setOpen(true); setPreview(null); setAttempted(false); void check(false); }}>{label}</Button>
     <Modal open={open} onClose={() => { if (!busy) setOpen(false); }} title={`Complete ${project.name}?`} description="Stops new tracking and preserves this site's history.">
       <p>Completing this site makes its records and configuration read-only. {preview?.resumable ? "Automatic billing is paused now. Renew before paid expiry to continue the same subscription and original schedule without another charge now. If the site remains completed at expiry, the paused subscription ends without another cycle charge." : "The existing subscription will be checked before completion. An earlier cancellation cannot be undone; any remaining verified paid time is preserved."} No refund is issued. Authorized users can still view all records and attachments after paid access ends. Other sites are unaffected.</p>
       {preview && <p><strong>{preview.effective ? `Current paid period ends: ${new Date(preview.effective).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST.` : "This site has no subscription to renew."}</strong></p>}
@@ -46,8 +49,8 @@ export function CompleteSiteButton({ project, label = "Complete site" }: { label
   </>;
 }
 
-export function CompletedSites({ projects, startDates = {}, dateError: startDateError = false }: { projects: Array<{ id: string; name: string; organization_id: string; status: string }>; startDates?: Record<string, SiteStartDate>; dateError?: boolean }) {
-  const { selectWorkspace, supabase } = useStore();
+export function CompletedSites({ projects, startDates = {}, dateError: startDateError = false }: { projects: WorkspaceProject[]; startDates?: Record<string, SiteStartDate>; dateError?: boolean }) {
+  const { selectWorkspace, supabase, role } = useStore();
   const completed = projects.filter(p => p.status === "completed");
   const ids = completed.map(p => p.id).sort().join(",");
   const [dates, setDates] = useState<Record<string, string | null>>({});
@@ -68,12 +71,15 @@ export function CompletedSites({ projects, startDates = {}, dateError: startDate
   return <section className="content-section" aria-label="Completed sites">
     <h2>Completed sites</h2>
     {!completed.length ? <p className="muted">Completed sites will appear here with read-only access to their history.</p> :
-      completed.map(p => <div className="section-heading" key={p.id}><div><strong>{p.name}</strong><SiteStartDateText value={startDates[p.id]} error={startDateError} /><p className="muted">Read-only history{p.id in dates ? dates[p.id] ? ` · Paid period ends ${new Date(dates[p.id]!).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST` : " · No subscription to renew" : " · Loading paid expiry…"}</p></div>
-        <div className="form-actions">
-          <Link className="btn btn-secondary" href="/dashboard" onClick={() => selectWorkspace(p.organization_id, p.id)}>View history</Link>
-          {holds[p.id] === "pausing" ? <CompleteSiteButton project={p} label="Retry completion" /> : <RenewSiteButton project={p} />}
-          {holds[p.id] === "pausing" && <p role="alert">Read-only. Billing pause is not yet confirmed; retry completion.</p>}
+      completed.map(p => <div className="completed-site-row" key={p.id}>
+        <div className="site-row-details"><strong>{p.name}</strong><small className="cell-sub">{p.location}</small><SiteStartDateText value={startDates[p.id]} error={startDateError} /><p className="muted">Read-only history</p>
+          <Link href="/dashboard" onClick={() => selectWorkspace(p.organization_id, p.id)}>View history</Link>
         </div>
+        {role === "Super Admin" ? <SiteSubscription organizationId={p.organization_id} project={p} actions={<>
+          <EditSiteButton project={p} />
+          {holds[p.id] === "pausing" ? <CompleteSiteButton project={p} label="Retry completion" /> : <RenewSiteButton project={p} />}
+        </>} /> : <p className="muted">{dates[p.id] ? `Paid period ends ${new Date(dates[p.id]!).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" })}` : "Completed"}</p>}
+        {holds[p.id] === "pausing" && <p role="alert">Read-only. Billing pause is not yet confirmed; retry completion.</p>}
       </div>)}
     {dateError && <p role="alert">Paid expiry dates could not be loaded. <Button variant="secondary" onClick={() => setRetry(n => n + 1)}>Retry</Button></p>}
   </section>;
