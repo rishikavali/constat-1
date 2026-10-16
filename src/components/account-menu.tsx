@@ -27,6 +27,7 @@ export function AccountMenu() {
         description={`${role} · ${user?.email}`}
       >
         <div className="account-menu-content">
+          <Link className="btn btn-secondary" href="/profile" onClick={() => setOpen(false)}>Profile</Link>
           <Link
             className="btn btn-secondary"
             href="/my-sites"

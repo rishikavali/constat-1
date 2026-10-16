@@ -4,7 +4,7 @@ import { DEMO_MODE_COOKIE } from "@/lib/auth-mode";
 import { sameOriginRedirect } from "@/lib/same-origin-redirect";
 import type { Database } from "./database.types";
 
-const PUBLIC_ROUTES = new Set(["/", "/login", "/demo-login", "/signup", "/pricing", "/policies/terms", "/policies/privacy", "/policies/support", "/policies/cancellation-refunds"]);
+const PUBLIC_ROUTES = new Set(["/", "/login", "/forgot-password", "/reset-password", "/api/account/password", "/demo-login", "/signup", "/pricing", "/policies/terms", "/policies/privacy", "/policies/support", "/policies/cancellation-refunds"]);
 
 function isPublicRoute(pathname: string) {
   return (

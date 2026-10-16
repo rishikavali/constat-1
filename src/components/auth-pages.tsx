@@ -24,15 +24,17 @@ export function AuthPage({
   signup = false,
   demoAccounts,
   paidEmail,
+  initialNotice = "",
 }: {
   signup?: boolean;
   demoAccounts?: readonly DemoAccount[];
   paidEmail?: string;
+  initialNotice?: string;
 }) {
   const { login, signup: registerAccount, ready, authError } = useStore();
   const router = useRouter();
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(initialNotice);
   const {
     register,
     handleSubmit,
@@ -176,6 +178,7 @@ export function AuthPage({
                 </small>
               )}
             </Field>
+            {!signup && <Link href="/forgot-password">Forgot password?</Link>}
             {signup && (
               <Field
                 label="Confirm Password"

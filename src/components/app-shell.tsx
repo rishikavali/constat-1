@@ -34,6 +34,7 @@ import { AttendancePage } from "./attendance";
 import { DataManagement } from "./management";
 import { OperationsModule } from "./operations";
 import { AccountMenu } from "./account-menu";
+import { ProfilePage } from "./profile";
 import { MySites, UserManagement } from "./site-access";
 import { PurchaseRequestsPage } from "./purchase-requests";
 import { PublicBrand } from "./public-brand";
@@ -227,6 +228,8 @@ export function AppShell() {
       <PurchaseRequestsPage />
     ) : pathname === "/users" && role === "Super Admin" ? (
       <UserManagement />
+    ) : pathname === "/profile" ? (
+      <ProfilePage />
     ) : pathname === "/my-sites" ? (
       <MySites {...props} onSelectCompany={selectCompany} />
     ) : pathname === "/data" && role === "Super Admin" ? (
@@ -512,7 +515,7 @@ export function AppShell() {
             <span className="desktop-breadcrumb">Workspace</span>
             <ChevronRight className="desktop-breadcrumb" size={14} />
             <strong className="desktop-breadcrumb">
-              {current?.label ?? "ConStat"}
+              {pathname === "/profile" ? "Profile" : current?.label ?? "ConStat"}
             </strong>
           </div>
           <div className="topbar-right">
@@ -570,7 +573,7 @@ export function AppShell() {
           )}
           {mode === "supabase" &&
           projectId &&
-          !["/users", "/my-sites", "/data"].includes(pathname) ? (
+          !["/users", "/my-sites", "/profile", "/data"].includes(pathname) ? (
             <CloudBillingGate key={projectId} projectId={projectId}>
               <TrackingEntryGate path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{content}</TrackingDisplayProvider></TrackingEntryGate>
             </CloudBillingGate>

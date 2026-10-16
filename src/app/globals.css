@@ -2467,3 +2467,15 @@ td strong {
   .my-sites-table td { padding: 16px; border: 0; }
   .my-sites-table td + td { padding-top: 0; }
 }
+/* Account settings are independent of the selected site's tracking layout. */
+.profile-sections { display: grid; gap: 20px; max-width: 760px; }
+.profile-sections .content-section { margin: 0; padding: 24px; border: 1px solid var(--border, #e5e5e5); border-radius: 12px; background: #fff; }
+.profile-sections h2 { margin: 0 0 16px; }
+.profile-sections .form-fields { margin-top: 20px; }
+.profile-sections .section-heading { flex-wrap: wrap; gap: 12px; }
+.profile-sections p, .profile-sections strong { overflow-wrap: anywhere; min-width: 0; }
+.recovery-page { max-width: 520px; margin: 0 auto; padding: 40px 20px; }
+.recovery-page .content-section { margin-top: 32px; }
+.recovery-page h1 { font-size: 28px; margin-bottom: 12px; }
+.recovery-page .form-fields { margin: 24px 0; }
+@media (max-width: 600px) { .profile-sections .content-section { padding: 18px; } }
