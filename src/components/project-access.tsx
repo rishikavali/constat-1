@@ -1,5 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { projectAssignmentRestriction, renewalState } from "@/lib/site-renewal";
 import { toast } from "sonner";
 import { useStore } from "./store";
 import { Button, Modal } from "./ui";
@@ -18,12 +20,28 @@ export function ProjectAccessEditor({
   assignedIds: string[];
   onClose: () => void;
 }) {
-  const { setProjectAccess } = useStore();
+  const { setProjectAccess, supabase } = useStore();
   const [selected, setSelected] = useState(assignedIds);
   // Track successful writes so a partial failure can be retried safely.
   const [saved, setSaved] = useState(assignedIds);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [checks, setChecks] = useState<Record<string, { restriction: string | null; failed?: boolean }>>({});
+  const [retry, setRetry] = useState(0);
+  const siteIds = projects.map(project => project.id).join(",");
+  useEffect(() => {
+    let active = true;
+    void Promise.all(siteIds.split(",").filter(Boolean).map(async id => {
+      try {
+        const result = await supabase.rpc("project_renewal_status", { target_project_id: id });
+        if (result.error) throw new Error();
+        return [id, { restriction: projectAssignmentRestriction(renewalState(result.data, id)) }] as const;
+      } catch {
+        return [id, { restriction: "Site access could not be checked. No assignment will be changed for this site.", failed: true }] as const;
+      }
+    })).then(results => { if (active) setChecks(Object.fromEntries(results)); });
+    return () => { active = false; };
+  }, [siteIds, supabase, retry]);
   return (
     <Modal
       open
@@ -48,6 +66,7 @@ export function ProjectAccessEditor({
             for (const project of projects) {
               const enabled = selected.includes(project.id);
               if (enabled === saved.includes(project.id)) continue;
+              if (!checks[project.id] || checks[project.id].restriction) throw new Error(checks[project.id]?.restriction ?? "Site access is still being checked.");
               await setProjectAccess(profileId, project.id, enabled);
               setSaved((ids) =>
                 enabled
@@ -69,11 +88,13 @@ export function ProjectAccessEditor({
       >
         <div className="project-access-options">
           {projects.map((project) => (
-            <label key={project.id}>
+            <div key={project.id}>
+            <label>
               <input
                 type="checkbox"
                 checked={selected.includes(project.id)}
-                disabled={busy}
+                disabled={busy || !checks[project.id] || !!checks[project.id].restriction}
+                aria-describedby={`assignment-${project.id}`}
                 onChange={(event) =>
                   setSelected((ids) =>
                     event.target.checked
@@ -84,15 +105,16 @@ export function ProjectAccessEditor({
               />
               <span>
                 {project.name}
-                {project.completed && (
-                  <small className="cell-sub">
-                    Completed · historical viewing only
-                  </small>
-                )}
               </span>
             </label>
+            <small id={`assignment-${project.id}`} className="cell-sub" role="status">
+              {!checks[project.id] ? "Checking site access…" : checks[project.id].restriction}
+            </small>
+            {checks[project.id]?.restriction && !checks[project.id].failed && <Link href={`/my-sites#subscription-${project.id}`}>Review site access</Link>}
+            </div>
           ))}
         </div>
+        {Object.values(checks).some(check => check.failed) && <Button type="button" variant="secondary" disabled={busy} onClick={() => setRetry(value => value + 1)}>Retry access check</Button>}
         {error && (
           <p role="alert" className="error-message">
             {error}
@@ -102,7 +124,7 @@ export function ProjectAccessEditor({
           <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" disabled={busy || !projects.some(project => selected.includes(project.id) !== saved.includes(project.id))}>
             {busy ? "Saving…" : "Save project access"}
           </Button>
         </div>

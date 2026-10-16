@@ -1,5 +1,27 @@
 import { siteUpdatePayload, type ProjectInput } from "@/lib/project-entry";
 import type { createClient } from "./client";
+import { projectAssignmentRestriction, renewalState } from "@/lib/site-renewal";
+
+export async function saveProjectAssignment(
+  client: ReturnType<typeof createClient>,
+  input: { organizationId: string; projectId: string; profileId: string; enabled: boolean; actorId: string | null; existingId?: string },
+) {
+  // Recheck the row's site at save time, including forms opened before expiry.
+  // RLS remains the authority if access changes between this check and the write.
+  const access = await client.rpc("project_renewal_status", { target_project_id: input.projectId });
+  if (access.error) throw new Error("This site's access could not be checked. No assignment was changed. Please retry.");
+  const restriction = projectAssignmentRestriction(renewalState(access.data, input.projectId));
+  if (restriction) throw new Error(restriction);
+  const status = input.enabled ? "active" : "revoked";
+  const query = input.existingId
+    ? client.from("project_memberships").update({ status, granted_at: new Date().toISOString() })
+      .eq("id", input.existingId).eq("organization_id", input.organizationId)
+      .eq("project_id", input.projectId).eq("profile_id", input.profileId)
+    : client.from("project_memberships").insert({ organization_id: input.organizationId,
+      project_id: input.projectId, profile_id: input.profileId, status, granted_by: input.actorId });
+  const result = await query.select("id").maybeSingle();
+  if (result.error || !result.data) throw new Error("Project access was not saved. Check that you are the company Super Admin and this site has writable access, then reload and retry.");
+}
 
 export async function updateSiteDetails(
   client: ReturnType<typeof createClient>,

@@ -1,6 +1,7 @@
 "use client";
 import { employeeMetricIds } from "@/lib/tracking-access";
 import { onSiteAccessChanged } from "@/lib/site-access-refresh";
+import { saveProjectAssignment } from "@/lib/supabase/projects";
 import { SiteReadOnlyContext } from "./site-read-only";
 
 import {
@@ -817,20 +818,8 @@ export function StoreProvider({
     const existing = workspaceRef.current.projectMemberships.find(
       (row) => row.profile_id === profileId && row.project_id === projectId,
     );
-    const status = enabled ? "active" : "revoked";
-    const result = existing
-      ? await supabase
-          .from("project_memberships")
-          .update({ status, granted_at: new Date().toISOString() })
-          .eq("id", existing.id)
-      : await supabase.from("project_memberships").insert({
-          organization_id: organizationId,
-          project_id: projectId,
-          profile_id: profileId,
-          status,
-          granted_by: workspaceRef.current.authUser?.id ?? null,
-        });
-    if (result.error) throw new Error(result.error.message);
+    await saveProjectAssignment(supabase, { organizationId, projectId, profileId, enabled,
+      actorId: workspaceRef.current.authUser?.id ?? null, existingId: existing?.id });
     await loadWorkspace(workspaceRef.current.authUser);
   }
 

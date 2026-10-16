@@ -28,7 +28,8 @@ export function RenewSiteButton({ project }: { project: { id: string; name: stri
         await refreshWorkspace();
         selectWorkspace(project.organization_id, project.id);
         notifySiteAccessChanged(project.id);
-        toast.success(renewalMessage(result));
+        if (result.canTrack) toast.success(renewalMessage(result));
+        else toast.info(renewalMessage(result));
         setOpen(false);
         router.push(`/my-sites#subscription-${project.id}`);
       }
@@ -46,7 +47,7 @@ export function RenewSiteButton({ project }: { project: { id: string; name: stri
       <div className="form-actions">
         <Button variant="secondary" disabled={busy} onClick={() => setOpen(false)}>Keep completed</Button>
         {error && <Button variant="secondary" disabled={busy} onClick={() => void renew(false)}>Retry check</Button>}
-        <Button disabled={busy || !state || !!error} onClick={() => void renew(true)}>{state?.renewalNeeded ? "Reopen and choose payment" : "Reopen site"}</Button>
+        <Button disabled={busy || !state || !!error} onClick={() => void renew(true)}>{state?.renewalNeeded ? state.accessReason === "refund_review" || state.nextPeriodStart ? "Reopen read-only" : "Reopen and choose payment" : "Reopen site"}</Button>
       </div>
     </Modal>
   </>;
