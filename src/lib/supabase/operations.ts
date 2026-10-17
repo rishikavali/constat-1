@@ -140,7 +140,7 @@ const databaseIssueStatus = {
 const optional = (value: string) => value.trim() || null;
 const timestamps = (row: { created_at: string; updated_at: string; tracking_values?:unknown; entry_created_at?:string | null }) => ({
   ...trackingValuesFromRow(row),
-  entryCreatedAt: row.entry_created_at ?? null,
+  entryCreatedAt: row.entry_created_at ? new Date(row.entry_created_at).toISOString() : null,
   createdAt: new Date(row.created_at).toISOString(),
   updatedAt: new Date(row.updated_at).toISOString(),
 });

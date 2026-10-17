@@ -78,7 +78,7 @@ export function workLogFromRow(row: WorkLogRow): WorkLog {
     ...trackingValuesFromRow(row),
     id: row.id,
     projectId: row.project_id,
-    entryCreatedAt: row.entry_created_at ?? null,
+    entryCreatedAt: row.entry_created_at ? new Date(row.entry_created_at).toISOString() : null,
     date: row.record_date,
     activityId: row.activity_id,
     location: row.location ?? "",
