@@ -1805,6 +1805,9 @@ export type Database = {
       }
       save_tracking_metric: {
         Args: {
+          expected_updated_at: string | null
+          expected_workspace_updated_at: string | null
+          save_mode: "create" | "edit"
           metric_description: string
           metric_id: string
           metric_name: string

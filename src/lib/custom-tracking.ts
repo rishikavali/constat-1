@@ -86,6 +86,7 @@ export const customTrackingDefinitionSchema =
   customTrackingConfigurationSchema.safeExtend({
     ...projectBase,
     hasRecordedHistory: z.boolean().optional(),
+    serverUpdatedAt: z.string().optional(),
     configurationVersions: z
       .array(customTrackingConfigurationSchema)
       .optional(),
@@ -319,3 +320,10 @@ export function customMetricSummaries(
       })),
     );
 }
+
+/** Original server revisions captured when a configuration editor opens. */
+export type TrackingMetricRevision = {
+  mode: "create" | "edit";
+  metricUpdatedAt: string | null;
+  workspaceUpdatedAt: string | null;
+};

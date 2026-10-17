@@ -55,9 +55,9 @@ export function TrackingWorkspaceSettings({
   const [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
-  const [defaultEditor, setDefaultEditor] = useState<DefaultMetricId | null>(null);
+  const [defaultEditor, setDefaultEditor] = useState<{ id: DefaultMetricId; settings: TrackingWorkspace } | null>(null);
   const [groupEditor, setGroupEditor] = useState<
-    SiteTrackingGroup | "new" | null
+    { group: SiteTrackingGroup | "new"; settings: TrackingWorkspace } | null
   >(null);
   async function save(next: TrackingWorkspace, message: string) {
     if (busy) return false;
@@ -244,7 +244,7 @@ export function TrackingWorkspaceSettings({
             <Button variant="secondary" disabled={busy} onClick={defaults}>
               <RotateCcw size={16} /> Load defaults
             </Button>
-            <Button disabled={busy} onClick={() => setGroupEditor("new")}>
+            <Button disabled={busy} onClick={() => setGroupEditor({ group: "new", settings })}>
               <Plus size={16} /> Add tracking group
             </Button>
           </div>
@@ -277,7 +277,7 @@ export function TrackingWorkspaceSettings({
                         className="tracking-remove"
                         disabled={busy}
                         aria-label={`Configure ${group.name} group`}
-                        onClick={() => setGroupEditor(group)}
+                        onClick={() => setGroupEditor({ group, settings })}
                       >
                         Configure group
                       </button>
@@ -312,7 +312,7 @@ export function TrackingWorkspaceSettings({
                             disabled={busy}
                             aria-label={`Configure ${item.label}`}
                             onClick={() =>
-                              item.definition ? onEditMetric(item.definition, group.id) : setDefaultEditor(item.id as DefaultMetricId)
+                              item.definition ? onEditMetric(item.definition, group.id) : setDefaultEditor({ id: item.id as DefaultMetricId, settings })
                             }
                           >
                             Configure
@@ -421,11 +421,11 @@ export function TrackingWorkspaceSettings({
       )}
       {isAdmin && groupEditor && (
         <TrackingGroupForm
-          group={groupEditor === "new" ? undefined : groupEditor}
+          group={groupEditor.group === "new" ? undefined : groupEditor.group}
           onClose={() => setGroupEditor(null)}
           onSave={async (group) => {
             if (
-              settings.groups
+              groupEditor.settings.groups
                 ?.find((old) => old.id === group.id)
                 ?.name.trim()
                 .toLowerCase() !== group.name.trim().toLowerCase() &&
@@ -438,9 +438,9 @@ export function TrackingWorkspaceSettings({
             )
               throw new Error("Choose a unique tracking group name.");
             const parsed = trackingWorkspaceSchema.safeParse({
-              ...settings,
-              ...(trackingGroups.some(id=>id===group.id) ? {defaultGroupOverrides:[...(settings.defaultGroupOverrides ?? []).filter(row=>row.id!==group.id),group]} : {groups: [
-                ...(settings.groups ?? []).filter((row) => row.id !== group.id),
+              ...groupEditor.settings,
+              ...(trackingGroups.some(id=>id===group.id) ? {defaultGroupOverrides:[...(groupEditor.settings.defaultGroupOverrides ?? []).filter(row=>row.id!==group.id),group]} : {groups: [
+                ...(groupEditor.settings.groups ?? []).filter((row) => row.id !== group.id),
                 group,
               ]}),
             });
@@ -453,8 +453,8 @@ export function TrackingWorkspaceSettings({
           }}
         />
       )}
-      {isAdmin && defaultEditor && <DefaultMetricEditor key={`${projectId}:${defaultEditor}`} id={defaultEditor} projectId={projectId} settings={settings} onClose={()=>setDefaultEditor(null)} onSave={async config=>{
-        const next=trackingWorkspaceSchema.parse({...settings,defaultMetricOverrides:[...(settings.defaultMetricOverrides??[]).filter(row=>row.id!==config.id),config]});
+      {isAdmin && defaultEditor && <DefaultMetricEditor key={`${projectId}:${defaultEditor.id}`} id={defaultEditor.id} projectId={projectId} settings={defaultEditor.settings} onClose={()=>setDefaultEditor(null)} onSave={async config=>{
+        const next=trackingWorkspaceSchema.parse({...defaultEditor.settings,defaultMetricOverrides:[...(defaultEditor.settings.defaultMetricOverrides??[]).filter(row=>row.id!==config.id),config]});
         if(!await save(next,`${config.name} configured.`))throw new Error("The configuration was not saved. Check the error and try again.");
       }}/>}
       <p className="tracking-workspace-notice" role="status">

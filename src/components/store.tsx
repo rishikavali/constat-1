@@ -26,6 +26,7 @@ import { BrowserStorage, Repository, STORAGE_KEY } from "@/lib/repository";
 import type { Collection, Database, RecordFor } from "@/lib/models";
 import { createSeed, samplePhoto } from "@/lib/seed";
 import { createClient } from "@/lib/supabase/client";
+import { readAllRows } from "@/lib/supabase/read-all";
 import {
   authUserFromResult,
   shouldReloadWorkspaceForAuthEvent,
@@ -38,7 +39,7 @@ import {
   publicUserFromWorkspace,
   type CloudWorkspace,
 } from "@/lib/supabase/workspace";
-import type { CustomTrackingDefinition } from "@/lib/custom-tracking";
+import type { CustomTrackingDefinition, TrackingMetricRevision } from "@/lib/custom-tracking";
 import type {
   TrackingTarget,
   TrackingDeletionPlan,
@@ -146,6 +147,7 @@ type ContextValue = {
   saveTrackingMetric: (
     definition: CustomTrackingDefinition,
     group: TrackingGroup,
+    revision: TrackingMetricRevision,
   ) => Promise<void>;
   deleteOperationalRecord: (
     collection: Collection,
@@ -484,17 +486,17 @@ export function StoreProvider({
           projectMemberships,
         ] = await Promise.all([
           supabase.from("profiles").select("*").eq("id", authUser.id).single(),
-          supabase
+          readAllRows((from, to) => supabase
             .from("organizations")
-            .select("*")
+            .select("*", { count: "exact" })
             .eq("status", "active")
-            .order("name"),
-          supabase
+            .order("name").order("id").range(from, to)),
+          readAllRows((from, to) => supabase
             .from("organization_memberships")
-            .select("*")
-            .order("created_at"),
-          supabase.from("projects").select("*").order("name"),
-          supabase.from("project_memberships").select("*").order("created_at"),
+            .select("*", { count: "exact" })
+            .order("created_at").order("id").range(from, to)),
+          readAllRows((from, to) => supabase.from("projects").select("*", { count: "exact" }).order("name").order("id").range(from, to)),
+          readAllRows((from, to) => supabase.from("project_memberships").select("*", { count: "exact" }).order("created_at").order("id").range(from, to)),
         ]);
         const firstError = [
           profile.error,
@@ -510,10 +512,10 @@ export function StoreProvider({
           ...new Set(memberRows.map((row) => row.profile_id)),
         ];
         const memberProfiles = profileIds.length
-          ? await supabase
+          ? await readAllRows((from, to) => supabase
               .from("profiles")
-              .select("id, full_name, username")
-              .in("id", profileIds)
+              .select("id, full_name, username", { count: "exact" })
+              .in("id", profileIds).order("id").range(from, to))
           : { data: [], error: null };
         if (memberProfiles.error) throw memberProfiles.error;
         const profileById = new Map(
@@ -1028,34 +1030,34 @@ export function StoreProvider({
         let data: CloudDomainData = {};
         let firstError: { message?: string } | null = null;
         if (domain === "machinery") {
-          const result = await supabase
+          const result = await readAllRows((from, to) => supabase
             .from("machines")
-            .select("*")
+            .select("*", { count: "exact" })
             .eq("organization_id", organizationId)
             .eq("project_id", projectId)
-            .order("created_at", { ascending: false });
+            .order("created_at", { ascending: false }).order("id").range(from, to));
           firstError = result.error;
           data = { machines: (result.data ?? []).map(machineFromRow) };
         } else if (domain === "workforce") {
           const [employees, attendance, labour] = await Promise.all([
-            supabase
+            readAllRows((from, to) => supabase
               .from("technical_employees")
-              .select("*")
+              .select("*", { count: "exact" })
               .eq("organization_id", organizationId)
               .eq("project_id", projectId)
-              .order("name"),
-            supabase
+              .order("name").order("id").range(from, to)),
+            readAllRows((from, to) => supabase
               .from("technical_attendance")
-              .select("*")
+              .select("*", { count: "exact" })
               .eq("organization_id", organizationId)
               .eq("project_id", projectId)
-              .order("record_date", { ascending: false }),
-            supabase
+              .order("record_date", { ascending: false }).order("id").range(from, to)),
+            readAllRows((from, to) => supabase
               .from("labour_attendance")
-              .select("*")
+              .select("*", { count: "exact" })
               .eq("organization_id", organizationId)
               .eq("project_id", projectId)
-              .order("record_date", { ascending: false }),
+              .order("record_date", { ascending: false }).order("id").range(from, to)),
           ]);
           firstError = employees.error ?? attendance.error ?? labour.error;
           data = {
@@ -1066,29 +1068,29 @@ export function StoreProvider({
         } else if (domain === "customTracking") {
           const [definitions, entries, trackingWorkspace, versionedEntries] =
             await Promise.all([
-              supabase
+              readAllRows((from, to) => supabase
                 .from("custom_tracking_definitions")
-                .select("*")
+                .select("*", { count: "exact" })
                 .eq("organization_id", organizationId)
                 .eq("project_id", projectId)
-                .order("name"),
-              supabase
+                .order("name").order("id").range(from, to)),
+              readAllRows((from, to) => supabase
                 .from("custom_tracking_entries")
-                .select("*")
+                .select("*", { count: "exact" })
                 .eq("organization_id", organizationId)
                 .eq("project_id", projectId)
-                .order("record_date", { ascending: false }),
-              supabase
+                .order("record_date", { ascending: false }).order("id").range(from, to)),
+              readAllRows((from, to) => supabase
                 .from("project_tracking_workspaces")
-                .select("*")
+                .select("*", { count: "exact" })
                 .eq("organization_id", organizationId)
-                .eq("project_id", projectId),
-              supabase
+                .eq("project_id", projectId).order("id").range(from, to)),
+              readAllRows((from, to) => supabase
                 .from("default_tracking_entries")
-                .select("*")
+                .select("*", { count: "exact" })
                 .eq("organization_id", organizationId)
                 .eq("project_id", projectId)
-                .order("record_date", { ascending: false }),
+                .order("record_date", { ascending: false }).order("id").range(from, to)),
             ]);
           firstError =
             definitions.error ??
@@ -1109,30 +1111,30 @@ export function StoreProvider({
           };
         } else if (domain === "materials") {
           const [transactions, items, usage, concrete] = await Promise.all([
-            supabase
+            readAllRows((from, to) => supabase
               .from("material_transactions")
-              .select("*")
+              .select("*", { count: "exact" })
               .eq("organization_id", organizationId)
               .eq("project_id", projectId)
-              .order("record_date", { ascending: false }),
-            supabase
+              .order("record_date", { ascending: false }).order("id").range(from, to)),
+            readAllRows((from, to) => supabase
               .from("store_items")
-              .select("*")
+              .select("*", { count: "exact" })
               .eq("organization_id", organizationId)
               .eq("project_id", projectId)
-              .order("name"),
-            supabase
+              .order("name").order("id").range(from, to)),
+            readAllRows((from, to) => supabase
               .from("store_usage")
-              .select("*")
+              .select("*", { count: "exact" })
               .eq("organization_id", organizationId)
               .eq("project_id", projectId)
-              .order("record_date", { ascending: false }),
-            supabase
+              .order("record_date", { ascending: false }).order("id").range(from, to)),
+            readAllRows((from, to) => supabase
               .from("concrete_consumption")
-              .select("*")
+              .select("*", { count: "exact" })
               .eq("organization_id", organizationId)
               .eq("project_id", projectId)
-              .order("record_date", { ascending: false }),
+              .order("record_date", { ascending: false }).order("id").range(from, to)),
           ]);
           firstError =
             transactions.error ?? items.error ?? usage.error ?? concrete.error;
@@ -1144,24 +1146,24 @@ export function StoreProvider({
           };
         } else if (domain === "costs") {
           const [diesel, categories, accounts] = await Promise.all([
-            supabase
+            readAllRows((from, to) => supabase
               .from("diesel_logs")
-              .select("*")
+              .select("*", { count: "exact" })
               .eq("organization_id", organizationId)
               .eq("project_id", projectId)
-              .order("record_date", { ascending: false }),
-            supabase
+              .order("record_date", { ascending: false }).order("id").range(from, to)),
+            readAllRows((from, to) => supabase
               .from("account_categories")
-              .select("*")
+              .select("*", { count: "exact" })
               .eq("organization_id", organizationId)
               .eq("project_id", projectId)
-              .order("name"),
-            supabase
+              .order("name").order("id").range(from, to)),
+            readAllRows((from, to) => supabase
               .from("account_entries")
-              .select("*")
+              .select("*", { count: "exact" })
               .eq("organization_id", organizationId)
               .eq("project_id", projectId)
-              .order("record_date", { ascending: false }),
+              .order("record_date", { ascending: false }).order("id").range(from, to)),
           ]);
           firstError = diesel.error ?? categories.error ?? accounts.error;
           data = {
@@ -1172,12 +1174,12 @@ export function StoreProvider({
             accounts: (accounts.data ?? []).map(accountFromRow),
           };
         } else {
-          const result = await supabase
+          const result = await readAllRows((from, to) => supabase
             .from("site_issues")
-            .select("*")
+            .select("*", { count: "exact" })
             .eq("organization_id", organizationId)
             .eq("project_id", projectId)
-            .order("record_date", { ascending: false });
+            .order("record_date", { ascending: false }).order("id").range(from, to));
           firstError = result.error;
           data = { issues: (result.data ?? []).map(issueFromRow) };
         }
@@ -1247,19 +1249,19 @@ export function StoreProvider({
         selectionRef.current.projectId === projectId;
       try {
         const [activitiesResult, logsResult] = await Promise.all([
-          supabase
+          readAllRows((from, to) => supabase
             .from("work_activities")
-            .select("*")
+            .select("*", { count: "exact" })
             .eq("organization_id", organizationId)
             .eq("project_id", projectId)
-            .order("name"),
-          supabase
+            .order("name").order("id").range(from, to)),
+          readAllRows((from, to) => supabase
             .from("work_logs")
-            .select("*")
+            .select("*", { count: "exact" })
             .eq("organization_id", organizationId)
             .eq("project_id", projectId)
             .order("record_date", { ascending: false })
-            .order("created_at", { ascending: false }),
+            .order("created_at", { ascending: false }).order("id").range(from, to)),
         ]);
         if (!requestIsCurrent()) return;
 
@@ -1380,6 +1382,7 @@ export function StoreProvider({
   async function saveTrackingMetric(
     definition: CustomTrackingDefinition,
     group: TrackingGroup,
+    revision: TrackingMetricRevision,
   ) {
     if (modeRef.current === "demo") {
       repo.saveTrackingMetric(definition, group);
@@ -1405,6 +1408,9 @@ export function StoreProvider({
       metric_parameters: definition.parameters ?? [],
       sidebar_group: group,
       metric_status: definition.status === "Active" ? "active" : "inactive",
+      save_mode: revision.mode,
+      expected_updated_at: revision.metricUpdatedAt,
+      expected_workspace_updated_at: revision.workspaceUpdatedAt,
     });
     if (error) throw new Error(error.message);
     const result = data as unknown as {
@@ -1673,12 +1679,12 @@ export function StoreProvider({
     if (result.error) throw new Error(operationalErrorMessage(result.error));
     const organizationId = selectionRef.current.companyId;
     const projectId = selectionRef.current.projectId;
-    const categories = await supabase
+    const categories = await readAllRows((from, to) => supabase
       .from("account_categories")
-      .select("*")
+      .select("*", { count: "exact" })
       .eq("organization_id", organizationId)
       .eq("project_id", projectId)
-      .order("name");
+      .order("name").order("id").range(from, to));
     if (categories.error)
       throw new Error(operationalErrorMessage(categories.error));
     setCloudDomains((current) => {

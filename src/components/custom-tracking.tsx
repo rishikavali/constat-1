@@ -43,6 +43,12 @@ export function MetricForm({
   onClose: () => void;
 }) {
   const { db, saveTrackingMetric } = useStore();
+  const [originalDefinition] = useState(definition);
+  const [revision] = useState(() => ({
+    mode: definition ? "edit" as const : "create" as const,
+    metricUpdatedAt: definition?.serverUpdatedAt ?? null,
+    workspaceUpdatedAt: siteTrackingWorkspace(db, projectId).serverUpdatedAt ?? null,
+  }));
   const [metricId] = useState(() => definition?.id ?? newId());
   const [name, setName] = useState(definition?.name ?? "");
   const [description, setDescription] = useState(definition?.description ?? "");
@@ -71,17 +77,18 @@ export function MetricForm({
     setError("");
     const stamp = new Date().toISOString();
     const parsed = customTrackingDefinitionSchema.safeParse({
+      serverUpdatedAt: originalDefinition?.serverUpdatedAt,
       id: metricId,
       projectId,
       name,
       description,
       parameters,
       status,
-      dataType: definition?.dataType ?? "text",
-      unit: definition?.unit ?? "",
+      dataType: originalDefinition?.dataType ?? "text",
+      unit: originalDefinition?.unit ?? "",
       showOnDashboard:
-        status === "Active" && (definition?.showOnDashboard ?? false),
-      createdAt: definition?.createdAt ?? stamp,
+        status === "Active" && (originalDefinition?.showOnDashboard ?? false),
+      createdAt: originalDefinition?.createdAt ?? stamp,
       updatedAt: stamp,
     });
     if (!parsed.success) {
@@ -90,7 +97,7 @@ export function MetricForm({
     }
     setSaving(true);
     try {
-      await saveTrackingMetric(parsed.data, group);
+      await saveTrackingMetric(parsed.data, group, revision);
       toast.success(
         definition
           ? "Tracking metric configured."

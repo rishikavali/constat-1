@@ -337,6 +337,7 @@ export function customDefinitionFromRow(
   row: Tables["custom_tracking_definitions"]["Row"],
 ): CustomTrackingDefinition {
   return {
+    serverUpdatedAt: row.updated_at,
     id: row.id,
     projectId: row.project_id,
     name: row.name,
@@ -391,6 +392,7 @@ export function versionedEntryFromRow(row: Tables["default_tracking_entries"]["R
 }
 export function trackingWorkspaceFromRow(row: Tables["project_tracking_workspaces"]["Row"]) {
   return upgradeTrackingWorkspace(trackingWorkspaceSchema.parse({
+    serverUpdatedAt: row.updated_at,
     id: row.id, projectId: row.project_id, defaultsVersion: row.defaults_version === 2 ? 2 : undefined, hiddenItems: row.hidden_items,
     customItems: row.custom_items, groups: row.tracking_groups ?? [], hiddenGroups: row.hidden_groups ?? [], deletedItems: row.deleted_items ?? [], deletedGroups: row.deleted_groups ?? [], defaultGroupOverrides:row.default_group_overrides ?? [],defaultMetricOverrides:row.default_metric_overrides ?? [],defaultMetricVersions:row.default_metric_versions??[], ...timestamps(row),
   }));
@@ -419,12 +421,21 @@ export async function saveCloudRecord<K extends CloudCollection>(
     }
     case "trackingWorkspaces": {
       const value = upgradeTrackingWorkspace(trackingWorkspaceSchema.parse(record));
-      const row = await resultOrThrow(await supabase.from("project_tracking_workspaces").upsert({
+      const payload = {
         ...commonInsert(value, organizationId),
         defaults_version: value.defaultsVersion ?? 2, hidden_items: value.hiddenItems, custom_items: value.customItems,
         tracking_groups: value.groups ?? [], hidden_groups: value.hiddenGroups ?? [], deleted_items: value.deletedItems ?? [], deleted_groups: value.deletedGroups ?? [],
         default_group_overrides:value.defaultGroupOverrides??[],default_metric_overrides:value.defaultMetricOverrides??[],
-      }, { onConflict: "id" }).select("*").single());
+      };
+      // An older tab must not undo another administrator's names, visibility,
+      // placement or template edits. A first-save race must fail, not upsert.
+      const query = value.serverUpdatedAt
+        ? supabase.from("project_tracking_workspaces").update(payload).eq("id", value.id).eq("updated_at", value.serverUpdatedAt)
+        : supabase.from("project_tracking_workspaces").insert(payload);
+      const result = await query.select("*").maybeSingle();
+      if ((!result.error && !result.data) || result.error?.code === "23505")
+        throw new Error("This site's configuration changed in another session. Reload Manage Metrics before saving; your changes have not overwritten it.");
+      const row = await resultOrThrow(result);
       return trackingWorkspaceFromRow(row) as RecordFor<K>;
     }
     case "employees": {

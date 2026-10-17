@@ -11,7 +11,7 @@ const request = (body: object, origin="https://constat-staging-app.vercel.app") 
 beforeEach(() => {
   vi.clearAllMocks();
   const q = { select: () => q, eq: vi.fn(() => q), maybeSingle: m.site };
-  m.auth.mockResolvedValue({ user:{id:"owner"}, supabase:{from:()=>q, rpc:async()=>({data:"test",error:null})} });
+  m.auth.mockResolvedValue({ user:{id:"owner"}, supabase:{from:()=>q, rpc:async(name:string)=>({data:name==="billing_runtime_mode"?"test":{projectId:site,completed:false,reopened:false,hasCompletion:false,requiresPayment:true,canTrack:true,renewalNeeded:false,periodEnd:"2026-10-30T18:30:00Z"},error:null})} });
   m.site.mockResolvedValue({data:{id:site,organization_id:company,requires_payment:true},error:null});
   m.complete.mockResolvedValue({completed:true,effective:"2026-10-30T18:30:00Z"});
 });

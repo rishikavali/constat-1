@@ -127,6 +127,8 @@ export type DefaultMetricOverride = z.infer<typeof defaultMetricOverrideSchema>;
 export const trackingWorkspaceSchema = z
   .object({
     ...projectBase,
+    // Keep Postgres precision for optimistic saves; never use a client clock.
+    serverUpdatedAt: z.string().optional(),
     defaultsVersion: z.literal(2).optional(),
     defaultGroupOverrides: z.array(trackingGroupSchema.extend({id:z.enum(trackingGroups)})).max(6).optional(),
     defaultMetricOverrides: z.array(defaultMetricOverrideSchema).max(14).optional(),
