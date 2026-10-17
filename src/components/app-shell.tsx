@@ -593,11 +593,7 @@ export function AppShell() {
           )}
           <footer className="page-footer">
             <span>ConStat · Construction Statistics Tracker</span>
-            <span>
-              {mode === "demo"
-                ? "Local demo / V1.0"
-                : "Supabase project operations · browser history kept separate"}
-            </span>
+            {mode === "demo" && <span>Local demo / V1.0</span>}
           </footer>
         </main>
       </div>

@@ -224,7 +224,7 @@ export function CloudMySites() {
         <span className="muted">{activeProjects.length} total</span>
       </div>
       {role === "Super Admin" && <p className="site-billing-note">
-        {billingUiMode === "test" ? "Test Mode" : "Live Mode"} · Each new site is ₹2,999/month including GST, with its own renewal date. No trial. Cancelling keeps access through its verified paid period. Existing free sites are unchanged.
+        {billingUiMode === "test" ? "Test Mode" : "Live Mode"} · ₹2,999 per site per month, including GST. Existing free sites remain free.
       </p>}
       <div className="my-sites-table">
         <Table
@@ -262,9 +262,6 @@ export function CloudMySites() {
       </div>
       <CompletedSites projects={projects} startDates={startDates.dates} dateError={startDates.error} />
       {(startDates.error || Object.values(startDates.dates).some(date => date.status === "missing")) && <p role="status" className="info-note">Some first-payment dates could not be verified. <Button variant="secondary" onClick={startDates.retry}>Retry dates</Button></p>}
-      <p className="info-note">
-        Registered site records are stored securely in the cloud. New paid sites remain locked until server-verified payment; existing free sites keep their access.
-      </p>
       <Modal
         open={open}
         onClose={() => setOpen(false)}

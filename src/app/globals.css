@@ -2536,3 +2536,6 @@ td strong {
 .entry-window-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .row-actions:has(.entry-window-notice) { flex-wrap: wrap; }
 .row-actions .entry-window-notice { flex-basis: 100%; }
+
+.site-billing-banner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 16px; }
+.site-billing-banner > a { font-size: 12px; font-weight: 600; }
