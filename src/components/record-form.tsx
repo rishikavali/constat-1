@@ -188,7 +188,7 @@ export function RecordForm<K extends Collection>({
   const content = (
     <Modal open onClose={onClose} title={title}>
       <form className="record-form" onSubmit={submit} noValidate>
-        {window.message && <p className="hint" role="status">{window.message}</p>}
+        {window.message && <p className="hint" role="status">{window.messageForDate(String(values.date ?? ""))}</p>}
         <fieldset className="form-fields entry-window-fields" disabled={window.locked}>
           {collection === "accounts" && (
             <p className="hint">
@@ -328,7 +328,7 @@ export function RecordForm<K extends Collection>({
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={window.locked || busyCount > 0 || isSubmitting}>
+          <Button type="submit" disabled={window.locked || window.isDateLocked(String(values.date ?? "")) || busyCount > 0 || isSubmitting}>
             {isSubmitting ? "Saving…" : record ? "Save changes" : "Save record"}
           </Button>
         </div>

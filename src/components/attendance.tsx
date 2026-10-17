@@ -69,7 +69,7 @@ function DailyAttendance({
   const saved = db.attendance.filter(
     (r) => r.projectId === projectId && r.date === date,
   );
-  const savedOnly = legacyOnly || (window.employee && date !== window.today);
+  const savedOnly = legacyOnly || (window.employee && entryWindowLocked({ date }, window.now));
   const employees = db.employees
     .filter(
       (e) =>
@@ -85,7 +85,7 @@ function DailyAttendance({
     if (readOnly) return true;
     if (!window.employee) return false;
     const record = saved.find(row => row.employeeId === id);
-    return record ? entryWindowLocked(record, window.now, window.demo) : window.now === null || date !== window.today;
+    return record ? entryWindowLocked(record, window.now) : entryWindowLocked({ date }, window.now);
   };
   const hasEditable = employees.some(e => !rowLocked(e.id));
   const get = (id: string) =>
@@ -111,7 +111,7 @@ function DailyAttendance({
       if (window.employee) for (const entry of entries) {
         const previous = saved.find(row => row.employeeId === entry.employeeId);
         if (previous && !draft[entry.employeeId]) continue;
-        const error = entryTimeError(previous, date, window.now, window.demo);
+        const error = entryTimeError(previous, date, window.now);
         if (error) throw new Error(error);
       }
       await saveAttendanceDay(
@@ -162,7 +162,7 @@ function DailyAttendance({
           detail="Present / marked employees"
         />
       </div>
-      {window.employee && date !== window.today && !saved.length && <p className="info-note">Employees can create attendance only for today in Asia/Kolkata.</p>}
+      {window.employee && entryWindowLocked({ date }, window.now) && !saved.length && <p className="info-note">Employees can create attendance only for today or yesterday in Asia/Kolkata.</p>}
       <div className="panel attendance-panel">
         <div className="attendance-header">
           <div>
@@ -209,7 +209,7 @@ function DailyAttendance({
                   {employeeTypeOf(e)} · {e.designation}
                   {e.status === "Inactive" ? " · Inactive" : ""}
                 </small>
-                <EntryWindowNotice record={saved.find(row => row.employeeId === e.id)}/>
+                <EntryWindowNotice record={saved.find(row => row.employeeId === e.id)} date={date}/>
               </div>
             </div>
 

@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
   businessDay,
-  entryDeadline,
+  earliestEntryDay,
+  entryDeadlineLabel,
   entryTimeError,
   entryWindowLocked,
   ENTRY_LOCKED,
@@ -92,10 +93,9 @@ export function useEntryWindow(record?: TimedEntry, enabled = true) {
     return () => clearInterval(timer);
   }, [employee, cloud]);
   const now = cloud ? serverNow : localNow;
-  const deadline = record ? entryDeadline(record, mode === "demo") : null;
   const locked =
     employee &&
-    (record ? entryWindowLocked(record, now, mode === "demo") : now === null);
+    (record ? entryWindowLocked(record, now) : now === null);
   const check = useCallback(
     (date?: string) => {
       if (!employee) return;
@@ -104,41 +104,41 @@ export function useEntryWindow(record?: TimedEntry, enabled = true) {
           ? null
           : serverTime + performance.now() - sampleAt
         : Date.now();
-      const error = entryTimeError(record, date, at, mode === "demo");
+      const error = entryTimeError(record, date, at);
       if (error) throw new Error(error);
     },
-    [employee, cloud, record, mode],
+    [employee, cloud, record],
   );
+  function messageForDate(date = record?.date ?? businessDay(now ?? localNow)) {
+    if (!employee) return "";
+    if (now === null) return "Checking server time…";
+    if (entryWindowLocked({ date }, now)) return ENTRY_LOCKED;
+    return `${record ? "" : "Employees can add entries for today or yesterday (Asia/Kolkata). "}${entryDeadlineLabel(date)}`;
+  }
   return {
     employee,
     locked,
     check,
     now,
-    demo: mode === "demo",
     today: businessDay(now ?? localNow),
     dateProps: employee
       ? {
-          min: record?.date ?? businessDay(now ?? localNow),
+          min: record?.date ?? earliestEntryDay(now ?? localNow),
           max: record?.date ?? businessDay(now ?? localNow),
           readOnly: !!record,
         }
       : {},
-    message: !employee
-      ? ""
-      : now === null
-        ? "Checking server time…"
-        : record
-          ? locked
-            ? ENTRY_LOCKED
-            : `Editing expires ${new Date(deadline!).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" })} IST`
-          : "Employees can add entries for today (Asia/Kolkata) only. Editing is available for 24 hours after creation.",
+    isDateLocked: (date?: string) => employee && entryWindowLocked({ date }, now),
+    message: messageForDate(),
+    messageForDate,
   };
 }
-export function EntryWindowNotice({ record }: { record?: TimedEntry }) {
+export function EntryWindowNotice({ record, date }: { record?: TimedEntry; date?: string }) {
   const state = useEntryWindow(record);
-  return state.message ? (
+  const message = state.messageForDate(date);
+  return message ? (
     <p className="hint entry-window-notice" role="status">
-      {state.message}
+      {message}
     </p>
   ) : null;
 }

@@ -268,7 +268,7 @@ function EntryForm({
       description={`Version ${configuration.version ?? 1}. ${entry ? "This record keeps its original fields and units." : "The record date determines its dashboard period."}`}
     >
       <form onSubmit={submit}>
-        <EntryWindowNotice record={entry}/>
+        <EntryWindowNotice record={entry} date={date}/>
         <fieldset disabled={saving || window.locked} className="metric-form-fields">
           <Field label="Record date" required>
             <input
@@ -337,7 +337,7 @@ function EntryForm({
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={saving || window.locked}>
+          <Button type="submit" disabled={saving || window.locked || window.isDateLocked(date)}>
             {saving ? "Saving…" : entry ? "Save correction" : "Save record"}
           </Button>
         </div>

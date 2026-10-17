@@ -3,7 +3,7 @@ import { recordDefinition } from "@/lib/versioned-tracking";
 
 import { useRef, useState, type FormEvent } from "react";
 import { Plus } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { useLegacyHistory, TrackingDefinitionProvider, RecordDefinitionBoundary, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
@@ -254,6 +254,7 @@ function WorkLogForm({
     register,
     handleSubmit,
     setValue,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<LogValues>({
     defaultValues: {
@@ -270,6 +271,7 @@ function WorkLogForm({
     },
   });
 
+  const workDate = useWatch({ control, name: "date" });
   const save = async (values: LogValues) => {
     setSaveError("");
     const numericQuantity = values.quantity.trim()
@@ -364,7 +366,7 @@ function WorkLogForm({
       description="Record work completed or underway on the selected site."
     >
       <form className="record-form" onSubmit={submit} noValidate>
-        {window.message && <p className="hint" role="status">{window.message}</p>}
+        {window.message && <p className="hint" role="status">{window.messageForDate(workDate)}</p>}
         <fieldset className="form-fields entry-window-fields" disabled={window.locked}>
           <Field label="Date" required error={errors.date?.message}>
             <input type="date" {...window.dateProps} {...register("date", { required: true })} />
@@ -471,7 +473,7 @@ function WorkLogForm({
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={window.locked || saving || isSubmitting}>
+          <Button type="submit" disabled={window.locked || window.isDateLocked(workDate) || saving || isSubmitting}>
             {saving || isSubmitting ? "Saving…" : "Save work entry"}
           </Button>
         </div>

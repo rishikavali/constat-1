@@ -258,13 +258,14 @@ function VersionedEntryForm({
     [saving, setSaving] = useState(false),
     [busyCount, setBusyCount] = useState(0),
     [entryId] = useState(() => record?.id ?? newId());
+  const workDate = definition.parameters.some(p => p.id === "date" && p.dataType === "date") && values.date ? values.date : record?.date ?? businessDay();
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (saving) return;
     setSaving(true);
     setError("");
     try {
-      window.check(definition.parameters.some(p => p.id === "date" && p.dataType === "date") && values.date ? values.date : record?.date ?? businessDay());
+      window.check(workDate);
       validateVersionedValues(definition, values);
       const stamp = new Date().toISOString();
       await saveOperationalRecord("defaultTrackingEntries", {
@@ -298,7 +299,7 @@ function VersionedEntryForm({
       description={`Version ${definition.version ?? 1}. ${record ? "This record keeps its original fields and units." : "Saved changes apply only to this site."}`}
     >
       <form className="record-form" onSubmit={save}>
-        <EntryWindowNotice record={record}/>
+        <EntryWindowNotice record={record} date={workDate}/>
         <fieldset className="metric-form-fields form-fields" disabled={saving || window.locked}>
           <DefaultTrackingFields
             onBusyChange={(busy) => setBusyCount((n) => n + (busy ? 1 : -1))}
@@ -327,7 +328,7 @@ function VersionedEntryForm({
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={window.locked || saving || busyCount > 0}>
+          <Button type="submit" disabled={window.locked || window.isDateLocked(workDate) || saving || busyCount > 0}>
             {saving ? "Saving…" : "Save record"}
           </Button>
         </div>

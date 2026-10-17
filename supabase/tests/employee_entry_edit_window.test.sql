@@ -15,10 +15,10 @@ create temp table original_sites as select id,to_jsonb(p) body from public.proje
 select set_config('qa.org',organization_id::text,true),set_config('qa.owner',created_by::text,true) from public.projects where name='Staging paid-site test 2026-09-29';
 select set_config('qa.other',id::text,true) from public.projects where name='Staging isolation B — 2026-09-30';
 select pg_temp.assert(private.payment_mode()='test','staging Test Mode');
-select pg_temp.assert(private.entry_window_open('2026-10-15 12:00:00Z','2026-10-16 11:59:59.999Z'),'just before deadline');
-select pg_temp.assert(not private.entry_window_open('2026-10-15 12:00:00Z','2026-10-16 12:00:00Z'),'exact deadline');
-select pg_temp.assert(not private.entry_window_open('2026-10-15 12:00:00Z','2026-10-16 12:00:00.001Z'),'after deadline');
-select pg_temp.assert(not private.entry_window_open(null,clock_timestamp()),'missing evidence fails closed');
+select pg_temp.assert(private.entry_work_date_open('2026-10-16','2026-10-17 18:29:59.999Z'),'just before deadline');
+select pg_temp.assert(not private.entry_work_date_open('2026-10-16','2026-10-17 18:30:00Z'),'exact deadline');
+select pg_temp.assert(not private.entry_work_date_open('2026-10-16','2026-10-17 18:30:00.001Z'),'after deadline');
+select pg_temp.assert(not private.entry_work_date_open(null,clock_timestamp()),'missing evidence fails closed');
 select pg_temp.assert(('2026-10-16 18:29:59Z'::timestamptz at time zone 'Asia/Kolkata')::date='2026-10-16','before IST midnight');
 select pg_temp.assert(('2026-10-16 18:30:00Z'::timestamptz at time zone 'Asia/Kolkata')::date='2026-10-17','IST midnight');
 
@@ -50,13 +50,15 @@ do $$ declare site uuid:=current_setting('qa.site')::uuid;org uuid:=current_sett
  perform pg_temp.assert(stamp between clock_timestamp()-interval '5 seconds' and clock_timestamp(),'insert uses server time');
  update public.labour_attendance set labour_count=2,created_at='2099-01-01',entry_created_at='2099-01-01' where labour_attendance.id=entry_id;
  perform pg_temp.assert((select entry_created_at=stamp and created_at=stamp from public.labour_attendance r where r.id=entry_id),'editing cannot reset timestamps');
- perform pg_temp.denied(format('update public.labour_attendance set record_date=%L where id=%L',day+1,entry_id));
- perform pg_temp.denied(format('insert into public.labour_attendance(organization_id,project_id,record_date,labour_count) values(%L,%L,%L,0)',org,site,day-1));
+ perform pg_temp.denied(format('update public.labour_attendance set record_date=%L where id=%L',day-1,entry_id));
+ insert into public.labour_attendance(organization_id,project_id,record_date,labour_count) values(org,site,day-1,0);
+ perform pg_temp.denied(format('insert into public.labour_attendance(organization_id,project_id,record_date,labour_count) values(%L,%L,%L,0)',org,site,day-2));
  perform pg_temp.denied(format('insert into public.labour_attendance(organization_id,project_id,record_date,labour_count) values(%L,%L,%L,0)',org,site,day+1));
  insert into public.custom_tracking_entries(organization_id,project_id,definition_id,record_date,parameter_values) values(org,site,metric,day,'{"quantity":"0"}') returning custom_tracking_entries.id into entry_id;
  perform set_config('qa.custom',entry_id::text,true);
+ insert into public.custom_tracking_entries(organization_id,project_id,definition_id,record_date,parameter_values) values(org,site,metric,day-1,'{"quantity":"0"}');
  update public.custom_tracking_entries set parameter_values='{"quantity":"2"}' where custom_tracking_entries.id=entry_id;
- perform pg_temp.denied(format('insert into public.custom_tracking_entries(organization_id,project_id,definition_id,record_date,parameter_values) values(%L,%L,%L,%L,''{"quantity":"1"}'')',org,site,metric,day-1));
+ perform pg_temp.denied(format('insert into public.custom_tracking_entries(organization_id,project_id,definition_id,record_date,parameter_values) values(%L,%L,%L,%L,''{"quantity":"1"}'')',org,site,metric,day-2));
  insert into public.material_transactions(organization_id,project_id,material,transaction_type,quantity,record_date) values(org,site,'cement','received',10,day);
  insert into public.material_transactions(organization_id,project_id,material,transaction_type,quantity,record_date) values(org,site,'cement','consumed',1,day);
  sheet:=jsonb_build_array(jsonb_build_object('employee_id',current_setting('qa.person'),'status','present','notes',''));
@@ -64,31 +66,12 @@ do $$ declare site uuid:=current_setting('qa.site')::uuid;org uuid:=current_sett
  select min(entry_created_at) into stamp from public.technical_attendance where project_id=site;
  perform public.save_technical_attendance_day(site,day,replace(sheet::text,'present','absent')::jsonb);
  perform pg_temp.assert((select min(entry_created_at)=stamp from public.technical_attendance where project_id=site),'attendance upsert preserves creation');
- begin
-  perform public.save_technical_attendance_day(site,day-1,sheet);
-  raise exception 'FAIL: backdated attendance creation succeeded';
- exception when check_violation then null; end;
+ perform public.save_technical_attendance_day(site,day-1,sheet);
  perform pg_temp.assert(not exists(select 1 from public.projects where projects.id=current_setting('qa.site2')::uuid),'no other-site assignment');
 end $$;
--- An existing yesterday sheet remains editable within its original window,
--- even when another employee has been added since that sheet was created.
-select pg_temp.actor(current_setting('qa.owner')::uuid);
-do $$ declare site uuid:=current_setting('qa.site')::uuid; org uuid:=current_setting('qa.org')::uuid; begin
- perform public.save_technical_attendance_day(site,(clock_timestamp() at time zone 'Asia/Kolkata')::date-1,
- jsonb_build_array(jsonb_build_object('employee_id',current_setting('qa.person'),'status','present','notes','')));
- insert into public.technical_employees(organization_id,project_id,name,designation,status) values(org,site,'Later employee','Test','inactive');
- -- Active would also be included on today's whole sheet; activate only during
- -- this check so subsequent today's-sheet fixtures remain deliberately small.
- update public.technical_employees set status='active' where project_id=site and name='Later employee';
-end $$;
-select pg_temp.actor(current_setting('qa.employee')::uuid);
 select public.save_technical_attendance_day(current_setting('qa.site')::uuid,(clock_timestamp() at time zone 'Asia/Kolkata')::date-1,
- jsonb_build_array(jsonb_build_object('employee_id',current_setting('qa.person'),'status','absent','notes','edited yesterday within original window')));
-select pg_temp.assert((select status='absent' from public.technical_attendance where project_id=current_setting('qa.site')::uuid and record_date=(clock_timestamp() at time zone 'Asia/Kolkata')::date-1),'yesterday edit does not require new backdated rows');
-select pg_temp.actor(current_setting('qa.owner')::uuid);
-update public.technical_employees set status='inactive' where project_id=current_setting('qa.site')::uuid and name='Later employee';
-select pg_temp.actor(current_setting('qa.employee')::uuid);
--- Attachment modification is governed by the same original-entry deadline.
+ jsonb_build_array(jsonb_build_object('employee_id',current_setting('qa.person'),'status','absent','notes','edited yesterday')));
+-- Attachment modification is governed by the same work-date deadline.
 do $$ declare entry_id uuid; path text; org uuid:=current_setting('qa.org')::uuid; site uuid:=current_setting('qa.site')::uuid; begin
  insert into public.site_issues(organization_id,project_id,record_date,type,title,description,severity,status)
  values(org,site,(clock_timestamp() at time zone 'Asia/Kolkata')::date,'other','Window QA','Disposable issue','low','open') returning id into entry_id;
@@ -97,28 +80,23 @@ do $$ declare entry_id uuid; path text; org uuid:=current_setting('qa.org')::uui
  perform set_config('qa.media',path,true);
  insert into storage.objects(bucket_id,name,owner_id) values('constat-private-media',path,current_setting('qa.employee'));
 end $$;
--- Simulate old entries ONLY in newly generated disposable records, within rollback.
+-- Only disposable rollback fixtures receive historical work dates, under the
+-- Super Admin exemption. Creation timestamps remain untouched.
 reset role;
-alter table public.labour_attendance disable trigger user;
-update public.labour_attendance set entry_created_at=clock_timestamp()-interval '24 hours' where project_id=current_setting('qa.site')::uuid;
-alter table public.labour_attendance enable trigger user;
-alter table public.custom_tracking_entries disable trigger user;
-update public.custom_tracking_entries set entry_created_at=clock_timestamp()-interval '25 hours' where project_id=current_setting('qa.site')::uuid;
-alter table public.custom_tracking_entries enable trigger user;
-alter table public.technical_attendance disable trigger user;
-update public.technical_attendance set entry_created_at=clock_timestamp()-interval '25 hours' where project_id=current_setting('qa.site')::uuid;
-alter table public.technical_attendance enable trigger user;
-alter table public.site_issues disable trigger user;
-update public.site_issues set entry_created_at=clock_timestamp()-interval '25 hours' where id=current_setting('qa.issue')::uuid;
-alter table public.site_issues enable trigger user;
+select pg_temp.actor(current_setting('qa.owner')::uuid);
+update public.labour_attendance set record_date=(clock_timestamp() at time zone 'Asia/Kolkata')::date-3 where id=current_setting('qa.record')::uuid;
+update public.custom_tracking_entries set record_date=(clock_timestamp() at time zone 'Asia/Kolkata')::date-3 where id=current_setting('qa.custom')::uuid;
+update public.technical_attendance set record_date=record_date-3 where project_id=current_setting('qa.site')::uuid;
+update public.site_issues set record_date=(clock_timestamp() at time zone 'Asia/Kolkata')::date-3 where id=current_setting('qa.issue')::uuid;
 set local role authenticated;
+select pg_temp.actor(current_setting('qa.employee')::uuid);
 do $$ declare site uuid:=current_setting('qa.site')::uuid;sheet jsonb;begin
  perform pg_temp.denied(format('update public.labour_attendance set labour_count=4,entry_created_at=clock_timestamp() where id=%L',current_setting('qa.record')));
  perform pg_temp.denied(format('delete from public.labour_attendance where id=%L',current_setting('qa.record')));
  perform pg_temp.denied(format('update public.custom_tracking_entries set parameter_values=''{"quantity":"3"}'' where id=%L',current_setting('qa.custom')));
- select jsonb_agg(jsonb_build_object('employee_id',employee_id,'status',status,'notes',coalesce(notes,''),'tracking_values',tracking_values)) into sheet from public.technical_attendance where project_id=site and record_date=(clock_timestamp() at time zone 'Asia/Kolkata')::date;
- perform public.save_technical_attendance_day(site,(clock_timestamp() at time zone 'Asia/Kolkata')::date,sheet);
- perform pg_temp.denied(format('select public.save_technical_attendance_day(%L,%L,%L::jsonb)',site,(clock_timestamp() at time zone 'Asia/Kolkata')::date,replace(sheet::text,'absent','present')::jsonb));
+ select jsonb_agg(jsonb_build_object('employee_id',employee_id,'status',status,'notes',coalesce(notes,''),'tracking_values',tracking_values)) into sheet from public.technical_attendance where project_id=site and record_date=(clock_timestamp() at time zone 'Asia/Kolkata')::date-3;
+ perform public.save_technical_attendance_day(site,(clock_timestamp() at time zone 'Asia/Kolkata')::date-3,sheet);
+ perform pg_temp.denied(format('select public.save_technical_attendance_day(%L,%L,%L::jsonb)',site,(clock_timestamp() at time zone 'Asia/Kolkata')::date-3,replace(sheet::text,'absent','present')::jsonb));
  perform pg_temp.assert(exists(select 1 from public.labour_attendance where id=current_setting('qa.record')::uuid),'locked history remains readable');
  perform pg_temp.assert(not private.media_entry_window_open(current_setting('qa.media')),'locked attachment cannot be modified');
  perform pg_temp.denied(format('insert into storage.objects(bucket_id,name,owner_id) values(''constat-private-media'',%L,%L)',replace(current_setting('qa.media'),'photo.jpg','replacement.jpg'),current_setting('qa.employee')));
@@ -138,13 +116,11 @@ do $$ declare site uuid:=current_setting('qa.site')::uuid;org uuid:=current_sett
  perform set_config('qa.versioned',entry_id::text,true);
  update public.default_tracking_entries set field_values=jsonb_build_object('date',day,'notes','Edited') where default_tracking_entries.id=entry_id;
  perform pg_temp.denied(format('update public.default_tracking_entries set field_values=%L::jsonb where id=%L',jsonb_build_object('date',day+1,'notes','Moved'),entry_id));
- perform pg_temp.denied(format('insert into public.default_tracking_entries(organization_id,project_id,metric_id,definition,field_values,record_date) values(%L,%L,''labour'',%L::jsonb,%L::jsonb,%L)',org,site,config,jsonb_build_object('date',day-1),day));
+ perform pg_temp.denied(format('insert into public.default_tracking_entries(organization_id,project_id,metric_id,definition,field_values,record_date) values(%L,%L,''labour'',%L::jsonb,%L::jsonb,%L)',org,site,config,jsonb_build_object('date',day-2),day));
 end $$;
-reset role;
-alter table public.default_tracking_entries disable trigger user;
-update public.default_tracking_entries set entry_created_at=clock_timestamp()-interval '24 hours' where id=current_setting('qa.versioned')::uuid;
-alter table public.default_tracking_entries enable trigger user;
-set local role authenticated;
+select pg_temp.actor(current_setting('qa.owner')::uuid);
+update public.default_tracking_entries set field_values=jsonb_set(field_values,'{date}',to_jsonb(((clock_timestamp() at time zone 'Asia/Kolkata')::date-3)::text)) where id=current_setting('qa.versioned')::uuid;
+select pg_temp.actor(current_setting('qa.employee')::uuid);
 select pg_temp.denied(format('update public.default_tracking_entries set field_values=field_values where id=%L',current_setting('qa.versioned')));
 select pg_temp.actor(current_setting('qa.owner')::uuid);
 update public.default_tracking_entries set field_values=field_values where id=current_setting('qa.versioned')::uuid;
@@ -167,5 +143,5 @@ select pg_temp.denied(format('update public.labour_attendance set labour_count=8
 select pg_temp.assert(exists(select 1 from public.labour_attendance where id=current_setting('qa.expired_record')::uuid),'expiry preserves viewing');
 reset role;
 select pg_temp.assert(not exists(select 1 from original_sites b join public.projects p using(id) where to_jsonb(p)<>b.body),'all existing sites unchanged');
-select 'PASS: employee/admin windows, current IST work date, immutable timestamps, attendance upserts, native/custom/versioned entries, direct SQL authorization, history, completion, expiry and isolation. All fixtures rolled back.' result;
+select 'PASS: employee/admin deadlines, today/yesterday IST work dates, immutable timestamps, attendance upserts, native/custom/versioned entries, direct SQL authorization, history, completion, expiry and isolation. All fixtures rolled back.' result;
 rollback;
