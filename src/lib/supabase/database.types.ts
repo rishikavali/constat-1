@@ -4,6 +4,7 @@
 // Regenerate from the applied schema before any hosted release.
 import type { RazorpayTestTables, RazorpayTestFunctions } from "./razorpay-test.types";
 import type { RazorpayLiveTables, RazorpayLiveFunctions } from "./razorpay-live.types";
+import type { PaymentMethodTables } from "./payment-method.types";
 import type { SubscriptionHold } from "../site-subscription-hold";
 import type { RegistrationTables, RegistrationFunctions } from "./registration.types";
 
@@ -42,7 +43,7 @@ export type Database = {
     }
   }
   public: {
-    Tables: RegistrationTables & RazorpayTestTables & RazorpayLiveTables & {
+    Tables: PaymentMethodTables & RegistrationTables & RazorpayTestTables & RazorpayLiveTables & {
       site_deletions: { Row: import("../site-deletion").SiteDeletion; Insert: never; Update: never; Relationships: [] };
       site_subscription_holds: { Row: SubscriptionHold; Insert: never; Update: never; Relationships: [] };
       project_completions: {

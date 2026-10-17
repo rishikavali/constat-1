@@ -3,6 +3,10 @@ import { CancellationRejected } from "./cancellation-error";
 import { assertLiveDeployment } from "./live-configuration";
 
 export type RazorpaySubscription = {
+  customer_id?: string;
+  token_id?: string;
+  card_mandate_id?: string;
+  payment_method?: string;
   id: string;
   plan_id: string;
   status: string;
@@ -20,6 +24,9 @@ export type RazorpaySubscription = {
 };
 
 export type RazorpayPayment = {
+  customer_id?: string;
+  token_id?: string;
+  created_at?: number;
   id: string;
   status: string;
   amount: number;
@@ -59,6 +66,11 @@ function liveCredentials() {
 
 export function razorpayLiveKeyId() {
   return liveCredentials().id;
+}
+
+export function fetchLiveToken(customer: string, token: string) {
+  if (!/^cust_[A-Za-z0-9]+$/.test(customer) || !/^token_[A-Za-z0-9]+$/.test(token)) throw new Error("Invalid payment method binding.");
+  return request<import("./client").RazorpayToken>(`customers/${customer}/tokens/${token}`);
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {

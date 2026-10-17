@@ -11,6 +11,7 @@ import { SiteReadOnlyContext } from "./site-read-only";
 import { RazorpayTestCheckout, useSiteCheckout } from "./razorpay-test-checkout";
 import { billingUiMode, billingCheckoutVisible } from "@/lib/billing-mode";
 import { billingDate, siteBillingDisplay, type SubscriptionDetails } from "@/lib/site-billing-display";
+import { PaymentMethod, usePaymentMethod } from "./payment-method";
 import { SiteBillingSummary } from "./site-billing-summary";
 import { useSubscriptionDetails } from "./use-subscription-details";
 import { renewalState, replacementRestriction, type SiteRenewalState } from "@/lib/site-renewal";
@@ -28,6 +29,7 @@ export function SiteSubscription({ organizationId, project, actions, onPaid }: {
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
   const [message, setMessage] = useState("");
+  const paymentMethod = usePaymentMethod(organizationId, project.id, open && !!state?.requires_payment, setBusy);
   const provider = useSubscriptionDetails(organizationId, project.id, !!state?.requires_payment);
   const management = provider.details;
   const [access, setAccess] = useState<SiteRenewalState | null>(null);
@@ -131,6 +133,7 @@ export function SiteSubscription({ organizationId, project, actions, onPaid }: {
         {display?.nextPayment && display.accessEnd && <p>Paid access until {billingDate(display.accessEnd)}.</p>}
         {provider.error && <p role="alert">Renewal details could not be loaded. Your access status is shown above.</p>}
         {message && <p role="status">{message}</p>}
+        {state?.requires_payment && <PaymentMethod controller={paymentMethod} />}
         {access?.accessReason === "refund_review" && <Link href="/policies/support">Contact support</Link>}
         {state && !error && <>
           {(display?.refreshUseful || provider.error || accessError) && <Button type="button" variant="secondary" disabled={busy} onClick={() => void refreshPayment()}>Refresh payment status</Button>}
@@ -140,7 +143,7 @@ export function SiteSubscription({ organizationId, project, actions, onPaid }: {
               <RazorpayTestCheckout controller={checkout} siteCount={1} disabled={busy} />}
           </div>}
           {access && !access.canTrack && !access.completed && access.nextPeriodStart && <p>No additional payment is needed for the scheduled period.</p>}
-          {management?.retryUrl && <a className="btn btn-secondary" href={management.retryUrl} target="_blank" rel="noopener noreferrer">Update payment method</a>}
+          {management?.retryUrl && <a className="btn btn-secondary" href={management.retryUrl} target="_blank" rel="noopener noreferrer">Review overdue payment</a>}
           {access && !access.canTrack && !access.completed && !access.nextPeriodStart && access.accessReason !== "refund_review" && management &&
             !management.replacementLinkId && !management.retryUrl && management.result === "status" && <p>Renewal is not yet available for this subscription. Refresh payment status or <Link href="/policies/support">contact support</Link>.</p>}
           {state.requires_payment && state.status === "none" && !access?.completed && !confirmReplace && billingCheckoutVisible &&

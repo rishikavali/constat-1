@@ -14,6 +14,7 @@ type CheckoutResponse = {
 };
 
 type CheckoutOptions = {
+  subscription_card_change?: boolean;
   key: string;
   subscription_id: string;
   name: string;

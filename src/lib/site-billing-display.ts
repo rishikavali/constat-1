@@ -58,7 +58,7 @@ export function siteBillingDisplay(raw: SiteRenewalState, subscription: Subscrip
   };
   if (site.billingHold === "paused" || subscription?.subscriptionStatus === "paused") return { ...paid, label: "Automatic billing paused", attention: true, refreshUseful: true };
   if (["pending", "halted"].includes(subscription?.subscriptionStatus ?? "")) return { ...paid,
-    label: "Payment needs attention", detail: `${paid.detail} Update your payment method for future renewals.`, attention: true, refreshUseful: true };
+    label: "Payment needs attention", detail: `${paid.detail} Review the outstanding payment before changing future billing details.`, attention: true, refreshUseful: true };
   const nextPayment = subscription?.subscriptionStatus === "active" && subscription.cancellation === "none" &&
     subscription.nextRenewal && Date.parse(subscription.nextRenewal) > now ? subscription.nextRenewal : undefined;
   return { ...paid, label: "Active", nextPayment,

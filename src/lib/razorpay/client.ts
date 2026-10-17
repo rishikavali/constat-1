@@ -2,6 +2,10 @@ import "server-only";
 import { CancellationRejected } from "./cancellation-error";
 
 export type RazorpaySubscription = {
+  customer_id?: string;
+  token_id?: string;
+  card_mandate_id?: string;
+  payment_method?: string;
   id: string;
   plan_id: string;
   status: string;
@@ -19,6 +23,9 @@ export type RazorpaySubscription = {
 };
 
 export type RazorpayPayment = {
+  customer_id?: string;
+  token_id?: string;
+  created_at?: number;
   id: string;
   status: string;
   amount: number;
@@ -88,6 +95,18 @@ export function fetchTestSubscription(id: string) {
 export function fetchTestPayment(id: string) {
   if (!/^pay_[A-Za-z0-9]+$/.test(id)) throw new Error("Invalid payment ID.");
   return request<RazorpayPayment>(`payments/${id}`);
+}
+
+export type RazorpayToken = {
+  id: string; method: string; recurring: boolean;
+  recurring_details?: { status: string };
+  card?: { last4?: string; network?: string };
+  vpa?: string; bank?: string; bank_account?: { account_number?: string };
+};
+
+export function fetchTestToken(customer: string, token: string) {
+  if (!/^cust_[A-Za-z0-9]+$/.test(customer) || !/^token_[A-Za-z0-9]+$/.test(token)) throw new Error("Invalid payment method binding.");
+  return request<RazorpayToken>(`customers/${customer}/tokens/${token}`);
 }
 
 export function fetchTestPlan(id: string) {
