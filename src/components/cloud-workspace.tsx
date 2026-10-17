@@ -14,9 +14,9 @@ import { AuthGuard } from "./auth-guard";
 import { PublicBrand } from "./public-brand";
 import { SiteSubscription } from "./site-subscriptions";
 import { RazorpayTestCheckout, useSiteCheckout } from "./razorpay-test-checkout";
-import { billingCheckoutVisible, billingUiMode } from "@/lib/billing-mode";
+import { billingCheckoutVisible } from "@/lib/billing-mode";
 import { useStore } from "./store";
-import { Badge, Button, Field, Modal, PageHeading, Table } from "./ui";
+import { Button, Field, Modal, PageHeading, Table } from "./ui";
 
 export function CompanyOnboarding() {
   const {
@@ -191,9 +191,6 @@ export function CloudMySites() {
         </h2>
         <span className="muted">{activeProjects.length} total</span>
       </div>
-      {role === "Super Admin" && <p className="site-billing-note">
-        {billingUiMode === "test" ? "Test Mode" : "Live Mode"} · ₹2,999 per site per month, including GST. Existing free sites remain free.
-      </p>}
       <div className="my-sites-table">
         <Table
           rows={activeProjects}
@@ -205,7 +202,7 @@ export function CloudMySites() {
               title: "Project name",
               render: (project) => (
                 <div className="site-row-details">
-                  <div className="site-name-line"><strong>{project.name}</strong><Badge>{project.status}</Badge></div>
+                  <strong>{project.name}</strong>
                   <small className="cell-sub">{project.location}</small>
                   <SiteStartDateText value={startDates.dates[project.id]} error={startDates.error} />
                 </div>

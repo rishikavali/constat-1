@@ -59,21 +59,13 @@ export function CompletedSites({ projects, startDates = {}, dateError: startDate
   const { selectWorkspace, supabase, role } = useStore();
   const completed = projects.filter(p => p.status === "completed");
   const ids = completed.map(p => p.id).sort().join(",");
-  const [dates, setDates] = useState<Record<string, string | null>>({});
   const [holds, setHolds] = useState<Record<string, string>>({});
-  const [dateError, setDateError] = useState(false);
-  const [retry, setRetry] = useState(0);
   useEffect(() => {
     if (!ids) return;
     let active = true;
-    void supabase.from("project_completions").select("project_id,renewal_stops_at").in("project_id", ids.split(",")).then(({data,error}) => {
-      if (!active) return;
-      setDateError(!!error);
-      if (!error) setDates(Object.fromEntries((data ?? []).map(row => [row.project_id,row.renewal_stops_at])));
-    });
     void supabase.from("site_subscription_holds").select("project_id,phase").in("project_id",ids.split(",")).then(({ data }) => { if (active) setHolds(Object.fromEntries((data ?? []).map(h => [h.project_id,h.phase]))); });
     return () => { active = false; };
-  }, [ids, supabase, retry]);
+  }, [ids, supabase]);
   return <section className="content-section" aria-label="Completed sites">
     <h2>Completed sites</h2>
     {!completed.length ? <p className="muted">Completed sites will appear here with read-only access to their history.</p> :
@@ -84,9 +76,8 @@ export function CompletedSites({ projects, startDates = {}, dateError: startDate
         {role === "Super Admin" ? <SiteSubscription organizationId={p.organization_id} project={p} actions={<>
           <EditSiteButton project={p} />
           {holds[p.id] === "pausing" ? <CompleteSiteButton project={p} label="Retry completion" /> : <RenewSiteButton project={p} />}
-        </>} /> : <p className="muted">{dates[p.id] ? `Paid period ends ${new Date(dates[p.id]!).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" })}` : "Completed"}</p>}
+        </>} /> : null}
         {holds[p.id] === "pausing" && <p role="alert">Read-only. Billing pause is not yet confirmed; retry completion.</p>}
       </div>)}
-    {dateError && <p role="alert">Paid expiry dates could not be loaded. <Button variant="secondary" onClick={() => setRetry(n => n + 1)}>Retry</Button></p>}
   </section>;
 }

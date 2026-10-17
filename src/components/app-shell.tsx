@@ -585,7 +585,7 @@ export function AppShell() {
           {mode === "supabase" &&
           projectId &&
           !["/users", "/my-sites", "/profile", "/data"].includes(pathname) ? (
-            <CloudBillingGate key={projectId} projectId={projectId}>
+            <CloudBillingGate key={projectId} projectId={projectId} showSubscriptionSummary={pathname !== "/dashboard"}>
               <TrackingEntryGate path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{content}</TrackingDisplayProvider></TrackingEntryGate>
             </CloudBillingGate>
           ) : (

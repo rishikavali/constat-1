@@ -12,7 +12,7 @@ import { RazorpayTestCheckout, useSiteCheckout } from "./razorpay-test-checkout"
 import { billingUiMode, billingCheckoutVisible } from "@/lib/billing-mode";
 import { billingDate, siteBillingDisplay, type SubscriptionDetails } from "@/lib/site-billing-display";
 import { PaymentMethod, usePaymentMethod } from "./payment-method";
-import { SiteBillingSummary } from "./site-billing-summary";
+import { SiteBillingSummary, SiteStatusBadge } from "./site-billing-summary";
 import { useSubscriptionDetails } from "./use-subscription-details";
 import { renewalState, replacementRestriction, prepaidCoverageMessage, type SiteRenewalState } from "@/lib/site-renewal";
 
@@ -100,6 +100,8 @@ export function SiteSubscription({ organizationId, project, actions, onPaid }: {
   const display = access ? siteBillingDisplay(access, management, checkedAt) : null;
   const summary = error || accessError ? <p role="alert">Site status could not be checked. <Button onClick={() => setRetry(n => n + 1)}>Try again</Button></p>
     : display ? <SiteBillingSummary display={display} /> : <p role="status">Checking subscription…</p>;
+  const rowStatus = error || accessError ? summary
+    : display ? <SiteStatusBadge display={display} /> : <p role="status">Checking subscription…</p>;
   async function refreshPayment() {
     // Keep both existing signed-event settlement and provider reconciliation.
     // Neither operation creates a payment or a subscription.
@@ -114,7 +116,7 @@ export function SiteSubscription({ organizationId, project, actions, onPaid }: {
     await recoverPayment();
   }
   return <section id={`subscription-${project.id}`} className="site-subscription" aria-label={`Subscription for ${project.name}`}>
-    <div className="site-subscription-summary">{summary}</div>
+    <div className="site-subscription-summary">{rowStatus}</div>
     <div className="site-row-actions">
       <SiteReadOnlyContext.Provider value={deleting || !state || !!error || state.requires_payment &&
         !(state.status === "paid" && !!state.period_end && Date.parse(state.period_end) > checkedAt)}>

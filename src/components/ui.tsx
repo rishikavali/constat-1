@@ -133,7 +133,7 @@ export function PageHeading({
     </div>
   );
 }
-export function Badge({ children }: { children: React.ReactNode }) {
+export function Badge({ children, className }: { children: React.ReactNode; className?: string }) {
   const status = String(children);
   return (
     <span
@@ -154,7 +154,7 @@ export function Badge({ children }: { children: React.ReactNode }) {
           "Pending Payment",
         ].includes(status),
         "badge-red": ["Absent", "Inactive", "Critical"].includes(status),
-      })}
+      }, className)}
     >
       <span />
       {children}

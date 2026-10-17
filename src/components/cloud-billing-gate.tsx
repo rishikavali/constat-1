@@ -15,9 +15,11 @@ type Access = "history" | "completed" | "loading" | "legacy" | "covered" | "unco
 
 export function CloudBillingGate({
   projectId,
+  showSubscriptionSummary = true,
   children,
 }: {
   projectId: string;
+  showSubscriptionSummary?: boolean;
   children: React.ReactNode;
 }) {
   const { mode, supabase, role, refreshSiteData, selection } = useStore();
@@ -109,7 +111,7 @@ export function CloudBillingGate({
   if (mode !== "supabase") return children;
   const access = result.projectId === projectId ? result.access : "loading";
   const display = result.renewal && result.projectId === projectId ? siteBillingDisplay(result.renewal, provider.details) : null;
-  const notice = display && <div className={`site-billing-banner${display.attention ? " info-note" : ""}`}>
+  const notice = showSubscriptionSummary && display && <div className={`site-billing-banner${display.attention ? " info-note" : ""}`}>
     <SiteBillingSummary display={display} />
     {role === "Super Admin" ? <Link href={`/my-sites#subscription-${projectId}`}>{display.action}</Link>
       : display.attention && <span className="muted">Contact your company Super Admin.</span>}
@@ -122,7 +124,7 @@ export function CloudBillingGate({
   return (
     <div className="panel empty" role={access === "loading" ? "status" : "alert"}>
       {display && <>{notice}</>}
-      {!display && <h2>
+      {(!display || !showSubscriptionSummary) && <h2>
         {access === "loading" ? "Checking site access…" :
           access === "unavailable" ? "This site is no longer available" :
           access === "error" ? "Site access could not be checked" :

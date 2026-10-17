@@ -153,9 +153,11 @@ describe("consolidated My Sites", () => {
 
   it("lists each active site once with its subscription and completion controls in the same row", () => {
     const html = render();
+    expect(html).not.toContain("₹2,999 per site per month");
     for (const id of ["selected", "other"]) {
       const row = html.match(/<tr>[\s\S]*?<\/tr>/g)?.find(row => row.includes(`id="subscription-${id}"`));
       expect(row).toContain(`<strong>Site ${id}</strong>`);
+      expect(row).not.toMatch(new RegExp(`<strong>Site ${id}</strong><span[^>]*class="badge`));
       expect(row).toContain("Manage subscription");
       expect(row).toContain("Complete site");
       expect(row).toContain("Edit site");
