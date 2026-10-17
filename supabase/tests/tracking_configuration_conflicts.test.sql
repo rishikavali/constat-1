@@ -40,8 +40,8 @@ select updated_at as metric_revision from public.custom_tracking_definitions whe
 select updated_at as workspace_revision from public.project_tracking_workspaces where id=:'site_a' \gset
 select public.save_tracking_metric(:'site_a',:'metric','First editor saved','',:'params','Accounts','active','edit',:'metric_revision',:'workspace_revision');
 select pg_temp.assert((select name='First editor saved' from public.custom_tracking_definitions where id=:'metric'),'normal edit and RPC move');
-select pg_temp.rejects(format('select public.save_tracking_metric(%L,%L,%L,%L,%L,%L,%L,%L,%L,%L)',:'site_a',:'metric','Stale edit','',:'params','Materials','active','edit',:'metric_revision',:'workspace_revision'),'40001','competing editor cannot overwrite');
-select pg_temp.rejects(format('select public.save_tracking_metric(%L,%L,%L,%L,%L,%L,%L,%L,null,null)',:'site_a',:'metric','Duplicate create','',:'params','Materials','active','create'),'40001','create cannot overwrite existing ID');
+select pg_temp.rejects(format('select public.save_tracking_metric(%L,%L,%L,%L,%L,%L,%L,%L,%L,%L)',:'site_a',:'metric','Stale edit','',:'params','Materials','active','edit',:'metric_revision',:'workspace_revision'),'PT409','competing editor cannot overwrite');
+select pg_temp.rejects(format('select public.save_tracking_metric(%L,%L,%L,%L,%L,%L,%L,%L,null,null)',:'site_a',:'metric','Duplicate create','',:'params','Materials','active','create'),'PT409','create cannot overwrite existing ID');
 -- Direct workspace-only placement, default overrides, remove/restore and defaults saves
 -- all use UPDATE plus the original workspace revision. The metric timestamp is unchanged.
 select updated_at as metric_revision from public.custom_tracking_definitions where id=:'metric' \gset
@@ -50,7 +50,7 @@ update public.project_tracking_workspaces set tracking_groups=jsonb_build_array(
  custom_items=jsonb_build_array(jsonb_build_object('definitionId',:'metric','group',:'group_a','hidden',false))
  where id=:'site_a' and updated_at=:'workspace_revision';
 select pg_temp.assert((select updated_at=:'metric_revision' from public.custom_tracking_definitions where id=:'metric'),'workspace-only move leaves metric revision unchanged');
-select pg_temp.rejects(format('select public.save_tracking_metric(%L,%L,%L,%L,%L,%L,%L,%L,%L,%L)',:'site_a',:'metric','Stale placement','',:'params','Accounts','active','edit',:'metric_revision',:'workspace_revision'),'40001','workspace-only placement conflict detected');
+select pg_temp.rejects(format('select public.save_tracking_metric(%L,%L,%L,%L,%L,%L,%L,%L,%L,%L)',:'site_a',:'metric','Stale placement','',:'params','Accounts','active','edit',:'metric_revision',:'workspace_revision'),'PT409','workspace-only placement conflict detected');
 with changed as (update public.project_tracking_workspaces set custom_items='[]' where id=:'site_a' and updated_at=:'workspace_revision' returning id)
  select pg_temp.assert((select count(*)=0 from changed),'stale workspace save changes zero rows');
 select updated_at as workspace_revision from public.project_tracking_workspaces where id=:'site_a' \gset
@@ -63,21 +63,21 @@ update public.project_tracking_workspaces set default_metric_overrides=:'default
 select pg_temp.assert((select default_metric_overrides->0->>'group'=:'group_a' from public.project_tracking_workspaces where id=:'site_a'),'default metric move to custom group');
 with changed as (update public.project_tracking_workspaces set default_metric_overrides='[]' where id=:'site_a' and updated_at=:'workspace_revision' returning id)
  select pg_temp.assert((select count(*)=0 from changed),'competing default placement save rejected');
-select pg_temp.rejects(format('select public.save_tracking_metric(%L,%L,%L,%L,%L,%L,%L,%L,%L,%L)',:'site_a',:'metric','Stale default move','',:'params','Accounts','active','edit',:'metric_revision',:'workspace_revision'),'40001','default workspace move invalidates open custom editor');
+select pg_temp.rejects(format('select public.save_tracking_metric(%L,%L,%L,%L,%L,%L,%L,%L,%L,%L)',:'site_a',:'metric','Stale default move','',:'params','Accounts','active','edit',:'metric_revision',:'workspace_revision'),'PT409','default workspace move invalidates open custom editor');
 -- Supported remove/restore/default-workspace updates cannot be overwritten by an open metric form.
 select updated_at as metric_revision from public.custom_tracking_definitions where id=:'metric' \gset
 select updated_at as workspace_revision from public.project_tracking_workspaces where id=:'site_a' \gset
 update public.project_tracking_workspaces set custom_items=jsonb_set(custom_items,'{0,hidden}','true'), hidden_groups=array[:'group_a'] where id=:'site_a';
-select pg_temp.rejects(format('select public.save_tracking_metric(%L,%L,%L,%L,%L,%L,%L,%L,%L,%L)',:'site_a',:'metric','Stale remove','',:'params','Accounts','active','edit',:'metric_revision',:'workspace_revision'),'40001','remove/group hide conflict');
+select pg_temp.rejects(format('select public.save_tracking_metric(%L,%L,%L,%L,%L,%L,%L,%L,%L,%L)',:'site_a',:'metric','Stale remove','',:'params','Accounts','active','edit',:'metric_revision',:'workspace_revision'),'PT409','remove/group hide conflict');
 select updated_at as workspace_revision from public.project_tracking_workspaces where id=:'site_a' \gset
 update public.project_tracking_workspaces set custom_items=jsonb_set(custom_items,'{0,hidden}','false'),hidden_groups='{}',default_metric_overrides='[]' where id=:'site_a';
-select pg_temp.rejects(format('select public.save_tracking_metric(%L,%L,%L,%L,%L,%L,%L,%L,%L,%L)',:'site_a',:'metric','Stale restore','',:'params','Accounts','active','edit',:'metric_revision',:'workspace_revision'),'40001','restore/default reset conflict');
+select pg_temp.rejects(format('select public.save_tracking_metric(%L,%L,%L,%L,%L,%L,%L,%L,%L,%L)',:'site_a',:'metric','Stale restore','',:'params','Accounts','active','edit',:'metric_revision',:'workspace_revision'),'PT409','restore/default reset conflict');
 -- Permanent deletion (no records) while an editor is open must not resurrect the metric.
 select updated_at as workspace_revision from public.project_tracking_workspaces where id=:'site_a' \gset
 update public.project_tracking_workspaces set custom_items=jsonb_set(custom_items,'{0,hidden}','true') where id=:'site_a';
 select public.preview_tracking_deletion(:'site_a','metric','custom:'||:'metric')->>'signature' as signature \gset
 select public.permanently_delete_tracking(:'site_a','metric','custom:'||:'metric',:'signature',true);
-select pg_temp.rejects(format('select public.save_tracking_metric(%L,%L,%L,%L,%L,%L,%L,%L,%L,%L)',:'site_a',:'metric','Resurrected','',:'params','Materials','active','edit',:'metric_revision',:'workspace_revision'),'40001','deletion while editing rejected');
+select pg_temp.rejects(format('select public.save_tracking_metric(%L,%L,%L,%L,%L,%L,%L,%L,%L,%L)',:'site_a',:'metric','Resurrected','',:'params','Materials','active','edit',:'metric_revision',:'workspace_revision'),'PT409','deletion while editing rejected');
 select pg_temp.assert(not exists(select 1 from public.custom_tracking_definitions where id=:'metric'),'deleted metric remains absent');
 -- Employee and other-company writes; neither a valid revision nor create mode grants authority.
 select set_config('request.jwt.claims',jsonb_build_object('sub',:'employee','role','authenticated')::text,false);
