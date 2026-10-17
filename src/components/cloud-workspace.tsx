@@ -6,6 +6,7 @@ import { EditSiteButton } from "./edit-site";
 import { SiteStartDateText, useSiteStartDates } from "./site-start-date";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { Building2, FolderKanban, Plus, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -19,14 +20,12 @@ import { Badge, Button, Field, Modal, PageHeading, Table } from "./ui";
 
 export function CompanyOnboarding() {
   const {
-    createOrganization,
     acceptEmployeeInvitation,
     refreshWorkspace,
     workspace,
     logout,
     user,
   } = useStore();
-  const [name, setName] = useState("");
   const [invitationCode, setInvitationCode] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -118,43 +117,12 @@ export function CompanyOnboarding() {
                 </p>
               )}
               <p>
-                Starting a new company instead? Its creator becomes Super Admin.
+                To start a company, complete the ₹2,999 first-site checkout.
+                Your company and site are created only after payment is verified.
               </p>
-              <form
-                onSubmit={async (event) => {
-                  event.preventDefault();
-                  setError("");
-                  if (!name.trim()) {
-                    setError("Enter your company name.");
-                    return;
-                  }
-                  setSaving(true);
-                  try {
-                    await createOrganization(name);
-                    router.replace("/my-sites");
-                  } catch (caught) {
-                    setError(
-                      caught instanceof Error
-                        ? caught.message
-                        : "The company could not be created.",
-                    );
-                  } finally {
-                    setSaving(false);
-                  }
-                }}
-              >
-                <Field label="Company name" required>
-                  <input
-                    autoComplete="organization"
-                    maxLength={200}
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                  />
-                </Field>
-                <Button type="submit" disabled={saving}>
-                  {saving ? "Creating company…" : "Create company"}
-                </Button>
-              </form>
+              <Link className="btn btn-secondary" href="/subscribe">
+                Start a company
+              </Link>
             </>
           )}
           <p className="muted">Signed in as {user?.email}</p>

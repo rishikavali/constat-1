@@ -85,6 +85,15 @@ export function registrationStore() {
       if (error) throw new Error("Checkout state unavailable.");
       return data;
     },
+    async getByActor(actorId: string) {
+      const { data, error } = await db
+        .from("registration_checkouts")
+        .select("*")
+        .eq("actor_id", actorId)
+        .maybeSingle();
+      if (error) throw new Error("Checkout state unavailable.");
+      return data;
+    },
     async find(subscriptionId: string, mode: "test" | "live") {
       const { data, error } = await db
         .from("registration_checkouts")
@@ -100,6 +109,7 @@ export function registrationStore() {
       details: RegistrationDetails,
       mode: string,
       planId: string,
+      existingActor: string | null,
     ) {
       const { data, error } = await db.rpc("reserve_registration_checkout", {
         request_id: id,
@@ -110,6 +120,7 @@ export function registrationStore() {
         starts: null,
         payment_mode: mode,
         target_plan: planId,
+        existing_actor: existingActor,
       });
       if (error || !data)
         throw new Error(

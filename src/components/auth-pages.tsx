@@ -66,7 +66,7 @@ export function AuthPage({
           setNotice(
             paidEmail ? ("notice" in result && typeof result.notice === "string" ? result.notice :
               "Account created. Confirm the email sent to your checkout address to open your paid site. You do not need to pay again.") :
-              "Account created. Confirm your email, then log in to create a company or use an Employee invitation.",
+              "Account created. Confirm your email, then log in and accept your Employee invitation.",
           );
           return;
         }
@@ -110,14 +110,26 @@ export function AuthPage({
             <ArrowLeft size={15} /> Back to Home
           </Link>
           <span className="eyebrow">{demoAccounts ? "EXPLORE THE DEMO" : "YOUR SITE WORKSPACE"}</span>
-          <h1>{paidEmail ? "Create your account." : signup ? "Join your site team." : demoAccounts ? "Demo login" : "Welcome back."}</h1>
+          <h1>{paidEmail ? "Create your account." : signup ? "Choose how to join ConStat." : demoAccounts ? "Demo login" : "Welcome back."}</h1>
           <p>
             {paidEmail ? "Your first paid subscription period is verified. Use the same email to create your account and open your site." : signup
-              ? "Create your account, then create a company or enter an Employee invitation."
+              ? "Start a company with a paid subscription, or join an existing company through an Employee invitation."
               : demoAccounts
                 ? "Copy an account’s email and password, then sign in to explore the sample site."
                 : "Sign in to see what’s happening on site."}
           </p>
+          {signup && !paidEmail && (
+            <div className="signup-choices" aria-label="Registration choices">
+              <Link className="btn btn-secondary" href="/subscribe">
+                Start a company · ₹2,999/month
+              </Link>
+              <a className="btn btn-secondary" href="#employee-signup">
+                Join as an Employee · Free
+              </a>
+              <p>Employee signup requires a valid invitation for the email below. After confirming your email, enter the invitation code and wait for Super Admin approval.</p>
+            </div>
+          )}
+          {signup && !paidEmail && <h2 id="employee-signup">Join as an Employee</h2>}
           <form onSubmit={handleSubmit(submit)} noValidate>
             {signup ? (
               <>
@@ -209,7 +221,7 @@ export function AuthPage({
               {isSubmitting
                 ? "Please wait…"
                 : signup
-                  ? "Create Account"
+                  ? paidEmail ? "Create paid account" : "Create Employee account"
                   : "Login"}
               <ArrowRight size={17} />
             </Button>

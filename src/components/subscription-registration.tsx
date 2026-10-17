@@ -16,6 +16,8 @@ type CheckoutState = Partial<RegistrationDetails> & {
   state: RegistrationState;
   mode?: "test" | "live";
   periodEnd?: string;
+  existingAccount?: boolean;
+  accountEmail?: string | null;
 };
 const messages: Record<RegistrationState, string> = {
   empty: "",
@@ -77,8 +79,11 @@ export function SubscriptionRegistration() {
           siteName: data.siteName,
           location: data.location,
         });
+      else if (data.accountEmail)
+        setDetails((current) => ({ ...current, email: data.accountEmail }));
       setError("");
-      if (data.state === "paid") router.replace("/signup/paid");
+      if (data.state === "paid")
+        router.replace(data.existingAccount ? "/subscribe/complete" : "/signup/paid");
     } catch (caught) {
       setError(
         caught instanceof Error
@@ -168,7 +173,8 @@ export function SubscriptionRegistration() {
           "Checkout details did not match. Do not pay again; contact support.",
         );
       }
-      setCheckout({ ...details, state: "created", mode: data.mode });
+      setCheckout({ ...details, state: "created", mode: data.mode,
+        existingAccount: data.existingAccount, accountEmail: checkout.accountEmail });
       await loadCheckout();
       if (!window.Razorpay)
         throw new Error(
@@ -197,7 +203,8 @@ export function SubscriptionRegistration() {
                   verified.error ?? "Payment verification is unavailable.",
                 );
               setCheckout((current) => ({ ...current, state: verified.state }));
-              if (verified.state === "paid") router.push("/signup/paid");
+              if (verified.state === "paid")
+                router.push(data.existingAccount ? "/subscribe/complete" : "/signup/paid");
             } catch (caught) {
               setCheckout((current) => ({ ...current, state: "pending" }));
               setError(
@@ -243,12 +250,13 @@ export function SubscriptionRegistration() {
       <div className="registration-layout">
         <section className="registration-intro">
           <span className="eyebrow">START YOUR SITE SUBSCRIPTION</span>
-          <h1>Subscribe, then create your account.</h1>
+          <h1>Subscribe, then open your company.</h1>
           <p>₹2,999 per site, per month, including GST. There is no trial.</p>
           <p>
             Choose the email you’ll use for your account and tell us which site
-            you’re tracking. Your company and site open after your first paid
-            monthly period and email are verified.
+            you’re tracking. New accounts are created after the first payment
+            is verified. Your company and site open after payment and email
+            confirmation.
           </p>
           {checkout.mode === "test" && (
             <p className="notice-message">
@@ -278,7 +286,7 @@ export function SubscriptionRegistration() {
                 <input
                   type={type}
                   required
-                  readOnly={reserved}
+                  readOnly={reserved || (key === "email" && Boolean(checkout.accountEmail))}
                   value={details[key]}
                   autoComplete={
                     key === "email"
@@ -326,8 +334,8 @@ export function SubscriptionRegistration() {
               </Button>
             )}
             {checkout.state === "paid" && (
-              <Link className="btn btn-primary" href="/signup/paid">
-                Create your account
+              <Link className="btn btn-primary" href={checkout.existingAccount ? "/subscribe/complete" : "/signup/paid"}>
+                {checkout.existingAccount ? "Open your paid company" : "Create your account"}
               </Link>
             )}
             {checkout.state === "claimed" && (

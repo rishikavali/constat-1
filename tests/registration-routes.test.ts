@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   config: vi.fn(),
   mode: vi.fn(),
   get: vi.fn(),
+  getByActor: vi.fn(),
   reserve: vi.fn(),
   bind: vi.fn(),
   observe: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock("@/lib/registration-backend", () => ({
   registrationStore: () => ({
     mode: m.mode,
     get: m.get,
+    getByActor: m.getByActor,
     reserve: m.reserve,
     bind: m.bind,
     observe: m.observe,
@@ -88,6 +90,7 @@ beforeEach(() => {
   });
   m.user.mockResolvedValue({ data: { user: null }, error: null });
   m.get.mockResolvedValue(checkout);
+  m.getByActor.mockResolvedValue(null);
   m.mode.mockResolvedValue(undefined);
   m.plan.mockResolvedValue(f.plan);
   m.create.mockResolvedValue({ ...f.subscription, status: "created" });
@@ -160,6 +163,28 @@ describe("public subscription checkout", () => {
     expect(m.create).not.toHaveBeenCalled();
     expect(m.bind).not.toHaveBeenCalled();
   });
+  it("allows a confirmed account with no company to reserve its own first checkout", async () => {
+    const existing = { ...checkout, existing_account: true };
+    m.user.mockResolvedValue({ data: { user: confirmedUser }, error: null });
+    m.reserve.mockResolvedValue({ created: true, checkout: { ...existing, subscription_id: null, linked_at: null } });
+    const response = await start(request(details));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ existingAccount: true });
+    expect(m.reserve).toHaveBeenCalledWith(
+      expect.any(String), expect.objectContaining({ email: checkout.email }),
+      "test", f.plan.id, confirmedUser.id,
+    );
+    expect(m.createUser).not.toHaveBeenCalled();
+  });
+  it("ignores another account's checkout cookie when a confirmed user starts checkout", async () => {
+    const ownId = "0af92ad1-1d76-4a56-a8b0-00ba10cd4de7";
+    m.user.mockResolvedValue({ data: { user: confirmedUser }, error: null });
+    m.getByActor.mockResolvedValue({ ...checkout, id: ownId, existing_account: true });
+    m.reserve.mockResolvedValue({ created: false, checkout: { ...checkout, id: ownId, existing_account: true } });
+    const response = await start(request(details));
+    expect(response.status).toBe(200);
+    expect(m.reserve).toHaveBeenCalledWith(ownId, expect.any(Object), "test", f.plan.id, confirmedUser.id);
+  });
   it("never repeats a subscription POST after an uncertain creation or bind", async () => {
     m.create.mockRejectedValueOnce(new Error("private network error"));
     const first = await start(request(details));
@@ -175,7 +200,7 @@ describe("public subscription checkout", () => {
   it.each([
     "origin",
     "demo",
-    "signed in",
+    "wrong signed-in email",
     "wrong plan",
     "disabled",
     "auth failure",
@@ -184,9 +209,9 @@ describe("public subscription checkout", () => {
     let code = 403;
     if (reason === "origin") headers = { origin: "https://other.example.test" };
     if (reason === "demo") headers = { cookie: "constat_auth_mode=1" };
-    if (reason === "signed in") {
-      m.user.mockResolvedValue({ data: { user: confirmedUser } });
-      code = 409;
+    if (reason === "wrong signed-in email") {
+      m.user.mockResolvedValue({ data: { user: { ...confirmedUser, email: "different@example.test" } } });
+      code = 403;
     }
     if (reason === "wrong plan") {
       m.plan.mockResolvedValue({
@@ -257,6 +282,13 @@ describe("public subscription checkout", () => {
   });
 });
 describe("paid signup and atomic attachment", () => {
+  it("rejects signup without checkout and for an existing-account checkout", async () => {
+    m.get.mockResolvedValueOnce(null);
+    expect((await signup(request(signupDetails))).status).toBe(403);
+    m.get.mockResolvedValueOnce({ ...checkout, existing_account: true });
+    expect((await signup(request(signupDetails))).status).toBe(403);
+    expect(m.createUser).not.toHaveBeenCalled();
+  });
   it.each(["created", "failed", "abandoned", "pending", "expired", "review"])(
     "prevents %s from creating an account",
     async (state) => {
@@ -318,6 +350,7 @@ describe("paid signup and atomic attachment", () => {
       data: { user: null },
       error: { message: "unknown" },
     });
+    m.getUser.mockResolvedValueOnce({ data: { user: null }, error: null });
     expect((await signup(request(signupDetails))).status).toBe(503);
     m.resend.mockResolvedValueOnce({ error: { message: "mail limited" } });
     const response = await signup(request(signupDetails));
@@ -326,6 +359,14 @@ describe("paid signup and atomic attachment", () => {
       confirmationRequired: true,
       emailSent: false,
     });
+  });
+  it("recovers a created account after the admin creation response is lost", async () => {
+    m.createUser.mockResolvedValueOnce({ data: { user: null }, error: { message: "timeout" } });
+    const response = await signup(request(signupDetails));
+    expect(response.status).toBe(200);
+    expect(m.getUser).toHaveBeenCalledWith(checkout.actor_id);
+    expect(m.resend).toHaveBeenCalledOnce();
+    expect(m.createUser).toHaveBeenCalledOnce();
   });
   it.each([
     "unauthenticated",
@@ -368,6 +409,13 @@ describe("paid signup and atomic attachment", () => {
         actor: checkout.actor_id,
       }),
     );
+  });
+  it("claims a paid checkout for a pre-existing confirmed account without creating another Auth user", async () => {
+    m.user.mockResolvedValue({ data: { user: { ...confirmedUser, app_metadata: {} } }, error: null });
+    m.get.mockResolvedValue({ ...checkout, existing_account: true });
+    expect((await claim(request())).status).toBe(200);
+    expect(m.rpc).toHaveBeenCalledWith("claim_registration_checkout", expect.objectContaining({ actor: checkout.actor_id }));
+    expect(m.createUser).not.toHaveBeenCalled();
   });
   it("returns an already attached account without creating or settling again", async () => {
     m.user.mockResolvedValue({ data: { user: confirmedUser }, error: null });

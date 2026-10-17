@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
         400,
       );
     const { checkout, store, config } = await registrationSession(request);
-    if (!checkout || parsed.data.email !== checkout.email)
+    if (!checkout || checkout.existing_account || parsed.data.email !== checkout.email)
       return registrationResponse(
         { error: "Use the original checkout email." },
         403,
@@ -95,16 +95,19 @@ export async function POST(request: NextRequest) {
         },
         app_metadata: { constat_registration: checkout.id },
       });
-      if (result.error || !result.data.user) {
-        return registrationResponse(
-          {
-            error:
-              "Account creation is incomplete or uncertain. Do not pay again; resume this checkout or contact support.",
-          },
-          503,
-        );
-      }
       account = result.data.user;
+      if (result.error || !account) {
+        const recovered = await store.db.auth.admin.getUserById(checkout.actor_id);
+        account = recovered.data.user;
+        if (!account)
+          return registrationResponse(
+            {
+              error:
+                "Account creation is incomplete or uncertain. Do not pay again; resume this checkout or contact support.",
+            },
+            503,
+          );
+      }
     } else {
       const result = await store.db.auth.admin.getUserById(checkout.actor_id);
       account = result.data.user;

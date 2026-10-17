@@ -34,8 +34,15 @@ export async function GET(request: NextRequest) {
     );
   try {
     const { checkout, store, config } = await registrationSession(request);
-    if (!checkout)
-      return registrationResponse({ state: "empty", mode: config.mode });
+    if (!checkout) {
+      const supabase = await createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      return registrationResponse({
+        state: "empty",
+        mode: config.mode,
+        accountEmail: user?.email?.trim().toLowerCase() ?? null,
+      });
+    }
     const result = await store.inspect(checkout, config);
     return registrationResponse({
       state: result.state,
@@ -45,6 +52,7 @@ export async function GET(request: NextRequest) {
       siteName: checkout.site_name,
       location: checkout.location,
       periodEnd: result.state === "paid" ? result.periodEnd : undefined,
+      existingAccount: checkout.existing_account,
     });
   } catch {
     return registrationResponse(
@@ -75,31 +83,37 @@ export async function POST(request: NextRequest) {
       { error: "Enter a valid email, company, site, location and start date." },
       400,
     );
+  let existingActor: string | null = null;
   try {
     const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (user)
-      return registrationResponse(
-        {
-          error:
-            "You already have an account. Add a site from Projects or manage your existing subscription.",
-        },
-        409,
-      );
+    if (user) {
+      existingActor = user.id;
+      if (user.email?.trim().toLowerCase() !== parsed.data.email)
+        return registrationResponse({ error: "Use your signed-in email for this checkout." }, 403);
+    }
   } catch {
     return registrationResponse(
       { error: "Account status is unavailable. Checkout has not started." },
       503,
     );
   }
-  const id =
-    readRegistration(
-      request.cookies.get(REGISTRATION_COOKIE)?.value,
-      config.secret,
-    ) ?? randomUUID();
   const store = registrationStore();
+  let id = readRegistration(
+    request.cookies.get(REGISTRATION_COOKIE)?.value,
+    config.secret,
+  ) ?? randomUUID();
+  if (existingActor) {
+    try {
+      // A browser may still hold another account's checkout cookie. Resume
+      // only this confirmed account's reservation.
+      id = (await store.getByActor(existingActor))?.id ?? randomUUID();
+    } catch {
+      return registrationResponse({ error: "Account checkout is unavailable." }, 503);
+    }
+  }
   const reply = (body: unknown, status = 200) => {
     const response = registrationResponse(body, status);
     response.cookies.set(
@@ -135,6 +149,7 @@ export async function POST(request: NextRequest) {
       parsed.data,
       config.mode,
       config.planId,
+      existingActor,
     );
     if (
       !created &&
@@ -185,6 +200,7 @@ export async function POST(request: NextRequest) {
       subscriptionId: subscription.id,
       amountPaise: 299900,
       email: checkout.email,
+      existingAccount: checkout.existing_account,
     });
   } catch {
     // Never repeat a provider POST after an unknown result, or expose errors

@@ -29,16 +29,15 @@ export async function POST(request: NextRequest) {
     // metadata and confirmed identity can recover their own checkout safely.
     const registrationId = user.app_metadata.constat_registration;
     const checkout =
-      session.checkout ??
-      (typeof registrationId === "string"
-        ? await store.get(registrationId)
-        : null);
+      (session.checkout?.actor_id === user.id ? session.checkout : null) ??
+      (typeof registrationId === "string" ? await store.get(registrationId) : null) ??
+      (await store.getByActor(user.id));
     if (
       !checkout ||
       user.id !== checkout.actor_id ||
       user.email?.toLowerCase() !== checkout.email ||
       !user.email_confirmed_at ||
-      user.app_metadata.constat_registration !== checkout.id ||
+      (!checkout.existing_account && user.app_metadata.constat_registration !== checkout.id) ||
       checkout.provider_mode !== config.mode ||
       checkout.plan_id !== config.planId
     ) {

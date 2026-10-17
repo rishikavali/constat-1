@@ -6,6 +6,7 @@ export type RegistrationCheckout = {
   provider_mode: "test" | "live";
   plan_id: string;
   actor_id: string;
+  existing_account: boolean;
   organization_id: string;
   project_id: string;
   link_id: string;
@@ -53,6 +54,7 @@ export type RegistrationFunctions = {
       starts: string | null;
       payment_mode: string;
       target_plan: string;
+      existing_actor: string | null;
     };
     Returns: Json;
   };

@@ -63,6 +63,11 @@ begin
   begin
     perform public.begin_registration_account(checkout_id); raise exception 'Unpaid account began.';
   exception when invalid_parameter_value then null; end;
+  begin
+    perform private.assert_registration_auth_evidence(r.actor_id,email,
+      jsonb_build_object('constat_registration',checkout_id::text,'role','super_admin','payment_status','paid'),null);
+    raise exception 'Spoofed payment metadata created an unpaid Auth account.';
+  exception when insufficient_privilege then null; end;
   perform public.bind_registration_checkout(checkout_id,'sub_RegistrationSql');
   perform public.bind_registration_checkout(checkout_id,'sub_RegistrationSql');
   begin
@@ -106,7 +111,11 @@ begin
   begin
     perform public.verify_registration_payment(checkout_id,bad,clock_timestamp()); raise exception 'First paid period replaced.';
   exception when invalid_parameter_value then null; end;
-  if not public.begin_registration_account(checkout_id) or public.begin_registration_account(checkout_id) then raise exception 'Account start is not idempotent.'; end if;
+  if not public.begin_registration_account(checkout_id) or not public.begin_registration_account(checkout_id) then
+    raise exception 'Interrupted account creation cannot be retried.';
+  end if;
+  perform private.assert_registration_auth_evidence(r.actor_id,email,
+    jsonb_build_object('constat_registration',checkout_id::text),null);
   if (select count(*) from auth.users)<>account_count or (select count(*) from public.projects)<>site_count then raise exception 'Payment verification created Auth user or site.'; end if;
 
   -- Synthetic Auth row exercises the installed profile trigger. No confirmation
@@ -115,6 +124,7 @@ begin
     values('00000000-0000-0000-0000-000000000000',r.actor_id,'authenticated','authenticated',email,
       jsonb_build_object('full_name','SQL registration','username','reg_sql_'||left(checkout_id::text,8)),
       jsonb_build_object('constat_registration',checkout_id::text),now(),now());
+  if public.begin_registration_account(checkout_id) then raise exception 'Existing account was recreated.'; end if;
   begin
     perform public.claim_registration_checkout(checkout_id,r.actor_id,facts,clock_timestamp()); raise exception 'Unconfirmed email claimed.';
   exception when insufficient_privilege then null; end;

@@ -2,6 +2,7 @@ import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { DEMO_MODE_COOKIE } from "./auth-mode";
 import { browserFacingOrigin } from "./same-origin-redirect";
+import { createClient } from "./supabase/server";
 import { readRegistration, REGISTRATION_COOKIE } from "./registration";
 import {
   registrationConfiguration,
@@ -51,7 +52,11 @@ export async function registrationSession(request: NextRequest) {
   );
   const store = registrationStore();
   await store.mode(config.mode);
-  const checkout = id ? await store.get(id) : null;
+  let checkout = id ? await store.get(id) : null;
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (user && checkout?.actor_id !== user.id)
+    checkout = await store.getByActor(user.id);
   if (
     checkout &&
     (checkout.provider_mode !== config.mode ||

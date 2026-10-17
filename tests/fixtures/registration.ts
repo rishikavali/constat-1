@@ -7,6 +7,7 @@ export const checkout: RegistrationCheckout = {
   provider_mode: "test",
   plan_id: billing.link.plan_id,
   actor_id: billing.link.created_by,
+  existing_account: false,
   organization_id: billing.link.organization_id,
   project_id: billing.link.project_ids[0],
   link_id: billing.link.id,
