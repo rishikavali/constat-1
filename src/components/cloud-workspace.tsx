@@ -209,7 +209,7 @@ export function CloudMySites() {
               ),
             },
             ...(role === "Super Admin" ? [{
-              title: "Subscription & actions",
+              title: "Status",
               render: (project: (typeof projects)[number]) => <SiteSubscription
                 key={`${project.organization_id}:${project.id}`}
                 organizationId={project.organization_id}
