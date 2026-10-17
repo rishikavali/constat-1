@@ -14,10 +14,10 @@ const pages = {
     title: "Cancellation and refunds",
     paragraphs: [
       "Each paid site has a separate ₹2,999 monthly subscription, including GST, and its own renewal date. There is no trial. Existing free-site access is preserved.",
-      "A company Super Admin can request cancellation in Projects → Site subscriptions → Manage subscription. For an active subscription, cancellation is requested at the end of the current paid period. Access continues only through the period supported by a verified captured payment and paid invoice. Cancellation does not delete site records or automatically issue a refund.",
-      "A failed renewal does not extend paid access. If cancellation shows awaiting confirmation or review, do not assume future billing has stopped. Contact support to verify its status.",
-      "Any confirmed partial or full refund suspends the entitlement funded by that payment pending review. An unrelated site or a later independently paid period is not suspended by that refund. The application does not issue refunds automatically.",
-      "Live-payment refund eligibility, request deadlines and processing times have not been published. They must be approved before Live Mode launch; this Test Mode notice is not a no-refund policy.",
+      "A company Super Admin can choose My Sites → Manage site → Complete site. This moves the site to Completed sites, makes it read-only immediately and pauses billing. Records, attachments and existing paid dates are preserved. Completion does not issue a refund.",
+      "Choose Renew site before paid expiry to reopen the same site and resume its paused subscription on the original billing schedule, without another charge. If the site remains completed at expiry, its paused subscription ends without charging for another cycle; history remains read-only.",
+      "Renewing after expiry requires a successful, verified payment. The new billing cycle starts from that payment; the inactive gap is not charged. Pending or failed payments do not unlock tracking. Existing permissions continue to apply.",
+      "Subscriptions cancelled previously keep their actual status and any remaining verified paid access. They are not automatically completed or restarted. ConStat does not provide a customer refund workflow. If a billing change is awaiting confirmation, check its status before retrying.",
     ],
   },
   terms: {
@@ -25,7 +25,7 @@ const pages = {
     paragraphs: [
       "ConStat records construction-site operations for companies and their assigned users. Company Super Admins manage invitations and project assignments. Use only information you are authorized to record and share, and keep your account credentials private.",
       "The staging service is for designated test accounts and test projects. Test Mode checkout uses no real money. A checkout success message alone does not unlock a paid site; the server independently verifies its payment and invoice.",
-      "Site records and audit history are retained when paid access expires. Cancellation is not a data-deletion request. Browser-local demo records are separate from registered cloud accounts and are not automatically imported.",
+      "Site records and audit history are retained when paid access expires. Completing a site is not a data-deletion request. Browser-local demo records are separate from registered cloud accounts and are not automatically imported.",
       "The merchant's legal identity, address, final service terms, data-retention commitments and dispute process require owner approval before production. This pre-release notice is not a finalized commercial agreement.",
     ],
   },
@@ -42,7 +42,7 @@ const pages = {
     title: "Support",
     paragraphs: [
       "During staging testing, contact the ConStat operator through your existing test channel. Include the page, time and a description of the problem. Do not send a password, session token, invitation code, card details, CVV or UPI PIN.",
-      "For a pending payment, use Projects → Site subscriptions → Recover missing payment updates. This checks existing provider records; it does not make another payment. An uncertain checkout or cancellation needs operator review, not repeated purchases.",
+      "For a pending payment, use My Sites → Manage site → Manage subscription → Refresh payment status. This checks existing payment records; it does not make another payment. Use Complete site and Renew site to pause and reopen a site. If a billing change remains unconfirmed, contact support before retrying.",
       "A public support address, merchant identity and response commitments must be published before customer launch. No unverified contact address is shown here.",
     ],
   },

@@ -99,10 +99,11 @@ export default function PricingPage() {
                 </p>
               </div>
               <div>
-                <h3>Manage future renewals</h3>
+                <h3>Complete and renew your site</h3>
                 <p>
-                  Cancel future renewals through Site subscriptions. Verified
-                  paid access continues through the paid period. <Link href="/policies/cancellation-refunds">Cancellation and refund information</Link>.
+                  Complete site in My Sites pauses billing and keeps your history
+                  read-only. Renew before paid expiry to resume the same subscription
+                  without another charge. <Link href="/policies/cancellation-refunds">Completion and renewal information</Link>.
                 </p>
               </div>
             </div>

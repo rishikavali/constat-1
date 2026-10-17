@@ -13,7 +13,7 @@ import { billingUiMode, billingCheckoutVisible } from "@/lib/billing-mode";
 import { billingDate, siteBillingDisplay, type SubscriptionDetails } from "@/lib/site-billing-display";
 import { SiteBillingSummary } from "./site-billing-summary";
 import { useSubscriptionDetails } from "./use-subscription-details";
-import { cancellationAccessMessage, renewalState, replacementRestriction, type SiteRenewalState } from "@/lib/site-renewal";
+import { renewalState, replacementRestriction, type SiteRenewalState } from "@/lib/site-renewal";
 
 type State = { status: string; effective_slots: number; period_end: string | null; subscription_status: string | null; requires_payment: boolean };
 type Management = SubscriptionDetails;
@@ -32,7 +32,6 @@ export function SiteSubscription({ organizationId, project, actions, onPaid }: {
   const management = provider.details;
   const [access, setAccess] = useState<SiteRenewalState | null>(null);
   const [accessError, setAccessError] = useState(false);
-  const [confirmCancel, setConfirmCancel] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const reconciling = useRef(false);
   const request = useRef(0);
@@ -80,23 +79,17 @@ export function SiteSubscription({ organizationId, project, actions, onPaid }: {
     const timer = window.setInterval(() => void load(), 5000);
     return () => { active = false; counter.current++; unsubscribe(); window.clearInterval(timer); };
   }, [project.id, supabase, retry]);
-  async function manage(action: "recover" | "cancel") {
+  async function recoverPayment() {
     if (reconciling.current) return;
     reconciling.current = true; setBusy(true); setMessage("");
     try {
       const response = await fetch(`/api/razorpay/${billingUiMode}-site-management`, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ organizationId, projectId: project.id, action }) });
+        body: JSON.stringify({ organizationId, projectId: project.id, action: "recover" }) });
       const data: Management & { error?: string } = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Subscription could not be checked.");
-      if (action === "recover") setMessage(data.result === "checked"
+      setMessage(data.result === "checked"
         ? `Payment status refreshed. ${data.more ? "Another refresh is needed to finish checking." : "No new payment was made."}`
         : data.result === "in_progress" ? "Another check is running. Try again shortly." : "No linked subscription yet. This site remains pending.");
-      if (action === "cancel") {
-        setConfirmCancel(false);
-        setMessage(data.result === "accepted" ? `Cancellation accepted for the end of the paid period. ${cancellationAccessMessage(access)}`
-          : data.result === "already_ended" ? "This subscription has already ended."
-            : "Cancellation was already requested. Check subscription details; an uncertain response needs support review.");
-      }
       await provider.refresh();
       setRetry(n => n + 1);
     } catch (e) { setMessage(e instanceof Error ? e.message : "Subscription could not be checked."); }
@@ -116,7 +109,7 @@ export function SiteSubscription({ organizationId, project, actions, onPaid }: {
       setMessage("Payment status could not be refreshed. Please try again.");
       return;
     } finally { setBusy(false); }
-    await manage("recover");
+    await recoverPayment();
   }
   return <section id={`subscription-${project.id}`} className="site-subscription" aria-label={`Subscription for ${project.name}`}>
     <div className="site-subscription-summary">{summary}</div>
@@ -147,17 +140,9 @@ export function SiteSubscription({ organizationId, project, actions, onPaid }: {
               <RazorpayTestCheckout controller={checkout} siteCount={1} disabled={busy} />}
           </div>}
           {access && !access.canTrack && !access.completed && access.nextPeriodStart && <p>No additional payment is needed for the scheduled period.</p>}
-          {management?.subscriptionStatus === "active" && management.cancellation === "none" && !access?.completed &&
-            (!access?.billingHold || access.billingHold === "active") && !confirmCancel &&
-            <Button type="button" variant="secondary" disabled={busy} onClick={() => setConfirmCancel(true)}>Cancel renewal</Button>}
           {management?.retryUrl && <a className="btn btn-secondary" href={management.retryUrl} target="_blank" rel="noopener noreferrer">Update payment method</a>}
           {access && !access.canTrack && !access.completed && !access.nextPeriodStart && access.accessReason !== "refund_review" && management &&
             !management.replacementLinkId && !management.retryUrl && management.result === "status" && <p>Renewal is not yet available for this subscription. Refresh payment status or <Link href="/policies/support">contact support</Link>.</p>}
-          {confirmCancel && <div role="group" aria-label="Confirm subscription cancellation">
-            <p>Stop this site’s future renewals? {cancellationAccessMessage(access)} Other sites and saved records are unchanged.</p>
-            <Button type="button" disabled={busy} onClick={() => void manage("cancel")}>Confirm period-end cancellation</Button>
-            <Button type="button" variant="secondary" disabled={busy} onClick={() => setConfirmCancel(false)}>Keep subscription</Button>
-          </div>}
           {state.requires_payment && state.status === "none" && !access?.completed && !confirmReplace && billingCheckoutVisible &&
             <RazorpayTestCheckout controller={checkout} siteCount={1} disabled={busy} />}
         </>}
