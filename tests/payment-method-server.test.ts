@@ -84,3 +84,16 @@ it("does not present overdue collection as a future-method update", async () => 
   m.invoices.mockResolvedValue({ items: [{ subscription_id: s.id, amount_due: 299900, status: "issued" }] });
   await expect(start()).rejects.toThrow("outstanding or in progress"); expect(rows).toHaveLength(0);
 });
+
+it("checks actual invoices before the ConStat cutoff and rechecks provider state on refresh", async () => {
+  const due = { ...s, charge_at: now.getTime()/1000 + 72*3600 };
+  m.provider.mockResolvedValue({ link, read: async () => due });
+  await expect(start()).rejects.toThrow("ConStat safeguard");
+  expect(m.invoices).toHaveBeenCalled(); expect(rows).toHaveLength(0);
+  m.invoices.mockResolvedValue({ items: [{ subscription_id: s.id, amount_due: 299900, status: "issued" }] });
+  await expect(start()).rejects.toThrow("outstanding or in progress");
+  m.invoices.mockResolvedValue({ items: [] });
+  m.provider.mockResolvedValue({ link, read: async () => s });
+  expect((await managePaymentMethod({ ...body, action: "status" },"actor","test",site)).restriction).toBeNull();
+  expect((await start()).subscriptionId).toBe(s.id);
+});

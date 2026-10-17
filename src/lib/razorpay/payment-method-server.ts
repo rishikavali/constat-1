@@ -5,7 +5,7 @@ import { testSubscriptionManagement } from "./backend";
 import { liveSubscriptionManagement } from "./live-backend";
 import { fetchTestInvoices, fetchTestPayment, fetchTestToken, razorpayTestKeyId } from "./client";
 import { fetchLiveInvoices, fetchLivePayment, fetchLiveToken, razorpayLiveKeyId } from "./live-client";
-import { maskedMethod, methodBinding, methodConfirmation, methodSnapshot, paymentMethodRestriction, sameMethodCycle, type MethodSnapshot, type PaymentMethodDetails } from "./payment-method";
+import { maskedMethod, methodBinding, methodConfirmation, methodSnapshot, paymentMethodRestriction, paymentMethodTimingRestriction, sameMethodCycle, type MethodSnapshot, type PaymentMethodDetails } from "./payment-method";
 import { verifySubscriptionCheckoutSignature } from "./verification";
 import type { Json } from "../supabase/database.types";
 import type { PaymentMethodUpdate } from "../supabase/payment-method.types";
@@ -33,6 +33,8 @@ export async function managePaymentMethod(body: MethodRequest, actor: string, mo
     if (invoices.items.some(i => i.subscription_id === subscription.id && i.amount_due > 0 && ["issued", "partially_paid"].includes(i.status)))
       restriction = "A payment is outstanding or in progress. Review that payment first; this action will not collect overdue charges as a future-method update.";
   }
+  // Prefer an actual payment/lifecycle restriction over the conservative cutoff.
+  restriction ??= paymentMethodTimingRestriction(subscription);
   const supported = subscription.payment_method === "card"
     ? "Razorpay offers supported cards, UPI or bank mandates according to your account and bank."
     : "Razorpay supports switching this mandate to a card. Switching to another UPI or bank mandate is not supported.";

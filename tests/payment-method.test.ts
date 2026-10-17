@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { methodConfirmation, methodSnapshot, paymentMethodRestriction, maskedMethod, sameMethodCycle } from "@/lib/razorpay/payment-method";
+import { methodConfirmation, methodSnapshot, paymentMethodRestriction, paymentMethodTimingRestriction, paymentMethodCutoff, maskedMethod, sameMethodCycle } from "@/lib/razorpay/payment-method";
 import { subscription, payment } from "./fixtures/razorpay";
 import type { SiteRenewalState } from "@/lib/site-renewal";
 const now = Date.parse("2026-01-10T00:00:00Z");
@@ -26,9 +26,25 @@ describe("future-renewal method eligibility", () => {
   it("separates overdue collection from future billing", () => {
     expect(paymentMethodRestriction(site, { ...s, status: "pending" }, "none", now)).toContain("outstanding payment");
   });
-  it("blocks pre-debit preparation, unknown binding and scheduled changes", () => {
-    for (const patch of [{ charge_at: now / 1000 + 3 * 86400 }, { card_mandate_id: undefined }, { has_scheduled_changes: true }, { current_start: now / 1000 + 1 }])
+  it("blocks unknown binding and scheduled changes", () => {
+    for (const patch of [{ card_mandate_id: undefined }, { has_scheduled_changes: true }, { current_start: now / 1000 + 1 }])
       expect(paymentMethodRestriction(site, { ...s, ...patch }, "none", now)).toBeTruthy();
+  });
+  it("labels the exact 72-hour boundary as a ConStat safeguard, independent of token age", () => {
+    const due = { ...s, charge_at: now / 1000 + 72 * 3600 };
+    expect(paymentMethodCutoff(due)).toBe(now);
+    expect(paymentMethodTimingRestriction(due, now - 1)).toBeNull();
+    for (const time of [now, now + 1]) {
+      const message = paymentMethodTimingRestriction(due, time)!;
+      expect(message).toContain("ConStat safeguard");
+      expect(message).toContain("10 Jan 2026");
+      expect(message).toContain("IST");
+      expect(message).toContain("no outstanding invoice");
+    }
+    expect(paymentMethodTimingRestriction({ ...s, charge_at: null }, now)).toContain("not confirmed");
+    // An old token does not cause the cutoff; a freshly confirmed new billing
+    // date outside the safeguard clears it, subject to other server checks.
+    expect(paymentMethodTimingRestriction({ ...due, charge_at: due.charge_at + 86400 }, now)).toBeNull();
   });
 });
 describe("provider confirmation", () => {

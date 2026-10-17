@@ -16,10 +16,42 @@ completed or paused sites keep Complete/Renew lifecycle controls.
 
 Razorpay documents card → card/UPI/eMandate, UPI → card, and eMandate → card.
 Availability in hosted Checkout depends on the merchant, method and bank. The app
-does not offer unsupported UPI → UPI or eMandate switches. A conservative three-day
-pre-debit window and outstanding-invoice check block initiating updates near a
-payment already being prepared. No claim is made about an actual future debit
-until that debit occurs.
+does not offer unsupported UPI → UPI or eMandate switches. No claim is made about
+an actual future debit until that debit occurs.
+
+### Reviewed cutoff (17 October 2026)
+
+The 72-hour cutoff is **ConStat's conservative safeguard**, not a documented
+Razorpay prohibition on changing a card. Razorpay's FAQ mentions 24 hours for
+pre-debit initiation, then describes 36 hours for domestic-card processing. It
+also describes eMandate holiday handling that can move a charge three days
+earlier. The documented subscription entity exposes the next charge timestamp,
+status and scheduled changes, but no definitive flag showing whether the bank
+has started preparing a debit or which mandate an in-flight debit will use.
+An active status and absence of an issued invoice are therefore not proof that
+preparation has not started. Retain the existing buffer until provider guidance
+or an authoritative preparation signal supports a narrower rule; do not claim
+72 hours is required by Razorpay or that it guarantees safety across all banks.
+
+The server first checks verified current paid access, lifecycle/cancellation,
+provider state, scheduled changes and outstanding invoices. It then blocks at
+or after `charge_at - 72 hours`, including an unknown or past next-charge date.
+The interface identifies this as a ConStat safeguard, gives the cutoff in IST
+and offers Refresh payment status. Updates become available again only after
+fresh provider/site reads satisfy all guards: confirmed current paid access,
+active subscription, no outstanding invoice/scheduled change, and the next
+charge beyond the safeguard. An elapsed clock or failed charge alone cannot
+clear the restriction. No fixed automatic-resume time is promised.
+
+Razorpay's **separate Test Mode rule** allows subsequent simulated debits only
+within three days of card-token creation. That is token validity measured from
+creation, not a pre-billing cutoff. Its 72-hour AFA link lifetime for larger
+charges is another separate rule and is not used for ConStat's ₹2,999 plan.
+
+Provider references for this distinction:
+- https://razorpay.com/docs/payments/subscriptions/faqs/ (Cards; Emandate)
+- https://razorpay.com/docs/api/payments/subscriptions/entity/
+- https://razorpay.com/docs/payments/subscriptions/test/
 
 ## Verification and persistence
 

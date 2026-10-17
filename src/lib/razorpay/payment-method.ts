@@ -1,5 +1,21 @@
 import type { RazorpayPayment, RazorpaySubscription, RazorpayToken } from "./client";
 import type { SiteRenewalState } from "../site-renewal";
+import { billingDate } from "../site-billing-display";
+
+// ConStat safeguard, NOT a Razorpay card-update requirement or Test Mode token
+// lifetime. Provider docs describe 24/36-hour preparation and earlier eMandate
+// debits around holidays, but the subscription API exposes no definitive
+// preparation flag. See docs/payment-method-management.md before changing it.
+export const METHOD_UPDATE_SAFEGUARD_MS = 72 * 60 * 60 * 1000;
+export function paymentMethodCutoff(s: RazorpaySubscription) {
+  return s.charge_at ? s.charge_at * 1000 - METHOD_UPDATE_SAFEGUARD_MS : null;
+}
+export function paymentMethodTimingRestriction(s: RazorpaySubscription, now = Date.now()) {
+  const cutoff = paymentMethodCutoff(s);
+  if (cutoff === null) return "Razorpay has not confirmed the next billing date. Refresh payment status before changing payment details.";
+  if (now < cutoff) return null;
+  return `ConStat safeguard: payment-method updates are unavailable from ${billingDate(new Date(cutoff).toISOString())}, 72 hours before the next billing date. Razorpay does not expose a definitive payment-preparation status. Updates resume after Razorpay confirms this payment and a new future billing date, with no outstanding invoice. Refresh payment status to check. The existing method may be used for this payment.`;
+}
 
 export type MethodSnapshot = Pick<RazorpaySubscription, "id" | "plan_id" | "quantity" | "current_start" | "current_end" | "charge_at" | "paid_count" | "customer_id" | "token_id" | "card_mandate_id">;
 export const methodSnapshot = (s: RazorpaySubscription): MethodSnapshot => ({ id: s.id, plan_id: s.plan_id, quantity: s.quantity,
@@ -16,9 +32,6 @@ export function paymentMethodRestriction(site: SiteRenewalState, s: RazorpaySubs
   if (["pending", "halted"].includes(s.status)) return "A renewal payment needs attention. Use Review overdue payment below; Razorpay may collect the outstanding payment. This is separate from changing future billing details.";
   if (!site.requiresPayment || !site.canTrack || !site.periodEnd || Date.parse(site.periodEnd) <= now) return "Current verified paid access is required. Updating payment details does not unlock this site.";
   if (s.status !== "active" || !s.current_start || s.current_start * 1000 > now || !s.current_end || s.current_end * 1000 <= now) return "The subscription is not active for the current paid period. Refresh payment status before continuing.";
-  // RBI pre-debit processing can begin before the nominal charge date. Avoid
-  // representing an in-flight debit as a change for future billing only.
-  if (!s.charge_at || s.charge_at * 1000 - now <= 3 * 86400_000) return "The next payment may already be in preparation. Change payment details after it completes; the current method may be used for that payment.";
   if (s.has_scheduled_changes) return "A subscription change is already scheduled. Wait for it to finish before changing payment details.";
   if (!["card", "upi", "emandate"].includes(s.payment_method ?? "") || !s.customer_id || !methodBinding(s)) return "Razorpay has not provided enough verified payment-method details to safely start an update. Contact support.";
   return null;
