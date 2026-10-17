@@ -30,6 +30,9 @@ describe("future-renewal method eligibility", () => {
     for (const patch of [{ card_mandate_id: undefined }, { has_scheduled_changes: true }, { current_start: now / 1000 + 1 }])
       expect(paymentMethodRestriction(site, { ...s, ...patch }, "none", now)).toBeTruthy();
   });
+  it("explains an advanced provider cycle without suggesting current site access is lost", () => {
+    expect(paymentMethodRestriction(site, { ...s, current_start: now / 1000 + 1 }, "none", now)).toContain("Your separately verified current site access is unchanged");
+  });
   it("labels the exact 72-hour boundary as a ConStat safeguard, independent of token age", () => {
     const due = { ...s, charge_at: now / 1000 + 72 * 3600 };
     expect(paymentMethodCutoff(due)).toBe(now);

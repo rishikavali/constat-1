@@ -31,7 +31,9 @@ export function paymentMethodRestriction(site: SiteRenewalState, s: RazorpaySubs
   if (cancellation !== "none" || ["cancelled", "completed", "expired"].includes(s.status)) return "This subscription is ending or has ended. Payment details cannot restart it; use the site's renewal action when available.";
   if (["pending", "halted"].includes(s.status)) return "A renewal payment needs attention. Use Review overdue payment below; Razorpay may collect the outstanding payment. This is separate from changing future billing details.";
   if (!site.requiresPayment || !site.canTrack || !site.periodEnd || Date.parse(site.periodEnd) <= now) return "Current verified paid access is required. Updating payment details does not unlock this site.";
-  if (s.status !== "active" || !s.current_start || s.current_start * 1000 > now || !s.current_end || s.current_end * 1000 <= now) return "The subscription is not active for the current paid period. Refresh payment status before continuing.";
+  if (s.status !== "active" || !s.current_start || s.current_start * 1000 > now || !s.current_end || s.current_end * 1000 <= now) return s.status === "active" && s.current_start && s.current_start * 1000 > now
+    ? "Razorpay reports a future billing cycle. Payment-method updates are unavailable while that cycle is in the future. Your separately verified current site access is unchanged."
+    : "The subscription is not active for the current paid period. Refresh payment status before continuing.";
   if (s.has_scheduled_changes) return "A subscription change is already scheduled. Wait for it to finish before changing payment details.";
   if (!["card", "upi", "emandate"].includes(s.payment_method ?? "") || !s.customer_id || !methodBinding(s)) return "Razorpay has not provided enough verified payment-method details to safely start an update. Contact support.";
   return null;
