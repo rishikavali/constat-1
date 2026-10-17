@@ -5,7 +5,7 @@ import { notifySiteAccessChanged } from "@/lib/site-access-refresh";
 import { toast } from "sonner";
 import { useStore } from "./store";
 import { Button, Modal } from "./ui";
-import { renewalMessage, renewalState, type SiteRenewalState } from "@/lib/site-renewal";
+import { renewalMessage, renewalState, prepaidCoverageMessage, type SiteRenewalState } from "@/lib/site-renewal";
 
 export function RenewSiteButton({ project }: { project: { id: string; name: string; organization_id: string } }) {
   const { role, refreshWorkspace, selectWorkspace } = useStore();
@@ -42,6 +42,7 @@ export function RenewSiteButton({ project }: { project: { id: string; name: stri
     <Modal open={open} onClose={() => { if (!busy) setOpen(false); }} title={`Renew ${project.name}?`} description="Reopen the same site and keep all its history.">
       <p>Renew before paid expiry to use the remaining paid time without another charge. A paused subscription resumes its original schedule; an already cancelled subscription is not restarted. After expiry, a new verified payment starts a new billing cycle. The inactive gap is not charged.</p>
       {state && <p>{renewalMessage(state)}</p>}
+      {state && prepaidCoverageMessage(state) && <p>{prepaidCoverageMessage(state)}</p>}
       {busy && <p role="status">Checking this site’s access…</p>}
       {error && <p role="alert" className="error-message">{error}</p>}
       <div className="form-actions">

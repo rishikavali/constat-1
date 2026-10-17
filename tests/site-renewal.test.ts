@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { renewalMessage, renewalState, type SiteRenewalState } from "../src/lib/site-renewal";
+import { renewalMessage, renewalState, prepaidCoverageMessage, expireCachedSiteAccess, type SiteRenewalState } from "../src/lib/site-renewal";
 
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), site: vi.fn(), preview: vi.fn(), reopen: vi.fn(), hold: vi.fn(), settle: vi.fn(), role: "Super Admin" }));
 vi.mock("@/lib/site-subscription-hold-server", () => ({ beginSiteHold: mocks.hold, settleSiteHold: mocks.settle }));
@@ -19,6 +19,14 @@ const site = "91499a0b-1f64-4483-9155-4947930bc13a";
 const company = "267656d7-80f8-4793-9c8b-61d2f5b26056";
 const state: SiteRenewalState = { projectId: site, completed: true, reopened: false, hasCompletion: true,
   periodEnd: "2026-10-29T18:30:00Z", requiresPayment: true, canTrack: false, renewalNeeded: false };
+it("shows prepaid dates separately and never uses them to extend current access", () => {
+  const value={...state,completed:false,canTrack:true,periodEnd:"2026-11-16T18:30:00Z",nextPeriodStart:"2026-11-16T18:30:00Z",nextPeriodEnd:"2026-12-16T18:30:00Z"};
+  expect(prepaidCoverageMessage(value)).toContain("17 Nov 2026, 12:00 am IST to 17 Dec 2026, 12:00 am IST");
+  expect(renewalState(value,site).periodEnd).toBe(value.periodEnd);
+  expect(expireCachedSiteAccess(value,Date.parse(value.periodEnd)).canTrack).toBe(false);
+  expect(()=>renewalState({...value,nextPeriodEnd:value.nextPeriodStart},site)).toThrow();
+  expect(prepaidCoverageMessage(state)).toBeNull();
+});
 const request = (body: object, origin = "https://constat-staging-app.vercel.app") => POST(new NextRequest(`https://constat-staging-app.vercel.app/api/sites/${site}/renew`, {
   method: "POST", headers: { origin, "Content-Type": "application/json" }, body: JSON.stringify(body),
 }), { params: Promise.resolve({ projectId: site }) });

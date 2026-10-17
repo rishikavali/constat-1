@@ -14,7 +14,7 @@ import { billingDate, siteBillingDisplay, type SubscriptionDetails } from "@/lib
 import { PaymentMethod, usePaymentMethod } from "./payment-method";
 import { SiteBillingSummary } from "./site-billing-summary";
 import { useSubscriptionDetails } from "./use-subscription-details";
-import { renewalState, replacementRestriction, type SiteRenewalState } from "@/lib/site-renewal";
+import { renewalState, replacementRestriction, prepaidCoverageMessage, type SiteRenewalState } from "@/lib/site-renewal";
 
 type State = { status: string; effective_slots: number; period_end: string | null; subscription_status: string | null; requires_payment: boolean };
 type Management = SubscriptionDetails;
@@ -131,6 +131,7 @@ export function SiteSubscription({ organizationId, project, actions, onPaid }: {
         {summary}
         {access && <p><strong>{access.requiresPayment ? "Monthly · ₹2,999 per site, including GST" : "Free site"}</strong></p>}
         {display?.nextPayment && display.accessEnd && <p>Paid access until {billingDate(display.accessEnd)}.</p>}
+        {access && prepaidCoverageMessage(access) && <p>{prepaidCoverageMessage(access)}</p>}
         {provider.error && <p role="alert">Renewal details could not be loaded. Your access status is shown above.</p>}
         {message && <p role="status">{message}</p>}
         {state?.requires_payment && <PaymentMethod controller={paymentMethod} />}

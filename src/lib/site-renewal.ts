@@ -10,6 +10,7 @@ export type SiteRenewalState = {
   renewalNeeded: boolean;
   access?: string;
   nextPeriodStart?: string | null;
+  nextPeriodEnd?: string | null;
   accessReason?: "refund_review" | "scheduled" | "no_current_period" | null;
   billingHold?: "pausing" | "paused" | "resuming" | "active" | "ending" | "ended" | null;
   billingHoldError?: string | null;
@@ -25,10 +26,18 @@ export function renewalState(value: unknown, projectId: string): SiteRenewalStat
     throw new Error("Site renewal could not be checked.");
   }
   if (state.nextPeriodStart != null && (typeof state.nextPeriodStart !== "string" || !Number.isFinite(Date.parse(state.nextPeriodStart))) ||
+      state.nextPeriodEnd != null && (typeof state.nextPeriodEnd !== "string" || !Number.isFinite(Date.parse(state.nextPeriodEnd)) || !state.nextPeriodStart || Date.parse(state.nextPeriodEnd) <= Date.parse(state.nextPeriodStart)) ||
       state.accessReason != null && !["refund_review", "scheduled", "no_current_period"].includes(state.accessReason)) {
     throw new Error("Site renewal could not be checked.");
   }
   return state;
+}
+
+/** Informational only: future coverage never becomes a current access grant. */
+export function prepaidCoverageMessage(state: Pick<SiteRenewalState, "nextPeriodStart" | "nextPeriodEnd">) {
+  if (!state.nextPeriodStart) return null;
+  const date = (value: string) => `${new Date(value).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST`;
+  return `Additional prepaid coverage: ${date(state.nextPeriodStart)}${state.nextPeriodEnd ? ` to ${date(state.nextPeriodEnd)}` : ""}. It becomes eligible only when that period begins; completion keeps the site read-only until reopened.`;
 }
 
 export function renewalMessage(state: SiteRenewalState) {

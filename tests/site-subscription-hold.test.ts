@@ -8,6 +8,15 @@ const active={id:'sub_test',status:'active',current_start:start/1000,current_end
 const paused={...active,status:'paused',charge_at:null};
 function io(before:RazorpaySubscription=active,after:RazorpaySubscription=paused){ return {read:vi.fn().mockResolvedValue(before),dispatch:vi.fn().mockResolvedValue(true),mutate:vi.fn().mockResolvedValue(after),finish:vi.fn().mockImplementation(async()=>({...hold,phase:after.status==='active'?'active':'paused'})),fail:vi.fn().mockResolvedValue(undefined)}; }
 describe('resumable completion',()=>{
+ it('pauses and resumes a separately verified prepaid provider cycle without moving its schedule',async()=>{
+   const future={...active,current_start:end/1000,current_end:end/1000+30*86400,charge_at:end/1000+30*86400,paid_count:2};
+   const h={...hold,period_start:new Date(future.current_start!*1000).toISOString(),period_end:new Date(future.current_end!*1000).toISOString(),next_charge_at:new Date(future.charge_at!*1000).toISOString(),paid_count:2};
+   const stopped={...future,status:'paused',charge_at:null};
+   const pause=io(future,stopped);await settleSubscriptionHold(h,pause,now);
+   expect(pause.mutate).toHaveBeenCalledExactlyOnceWith('pause');expect(pause.finish).toHaveBeenCalledWith(stopped);
+   const resume=io(stopped,future);await settleSubscriptionHold({...h,phase:'resuming'},resume,now);
+   expect(resume.mutate).toHaveBeenCalledExactlyOnceWith('resume');expect(resume.finish).toHaveBeenCalledWith(future);
+ });
  it('pauses immediately without a payment or date mutation',async()=>{const ops=io(); await settleSubscriptionHold(hold,ops,now);expect(ops.mutate).toHaveBeenCalledExactlyOnceWith('pause');expect(ops.finish).toHaveBeenCalledWith(paused);});
  it('resumes the same schedule before expiry',async()=>{const ops=io(paused,active);await settleSubscriptionHold({...hold,phase:'resuming'},ops,now);expect(ops.mutate).toHaveBeenCalledExactlyOnceWith('resume');});
  it.each(['authenticated','pending','halted','cancelled'])('does not pause %s',async status=>{const ops=io({...active,status});await expect(settleSubscriptionHold(hold,ops,now)).rejects.toThrow();expect(ops.mutate).not.toHaveBeenCalled();});
