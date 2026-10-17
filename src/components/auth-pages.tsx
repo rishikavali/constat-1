@@ -22,11 +22,17 @@ function loginDestination() {
 
 export function AuthPage({
   signup = false,
+  signupChoice = false,
+  employeeHref = "/signup/employee",
+  signupOptionsHref = "/signup",
   demoAccounts,
   paidEmail,
   initialNotice = "",
 }: {
   signup?: boolean;
+  signupChoice?: boolean;
+  employeeHref?: string;
+  signupOptionsHref?: string;
   demoAccounts?: readonly DemoAccount[];
   paidEmail?: string;
   initialNotice?: string;
@@ -106,30 +112,31 @@ export function AuthPage({
           <PublicBrand />
         </div>
         <div className="auth-form-wrap">
-          <Link href="/" className="back-home">
-            <ArrowLeft size={15} /> Back to Home
+          <Link href={signup && !paidEmail ? signupOptionsHref : "/"} className="back-home">
+            <ArrowLeft size={15} /> {signup && !paidEmail ? "Back to signup options" : "Back to Home"}
           </Link>
           <span className="eyebrow">{demoAccounts ? "EXPLORE THE DEMO" : "YOUR SITE WORKSPACE"}</span>
-          <h1>{paidEmail ? "Create your account." : signup ? "Choose how to join ConStat." : demoAccounts ? "Demo login" : "Welcome back."}</h1>
+          <h1>{paidEmail ? "Create your account." : signupChoice ? "Choose how to join ConStat" : signup ? "Join as an Employee" : demoAccounts ? "Demo login" : "Welcome back."}</h1>
           <p>
-            {paidEmail ? "Your first paid subscription period is verified. Use the same email to create your account and open your site." : signup
-              ? "Start a company with a paid subscription, or join an existing company through an Employee invitation."
+            {paidEmail ? "Your first paid subscription period is verified. Use the same email to create your account and open your site." : signupChoice
+              ? "Choose the registration path that fits your role."
+              : signup
+                ? "A valid invitation must match your signup email. Confirm your email, then log in, enter your invitation code and wait for Super Admin approval."
               : demoAccounts
                 ? "Copy an account’s email and password, then sign in to explore the sample site."
                 : "Sign in to see what’s happening on site."}
           </p>
-          {signup && !paidEmail && (
+          {signupChoice && (
             <div className="signup-choices" aria-label="Registration choices">
               <Link className="btn btn-secondary" href="/subscribe">
-                Start a company · ₹2,999/month
+                Start a company
               </Link>
-              <a className="btn btn-secondary" href="#employee-signup">
-                Join as an Employee · Free
-              </a>
-              <p>Employee signup requires a valid invitation for the email below. After confirming your email, enter the invitation code and wait for Super Admin approval.</p>
+              <Link className="btn btn-secondary" href={employeeHref}>
+                Join as an Employee
+              </Link>
             </div>
           )}
-          {signup && !paidEmail && <h2 id="employee-signup">Join as an Employee</h2>}
+          {!signupChoice && (
           <form onSubmit={handleSubmit(submit)} noValidate>
             {signup ? (
               <>
@@ -226,16 +233,17 @@ export function AuthPage({
               <ArrowRight size={17} />
             </Button>
           </form>
+          )}
           <p className="auth-switch">
-            {signup ? "Already have an account?" : "Don’t have an account?"}{" "}
-            <Link href={paidEmail ? "/login?next=/subscribe/complete" : signup ? "/login" : "/signup"}>
-              {signup ? "Login" : "Sign Up"}
+            {signup || signupChoice ? "Already have an account?" : "Don’t have an account?"}{" "}
+            <Link href={paidEmail ? "/login?next=/subscribe/complete" : signup || signupChoice ? "/login" : "/signup"}>
+              {signup || signupChoice ? "Login" : "Sign Up"}
             </Link>
           </p>
-          <p className="demo-disclaimer">
+          {!signupChoice && <p className="demo-disclaimer">
             <ShieldCheck size={16} /> {paidEmail ? "Your site opens after payment verification and email confirmation." :
               "Registered accounts and project access use Supabase. Registered machinery syncs too; demo accounts and their operational sample records stay in this browser."}
-          </p>
+          </p>}
         </div>
       </section>
     </main>

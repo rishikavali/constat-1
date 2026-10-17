@@ -1,4 +1,10 @@
 import { AuthPage } from "@/components/auth-pages";
-export default function Page() {
-  return <AuthPage signup />;
+import { signupPath } from "@/lib/signup-path";
+
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return <AuthPage signupChoice employeeHref={signupPath("/signup/employee", await searchParams)} />;
 }

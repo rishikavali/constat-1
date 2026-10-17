@@ -645,16 +645,6 @@
   justify-content: center;
   text-align: center;
 }
-.signup-choices p {
-  color: #666;
-  font-size: 12px;
-  line-height: 1.6;
-  margin: 2px 0 0;
-}
-.auth-form-wrap #employee-signup {
-  font-size: 19px;
-  margin: 0 0 14px;
-}
 .auth-form-wrap form {
   display: flex;
   flex-direction: column;
