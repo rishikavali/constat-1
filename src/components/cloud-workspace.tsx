@@ -8,7 +8,7 @@ import { SiteStartDateText, useSiteStartDates } from "./site-start-date";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { Building2, FolderKanban, Plus, ShieldCheck } from "lucide-react";
+import { FolderKanban, Plus, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { AuthGuard } from "./auth-guard";
 import { PublicBrand } from "./public-brand";
@@ -17,6 +17,7 @@ import { RazorpayTestCheckout, useSiteCheckout } from "./razorpay-test-checkout"
 import { billingCheckoutVisible } from "@/lib/billing-mode";
 import { useStore } from "./store";
 import { Button, Field, Modal, PageHeading, Table } from "./ui";
+import { EmptyIllustration } from "./empty-illustration";
 
 export function CompanyOnboarding() {
   const {
@@ -45,7 +46,7 @@ export function CompanyOnboarding() {
       <main className="status-page onboarding-page" id="main-content">
         <PublicBrand />
         <section className="status-card onboarding-card">
-          <Building2 size={32} />
+          <div className="onboarding-artwork"><EmptyIllustration kind={pendingMembership || inactiveMembership ? "employees" : "sites"} /></div>
           <span className="eyebrow">COMPANY SETUP</span>
           <h1>
             {inactiveMembership

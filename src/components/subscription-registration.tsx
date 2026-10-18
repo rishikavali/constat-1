@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { PublicBrand } from "./public-brand";
 import { Button, Field } from "./ui";
+import { EmptyIllustration } from "./empty-illustration";
 import { loadCheckout } from "./razorpay-test-checkout";
 import type {
   RegistrationDetails,
@@ -249,6 +250,7 @@ export function SubscriptionRegistration() {
       <RegistrationHeader />
       <div className="registration-layout">
         <section className="registration-intro">
+          <EmptyIllustration kind="sites" />
           <span className="eyebrow">START YOUR SITE SUBSCRIPTION</span>
           <h1>Subscribe, then open your company.</h1>
           <p>₹2,999 per site, per month, including GST. There is no trial.</p>
