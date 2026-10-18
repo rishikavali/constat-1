@@ -4,47 +4,42 @@ import {
   APPEARANCE_STORAGE_KEY,
   appearanceBootstrap,
   normalizeAppearance,
-  resolveAppearance,
 } from "../src/lib/appearance";
 
 describe("appearance preference", () => {
-  it("defaults to System and respects explicit preferences", () => {
-    expect(normalizeAppearance(null)).toBe("system");
-    expect(normalizeAppearance("invalid")).toBe("system");
+  it("defaults to Light, including invalid and legacy System preferences", () => {
+    expect(normalizeAppearance(null)).toBe("light");
+    expect(normalizeAppearance("invalid")).toBe("light");
+    expect(normalizeAppearance("system")).toBe("light");
     expect(normalizeAppearance("light")).toBe("light");
     expect(normalizeAppearance("dark")).toBe("dark");
-    expect(resolveAppearance("system", true)).toBe("dark");
-    expect(resolveAppearance("system", false)).toBe("light");
-    expect(resolveAppearance("light", true)).toBe("light");
-    expect(resolveAppearance("dark", false)).toBe("dark");
   });
 
   it.each([
-    [null, false, "system", "light"],
-    [null, true, "system", "dark"],
-    ["light", true, "light", "light"],
-    ["dark", false, "dark", "dark"],
-    ["unexpected", true, "system", "dark"],
+    [null, "light"],
+    ["system", "light"],
+    ["unexpected", "light"],
+    ["light", "light"],
+    ["dark", "dark"],
   ] as const)(
-    "sets the first-paint theme for stored value %s and device dark %s",
-    (stored, systemDark, appearance, theme) => {
+    "sets the first-paint theme for stored value %s without reading device appearance",
+    (stored, theme) => {
       const document = { documentElement: { dataset: {} as Record<string, string> } };
       runInNewContext(appearanceBootstrap, {
         document,
         localStorage: { getItem: (key: string) => key === APPEARANCE_STORAGE_KEY ? stored : null },
-        matchMedia: () => ({ matches: systemDark }),
+        matchMedia: () => { throw new Error("Device appearance must not be read"); },
       });
-      expect(document.documentElement.dataset).toEqual({ appearance, theme });
+      expect(document.documentElement.dataset).toEqual({ appearance: theme, theme });
     },
   );
 
-  it("renders with System when storage is inaccessible", () => {
+  it("renders Light when storage is inaccessible", () => {
     const document = { documentElement: { dataset: {} as Record<string, string> } };
     runInNewContext(appearanceBootstrap, {
       document,
       localStorage: { getItem: () => { throw new Error("blocked"); } },
-      matchMedia: () => ({ matches: true }),
     });
-    expect(document.documentElement.dataset).toEqual({ appearance: "system", theme: "dark" });
+    expect(document.documentElement.dataset).toEqual({ appearance: "light", theme: "light" });
   });
 });

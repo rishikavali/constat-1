@@ -21,7 +21,7 @@ export default async function RootLayout({
   const initialDemoMode = cookieStore.get(DEMO_MODE_COOKIE)?.value === "1";
 
   return (
-    <html lang="en" data-theme="light" data-appearance="system" suppressHydrationWarning>
+    <html lang="en" data-theme="light" data-appearance="light" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: appearanceBootstrap }} />
       </head>

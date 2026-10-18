@@ -1,33 +1,24 @@
-export type Appearance = "system" | "light" | "dark";
-export type ResolvedTheme = "light" | "dark";
+export type Appearance = "light" | "dark";
 
 export const APPEARANCE_STORAGE_KEY = "constat.appearance.v1";
 export const APPEARANCE_CHANGE_EVENT = "constat:appearance-change";
 
 export function normalizeAppearance(value: string | null): Appearance {
-  return value === "light" || value === "dark" ? value : "system";
-}
-
-export function resolveAppearance(
-  appearance: Appearance,
-  systemDark: boolean,
-): ResolvedTheme {
-  return appearance === "system" ? (systemDark ? "dark" : "light") : appearance;
+  return value === "dark" ? "dark" : "light";
 }
 
 export function readAppearance(): Appearance {
-  if (typeof window === "undefined") return "system";
+  if (typeof window === "undefined") return "light";
   try {
     return normalizeAppearance(window.localStorage.getItem(APPEARANCE_STORAGE_KEY));
   } catch {
-    return "system";
+    return "light";
   }
 }
 
 export function applyAppearance(appearance: Appearance): void {
-  const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   document.documentElement.dataset.appearance = appearance;
-  document.documentElement.dataset.theme = resolveAppearance(appearance, systemDark);
+  document.documentElement.dataset.theme = appearance;
 }
 
 export function saveAppearance(appearance: Appearance): void {
@@ -41,4 +32,4 @@ export function saveAppearance(appearance: Appearance): void {
 }
 
 // Runs in <head> while the document is parsed, before any themed content paints.
-export const appearanceBootstrap = `(function(){var a="system";try{var v=localStorage.getItem("${APPEARANCE_STORAGE_KEY}");if(v==="light"||v==="dark")a=v}catch(e){}var d=matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.dataset.appearance=a;document.documentElement.dataset.theme=a==="system"?(d?"dark":"light"):a})()`;
+export const appearanceBootstrap = `(function(){var a="light";try{if(localStorage.getItem("${APPEARANCE_STORAGE_KEY}")==="dark")a="dark"}catch(e){}document.documentElement.dataset.appearance=a;document.documentElement.dataset.theme=a})()`;

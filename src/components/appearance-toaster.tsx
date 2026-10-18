@@ -10,7 +10,7 @@ import {
 } from "@/lib/appearance";
 
 export function AppearanceToaster() {
-  const [appearance, setAppearance] = useState<Appearance>("system");
+  const [appearance, setAppearance] = useState<Appearance>("light");
 
   useEffect(() => {
     const sync = () => setAppearance(readAppearance());

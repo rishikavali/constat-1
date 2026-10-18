@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Check, CircleHelp, Lightbulb, Monitor, Moon, Sun } from "lucide-react";
+import { Check, CircleHelp, Lightbulb, Moon, Sun } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
@@ -16,7 +16,6 @@ import { FEEDBACK_MAX_LENGTH, FEEDBACK_MIN_LENGTH } from "@/lib/feedback";
 import { Button, Modal } from "./ui";
 
 const choices = [
-  { value: "system", label: "System", icon: Monitor },
   { value: "light", label: "Light", icon: Sun },
   { value: "dark", label: "Dark", icon: Moon },
 ] as const;
@@ -28,7 +27,7 @@ export function SidebarUtilities({ companyId, demo = false, shortcut = false }: 
 }) {
   const pathname = usePathname();
   const popupId = useId();
-  const [appearance, setAppearance] = useState<Appearance>("system");
+  const [appearance, setAppearance] = useState<Appearance>("light");
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [message, setMessage] = useState("");
@@ -124,7 +123,7 @@ export function SidebarUtilities({ companyId, demo = false, shortcut = false }: 
           aria-controls={popupId}
           onClick={() => setAppearanceOpen((open) => !open)}
         >
-          {appearance === "dark" ? <Moon size={18} /> : appearance === "light" ? <Sun size={18} /> : <Monitor size={18} />}
+          {appearance === "dark" ? <Moon size={18} /> : <Sun size={18} />}
         </button>
         {appearanceOpen && (
           <div
