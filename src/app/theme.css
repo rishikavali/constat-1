@@ -34,6 +34,10 @@
   --illustration-line: #69717d;
   --illustration-window: #68717d;
   --illustration-glow: #b8bec7;
+  --illustration-tile-top: #ffffff;
+  --illustration-tile-bottom: #dde1e7;
+  --illustration-tile-light: #ffffff;
+  --illustration-tile-rim: #c8cdd4;
 }
 
 :root[data-theme="dark"] {
@@ -71,6 +75,10 @@
   --illustration-line: #a4abb4;
   --illustration-window: #1c2229;
   --illustration-glow: #aeb5bf;
+  --illustration-tile-top: #282c32;
+  --illustration-tile-bottom: #0b0d10;
+  --illustration-tile-light: #f2f4f8;
+  --illustration-tile-rim: #555b63;
   --illumination-rim: #ffffff24;
   --illumination-edge: #ffffff1b;
   --illumination-inner: #f1f4ff16;
@@ -450,9 +458,10 @@ tbody tr:hover { background: var(--surface-hover); }
 .empty-illustration-object {
   transform-box: view-box;
   transform-origin: 50% 65%;
-  animation: illustration-turn 8s ease-in-out infinite alternate;
+  animation: illustration-turn 6s ease-in-out infinite alternate;
   animation-play-state: paused;
 }
+.illustration-tile-light { animation: illustration-tile-glow 6s ease-in-out infinite alternate; animation-play-state: paused; }
 .illustration-moving-part, .illustration-material-layer, .illustration-crane-arm {
   animation: illustration-detail 6s ease-in-out infinite alternate;
   animation-play-state: paused;
@@ -462,7 +471,7 @@ tbody tr:hover { background: var(--surface-hover); }
 .illustration-material-layer:nth-of-type(3) { animation-delay: -4s; }
 .illustration-crane-arm { transform-box: view-box; transform-origin: 56% 20%; animation-name: illustration-crane; }
 .empty-artwork[data-motion="playing"]::before,
-.empty-artwork[data-motion="playing"] :is(.empty-illustration-object, .illustration-moving-part, .illustration-material-layer, .illustration-crane-arm) { animation-play-state: running; }
+.empty-artwork[data-motion="playing"] :is(.empty-illustration-object, .illustration-tile-light, .illustration-moving-part, .illustration-material-layer, .illustration-crane-arm) { animation-play-state: running; }
 .empty-artwork-pause {
   position: absolute;
   right: 0;
@@ -492,11 +501,12 @@ tbody tr:hover { background: var(--surface-hover); }
 .dashboard-section-illustrated h3 { margin: 1px 0 5px; }
 .dashboard-section-illustrated a { margin-top: 10px; }
 @keyframes illustration-arrive { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
-@keyframes illustration-turn { from { transform: translate(-1px, 0) rotate(-2deg); filter: brightness(.97); } to { transform: translate(1px, -2px) rotate(2deg); filter: brightness(1.08); } }
+@keyframes illustration-turn { from { transform: translate(-2px, 0) rotate(-3deg); filter: brightness(.95); } to { transform: translate(2px, -3px) rotate(3deg); filter: brightness(1.12); } }
 @keyframes illustration-detail { from { transform: translateY(0); opacity: .88; } to { transform: translateY(-2px); opacity: 1; } }
 @keyframes illustration-material-glint { from { opacity: .82; filter: brightness(.96); } to { opacity: 1; filter: brightness(1.07); } }
 @keyframes illustration-crane { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
 @keyframes illustration-ambient { from { opacity: .27; transform: scale(.94); } to { opacity: .48; transform: scale(1.03); } }
+@keyframes illustration-tile-glow { from { opacity: .62; } to { opacity: .94; } }
 
 /* Interaction feedback uses transforms and colours; content stays in place. */
 .btn, .icon-button, .sidebar-utility, .nav-link, .nav-group-toggle,
@@ -590,7 +600,7 @@ tbody tr:hover { background: var(--surface-hover); }
 :root[data-theme="dark"] :is(.search-input,.help-search) input:focus { border: 0; box-shadow: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .empty-illustration, .empty-artwork::before, .empty-illustration-object,
+  .empty-illustration, .empty-artwork::before, .empty-illustration-object, .illustration-tile-light,
   .illustration-moving-part, .illustration-material-layer, .illustration-crane-arm,
   .appearance-popover, .site-action-menu, .overlay[data-state="open"],
   .modal[data-state="open"], [data-sonner-toast][data-type="success"] [data-icon] { animation: none !important; }

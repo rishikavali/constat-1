@@ -63,6 +63,8 @@ export function EmptyIllustration({ kind }: { kind: EmptyIllustrationKind }) {
   const { ref, playing, paused, reduced, toggle } = useDecorativeMotion();
   const top = `${id}-top`;
   const side = `${id}-side`;
+  const tile = `${id}-tile`;
+  const tileLight = `${id}-tile-light`;
   return (
     <div ref={ref} className="empty-artwork" data-motion={playing ? "playing" : "paused"}>
     <svg className="empty-illustration" viewBox="0 0 192 148" width="192" height="148" fill="none" aria-hidden="true" focusable="false">
@@ -76,8 +78,19 @@ export function EmptyIllustration({ kind }: { kind: EmptyIllustrationKind }) {
           <stop offset="1" stopColor="var(--illustration-deep)" />
         </linearGradient>
         <radialGradient id={`${id}-glow`}><stop stopColor="var(--illustration-glow)" stopOpacity=".46" /><stop offset="1" stopColor="var(--illustration-glow)" stopOpacity="0" /></radialGradient>
+        <linearGradient id={tile} x1="45" y1="10" x2="150" y2="123" gradientUnits="userSpaceOnUse">
+          <stop stopColor="var(--illustration-tile-top)" />
+          <stop offset="1" stopColor="var(--illustration-tile-bottom)" />
+        </linearGradient>
+        <radialGradient id={tileLight} cx="0" cy="0" r="1" gradientTransform="translate(101 49) rotate(90) scale(85 74)" gradientUnits="userSpaceOnUse">
+          <stop stopColor="var(--illustration-tile-light)" stopOpacity=".42" />
+          <stop offset="1" stopColor="var(--illustration-tile-light)" stopOpacity="0" />
+        </radialGradient>
       </defs>
       <ellipse cx="96" cy="123" rx="72" ry="18" fill={`url(#${id}-glow)`} />
+      <rect x="40" y="8" width="112" height="112" rx="23" fill={`url(#${tile})`} stroke="var(--illustration-tile-rim)" />
+      <rect className="illustration-tile-light" x="40" y="8" width="112" height="112" rx="23" fill={`url(#${tileLight})`} />
+      <g transform="translate(24 11) scale(.75)">
       <g className="empty-illustration-object" stroke="var(--illustration-line)" strokeWidth="1.2" strokeLinejoin="round">
         {kind === "sites" && <>
           <path d="M32 105 96 72l64 33-64 34-64-34Z" fill={`url(#${side})`} />
@@ -134,6 +147,7 @@ export function EmptyIllustration({ kind }: { kind: EmptyIllustrationKind }) {
           <path className="illustration-moving-part" d="M58 42 99 27l38 15-39 17-40-17Z" fill="var(--illustration-highlight)" />
           <path d="m69 61 19 7m-19 7 19 7m-19 7 19 7m20-29 19-8m-19 23 19-8m-19 23 19-8" strokeWidth="2" opacity=".62" />
         </>}
+      </g>
       </g>
     </svg>
     <button
