@@ -1,7 +1,7 @@
 "use client";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
-import { X, ChevronLeft, ChevronRight, Search, FolderOpen } from "lucide-react";
+import { X, ChevronLeft, ChevronRight, Search, FolderOpen, Building2, ClipboardList, Database, LayoutDashboard, Layers3, Package, SlidersHorizontal, Truck, UserRound, Users, Wallet } from "lucide-react";
 import { Children, createContext, useContext, useState } from "react";
 import { flushSync } from "react-dom";
 import { clsx } from "clsx";
@@ -10,6 +10,26 @@ import { defaultExtraParameters } from "@/lib/default-tracking";
 import { EmptyIllustration, type EmptyIllustrationKind } from "./empty-illustration";
 const ExternalDialogContext = createContext<null | (() => () => void)>(null);
 export const useExternalDialogHandoff = () => useContext(ExternalDialogContext);
+export function IconTile({ children, small = false }: { children: React.ReactNode; small?: boolean }) {
+  return <span className={clsx("icon-tile", small && "icon-tile-small")} aria-hidden="true">{children}</span>;
+}
+
+function headingIcon(title: string) {
+  const name = title.toLowerCase();
+  const iconProps = { size: 18, strokeWidth: 1.7 };
+  if (name === "site overview") return <LayoutDashboard {...iconProps} />;
+  if (name === "my sites") return <Building2 {...iconProps} />;
+  if (name.includes("daily work") || name.includes("activity") || name.includes("attendance")) return <ClipboardList {...iconProps} />;
+  if (/employee|workforce|labour|user/.test(name)) return <Users {...iconProps} />;
+  if (/material|cement|steel|inventory|stock|store/.test(name)) return <Package {...iconProps} />;
+  if (/machin|diesel/.test(name)) return <Truck {...iconProps} />;
+  if (/metric|tracking/.test(name)) return <SlidersHorizontal {...iconProps} />;
+  if (/account|expense|payment|purchase/.test(name)) return <Wallet {...iconProps} />;
+  if (name.includes("profile")) return <UserRound {...iconProps} />;
+  if (name.includes("data")) return <Database {...iconProps} />;
+  return <Layers3 {...iconProps} />;
+}
+
 export function Button({
   className,
   variant = "primary",
@@ -126,9 +146,12 @@ export function PageHeading({
   const display=useTrackingDisplay();
   return (
     <div className="page-heading">
-      <div>
-        <h1>{display?.overridden?display.config.name:title}</h1>
-        <p>{display?.overridden?display.config.description||description:description}</p>
+      <div className="page-heading-main">
+        <IconTile>{headingIcon(title)}</IconTile>
+        <div className="page-heading-copy">
+          <h1>{display?.overridden?display.config.name:title}</h1>
+          <p>{display?.overridden?display.config.description||description:description}</p>
+        </div>
       </div>
       {action}
     </div>
@@ -177,7 +200,7 @@ export function Stat({
     <div className="stat">
       <div className="stat-label">
         {label}
-        {icon}
+        {icon && <IconTile small>{icon}</IconTile>}
       </div>
       <strong>{value}</strong>
       {detail && <small>{detail}</small>}

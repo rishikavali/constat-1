@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BookOpen, Building2, ChevronRight, ClipboardList, CreditCard, Search, Users } from "lucide-react";
 import { useState } from "react";
 import { helpArticles, helpCategories, searchHelpArticles, type HelpCategory } from "@/lib/help-articles";
+import { IconTile } from "./ui";
 
 const categoryIcons = {
   "Getting started": Building2,
@@ -51,7 +52,7 @@ export function HelpPage({ slug }: { slug: string | null }) {
     <section className="help-page">
       <div className="help-heading">
         <div><span className="help-eyebrow">CONSTAT GUIDE</span><h1>Help</h1><p>Find a short guide for your next step.</p></div>
-        <BookOpen size={30} aria-hidden="true" />
+        <IconTile><BookOpen size={30} /></IconTile>
       </div>
       <label className="help-search">
         <Search size={20} aria-hidden="true" />
@@ -62,7 +63,7 @@ export function HelpPage({ slug }: { slug: string | null }) {
         {helpCategories.map((item) => {
           const Icon = categoryIcons[item.name];
           return <button key={item.name} type="button" className={`help-category ${category === item.name ? "is-active" : ""}`} aria-pressed={category === item.name} onClick={() => setCategory(category === item.name ? undefined : item.name)}>
-            <Icon size={20} aria-hidden="true" /><strong>{item.name}</strong><span>{item.description}</span>
+            <IconTile small><Icon size={20} /></IconTile><strong>{item.name}</strong><span>{item.description}</span>
           </button>;
         })}
       </div>
