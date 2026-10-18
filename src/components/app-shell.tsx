@@ -124,13 +124,33 @@ const groups = [
   },
 ];
 export function AppShell() {
-  const { db, ready, error, mode, selection, selectWorkspace, role, trackingMetricIds } =
+  const { db, ready, error, mode, user, selection, selectWorkspace, role, trackingMetricIds } =
     useStore();
   const pathname = usePathname();
   const activePath = pathname === "/accounts/history" ? "/accounts" : pathname;
   const { companyId: selectedCompany, projectId: selectedProject } = selection;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [pendingNavigation, setPendingNavigation] = useState<{
+    from: string;
+    to: string;
+    label: string;
+  } | null>(null);
+  const [lastPathname, setLastPathname] = useState(pathname);
+  if (lastPathname !== pathname) {
+    setLastPathname(pathname);
+    setPendingNavigation(null);
+  }
+  const pending = pendingNavigation?.from === pathname ? pendingNavigation : null;
+  const startNavigation = (to: string, label: string) => {
+    setMobileOpen(false);
+    if (to !== pathname) setPendingNavigation({ from: pathname, to, label });
+  };
+  useEffect(() => {
+    if (!pendingNavigation) return;
+    const timeout = window.setTimeout(() => setPendingNavigation(null), 15_000);
+    return () => window.clearTimeout(timeout);
+  }, [pendingNavigation]);
   const navigationToggle = useRef<HTMLButtonElement>(null);
   const collapseToggle = useRef<HTMLButtonElement>(null);
   const previouslyCollapsed = useRef(false);
@@ -210,9 +230,13 @@ export function AppShell() {
     (group) => isTrackingGroup(group.id) && !group.hidden,
   );
   const selectCompany = (id: string) => {
+    setPendingNavigation(null);
     selectWorkspace(id, "");
   };
-  const setProject = (id: string) => selectWorkspace(companyId, id);
+  const setProject = (id: string) => {
+    setPendingNavigation(null);
+    selectWorkspace(companyId, id);
+  };
   if (!ready)
     return (
       <div className="loading">
@@ -411,13 +435,14 @@ export function AppShell() {
         </div>
         <nav aria-label="Main navigation">
           {searchedGroups.map((g) => (
-            <Fragment key={`${projectId}:${pathname}:${g.id}`}>
+            <Fragment key={`${projectId}:${g.id}`}>
               <SidebarGroup
                 label={g.label}
                 description={"description" in g ? g.description : undefined}
                 href={"href" in g ? g.href : undefined}
                 active={g.id === activeGroupId}
-                onNavigate={() => setMobileOpen(false)}
+                pending={"href" in g && pending?.to === g.href}
+                onNavigate={() => startNavigation("href" in g ? g.href : "", g.label)}
                 initiallyOpen={g.items.some((item) => item.href === activePath) || g.id === activeGroupId}
                 hidden={g.hidden}
                 searchQuery={isTrackingGroup(g.id) ? searchQuery : ""}
@@ -433,7 +458,8 @@ export function AppShell() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={() => setMobileOpen(false)}
+                    onNavigate={() => startNavigation(item.href, item.label)}
+                    data-nav-pending={pending?.to === item.href ? "true" : undefined}
                     className={
                       activePath === item.href ? "nav-link active" : "nav-link"
                     }
@@ -577,13 +603,18 @@ export function AppShell() {
             </Link>
           )}
         </div>
-        {/* Project management belongs to the company. Selecting the site just
-            created must not discard its checkout continuation. Operational
-            pages still remount immediately on every project change. */}
+        {/* Keep the site access check across pages in the same site. A site,
+            identity, or role change still remounts the whole content tree. */}
         <main
-          key={`${pathname}:${pathname === "/my-sites" ? selectedCompany : projectId}:${role}`}
+          key={`${user?.id ?? "none"}:${companyId}:${projectId}:${role}`}
           id="main-content"
         >
+          {pending && (
+            <div className="navigation-feedback" role="status" aria-live="polite">
+              <span className="navigation-feedback-dot" aria-hidden="true" />
+              Opening {pending.label}…
+            </div>
+          )}
           {error && (
             <div className="error-message" role="alert">
               {error}
@@ -593,10 +624,10 @@ export function AppShell() {
           projectId &&
           !["/users", "/my-sites", "/profile", "/data", "/help"].includes(pathname) && !pathname.startsWith("/help/") ? (
             <CloudBillingGate key={projectId} projectId={projectId} showSubscriptionSummary={pathname !== "/dashboard"}>
-              <TrackingEntryGate path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{content}</TrackingDisplayProvider></TrackingEntryGate>
+              <TrackingEntryGate key={pathname} path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{content}</TrackingDisplayProvider></TrackingEntryGate>
             </CloudBillingGate>
           ) : (
-            <TrackingEntryGate path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{content}</TrackingDisplayProvider></TrackingEntryGate>
+            <TrackingEntryGate key={pathname} path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{content}</TrackingDisplayProvider></TrackingEntryGate>
           )}
           <footer className="page-footer">
             <span>ConStat · Construction Statistics Tracker</span>

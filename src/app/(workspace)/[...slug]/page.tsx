@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import { AppShell } from "@/components/app-shell";
-import { AuthGuard } from "@/components/auth-guard";
 
 export async function generateMetadata({
   params,
@@ -17,9 +15,5 @@ export async function generateMetadata({
 }
 
 export default function Page() {
-  return (
-    <AuthGuard>
-      <AppShell />
-    </AuthGuard>
-  );
+  return null;
 }

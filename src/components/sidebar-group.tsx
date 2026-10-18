@@ -14,6 +14,7 @@ export function SidebarGroup({
   searchQuery = "",
   href,
   active = false,
+  pending = false,
   onNavigate,
 }: {
   label: string;
@@ -25,9 +26,15 @@ export function SidebarGroup({
   searchQuery?: string;
   href?: string;
   active?: boolean;
+  pending?: boolean;
   onNavigate?: () => void;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
+  const [previousInitiallyOpen, setPreviousInitiallyOpen] = useState(initiallyOpen);
+  if (initiallyOpen !== previousInitiallyOpen) {
+    setPreviousInitiallyOpen(initiallyOpen);
+    if (initiallyOpen) setOpen(true);
+  }
   // Search expansion is temporary; toggling results never changes normal preferences.
   const [searchState, setSearchState] = useState({
     query: searchQuery,
@@ -85,7 +92,8 @@ export function SidebarGroup({
               description ? `${panelId}-description` : undefined
             }
             aria-current={active ? "page" : undefined}
-            onClick={onNavigate}
+            data-nav-pending={pending ? "true" : undefined}
+            onNavigate={onNavigate}
           >
             <span>{label}</span>
           </Link>

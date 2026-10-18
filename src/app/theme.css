@@ -136,6 +136,39 @@ input::placeholder, textarea::placeholder { color: var(--text-subtle); opacity: 
   background: var(--surface-hover);
   color: var(--foreground);
 }
+.nav-link[data-nav-pending="true"], .nav-group-page-link[data-nav-pending="true"] {
+  background: var(--surface-hover);
+  color: var(--foreground);
+}
+.navigation-feedback {
+  position: fixed;
+  z-index: 45;
+  top: 123px;
+  left: calc(228px + 28px);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: min(350px, calc(100vw - 48px));
+  padding: 9px 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 8px 25px #0002;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.navigation-feedback-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+  animation: navigation-pulse 850ms ease-in-out infinite alternate;
+}
+.sidebar-is-collapsed .navigation-feedback { left: 28px; }
+@keyframes navigation-pulse { to { opacity: .35; } }
 .nav-group-toggle:focus-visible,
 .nav-group-page-link:focus-visible,
 .nav-link:focus-visible,
@@ -271,6 +304,7 @@ tbody tr:hover { background: var(--surface-hover); }
   .topbar { height: 54px; padding-inline: 16px; }
   .project-bar { min-height: 58px; padding: 9px 16px; }
   main { padding: 22px 16px 0; }
+  .navigation-feedback, .sidebar-is-collapsed .navigation-feedback { top: 176px; left: 16px; }
 }
 @media (max-width: 600px) {
   .appearance-options { gap: 4px; }
@@ -528,6 +562,7 @@ tbody tr:hover { background: var(--surface-hover); }
 :root[data-theme="dark"] :is(.search-input,.help-search) input:focus { border: 0; box-shadow: none; }
 
 @media (prefers-reduced-motion: reduce) {
+  .navigation-feedback-dot { animation: none !important; }
   .empty-illustration, .appearance-popover, .site-action-menu, .overlay[data-state="open"],
   .modal[data-state="open"], [data-sonner-toast][data-type="success"] [data-icon] { animation: none !important; }
   .empty-illustration-object, .btn, .icon-button, .sidebar-utility,
