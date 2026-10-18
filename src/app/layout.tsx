@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { Toaster } from "sonner";
 import { StoreProvider } from "@/components/store";
+import { AppearanceRuntime } from "@/components/appearance-runtime";
+import { AppearanceToaster } from "@/components/appearance-toaster";
+import { appearanceBootstrap } from "@/lib/appearance";
 import { DEMO_MODE_COOKIE } from "@/lib/auth-mode";
 import "./globals.css";
 import "./public.css";
+import "./theme.css";
 export const metadata: Metadata = {
   title: "ConStat — Construction Statistics Tracker",
   description: "Simple, local construction site operations tracking.",
@@ -18,14 +21,18 @@ export default async function RootLayout({
   const initialDemoMode = cookieStore.get(DEMO_MODE_COOKIE)?.value === "1";
 
   return (
-    <html lang="en">
+    <html lang="en" data-theme="light" data-appearance="system" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: appearanceBootstrap }} />
+      </head>
       <body>
         <a className="skip-link" href="#main-content">
           Skip to content
         </a>
+        <AppearanceRuntime />
         <StoreProvider initialDemoMode={initialDemoMode}>
           {children}
-          <Toaster richColors position="bottom-right" closeButton />
+          <AppearanceToaster />
         </StoreProvider>
       </body>
     </html>

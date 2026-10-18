@@ -57,6 +57,8 @@ import {
 import { trackingItems } from "@/lib/tracking-workspace";
 import { VersionedTrackingPage } from "./versioned-tracking";
 import { TrackingDisplayProvider } from "./tracking-display";
+import { SidebarUtilities } from "./sidebar-utilities";
+import { HelpPage } from "./help-page";
 const groups = [
   {
     label: "",
@@ -232,8 +234,11 @@ export function AppShell() {
       <MySites {...props} onSelectCompany={selectCompany} />
     ) : pathname === "/data" && role === "Super Admin" ? (
       <DataManagement />
+    ) : pathname === "/help" || pathname.startsWith("/help/") ? (
+      <HelpPage slug={pathname === "/help" ? null : pathname.slice("/help/".length)} />
     ) : !projectId ? (
       <Empty
+        illustration="sites"
         title={
           role === "Employee"
             ? "No construction sites assigned yet"
@@ -482,6 +487,7 @@ export function AppShell() {
           ))}
         </nav>
         <div className="sidebar-bottom">
+          <SidebarUtilities companyId={companyId} demo={mode === "demo"} />
           <div className="sidebar-version">
             ConStat V1 beta
             <button
@@ -530,6 +536,7 @@ export function AppShell() {
             </strong>
           </div>
           <div className="topbar-right">
+            <SidebarUtilities companyId={companyId} demo={mode === "demo"} shortcut />
             <AccountMenu />
           </div>
         </header>
@@ -584,7 +591,7 @@ export function AppShell() {
           )}
           {mode === "supabase" &&
           projectId &&
-          !["/users", "/my-sites", "/profile", "/data"].includes(pathname) ? (
+          !["/users", "/my-sites", "/profile", "/data", "/help"].includes(pathname) && !pathname.startsWith("/help/") ? (
             <CloudBillingGate key={projectId} projectId={projectId} showSubscriptionSummary={pathname !== "/dashboard"}>
               <TrackingEntryGate path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{content}</TrackingDisplayProvider></TrackingEntryGate>
             </CloudBillingGate>

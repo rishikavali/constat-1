@@ -44,6 +44,12 @@ export type Database = {
   }
   public: {
     Tables: PaymentMethodTables & RegistrationTables & RazorpayTestTables & RazorpayLiveTables & {
+      feedback_submissions: {
+        Row: { id: string; request_id: string; profile_id: string; organization_id: string | null; message: string; page_path: string; created_at: string };
+        Insert: { id?: string; request_id: string; profile_id: string; organization_id?: string | null; message: string; page_path: string; created_at?: string };
+        Update: never;
+        Relationships: [];
+      };
       site_deletions: { Row: import("../site-deletion").SiteDeletion; Insert: never; Update: never; Relationships: [] };
       site_subscription_holds: { Row: SubscriptionHold; Insert: never; Update: never; Relationships: [] };
       project_completions: {

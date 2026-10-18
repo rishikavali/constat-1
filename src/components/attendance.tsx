@@ -137,6 +137,7 @@ function DailyAttendance({
     return (
       <div className="panel">
         <Empty
+          illustration={savedOnly ? undefined : "employees"}
           title={savedOnly?"No saved attendance for this date.":"No employees yet."}
           action={savedOnly ? undefined :
             <Link className="btn btn-primary" href="/employees">

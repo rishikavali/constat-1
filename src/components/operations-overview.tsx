@@ -21,6 +21,7 @@ export function OperationsOverview({
 }) {
   const {
     db,
+    readOnly,
     mode,
     selection,
     cloudDailyWork,
@@ -76,8 +77,9 @@ export function OperationsOverview({
         <DashboardEmptySection
           title="Site operations"
           message="No work, equipment use, expenses or consumption entries in this period, and no site issues yet."
-          href="/work"
-          action="Record daily work"
+          href={readOnly ? undefined : "/work"}
+          action={readOnly ? undefined : "Record daily work"}
+          illustration="work"
         />
       </section>
     );

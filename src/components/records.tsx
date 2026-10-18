@@ -627,11 +627,15 @@ export function RecordsPage({
         key={`${search}-${from}-${to}-${machine}-${type}-${material}`}
         rows={rows}
         columns={columns}
-        empty={`No ${title.toLowerCase()} records found.`}
+        empty={search ? `No matching ${title.toLowerCase()} records` : `No ${title.toLowerCase()} records yet`}
+        emptyDescription={search ? "Try a different search or filter." : "Add the first record for this site."}
+        illustration={!search && (db[kind] as Row[]).every((row) => row.projectId !== projectId)
+          ? kind === "employees" ? "employees" : kind === "transactions" ? "materials" : "records"
+          : undefined}
         action={
-          <Button variant="secondary" onClick={add} disabled={legacyOnly || !writable}>
+          !legacyOnly && writable ? <Button variant="secondary" onClick={add}>
             Add {singular}
-          </Button>
+          </Button> : undefined
         }
       />
       {kind === "diesel" && rows.length > 0 && (

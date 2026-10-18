@@ -444,8 +444,9 @@ export function Dashboard({ projectId }: { projectId: string }) {
             <DashboardEmptySection
               title="Daily activity"
               message="No diesel or attendance entries in this period."
-              href="/labour"
-              action="Record labour"
+              href={readOnly ? undefined : "/labour"}
+              action={readOnly ? undefined : "Record labour"}
+              illustration="employees"
             />
           ) : (
             <div className="dashboard-section-notes">
@@ -541,8 +542,9 @@ export function Dashboard({ projectId }: { projectId: string }) {
             <DashboardEmptySection
               title="Material records"
               message="No material receipts or consumption entries yet."
-              href="/materials"
-              action="Add a material entry"
+              href={readOnly ? undefined : "/materials"}
+              action={readOnly ? undefined : "Add a material entry"}
+              illustration="materials"
             />
           ) : !stock.some((row) => presence.materials.has(row.material)) ? (
             <DashboardEmptySection
@@ -614,7 +616,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                       >
                         <CartesianGrid
                           vertical={false}
-                          stroke="#eeeeee"
+                          stroke="var(--chart-grid)"
                           strokeDasharray="3 3"
                         />
                         <XAxis
@@ -647,10 +649,10 @@ export function Dashboard({ projectId }: { projectId: string }) {
                           }
                           type="monotone"
                           dataKey={dieselMode}
-                          stroke="#111"
+                          stroke="var(--chart-primary)"
                           strokeWidth={2}
-                          fill="#eeeeee"
-                          dot={{ r: 3, fill: "#111" }}
+                          fill="var(--chart-grid)"
+                          dot={{ r: 3, fill: "var(--chart-primary)" }}
                         />
                       </AreaChart>
                     </ResponsiveContainer>
@@ -698,7 +700,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                         >
                           <CartesianGrid
                             vertical={false}
-                            stroke="#eee"
+                            stroke="var(--chart-grid)"
                             strokeDasharray="3 3"
                           />
                           <XAxis
@@ -722,7 +724,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                             isAnimationActive={false}
                             dataKey="present"
                             name="Employees present"
-                            fill="#222"
+                            fill="var(--chart-primary)"
                             radius={[3, 3, 0, 0]}
                             maxBarSize={38}
                           />
@@ -738,7 +740,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                                 ? "Employees absent"
                                 : "Labourers"
                             }
-                            fill="#c7c7c7"
+                            fill="var(--chart-secondary)"
                             radius={[3, 3, 0, 0]}
                             maxBarSize={38}
                           />

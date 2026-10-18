@@ -45,6 +45,7 @@ function LocalMySites({ companyId }: { companyId: string }) {
       <Table
         rows={db.projects.filter(p => p.companyId === companyId && p.status !== "Completed")}
         empty="No construction sites assigned yet"
+        illustration="sites"
         columns={[
           {
             title: "Project name",
@@ -294,6 +295,7 @@ function LocalUserManagement() {
               ? "No accounts awaiting approval."
               : "No employees yet."
           }
+          illustration={tab === "Pending Approvals" ? undefined : "employees"}
           columns={[
             {
               title: "Employee",

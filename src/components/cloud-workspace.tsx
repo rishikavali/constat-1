@@ -196,6 +196,7 @@ export function CloudMySites() {
           rows={activeProjects}
           pageSize={Math.max(activeProjects.length, 15)}
           empty={role === "Super Admin" ? "No active sites. Add a site or review completed sites below." : "No active construction sites assigned yet."}
+          illustration="sites"
           action={role === "Super Admin" && <Button disabled={saving} onClick={() => { checkout.reset(); setCheckoutSite(null); setOpen(true); }}>Add Site</Button>}
           columns={[
             {
@@ -492,6 +493,7 @@ export function CloudUserManagement() {
       <Table
         rows={employees}
         empty="No approved employees belong to this company yet."
+        illustration="employees"
         columns={[
           {
             title: "Employee",

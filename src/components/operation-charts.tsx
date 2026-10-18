@@ -33,7 +33,7 @@ export function OperationChart({
             data={data}
             margin={{ top: 10, right: 15, left: 0, bottom: 15 }}
           >
-            <CartesianGrid vertical={false} stroke="#eee" />
+            <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
             <XAxis
               dataKey={nameKey}
               tickFormatter={dateAxis ? shortDate : undefined}
@@ -46,7 +46,7 @@ export function OperationChart({
             <Bar
               dataKey={dataKey}
               name={unit || title}
-              fill="#333"
+              fill="var(--chart-primary)"
               radius={[3, 3, 0, 0]}
               maxBarSize={45}
               isAnimationActive={false}

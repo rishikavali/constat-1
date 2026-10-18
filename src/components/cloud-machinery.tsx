@@ -355,14 +355,16 @@ function SupabaseMachineryPage({
         <Table
           key={`${projectId}-${search}-${type}`}
           rows={rows}
-          empty="No machinery records found."
+          empty={search || type ? "No matching machinery" : "No machinery yet"}
+          emptyDescription={search || type ? "Try a different search or filter." : "Add equipment used on this site."}
+          illustration={!search && !type && !machines.length ? "machinery" : undefined}
           action={
-            <Button
+            writable && !legacyOnly ? <Button
               variant="secondary"
-              onClick={() => setEditing("new")} disabled={legacyOnly || (!writable)}
+              onClick={() => setEditing("new")}
             >
               Add Machine
-            </Button>
+            </Button> : undefined
           }
           columns={[
             {

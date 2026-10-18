@@ -50,6 +50,7 @@ export function TrackingGroupPage({
         items={group.items}
         empty={
           <Empty
+            illustration={group.id === "Daily Work" ? "work" : "records"}
             title="No active metrics in this group"
             description="Use Manage Metrics to add or restore metrics for this site."
           />

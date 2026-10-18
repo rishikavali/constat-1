@@ -722,7 +722,12 @@ function SupabaseDailyWorkPage({
         <Table
           key={`${projectId}-logs-${search}`}
           rows={filteredLogs}
-          empty="No work entries found."
+          empty={search ? "No matching work entries" : "No work entries yet"}
+          emptyDescription={search ? "Try a different search." : "Record the first work entry for this site."}
+          illustration={!search && !visibleLogs.length ? "work" : undefined}
+          action={!readOnly && !legacyOnly && visibleActivities.some((row) => row.status === "Active")
+            ? <Button variant="secondary" onClick={() => setEditingLog("new")}>Add Work Entry</Button>
+            : undefined}
           columns={[
             { title: "Date", render: (log) => displayDate(log.date) },
             {
@@ -759,7 +764,10 @@ function SupabaseDailyWorkPage({
         <Table
           key={`${projectId}-activities-${search}`}
           rows={filteredActivities}
-          empty="No work activity types found."
+          empty={search ? "No matching work activities" : "No work activity types yet"}
+          emptyDescription={search ? "Try a different search." : "Set up an activity before recording work."}
+          illustration={!search && !visibleActivities.length ? "work" : undefined}
+          action={isAdmin ? <Button variant="secondary" onClick={() => setEditingActivity("new")}>Add Activity Type</Button> : undefined}
           columns={[
             { title: "Activity", render: (activity) => <strong>{activity.name}</strong> },
             { title: "Default unit", render: (activity) => activity.defaultUnit || "—" },

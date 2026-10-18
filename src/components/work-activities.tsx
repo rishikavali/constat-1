@@ -13,6 +13,7 @@ import { permittedTrackingItems } from "@/lib/tracking-access";
 import { useStore } from "./store";
 import { MetricForm } from "./custom-tracking";
 import { Button, PageHeading } from "./ui";
+import { EmptyIllustration } from "./empty-illustration";
 import { TrackingGroupOverview } from "./tracking-group-overview";
 
 export function WorkActivitiesPage({
@@ -54,12 +55,14 @@ export function WorkActivitiesPage({
         items={activities}
         empty={
           <section className="panel empty">
+            <EmptyIllustration kind="work" />
             <h3>No work activities yet</h3>
             <p>
               {canManage
                 ? "Add a work activity and choose the fields your site team needs to record."
                 : "Your Super Admin can add work activities and assign tracking access. Existing history remains available below."}
             </p>
+            {canManage && <Button onClick={() => setAdding(true)}><Plus size={16} /> Add work activity</Button>}
           </section>
         }
       />

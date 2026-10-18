@@ -7,6 +7,7 @@ import { flushSync } from "react-dom";
 import { clsx } from "clsx";
 import { useTrackingDisplay, trackingFieldLabel, defaultRecordSupports, TrackingRecordValues, renameTrackingText } from "./tracking-display";
 import { defaultExtraParameters } from "@/lib/default-tracking";
+import { EmptyIllustration, type EmptyIllustrationKind } from "./empty-illustration";
 const ExternalDialogContext = createContext<null | (() => () => void)>(null);
 export const useExternalDialogHandoff = () => useContext(ExternalDialogContext);
 export function Button({
@@ -187,14 +188,16 @@ export function Empty({
   title,
   description,
   action,
+  illustration,
 }: {
   title: string;
   description?: string;
   action?: React.ReactNode;
+  illustration?: EmptyIllustrationKind;
 }) {
   return (
-    <div className="empty">
-      <FolderOpen size={28} />
+    <div className={`empty ${illustration ? "empty-with-illustration" : ""}`}>
+      {illustration ? <EmptyIllustration kind={illustration} /> : <FolderOpen size={28} />}
       <h3>{title}</h3>
       <p>{description ?? "Add your first record to get started."}</p>
       {action}
@@ -228,13 +231,17 @@ export function Table<T extends { id: string }>({
   rows,
   columns,
   empty = "No records yet.",
+  emptyDescription,
   action,
+  illustration,
   pageSize = 15,
 }: {
   rows: T[];
   columns: { id?: string; title: string; render: (row: T) => React.ReactNode }[];
   empty?: string;
+  emptyDescription?: string;
   action?: React.ReactNode;
+  illustration?: EmptyIllustrationKind;
   pageSize?: number;
 }) {
   const [page, setPage] = useState(0);
@@ -247,7 +254,7 @@ export function Table<T extends { id: string }>({
   if (!rows.length)
     return (
       <div className="panel">
-        <Empty title={empty} action={action} />
+        <Empty title={empty} description={emptyDescription} action={action} illustration={illustration} />
       </div>
     );
   return (
