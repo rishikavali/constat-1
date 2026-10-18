@@ -139,5 +139,13 @@ test("mobile sidebar and browser history keep the workspace usable", async ({ pa
   await expect(page).toHaveURL(/\/tracking-groups\//);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   expect(await sidebar?.evaluate((element) => element.isConnected)).toBe(true);
+
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("link", { name: "My Sites", exact: true }).click();
+  await expect(page).toHaveTitle("My Sites — ConStat");
+  await expect(page.getByRole("heading", { name: "My Sites", exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "My Sites", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

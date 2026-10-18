@@ -2,7 +2,7 @@
 
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type MouseEvent, type ReactNode } from "react";
 
 export function SidebarGroup({
   label,
@@ -14,7 +14,6 @@ export function SidebarGroup({
   searchQuery = "",
   href,
   active = false,
-  pending = false,
   onNavigate,
 }: {
   label: string;
@@ -26,8 +25,7 @@ export function SidebarGroup({
   searchQuery?: string;
   href?: string;
   active?: boolean;
-  pending?: boolean;
-  onNavigate?: () => void;
+  onNavigate?: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
   const [previousInitiallyOpen, setPreviousInitiallyOpen] = useState(initiallyOpen);
@@ -86,14 +84,14 @@ export function SidebarGroup({
         <div className="nav-group-heading">
           <Link
             href={href}
+            prefetch={false}
             className="nav-group-page-link"
             title={description || undefined}
             aria-describedby={
               description ? `${panelId}-description` : undefined
             }
             aria-current={active ? "page" : undefined}
-            data-nav-pending={pending ? "true" : undefined}
-            onNavigate={onNavigate}
+            onClick={onNavigate}
           >
             <span>{label}</span>
           </Link>

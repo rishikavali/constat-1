@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type MouseEvent } from "react";
 import {
   LayoutDashboard,
   Fuel,
@@ -131,26 +131,23 @@ export function AppShell() {
   const { companyId: selectedCompany, projectId: selectedProject } = selection;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [pendingNavigation, setPendingNavigation] = useState<{
-    from: string;
-    to: string;
-    label: string;
-  } | null>(null);
-  const [lastPathname, setLastPathname] = useState(pathname);
-  if (lastPathname !== pathname) {
-    setLastPathname(pathname);
-    setPendingNavigation(null);
-  }
-  const pending = pendingNavigation?.from === pathname ? pendingNavigation : null;
-  const startNavigation = (to: string, label: string) => {
+  const navigateWorkspace = (event: MouseEvent<HTMLAnchorElement>, to: string) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
     setMobileOpen(false);
-    if (to !== pathname) setPendingNavigation({ from: pathname, to, label });
+    // Every sidebar destination is rendered by this persistent client layout.
+    // Next syncs pushState with usePathname and browser Back/Forward, so these
+    // routes do not need an empty catch-all page fetched before they can render.
+    if (to !== pathname) window.history.pushState(null, "", to);
   };
   useEffect(() => {
-    if (!pendingNavigation) return;
-    const timeout = window.setTimeout(() => setPendingNavigation(null), 15_000);
-    return () => window.clearTimeout(timeout);
-  }, [pendingNavigation]);
+    document.title = pathname === "/my-sites" ? "My Sites — ConStat"
+      : pathname === "/custom-tracking" || pathname.startsWith("/custom-tracking/") ? "Manage Metrics — ConStat"
+      : pathname === "/work-activities" || pathname.startsWith("/work-activities/") ? "Daily Work — ConStat"
+      : pathname === "/help" || pathname.startsWith("/help/") ? "Help — ConStat"
+      : pathname === "/profile" ? "Profile — ConStat"
+      : "ConStat — Construction Statistics Tracker";
+  }, [pathname]);
   const navigationToggle = useRef<HTMLButtonElement>(null);
   const collapseToggle = useRef<HTMLButtonElement>(null);
   const previouslyCollapsed = useRef(false);
@@ -230,11 +227,9 @@ export function AppShell() {
     (group) => isTrackingGroup(group.id) && !group.hidden,
   );
   const selectCompany = (id: string) => {
-    setPendingNavigation(null);
     selectWorkspace(id, "");
   };
   const setProject = (id: string) => {
-    setPendingNavigation(null);
     selectWorkspace(companyId, id);
   };
   if (!ready)
@@ -441,8 +436,9 @@ export function AppShell() {
                 description={"description" in g ? g.description : undefined}
                 href={"href" in g ? g.href : undefined}
                 active={g.id === activeGroupId}
-                pending={"href" in g && pending?.to === g.href}
-                onNavigate={() => startNavigation("href" in g ? g.href : "", g.label)}
+                onNavigate={(event) => {
+                  if ("href" in g) navigateWorkspace(event, g.href);
+                }}
                 initiallyOpen={g.items.some((item) => item.href === activePath) || g.id === activeGroupId}
                 hidden={g.hidden}
                 searchQuery={isTrackingGroup(g.id) ? searchQuery : ""}
@@ -458,8 +454,8 @@ export function AppShell() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    onNavigate={() => startNavigation(item.href, item.label)}
-                    data-nav-pending={pending?.to === item.href ? "true" : undefined}
+                    prefetch={false}
+                    onClick={(event) => navigateWorkspace(event, item.href)}
                     className={
                       activePath === item.href ? "nav-link active" : "nav-link"
                     }
@@ -609,12 +605,6 @@ export function AppShell() {
           key={`${user?.id ?? "none"}:${companyId}:${projectId}:${role}`}
           id="main-content"
         >
-          {pending && (
-            <div className="navigation-feedback" role="status" aria-live="polite">
-              <span className="navigation-feedback-dot" aria-hidden="true" />
-              Opening {pending.label}…
-            </div>
-          )}
           {error && (
             <div className="error-message" role="alert">
               {error}
