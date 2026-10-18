@@ -238,6 +238,13 @@ tbody tr:hover { background: var(--surface-hover); }
 .setup-request-intro > p, .payment-order-summary > p, .public-pricing-intro > p,
 .public-pricing-price span, .public-pricing-site, .setup-order-summary > .setup-product-copy,
 .setup-order-summary li, .light-hero-copy > p { color: var(--muted); }
+:root[data-theme="dark"] .registration-page .buy-header {
+  background: var(--background);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+:root[data-theme="dark"] .registration-page .registration-intro p { color: var(--muted); }
+:root[data-theme="dark"] .registration-page .registration-intro a { color: var(--foreground); }
 
 :root[data-theme="dark"] .auth-visual { background: #111214; color: var(--foreground); }
 :root[data-theme="dark"] .auth-visual::after {
