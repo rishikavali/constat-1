@@ -443,8 +443,10 @@ tbody tr:hover { background: var(--surface-hover); }
 .site-action-menu button, .site-action-menu a, .account-trigger {
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
 }
+.module-tabs button, [role="tab"] { transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease; }
 .btn:active:not(:disabled), .icon-button:active:not(:disabled), .sidebar-utility:active { transform: scale(.97); }
 .appearance-popover { animation: popover-arrive 150ms cubic-bezier(.2,.75,.25,1) both; transform-origin: bottom left; }
+.site-action-menu { animation: popover-arrive 150ms cubic-bezier(.2,.75,.25,1) both; transform-origin: top right; }
 .overlay[data-state="open"] { animation: overlay-arrive 150ms ease both; }
 .modal[data-state="open"] { animation: modal-arrive 180ms cubic-bezier(.2,.75,.25,1) both; }
 .sidebar .nav-group-content, .nav-group-toggle > svg { transition-duration: 190ms; }
@@ -454,11 +456,11 @@ tbody tr:hover { background: var(--surface-hover); }
 @keyframes modal-arrive { from { opacity: 0; transform: translate(-50%, calc(-50% + 6px)) scale(.985); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 @keyframes confirmed-pop { 0% { transform: scale(.7); } 70% { transform: scale(1.12); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) {
-  .empty-illustration, .appearance-popover, .overlay[data-state="open"],
+  .empty-illustration, .appearance-popover, .site-action-menu, .overlay[data-state="open"],
   .modal[data-state="open"], [data-sonner-toast][data-type="success"] [data-icon] { animation: none !important; }
   .empty-illustration-object, .btn, .icon-button, .sidebar-utility,
   .nav-link, .nav-group-toggle, .nav-group-page-link, .appearance-choice,
   .help-category, .help-article-link, .site-action-menu button,
-  .site-action-menu a, .account-trigger, .sidebar .nav-group-content,
+  .site-action-menu a, .account-trigger, .module-tabs button, [role="tab"], .sidebar .nav-group-content,
   .nav-group-toggle > svg { transition-duration: 0ms !important; }
 }

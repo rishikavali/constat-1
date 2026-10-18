@@ -199,7 +199,7 @@ export function Empty({
     <div className={`empty ${illustration ? "empty-with-illustration" : ""}`}>
       {illustration ? <EmptyIllustration kind={illustration} /> : <FolderOpen size={28} />}
       <h3>{title}</h3>
-      <p>{description ?? "Add your first record to get started."}</p>
+      <p>{description ?? (action ? "Add your first record to get started." : "Nothing to show here yet.")}</p>
       {action}
     </div>
   );
