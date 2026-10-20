@@ -158,6 +158,9 @@ test("header toggles the sidebar in both themes and keeps the mobile drawer acce
     await expect(desktopToggle).toHaveAttribute("aria-label", "Collapse sidebar");
     await expect(desktopToggle).toHaveAttribute("title", "Collapse sidebar");
     await expect(desktopToggle).toHaveAttribute("aria-expanded", "true");
+    const desktopFooterGap = await footer.locator(".sidebar-utilities").evaluate((row) => window.innerHeight - row.getBoundingClientRect().bottom);
+    expect(desktopFooterGap).toBeGreaterThanOrEqual(7);
+    expect(desktopFooterGap).toBeLessThanOrEqual(9);
     const toggleBox = await desktopToggle.boundingBox();
     const breadcrumbBox = await header.locator(".breadcrumb").boundingBox();
     expect(toggleBox && breadcrumbBox && toggleBox.x + toggleBox.width <= breadcrumbBox.x).toBe(true);
@@ -196,11 +199,96 @@ test("header toggles the sidebar in both themes and keeps the mobile drawer acce
     await expect(mobileToggle).toHaveAttribute("aria-expanded", "true");
     await expect(sidebar).toBeVisible();
     await expect(footer.locator(".sidebar-utility")).toHaveCount(3);
+    const mobileFooterGap = await footer.locator(".sidebar-utilities").evaluate((row) => window.innerHeight - row.getBoundingClientRect().bottom);
+    expect(mobileFooterGap).toBeGreaterThanOrEqual(7);
+    expect(mobileFooterGap).toBeLessThanOrEqual(9);
     await expect(sidebar.getByRole("button", { name: "Collapse sidebar", exact: true })).toHaveAttribute("title", "Collapse sidebar");
     await sidebar.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
     await expect(mobileToggle).toHaveAttribute("aria-expanded", "false");
     await expect(mobileToggle).toBeFocused();
   }
+
+  await page.setViewportSize({ width: 390, height: 500 });
+  await mobileToggle.click();
+  await sidebar.getByRole("button", { name: "Expand Machinery" }).click();
+  const footerBeforeScroll = await footer.boundingBox();
+  const scrollPosition = await sidebar.locator("nav").evaluate((nav) => {
+    nav.scrollTop = nav.scrollHeight;
+    return nav.scrollTop;
+  });
+  expect(scrollPosition).toBeGreaterThan(0);
+  const footerAfterScroll = await footer.boundingBox();
+  expect(footerAfterScroll?.y).toBeCloseTo(footerBeforeScroll!.y, 0);
+});
+
+test("sidebar boundary and header toggle travel together through rapid reversals", async ({ page }) => {
+  const admin = demoAccounts.find((account) => account.role === "super_admin")!;
+  await page.goto("/demo-login");
+  await page.getByLabel("Email Address").fill(admin.email);
+  await page.locator('input[name="password"]').fill(admin.password);
+  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.waitForLoadState("networkidle");
+
+  const dataRequests: string[] = [];
+  page.on("request", (request) => {
+    if (["fetch", "xhr", "document"].includes(request.resourceType())) dataRequests.push(request.url());
+  });
+
+  for (const appearance of ["Light", "Dark"] as const) {
+    if (appearance === "Dark") {
+      await page.locator("aside.sidebar").getByRole("button", { name: "Appearance" }).click();
+      await page.getByRole("radio", { name: "Dark" }).click();
+    }
+    const trace = await page.evaluate(async () => {
+      const button = document.querySelector<HTMLButtonElement>(".sidebar-header-toggle")!;
+      const sidebar = document.querySelector<HTMLElement>("#workspace-sidebar")!;
+      const main = document.querySelector<HTMLElement>(".main-shell")!;
+      const sample = () => ({
+        buttonLeft: button.getBoundingClientRect().left,
+        sidebarRight: sidebar.getBoundingClientRect().right,
+        mainLeft: main.getBoundingClientRect().left,
+        buttonVisible: getComputedStyle(button).display !== "none" && button.isConnected,
+      });
+      const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+      const expanded = sample();
+      button.click();
+      await wait(80);
+      const collapsing = sample();
+      button.click();
+      await wait(80);
+      const expanding = sample();
+      button.click();
+      await wait(270);
+      const collapsed = sample();
+      return { expanded, collapsing, expanding, collapsed, sameButton: button === document.querySelector(".sidebar-header-toggle") };
+    });
+    expect(trace.sameButton).toBe(true);
+    for (const frame of [trace.expanded, trace.collapsing, trace.expanding, trace.collapsed]) {
+      expect(frame.buttonVisible).toBe(true);
+      expect(frame.buttonLeft - frame.sidebarRight).toBeGreaterThanOrEqual(8);
+      expect(frame.buttonLeft - frame.sidebarRight).toBeLessThanOrEqual(12);
+      expect(Math.abs(frame.mainLeft - frame.sidebarRight)).toBeLessThan(2);
+    }
+    expect(trace.collapsing.buttonLeft).toBeLessThan(trace.expanded.buttonLeft);
+    expect(trace.collapsing.buttonLeft).toBeGreaterThan(trace.collapsed.buttonLeft);
+    expect(trace.expanding.buttonLeft).toBeGreaterThan(trace.collapsing.buttonLeft);
+    expect(trace.collapsed.buttonLeft).toBeGreaterThanOrEqual(8);
+    expect(trace.collapsed.buttonLeft).toBeLessThanOrEqual(12);
+    await expect(page.locator(".sidebar-header-toggle")).toHaveAttribute("aria-label", "Expand sidebar");
+    await expect(page.locator("#workspace-sidebar")).toBeHidden();
+    await page.locator(".sidebar-header-toggle").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".sidebar-header-toggle")).toBeFocused();
+    await expect(page.locator("#workspace-sidebar")).toBeVisible();
+  }
+  expect(dataRequests).toEqual([]);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator(".main-shell")).toHaveCSS("transition-duration", "0s");
+  await page.locator(".sidebar-header-toggle").click();
+  await expect(page.locator(".sidebar-header-toggle")).toHaveAttribute("aria-label", "Expand sidebar");
+  await expect(page.locator("#workspace-sidebar")).toBeHidden();
 });
 
 test("Dashboard and My Sites fit mobile in both explicit appearances", async ({ page }) => {

@@ -187,11 +187,12 @@ textarea::placeholder {
   background: #fff1f1;
 }
 .app-shell {
+  --sidebar-expanded-width: 228px;
   display: flex;
   min-height: 100vh;
 }
 .sidebar {
-  width: 228px;
+  width: var(--sidebar-expanded-width);
   position: fixed;
   left: 0;
   top: 0;
@@ -202,7 +203,8 @@ textarea::placeholder {
   background: var(--surface-muted);
   z-index: 40;
   padding: 27px 16px 15px;
-  overflow-y: auto;
+  overflow: visible;
+  transition: transform 200ms cubic-bezier(.2, .7, .2, 1), visibility 0s;
 }
 .brand {
   display: flex;
@@ -392,7 +394,10 @@ textarea::placeholder {
 }
 @media (min-width: 851px) {
   .sidebar-is-collapsed .sidebar {
-    display: none;
+    transform: translateX(-100%);
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 200ms cubic-bezier(.2, .7, .2, 1), visibility 0s 200ms;
   }
   .sidebar-is-collapsed .main-shell {
     width: 100%;
@@ -400,9 +405,10 @@ textarea::placeholder {
   }
 }
 .main-shell {
-  width: calc(100% - 228px);
-  margin-left: 228px;
+  width: calc(100% - var(--sidebar-expanded-width));
+  margin-left: var(--sidebar-expanded-width);
   min-width: 0;
+  transition: width 200ms cubic-bezier(.2, .7, .2, 1), margin-left 200ms cubic-bezier(.2, .7, .2, 1);
 }
 .topbar {
   height: 65px;
@@ -1667,14 +1673,12 @@ td strong {
   }
 }
 @media (max-width: 1150px) {
+  .app-shell {
+    --sidebar-expanded-width: 208px;
+  }
   .sidebar {
-    width: 208px;
     padding-left: 11px;
     padding-right: 11px;
-  }
-  .main-shell {
-    margin-left: 208px;
-    width: calc(100% - 208px);
   }
   main {
     padding: 25px 23px 0;
@@ -1716,6 +1720,7 @@ td strong {
   .main-shell {
     margin-left: 0;
     width: 100%;
+    transition: none;
   }
   .mobile-menu,
   .mobile-close {

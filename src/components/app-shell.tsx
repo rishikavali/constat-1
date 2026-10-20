@@ -427,6 +427,8 @@ export function AppShell() {
       <aside
         id="workspace-sidebar"
         className={`sidebar ${mobileOpen ? "is-open" : ""}`}
+        aria-hidden={sidebarCollapsed && !mobileOpen}
+        inert={sidebarCollapsed && !mobileOpen}
       >
         <PublicBrand
           href="/dashboard"

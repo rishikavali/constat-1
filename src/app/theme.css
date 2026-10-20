@@ -136,7 +136,7 @@ input::placeholder, textarea::placeholder { color: var(--text-subtle); opacity: 
 .delete-button:hover { background: var(--status-red-bg); }
 
 /* Compact workspace chrome, with the original groups and controls intact. */
-.sidebar { background: var(--background); padding: 22px 12px 14px; }
+.sidebar { background: var(--background); padding: 22px 12px calc(8px + env(safe-area-inset-bottom, 0px)); }
 .sidebar .brand { margin: 0 7px 23px; }
 .sidebar .nav-group { margin-bottom: 12px; }
 .nav-group-toggle, .nav-group-page-link {
@@ -168,7 +168,7 @@ input::placeholder, textarea::placeholder { color: var(--text-subtle); opacity: 
 .mobile-menu:focus-visible,
 .sidebar-group-search:focus-within,
 .sidebar-group-search button:focus-visible { outline-color: var(--focus-ring); }
-.topbar { height: 54px; padding-inline: 28px; background: var(--background); }
+.topbar { height: 54px; padding: 0 28px 0 10px; background: var(--background); }
 .topbar-right { gap: 12px; }
 .project-bar { min-height: 60px; padding: 9px 28px; gap: 12px; background: var(--background); }
 .project-divider { height: 25px; }
@@ -655,6 +655,7 @@ tbody tr:hover { background: var(--surface-hover); }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .sidebar, .main-shell { transition-duration: 0ms !important; transition-delay: 0ms !important; }
   .empty-illustration, .empty-artwork::before, .empty-illustration-object, .illustration-tile-light,
   .illustration-moving-part, .illustration-material-layer, .illustration-crane-arm,
   .appearance-popover, .site-action-menu, .overlay[data-state="open"],
