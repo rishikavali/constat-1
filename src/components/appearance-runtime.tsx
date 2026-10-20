@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect } from "react";
+import { usePathname } from "next/navigation";
 import {
   APPEARANCE_CHANGE_EVENT,
   APPEARANCE_STORAGE_KEY,
@@ -9,8 +10,9 @@ import {
 } from "@/lib/appearance";
 
 export function AppearanceRuntime() {
+  const pathname = usePathname();
   useLayoutEffect(() => {
-    const sync = () => applyAppearance(readAppearance());
+    const sync = () => applyAppearance(readAppearance(), pathname);
     const onStorage = (event: StorageEvent) => {
       if (event.key === APPEARANCE_STORAGE_KEY || event.key === null) sync();
     };
@@ -21,7 +23,7 @@ export function AppearanceRuntime() {
       window.removeEventListener("storage", onStorage);
       window.removeEventListener(APPEARANCE_CHANGE_EVENT, sync);
     };
-  }, []);
+  }, [pathname]);
 
   return null;
 }

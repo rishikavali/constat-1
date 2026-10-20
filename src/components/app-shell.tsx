@@ -182,7 +182,6 @@ export function AppShell() {
   }
   const searchValue =
     groupSearch.projectId === projectId ? groupSearch.value : "";
-  const searchQuery = searchValue.trim().toLowerCase();
   const activeGroupId = trackingGroupIdFromPath(activePath);
   const navigationGroups = [
     { ...groups[0], id: "dashboard" },
@@ -226,6 +225,36 @@ export function AppShell() {
   const hasMatchingGroups = searchedGroups.some(
     (group) => isTrackingGroup(group.id) && !group.hidden,
   );
+  const initialExpandedGroupId = navigationGroups.find((group) =>
+    group.id !== "dashboard" &&
+    (group.items.some((item) => item.href === activePath) ||
+      ("href" in group && group.href === activePath) || group.id === activeGroupId),
+  )?.id ?? null;
+  const [expansion, setExpansion] = useState({ projectId, groupId: initialExpandedGroupId });
+  const expandedGroupId = expansion.projectId === projectId ? expansion.groupId : initialExpandedGroupId;
+  if (expansion.projectId !== projectId) {
+    setExpansion({ projectId, groupId: initialExpandedGroupId });
+  }
+  const updateGroupSearch = (value: string) => {
+    setGroupSearch({ projectId, value });
+    if (!value.trim()) return;
+    const matches = searchSidebarGroups(navigationGroups, value).filter(
+      (group) => isTrackingGroup(group.id) && !group.hidden,
+    );
+    setExpansion((previous) => {
+      const current = previous.projectId === projectId ? previous.groupId : initialExpandedGroupId;
+      return {
+        projectId,
+        groupId: matches.some((group) => group.id === current) ? current : matches[0]?.id ?? null,
+      };
+    });
+  };
+  const toggleGroup = (id: string) => {
+    setExpansion((previous) => ({
+      projectId,
+      groupId: previous.projectId === projectId && previous.groupId === id ? null : id,
+    }));
+  };
   const selectCompany = (id: string) => {
     selectWorkspace(id, "");
   };
@@ -423,11 +452,6 @@ export function AppShell() {
         >
           <X size={20} />
         </button>
-        <div className="workspace-label">
-          <Building2 size={17} />
-          <span>Site workspace</span>
-          <span className="workspace-dot" />
-        </div>
         <nav aria-label="Main navigation">
           {searchedGroups.map((g) => (
             <Fragment key={`${projectId}:${g.id}`}>
@@ -435,13 +459,13 @@ export function AppShell() {
                 label={g.label}
                 description={"description" in g ? g.description : undefined}
                 href={"href" in g ? g.href : undefined}
-                active={g.id === activeGroupId}
+                active={"href" in g && g.href === activePath}
                 onNavigate={(event) => {
                   if ("href" in g) navigateWorkspace(event, g.href);
                 }}
-                initiallyOpen={g.items.some((item) => item.href === activePath) || g.id === activeGroupId}
+                expanded={expandedGroupId === g.id}
+                onToggle={() => toggleGroup(g.id)}
                 hidden={g.hidden}
-                searchQuery={isTrackingGroup(g.id) ? searchQuery : ""}
                 className={
                   g.id === "settings"
                     ? "site-settings"
@@ -481,16 +505,14 @@ export function AppShell() {
                       aria-label="Search tracking groups and metrics"
                       placeholder="Search"
                       value={searchValue}
-                      onChange={(event) =>
-                        setGroupSearch({ projectId, value: event.target.value })
-                      }
+                      onChange={(event) => updateGroupSearch(event.target.value)}
                     />
                     {searchValue && (
                       <button
                         type="button"
                         aria-label="Clear tracking search"
                         onClick={() => {
-                          setGroupSearch({ projectId, value: "" });
+                          updateGroupSearch("");
                           groupSearchInput.current?.focus();
                         }}
                       >
@@ -510,8 +532,7 @@ export function AppShell() {
         </nav>
         <div className="sidebar-bottom">
           <SidebarUtilities companyId={companyId} demo={mode === "demo"} />
-          <div className="sidebar-version">
-            ConStat V1 beta
+          <div className="sidebar-collapse-row">
             <button
               ref={collapseToggle}
               type="button"
@@ -613,7 +634,7 @@ export function AppShell() {
           {mode === "supabase" &&
           projectId &&
           !["/users", "/my-sites", "/profile", "/data", "/help"].includes(pathname) && !pathname.startsWith("/help/") ? (
-            <CloudBillingGate key={projectId} projectId={projectId} showSubscriptionSummary={pathname !== "/dashboard"}>
+            <CloudBillingGate key={projectId} projectId={projectId}>
               <TrackingEntryGate key={pathname} path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{content}</TrackingDisplayProvider></TrackingEntryGate>
             </CloudBillingGate>
           ) : (

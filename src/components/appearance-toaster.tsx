@@ -1,15 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Toaster } from "sonner";
 import {
   APPEARANCE_CHANGE_EVENT,
   APPEARANCE_STORAGE_KEY,
+  appearanceForPath,
   readAppearance,
   type Appearance,
 } from "@/lib/appearance";
 
 export function AppearanceToaster() {
+  const pathname = usePathname();
   const [appearance, setAppearance] = useState<Appearance>("light");
 
   useEffect(() => {
@@ -26,5 +29,5 @@ export function AppearanceToaster() {
     };
   }, []);
 
-  return <Toaster theme={appearance} position="bottom-right" closeButton />;
+  return <Toaster theme={appearanceForPath(pathname, appearance)} position="bottom-right" closeButton />;
 }

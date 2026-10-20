@@ -38,6 +38,10 @@
   --illustration-tile-bottom: #dde1e7;
   --illustration-tile-light: #ffffff;
   --illustration-tile-rim: #c8cdd4;
+  --sidebar-selection-bg: #000000;
+  --sidebar-selection-hover: #171717;
+  --sidebar-selection-text: #ffffff;
+  --sidebar-selection-border: transparent;
 }
 
 :root[data-theme="dark"] {
@@ -84,6 +88,10 @@
   --illumination-inner: #f1f4ff16;
   --illumination-halo: #e9efff12;
   --illumination-empty: #edf1fb12;
+  --sidebar-selection-bg: #2a2b2e;
+  --sidebar-selection-hover: #33353a;
+  --sidebar-selection-text: #f6f7f8;
+  --sidebar-selection-border: #52555c;
 }
 
 html,
@@ -130,7 +138,6 @@ input::placeholder, textarea::placeholder { color: var(--text-subtle); opacity: 
 /* Compact workspace chrome, with the original groups and controls intact. */
 .sidebar { background: var(--background); padding: 22px 12px 14px; }
 .sidebar .brand { margin: 0 7px 23px; }
-.sidebar .workspace-label { border-color: var(--border); background: var(--surface); margin-bottom: 16px; }
 .sidebar .nav-group { margin-bottom: 12px; }
 .nav-group-toggle, .nav-group-page-link {
   min-height: 33px;
@@ -140,9 +147,19 @@ input::placeholder, textarea::placeholder { color: var(--text-subtle); opacity: 
   font-weight: 600;
 }
 .nav-link { min-height: 34px; padding: 7px 10px; margin-bottom: 2px; font-size: 12px; }
-.nav-link.active, .nav-group-page-link[aria-current="page"] {
-  background: var(--surface-hover);
-  color: var(--foreground);
+.sidebar .nav-link.active, .sidebar .nav-group-page-link[aria-current="page"] {
+  background: var(--sidebar-selection-bg);
+  color: var(--sidebar-selection-text);
+  box-shadow: inset 0 0 0 1px var(--sidebar-selection-border);
+}
+.sidebar .nav-link.active:is(:hover,:focus-visible),
+.sidebar .nav-group-page-link[aria-current="page"]:is(:hover,:focus-visible) {
+  background: var(--sidebar-selection-hover);
+  color: var(--sidebar-selection-text);
+}
+.sidebar .nav-link.active:focus-visible,
+.sidebar .nav-group-page-link[aria-current="page"]:focus-visible {
+  outline-offset: 2px;
 }
 .nav-group-toggle:focus-visible,
 .nav-group-page-link:focus-visible,
@@ -295,6 +312,9 @@ tbody tr:hover { background: var(--surface-hover); }
 }
 
 .sidebar .nav-group.sidebar-dashboard { background: var(--background); }
+.tracking-section .tracking-workspace-group { background: #f5f5f6; border-color: #e4e4e7; }
+.tracking-section .tracking-workspace-group .tracking-remove { background: var(--surface); border-color: var(--border-strong); }
+:root[data-theme="dark"] .tracking-section .tracking-workspace-group { background: var(--background); }
 .sidebar-bottom { padding: 8px 3px 0; }
 .sidebar-utilities { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .sidebar-utility-right { display: flex; align-items: center; gap: 4px; }
@@ -605,6 +625,34 @@ tbody tr:hover { background: var(--surface-hover); }
   box-shadow: inset 0 1px 0 var(--illumination-rim), 0 0 0 2px color-mix(in srgb, var(--focus-ring) 24%, transparent), 0 0 12px var(--illumination-halo);
 }
 :root[data-theme="dark"] :is(.search-input,.help-search) input:focus { border: 0; box-shadow: none; }
+
+/* Workspace content rests on the page black; lighting stays at its edges and artwork. */
+:root[data-theme="dark"] .app-shell :is(
+  .panel,
+  .stat,
+  .today-on-site,
+  .dashboard-welcome,
+  .dashboard-section-empty,
+  .dashboard-section-illustrated,
+  .empty-with-illustration,
+  .tracking-workspace-group,
+  .profile-sections .content-section,
+  .management-card,
+  .local-storage-banner,
+  .help-category,
+  .help-articles
+) {
+  background: var(--background);
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 #ffffff12, 0 0 0 1px #ffffff0b;
+}
+:root[data-theme="dark"] .app-shell :is(.empty-with-illustration, .dashboard-section-illustrated, .panel.empty:has(.empty-illustration)) {
+  background-image: none;
+}
+:root[data-theme="dark"] .app-shell .help-category:is(:hover, :focus-visible, .is-active) {
+  background: var(--background);
+  box-shadow: inset 0 1px 0 #ffffff23, 0 0 0 1px #ffffff20;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .empty-illustration, .empty-artwork::before, .empty-illustration-object, .illustration-tile-light,

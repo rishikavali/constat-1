@@ -5,9 +5,6 @@ import { useStore } from "./store";
 import { Button } from "./ui";
 import { SiteReadOnlyContext } from "./site-read-only";
 import Link from "next/link";
-import { siteBillingDisplay } from "@/lib/site-billing-display";
-import { SiteBillingSummary } from "./site-billing-summary";
-import { useSubscriptionDetails } from "./use-subscription-details";
 import { onSiteAccessChanged } from "@/lib/site-access-refresh";
 import { expireCachedSiteAccess, nextAccessCheck, renewalState, type SiteRenewalState } from "@/lib/site-renewal";
 
@@ -15,22 +12,18 @@ type Access = "history" | "completed" | "loading" | "legacy" | "covered" | "unco
 
 export function CloudBillingGate({
   projectId,
-  showSubscriptionSummary = true,
   children,
 }: {
   projectId: string;
-  showSubscriptionSummary?: boolean;
   children: React.ReactNode;
 }) {
-  const { mode, supabase, role, refreshSiteData, selection } = useStore();
+  const { mode, supabase, refreshSiteData } = useStore();
   const request = useRef(0);
   const previousAccess = useRef<{ projectId: string; access: string; canTrack: boolean } | null>(null);
   const [result, setResult] = useState<{ projectId: string; access: Access; renewal?: SiteRenewalState; checkFailed?: boolean }>({
     projectId: "",
     access: "loading",
   });
-  const provider = useSubscriptionDetails(selection.companyId, projectId,
-    mode === "supabase" && role === "Super Admin" && result.projectId === projectId && !!result.renewal?.requiresPayment);
   const check = useCallback(async (showLoading = false) => {
     const current = ++request.current;
     if (showLoading) setResult({ projectId, access: "loading" });
@@ -110,26 +103,30 @@ export function CloudBillingGate({
 
   if (mode !== "supabase") return children;
   const access = result.projectId === projectId ? result.access : "loading";
-  const display = result.renewal && result.projectId === projectId ? siteBillingDisplay(result.renewal, provider.details) : null;
-  const notice = showSubscriptionSummary && display && <div className={`site-billing-banner${display.attention ? " info-note" : ""}`}>
-    <SiteBillingSummary display={display} />
-    {role === "Super Admin" ? <Link href={`/my-sites#subscription-${projectId}`}>{display.action}</Link>
-      : display.attention && <span className="muted">Contact your company Super Admin.</span>}
-  </div>;
+  const restricted = result.projectId === projectId ? result.renewal : undefined;
+  const readOnlyMessage = access === "completed"
+    ? "This site is complete. Records are view-only until it is reopened."
+    : restricted?.deleting
+      ? "Site deletion is pending. Records are view-only."
+      : restricted?.accessReason === "refund_review"
+        ? "Payment review restricts this site. Records are view-only."
+        : restricted?.nextPeriodStart
+          ? "Paid access has not begun. Records are view-only."
+          : "This site is read-only. Historical records remain available; review access in My Sites.";
   if (access === "completed" || access === "history") return <SiteReadOnlyContext.Provider value={true}>
-    {result.checkFailed ? <div className="info-note" role="status"><p>Site access could not be refreshed. History remains available; changes are locked until access is confirmed.</p><Button variant="secondary" onClick={() => void check()}>Retry access check</Button></div> : notice}
+    {result.checkFailed ? <div className="info-note site-access-note" role="status"><p>Site access could not be refreshed. History remains available; changes are locked until access is confirmed.</p><Button variant="secondary" onClick={() => void check()}>Retry access check</Button></div>
+      : <div className="info-note site-access-note" role="status">{readOnlyMessage}</div>}
     {children}
   </SiteReadOnlyContext.Provider>;
-  if (access === "legacy" || access === "covered") return <>{notice}{children}</>;
+  if (access === "legacy" || access === "covered") return children;
   return (
     <div className="panel empty" role={access === "loading" ? "status" : "alert"}>
-      {display && <>{notice}</>}
-      {(!display || !showSubscriptionSummary) && <h2>
+      <h2>
         {access === "loading" ? "Checking site access…" :
           access === "unavailable" ? "This site is no longer available" :
           access === "error" ? "Site access could not be checked" :
           access === "expired" ? "This site's paid access has ended" : "This site is pending payment"}
-      </h2>}
+      </h2>
       {access === "unavailable" && <Link href="/my-sites">Return to My Sites</Link>}
       {access === "error" && (
         <Button type="button" variant="secondary" onClick={() => void check(true)}>

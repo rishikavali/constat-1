@@ -259,25 +259,6 @@ textarea::placeholder {
   margin-left: auto;
   letter-spacing: 0.5px;
 }
-.workspace-label {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  padding: 10px;
-  border: 1px solid #e1e1e1;
-  background: var(--surface);
-  border-radius: 7px;
-  font-size: 11px;
-  color: var(--muted);
-  margin-bottom: 20px;
-}
-.workspace-dot {
-  width: 5px;
-  height: 5px;
-  background: #444;
-  border-radius: 50%;
-  margin-left: auto;
-}
 .nav-group {
   margin-bottom: 21px;
 }
@@ -404,12 +385,10 @@ textarea::placeholder {
   background: #4d7b54;
   display: inline-block;
 }
-.sidebar-version {
+.sidebar-collapse-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  font-size: 10px;
-  color: var(--text-subtle);
+  justify-content: flex-end;
 }
 .sidebar-collapse:focus-visible,
 .mobile-menu:focus-visible {
@@ -2066,10 +2045,6 @@ td strong {
   flex-shrink: 0;
   margin-bottom: 20px;
 }
-.sidebar .workspace-label {
-  flex-shrink: 0;
-  margin-bottom: 14px;
-}
 .sidebar .nav-group {
   flex-shrink: 0;
   margin-bottom: 14px;
@@ -2536,5 +2511,4 @@ td strong {
 .row-actions:has(.entry-window-notice) { flex-wrap: wrap; }
 .row-actions .entry-window-notice { flex-basis: 100%; }
 
-.site-billing-banner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 16px; }
-.site-billing-banner > a { font-size: 12px; font-weight: 600; }
+.site-access-note { margin: 0 0 16px; padding: 10px 12px; border-color: var(--border); }

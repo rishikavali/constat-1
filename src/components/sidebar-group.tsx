@@ -2,48 +2,31 @@
 
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { useId, useState, type MouseEvent, type ReactNode } from "react";
+import { useId, type MouseEvent, type ReactNode } from "react";
 
 export function SidebarGroup({
   label,
-  initiallyOpen,
+  expanded,
+  onToggle,
   children,
   className = "",
   hidden = false,
   description,
-  searchQuery = "",
   href,
   active = false,
   onNavigate,
 }: {
   label: string;
-  initiallyOpen: boolean;
+  expanded: boolean;
+  onToggle: () => void;
   children: ReactNode;
   className?: string;
   hidden?: boolean;
   description?: string;
-  searchQuery?: string;
   href?: string;
   active?: boolean;
   onNavigate?: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
-  const [open, setOpen] = useState(initiallyOpen);
-  const [previousInitiallyOpen, setPreviousInitiallyOpen] = useState(initiallyOpen);
-  if (initiallyOpen !== previousInitiallyOpen) {
-    setPreviousInitiallyOpen(initiallyOpen);
-    if (initiallyOpen) setOpen(true);
-  }
-  // Search expansion is temporary; toggling results never changes normal preferences.
-  const [searchState, setSearchState] = useState({
-    query: searchQuery,
-    open: true,
-  });
-  if (searchState.query !== searchQuery) {
-    setSearchState({ query: searchQuery, open: true });
-  }
-  const expanded = searchQuery
-    ? searchState.query !== searchQuery || searchState.open
-    : open;
   const panelId = useId();
 
   if (!label)
@@ -64,11 +47,7 @@ export function SidebarGroup({
       aria-describedby={description ? `${panelId}-description` : undefined}
       aria-expanded={expanded}
       aria-controls={panelId}
-      onClick={() =>
-        searchQuery
-          ? setSearchState({ query: searchQuery, open: !expanded })
-          : setOpen((previous) => !previous)
-      }
+      onClick={onToggle}
     >
       {!href && <span>{label}</span>}
       <ChevronRight size={15} aria-hidden="true" />

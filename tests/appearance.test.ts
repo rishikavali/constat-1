@@ -2,7 +2,9 @@ import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import {
   APPEARANCE_STORAGE_KEY,
+  appearanceForPath,
   appearanceBootstrap,
+  isWorkspacePath,
   normalizeAppearance,
 } from "../src/lib/appearance";
 
@@ -22,11 +24,12 @@ describe("appearance preference", () => {
     ["light", "light"],
     ["dark", "dark"],
   ] as const)(
-    "sets the first-paint theme for stored value %s without reading device appearance",
+    "sets the workspace first-paint theme for stored value %s without reading device appearance",
     (stored, theme) => {
       const document = { documentElement: { dataset: {} as Record<string, string> } };
       runInNewContext(appearanceBootstrap, {
         document,
+        location: { pathname: "/dashboard" },
         localStorage: { getItem: (key: string) => key === APPEARANCE_STORAGE_KEY ? stored : null },
         matchMedia: () => { throw new Error("Device appearance must not be read"); },
       });
@@ -38,8 +41,40 @@ describe("appearance preference", () => {
     const document = { documentElement: { dataset: {} as Record<string, string> } };
     runInNewContext(appearanceBootstrap, {
       document,
+      location: { pathname: "/my-sites" },
       localStorage: { getItem: () => { throw new Error("blocked"); } },
     });
     expect(document.documentElement.dataset).toEqual({ appearance: "light", theme: "light" });
   });
+
+  it.each([
+    "/", "/pricing", "/login", "/signup", "/signup/employee",
+    "/forgot-password", "/reset-password", "/onboarding/company",
+    "/subscribe", "/buy/payment", "/account-status", "/policies/privacy",
+  ])("keeps public route %s Light before paint without reading the saved Dark preference", (pathname) => {
+    expect(isWorkspacePath(pathname)).toBe(false);
+    expect(appearanceForPath(pathname, "dark")).toBe("light");
+    const document = { documentElement: { dataset: {} as Record<string, string> } };
+    runInNewContext(appearanceBootstrap, {
+      document,
+      location: { pathname },
+      localStorage: { getItem: () => { throw new Error("Public routes must not read the workspace preference"); } },
+    });
+    expect(document.documentElement.dataset).toEqual({ appearance: "light", theme: "light" });
+  });
+
+  it.each(["/dashboard", "/my-sites", "/help/adding-sites", "/tracking-groups/example", "/custom-tracking/example"])(
+    "restores explicit Dark on workspace route %s",
+    (pathname) => {
+      expect(isWorkspacePath(pathname)).toBe(true);
+      expect(appearanceForPath(pathname, "dark")).toBe("dark");
+      const document = { documentElement: { dataset: {} as Record<string, string> } };
+      runInNewContext(appearanceBootstrap, {
+        document,
+        location: { pathname },
+        localStorage: { getItem: () => "dark" },
+      });
+      expect(document.documentElement.dataset).toEqual({ appearance: "dark", theme: "dark" });
+    },
+  );
 });

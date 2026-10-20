@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { demoAccounts } from "../../src/lib/auth-seed";
 
-test("Light is the default on a dark device; manual Light and Dark persist", async ({ page }) => {
+test("public pages stay Light while an explicit workspace Dark preference persists", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  for (const path of ["/", "/login", "/signup", "/signup/employee", "/demo-login"]) {
+  for (const path of ["/", "/login", "/signup", "/signup/employee", "/forgot-password", "/reset-password", "/demo-login"]) {
     await page.goto(path);
     await expect(page.locator("html")).toHaveAttribute("data-appearance", "light");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(page.getByRole("button", { name: "Appearance", exact: true })).toHaveCount(0);
     expect(await page.locator("html").evaluate((element) => getComputedStyle(element).colorScheme)).toBe("light");
   }
 
@@ -24,7 +25,7 @@ test("Light is the default on a dark device; manual Light and Dark persist", asy
   await page.getByRole("button", { name: "Login", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
+  await page.locator("aside.sidebar").getByRole("button", { name: "Appearance" }).click();
   await expect(page.getByRole("radio", { name: "System" })).toHaveCount(0);
   const light = page.getByRole("radio", { name: "Light" });
   await expect(light).toBeChecked();
@@ -34,26 +35,96 @@ test("Light is the default on a dark device; manual Light and Dark persist", asy
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await page.goto("/");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await page.goto("/my-sites");
-  await expect(page).toHaveURL(/\/my-sites$/);
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.emulateMedia({ colorScheme: "light" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
+  await page.getByRole("button", { name: "Open account menu" }).click();
+  await page.getByRole("button", { name: "Logout" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  for (const path of ["/", "/login", "/signup", "/forgot-password"]) {
+    await page.goto(path);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(page.getByRole("button", { name: "Appearance", exact: true })).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  }
+
+  const publicTab = await page.context().newPage();
+  await publicTab.addInitScript(() => {
+    const themes: string[] = [];
+    Object.assign(window, { __observedThemes: themes });
+    const observeRoot = () => {
+      const root = document.documentElement;
+      if (!root) return false;
+      themes.push(root.getAttribute("data-theme") ?? "");
+      new MutationObserver(() => themes.push(root.getAttribute("data-theme") ?? ""))
+        .observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+      return true;
+    };
+    if (!observeRoot()) {
+      const documentObserver = new MutationObserver(() => {
+        if (observeRoot()) documentObserver.disconnect();
+      });
+      documentObserver.observe(document, { childList: true });
+    }
+  });
+  for (const path of ["/", "/login"]) {
+    await publicTab.goto(path);
+    await expect(publicTab.locator("html")).toHaveAttribute("data-theme", "light");
+    const observed = await publicTab.evaluate(() => (window as typeof window & { __observedThemes: string[] }).__observedThemes);
+    expect(observed.length).toBeGreaterThan(0);
+    expect(observed).not.toContain("dark");
+  }
+  await publicTab.close();
+
+  await page.goto("/demo-login");
+  await page.getByLabel("Email Address").fill(admin!.email);
+  await page.locator('input[name="password"]').fill(admin!.password);
+  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.locator("aside.sidebar").getByRole("button", { name: "Settings" }).click();
+  await page.locator("aside.sidebar").getByRole("link", { name: "My Sites" }).click();
+  await expect(page).toHaveURL(/\/my-sites$/);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const desktopSidebar = page.locator("aside.sidebar");
+  await expect(desktopSidebar.getByRole("link", { name: "ConStat dashboard" })).toBeVisible();
+  await expect(desktopSidebar.locator(".beta")).toHaveText("BETA");
+  await expect(desktopSidebar.getByText("Site workspace")).toHaveCount(0);
+  await expect(desktopSidebar.getByText("ConStat V1 beta")).toHaveCount(0);
+  await expect(desktopSidebar.getByRole("link", { name: "Dashboard", exact: true })).toBeVisible();
+  await expect(desktopSidebar.getByRole("searchbox", { name: "Search tracking groups and metrics" })).toBeVisible();
+  await expect(desktopSidebar.getByRole("button", { name: "Share feedback" })).toBeVisible();
+  await expect(desktopSidebar.getByRole("link", { name: "Help" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Current project" })).toBeVisible();
+  const brandBox = await desktopSidebar.locator(".brand").boundingBox();
+  const dashboardBox = await desktopSidebar.getByRole("link", { name: "Dashboard", exact: true }).boundingBox();
+  expect(brandBox && dashboardBox && dashboardBox.y - brandBox.y - brandBox.height).toBeLessThan(45);
+
   await page.getByRole("button", { name: "Collapse sidebar" }).click();
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Appearance" }).click();
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
   await page.getByRole("radio", { name: "Dark" }).focus();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Expand sidebar" }).click();
 
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
+  await page.getByRole("button", { name: "Open account menu" }).click();
+  await page.getByRole("button", { name: "Logout" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  expect(await page.locator('input[name="password"]').evaluate((element) => getComputedStyle(element).colorScheme)).toBe("light");
+  expect(await page.evaluate(() => localStorage.getItem("constat.appearance.v1"))).toBe("dark");
+  await page.getByLabel("Email Address").fill(admin!.email);
+  await page.locator('input[name="password"]').fill(admin!.password);
+  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+  await page.locator("aside.sidebar").getByRole("button", { name: "Appearance" }).click();
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
   await page.getByRole("radio", { name: "Light" }).focus();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
+  await page.locator("aside.sidebar").getByRole("button", { name: "Appearance" }).click();
   await page.getByRole("radio", { name: "Light" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-appearance", "light");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -70,15 +141,158 @@ test("Dashboard and My Sites fit mobile in both explicit appearances", async ({ 
   await page.getByLabel("Email Address").fill(admin.email);
   await page.locator('input[name="password"]').fill(admin.password);
   await page.getByRole("button", { name: "Login", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
 
   for (const appearance of ["Light", "Dark"] as const) {
-    await page.getByRole("button", { name: "Appearance", exact: true }).click();
+    await page.getByRole("banner").getByRole("button", { name: "Appearance" }).click();
     await page.getByRole("radio", { name: appearance }).click();
     for (const path of ["/dashboard", "/my-sites"]) {
       await page.goto(path);
       await expect(page.locator("html")).toHaveAttribute("data-theme", appearance.toLowerCase());
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      if (path === "/dashboard" && appearance === "Dark") {
+        await expect(page.locator(".stat").first()).toHaveCSS("background-color", "rgb(0, 0, 0)");
+        await expect(page.locator(".panel").first()).toHaveCSS("background-color", "rgb(0, 0, 0)");
+      }
     }
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    const sidebar = page.locator("aside.sidebar");
+    await expect(sidebar.getByRole("link", { name: "ConStat dashboard" })).toBeVisible();
+    await expect(sidebar.locator(".beta")).toHaveText("BETA");
+    await expect(sidebar.getByText("Site workspace")).toHaveCount(0);
+    await expect(sidebar.getByText("ConStat V1 beta")).toHaveCount(0);
+    await expect(sidebar.getByRole("link", { name: "Dashboard", exact: true })).toBeVisible();
+    await expect(sidebar.getByRole("searchbox", { name: "Search tracking groups and metrics" })).toBeVisible();
+    await expect(sidebar.getByRole("button", { name: "Appearance" })).toBeVisible();
+    await expect(sidebar.getByRole("button", { name: "Share feedback" })).toBeVisible();
+    await expect(sidebar.getByRole("link", { name: "Help" })).toBeVisible();
+    await expect(sidebar.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+    const selectedSite = sidebar.getByRole("link", { name: "My Sites", exact: true });
+    await expect(selectedSite).toHaveAttribute("aria-current", "page");
+    await expect(selectedSite).toHaveCSS("background-color", appearance === "Light" ? "rgb(0, 0, 0)" : "rgb(42, 43, 46)");
+    await expect(page.getByRole("combobox", { name: "Current project" })).toBeVisible();
+    await sidebar.getByRole("button", { name: "Close navigation" }).click();
+  }
+});
+
+test("sidebar selection follows destination, not group expansion, including browser history", async ({ page }) => {
+  const admin = demoAccounts.find((account) => account.role === "super_admin")!;
+  await page.goto("/demo-login");
+  await page.getByLabel("Email Address").fill(admin.email);
+  await page.locator('input[name="password"]').fill(admin.password);
+  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  const sidebar = page.locator("aside.sidebar");
+  const dashboard = sidebar.getByRole("link", { name: "Dashboard", exact: true });
+  const group = sidebar.locator('a.nav-group-page-link[href="/tracking-groups/Machinery"]');
+  const chevron = sidebar.getByRole("button", { name: "Expand Machinery" });
+  const metric = sidebar.getByRole("link", { name: "Diesel Log", exact: true });
+  await expect(dashboard).toHaveAttribute("aria-current", "page");
+  await expect(dashboard).toHaveCSS("background-color", "rgb(0, 0, 0)");
+  await expect(dashboard).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(group).not.toHaveAttribute("aria-current", "page");
+  await chevron.click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(group).not.toHaveAttribute("aria-current", "page");
+  await expect(dashboard).toHaveAttribute("aria-current", "page");
+
+  await group.click();
+  await expect(page).toHaveURL(/\/tracking-groups\/Machinery$/);
+  await expect(group).toHaveAttribute("aria-current", "page");
+  await page.mouse.move(1200, 150);
+  await expect(group).toHaveCSS("background-color", "rgb(0, 0, 0)");
+  await expect(dashboard).not.toHaveAttribute("aria-current", "page");
+  await metric.click();
+  await expect(page).toHaveURL(/\/diesel$/);
+  await expect(metric).toHaveAttribute("aria-current", "page");
+  await expect(group).not.toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  await expect(group).toHaveAttribute("aria-current", "page");
+  await page.goForward();
+  await expect(metric).toHaveAttribute("aria-current", "page");
+  await page.reload();
+  await expect(metric).toHaveAttribute("aria-current", "page");
+
+  await sidebar.getByRole("button", { name: "Appearance" }).click();
+  await page.getByRole("radio", { name: "Dark" }).click();
+  await expect(metric).toHaveCSS("background-color", "rgb(42, 43, 46)");
+  await expect(metric).toHaveCSS("color", "rgb(246, 247, 248)");
+});
+
+test("one sidebar group expands at a time and Manage Metrics cards read as distinct surfaces", async ({ page }) => {
+  const admin = demoAccounts.find((account) => account.role === "super_admin")!;
+  await page.goto("/demo-login");
+  await page.getByLabel("Email Address").fill(admin.email);
+  await page.locator('input[name="password"]').fill(admin.password);
+  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.locator("aside.sidebar").getByRole("button", { name: "Settings" }).click();
+  await page.locator("aside.sidebar").getByRole("link", { name: "Manage Metrics" }).click();
+  await expect(page).toHaveURL(/\/custom-tracking$/);
+  await page.getByRole("button", { name: "Add tracking group" }).click();
+  await page.getByLabel("Group name").fill("Sidebar Preview Group");
+  await page.getByRole("button", { name: "Create group" }).click();
+  const cards = page.locator(".tracking-section .tracking-workspace-group");
+  await expect(page.getByRole("region", { name: "Sidebar Preview Group tracking items" })).toBeVisible();
+  await expect(cards.first()).toHaveCSS("background-color", "rgb(245, 245, 246)");
+  await expect(cards.first()).toHaveCSS("border-color", "rgb(228, 228, 231)");
+  await expect(cards.first().locator(".tracking-remove").first()).toHaveCSS("background-color", "rgb(255, 255, 255)");
+
+  const sidebar = page.locator("aside.sidebar");
+  const expanded = sidebar.locator(".nav-group-collapsible .nav-group-toggle[aria-expanded='true']");
+  const toggle = (label: string) => sidebar.getByRole("button", {
+    name: label === "Settings" ? "Settings" : new RegExp(`^(Expand|Collapse) ${label}$`),
+  });
+  await expect(expanded).toHaveCount(1);
+  await toggle("Machinery").click();
+  await expect(toggle("Machinery")).toHaveAttribute("aria-expanded", "true");
+  await expect(toggle("Settings")).toHaveAttribute("aria-expanded", "false");
+  await expect(expanded).toHaveCount(1);
+  await toggle("Settings").click();
+  await expect(toggle("Machinery")).toHaveAttribute("aria-expanded", "false");
+  await expect(expanded).toHaveCount(1);
+  await toggle("Materials").click();
+  await expect(toggle("Settings")).toHaveAttribute("aria-expanded", "false");
+  await expect(expanded).toHaveCount(1);
+  await toggle("Sidebar Preview Group").click();
+  await expect(toggle("Materials")).toHaveAttribute("aria-expanded", "false");
+  await expect(expanded).toHaveCount(1);
+  await toggle("Sidebar Preview Group").click();
+  await expect(expanded).toHaveCount(0);
+  await expect(sidebar.locator('a.nav-link[href="/custom-tracking"]')).toHaveAttribute("aria-current", "page");
+
+  const search = sidebar.getByRole("searchbox", { name: "Search tracking groups and metrics" });
+  await search.fill("Diesel");
+  await expect(expanded).toHaveCount(1);
+  await expect(toggle("Machinery")).toHaveAttribute("aria-expanded", "true");
+  await sidebar.getByRole("button", { name: "Clear tracking search" }).click();
+  await expect(expanded).toHaveCount(1);
+  await page.reload();
+  await expect(expanded).toHaveCount(1);
+
+  await sidebar.getByRole("button", { name: "Appearance" }).click();
+  await page.getByRole("radio", { name: "Dark" }).click();
+  await expect(cards.first()).toHaveCSS("background-color", "rgb(0, 0, 0)");
+  await expect(cards.first()).toHaveCSS("border-color", "rgba(0, 0, 0, 0)");
+  await expect(cards.first().locator(".tracking-remove").first()).toHaveCSS("background-color", "rgb(21, 22, 24)");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const appearance of ["Dark", "Light"] as const) {
+    if (appearance === "Light") {
+      await page.getByRole("banner").getByRole("button", { name: "Appearance" }).click();
+      await page.getByRole("radio", { name: "Light" }).click();
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect(cards.first()).toHaveCSS("background-color", appearance === "Dark" ? "rgb(0, 0, 0)" : "rgb(245, 245, 246)");
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    await expect(expanded).toHaveCount(1);
+    await toggle("Settings").click();
+    await toggle("Machinery").focus();
+    await page.keyboard.press("Enter");
+    await expect(toggle("Machinery")).toHaveAttribute("aria-expanded", "true");
+    await expect(expanded).toHaveCount(1);
+    await sidebar.getByRole("button", { name: "Close navigation" }).click();
   }
 });

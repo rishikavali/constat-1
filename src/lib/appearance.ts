@@ -3,6 +3,25 @@ export type Appearance = "light" | "dark";
 export const APPEARANCE_STORAGE_KEY = "constat.appearance.v1";
 export const APPEARANCE_CHANGE_EVENT = "constat:appearance-change";
 
+// Only routes rendered by the authenticated workspace layout may use Dark.
+// Public, recovery, payment, and onboarding routes always start in Light.
+const workspaceRouteRoots = [
+  "dashboard", "my-sites", "profile", "help", "users", "purchase-requests", "data",
+  "custom-tracking", "tracking-groups", "work-activities", "diesel", "machinery",
+  "employees", "non-technical-employees", "attendance", "labour", "materials",
+  "inventory", "steel", "cement", "fine-aggregate", "coarse-aggregate",
+  "concrete", "stores", "work", "accounts", "issues",
+] as const;
+
+export function isWorkspacePath(pathname: string): boolean {
+  const root = pathname.split("/")[1];
+  return workspaceRouteRoots.some((route) => route === root);
+}
+
+export function appearanceForPath(pathname: string, preference: Appearance): Appearance {
+  return isWorkspacePath(pathname) ? preference : "light";
+}
+
 export function normalizeAppearance(value: string | null): Appearance {
   return value === "dark" ? "dark" : "light";
 }
@@ -16,9 +35,10 @@ export function readAppearance(): Appearance {
   }
 }
 
-export function applyAppearance(appearance: Appearance): void {
-  document.documentElement.dataset.appearance = appearance;
-  document.documentElement.dataset.theme = appearance;
+export function applyAppearance(appearance: Appearance, pathname = window.location.pathname): void {
+  const active = appearanceForPath(pathname, appearance);
+  document.documentElement.dataset.appearance = active;
+  document.documentElement.dataset.theme = active;
 }
 
 export function saveAppearance(appearance: Appearance): void {
@@ -31,5 +51,5 @@ export function saveAppearance(appearance: Appearance): void {
   window.dispatchEvent(new Event(APPEARANCE_CHANGE_EVENT));
 }
 
-// Runs in <head> while the document is parsed, before any themed content paints.
-export const appearanceBootstrap = `(function(){var a="light";try{if(localStorage.getItem("${APPEARANCE_STORAGE_KEY}")==="dark")a="dark"}catch(e){}document.documentElement.dataset.appearance=a;document.documentElement.dataset.theme=a})()`;
+// Runs in <head> before themed content or native controls can paint.
+export const appearanceBootstrap = `(function(){var a="light";var root=location.pathname.split("/")[1];if(${JSON.stringify(workspaceRouteRoots)}.includes(root)){try{if(localStorage.getItem("${APPEARANCE_STORAGE_KEY}")==="dark")a="dark"}catch(e){}}document.documentElement.dataset.appearance=a;document.documentElement.dataset.theme=a})()`;
