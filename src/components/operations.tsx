@@ -1,4 +1,5 @@
 "use client";
+import { SmartSelect } from "./smart-select";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -388,7 +389,7 @@ function OperationsPage({
             ...new Set(all.map((r) => value(r, key)).filter(Boolean)),
           ];
           return (
-            <select
+            <SmartSelect
               key={key}
               aria-label={`Filter ${f?.label ?? key}`}
               value={filter[key] ?? ""}
@@ -400,7 +401,7 @@ function OperationsPage({
                   {key.endsWith("Id") ? relationName(db, key, o) : o}
                 </option>
               ))}
-            </select>
+            </SmartSelect>
           );
         })}
         {expensesOnly ? (

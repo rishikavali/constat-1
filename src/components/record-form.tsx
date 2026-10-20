@@ -1,4 +1,5 @@
 "use client";
+import { SmartSelect } from "./smart-select";
 import { useEntryWindow } from "./entry-edit-window";
 import { businessDay, timedEntryCollections } from "@/lib/entry-edit-window";
 import { useState } from "react";
@@ -226,7 +227,7 @@ export function RecordForm<K extends Collection>({
                 error={errors[f.key]?.message as string | undefined}
               >
                 {f.type === "select" ? (
-                  <select
+                  <SmartSelect
                     aria-invalid={!!errors[f.key]}
                     {...register(f.key, {
                       onChange: (e) => {
@@ -249,7 +250,7 @@ export function RecordForm<K extends Collection>({
                             {o.name}
                           </option>
                         ))}
-                  </select>
+                  </SmartSelect>
                 ) : f.type === "textarea" ? (
                   <textarea
                     aria-invalid={!!errors[f.key]}

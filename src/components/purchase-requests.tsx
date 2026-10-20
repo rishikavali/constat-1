@@ -1,4 +1,5 @@
 "use client";
+import { SmartSelect } from "./smart-select";
 
 import { toast } from "sonner";
 import { useStore } from "./store";
@@ -70,7 +71,7 @@ export function PurchaseRequestsPage() {
           {
             title: "Setup Status",
             render: (r) => (
-              <select
+              <SmartSelect
                 aria-label={`Status for ${r.companyName}`}
                 value={r.status}
                 onChange={(event) => {
@@ -92,7 +93,7 @@ export function PurchaseRequestsPage() {
                 <option value="new">New</option>
                 <option value="contacted">Contacted</option>
                 <option value="closed">Closed</option>
-              </select>
+              </SmartSelect>
             ),
           },
         ]}

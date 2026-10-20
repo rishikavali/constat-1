@@ -71,7 +71,9 @@ export function Modal({
     <Dialog.Root open={open && !externalOpen} onOpenChange={(v) => !v && !externalOpen && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="overlay" />
-        <Dialog.Content className={clsx("modal", className)}>
+        <Dialog.Content className={clsx("modal", className)} onEscapeKeyDown={(event) => {
+          if (document.querySelector(".smart-select-menu")) event.preventDefault();
+        }}>
           <div className="modal-heading">
             <div>
               <Dialog.Title>{displayTitle}</Dialog.Title>

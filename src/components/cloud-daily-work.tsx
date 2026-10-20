@@ -1,4 +1,5 @@
 "use client";
+import { SmartSelect } from "./smart-select";
 import { recordDefinition } from "@/lib/versioned-tracking";
 
 import { useRef, useState, type FormEvent } from "react";
@@ -190,10 +191,10 @@ function ActivityForm({
             />
           </Field>
           <Field label="Status" required>
-            <select {...register("status")}>
+            <SmartSelect {...register("status")}>
               <option>Active</option>
               <option>Inactive</option>
-            </select>
+            </SmartSelect>
           </Field>
           {saveError && (
             <div className="error-message" role="alert">
@@ -372,7 +373,7 @@ function WorkLogForm({
             <input type="date" {...window.dateProps} {...register("date", { required: true })} />
           </Field>
           <Field label="Activity" required error={errors.activityId?.message}>
-            <select
+            <SmartSelect
               {...register("activityId", {
                 required: "Choose an activity.",
                 onChange: (event) => {
@@ -391,7 +392,7 @@ function WorkLogForm({
                   {activity.status === "Inactive" ? " (Inactive)" : ""}
                 </option>
               ))}
-            </select>
+            </SmartSelect>
           </Field>
           <Field label="Location" error={errors.location?.message}>
             <input
@@ -441,11 +442,11 @@ function WorkLogForm({
             />
           </Field>
           <Field label="Status" required>
-            <select {...register("status")}>
+            <SmartSelect {...register("status")}>
               {workStatuses.map((status) => (
                 <option key={status}>{status}</option>
               ))}
-            </select>
+            </SmartSelect>
           </Field>
           <Field label="Notes" error={errors.notes?.message}>
             <textarea

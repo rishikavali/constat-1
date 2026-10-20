@@ -1,4 +1,5 @@
 "use client";
+import { SmartSelect } from "./smart-select";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, type MouseEvent } from "react";
@@ -586,8 +587,9 @@ export function AppShell() {
           <span className="project-divider" />
           <label className="project-selector">
             <span>Current project</span>
-            <select
+            <SmartSelect
               aria-label="Current project"
+              searchable={projectOptions.length > 4}
               value={selectorProjectId}
               onChange={(e) => setProject(e.target.value)}
             >
@@ -603,7 +605,7 @@ export function AppShell() {
                   {p.name} — {p.location}
                 </option>
               ))}
-            </select>
+            </SmartSelect>
           </label>
           {role === "Super Admin" && (
             <Link href="/my-sites" className="manage-projects">

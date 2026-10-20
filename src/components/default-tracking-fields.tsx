@@ -1,4 +1,5 @@
 "use client";
+import { SmartSelect } from "./smart-select";
 import type { DefaultMetricOverride } from "@/lib/tracking-workspace";
 import {
   defaultExtraParameters,
@@ -77,7 +78,7 @@ export function DefaultTrackingFields({
               onChange={(value) => onChange({ ...values, [p.id]: value })}
             />
           ) : all && p.dataType === "text" && options(p.id) ? (
-            <select
+            <SmartSelect
               required={isNew && p.required}
               value={values[p.id] ?? ""}
               onChange={(e) => onChange({ ...values, [p.id]: e.target.value })}
@@ -86,7 +87,7 @@ export function DefaultTrackingFields({
               {options(p.id)!.map((value) => (
                 <option key={value}>{value}</option>
               ))}
-            </select>
+            </SmartSelect>
           ) : all &&
             p.dataType === "text" &&
             [
@@ -96,7 +97,7 @@ export function DefaultTrackingFields({
               "storeItemId",
               "categoryId",
             ].includes(p.id) ? (
-            <select
+            <SmartSelect
               required={isNew && p.required}
               value={values[p.id] ?? ""}
               onChange={(e) => onChange({ ...values, [p.id]: e.target.value })}
@@ -107,9 +108,9 @@ export function DefaultTrackingFields({
                   {row.name}
                 </option>
               ))}
-            </select>
+            </SmartSelect>
           ) : p.dataType === "yes_no" ? (
-            <select
+            <SmartSelect
               required={isNew && p.required}
               value={values[p.id] ?? ""}
               onChange={(e) => onChange({ ...values, [p.id]: e.target.value })}
@@ -117,7 +118,7 @@ export function DefaultTrackingFields({
               <option value="">Not recorded</option>
               <option>Yes</option>
               <option>No</option>
-            </select>
+            </SmartSelect>
           ) : (
             <input
               type={

@@ -1,4 +1,5 @@
 "use client";
+import { SmartSelect } from "./smart-select";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
@@ -154,7 +155,8 @@ export function TrackingAccessEditor({
     >
       <div className="tracking-access-site">
         <Field label="Site">
-          <select
+          <SmartSelect
+            searchable={projects.length > 4}
             value={project?.id ?? ""}
             disabled={busy || !projects.length}
             onChange={(event) => setSiteId(event.target.value)}
@@ -166,7 +168,7 @@ export function TrackingAccessEditor({
                 {site.completed ? " (completed)" : ""}
               </option>
             ))}
-          </select>
+          </SmartSelect>
         </Field>
         <p className="hint">
           Save before switching sites; unsaved changes are discarded. Your

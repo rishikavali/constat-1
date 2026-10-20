@@ -1,4 +1,5 @@
 "use client";
+import { SmartSelect } from "./smart-select";
 import { Plus, Trash2, ArrowUp, ArrowDown } from "lucide-react";
 import {
   customTrackingDataTypes,
@@ -59,7 +60,7 @@ export function MetricParametersEditor({
               />
             </Field>
             <Field label="Type" required>
-              <select
+              <SmartSelect
                 disabled={locked}
                 value={parameter.dataType}
                 onChange={(e) =>
@@ -75,7 +76,7 @@ export function MetricParametersEditor({
                     {customTrackingTypeLabels[type]}
                   </option>
                 ))}
-              </select>
+              </SmartSelect>
             </Field>
             {parameter.dataType === "number" && (
               <Field label="Unit">

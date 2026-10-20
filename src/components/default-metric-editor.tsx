@@ -1,4 +1,5 @@
 "use client";
+import { SmartSelect } from "./smart-select";
 import { useState } from "react";
 import {
   defaultMetricOverrideSchema,
@@ -74,7 +75,7 @@ export function DefaultMetricEditor({
               />
             </Field>
             <Field label="Sidebar group" required>
-              <select
+              <SmartSelect
                 value={config.group}
                 onChange={(e) =>
                   setConfig({ ...config, group: e.target.value })
@@ -88,7 +89,7 @@ export function DefaultMetricEditor({
                       {g.hidden ? " (hidden)" : ""}
                     </option>
                   ))}
-              </select>
+              </SmartSelect>
             </Field>
           </div>
           <Field label="Description">

@@ -1,4 +1,5 @@
 "use client";
+import { SmartSelect } from "./smart-select";
 import { TrackingAccessEditor } from "./tracking-access";
 import { ProjectAccessEditor } from "./project-access";
 import { CompleteSiteButton, CompletedSites } from "./complete-site";
@@ -556,13 +557,14 @@ export function CloudUserManagement() {
         </label>
         <label className="approved-employee-site-filter">
           <span>Site</span>
-          <select
+          <SmartSelect
+            searchable={projects.length > 4}
             value={selectedSiteId}
             onChange={(event) => setSiteFilter({ companyId, siteId: event.target.value })}
           >
             <option value="all">All sites</option>
             {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-          </select>
+          </SmartSelect>
         </label>
         <span className="approved-employee-count" role="status">
           {emailsReady ? `${matchingEmployees.length} ${matchingEmployees.length === 1 ? "employee" : "employees"}` : "Loading employees…"}

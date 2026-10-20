@@ -1,4 +1,5 @@
 "use client";
+import { SmartSelect } from "./smart-select";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
@@ -594,14 +595,14 @@ export function Dashboard({ projectId }: { projectId: string }) {
                         : "Diesel filled in litres"}
                     </p>
                   </div>
-                  <select
+                  <SmartSelect
                     aria-label="Diesel chart metric"
                     value={dieselMode}
                     onChange={(e) => setDieselMode(e.target.value)}
                   >
                     <option value="litres">Filled (L)</option>
                     <option value="cost">Cost (₹)</option>
-                  </select>
+                  </SmartSelect>
                 </div>
                 {!presence.diesel ? (
                   <p className="dashboard-chart-empty">
@@ -673,14 +674,14 @@ export function Dashboard({ projectId }: { projectId: string }) {
                     <h2>{groupText("Attendance", "Workforce")} trend</h2>
                     <p>Daily attendance on site</p>
                   </div>
-                  <select
+                  <SmartSelect
                     aria-label="Workforce chart metric"
                     value={workforceMode}
                     onChange={(e) => setWorkforceMode(e.target.value)}
                   >
                     <option value="workforce">Workforce</option>
                     <option value="technical">Employees</option>
-                  </select>
+                  </SmartSelect>
                 </div>
                 {!(workforceMode === "technical"
                   ? presence.attendance

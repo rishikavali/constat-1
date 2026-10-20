@@ -1,4 +1,5 @@
 "use client";
+import { SmartSelect } from "./smart-select";
 import { recordDefinition } from "@/lib/versioned-tracking";
 
 import { useState } from "react";
@@ -185,11 +186,11 @@ function MachineForm({
             />
           </Field>
           <Field label="Machine type" required error={errors.type?.message}>
-            <select {...register("type")}>
+            <SmartSelect {...register("type")}>
               {machineTypes.map((type) => (
                 <option key={type}>{type}</option>
               ))}
-            </select>
+            </SmartSelect>
           </Field>
           <Field
             label="Registration / identification"
@@ -206,11 +207,11 @@ function MachineForm({
             />
           </Field>
           <Field label="Status" required error={errors.status?.message}>
-            <select {...register("status")}>
+            <SmartSelect {...register("status")}>
               {statuses.map((status) => (
                 <option key={status}>{status}</option>
               ))}
-            </select>
+            </SmartSelect>
           </Field>
           <DefaultTrackingFields config={config} values={trackingValues} onChange={setTrackingValues} isNew={!machine}/>
           {saveError && (
@@ -328,7 +329,7 @@ function SupabaseMachineryPage({
           onChange={setSearch}
           placeholder="Search machinery…"
         />
-        <select
+        <SmartSelect
           aria-label="Filter type"
           value={type}
           onChange={(event) => setType(event.target.value)}
@@ -337,7 +338,7 @@ function SupabaseMachineryPage({
           {machineTypes.map((machineType) => (
             <option key={machineType}>{machineType}</option>
           ))}
-        </select>
+        </SmartSelect>
       </div>
       {loading ? (
         <div className="panel loading" role="status" aria-live="polite">

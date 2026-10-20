@@ -1,4 +1,5 @@
 "use client";
+import { SmartSelect } from "./smart-select";
 
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { RowActions } from "./records";
@@ -133,7 +134,7 @@ export function MetricForm({
             </Field>
             {definition && (
               <Field label="Sidebar group" required>
-                <select
+                <SmartSelect
                   value={group}
                   onChange={(e) => setGroup(e.target.value as TrackingGroup)}
                 >
@@ -145,7 +146,7 @@ export function MetricForm({
                         {item.hidden ? " (hidden)" : ""}
                       </option>
                     ))}
-                </select>
+                </SmartSelect>
               </Field>
             )}
           </div>
@@ -170,7 +171,7 @@ export function MetricForm({
           />
           {definition && (
             <Field label="Status">
-              <select
+              <SmartSelect
                 value={status}
                 onChange={(e) =>
                   setStatus(e.target.value as "Active" | "Inactive")
@@ -178,7 +179,7 @@ export function MetricForm({
               >
                 <option>Active</option>
                 <option>Inactive</option>
-              </select>
+              </SmartSelect>
             </Field>
           )}
         </fieldset>
@@ -293,7 +294,7 @@ function EntryForm({
               required={p.required}
             >
               {p.dataType === "yes_no" ? (
-                <select
+                <SmartSelect
                   required={p.required}
                   value={values[p.id] ?? ""}
                   onChange={(e) =>
@@ -305,7 +306,7 @@ function EntryForm({
                   </option>
                   <option>Yes</option>
                   <option>No</option>
-                </select>
+                </SmartSelect>
               ) : p.dataType === "text" ? (
                 <textarea
                   rows={2}

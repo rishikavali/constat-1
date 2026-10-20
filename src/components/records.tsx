@@ -1,4 +1,5 @@
 "use client";
+import { SmartSelect } from "./smart-select";
 import { useState } from "react";
 import { Pencil, Trash2, Eye, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -546,7 +547,7 @@ export function RecordsPage({
       )}
       <div className="filters">
         {steelOnly && (
-          <select
+          <SmartSelect
             aria-label="Filter consumption area"
             value={area}
             onChange={(e) => setArea(e.target.value)}
@@ -555,7 +556,7 @@ export function RecordsPage({
             {consumptionAreas.map((a) => (
               <option key={a}>{a}</option>
             ))}
-          </select>
+          </SmartSelect>
         )}
         <SearchInput
           value={search}
@@ -563,7 +564,7 @@ export function RecordsPage({
           placeholder={`Search ${title.toLowerCase()}…`}
         />
         {kind === "diesel" && (
-          <select
+          <SmartSelect
             aria-label="Filter machine"
             value={machine}
             onChange={(e) => setMachine(e.target.value)}
@@ -576,10 +577,10 @@ export function RecordsPage({
                   {m.name}
                 </option>
               ))}
-          </select>
+          </SmartSelect>
         )}
         {["diesel", "machines", "transactions"].includes(kind) && (
-          <select
+          <SmartSelect
             aria-label="Filter type"
             value={type}
             onChange={(e) => setType(e.target.value)}
@@ -593,10 +594,10 @@ export function RecordsPage({
             ).map((t) => (
               <option key={t}>{t}</option>
             ))}
-          </select>
+          </SmartSelect>
         )}
         {kind === "transactions" && !steelOnly && !materialType && (
-          <select
+          <SmartSelect
             aria-label="Filter material"
             value={material}
             onChange={(e) => setMaterial(e.target.value)}
@@ -605,7 +606,7 @@ export function RecordsPage({
             {materials.map((m) => (
               <option key={m}>{m}</option>
             ))}
-          </select>
+          </SmartSelect>
         )}
         {["diesel", "labour", "transactions"].includes(kind) && (
           <DateRange
