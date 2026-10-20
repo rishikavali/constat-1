@@ -315,9 +315,13 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-section .tracking-workspace-group { background: #f5f5f6; border-color: #e4e4e7; }
 .tracking-section .tracking-workspace-group .tracking-remove { background: var(--surface); border-color: var(--border-strong); }
 :root[data-theme="dark"] .tracking-section .tracking-workspace-group { background: var(--background); }
-.sidebar-bottom { padding: 8px 3px 0; }
+.sidebar-bottom { padding: 4px 3px 0; }
 .sidebar-utilities { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 0; }
 .sidebar-utility-right { display: flex; align-items: center; gap: 4px; }
+.sidebar-bottom .sidebar-utilities { min-height: 38px; }
+.sidebar-bottom .appearance-anchor { display: flex; align-items: center; justify-content: center; width: 38px; }
+.sidebar-bottom .sidebar-utility-right { width: 80px; justify-content: space-between; }
+.sidebar-bottom .sidebar-utility { width: 36px; height: 36px; }
 .sidebar-utility {
   position: relative;
   display: inline-flex;
