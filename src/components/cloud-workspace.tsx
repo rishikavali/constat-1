@@ -7,8 +7,8 @@ import { SiteStartDateText, useSiteStartDates } from "./site-start-date";
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useRef, useState } from "react";
-import { FolderKanban, Plus, ShieldCheck } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { FolderKanban, Plus, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { AuthGuard } from "./auth-guard";
 import { PublicBrand } from "./public-brand";
@@ -18,6 +18,8 @@ import { billingCheckoutVisible } from "@/lib/billing-mode";
 import { useStore } from "./store";
 import { Button, Field, Modal, PageHeading, Table } from "./ui";
 import { EmptyIllustration } from "./empty-illustration";
+import { filterApprovedEmployees } from "@/lib/approved-employees";
+import { readAllRows } from "@/lib/supabase/read-all";
 
 export function CompanyOnboarding() {
   const {
@@ -297,6 +299,7 @@ export function CloudMySites() {
 
 export function CloudUserManagement() {
   const {
+    supabase,
     workspace,
     selection,
     createEmployeeInvitation,
@@ -313,6 +316,13 @@ export function CloudUserManagement() {
   const [approving, setApproving] = useState("");
   const [deactivating, setDeactivating] = useState("");
   const [selectedProjects, setSelectedProjects] = useState<string[]>([]);
+  const [employeeSearch, setEmployeeSearch] = useState("");
+  const [siteFilter, setSiteFilter] = useState({ companyId: "", siteId: "all" });
+  const [emailLookup, setEmailLookup] = useState<{
+    companyId: string; userId: string; employeeIds: string;
+    emails: Record<string, string>; error: string;
+  }>({ companyId: "", userId: "", employeeIds: "", emails: {}, error: "" });
+  const [emailRetry, setEmailRetry] = useState(0);
   const projects = workspace.projects.filter(
     (project) => project.organization_id === selection.companyId,
   );
@@ -330,6 +340,47 @@ export function CloudUserManagement() {
       membership.organization_id === selection.companyId &&
       membership.role === "employee" &&
       membership.status === "approved",
+  );
+  const companyId = selection.companyId;
+  const userId = workspace.authUser?.id ?? "";
+  const employeeIds = employees.map((membership) => membership.profile_id).sort().join(",");
+  useEffect(() => {
+    let active = true;
+    if (!companyId || !userId || !employeeIds) return;
+    void (async () => {
+      try {
+        const result = await readAllRows((from, to) => supabase
+          .rpc("list_approved_employee_emails", { target_organization_id: companyId }, { count: "exact" })
+          .select("*")
+          .order("id")
+          .range(from, to));
+        if (active) setEmailLookup({
+          companyId, userId, employeeIds,
+          emails: Object.fromEntries(result.data.map(({ id, email }) => [id, email])),
+          error: "",
+        });
+      } catch (caught) {
+        if (active) setEmailLookup({
+          companyId, userId, employeeIds, emails: {},
+          error: caught instanceof Error ? caught.message : "Employee emails could not be loaded.",
+        });
+      }
+    })();
+    return () => { active = false; };
+  }, [companyId, userId, employeeIds, emailRetry, supabase]);
+  const emailLookupCurrent = emailLookup.companyId === companyId &&
+    emailLookup.userId === userId && emailLookup.employeeIds === employeeIds;
+  const emailsReady = !employeeIds || (emailLookupCurrent && !emailLookup.error);
+  const selectedSiteId = siteFilter.companyId === companyId &&
+    projects.some((project) => project.id === siteFilter.siteId)
+    ? siteFilter.siteId : "all";
+  const matchingEmployees = filterApprovedEmployees(
+    employees, workspace.projectMemberships, companyId, selectedSiteId,
+    employeeSearch, emailLookupCurrent ? emailLookup.emails : {},
+  );
+  const selectedSiteName = projects.find((project) => project.id === selectedSiteId)?.name;
+  const siteEmployees = selectedSiteId === "all" ? employees : filterApprovedEmployees(
+    employees, workspace.projectMemberships, companyId, selectedSiteId, "", {},
   );
   return (
     <>
@@ -490,11 +541,45 @@ export function CloudUserManagement() {
           </div>
         )}
       </section>
-      <h2>Approved Employees</h2>
-      <Table
-        rows={employees}
-        empty="No approved employees belong to this company yet."
-        illustration="employees"
+      <section className="approved-employees-section" aria-labelledby="approved-employees-heading">
+      <h2 id="approved-employees-heading">Approved Employees</h2>
+      <div className="approved-employee-filters">
+        <label className="approved-employee-search">
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search employees"
+            placeholder="Search employees…"
+            value={employeeSearch}
+            onChange={(event) => setEmployeeSearch(event.target.value)}
+          />
+        </label>
+        <label className="approved-employee-site-filter">
+          <span>Site</span>
+          <select
+            value={selectedSiteId}
+            onChange={(event) => setSiteFilter({ companyId, siteId: event.target.value })}
+          >
+            <option value="all">All sites</option>
+            {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+          </select>
+        </label>
+        <span className="approved-employee-count" role="status">
+          {emailsReady ? `${matchingEmployees.length} ${matchingEmployees.length === 1 ? "employee" : "employees"}` : "Loading employees…"}
+        </span>
+      </div>
+      {emailLookupCurrent && emailLookup.error ? <div className="info-note" role="alert">
+        Employee email search could not be loaded. {emailLookup.error}{" "}
+        <Button type="button" variant="secondary" onClick={() => setEmailRetry((value) => value + 1)}>Retry</Button>
+      </div> : !emailsReady ? <p className="info-note" role="status">Loading the complete approved Employee list…</p> : <Table
+        key={`${companyId}:${selectedSiteId}:${employeeSearch.trim().toLocaleLowerCase()}`}
+        rows={matchingEmployees}
+        empty={!employees.length
+          ? "No approved employees belong to this company yet."
+          : !siteEmployees.length && selectedSiteName
+            ? `No approved employees have access to ${selectedSiteName}.`
+            : "No employees match your search and site filter."}
+        illustration={!employees.length ? "employees" : undefined}
         columns={[
           {
             title: "Employee",
@@ -502,7 +587,7 @@ export function CloudUserManagement() {
               <div>
                 <strong>{membership.profile?.full_name ?? "Employee"}</strong>
                 <small className="cell-sub">
-                  {membership.profile?.username ?? membership.profile_id}
+                  {emailLookup.emails[membership.profile_id] ?? membership.profile?.username ?? membership.profile_id}
                 </small>
               </div>
             ),
@@ -538,7 +623,8 @@ export function CloudUserManagement() {
             ),
           },
         ]}
-      />
+      />}
+      </section>
       {projectAccess?.companyId === selection.companyId && <ProjectAccessEditor
         key={`${projectAccess.companyId}:${projectAccess.profileId}`}
         {...projectAccess}

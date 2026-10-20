@@ -1825,6 +1825,10 @@ export type Database = {
         Returns: Json
       }
       billing_runtime_mode: { Args: Record<PropertyKey, never>; Returns: string };
+      list_approved_employee_emails: {
+        Args: { target_organization_id: string }
+        Returns: { id: string; email: string }[]
+      }
       accept_employee_invitation: {
         Args: { invitation_code: string }
         Returns: string
