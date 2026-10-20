@@ -106,7 +106,7 @@ test("public pages stay Light while an explicit workspace Dark preference persis
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
   await page.getByRole("radio", { name: "Dark" }).focus();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Expand sidebar" }).click();
+  await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
 
   await page.getByRole("button", { name: "Open account menu" }).click();
   await page.getByRole("button", { name: "Logout" }).click();
@@ -134,6 +134,75 @@ test("public pages stay Light while an explicit workspace Dark preference persis
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
+test("header toggles the sidebar in both themes and keeps the mobile drawer accessible", async ({ page }) => {
+  const admin = demoAccounts.find((account) => account.role === "super_admin")!;
+  await page.goto("/demo-login");
+  await page.getByLabel("Email Address").fill(admin.email);
+  await page.locator('input[name="password"]').fill(admin.password);
+  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  const header = page.locator("header.topbar");
+  const desktopToggle = header.locator(".sidebar-header-toggle");
+  const sidebar = page.locator("aside.sidebar");
+  const footer = sidebar.locator(".sidebar-bottom");
+  await expect(footer.locator(".sidebar-utility")).toHaveCount(3);
+  await expect(footer.locator(".sidebar-collapse-row, .sidebar-collapse")).toHaveCount(0);
+
+  for (const appearance of ["Light", "Dark"] as const) {
+    if (appearance === "Dark") {
+      await sidebar.getByRole("button", { name: "Appearance" }).click();
+      await page.getByRole("radio", { name: "Dark" }).click();
+    }
+    await expect(page.locator("html")).toHaveAttribute("data-theme", appearance.toLowerCase());
+    await expect(desktopToggle).toHaveAttribute("aria-label", "Collapse sidebar");
+    await expect(desktopToggle).toHaveAttribute("title", "Collapse sidebar");
+    await expect(desktopToggle).toHaveAttribute("aria-expanded", "true");
+    const toggleBox = await desktopToggle.boundingBox();
+    const breadcrumbBox = await header.locator(".breadcrumb").boundingBox();
+    expect(toggleBox && breadcrumbBox && toggleBox.x + toggleBox.width <= breadcrumbBox.x).toBe(true);
+    expect(toggleBox && breadcrumbBox && Math.abs(toggleBox.y + toggleBox.height / 2 - breadcrumbBox.y - breadcrumbBox.height / 2)).toBeLessThan(3);
+    await desktopToggle.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(desktopToggle).toBeFocused();
+    await expect(desktopToggle).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("Enter");
+    await expect(desktopToggle).toHaveAttribute("aria-label", "Expand sidebar");
+    await expect(desktopToggle).toHaveAttribute("title", "Expand sidebar");
+    await expect(desktopToggle).toHaveAttribute("aria-expanded", "false");
+    await expect(desktopToggle).toBeFocused();
+    await expect(sidebar).toBeHidden();
+    await expect(header.getByRole("button", { name: "Appearance" })).toBeVisible();
+    await page.keyboard.press("Space");
+    await expect(desktopToggle).toHaveAttribute("aria-label", "Collapse sidebar");
+    await expect(sidebar).toBeVisible();
+    await expect(sidebar.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute("aria-current", "page");
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileToggle = header.locator(".mobile-menu");
+  await expect(desktopToggle).toBeHidden();
+  for (const appearance of ["Dark", "Light"] as const) {
+    if (appearance === "Light") {
+      await header.getByRole("button", { name: "Appearance" }).click();
+      await page.getByRole("radio", { name: "Light" }).click();
+    }
+    await expect(page.locator("html")).toHaveAttribute("data-theme", appearance.toLowerCase());
+    await expect(mobileToggle).toHaveAttribute("aria-label", "Expand sidebar");
+    await expect(mobileToggle).toHaveAttribute("title", "Expand sidebar");
+    await expect(mobileToggle).toHaveAttribute("aria-expanded", "false");
+    await mobileToggle.click();
+    await expect(mobileToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(sidebar).toBeVisible();
+    await expect(footer.locator(".sidebar-utility")).toHaveCount(3);
+    await expect(sidebar.getByRole("button", { name: "Collapse sidebar", exact: true })).toHaveAttribute("title", "Collapse sidebar");
+    await sidebar.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
+    await expect(mobileToggle).toHaveAttribute("aria-expanded", "false");
+    await expect(mobileToggle).toBeFocused();
+  }
+});
+
 test("Dashboard and My Sites fit mobile in both explicit appearances", async ({ page }) => {
   const admin = demoAccounts.find((account) => account.role === "super_admin")!;
   await page.setViewportSize({ width: 390, height: 844 });
@@ -156,7 +225,7 @@ test("Dashboard and My Sites fit mobile in both explicit appearances", async ({ 
         await expect(page.locator(".panel").first()).toHaveCSS("background-color", "rgb(0, 0, 0)");
       }
     }
-    await page.getByRole("button", { name: "Open navigation" }).click();
+    await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
     const sidebar = page.locator("aside.sidebar");
     await expect(sidebar.getByRole("link", { name: "ConStat dashboard" })).toBeVisible();
     await expect(sidebar.locator(".beta")).toHaveText("BETA");
@@ -167,12 +236,12 @@ test("Dashboard and My Sites fit mobile in both explicit appearances", async ({ 
     await expect(sidebar.getByRole("button", { name: "Appearance" })).toBeVisible();
     await expect(sidebar.getByRole("button", { name: "Share feedback" })).toBeVisible();
     await expect(sidebar.getByRole("link", { name: "Help" })).toBeVisible();
-    await expect(sidebar.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+    await expect(sidebar.locator(".sidebar-collapse-row, .sidebar-collapse")).toHaveCount(0);
     const selectedSite = sidebar.getByRole("link", { name: "My Sites", exact: true });
     await expect(selectedSite).toHaveAttribute("aria-current", "page");
     await expect(selectedSite).toHaveCSS("background-color", appearance === "Light" ? "rgb(0, 0, 0)" : "rgb(42, 43, 46)");
     await expect(page.getByRole("combobox", { name: "Current project" })).toBeVisible();
-    await sidebar.getByRole("button", { name: "Close navigation" }).click();
+    await sidebar.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
   }
 });
 
@@ -286,13 +355,13 @@ test("one sidebar group expands at a time and Manage Metrics cards read as disti
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expect(cards.first()).toHaveCSS("background-color", appearance === "Dark" ? "rgb(0, 0, 0)" : "rgb(245, 245, 246)");
-    await page.getByRole("button", { name: "Open navigation" }).click();
+    await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
     await expect(expanded).toHaveCount(1);
     await toggle("Settings").click();
     await toggle("Machinery").focus();
     await page.keyboard.press("Enter");
     await expect(toggle("Machinery")).toHaveAttribute("aria-expanded", "true");
     await expect(expanded).toHaveCount(1);
-    await sidebar.getByRole("button", { name: "Close navigation" }).click();
+    await sidebar.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
   }
 });

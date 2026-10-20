@@ -12,6 +12,7 @@ import {
   Layers,
   Database,
   PanelLeftClose,
+  PanelLeftOpen,
   Menu,
   ChevronRight,
   Building2,
@@ -149,21 +150,9 @@ export function AppShell() {
       : "ConStat — Construction Statistics Tracker";
   }, [pathname]);
   const navigationToggle = useRef<HTMLButtonElement>(null);
-  const collapseToggle = useRef<HTMLButtonElement>(null);
-  const previouslyCollapsed = useRef(false);
-  useEffect(() => {
-    if (sidebarCollapsed !== previouslyCollapsed.current) {
-      (sidebarCollapsed ? navigationToggle : collapseToggle).current?.focus();
-      previouslyCollapsed.current = sidebarCollapsed;
-    }
-  }, [sidebarCollapsed]);
-  const collapseSidebar = () => {
+  const closeMobileSidebar = () => {
     setMobileOpen(false);
-    if (window.matchMedia("(min-width: 851px)").matches) {
-      setSidebarCollapsed(true);
-    } else {
-      navigationToggle.current?.focus();
-    }
+    navigationToggle.current?.focus();
   };
   const companyId = db.companies.some((c) => c.id === selectedCompany)
     ? selectedCompany
@@ -432,7 +421,7 @@ export function AppShell() {
         <button
           className="sidebar-backdrop"
           aria-label="Close navigation"
-          onClick={() => setMobileOpen(false)}
+          onClick={closeMobileSidebar}
         />
       )}
       <aside
@@ -447,8 +436,9 @@ export function AppShell() {
         />
         <button
           className="mobile-close icon-button"
-          aria-label="Close navigation"
-          onClick={() => setMobileOpen(false)}
+          aria-label="Collapse sidebar"
+          title="Collapse sidebar"
+          onClick={closeMobileSidebar}
         >
           <X size={20} />
         </button>
@@ -532,51 +522,50 @@ export function AppShell() {
         </nav>
         <div className="sidebar-bottom">
           <SidebarUtilities companyId={companyId} demo={mode === "demo"} />
-          <div className="sidebar-collapse-row">
-            <button
-              ref={collapseToggle}
-              type="button"
-              className="icon-button sidebar-collapse"
-              aria-label="Collapse sidebar"
-              aria-controls="workspace-sidebar"
-              onClick={collapseSidebar}
-            >
-              <PanelLeftClose size={17} aria-hidden="true" />
-            </button>
-          </div>
         </div>
       </aside>
       <div className="main-shell">
         <header className="topbar">
-          <div className="breadcrumb">
+          <div className="topbar-leading">
+            <button
+              type="button"
+              className="icon-button sidebar-header-toggle"
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-controls="workspace-sidebar"
+              aria-expanded={!sidebarCollapsed}
+              onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen size={18} aria-hidden="true" />
+              ) : (
+                <PanelLeftClose size={18} aria-hidden="true" />
+              )}
+            </button>
             <button
               ref={navigationToggle}
               type="button"
               className="icon-button mobile-menu"
-              aria-label={
-                sidebarCollapsed ? "Expand sidebar" : "Open navigation"
-              }
+              aria-label={mobileOpen ? "Collapse sidebar" : "Expand sidebar"}
+              title={mobileOpen ? "Collapse sidebar" : "Expand sidebar"}
               aria-controls="workspace-sidebar"
-              aria-expanded={sidebarCollapsed ? false : mobileOpen}
-              onClick={() => {
-                setSidebarCollapsed(false);
-                if (window.matchMedia("(max-width: 850px)").matches) {
-                  setMobileOpen(true);
-                }
-              }}
+              aria-expanded={mobileOpen}
+              onClick={() => setMobileOpen((open) => !open)}
             >
               <Menu size={21} />
             </button>
-            <PublicBrand
-              href="/dashboard"
-              className="mobile-header-brand"
-              ariaLabel="ConStat dashboard"
-            />
-            <span className="desktop-breadcrumb">Workspace</span>
-            <ChevronRight className="desktop-breadcrumb" size={14} />
-            <strong className="desktop-breadcrumb">
-              {pathname === "/profile" ? "Profile" : current?.label ?? "ConStat"}
-            </strong>
+            <div className="breadcrumb">
+              <PublicBrand
+                href="/dashboard"
+                className="mobile-header-brand"
+                ariaLabel="ConStat dashboard"
+              />
+              <span className="desktop-breadcrumb">Workspace</span>
+              <ChevronRight className="desktop-breadcrumb" size={14} />
+              <strong className="desktop-breadcrumb">
+                {pathname === "/profile" ? "Profile" : current?.label ?? "ConStat"}
+              </strong>
+            </div>
           </div>
           <div className="topbar-right">
             <SidebarUtilities companyId={companyId} demo={mode === "demo"} shortcut />

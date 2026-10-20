@@ -246,7 +246,7 @@ test("all pages and mobile entry fit the viewport", async ({ page }) => {
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
-  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
   await page.getByRole("link", { name: "Diesel Log", exact: true }).click();
   await page
     .getByRole("button", { name: "Add Diesel Entry", exact: true })

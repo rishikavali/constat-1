@@ -164,7 +164,7 @@ input::placeholder, textarea::placeholder { color: var(--text-subtle); opacity: 
 .nav-group-toggle:focus-visible,
 .nav-group-page-link:focus-visible,
 .nav-link:focus-visible,
-.sidebar-collapse:focus-visible,
+.sidebar-header-toggle:focus-visible,
 .mobile-menu:focus-visible,
 .sidebar-group-search:focus-within,
 .sidebar-group-search button:focus-visible { outline-color: var(--focus-ring); }
@@ -316,7 +316,7 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-section .tracking-workspace-group .tracking-remove { background: var(--surface); border-color: var(--border-strong); }
 :root[data-theme="dark"] .tracking-section .tracking-workspace-group { background: var(--background); }
 .sidebar-bottom { padding: 8px 3px 0; }
-.sidebar-utilities { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.sidebar-utilities { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 0; }
 .sidebar-utility-right { display: flex; align-items: center; gap: 4px; }
 .sidebar-utility {
   position: relative;
