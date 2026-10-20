@@ -432,7 +432,7 @@ test("one sidebar group expands at a time and Manage Metrics cards read as disti
   await sidebar.getByRole("button", { name: "Appearance" }).click();
   await page.getByRole("radio", { name: "Dark" }).click();
   await expect(cards.first()).toHaveCSS("background-color", "rgb(0, 0, 0)");
-  await expect(cards.first()).toHaveCSS("border-color", "rgba(0, 0, 0, 0)");
+  await expect(cards.first()).toHaveCSS("border-color", "rgb(86, 89, 95)");
   await expect(cards.first().locator(".tracking-remove").first()).toHaveCSS("background-color", "rgb(21, 22, 24)");
 
   await page.setViewportSize({ width: 390, height: 844 });

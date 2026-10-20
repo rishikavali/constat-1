@@ -650,6 +650,29 @@ tbody tr:hover { background: var(--surface-hover); }
   border-color: transparent;
   box-shadow: inset 0 1px 0 #ffffff12, 0 0 0 1px #ffffff0b;
 }
+:root[data-theme="dark"] .app-shell .tracking-section .tracking-workspace-group {
+  border-color: #56595f;
+}
+:root[data-theme="dark"] .deactivate-employee-button {
+  background: transparent;
+  color: var(--status-red-text);
+  border-color: #a6535c;
+  box-shadow: inset 0 1px 0 #ffb7bc14, 0 0 9px #d3425029;
+}
+:root[data-theme="dark"] .deactivate-employee-button:not(:disabled):hover {
+  background: transparent;
+  border-color: #ce6873;
+  box-shadow: inset 0 1px 0 #ffb7bc20, 0 0 15px #d3425045;
+}
+:root[data-theme="dark"] .deactivate-employee-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+:root[data-theme="dark"] .deactivate-employee-button:disabled {
+  background: transparent;
+  opacity: .45;
+  box-shadow: none;
+}
 :root[data-theme="dark"] .app-shell :is(.empty-with-illustration, .dashboard-section-illustrated, .panel.empty:has(.empty-illustration)) {
   background-image: none;
 }

@@ -529,6 +529,7 @@ export function CloudUserManagement() {
               <Button
                 type="button"
                 variant="danger"
+                className="deactivate-employee-button"
                 disabled={Boolean(saving)}
                 onClick={() => setDeactivating(membership.id)}
               >
@@ -569,6 +570,7 @@ export function CloudUserManagement() {
           <Button
             type="button"
             variant="danger"
+            className="deactivate-employee-button"
             disabled={saving === "deactivate"}
             onClick={async () => {
               setSaving("deactivate");
