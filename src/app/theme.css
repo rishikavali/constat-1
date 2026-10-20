@@ -622,13 +622,13 @@ tbody tr:hover { background: var(--surface-hover); }
   box-shadow: inset 0 1px 0 var(--illumination-rim), 0 0 11px var(--illumination-halo);
 }
 :root[data-theme="dark"] :is(input,select,textarea):not(:disabled):hover,
-:root[data-theme="dark"] :is(.search-input,.help-search):hover { border-color: var(--illumination-rim); }
+:root[data-theme="dark"] :is(.search-input,.help-search,.approved-employee-search):hover { border-color: var(--illumination-rim); }
 :root[data-theme="dark"] :is(input,select,textarea):focus,
-:root[data-theme="dark"] :is(.search-input,.help-search):focus-within {
+:root[data-theme="dark"] :is(.search-input,.help-search,.approved-employee-search):focus-within {
   border-color: var(--focus-ring);
   box-shadow: inset 0 1px 0 var(--illumination-rim), 0 0 0 2px color-mix(in srgb, var(--focus-ring) 24%, transparent), 0 0 12px var(--illumination-halo);
 }
-:root[data-theme="dark"] :is(.search-input,.help-search) input:focus { border: 0; box-shadow: none; }
+:root[data-theme="dark"] :is(.search-input,.help-search,.approved-employee-search) input:focus { border: 0; box-shadow: none; }
 
 /* Workspace content rests on the page black; lighting stays at its edges and artwork. */
 :root[data-theme="dark"] .app-shell :is(
