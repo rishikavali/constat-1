@@ -3314,7 +3314,7 @@
 /* The home page uses the full viewport; text within its columns remains readable. */
 .landing-page {
   --landing-content-max: none;
-  --landing-edge: 24px;
+  --landing-edge: clamp(24px, calc(6.25vw - 32px), 64px);
 }
 .landing-page .light-section-heading {
   max-width: 900px;
@@ -3361,7 +3361,7 @@
 }
 @media (max-width: 700px) {
   .landing-page {
-    --landing-edge: 16px;
+    --landing-edge: clamp(16px, 5vw, 20px);
   }
   .landing-page .landing-nav,
   .landing-page .landing-nav nav,
