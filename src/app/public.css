@@ -3365,10 +3365,13 @@
   }
   .landing-page .light-hero {
     max-width: none;
+    margin-top: 18px;
+    padding-top: 0;
     padding-inline: 7%;
   }
   .landing-page .light-hero-copy h1 {
     max-width: 350px;
+    margin-top: 0;
     font-size: min(43px, 11.5vw);
   }
   .landing-page .hero-construction-visual {
