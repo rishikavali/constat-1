@@ -149,6 +149,17 @@ export class AuthRepository {
     this.emit();
     return this.snapshot.user!;
   }
+  enterDemo(role: "super_admin" | "employee") {
+    this.reload();
+    const id = role === "super_admin" ? "user-demo-admin" : "user-demo-employee";
+    const account = this.db.users.find((user) => user.id === id);
+    if (!account || account.role !== role || account.status !== "approved")
+      throw new Error("The sample workspace is unavailable. Please try again.");
+    this.session.write(id);
+    this.sessionId = id;
+    this.emit();
+    return this.snapshot.user!;
+  }
   logout() {
     this.session.write("");
     this.sessionId = "";

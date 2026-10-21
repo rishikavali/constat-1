@@ -4,18 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
-type DemoAccount = {
-  id: string;
-  role: "super_admin" | "employee";
-  email: string;
-  password: string;
-};
-
-export function TryConStatDisclosure({
-  accounts,
-}: {
-  accounts: readonly DemoAccount[];
-}) {
+export function TryConStatDisclosure() {
   const [open, setOpen] = useState(false);
 
   return (
@@ -40,20 +29,9 @@ export function TryConStatDisclosure({
       >
         <div className="explore-demo-panel-inner">
           <div className="explore-demo-content">
-            <p>Explore the product using either of the existing test accounts.</p>
-            <div className="explore-demo-accounts">
-              {accounts.map((account) => (
-                <article key={account.id}>
-                  <strong>
-                    {account.role === "super_admin" ? "Super Admin" : "Employee"}
-                  </strong>
-                  <span>{account.email}</span>
-                  <code>{account.password}</code>
-                </article>
-              ))}
-            </div>
+            <p>Choose a role to explore a sample site. Its records stay in your browser.</p>
             <Link href="/demo-login" className="btn btn-primary">
-              Go to login <ArrowRight size={18} aria-hidden="true" />
+              Explore the demo <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
         </div>

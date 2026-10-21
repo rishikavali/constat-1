@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { AuthPage } from "@/components/auth-pages";
-import { demoAccounts } from "@/lib/auth-seed";
+import { DemoEntry } from "@/components/demo-entry";
 
 export const metadata: Metadata = {
-  title: "Demo login — ConStat",
+  title: "Explore ConStat — Demo",
 };
 
 export default function Page() {
-  return <AuthPage demoAccounts={demoAccounts} />;
+  return <DemoEntry />;
 }

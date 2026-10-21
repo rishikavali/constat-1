@@ -15,7 +15,6 @@ import { LandingNav } from "@/components/landing-nav";
 import { PublicBrand } from "@/components/public-brand";
 import { PolicyLinks } from "@/components/policy-links";
 import { TryConStatDisclosure } from "@/components/try-constat-disclosure";
-import { demoAccounts } from "@/lib/auth-seed";
 
 export const metadata: Metadata = {
   title: "ConStat — Construction Operations Tracker",
@@ -211,7 +210,7 @@ export default function Landing() {
               </section>
             </div>
           </div>
-          <TryConStatDisclosure accounts={demoAccounts} />
+          <TryConStatDisclosure />
         </section>
 
         <section className="landing-section light-benefits">

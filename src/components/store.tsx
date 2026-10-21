@@ -14,7 +14,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import { toast } from "sonner";
-import { demoAccounts } from "@/lib/auth-seed";
 import { resolveProjectSelection } from "@/lib/project-selection";
 import type { Access } from "@/lib/auth-models";
 import { AuthRepository, AUTH_KEY, SESSION_KEY } from "@/lib/auth-repository";
@@ -109,6 +108,7 @@ type ContextValue = {
   selection: { companyId: string; projectId: string };
   selectWorkspace: (companyId: string, projectId: string) => void;
   login: (identifier: string, password: string) => Promise<void>;
+  startDemo: (role: "super_admin" | "employee") => Promise<void>;
   signup: (input: SignupInput) => Promise<{ confirmationRequired: boolean }>;
   logout: () => Promise<void>;
   refreshWorkspace: () => Promise<void>;
@@ -629,39 +629,6 @@ export function StoreProvider({
   async function login(identifier: string, password: string) {
     setAuthError("");
     const normalized = identifier.trim().toLowerCase();
-    const demo = demoAccounts.some(
-      (account) =>
-        account.email === normalized || account.username === normalized,
-    );
-    if (demo) {
-      transitionIdentity(null, false);
-      switchRepositoryStorage(STORAGE_KEY, () =>
-        createSeed(samplePhoto(), samplePhoto("bill")),
-      );
-      await auth.hydrate(repo.initialDemoProjectId());
-      await auth.login(identifier, password);
-      // A demo session must never carry a previous customer's Supabase identity.
-      explicitAuthOperationRef.current = true;
-      try {
-        const result = await supabase.auth.signOut();
-        if (result.error) throw new Error(result.error.message);
-      } catch (caught) {
-        auth.logout();
-        throw caught;
-      } finally {
-        explicitAuthOperationRef.current = false;
-      }
-      const response = await fetch("/auth/demo", { method: "POST" });
-      if (!response.ok) throw new Error("Could not start the local demo.");
-      const localProject = repo.getSnapshot().projects[0];
-      updateMode("demo");
-      updateSelection({
-        companyId: localProject?.companyId ?? "",
-        projectId: localProject?.id ?? "",
-      });
-      repo.refreshAccess();
-      return;
-    }
     if (!normalized.includes("@"))
       throw new Error("Use your email address to sign in.");
     await fetch("/auth/demo", { method: "DELETE" });
@@ -679,6 +646,40 @@ export function StoreProvider({
         throw new Error("The signed-in account changed. Please try again.");
     } finally {
       explicitAuthOperationRef.current = false;
+    }
+  }
+
+  async function startDemo(role: "super_admin" | "employee") {
+    if (!ready || modeRef.current === "loading")
+      throw new Error("The sample workspace is still loading. Please try again.");
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw new Error("Account status is unavailable. Please try again.");
+    if (data.session)
+      throw new Error("Sign out of your registered account before opening the sample workspace.");
+    const response = await fetch("/auth/demo", { method: "POST" });
+    if (!response.ok) {
+      if (response.status === 409)
+        throw new Error("Sign out of your registered account before opening the sample workspace.");
+      throw new Error("Could not start the sample workspace. Please try again.");
+    }
+    try {
+      transitionIdentity(null, false);
+      switchRepositoryStorage(STORAGE_KEY, () =>
+        createSeed(samplePhoto(), samplePhoto("bill")),
+      );
+      await auth.hydrate(repo.initialDemoProjectId());
+      auth.enterDemo(role);
+      const localProject = repo.getSnapshot().projects[0];
+      updateMode("demo");
+      updateSelection({
+        companyId: localProject?.companyId ?? "",
+        projectId: localProject?.id ?? "",
+      });
+      repo.refreshAccess();
+    } catch (caught) {
+      await fetch("/auth/demo", { method: "DELETE" });
+      auth.logout();
+      throw caught;
     }
   }
 
@@ -1725,6 +1726,7 @@ export function StoreProvider({
         selection,
         selectWorkspace,
         login,
+        startDemo,
         signup,
         logout,
         refreshWorkspace: async () => {

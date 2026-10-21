@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { PublicBrand } from "./public-brand";
 import { Button, Field } from "./ui";
 import { EmptyIllustration } from "./empty-illustration";
+import { RegistrationProgress } from "./registration-progress";
 import { loadCheckout } from "./razorpay-test-checkout";
 import type {
   RegistrationDetails,
@@ -242,6 +243,7 @@ export function SubscriptionRegistration() {
   const canPay = ["empty", "created", "abandoned", "failed"].includes(
     checkout.state,
   );
+  const currentStep: 0 | 1 | 2 | 3 = checkout.state === "claimed" ? 3 : checkout.state === "paid" ? 2 : reserved ? 1 : 0;
   return (
     <main
       className="buy-page light-buy-page registration-page"
@@ -252,13 +254,13 @@ export function SubscriptionRegistration() {
         <section className="registration-intro">
           <EmptyIllustration kind="sites" />
           <span className="eyebrow">START YOUR SITE SUBSCRIPTION</span>
-          <h1>Subscribe, then open your company.</h1>
+          <h1>Start your first site.</h1>
+          <RegistrationProgress current={currentStep} />
           <p>₹2,999 per site, per month, including GST. There is no trial.</p>
           <p>
             Choose the email you’ll use for your account and tell us which site
-            you’re tracking. New accounts are created after the first payment
-            is verified. Your company and site open after payment and email
-            confirmation.
+            you’re tracking. Account creation follows verified payment. Your
+            company and site open after payment and email confirmation.
           </p>
           {checkout.mode === "test" && (
             <p className="notice-message">
@@ -322,7 +324,7 @@ export function SubscriptionRegistration() {
                   ? "Opening checkout…"
                   : reserved
                     ? "Resume checkout"
-                    : "Continue to checkout"}
+                    : "Continue to payment"}
                 <ArrowRight size={17} aria-hidden="true" />
               </Button>
             )}

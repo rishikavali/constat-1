@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { DEMO_MODE_COOKIE } from "@/lib/auth-mode";
+import { createClient } from "@/lib/supabase/server";
 
 function sameOrigin(request: NextRequest) {
   const origin = request.headers.get("origin");
@@ -14,6 +15,16 @@ function sameOrigin(request: NextRequest) {
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  }
+
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    if (data.session)
+      return NextResponse.json({ error: "Sign out before opening the sample workspace." }, { status: 409 });
+  } catch {
+    return NextResponse.json({ error: "Account status is unavailable." }, { status: 503 });
   }
 
   const response = NextResponse.json({ demo: true });

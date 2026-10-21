@@ -46,7 +46,7 @@ export default function PricingPage() {
                   no trial or site cap.
                 </p>
                 <Link href="/subscribe" className="btn btn-primary">
-                  Register <ArrowRight size={17} aria-hidden="true" />
+                  Start your first site <ArrowRight size={17} aria-hidden="true" />
                 </Link>
               </div>
               <div className="public-pricing-benefits">
@@ -73,7 +73,7 @@ export default function PricingPage() {
               can act before losses start growing bigger.
             </p>
             <Link href="/subscribe" className="public-pricing-value-link">
-              Register <ArrowRight size={17} aria-hidden="true" />
+              Start your first site <ArrowRight size={17} aria-hidden="true" />
             </Link>
           </section>
           <section

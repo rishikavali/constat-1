@@ -8,8 +8,8 @@ import { z } from "zod";
 import { ArrowLeft, ArrowRight, Clock3, ShieldCheck } from "lucide-react";
 import { useStore } from "./store";
 import { PublicBrand } from "./public-brand";
-import { DemoCredentials, type DemoAccount } from "./demo-credentials";
 import { Button, Field } from "./ui";
+import { RegistrationProgress } from "./registration-progress";
 import { signupSchema } from "@/lib/auth-models";
 type FormData = z.infer<typeof signupSchema> & { identifier: string };
 
@@ -25,7 +25,6 @@ export function AuthPage({
   signupChoice = false,
   employeeHref = "/signup/employee",
   signupOptionsHref = "/signup",
-  demoAccounts,
   paidEmail,
   initialNotice = "",
 }: {
@@ -33,7 +32,6 @@ export function AuthPage({
   signupChoice?: boolean;
   employeeHref?: string;
   signupOptionsHref?: string;
-  demoAccounts?: readonly DemoAccount[];
   paidEmail?: string;
   initialNotice?: string;
 }) {
@@ -41,6 +39,9 @@ export function AuthPage({
   const router = useRouter();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(initialNotice);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
+  const [paidAccountCreated, setPaidAccountCreated] = useState(false);
   const {
     register,
     handleSubmit,
@@ -69,6 +70,7 @@ export function AuthPage({
           return data as {confirmationRequired:boolean;notice?:string};
         })() : await registerAccount(parsed.data);
         if (result.confirmationRequired) {
+          if (paidEmail) setPaidAccountCreated(true);
           setNotice(
             paidEmail ? ("notice" in result && typeof result.notice === "string" ? result.notice :
               "Account created. Confirm the email sent to your checkout address to open your paid site. You do not need to pay again.") :
@@ -90,8 +92,8 @@ export function AuthPage({
     }
   }
   return (
-    <main className={`auth-layout${demoAccounts ? " demo-auth-layout" : ""}`} id="main-content">
-      {demoAccounts ? <DemoCredentials accounts={demoAccounts} /> : <aside className="auth-visual">
+    <main className="auth-layout" id="main-content">
+      <aside className="auth-visual">
         <Image
           src="/images/landing/constat-crane-building.png"
           alt="Tower crane above a building under construction"
@@ -106,7 +108,7 @@ export function AuthPage({
             <p>One simple place for your construction operations.</p>
           </div>
         </div>
-      </aside>}
+      </aside>
       <section className="auth-form-area">
         <div className="auth-mobile-brand">
           <PublicBrand />
@@ -115,24 +117,27 @@ export function AuthPage({
           <Link href={signup && !paidEmail ? signupOptionsHref : "/"} className="back-home">
             <ArrowLeft size={15} /> {signup && !paidEmail ? "Back to signup options" : "Back to Home"}
           </Link>
-          <span className="eyebrow">{demoAccounts ? "EXPLORE THE DEMO" : "YOUR SITE WORKSPACE"}</span>
-          <h1>{paidEmail ? "Create your account." : signupChoice ? "Choose how to join ConStat" : signup ? "Join as an Employee" : demoAccounts ? "Demo login" : "Welcome back."}</h1>
+          <span className="eyebrow">YOUR SITE WORKSPACE</span>
+          {paidEmail && <RegistrationProgress current={paidAccountCreated ? 3 : 2} />}
+          <h1>{paidEmail ? "Create your account." : signupChoice ? "Choose how to join ConStat" : signup ? "Join as an Employee" : "Welcome back."}</h1>
           <p>
             {paidEmail ? "Your first paid subscription period is verified. Use the same email to create your account and open your site." : signupChoice
               ? "Choose the registration path that fits your role."
               : signup
-                ? "A valid invitation must match your signup email. Confirm your email, then log in, enter your invitation code and wait for Super Admin approval."
-              : demoAccounts
-                ? "Copy an account’s email and password, then sign in to explore the sample site."
+                ? "Use the email on your invitation. Confirm it, then sign in to enter your invitation code and wait for Super Admin approval."
                 : "Sign in to see what’s happening on site."}
           </p>
           {signupChoice && (
             <div className="signup-choices" aria-label="Registration choices">
-              <Link className="btn btn-secondary" href="/subscribe">
-                Start a company
+              <Link className="signup-choice-card" href="/subscribe">
+                <strong>Start a company</strong>
+                <span>Set up your first paid site.</span>
+                <ArrowRight size={17} aria-hidden="true" />
               </Link>
-              <Link className="btn btn-secondary" href={employeeHref}>
-                Join as an Employee
+              <Link className="signup-choice-card" href={employeeHref}>
+                <strong>Join as an Employee</strong>
+                <span>Use your employer&apos;s invitation.</span>
+                <ArrowRight size={17} aria-hidden="true" />
               </Link>
             </div>
           )}
@@ -186,11 +191,14 @@ export function AuthPage({
               </Field>
             )}
             <Field label="Password" required error={errors.password?.message}>
-              <input
-                type="password"
-                autoComplete={signup ? "new-password" : "current-password"}
-                {...register("password", { required: "Enter your password." })}
-              />
+              <span className="password-input-wrap">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  autoComplete={signup ? "new-password" : "current-password"}
+                  {...register("password", { required: "Enter your password." })}
+                />
+                <button type="button" aria-label={`${showPassword ? "Hide" : "Show"} password`} aria-pressed={showPassword} onClick={() => setShowPassword((value) => !value)}>{showPassword ? "Hide" : "Show"}</button>
+              </span>
               {signup && (
                 <small>
                   At least 8 characters, with uppercase, lowercase and a number.
@@ -204,11 +212,14 @@ export function AuthPage({
                 required
                 error={errors.confirmPassword?.message}
               >
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  {...register("confirmPassword")}
-                />
+                <span className="password-input-wrap">
+                  <input
+                    type={showConfirmation ? "text" : "password"}
+                    autoComplete="new-password"
+                    {...register("confirmPassword")}
+                  />
+                  <button type="button" aria-label={`${showConfirmation ? "Hide" : "Show"} confirmation password`} aria-pressed={showConfirmation} onClick={() => setShowConfirmation((value) => !value)}>{showConfirmation ? "Hide" : "Show"}</button>
+                </span>
               </Field>
             )}
             {(error || authError) && (
@@ -240,10 +251,7 @@ export function AuthPage({
               {signup || signupChoice ? "Login" : "Sign Up"}
             </Link>
           </p>
-          {!signupChoice && <p className="demo-disclaimer">
-            <ShieldCheck size={16} /> {paidEmail ? "Your site opens after payment verification and email confirmation." :
-              "Registered accounts and project access use Supabase. Registered machinery syncs too; demo accounts and their operational sample records stay in this browser."}
-          </p>}
+          {paidEmail && <p className="demo-disclaimer"><ShieldCheck size={16} /> Your site opens after payment verification and email confirmation.</p>}
         </div>
       </section>
     </main>

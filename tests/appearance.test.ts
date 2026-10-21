@@ -48,7 +48,7 @@ describe("appearance preference", () => {
   });
 
   it.each([
-    "/", "/pricing", "/login", "/signup", "/signup/employee",
+    "/", "/pricing", "/demo-login", "/login", "/signup", "/signup/employee", "/signup/paid",
     "/forgot-password", "/reset-password", "/onboarding/company",
     "/subscribe", "/buy/payment", "/account-status", "/policies/privacy",
   ])("keeps public route %s Light before paint without reading the saved Dark preference", (pathname) => {

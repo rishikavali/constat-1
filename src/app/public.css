@@ -447,98 +447,6 @@
   grid-template-columns: 1fr 1fr;
   background: #fff;
 }
-.demo-credentials-panel {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  padding: 48px clamp(28px, 6vw, 96px);
-  background: #f4f4f1;
-  color: #111;
-}
-.demo-credentials-inner {
-  width: min(100%, 520px);
-  margin: auto;
-}
-.demo-credentials-inner > .public-brand {
-  margin-bottom: clamp(30px, 6vh, 70px);
-}
-.demo-credentials-inner h2 {
-  margin: 12px 0;
-  font-size: clamp(29px, 3vw, 40px);
-  line-height: 1.15;
-  letter-spacing: -1px;
-}
-.demo-credentials-inner p {
-  max-width: 440px;
-  margin: 0;
-  color: #555;
-  font-size: 14px;
-  line-height: 1.6;
-}
-.demo-credential-accounts {
-  display: grid;
-  gap: 14px;
-  margin-top: 26px;
-}
-.demo-credential-account {
-  min-width: 0;
-  padding: 18px 20px;
-  border: 1px solid #d7d7d2;
-  background: #fff;
-}
-.demo-credential-account h3 {
-  margin: 0 0 14px;
-  font-size: 16px;
-}
-.demo-credential-value {
-  position: relative;
-  min-width: 0;
-  padding-bottom: 19px;
-}
-.demo-credential-label {
-  display: block;
-  margin-bottom: 4px;
-  color: #666;
-  font-size: 11px;
-}
-.demo-credential-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-}
-.demo-credential-line code {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: 13px;
-}
-.demo-copy-button {
-  display: inline-flex;
-  flex: 0 0 32px;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid #c7c7c2;
-  background: #fff;
-  color: #111;
-  cursor: pointer;
-}
-.demo-copy-button:hover {
-  background: #efefeb;
-}
-.demo-copy-button:focus-visible {
-  outline: 2px solid #111;
-  outline-offset: 2px;
-}
-.demo-copy-status {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  color: #444;
-  font-size: 11px;
-}
 .auth-visual {
   position: relative;
   overflow: hidden;
@@ -1027,22 +935,6 @@
   }
   .auth-layout {
     display: block;
-  }
-  .demo-auth-layout .demo-credentials-panel {
-    padding: 28px 7% 34px;
-  }
-  .demo-auth-layout .demo-credentials-inner {
-    width: min(100%, 420px);
-  }
-  .demo-auth-layout .demo-credentials-inner > .public-brand {
-    margin-bottom: 30px;
-  }
-  .demo-auth-layout .auth-form-area {
-    min-height: auto;
-    padding-top: 34px;
-  }
-  .demo-auth-layout .auth-mobile-brand {
-    display: none;
   }
   .auth-visual {
     display: none;
@@ -2139,29 +2031,6 @@
   font-size: 13px;
   line-height: 1.6;
 }
-.explore-demo-accounts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin: 15px 0;
-}
-.explore-demo-accounts article {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-  padding: 14px 16px;
-  border: 1px solid #deded9;
-  background: #f8f8f6;
-  font-size: 12px;
-}
-.explore-demo-accounts span,
-.explore-demo-accounts code {
-  overflow-wrap: anywhere;
-}
-.explore-demo-accounts span {
-  color: #666;
-}
 .explore-demo-content > .btn {
   min-height: 42px;
 }
@@ -3174,9 +3043,6 @@
   .sample-dashboard-details > section {
     padding: 18px 16px;
   }
-  .explore-demo-accounts {
-    grid-template-columns: 1fr;
-  }
   .light-feature-grid {
     grid-template-columns: 1fr;
     gap: 48px;
@@ -3595,4 +3461,119 @@
   .landing-page .landing-footer-bottom small {
     font-size: clamp(11px, 0.73vw, 19px);
   }
+}
+
+/* Public demo and registration refinements use the existing light palette. */
+.demo-entry-content { max-width: 470px; }
+.demo-role-list { display: grid; gap: 14px; margin: 22px 0 16px; }
+.demo-role-card {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #dedee0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 3px 16px #11111108;
+}
+.demo-role-icon {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  border: 1px solid #e5e5e7;
+  border-radius: 9px;
+  background: #f7f7f8;
+  color: #242424;
+}
+.demo-role-card h2 { margin: 12px 0 6px; font-size: 17px; letter-spacing: -.2px; }
+.demo-role-card p { min-height: 36px; margin: 0 0 16px; color: #5e5e61; font-size: 12px; line-height: 1.5; }
+.demo-role-card .btn { display: flex; width: 100%; min-height: 42px; justify-content: space-between; }
+.demo-entry-content .demo-entry-note { margin: 16px 0 10px; font-size: 11px; line-height: 1.5; }
+.demo-entry-content .demo-entry-status { margin: 0 0 10px; font-size: 12px; }
+.demo-pricing-link { display: inline-flex; align-items: center; gap: 6px; color: #3c3c3f; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.demo-pricing-link:hover { color: #111; }
+.demo-pricing-link:focus-visible { outline: 2px solid #111; outline-offset: 3px; }
+
+.signup-choices { gap: 12px; }
+.signup-choice-card {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  min-height: 78px;
+  padding: 16px 44px 16px 17px;
+  border: 1px solid #dedee0;
+  border-radius: 10px;
+  color: #111;
+  background: #fff;
+  box-shadow: 0 2px 10px #11111106;
+  text-decoration: none;
+}
+.signup-choice-card:hover { border-color: #888; background: #fafafa; }
+.signup-choice-card:focus-visible { outline: 2px solid #111; outline-offset: 3px; }
+.signup-choice-card strong { font-size: 14px; }
+.signup-choice-card span { color: #626266; font-size: 12px; line-height: 1.4; }
+.signup-choice-card svg { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); }
+
+.password-input-wrap { position: relative; display: block; width: 100%; }
+.password-input-wrap input { width: 100%; padding-right: 74px; }
+.password-input-wrap button {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+  min-width: 55px;
+  min-height: 34px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #444;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.password-input-wrap button:hover { background: #f2f2f3; color: #111; }
+.password-input-wrap button:focus-visible { outline: 2px solid #111; outline-offset: 1px; }
+
+.registration-progress {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0 0 22px;
+  padding: 0;
+}
+.registration-progress li {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #76767a;
+  font-size: 10px;
+  line-height: 1.25;
+}
+.registration-progress-number {
+  flex: 0 0 20px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid #d6d6d9;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 10px;
+}
+.registration-progress .is-current { color: #111; font-weight: 700; }
+.registration-progress .is-current .registration-progress-number { border-color: #111; background: #111; color: #fff; }
+.registration-progress .is-complete { color: #38383b; }
+.registration-progress .is-complete .registration-progress-number { border-color: #777; color: #222; }
+.auth-form-wrap > .registration-progress { margin-top: 20px; }
+.registration-complete > .registration-progress { margin-bottom: 22px; }
+
+@media (max-width: 700px) {
+  .auth-form-area { justify-content: flex-start; }
+  .auth-form-wrap { margin: 0 auto; }
+  .demo-entry-layout .auth-form-area { min-height: 100vh; }
+  .demo-entry-layout .auth-mobile-brand { margin-bottom: 24px; }
+  .demo-role-card { padding: 17px; }
+  .registration-progress { gap: 5px; }
+  .registration-progress li { flex-direction: column; align-items: flex-start; gap: 5px; font-size: 9px; }
 }
