@@ -1992,67 +1992,6 @@
   font-weight: 650;
   text-align: right;
 }
-.explore-demo {
-  margin-top: 16px;
-  border: 1px solid #d8d8d3;
-  background: #fff;
-}
-.explore-demo-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 54px;
-  padding: 0 20px;
-  border: 0;
-  background: transparent;
-  color: #111;
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 650;
-  text-align: left;
-}
-.explore-demo-toggle::after {
-  content: "+";
-  font-size: 20px;
-  font-weight: 400;
-}
-.explore-demo[data-open="true"] .explore-demo-toggle::after {
-  content: "−";
-}
-.explore-demo-toggle:focus-visible {
-  outline: 2px solid #111;
-  outline-offset: 3px;
-}
-.explore-demo-panel {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 280ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-.explore-demo[data-open="true"] .explore-demo-panel {
-  grid-template-rows: 1fr;
-}
-.explore-demo-panel-inner {
-  min-height: 0;
-  overflow: hidden;
-}
-.explore-demo-content {
-  padding: 0 20px 20px;
-  opacity: 0;
-  transition: opacity 280ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-.explore-demo[data-open="true"] .explore-demo-content {
-  opacity: 1;
-}
-.explore-demo-content > p {
-  color: #666;
-  font-size: 13px;
-  line-height: 1.6;
-}
-.explore-demo-content > .btn {
-  min-height: 42px;
-}
 .light-features {
   padding-block: 48px;
   background: #f7f7f5;
@@ -3183,12 +3122,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .explore-demo-panel,
-  .explore-demo[data-open="true"] .explore-demo-panel,
-  .explore-demo-content,
-  .explore-demo[data-open="true"] .explore-demo-content {
-    transition: none;
-  }
   .hero-construction-visual > .hero-rotation-image {
     transition: none;
   }
@@ -3430,10 +3363,6 @@
   }
   .landing-page .sample-dashboard-details dl > div {
     padding-block: clamp(11px, 0.73vw, 19px);
-  }
-  .landing-page .explore-demo-toggle {
-    min-height: clamp(54px, 3.57vw, 92px);
-    font-size: clamp(14px, 0.93vw, 24px);
   }
   .landing-page .light-benefits {
     column-gap: clamp(100px, 6.6vw, 170px);
