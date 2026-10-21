@@ -3321,7 +3321,7 @@
 .landing-page .light-hero {
   max-width: 1440px;
   margin-inline: auto;
-  padding-inline: max(5%, calc((100vw - 1320px) / 2));
+  padding-inline: min(max(5%, calc((100vw - 1320px) / 2)), 96px);
   grid-template-columns: minmax(390px, 0.9fr) minmax(500px, 1.1fr);
   gap: 7vw;
 }
