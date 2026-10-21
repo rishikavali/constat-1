@@ -3311,76 +3311,68 @@
   }
 }
 
-/* The home page uses the full viewport; text within its columns remains readable. */
+/* Keep the original Mac landing composition without changing shared public pages. */
 .landing-page {
-  --landing-content-max: none;
-  --landing-edge: clamp(24px, calc(6.25vw - 32px), 64px);
+  --landing-edge: max(5%, calc((100vw - 1360px) / 2));
 }
-.landing-page .light-section-heading {
-  max-width: 900px;
+.landing-page .landing-footer-content {
+  max-width: 1360px;
 }
-.landing-page .light-feature-grid article {
-  width: 100%;
-  min-height: 172px;
+.landing-page .light-hero {
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: max(5%, calc((100vw - 1320px) / 2));
+  grid-template-columns: minmax(390px, 0.9fr) minmax(500px, 1.1fr);
+  gap: 7vw;
 }
-.landing-page .light-feature-grid article p {
-  max-width: 48ch;
+.landing-page .light-hero-copy {
+  container-type: inline-size;
 }
-.landing-page .custom-tracking-note {
-  justify-self: stretch;
-  justify-content: center;
-  width: 100%;
+.landing-page .light-hero-copy h1 {
+  max-width: 620px;
+  font-size: min(clamp(49px, 5.2vw, 74px), calc(12cqw + 7px));
 }
-.landing-page .custom-tracking-note p {
-  max-width: 72ch;
+.landing-page .hero-construction-visual {
+  width: auto;
+  height: auto;
+  min-height: 500px;
 }
-.landing-page .sample-dashboard-stats article,
-.landing-page .sample-dashboard-details > section {
-  padding: clamp(22px, 1.7vw, 32px);
-}
-.landing-page .light-benefits-copy h2,
-.landing-page .start-now h2,
-.landing-page .contractor-line h2 {
-  max-width: 740px;
-}
-.landing-page .light-benefits-body,
-.landing-page .start-now-copy,
-.landing-page .contractor-line-copy {
-  max-width: 680px;
-}
-@media (min-width: 961px) {
-  .landing-page .hero-construction-visual {
-    height: clamp(440px, 36vw, 650px);
+@media (min-width: 701px) and (max-width: 1000px) {
+  .landing-page .light-hero {
+    grid-template-columns: 0.9fr 1.1fr;
+    gap: 35px;
+  }
+  .landing-page .light-hero-copy h1 {
+    font-size: min(55px, calc(12cqw + 7px));
   }
 }
-@media (min-width: 1400px) {
-  .landing-page .light-hero-copy h1 {
-    max-width: 850px;
-    font-size: clamp(74px, 4.6vw, 94px);
+@media (min-width: 701px) and (max-width: 960px) {
+  .landing-page .light-hero {
+    padding-block: 74px;
+  }
+  .landing-page .hero-construction-visual {
+    max-height: none;
+    aspect-ratio: auto;
+    justify-self: auto;
   }
 }
 @media (max-width: 700px) {
-  .landing-page {
-    --landing-edge: clamp(16px, 5vw, 20px);
+  .landing-page .landing-nav {
+    padding-inline: 6%;
   }
-  .landing-page .landing-nav,
-  .landing-page .landing-nav nav,
-  .landing-page .landing-section,
-  .landing-page .landing-footer {
-    padding-inline: var(--landing-edge);
+  .landing-page .landing-nav nav {
+    padding-inline: 6%;
   }
-  .landing-page .light-hero,
-  .landing-page .contractor-line {
-    padding-inline: var(--landing-edge);
+  .landing-page .light-hero {
+    max-width: none;
+    padding-inline: 7%;
   }
-  .landing-page .light-feature-grid article {
-    min-height: 0;
+  .landing-page .light-hero-copy h1 {
+    max-width: 350px;
+    font-size: min(43px, 11.5vw);
   }
-  .landing-page .custom-tracking-note {
-    justify-content: flex-start;
-  }
-  .landing-page .sample-dashboard-stats article,
-  .landing-page .sample-dashboard-details > section {
-    padding: 18px 16px;
+  .landing-page .hero-construction-visual {
+    width: 100%;
+    min-height: 330px;
   }
 }
