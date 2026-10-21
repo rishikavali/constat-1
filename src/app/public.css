@@ -1816,7 +1816,7 @@
   background: #fff;
 }
 .how-constat .light-section-heading {
-  margin-bottom: 34px;
+  margin-bottom: 24px;
 }
 .how-constat-steps {
   display: grid;
@@ -1829,7 +1829,7 @@
 }
 .how-constat-steps li {
   min-width: 0;
-  padding: 28px;
+  padding: 18px 24px;
 }
 .how-constat-steps li:first-child {
   padding-left: 0;
@@ -1839,22 +1839,22 @@
 }
 .how-constat-steps li > span {
   display: block;
-  margin-bottom: 24px;
+  margin-bottom: 12px;
   color: #aaa;
-  font-size: 42px;
+  font-size: 30px;
   font-weight: 500;
   letter-spacing: -1.5px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .how-constat-steps h3 {
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 .how-constat-steps p {
   max-width: 360px;
   color: #666;
-  font-size: 14px;
-  line-height: 1.7;
+  font-size: 13px;
+  line-height: 1.6;
 }
 .sample-dashboard-section {
   border-top: 1px solid #eeeeeb;
@@ -2954,7 +2954,7 @@
     background: linear-gradient(180deg, #fff 0%, transparent 19%);
   }
   .how-constat .light-section-heading {
-    margin-bottom: 25px;
+    margin-bottom: 20px;
   }
   .how-constat-steps {
     grid-template-columns: 1fr;
@@ -2964,7 +2964,7 @@
     display: grid;
     grid-template-columns: 48px minmax(0, 1fr);
     gap: 14px;
-    padding: 23px 0;
+    padding: 17px 0;
   }
   .how-constat-steps li + li {
     border-top: 1px solid #d8d8d3;
@@ -2972,7 +2972,7 @@
   }
   .how-constat-steps li > span {
     margin: 1px 0 0;
-    font-size: 30px;
+    font-size: 27px;
   }
   .how-constat-steps p {
     max-width: none;
@@ -3318,17 +3318,17 @@
     padding: clamp(20px, 1.32vw, 34px) clamp(24px, 1.6vw, 41px);
   }
   .landing-page .how-constat-steps li {
-    padding: clamp(28px, 1.85vw, 47px);
+    padding: clamp(18px, 1.2vw, 31px);
   }
   .landing-page .how-constat-steps li:first-child {
     padding-left: 0;
   }
   .landing-page .how-constat-steps li > span {
-    font-size: clamp(42px, 2.8vw, 72px);
+    font-size: clamp(30px, 2vw, 52px);
   }
   .landing-page .how-constat-steps p {
     max-width: clamp(360px, 24vw, 610px);
-    font-size: clamp(14px, 0.93vw, 24px);
+    font-size: clamp(13px, 0.85vw, 21px);
   }
   .landing-page .sample-dashboard-intro {
     gap: clamp(64px, 4.2vw, 108px);
