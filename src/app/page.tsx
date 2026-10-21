@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight,
+  Check,
   CircleAlert,
   Fuel,
   Hammer,
@@ -13,7 +14,7 @@ import { HeroGraphic } from "@/components/hero-graphic";
 import { LandingNav } from "@/components/landing-nav";
 import { PublicBrand } from "@/components/public-brand";
 import { PolicyLinks } from "@/components/policy-links";
-import { LandingProductPreview } from "@/components/landing-product-preview";
+import { TryConStatDisclosure } from "@/components/try-constat-disclosure";
 
 export const metadata: Metadata = {
   title: "ConStat — Construction Operations Tracker",
@@ -28,10 +29,17 @@ const features = [
   [CircleAlert, "Issues", "Report breakdowns and problems."],
 ] as const;
 
+const sampleDashboardStats = [
+  [Fuel, "Diesel filled", "184 L", "Sample day"],
+  [Users, "Total workforce", "42", "11 technical · 31 labour"],
+  [Hammer, "Work activities", "8", "5 completed · 3 ongoing"],
+  [CircleAlert, "Open site issues", "2", "1 high priority"],
+] as const;
+
 export default function Landing() {
   return (
     <div className="landing light-landing landing-page">
-      <LandingNav />
+      <LandingNav pricingAccent />
       <main id="main-content">
         <section className="light-hero">
           <div className="light-hero-copy">
@@ -44,20 +52,13 @@ export default function Landing() {
             <p className="light-hero-statement">
               Track resources. Verify work. Control costs.
             </p>
-            <div className="light-hero-actions">
-              <Link href="/pricing" className="btn btn-primary light-hero-button">
-                Start tracking your site
-                <ArrowRight size={18} aria-hidden="true" />
-              </Link>
-              <Link href="/demo-login" className="btn light-hero-demo-button">
-                Explore demo
-              </Link>
-            </div>
+            <Link href="/pricing" className="btn btn-primary light-hero-button">
+              Start tracking your site
+              <ArrowRight size={18} aria-hidden="true" />
+            </Link>
           </div>
           <HeroGraphic priority />
         </section>
-
-        <LandingProductPreview />
 
         <section id="features" className="landing-section light-features">
           <div className="light-section-heading">
@@ -99,27 +100,154 @@ export default function Landing() {
               <span>01</span>
               <div>
                 <h3>Create the project</h3>
-                <p>Set up your site and choose what to track.</p>
+                <p>
+                  Set up the project and choose the metrics and parameters to be
+                  tracked for the site.
+                </p>
               </div>
             </li>
             <li>
               <span>02</span>
               <div>
                 <h3>Record the day</h3>
-                <p>Your team records resources, work, costs and issues.</p>
+                <p>
+                  Your site team records resource use, labour, machinery,
+                  materials, work completed, costs and issues.
+                </p>
               </div>
             </li>
             <li>
               <span>03</span>
               <div>
                 <h3>Review and act</h3>
-                <p>See the complete picture and make informed decisions.</p>
+                <p>
+                  Management sees the numbers on the dashboard, verifies site
+                  activity and identifies waste or unnecessary costs.
+                </p>
               </div>
             </li>
           </ol>
-          <p className="how-constat-outcome">
-            Keep each project separate, verify progress and spot avoidable waste.
-          </p>
+        </section>
+
+        <section
+          className="landing-section sample-dashboard-section"
+          aria-labelledby="sample-dashboard-title"
+        >
+          <div className="sample-dashboard-intro">
+            <div>
+              <span className="eyebrow">PRODUCT PREVIEW</span>
+              <h2 id="sample-dashboard-title">Sample dashboard</h2>
+            </div>
+            <p>
+              A small preview of the site overview available after login.
+              Fictional sample figures — not live site data.
+            </p>
+          </div>
+
+          <div className="sample-dashboard-frame">
+            <header className="sample-dashboard-bar">
+              <div>
+                <span>SITE OVERVIEW</span>
+                <strong>Sample project</strong>
+              </div>
+              <span className="sample-dashboard-status">SAMPLE DATA</span>
+            </header>
+
+            <div className="sample-dashboard-stats">
+              {sampleDashboardStats.map(([Icon, label, value, detail]) => (
+                <article key={label}>
+                  <div>
+                    <span>{label}</span>
+                    <Icon size={16} strokeWidth={1.6} aria-hidden="true" />
+                  </div>
+                  <strong>{value}</strong>
+                  <small>{detail}</small>
+                </article>
+              ))}
+            </div>
+
+            <div className="sample-dashboard-details">
+              <section aria-label="Sample material stock">
+                <header>
+                  <h3>Materials at a glance</h3>
+                  <span>Sample stock</span>
+                </header>
+                <dl>
+                  <div>
+                    <dt>Cement</dt>
+                    <dd>146 bags</dd>
+                  </div>
+                  <div>
+                    <dt>Steel</dt>
+                    <dd>18.4 tonnes</dd>
+                  </div>
+                  <div>
+                    <dt>Sand</dt>
+                    <dd>62 m³</dd>
+                  </div>
+                </dl>
+              </section>
+
+              <section aria-label="Sample site activity">
+                <header>
+                  <h3>Site activity</h3>
+                  <span>Sample day</span>
+                </header>
+                <dl>
+                  <div>
+                    <dt>Equipment used</dt>
+                    <dd>6 items</dd>
+                  </div>
+                  <div>
+                    <dt>Technical attendance</dt>
+                    <dd>11 of 12</dd>
+                  </div>
+                  <div>
+                    <dt>Site expenses</dt>
+                    <dd>₹28,600</dd>
+                  </div>
+                </dl>
+              </section>
+            </div>
+          </div>
+          <TryConStatDisclosure />
+        </section>
+
+        <section className="landing-section light-benefits">
+          <div className="light-benefits-copy">
+            <span className="eyebrow">WHY CONSTAT</span>
+            <h2>A new standard for construction tracking.</h2>
+            <div className="light-benefits-body">
+              <p>
+                ConStat gives every site a structured digital record—whether
+                tracking begins here or moves from registers and scattered
+                sheets.
+              </p>
+              <p>
+                It brings work, resources, costs and issues into one place, then
+                turns daily entries into useful statistics and insights that are
+                difficult to uncover on paper.
+              </p>
+            </div>
+          </div>
+          <ul>
+            {[
+              "Know what happened on site today",
+              "Track site costs and resource usage",
+              "See each project separately",
+              "Verify progress and identify waste",
+            ].map((item) => (
+              <li key={item}>
+                <Check size={17} />
+                {item}
+              </li>
+            ))}
+          </ul>
+          <strong className="light-benefits-closing">
+            <span>Better records.</span>{" "}
+            <span>Clearer decisions.</span>{" "}
+            <span>Greater accountability.</span>
+          </strong>
         </section>
 
         <section className="contractor-line" aria-label="ConStat origin">
@@ -143,13 +271,23 @@ export default function Landing() {
           aria-labelledby="start-now-title"
         >
           <div className="start-now-heading">
-            <span className="eyebrow">GET STARTED</span>
-            <h2 id="start-now-title">Start with the site you’re running today.</h2>
+            <span className="eyebrow">WHY START NOW</span>
+            <h2 id="start-now-title">
+              Because the site you run today is already generating work and costs.
+            </h2>
           </div>
           <div className="start-now-copy">
-            <p>You don’t need the project’s entire history. Start by recording what happens today.</p>
+            <p>
+              Waiting for the next site means another day without a clear view
+              of this one. Start tracking today’s work and costs while you can
+              still act on them.
+            </p>
+            <p>
+              You don’t need a complete history to begin. Record what happens
+              today and build a clearer picture from here.
+            </p>
             <Link href="/pricing" className="btn start-now-button">
-              Start tracking your site
+              Start with your current site
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
