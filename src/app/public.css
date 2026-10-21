@@ -3376,3 +3376,220 @@
     min-height: 330px;
   }
 }
+
+/* Keep the 1512px composition while letting the whole page grow on wide screens. */
+@media (min-width: 1513px) {
+  .landing-page {
+    --landing-edge: max(5vw, calc((100vw - 2200px) / 2));
+  }
+  .landing-page .landing-nav {
+    height: clamp(88px, 5.8vw, 128px);
+  }
+  .landing-page .public-brand-copy {
+    font-size: clamp(25px, 1.65vw, 38px);
+  }
+  .landing-page .public-brand-copy small {
+    font-size: clamp(8px, 0.53vw, 12px);
+  }
+  .landing-page .landing-nav nav {
+    gap: clamp(32px, 2.1vw, 54px);
+    font-size: clamp(13px, 0.86vw, 21px);
+  }
+  .landing-page .landing-nav .btn {
+    min-height: clamp(46px, 3.05vw, 76px);
+    padding-inline: clamp(24px, 1.6vw, 40px);
+    font-size: clamp(12px, 0.8vw, 20px);
+  }
+  .landing-page .light-hero {
+    max-width: 95.2vw;
+    padding: clamp(74px, 4.9vw, 125px) clamp(96px, 6.35vw, 163px);
+  }
+  .landing-page .hero-construction-visual {
+    height: clamp(500px, 32vw, 780px);
+    min-height: 0;
+  }
+  .landing-page .light-hero-copy h1 {
+    max-width: none;
+    margin-block: clamp(22px, 1.45vw, 37px);
+    font-size: clamp(68.676px, 13.35cqw, 116px);
+    letter-spacing: -0.044em;
+  }
+  .landing-page .light-hero-copy > p {
+    max-width: clamp(470px, 31vw, 760px);
+    font-size: clamp(16px, 1.06vw, 27px);
+  }
+  .landing-page .light-hero-copy > .light-hero-statement {
+    margin-top: clamp(31px, 2.05vw, 52px);
+    padding-top: clamp(19px, 1.25vw, 32px);
+    font-size: clamp(14px, 0.93vw, 24px);
+  }
+  .landing-page .light-hero-button,
+  .landing-page .start-now-button {
+    min-height: clamp(46px, 3.05vw, 76px);
+    padding-inline: clamp(24px, 1.6vw, 40px);
+    font-size: clamp(13px, 0.86vw, 21px);
+  }
+  .landing-page .light-hero-button {
+    margin-top: clamp(26px, 1.72vw, 44px);
+  }
+  .landing-page .landing-section {
+    padding-block: clamp(96px, 6.35vw, 155px);
+  }
+  .landing-page h2 {
+    font-size: clamp(46px, 3.05vw, 78px);
+    letter-spacing: -0.033em;
+  }
+  .landing-page .eyebrow {
+    font-size: clamp(10px, 0.66vw, 17px);
+  }
+  .landing-page .light-section-heading {
+    max-width: clamp(720px, 47.6vw, 1200px);
+    margin-bottom: clamp(38px, 2.5vw, 64px);
+  }
+  .landing-page .light-features {
+    padding-block: clamp(48px, 3.2vw, 80px);
+  }
+  .landing-page .light-feature-grid {
+    gap: clamp(56px, 3.7vw, 95px) clamp(36px, 2.4vw, 62px);
+    padding: clamp(64px, 4.2vw, 108px) clamp(38px, 2.5vw, 64px)
+      clamp(46px, 3vw, 78px);
+  }
+  .landing-page .light-feature-grid article {
+    width: min(100%, clamp(324px, 21.5vw, 550px));
+    padding: clamp(32px, 2.1vw, 54px) clamp(22px, 1.45vw, 37px)
+      clamp(19px, 1.25vw, 32px);
+  }
+  .landing-page .light-feature-icon-area,
+  .landing-page .light-feature-icon-tile {
+    width: clamp(40px, 2.65vw, 68px);
+    height: clamp(40px, 2.65vw, 68px);
+  }
+  .landing-page .light-feature-icon-area {
+    top: clamp(-34px, -1.32vw, -20px);
+    left: clamp(22px, 1.45vw, 37px);
+  }
+  .landing-page .light-feature-icon-tile svg {
+    width: clamp(20px, 1.32vw, 34px);
+    height: clamp(20px, 1.32vw, 34px);
+  }
+  .landing-page .light-feature-grid h3,
+  .landing-page .how-constat-steps h3 {
+    font-size: clamp(17px, 1.12vw, 29px);
+  }
+  .landing-page .light-feature-grid p,
+  .landing-page .custom-tracking-note p {
+    font-size: clamp(13px, 0.86vw, 22px);
+  }
+  .landing-page .custom-tracking-note h3 {
+    font-size: clamp(14px, 0.93vw, 24px);
+  }
+  .landing-page .custom-tracking-note {
+    gap: clamp(28px, 1.85vw, 47px);
+    padding: clamp(20px, 1.32vw, 34px) clamp(24px, 1.6vw, 41px);
+  }
+  .landing-page .how-constat-steps li {
+    padding: clamp(28px, 1.85vw, 47px);
+  }
+  .landing-page .how-constat-steps li:first-child {
+    padding-left: 0;
+  }
+  .landing-page .how-constat-steps li > span {
+    font-size: clamp(42px, 2.8vw, 72px);
+  }
+  .landing-page .how-constat-steps p {
+    max-width: clamp(360px, 24vw, 610px);
+    font-size: clamp(14px, 0.93vw, 24px);
+  }
+  .landing-page .sample-dashboard-intro {
+    gap: clamp(64px, 4.2vw, 108px);
+    margin-bottom: clamp(38px, 2.5vw, 64px);
+  }
+  .landing-page .sample-dashboard-intro > p {
+    max-width: clamp(450px, 30vw, 760px);
+    font-size: clamp(13px, 0.86vw, 22px);
+  }
+  .landing-page .sample-dashboard-bar,
+  .landing-page .sample-dashboard-stats article,
+  .landing-page .sample-dashboard-details > section {
+    padding: clamp(22px, 1.45vw, 37px);
+  }
+  .landing-page .sample-dashboard-bar span,
+  .landing-page .sample-dashboard-details header span {
+    font-size: clamp(10px, 0.66vw, 17px);
+  }
+  .landing-page .sample-dashboard-bar strong {
+    font-size: clamp(14px, 0.93vw, 24px);
+  }
+  .landing-page .sample-dashboard-stats article > div,
+  .landing-page .sample-dashboard-stats article > small,
+  .landing-page .sample-dashboard-details dl > div {
+    font-size: clamp(11px, 0.74vw, 19px);
+  }
+  .landing-page .sample-dashboard-stats article > strong {
+    font-size: clamp(28px, 1.85vw, 47px);
+  }
+  .landing-page .sample-dashboard-details h3 {
+    font-size: clamp(14px, 0.93vw, 24px);
+  }
+  .landing-page .sample-dashboard-details dl > div {
+    padding-block: clamp(11px, 0.73vw, 19px);
+  }
+  .landing-page .explore-demo-toggle {
+    min-height: clamp(54px, 3.57vw, 92px);
+    font-size: clamp(14px, 0.93vw, 24px);
+  }
+  .landing-page .light-benefits {
+    column-gap: clamp(100px, 6.6vw, 170px);
+  }
+  .landing-page .light-benefits-copy h2,
+  .landing-page .start-now h2 {
+    max-width: clamp(570px, 37.7vw, 965px);
+  }
+  .landing-page .light-benefits-body,
+  .landing-page .start-now-copy {
+    max-width: clamp(580px, 38.4vw, 985px);
+  }
+  .landing-page .light-benefits-body p,
+  .landing-page .light-benefits li {
+    font-size: clamp(14px, 0.93vw, 24px);
+  }
+  .landing-page .light-benefits li {
+    padding-block: clamp(17px, 1.12vw, 29px);
+  }
+  .landing-page .light-benefits-closing {
+    font-size: clamp(24px, 1.6vw, 41px);
+  }
+  .landing-page .contractor-line {
+    column-gap: clamp(90px, 6vw, 154px);
+    padding-block: clamp(70px, 4.6vw, 118px);
+  }
+  .landing-page .contractor-line h2 {
+    max-width: clamp(580px, 38.4vw, 983px);
+    font-size: clamp(40px, 2.65vw, 68px);
+  }
+  .landing-page .contractor-line-copy {
+    max-width: clamp(620px, 41vw, 1050px);
+  }
+  .landing-page .contractor-line-copy p,
+  .landing-page .contractor-line-copy strong,
+  .landing-page .start-now-copy p {
+    font-size: clamp(14px, 0.93vw, 24px);
+  }
+  .landing-page .start-now {
+    gap: clamp(100px, 6.6vw, 170px);
+  }
+  .landing-page .landing-footer {
+    padding-block: clamp(42px, 2.8vw, 72px) clamp(22px, 1.45vw, 37px);
+  }
+  .landing-page .landing-footer-content {
+    max-width: 2200px;
+  }
+  .landing-page .landing-footer-links nav {
+    gap: clamp(20px, 1.32vw, 34px);
+    font-size: clamp(12px, 0.8vw, 20px);
+  }
+  .landing-page .landing-footer-brand p,
+  .landing-page .landing-footer-bottom small {
+    font-size: clamp(11px, 0.73vw, 19px);
+  }
+}
