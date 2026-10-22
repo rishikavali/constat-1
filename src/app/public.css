@@ -3446,6 +3446,7 @@
 .demo-role-card .btn { display: flex; width: 100%; min-height: 42px; justify-content: space-between; }
 .demo-entry-content .demo-entry-note { margin: 16px 0 16px; font-size: 11px; line-height: 1.5; }
 .demo-entry-content .demo-entry-status { margin: 0 0 10px; font-size: 12px; }
+.demo-pricing-action { text-align: center; }
 .demo-pricing-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 15px; border: 1px solid #d4d4d8; border-radius: 8px; background: #fff; color: #111; font-size: 12px; font-weight: 600; line-height: 1; text-decoration: none; transition: background-color 160ms ease, border-color 160ms ease; }
 .demo-pricing-link:hover { border-color: #b9b9be; background: #f5f5f5; }
 .demo-pricing-link:focus-visible { outline: 2px solid #111; outline-offset: 3px; }

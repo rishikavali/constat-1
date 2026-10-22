@@ -80,7 +80,9 @@ export function DemoEntry() {
           {!ready && <p role="status" className="demo-entry-status">Preparing the sample workspace…</p>}
           {error && <p role="alert" className="error-message">{error}</p>}
           <p className="demo-entry-note">This is sample data kept in your browser. It does not change registered sites or customer records.</p>
-          <Link className="demo-pricing-link" href="/pricing">See pricing <ArrowRight size={15} aria-hidden="true" /></Link>
+          <div className="demo-pricing-action">
+            <Link className="demo-pricing-link" href="/pricing">See pricing <ArrowRight size={15} aria-hidden="true" /></Link>
+          </div>
         </div>
       </section>
     </main>
