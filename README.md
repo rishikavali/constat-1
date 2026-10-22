@@ -32,7 +32,7 @@ The end-to-end suite expects a running local server at port 3000 and Playwright 
 - `/buy/payment`: clearly labeled demo card, OTP and receipt flow
 - `/dashboard`: authorized project dashboard, date filters, operational summaries and charts, material stock
 - `/users`: Super Admin approvals, employees, site grants/revocations and requests
-- `/purchase-requests`: Super Admin view of locally submitted purchase requests
+- `/purchase-requests`: retired URL that redirects to the dashboard
 - `/my-sites`: assigned sites, available site names and access requests
 - `/diesel`: diesel entry, required meter photo, filtering and machine summaries
 - `/machinery`: project machinery registry
@@ -106,6 +106,6 @@ The two listed accounts open the isolated local demo and never create Supabase u
 
 Registered credentials and sessions remain in Supabase Auth; company and project access is enforced by PostgreSQL RLS. The local demo accounts, memberships and requests still use `constat.accounts.v1` and `constat.session.v1`. The local Phase 5 implementation stores all registered operational records in Supabase. Earlier browser-local history remains in its prior namespace without automatic import or cloud fallback.
 
-Purchase intent submissions are stored separately under `constat.purchase-requests.v1`. `/buy` records the customer's essential contact details, then `/buy/payment` runs a clearly labeled card and OTP simulation before storing only the safe payment status and generated reference. Card number, CVV and OTP are never persisted or exported. Super Admin can review payment and setup status under Purchase Requests. This demo does not charge money, send email/SMS or send data across devices; a server-side payment provider such as Razorpay can replace `DemoPaymentProvider` later.
+Legacy purchase intent submissions remain stored separately under `constat.purchase-requests.v1`. `/buy` records the customer's essential contact details, then `/buy/payment` runs a clearly labeled card and OTP simulation before storing only the safe payment status and generated reference. Card number, CVV and OTP are never persisted or exported. The old Purchase Requests inbox is retired; visiting its URL redirects to the dashboard. This demo does not charge money, send email/SMS or send data across devices.
 
 Public crane/building asset notes: [ATTRIBUTION.md](public/images/landing/ATTRIBUTION.md). Animation respects reduced motion.

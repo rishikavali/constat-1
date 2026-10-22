@@ -25,7 +25,6 @@ import {
   CircleAlert,
   Weight,
   Boxes,
-  ShoppingBag,
   SlidersHorizontal,
   Search,
 } from "lucide-react";
@@ -38,7 +37,6 @@ import { OperationsModule } from "./operations";
 import { AccountMenu } from "./account-menu";
 import { ProfilePage } from "./profile";
 import { MySites, UserManagement } from "./site-access";
-import { PurchaseRequestsPage } from "./purchase-requests";
 import { PublicBrand } from "./public-brand";
 import { Empty } from "./ui";
 import { CustomTrackingPage } from "./custom-tracking";
@@ -116,11 +114,6 @@ const groups = [
         icon: SlidersHorizontal,
       },
       { href: "/my-sites", label: "My Sites", icon: Building2 },
-      {
-        href: "/purchase-requests",
-        label: "Purchase Requests",
-        icon: ShoppingBag,
-      },
       { href: "/data", label: "Data Management", icon: Database },
     ],
   },
@@ -196,12 +189,7 @@ export function AppShell() {
   ].map((group) => ({
     ...group,
     items: group.items.filter(
-      (item) =>
-        (role === "Super Admin" ||
-          !["/users", "/purchase-requests", "/data"].includes(
-            item.href,
-          )) &&
-        (mode === "demo" || item.href !== "/purchase-requests"),
+      (item) => role === "Super Admin" || !["/users", "/data"].includes(item.href),
     ),
   }));
   const current = navigationGroups
@@ -260,11 +248,7 @@ export function AppShell() {
     );
   const props = { projectId, companyId };
   const baseContent =
-    pathname === "/purchase-requests" &&
-    role === "Super Admin" &&
-    mode === "demo" ? (
-      <PurchaseRequestsPage />
-    ) : pathname === "/users" && role === "Super Admin" ? (
+    pathname === "/users" && role === "Super Admin" ? (
       <UserManagement />
     ) : pathname === "/profile" ? (
       <ProfilePage />

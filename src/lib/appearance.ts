@@ -6,7 +6,7 @@ export const APPEARANCE_CHANGE_EVENT = "constat:appearance-change";
 // Only routes rendered by the authenticated workspace layout may use Dark.
 // Public, recovery, payment, and onboarding routes always start in Light.
 const workspaceRouteRoots = [
-  "dashboard", "my-sites", "profile", "help", "users", "purchase-requests", "data",
+  "dashboard", "my-sites", "profile", "help", "users", "data",
   "custom-tracking", "tracking-groups", "work-activities", "diesel", "machinery",
   "employees", "non-technical-employees", "attendance", "labour", "materials",
   "inventory", "steel", "cement", "fine-aggregate", "coarse-aggregate",

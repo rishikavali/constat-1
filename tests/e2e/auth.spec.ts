@@ -159,18 +159,8 @@ test("setup request, demo card, OTP and payment receipt persist safely", async (
   ).toBeVisible();
   await login(page);
   await page.goto("/purchase-requests");
-  const row = page
-    .locator("tbody tr")
-    .filter({ hasText: "Build Right Constructions" });
-  await expect(row).toContainText("Ravi Kumar");
-  await expect(row).toContainText("Payment Successful");
-  await row
-    .getByLabel("Status for Build Right Constructions")
-    .selectOption("contacted");
-  await page.reload();
-  await expect(
-    row.getByLabel("Status for Build Right Constructions"),
-  ).toHaveValue("contacted");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByText("Purchase Requests", { exact: true })).toHaveCount(0);
 });
 test("registered owner signs up, creates a company and creates a project", async ({
   page,
@@ -233,7 +223,6 @@ test("public and protected layouts fit phone, tablet and desktop", async ({
       "/dashboard",
       "/my-sites",
       "/users",
-      "/purchase-requests",
     ]) {
       await page.goto(path);
       await expect(page.locator("h1")).toBeVisible();
