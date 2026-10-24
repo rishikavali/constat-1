@@ -8,18 +8,6 @@ export type MachineInsert =
 export type MachineUpdate =
   Database["public"]["Tables"]["machines"]["Update"];
 
-const machineTypes = {
-  excavator: "Excavator",
-  concrete_mixer: "Concrete Mixer",
-  tractor: "Tractor",
-} as const;
-
-const databaseMachineTypes = {
-  Excavator: "excavator",
-  "Concrete Mixer": "concrete_mixer",
-  Tractor: "tractor",
-} as const;
-
 const machineStatuses = {
   active: "Active",
   maintenance: "Maintenance",
@@ -38,7 +26,7 @@ export function machineFromRow(row: MachineRow): Machine {
     ...trackingValuesFromRow(row),
     projectId: row.project_id,
     name: row.name,
-    type: machineTypes[row.type],
+    type: row.type,
     identification: row.identification ?? "",
     status: machineStatuses[row.status],
     createdAt: new Date(row.created_at).toISOString(),
@@ -56,7 +44,7 @@ export function machineToInsert(
     organization_id: organizationId,
     project_id: machine.projectId,
     name: machine.name.trim(),
-    type: databaseMachineTypes[machine.type],
+    type: machine.type.trim(),
     identification: machine.identification.trim() || null,
     status: databaseMachineStatuses[machine.status],
   };
@@ -66,7 +54,7 @@ export function machineToUpdate(machine: Machine): MachineUpdate {
   return {
     ...(machine.trackingValues?{tracking_values:machine.trackingValues}:{}),
     name: machine.name.trim(),
-    type: databaseMachineTypes[machine.type],
+    type: machine.type.trim(),
     identification: machine.identification.trim() || null,
     status: databaseMachineStatuses[machine.status],
   };

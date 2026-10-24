@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Machine } from "../src/lib/models";
+import { machineSchema } from "../src/lib/models";
+import { machineTypesForSite } from "../src/lib/machine-types";
 import {
   machineFromRow,
   machineryErrorMessage,
@@ -11,7 +13,7 @@ const machine: Machine = {
   id: "30000000-0000-0000-0000-000000000001",
   projectId: "20000000-0000-0000-0000-000000000001",
   name: "  Excavator 01  ",
-  type: "Concrete Mixer",
+  type: "  Telescopic Handler  ",
   identification: "  MH-01-AB-1234  ",
   status: "Maintenance",
   createdAt: "2026-09-24T08:00:00.000Z",
@@ -27,16 +29,16 @@ describe("Supabase machinery mapping", () => {
       organization_id: "10000000-0000-0000-0000-000000000001",
       project_id: machine.projectId,
       name: "Excavator 01",
-      type: "concrete_mixer",
+      type: "Telescopic Handler",
       identification: "MH-01-AB-1234",
       status: "maintenance",
     });
   });
 
-  it("updates only editable fields and maps empty identification to null", () => {
-    expect(machineToUpdate({ ...machine, identification: "" })).toEqual({
+  it("updates an arbitrary type without changing the machine ID", () => {
+    expect(machineToUpdate({ ...machine, type: "  Tunnel Boring Machine  ", identification: "" })).toEqual({
       name: "Excavator 01",
-      type: "concrete_mixer",
+      type: "Tunnel Boring Machine",
       identification: null,
       status: "maintenance",
     });
@@ -49,7 +51,7 @@ describe("Supabase machinery mapping", () => {
         organization_id: "10000000-0000-0000-0000-000000000001",
         project_id: machine.projectId,
         name: "Excavator 01",
-        type: "excavator",
+        type: "Telescopic Handler",
         identification: null,
         status: "inactive",
         created_at: "2026-09-24T13:30:00+05:30",
@@ -60,7 +62,7 @@ describe("Supabase machinery mapping", () => {
     ).toEqual({
       ...machine,
       name: "Excavator 01",
-      type: "Excavator",
+      type: "Telescopic Handler",
       identification: "",
       status: "Inactive",
     });
@@ -69,5 +71,24 @@ describe("Supabase machinery mapping", () => {
   it("turns database permission and history errors into actionable feedback", () => {
     expect(machineryErrorMessage({ code: "42501" })).toMatch(/permission/);
     expect(machineryErrorMessage({ code: "23503" })).toMatch(/inactive/);
+  });
+
+  it("accepts trimmed free text and rejects an empty machine type", () => {
+    expect(machineSchema.parse(machine).type).toBe("Telescopic Handler");
+    expect(machineSchema.safeParse({ ...machine, type: "  " }).success).toBe(false);
+  });
+
+  it("derives distinct filter options only from the selected site", () => {
+    const machines = [
+      { projectId: "north", type: "Tunnel Boring Machine" },
+      { projectId: "south", type: "Crawler Crane" },
+      { projectId: "north", type: "Crawler Crane" },
+      { projectId: "north", type: "Crawler Crane" },
+    ];
+    expect(machineTypesForSite(machines, "north")).toEqual([
+      "Crawler Crane",
+      "Tunnel Boring Machine",
+    ]);
+    expect(machineTypesForSite(machines, "south")).toEqual(["Crawler Crane"]);
   });
 });

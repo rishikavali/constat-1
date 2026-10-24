@@ -51,7 +51,7 @@ test("Supabase owner manages isolated machinery across projects and sessions", a
   await createDialog.getByRole("button", { name: "Save record" }).click();
   await expect(createDialog.getByText("This field is required.")).toBeVisible();
   await createDialog.getByLabel("Machine name").fill("North Excavator");
-  await createDialog.getByLabel("Machine type").selectOption("Excavator");
+  await createDialog.getByLabel("Machine type").fill("Excavator");
   await createDialog
     .getByLabel("Registration / identification")
     .fill("NORTH-EX-01");
@@ -119,7 +119,7 @@ test("Supabase owner manages isolated machinery across projects and sessions", a
   await page.getByRole("button", { name: "Add Machine" }).first().click();
   const southDialog = page.getByRole("dialog");
   await southDialog.getByLabel("Machine name").fill("South Tractor");
-  await southDialog.getByLabel("Machine type").selectOption("Tractor");
+  await southDialog.getByLabel("Machine type").fill("Tractor");
   await southDialog.getByRole("button", { name: "Save record" }).click();
   await expect(page.locator("tbody")).toContainText("South Tractor");
   await expect(page.locator("tbody")).not.toContainText("North Excavator");

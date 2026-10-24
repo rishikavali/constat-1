@@ -725,7 +725,7 @@ export type Database = {
           organization_id: string
           project_id: string
           status: Database["public"]["Enums"]["machine_status"]
-          type: Database["public"]["Enums"]["machine_type"]
+          type: string
           updated_at: string
           updated_by: string | null
         }
@@ -739,7 +739,7 @@ export type Database = {
           organization_id: string
           project_id: string
           status?: Database["public"]["Enums"]["machine_status"]
-          type: Database["public"]["Enums"]["machine_type"]
+          type: string
           updated_at?: string
           updated_by?: string | null
         }
@@ -753,7 +753,7 @@ export type Database = {
           organization_id?: string
           project_id?: string
           status?: Database["public"]["Enums"]["machine_status"]
-          type?: Database["public"]["Enums"]["machine_type"]
+          type?: string
           updated_at?: string
           updated_by?: string | null
         }

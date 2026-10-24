@@ -1,6 +1,5 @@
 import {
   Collection,
-  machineTypes,
   materials,
   consumptionAreas,
   employeeTypes,
@@ -52,8 +51,7 @@ export const fields: Partial<Record<Collection, Config[]>> = {
     {
       key: "type",
       label: "Machine type",
-      type: "select",
-      options: machineTypes,
+      placeholder: "Enter machine type",
     },
     {
       key: "identification",

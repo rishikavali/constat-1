@@ -11,7 +11,6 @@ import {
   TechnicalEmployee,
   LabourAttendance,
   MaterialTransaction,
-  machineTypes,
   materials,
   units,
   employeeTypeOf,
@@ -37,6 +36,7 @@ import { ConsumptionSummary } from "./consumption-summary";
 import { DateRange } from "./filters";
 import { CloudMediaImage } from "./cloud-media";
 import { useEntryWindow } from "./entry-edit-window";
+import { machineTypesForSite } from "@/lib/machine-types";
 import type { TimedEntry } from "@/lib/entry-edit-window";
 type Kind = "machines" | "diesel" | "employees" | "labour" | "transactions";
 type Row =
@@ -229,13 +229,19 @@ export function RecordsPage({
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [machine, setMachine] = useState("");
-  const [type, setType] = useState("");
+  const [typeFilter, setTypeFilter] = useState({ projectId, type: "" });
+  const type = typeFilter.projectId === projectId ? typeFilter.type : "";
   const [material, setMaterial] = useState("");
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [deleting, setDeleting] = useState<Row | null>(null);
   const [view, setView] = useState<Row | null>(null);
   const [photo, setPhoto] = useState("");
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const siteMachineTypes = machineTypesForSite(db.machines, projectId);
+  const selectedType =
+    kind !== "transactions" && type && !siteMachineTypes.includes(type)
+      ? ""
+      : type;
   const [title, description, singular] = materialType
     ? [
         materialType,
@@ -300,9 +306,9 @@ export function RecordsPage({
     .filter((r) => !machine || ("machineId" in r && r.machineId === machine))
     .filter(
       (r) =>
-        !type ||
-        ("type" in r && r.type === type) ||
-        ("machineId" in r && machineFor(r.machineId)?.type === type),
+        !selectedType ||
+        ("type" in r && r.type === selectedType) ||
+        ("machineId" in r && machineFor(r.machineId)?.type === selectedType),
     )
     .filter((r) => !material || ("material" in r && r.material === material))
     .sort((a, b) =>
@@ -582,15 +588,15 @@ export function RecordsPage({
         {["diesel", "machines", "transactions"].includes(kind) && (
           <SmartSelect
             aria-label="Filter type"
-            value={type}
-            onChange={(e) => setType(e.target.value)}
+            value={selectedType}
+            onChange={(e) => setTypeFilter({ projectId, type: e.target.value })}
           >
             <option value="">
               All {kind === "transactions" ? "transactions" : "machine types"}
             </option>
             {(kind === "transactions"
               ? ["Received", "Consumed"]
-              : machineTypes
+              : siteMachineTypes
             ).map((t) => (
               <option key={t}>{t}</option>
             ))}
@@ -625,7 +631,7 @@ export function RecordsPage({
         </p>
       )}
       <Table
-        key={`${search}-${from}-${to}-${machine}-${type}-${material}`}
+        key={`${search}-${from}-${to}-${machine}-${selectedType}-${material}`}
         rows={rows}
         columns={columns}
         empty={search ? `No matching ${title.toLowerCase()} records` : `No ${title.toLowerCase()} records yet`}

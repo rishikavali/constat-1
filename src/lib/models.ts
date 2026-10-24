@@ -1,5 +1,4 @@
 import { z } from "zod";
-export const machineTypes = ["Excavator", "Concrete Mixer", "Tractor"] as const;
 export const materials = [
   "Steel",
   "Cement",
@@ -57,7 +56,7 @@ export const projectSchema = z.object({
 export const machineSchema = z.object({
   ...projectBase,
   name: required,
-  type: z.enum(machineTypes),
+  type: required,
   identification: optional,
   status: z.enum(["Active", "Maintenance", "Inactive"]),
 });

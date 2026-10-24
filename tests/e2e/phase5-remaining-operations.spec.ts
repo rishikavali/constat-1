@@ -95,7 +95,7 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await page.goto("/machinery");
   let dialog = await openAdd(page, "Add Machine");
   await dialog.getByLabel("Machine name").fill(`Excavator ${suffix}`);
-  await dialog.getByLabel("Machine type").selectOption("Excavator");
+  await dialog.getByLabel("Machine type").fill("Excavator");
   await dialog.getByRole("button", { name: "Save record" }).click();
   await expect(dialog).toHaveCount(0);
 

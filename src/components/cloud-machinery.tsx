@@ -6,7 +6,8 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { machineSchema, machineTypes, type Machine } from "@/lib/models";
+import { machineSchema, type Machine } from "@/lib/models";
+import { machineTypesForSite } from "@/lib/machine-types";
 import { newId } from "@/lib/id";
 import { defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
 import { DefaultTrackingFields } from "./default-tracking-fields";
@@ -108,7 +109,7 @@ function MachineForm({
   } = useForm<MachineFormValues>({
     defaultValues: {
       name: machine?.name ?? "",
-      type: machine?.type ?? "Excavator",
+      type: machine?.type ?? "",
       identification: machine?.identification ?? "",
       status: machine?.status ?? "Active",
     },
@@ -186,11 +187,17 @@ function MachineForm({
             />
           </Field>
           <Field label="Machine type" required error={errors.type?.message}>
-            <SmartSelect {...register("type")}>
-              {machineTypes.map((type) => (
-                <option key={type}>{type}</option>
-              ))}
-            </SmartSelect>
+            <input
+              aria-invalid={!!errors.type}
+              placeholder="Enter machine type"
+              {...register("type", {
+                validate: (value) => {
+                  const trimmed = value.trim();
+                  if (!trimmed) return "This field is required.";
+                  return trimmed.length <= 200 || "Use 200 characters or fewer.";
+                },
+              })}
+            />
           </Field>
           <Field
             label="Registration / identification"
@@ -260,12 +267,15 @@ function SupabaseMachineryPage({
   const loading = !scoped || domain.loading;
   const loadError = scoped ? domain.error : "";
   const [search, setSearch] = useState("");
-  const [type, setType] = useState("");
+  const [typeFilter, setTypeFilter] = useState({ projectId, type: "" });
+  const type = typeFilter.projectId === projectId ? typeFilter.type : "";
   const [editing, setEditing] = useState<Machine | "new" | null>(null);
   const [viewing, setViewing] = useState<Machine | null>(null);
   const [deleting, setDeleting] = useState<Machine | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const writable = !useStore().readOnly && role === "Super Admin";
+  const siteMachineTypes = machineTypesForSite(machines, projectId);
+  const selectedType = siteMachineTypes.includes(type) ? type : "";
 
   const retryLoad = () => refreshCloudDomain("machinery");
 
@@ -278,7 +288,7 @@ function SupabaseMachineryPage({
           .toLowerCase()
           .includes(search.toLowerCase()),
     )
-    .filter((machine) => !type || machine.type === type);
+    .filter((machine) => !selectedType || machine.type === selectedType);
 
   const saveMachine = () => refreshCloudDomain("machinery");
 
@@ -331,11 +341,11 @@ function SupabaseMachineryPage({
         />
         <SmartSelect
           aria-label="Filter type"
-          value={type}
-          onChange={(event) => setType(event.target.value)}
+          value={selectedType}
+          onChange={(event) => setTypeFilter({ projectId, type: event.target.value })}
         >
           <option value="">All machine types</option>
-          {machineTypes.map((machineType) => (
+          {siteMachineTypes.map((machineType) => (
             <option key={machineType}>{machineType}</option>
           ))}
         </SmartSelect>
@@ -354,11 +364,11 @@ function SupabaseMachineryPage({
         </div>
       ) : (
         <Table
-          key={`${projectId}-${search}-${type}`}
+          key={`${projectId}-${search}-${selectedType}`}
           rows={rows}
-          empty={search || type ? "No matching machinery" : "No machinery yet"}
-          emptyDescription={search || type ? "Try a different search or filter." : "Add equipment used on this site."}
-          illustration={!search && !type && !machines.length ? "machinery" : undefined}
+          empty={search || selectedType ? "No matching machinery" : "No machinery yet"}
+          emptyDescription={search || selectedType ? "Try a different search or filter." : "Add equipment used on this site."}
+          illustration={!search && !selectedType && !machines.length ? "machinery" : undefined}
           action={
             writable && !legacyOnly ? <Button
               variant="secondary"
