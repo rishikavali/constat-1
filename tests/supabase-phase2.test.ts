@@ -51,7 +51,7 @@ describe("Supabase Phase 2 identity and workspace foundation", () => {
   });
 
   it("refreshes verified sessions at the request boundary without a service key", () => {
-    expect(proxy).toContain("supabase.auth.getClaims()");
+    expect(proxy).toContain("supabase.auth.getUser()");
     expect(proxy).toContain("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
     expect(proxy).not.toMatch(/service.?role/i);
     expect(proxy).toContain('pathname === "/login"');

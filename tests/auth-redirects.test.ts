@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 const authState = vi.hoisted(() => ({
-  claims: null as { sub: string } | null,
+  user: null as { id: string } | null,
   exchangeError: null as Error | null,
   verifyError: null as Error | null,
   setCookie: false,
@@ -34,9 +34,9 @@ vi.mock("@supabase/ssr", () => ({
 
     return {
       auth: {
-        getClaims: async () => {
+        getUser: async () => {
           setTestCookie();
-          return { data: { claims: authState.claims } };
+          return { data: { user: authState.user } };
         },
         exchangeCodeForSession: async () => {
           setTestCookie();
@@ -56,7 +56,7 @@ import { updateSession } from "../src/lib/supabase/proxy";
 
 describe("same-origin authentication redirects", () => {
   beforeEach(() => {
-    authState.claims = null;
+    authState.user = null;
     authState.exchangeError = null;
     authState.verifyError = null;
     authState.setCookie = false;
@@ -161,7 +161,7 @@ describe("same-origin authentication redirects", () => {
   });
 
   it("keeps the authenticated login destination unchanged", async () => {
-    authState.claims = { sub: "user-id" };
+    authState.user = { id: "user-id" };
     const request = new NextRequest("http://0.0.0.0:3000/login", {
       headers: { host: "localhost:3000" },
     });
@@ -172,10 +172,20 @@ describe("same-origin authentication redirects", () => {
       "http://localhost:3000/dashboard",
     );
   });
+
+  it("rejects an existing cookie after Auth no longer has the user", async () => {
+    authState.user = null;
+    authState.setCookie = true;
+    const protectedPage = await updateSession(new NextRequest("https://constat-staging-app.vercel.app/dashboard"));
+    const loginPage = await updateSession(new NextRequest("https://constat-staging-app.vercel.app/login"));
+
+    expect(protectedPage.headers.get("location")).toBe("https://constat-staging-app.vercel.app/login?next=%2Fdashboard");
+    expect(loginPage.headers.get("location")).toBeNull();
+  });
 });
 
 it("lets only the exact lifecycle worker path authenticate itself", async () => {
-  authState.claims = null;
+  authState.user = null;
   const worker = await updateSession(new NextRequest("https://constat-staging-app.vercel.app/api/sites/lifecycle-expiry"));
   expect(worker.headers.get("location")).toBeNull();
   const browser = await updateSession(new NextRequest("https://constat-staging-app.vercel.app/api/sites/example/renew"));

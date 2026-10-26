@@ -63,8 +63,10 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  const { data } = await supabase.auth.getClaims();
-  const isAuthenticated = Boolean(data?.claims?.sub);
+  // A signed JWT can outlive a dashboard-deleted Auth account. Ask Auth for the
+  // current user so an old cookie cannot keep opening protected routes.
+  const { data: { user } } = await supabase.auth.getUser();
+  const isAuthenticated = Boolean(user?.id);
   const isDemo = request.cookies.get(DEMO_MODE_COOKIE)?.value === "1";
   const pathname = request.nextUrl.pathname;
 
