@@ -16,10 +16,9 @@ export function recoveryRedirect(origin: string) {
   return new URL("/auth/callback?next=/reset-password", new URL(origin).origin).href;
 }
 
-export async function requestPasswordReset(client: ReturnType<typeof createClient>, email: string, origin: string, signedIn = false) {
-  const result = await client.auth.resetPasswordForEmail(recoveryEmailSchema.parse(email), { redirectTo: recoveryRedirect(origin) });
+export async function requestPasswordReset(client: ReturnType<typeof createClient>, email: string, origin: string) {
+  await client.auth.resetPasswordForEmail(recoveryEmailSchema.parse(email), { redirectTo: recoveryRedirect(origin) });
   // On the public form, account-specific errors receive the same neutral response.
-  if (result.error && signedIn) throw new Error("The reset email could not be sent. Please wait a minute and try again.");
   return recoveryNotice;
 }
 

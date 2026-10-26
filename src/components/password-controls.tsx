@@ -5,21 +5,21 @@ import { createClient } from "@/lib/supabase/client";
 import { passwordChangeSchema, recoveryEmailSchema, requestPasswordReset } from "@/lib/account-settings";
 import { Button, Field, Modal } from "./ui";
 
-export function ResetEmailForm({ email }: { email?: string }) {
-  const [value, setValue] = useState(email ?? "");
+export function ResetEmailForm() {
+  const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   return <form className="form-fields" noValidate onSubmit={async event => {
     event.preventDefault(); if (busy) return;
     setError(""); setNotice("");
-    const parsed = recoveryEmailSchema.safeParse(email ?? value);
+    const parsed = recoveryEmailSchema.safeParse(value);
     if (!parsed.success) { setError(parsed.error.issues[0].message); return; }
     setBusy(true);
     try {
-      setNotice(await requestPasswordReset(createClient(), parsed.data, window.location.origin, !!email));
-    } catch { setError(email ? "The reset email could not be sent. Please try again." : "The request could not be sent. Check your connection and try again."); }
+      setNotice(await requestPasswordReset(createClient(), parsed.data, window.location.origin));
+    } catch { setError("The request could not be sent. Check your connection and try again."); }
     finally { setBusy(false); }
   }}>
-    {email ? <p className="muted">Send a recovery link to {email}.</p> : <Field label="Email address" required><input type="email" autoComplete="email" value={value} disabled={busy} onChange={event => setValue(event.target.value)} /></Field>}
+    <Field label="Email address" required><input type="email" autoComplete="email" value={value} disabled={busy} onChange={event => setValue(event.target.value)} /></Field>
     {error && <p role="alert" className="error-message">{error}</p>}
     {notice && <p role="status" className="notice-message">{notice}</p>}
     <Button type="submit" variant="secondary" disabled={busy}>{busy ? "Sending…" : "Send password-reset email"}</Button>
@@ -64,11 +64,10 @@ export function PasswordForm({ reset = false, onCancel, onBusyChange }: { reset?
   </form>;
 }
 
-export function PasswordControls({ email }: { email: string }) {
+export function PasswordControls() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   return <><Button variant="secondary" onClick={() => setOpen(true)}>Change password</Button>
     {open && <Modal open title="Change password" description="Verify your current password, then choose a new one." onClose={() => { if (!busy) setOpen(false); }}><PasswordForm onCancel={() => setOpen(false)} onBusyChange={setBusy} /></Modal>}
-    <ResetEmailForm email={email} />
   </>;
 }

@@ -73,14 +73,13 @@ describe("password controls", () => {
   });
 });
 describe("password recovery", () => {
-  it("uses neutral public responses for known/unknown emails and shows signed-in send failures", async () => {
+  it("uses neutral public responses for known and unknown emails", async () => {
     const send = vi.fn().mockResolvedValue({ error: null });
     const client = { auth: { resetPasswordForEmail: send } } as unknown as Parameters<typeof requestPasswordReset>[0];
     expect(await requestPasswordReset(client, " Known@example.test ", origin)).toBe(recoveryNotice);
     expect(send).toHaveBeenCalledWith("known@example.test", { redirectTo: `${origin}/auth/callback?next=/reset-password` });
     send.mockResolvedValue({ error: { message: "Account not found" } });
     expect(await requestPasswordReset(client, "missing@example.test", origin)).toBe(recoveryNotice);
-    await expect(requestPasswordReset(client, user.email, origin, true)).rejects.toThrow("could not be sent");
     send.mockRejectedValue(new Error("Network failed"));
     await expect(requestPasswordReset(client, user.email, origin)).rejects.toThrow("Network failed");
   });

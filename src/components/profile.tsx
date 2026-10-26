@@ -16,7 +16,7 @@ export function ProfilePage() {
       <section className="content-section"><h2>Company</h2>
         {company ? <CompanyNameEditor key={company.id} id={company.id} name={company.name} canEdit={mode === "supabase" && canEdit} /> : <p className="muted">{mode === "demo" ? "Company settings and password controls are available for registered accounts." : "No company assigned."}</p>}
       </section>
-      <section className="content-section"><h2>Password & recovery</h2>{mode === "supabase" && workspace.authUser?.email ? <PasswordControls email={workspace.authUser.email} /> : <p className="muted">Shared demo credentials cannot be changed. Sign in to a registered account to manage your password.</p>}</section>
+      <section className="content-section"><h2>Password</h2>{mode === "supabase" && workspace.authUser?.email ? <PasswordControls /> : <p className="muted">Shared demo credentials cannot be changed. Sign in to a registered account to manage your password.</p>}</section>
     </div>
   </>;
 }
