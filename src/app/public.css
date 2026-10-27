@@ -3420,6 +3420,16 @@
   }
 }
 
+.landing-page .landing-footer {
+  padding-bottom: 12px;
+}
+.landing-page .landing-footer-bottom {
+  border-top: 0;
+  border-bottom: 1px solid #deded9;
+  padding-top: 0;
+  padding-bottom: 10px;
+}
+
 /* Public demo and registration refinements use the existing light palette. */
 .demo-entry-content { max-width: 470px; }
 .demo-role-list { display: grid; gap: 14px; margin: 22px 0 16px; }
