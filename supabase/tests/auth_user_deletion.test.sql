@@ -33,21 +33,23 @@ begin
     'Auth insert creates both profiles'
   );
 
-  insert into public.organizations (name)
-    values ('Disposable Auth deletion company') returning id into company_id;
-  insert into public.projects (organization_id, name, site_name, location, start_date)
-    values (company_id, 'Disposable deletion site', 'Deletion fixture', 'Test', current_date)
+  -- Populate the same audit references that blocked real Auth deletion.
+  insert into public.organizations (name, created_by, updated_by)
+    values ('Disposable Auth deletion company', owner_id, employee_id) returning id into company_id;
+  insert into public.projects (organization_id, name, site_name, location, start_date, created_by, updated_by)
+    values (company_id, 'Disposable deletion site', 'Deletion fixture', 'Test', current_date, owner_id, employee_id)
     returning id into site_id;
 
-  insert into public.organization_memberships (organization_id, profile_id, role, status)
-    values (company_id, owner_id, 'super_admin', 'approved'),
-           (company_id, employee_id, 'employee', 'approved');
-  insert into public.project_memberships (organization_id, project_id, profile_id)
-    values (company_id, site_id, owner_id), (company_id, site_id, employee_id);
+  insert into public.organization_memberships (organization_id, profile_id, role, status, approved_by, created_by, updated_by)
+    values (company_id, owner_id, 'super_admin', 'approved', owner_id, owner_id, employee_id),
+           (company_id, employee_id, 'employee', 'approved', owner_id, owner_id, employee_id);
+  insert into public.project_memberships (organization_id, project_id, profile_id, granted_by, created_by, updated_by)
+    values (company_id, site_id, owner_id, owner_id, owner_id, employee_id),
+           (company_id, site_id, employee_id, owner_id, owner_id, employee_id);
   insert into public.employee_invitations (
-    organization_id, invitee_email, status, expires_at, accepted_at, accepted_by
+    organization_id, invitee_email, status, expires_at, accepted_at, accepted_by, created_by, updated_by
   ) values (
-    company_id, employee_email, 'accepted', now() + interval '1 day', now(), employee_id
+    company_id, employee_email, 'accepted', now() + interval '1 day', now(), employee_id, owner_id, employee_id
   );
   insert into public.project_access_requests (
     organization_id, project_id, requested_by
@@ -64,6 +66,12 @@ begin
   insert into public.project_completions (
     project_id, organization_id, completed_by, payment_mode, reopened_at, reopened_by
   ) values (site_id, company_id, owner_id, 'test', now(), owner_id);
+
+  update public.organizations set created_by = null, updated_by = null where id = company_id;
+  perform pg_temp.assert(exists (
+    select 1 from public.organizations
+    where id = company_id and created_by = owner_id and updated_by = employee_id
+  ), 'Ordinary audit-field protection remains active');
 
   storage_path := company_id::text || '/' || site_id::text || '/diesel/fixture/photo.jpg';
   insert into storage.objects (bucket_id, name, owner, owner_id)
@@ -93,6 +101,14 @@ begin
   perform pg_temp.assert(not exists(select 1 from public.project_memberships where project_id = site_id), 'All site assignments removed');
   perform pg_temp.assert(exists(select 1 from public.organizations where id = company_id), 'Company retained');
   perform pg_temp.assert(exists(select 1 from public.projects where id = site_id), 'Site retained');
+  perform pg_temp.assert(exists (
+    select 1 from public.organizations
+    where id = company_id and created_by = owner_id and updated_by = employee_id
+  ), 'Company audit attribution retained');
+  perform pg_temp.assert(exists (
+    select 1 from public.projects
+    where id = site_id and created_by = owner_id and updated_by = employee_id
+  ), 'Site audit attribution retained');
   perform pg_temp.assert(exists(
     select 1 from public.razorpay_test_subscriptions
     where id = subscription_link and created_by = owner_id and organization_id = company_id
