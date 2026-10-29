@@ -112,6 +112,8 @@ export function CloudBillingGate({
         ? "Payment review restricts this site. Records are view-only."
         : restricted?.nextPeriodStart
           ? "Paid access has not begun. Records are view-only."
+          : restricted?.accessReason === "no_current_period"
+            ? "This site has no current verified paid period. Records are view-only; review renewal in My Sites."
           : "This site is read-only. Historical records remain available; review access in My Sites.";
   if (access === "completed" || access === "history") return <SiteReadOnlyContext.Provider value={true}>
     {result.checkFailed ? <div className="info-note site-access-note" role="status"><p>Site access could not be refreshed. History remains available; changes are locked until access is confirmed.</p><Button variant="secondary" onClick={() => void check()}>Retry access check</Button></div>

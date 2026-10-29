@@ -46,3 +46,13 @@ export function visibleTrackingGroups(
     }))
     .filter((group) => includeEmpty || group.items.length > 0);
 }
+
+// The access editor must show the same configured groups and metric placement
+// as the Super Admin sidebar, including groups without any eligible items.
+export function trackingAccessGroups(db: Database, projectId: string) {
+  return visibleTrackingGroups(db, projectId, null, true).map((group) => ({
+    id: group.id,
+    name: group.name,
+    items: group.items.map((item) => ({ id: item.id, label: item.label })),
+  }));
+}

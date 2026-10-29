@@ -5,6 +5,7 @@ import { createSeed } from "@/lib/seed";
 import { siteTrackingWorkspace } from "@/lib/tracking-workspace";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
 import {
+  trackingAccessGroups,
   trackingGroupHref,
   trackingGroupIdFromPath,
   visibleTrackingGroups,
@@ -166,5 +167,48 @@ describe("tracking group main pages", () => {
       [],
     );
     expect(state.db).toEqual(before);
+  });
+
+  it("mirrors the selected site's configured sidebar groups and Daily Work activities in the access editor", () => {
+    const db = state.db;
+    const stamp = "2026-10-16T06:00:00Z";
+    db.customTrackingDefinitions.push({
+      id: "foundation-work",
+      projectId: site,
+      name: "Foundation pour",
+      description: "",
+      status: "Active",
+      dataType: "number",
+      unit: "m³",
+      showOnDashboard: false,
+      createdAt: stamp,
+      updatedAt: stamp,
+    });
+    db.trackingWorkspaces = [{
+      ...siteTrackingWorkspace(db, site),
+      groups: [{ id: "site-quality", name: "Site quality", description: "" }],
+      customItems: [{ definitionId: "foundation-work", group: "Daily Work" }],
+      defaultMetricOverrides: [{
+        ...defaultMetricConfiguration(db, site, "cement"),
+        name: "Site binder",
+        group: "site-quality",
+      }],
+    }];
+    const groups = trackingAccessGroups(db, site);
+    expect(groups.map(({ id, name }) => [id, name])).toEqual(
+      navigation().map(({ id, name }) => [id, name]),
+    );
+    expect(groups.find((group) => group.id === "Daily Work")?.items).toEqual([
+      { id: "custom:foundation-work", label: "Foundation pour" },
+    ]);
+    expect(groups.find((group) => group.id === "site-quality")?.items).toEqual([
+      { id: "cement", label: "Site binder" },
+    ]);
+    expect(groups.find((group) => group.id === "Materials")?.items.some(
+      (item) => item.id === "cement",
+    )).toBe(false);
+    db.trackingWorkspaces[0].customItems = [];
+    expect(trackingAccessGroups(db, site).find((group) => group.id === "Daily Work")?.items).toEqual([]);
+    expect(trackingAccessGroups(db, "other-site").some((group) => group.id === "site-quality")).toBe(false);
   });
 });

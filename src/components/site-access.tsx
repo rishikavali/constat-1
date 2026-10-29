@@ -162,6 +162,10 @@ export function UserManagement() {
 
 function LocalUserManagement() {
   const { users, memberships, requests, db, auth, selection } = useStore();
+  const companyId = db.projects.find((project) => project.id === selection.projectId)?.companyId
+    ?? db.companies.find((company) => company.id === selection.companyId)?.id
+    ?? db.companies[0]?.id
+    ?? "";
   const [trackingAccess, setTrackingAccess] = useState<{profileId:string;employeeName:string}|null>(null);
   const [tab, setTab] = useState("Pending Approvals");
   const [editing, setEditing] = useState<{
@@ -192,9 +196,9 @@ function LocalUserManagement() {
     );
   return (
     <>
-      {trackingAccess && <TrackingAccessEditor key={`${selection.companyId}:${trackingAccess.profileId}`} {...trackingAccess}
-        companyId={selection.companyId}
-        projects={db.projects.filter(p => p.companyId === selection.companyId && accessible(trackingAccess.profileId).some(m => m.projectId === p.id)).map(p => ({id:p.id,name:p.name,completed:p.status === "Completed"}))}
+      {trackingAccess && <TrackingAccessEditor key={`${companyId}:${trackingAccess.profileId}`} {...trackingAccess}
+        companyId={companyId}
+        projects={db.projects.filter(p => p.companyId === companyId && accessible(trackingAccess.profileId).some(m => m.projectId === p.id)).map(p => ({id:p.id,name:p.name,completed:p.status === "Completed"}))}
         onClose={()=>setTrackingAccess(null)}/>}
       <PageHeading
         title="User Management"

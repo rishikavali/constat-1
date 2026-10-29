@@ -9,10 +9,8 @@ import {
   trackingWorkspaceFromRow,
 } from "@/lib/supabase/operations";
 import {
-  siteTrackingWorkspace,
-  workspaceTrackingGroups,
-  workspaceTrackingItems,
-} from "@/lib/tracking-workspace";
+  trackingAccessGroups,
+} from "@/lib/tracking-group-navigation";
 import { pathTrackingMetric, toggleTrackingGroup } from "@/lib/tracking-access";
 import { useStore } from "./store";
 import { Button, Field, Modal } from "./ui";
@@ -45,9 +43,9 @@ function GroupCheckbox({
       <input
         ref={ref}
         type="checkbox"
-        aria-label={`Select all ${group.name} metrics`}
-        checked={count === group.items.length}
-        disabled={disabled}
+        aria-label={`Select all ${group.name} metrics or activities`}
+        checked={group.items.length > 0 && count === group.items.length}
+        disabled={disabled || group.items.length === 0}
         onChange={(e) => onChange(e.target.checked)}
       />
     </label>
@@ -107,6 +105,9 @@ function TrackingAccessGroup({
       >
         <div className="tracking-access-clip">
           <div className="tracking-access-items">
+            {group.items.length === 0 && (
+              <p className="hint">No metrics or activities yet</p>
+            )}
             {group.items.map((item) => (
               <label key={item.id}>
                 <input
@@ -250,17 +251,7 @@ function SiteTrackingAccessForm({
           );
           if (!assignment)
             throw new Error("This Employee no longer has access to this site.");
-          const items = workspaceTrackingItems(demoDb, projectId);
-          setGroups(
-            workspaceTrackingGroups(siteTrackingWorkspace(demoDb, projectId))
-              .filter((g) => !g.hidden)
-              .map((g) => ({
-                id: g.id,
-                name: g.name,
-                items: items.filter((item) => item.group === g.id),
-              }))
-              .filter((g) => g.items.length),
-          );
+          setGroups(trackingAccessGroups(demoDb, projectId));
           setSelected(assignment.trackingMetricIds ?? []);
           setAssignmentId(assignment.id);
           return;
@@ -302,17 +293,7 @@ function SiteTrackingAccessForm({
         db.customTrackingDefinitions = (definitions.data ?? []).map(
           customDefinitionFromRow,
         );
-        const items = workspaceTrackingItems(db, projectId);
-        setGroups(
-          workspaceTrackingGroups(siteTrackingWorkspace(db, projectId))
-            .filter((g) => !g.hidden)
-            .map((g) => ({
-              id: g.id,
-              name: g.name,
-              items: items.filter((item) => item.group === g.id),
-            }))
-            .filter((g) => g.items.length),
-        );
+        setGroups(trackingAccessGroups(db, projectId));
         setSelected(assignment.data.tracking_metric_ids);
         setAssignmentId(assignment.data.id);
       } catch (e) {
@@ -341,8 +322,8 @@ function SiteTrackingAccessForm({
     <>
       <div className="tracking-access-body">
         <p className="hint">
-          Select metrics this Employee can enter and update on this site.
-          Unselected and new metrics remain read-only.
+          Select metrics and work activities this Employee can enter and update
+          on this site. Unselected and new items remain read-only.
         </p>
         {readOnly && (
           <p className="info-note">
