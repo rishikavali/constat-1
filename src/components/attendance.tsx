@@ -163,7 +163,6 @@ function DailyAttendance({
           detail="Present / marked employees"
         />
       </div>
-      {window.employee && entryWindowLocked({ date }, window.now) && !saved.length && <p className="info-note">Employees can create attendance only for today or yesterday in Asia/Kolkata.</p>}
       <div className="panel attendance-panel">
         <div className="attendance-header">
           <div>

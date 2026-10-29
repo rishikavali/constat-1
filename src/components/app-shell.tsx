@@ -2,7 +2,7 @@
 import { SmartSelect } from "./smart-select";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useEffect, useRef, useState, type MouseEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import {
   LayoutDashboard,
   Fuel,
@@ -125,7 +125,12 @@ export function AppShell() {
   const activePath = pathname === "/accounts/history" ? "/accounts" : pathname;
   const { companyId: selectedCompany, projectId: selectedProject } = selection;
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileViewport, setMobileViewport] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const navigationToggle = useRef<HTMLButtonElement>(null);
+  const mobileClose = useRef<HTMLButtonElement>(null);
+  const mainContent = useRef<HTMLElement>(null);
+  const focusDestination = useRef(false);
   const navigateWorkspace = (event: MouseEvent<HTMLAnchorElement>, to: string) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -133,8 +138,53 @@ export function AppShell() {
     // Every sidebar destination is rendered by this persistent client layout.
     // Next syncs pushState with usePathname and browser Back/Forward, so these
     // routes do not need an empty catch-all page fetched before they can render.
-    if (to !== pathname) window.history.pushState(null, "", to);
+    if (to !== pathname) {
+      focusDestination.current = mobileOpen;
+      window.history.pushState(null, "", to);
+    } else if (mobileOpen) requestAnimationFrame(() => navigationToggle.current?.focus());
   };
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 850px)");
+    const update = () => {
+      setMobileViewport(query.matches);
+      if (!query.matches) setMobileOpen(false);
+    };
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  useEffect(() => {
+    if (!mobileOpen || !mobileViewport) return;
+    const scrollY = window.scrollY;
+    const body = document.body;
+    const html = document.documentElement;
+    const previous = {
+      overflow: body.style.overflow,
+      position: body.style.position,
+      top: body.style.top,
+      width: body.style.width,
+      htmlOverflow: html.style.overflow,
+    };
+    body.style.overflow = "hidden";
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.width = "100%";
+    html.style.overflow = "hidden";
+    mobileClose.current?.focus();
+    return () => {
+      body.style.overflow = previous.overflow;
+      body.style.position = previous.position;
+      body.style.top = previous.top;
+      body.style.width = previous.width;
+      html.style.overflow = previous.htmlOverflow;
+      window.scrollTo(0, scrollY);
+    };
+  }, [mobileOpen, mobileViewport]);
+  useEffect(() => {
+    if (!focusDestination.current) return;
+    focusDestination.current = false;
+    requestAnimationFrame(() => mainContent.current?.focus());
+  }, [pathname]);
   useEffect(() => {
     document.title = pathname === "/my-sites" ? "My Sites — ConStat"
       : pathname === "/custom-tracking" || pathname.startsWith("/custom-tracking/") ? "Manage Metrics — ConStat"
@@ -143,10 +193,31 @@ export function AppShell() {
       : pathname === "/profile" ? "Profile — ConStat"
       : "ConStat — Construction Statistics Tracker";
   }, [pathname]);
-  const navigationToggle = useRef<HTMLButtonElement>(null);
   const closeMobileSidebar = () => {
     setMobileOpen(false);
-    navigationToggle.current?.focus();
+    requestAnimationFrame(() => navigationToggle.current?.focus());
+  };
+  const onMobileSidebarKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (!mobileOpen || !event.currentTarget.contains(event.target as Node)) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeMobileSidebar();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )).filter((element) => element.getClientRects().length > 0 && !element.closest('[inert], [hidden]'));
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   };
   const companyId = db.companies.some((c) => c.id === selectedCompany)
     ? selectedCompany
@@ -402,32 +473,33 @@ export function AppShell() {
     <div
       className={`app-shell ${sidebarCollapsed ? "sidebar-is-collapsed" : ""}`}
     >
-      {mobileOpen && (
-        <button
-          className="sidebar-backdrop"
-          aria-label="Close navigation"
-          onClick={closeMobileSidebar}
-        />
-      )}
       <aside
         id="workspace-sidebar"
         className={`sidebar ${mobileOpen ? "is-open" : ""}`}
-        aria-hidden={sidebarCollapsed && !mobileOpen}
-        inert={sidebarCollapsed && !mobileOpen}
+        role={mobileOpen ? "dialog" : undefined}
+        aria-modal={mobileOpen ? true : undefined}
+        aria-label={mobileOpen ? "Navigation menu" : undefined}
+        aria-hidden={!mobileOpen && (sidebarCollapsed || mobileViewport)}
+        inert={!mobileOpen && (sidebarCollapsed || mobileViewport)}
+        onKeyDown={onMobileSidebarKeyDown}
       >
         <PublicBrand
           href="/dashboard"
           ariaLabel="ConStat dashboard"
           className="brand"
           showBeta
+          onClick={(event) => navigateWorkspace(event, "/dashboard")}
         />
         <button
+          ref={mobileClose}
+          type="button"
           className="mobile-close icon-button"
-          aria-label="Collapse sidebar"
-          title="Collapse sidebar"
+          aria-label="Close navigation"
+          title="Close navigation"
           onClick={closeMobileSidebar}
         >
           <X size={20} />
+          <span>Close</span>
         </button>
         <nav aria-label="Main navigation">
           {searchedGroups.map((g) => (
@@ -508,10 +580,10 @@ export function AppShell() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <SidebarUtilities companyId={companyId} demo={mode === "demo"} />
+          <SidebarUtilities companyId={companyId} demo={mode === "demo"} onHelpNavigate={(event) => navigateWorkspace(event, "/help")} />
         </div>
       </aside>
-      <div className="main-shell">
+      <div className="main-shell" inert={mobileOpen && mobileViewport} aria-hidden={mobileOpen && mobileViewport}>
         <header className="topbar">
           <div className="topbar-leading">
             <button
@@ -533,8 +605,8 @@ export function AppShell() {
               ref={navigationToggle}
               type="button"
               className="icon-button mobile-menu"
-              aria-label={mobileOpen ? "Collapse sidebar" : "Expand sidebar"}
-              title={mobileOpen ? "Collapse sidebar" : "Expand sidebar"}
+              aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
+              title={mobileOpen ? "Close navigation" : "Open navigation"}
               aria-controls="workspace-sidebar"
               aria-expanded={mobileOpen}
               onClick={() => setMobileOpen((open) => !open)}
@@ -600,8 +672,10 @@ export function AppShell() {
         {/* Keep the site access check across pages in the same site. A site,
             identity, or role change still remounts the whole content tree. */}
         <main
+          ref={mainContent}
           key={`${user?.id ?? "none"}:${companyId}:${projectId}:${role}`}
           id="main-content"
+          tabIndex={-1}
         >
           {error && (
             <div className="error-message" role="alert">

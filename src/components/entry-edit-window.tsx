@@ -3,10 +3,8 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
   businessDay,
   earliestEntryDay,
-  entryDeadlineLabel,
   entryTimeError,
   entryWindowLocked,
-  ENTRY_LOCKED,
   type TimedEntry,
 } from "@/lib/entry-edit-window";
 import { createClient } from "@/lib/supabase/client";
@@ -112,8 +110,8 @@ export function useEntryWindow(record?: TimedEntry, enabled = true) {
   function messageForDate(date = record?.date ?? businessDay(now ?? localNow)) {
     if (!employee) return "";
     if (now === null) return "Checking server time…";
-    if (entryWindowLocked({ date }, now)) return ENTRY_LOCKED;
-    return `${record ? "" : "Employees can add entries for today or yesterday (Asia/Kolkata). "}${entryDeadlineLabel(date)}`;
+    if (entryWindowLocked({ date }, now)) return "Read-only";
+    return "";
   }
   return {
     employee,

@@ -1,10 +1,12 @@
 import Link from "next/link";
+import type { MouseEventHandler } from "react";
 
 type PublicBrandProps = {
   href?: string;
   ariaLabel?: string;
   className?: string;
   showBeta?: boolean;
+  onClick?: MouseEventHandler<HTMLAnchorElement>;
 };
 
 export function PublicBrand({
@@ -12,12 +14,14 @@ export function PublicBrand({
   ariaLabel = "ConStat home",
   className = "",
   showBeta = false,
+  onClick,
 }: PublicBrandProps = {}) {
   return (
     <Link
       className={`public-brand ${className}`.trim()}
       href={href}
       aria-label={ariaLabel}
+      onClick={onClick}
     >
       <span className="logo-mark" aria-hidden="true">
         C<span />

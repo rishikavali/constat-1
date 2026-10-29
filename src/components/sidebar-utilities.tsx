@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Check, CircleHelp, Lightbulb, Moon, Sun } from "lucide-react";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { toast } from "sonner";
 import {
   APPEARANCE_CHANGE_EVENT,
@@ -20,10 +20,11 @@ const choices = [
   { value: "dark", label: "Dark", icon: Moon },
 ] as const;
 
-export function SidebarUtilities({ companyId, demo = false, shortcut = false }: {
+export function SidebarUtilities({ companyId, demo = false, shortcut = false, onHelpNavigate }: {
   companyId: string;
   demo?: boolean;
   shortcut?: boolean;
+  onHelpNavigate?: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const pathname = usePathname();
   const popupId = useId();
@@ -180,7 +181,7 @@ export function SidebarUtilities({ companyId, demo = false, shortcut = false }: 
         >
           <Lightbulb size={18} />
         </button>
-        <Link className="sidebar-utility" href="/help" aria-label="Help" title="Help">
+        <Link className="sidebar-utility" href="/help" aria-label="Help" title="Help" onClick={onHelpNavigate}>
           <CircleHelp size={18} />
         </Link>
       </div>

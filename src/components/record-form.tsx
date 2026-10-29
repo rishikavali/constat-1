@@ -186,10 +186,11 @@ export function RecordForm<K extends Collection>({
       );
     }
   });
+  const entryNotice = window.messageForDate(String(values.date ?? ""));
   const content = (
     <Modal open onClose={onClose} title={title}>
       <form className="record-form" onSubmit={submit} noValidate>
-        {window.message && <p className="hint" role="status">{window.messageForDate(String(values.date ?? ""))}</p>}
+        {entryNotice && <p className="hint" role="status">{entryNotice}</p>}
         <fieldset className="form-fields entry-window-fields" disabled={window.locked}>
           {collection === "accounts" && (
             <p className="hint">

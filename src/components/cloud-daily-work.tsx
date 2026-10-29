@@ -359,6 +359,7 @@ function WorkLogForm({
     }
   };
 
+  const entryNotice = window.messageForDate(workDate);
   return (
     <TrackingDefinitionProvider config={config}><Modal
       open
@@ -367,7 +368,7 @@ function WorkLogForm({
       description="Record work completed or underway on the selected site."
     >
       <form className="record-form" onSubmit={submit} noValidate>
-        {window.message && <p className="hint" role="status">{window.messageForDate(workDate)}</p>}
+        {entryNotice && <p className="hint" role="status">{entryNotice}</p>}
         <fieldset className="form-fields entry-window-fields" disabled={window.locked}>
           <Field label="Date" required error={errors.date?.message}>
             <input type="date" {...window.dateProps} {...register("date", { required: true })} />
