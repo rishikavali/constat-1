@@ -637,7 +637,7 @@ export function RecordsPage({
         empty={search ? `No matching ${title.toLowerCase()} records` : `No ${title.toLowerCase()} records yet`}
         emptyDescription={search ? "Try a different search or filter." : "Add the first record for this site."}
         illustration={!search && (db[kind] as Row[]).every((row) => row.projectId !== projectId)
-          ? kind === "employees" ? "employees" : kind === "transactions" ? "materials" : "records"
+          ? kind === "employees" ? "employees" : kind === "machines" ? "machinery" : kind === "transactions" ? "materials" : "records"
           : undefined}
         action={
           !legacyOnly && writable ? <Button variant="secondary" onClick={add}>

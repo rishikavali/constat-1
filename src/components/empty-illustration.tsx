@@ -1,9 +1,17 @@
 "use client";
 
 import { Pause, Play } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useEffect, useId, useRef, useState } from "react";
+import { graphicForItem } from "@/lib/motion-graphic-identity";
+import { motionPlaybackState, observeMotionEnvironment } from "@/lib/motion-playback";
 
-export type EmptyIllustrationKind = "sites" | "work" | "employees" | "materials" | "machinery" | "records";
+const MotionGraphic = dynamic(
+  () => import("./motion-graphic").then((module) => module.MotionGraphic),
+  { ssr: false },
+);
+
+export type EmptyIllustrationKind = "sites" | "work" | "employees" | "materials" | "machinery" | "records" | "attendance";
 
 const motionKey = "constat.decorative-motion-paused.v1";
 const motionEvent = "constat:decorative-motion";
@@ -25,21 +33,18 @@ function useDecorativeMotion() {
       try { setPaused(window.localStorage.getItem(motionKey) === "true"); }
       catch { setPaused(fallbackPaused); }
     };
-    const syncVisibility = () => setPageVisible(!document.hidden);
-    const syncReduced = () => setReduced(media.matches);
     readPreference();
-    syncVisibility();
-    syncReduced();
+    const stopObservingEnvironment = observeMotionEnvironment(document, media, (state) => {
+      setPageVisible(state.pageVisible);
+      setReduced(state.reducedMotion);
+    });
     const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.1 });
     observer.observe(element);
-    document.addEventListener("visibilitychange", syncVisibility);
-    media.addEventListener("change", syncReduced);
     window.addEventListener("storage", readPreference);
     window.addEventListener(motionEvent, readPreference);
     return () => {
       observer.disconnect();
-      document.removeEventListener("visibilitychange", syncVisibility);
-      media.removeEventListener("change", syncReduced);
+      stopObservingEnvironment();
       window.removeEventListener("storage", readPreference);
       window.removeEventListener(motionEvent, readPreference);
     };
@@ -54,11 +59,56 @@ function useDecorativeMotion() {
     window.dispatchEvent(new Event(motionEvent));
   }
 
-  return { ref, playing: inView && pageVisible && !reduced && !paused, paused, reduced, toggle };
+  return {
+    ref,
+    playing: motionPlaybackState({ requested: !paused, reducedMotion: reduced, inView, pageVisible }) === "playing",
+    paused,
+    reduced,
+    toggle,
+  };
+}
+
+function MotionEmptyArtwork({ kind }: { kind: "attendance" | "machinery" | "materials" | "work" | "records" }) {
+  const { ref, playing, paused, reduced, toggle } = useDecorativeMotion();
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  useEffect(() => {
+    const sync = () => setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => observer.disconnect();
+  }, []);
+  const graphic = graphicForItem(kind === "attendance" || kind === "machinery"
+    ? { source: "fixed", id: kind }
+    : { source: "variable", id: kind });
+  const description = graphic === "attendance" ? "Dimensional attendance check-in calendar"
+    : graphic === "machinery" ? "Generic dimensional machinery gears"
+      : "Dimensional layered records for configurable tracking";
+  return (
+    <div ref={ref} className="empty-motion-artwork">
+      <MotionGraphic theme={theme} kind={graphic} description={description} playing={playing} reducedMotion={reduced} />
+      <button
+        className="empty-artwork-pause"
+        type="button"
+        onClick={toggle}
+        disabled={reduced}
+        aria-label={reduced ? "Animation disabled by reduced motion setting" : paused ? "Play decorative animation" : "Pause decorative animation"}
+        title={reduced ? "Animation disabled by reduced motion setting" : paused ? "Play animation" : "Pause animation"}
+      >
+        {paused ? <Play size={13} aria-hidden="true" /> : <Pause size={13} aria-hidden="true" />}
+      </button>
+    </div>
+  );
+}
+
+export function EmptyIllustration({ kind }: { kind: EmptyIllustrationKind }) {
+  if (kind === "attendance" || kind === "machinery" || kind === "materials" || kind === "work" || kind === "records")
+    return <MotionEmptyArtwork kind={kind} />;
+  return <SvgEmptyIllustration kind={kind} />;
 }
 
 /** Small, original isometric studies. The fixed viewBox reserves their layout space. */
-export function EmptyIllustration({ kind }: { kind: EmptyIllustrationKind }) {
+function SvgEmptyIllustration({ kind }: { kind: Exclude<EmptyIllustrationKind, "attendance"> }) {
   const id = useId().replace(/:/g, "");
   const { ref, playing, paused, reduced, toggle } = useDecorativeMotion();
   const top = `${id}-top`;

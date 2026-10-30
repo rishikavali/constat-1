@@ -519,6 +519,8 @@ export function CustomTrackingPage({
                 },
               ]}
               empty="No records in this period"
+              illustration={db.customTrackingEntries.some((row) => row.projectId === projectId && row.definitionId === metricId)
+                ? undefined : "records"}
             />
           </section>
         </>
