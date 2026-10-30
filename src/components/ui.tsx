@@ -2,7 +2,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { X, ChevronLeft, ChevronRight, Search, FolderOpen, Building2, ClipboardList, Database, LayoutDashboard, Layers3, Package, SlidersHorizontal, Truck, UserRound, Users, Wallet } from "lucide-react";
-import { Children, createContext, useContext, useState } from "react";
+import { Children, createContext, useContext, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { clsx } from "clsx";
 import { useTrackingDisplay, trackingFieldLabel, defaultRecordSupports, TrackingRecordValues, renameTrackingText } from "./tracking-display";
@@ -10,6 +10,49 @@ import { defaultExtraParameters } from "@/lib/default-tracking";
 import { EmptyIllustration, type EmptyIllustrationKind } from "./empty-illustration";
 const ExternalDialogContext = createContext<null | (() => () => void)>(null);
 export const useExternalDialogHandoff = () => useContext(ExternalDialogContext);
+
+function useVisibleDialogViewport(open: boolean) {
+  const contentRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!open || !viewport) return;
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const content = contentRef.current;
+        if (!content) return;
+        content.style.setProperty("--dialog-visible-center-x", `${viewport.offsetLeft + viewport.width / 2}px`);
+        content.style.setProperty("--dialog-visible-center-y", `${viewport.offsetTop + viewport.height / 2}px`);
+        content.style.setProperty("--dialog-visible-width", `${viewport.width}px`);
+        content.style.setProperty("--dialog-visible-height", `${viewport.height}px`);
+
+        const focused = document.activeElement;
+        if (!(focused instanceof HTMLElement) || !content.contains(focused) ||
+          !focused.matches("input, select, textarea, [contenteditable]")) return;
+        const field = focused.getBoundingClientRect();
+        const dialog = content.getBoundingClientRect();
+        const actions = content.querySelector(".record-form > .form-actions")?.getBoundingClientRect();
+        const visibleBottom = Math.min(dialog.bottom, actions?.top ?? dialog.bottom) - 12;
+        if (field.bottom > visibleBottom) content.scrollTop += field.bottom - visibleBottom;
+        else if (field.top < dialog.top + 12) content.scrollTop += field.top - dialog.top - 12;
+      });
+    };
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    document.addEventListener("focusin", update);
+    return () => {
+      cancelAnimationFrame(frame);
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      document.removeEventListener("focusin", update);
+    };
+  }, [open]);
+  return contentRef;
+}
 export function IconTile({ children, small = false }: { children: React.ReactNode; small?: boolean }) {
   return <span className={clsx("icon-tile", small && "icon-tile-small")} aria-hidden="true">{children}</span>;
 }
@@ -60,6 +103,7 @@ export function Modal({
   const display=useTrackingDisplay();
   const displayTitle=renameTrackingText(display,title);
   const [externalOpen, setExternalOpen] = useState(false);
+  const contentRef = useVisibleDialogViewport(open && !externalOpen);
   function handoff() {
     // Unmount Radix's focus/pointer/aria lock before Razorpay mounts its own
     // dialog. The Modal owner stays mounted and can restore it on dismissal.
@@ -71,7 +115,7 @@ export function Modal({
     <Dialog.Root open={open && !externalOpen} onOpenChange={(v) => !v && !externalOpen && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="overlay" />
-        <Dialog.Content className={clsx("modal", className)} onEscapeKeyDown={(event) => {
+        <Dialog.Content ref={contentRef} className={clsx("modal", className)} onEscapeKeyDown={(event) => {
           if (document.querySelector(".smart-select-menu")) event.preventDefault();
         }}>
           <div className="modal-heading">
@@ -114,11 +158,12 @@ export function Confirm({
   busyLabel?: string;
   variant?: "primary" | "danger";
 }) {
+  const contentRef = useVisibleDialogViewport(open);
   return (
     <AlertDialog.Root open={open} onOpenChange={(v) => !v && onClose()}>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="overlay" />
-        <AlertDialog.Content className="modal confirm">
+        <AlertDialog.Content ref={contentRef} className="modal confirm">
           <AlertDialog.Title>{title}</AlertDialog.Title>
           <AlertDialog.Description>{description}</AlertDialog.Description>
           <div className="form-actions">

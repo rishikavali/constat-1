@@ -866,6 +866,29 @@ body:has(.tracking-shell) .modal .form-fields { gap: 12px; }
 body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 12px; }
 
 @media (max-width: 700px) {
+  .modal {
+    top: var(--dialog-visible-center-y, 50%);
+    left: var(--dialog-visible-center-x, 50%);
+    width: min(calc(100vw - 16px), calc(var(--dialog-visible-width, 100vw) - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+    max-height: max(0px, calc(var(--dialog-visible-height, 100dvh) - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .modal :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    font-size: 16px;
+  }
+  .modal .record-form > .form-actions {
+    position: sticky;
+    bottom: -18px;
+    z-index: 1;
+    margin-top: 16px;
+    padding: 12px 0 max(18px, env(safe-area-inset-bottom, 0px));
+    background: var(--surface);
+  }
+  :root[data-theme="dark"] body:has(.tracking-shell) .modal .record-form > .form-actions {
+    background: var(--background);
+  }
   .tracking-shell .machinery-records-table :is(th, td):last-child { display: none; }
   .tracking-shell .machinery-records-table td { vertical-align: top; }
   .tracking-shell .machine-name-cell { min-width: 115px; white-space: normal; }
@@ -922,13 +945,13 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .tracking-shell .tracking-workspace-groups { grid-template-columns: 1fr; }
   .tracking-shell .group-stat-card { min-height: 0; padding: 12px; }
   body:has(.tracking-shell) .modal:not(.tracking-access-modal) {
-    top: 50%;
-    left: 50%;
+    top: var(--dialog-visible-center-y, 50%);
+    left: var(--dialog-visible-center-x, 50%);
     transform: translate(-50%, -50%);
-    width: calc(100vw - 16px);
+    width: min(calc(100vw - 16px), calc(var(--dialog-visible-width, 100vw) - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
     max-width: 520px;
     height: auto;
-    max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    max-height: max(0px, calc(var(--dialog-visible-height, 100dvh) - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
     padding: 18px;
     padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
     overscroll-behavior: contain;
