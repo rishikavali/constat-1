@@ -251,14 +251,16 @@ export function PageHeading({
   title,
   description,
   action,
+  hideIcon = false,
 }: {
   title: string;
   description: string;
   action?: React.ReactNode;
+  hideIcon?: boolean;
 }) {
   const display=useTrackingDisplay();
   return (
-    <div className="page-heading">
+    <div className={`page-heading${hideIcon ? " page-heading-no-icon" : ""}`}>
       <div className="page-heading-main">
         <IconTile>{headingIcon(title)}</IconTile>
         <div className="page-heading-copy">

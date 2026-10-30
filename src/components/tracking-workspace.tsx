@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Plus, RotateCcw } from "lucide-react";
+import { Plus, RotateCcw, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   loadTrackingDefaults,
@@ -23,6 +23,8 @@ import { newId } from "@/lib/id";
 import { useStore } from "./store";
 import { Button, Confirm, Field, Modal, ModalDismiss } from "./ui";
 import { DefaultMetricEditor } from "./default-metric-editor";
+import { TrackingAccordion } from "./tracking-accordion";
+import { TrackingActionMenu } from "./tracking-action-menu";
 import { validateDefaultConfiguration, type DefaultMetricId } from "@/lib/default-tracking";
 
 type Pending = {
@@ -59,6 +61,10 @@ export function TrackingWorkspaceSettings({
   const [groupEditor, setGroupEditor] = useState<
     { group: SiteTrackingGroup | "new"; settings: TrackingWorkspace } | null
   >(null);
+  const [query, setQuery] = useState("");
+  const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
+  const [searchExpansion, setSearchExpansion] = useState<Record<string, boolean>>({});
+  const [removedOpen, setRemovedOpen] = useState(false);
   async function save(next: TrackingWorkspace, message: string) {
     if (busy) return false;
     setBusy(true);
@@ -226,29 +232,36 @@ export function TrackingWorkspaceSettings({
       )}
     </li>
   );
+  const term = query.trim().toLocaleLowerCase();
+  const matches = (value: string) => value.toLocaleLowerCase().includes(term);
+  const displayedGroups = layout.active.flatMap((group) => {
+    const items = group.items.filter((item) => !item.hidden && item.id !== "work");
+    const groupMatches = !term || matches(group.name);
+    const visibleItems = groupMatches ? items : items.filter((item) => matches(item.label));
+    return groupMatches || visibleItems.length ? [{ group, items: visibleItems, total: items.length }] : [];
+  });
+  const removedGroups = layout.removedGroups.filter((group) => !term || matches(group.name) || group.items.some((item) => matches(item.label)));
+  const removedMetrics = layout.removedMetrics.filter((item) => !term || matches(item.label) || matches(layout.groups.find((group) => group.id === item.group)?.name ?? ""));
+  const hasResults = displayedGroups.length > 0 || removedGroups.length > 0 || removedMetrics.length > 0;
+  const removedMatches = term && (removedGroups.length > 0 || removedMetrics.length > 0);
+  const removedExpanded = removedMatches || removedOpen;
   return (
     <section
       className="tracking-section"
       aria-labelledby="workspace-tracking-title"
     >
-      <div className="section-heading tracking-section-heading">
-        <div>
-          <h2 id="workspace-tracking-title">Tracking groups</h2>
-          <p>
-            Create groups and add their metrics. Removed items and their records
-            are kept in the section below.
-          </p>
-        </div>
-        {isAdmin && (
-          <div className="tracking-workspace-actions">
-            <Button variant="secondary" disabled={busy} onClick={defaults}>
-              <RotateCcw size={16} /> Load defaults
-            </Button>
-            <Button disabled={busy} onClick={() => setGroupEditor({ group: "new", settings })}>
-              <Plus size={16} /> Add tracking group
-            </Button>
-          </div>
-        )}
+      <h2 id="workspace-tracking-title" className="sr-only">Tracking groups</h2>
+      <div className="tracking-workspace-toolbar">
+        <label className="tracking-workspace-search">
+          <Search size={17} aria-hidden="true" />
+          <span className="sr-only">Search groups and metrics</span>
+          <input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setSearchExpansion({}); }} placeholder="Search groups and metrics…" />
+          {query && <button type="button" aria-label="Clear search" onClick={() => { setQuery(""); setSearchExpansion({}); }}><X size={15} /></button>}
+        </label>
+        {isAdmin && <div className="tracking-workspace-actions">
+          <Button variant="secondary" disabled={busy} onClick={defaults}><RotateCcw size={16} /> Load defaults</Button>
+          <Button disabled={busy} onClick={() => setGroupEditor({ group: "new", settings })}><Plus size={16} /> Add tracking group</Button>
+        </div>}
       </div>
       {!isAdmin && (
         <p className="info-note">
@@ -256,150 +269,46 @@ export function TrackingWorkspaceSettings({
         </p>
       )}
       <div className="tracking-workspace-groups" aria-busy={busy}>
-        {layout.active.map((group) => {
-          const items = group.items.filter((item) => !item.hidden && item.id !== "work");
-          return (
-            <section
-              key={group.id}
-              className="tracking-workspace-group"
-              aria-label={`${group.name} tracking items`}
-            >
-              <div className="tracking-group-heading">
-                <div>
-                  <h3>{group.name}</h3>
-                  {group.description && <p>{group.description}</p>}
-                </div>
-                {isAdmin && (
-                  <div className="tracking-group-actions">
-                    {(
-                      <button
-                        type="button"
-                        className="tracking-remove"
-                        disabled={busy}
-                        aria-label={`Configure ${group.name} group`}
-                        onClick={() => setGroupEditor({ group, settings })}
-                      >
-                        Configure group
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="tracking-remove"
-                      disabled={busy}
-                      aria-label={`Remove ${group.name} group`}
-                      onClick={() => removeGroup(group)}
-                    >
-                      Remove group
-                    </button>
-                  </div>
-                )}
-              </div>
-              <ul>
-                {items.map((item) => (
-                  <li key={item.id}>
-                    <div className="tracking-item-label">
-                      <Link href={item.href}>{item.label}</Link>
-                      {item.definition?.status === "Inactive" && (
-                        <small>Inactive · history available</small>
-                      )}
-                    </div>
-                    {isAdmin && (
-                      <div className="tracking-item-actions">
-                        {(
-                          <button
-                            type="button"
-                            className="tracking-remove"
-                            disabled={busy}
-                            aria-label={`Configure ${item.label}`}
-                            onClick={() =>
-                              item.definition ? onEditMetric(item.definition, group.id) : setDefaultEditor({ id: item.id as DefaultMetricId, settings })
-                            }
-                          >
-                            Configure
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="tracking-remove"
-                          disabled={busy}
-                          aria-label={`Remove ${item.label}`}
-                          onClick={() => removeMetric(item)}
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {!items.length && (
-                <p className="tracking-workspace-empty">
-                  {group.id === "Daily Work" ? "No work activities yet. Add a work activity to start recording this site's work." : "No active metrics. Add a metric or restore one below."}
-                </p>
-              )}
-              {isAdmin && (
-                <Button
-                  variant="secondary"
-                  className="tracking-group-add"
-                  disabled={busy}
-                  aria-label={group.id === "Daily Work" ? "Add work activity" : `Add metric to ${group.name}`}
-                  onClick={() => onEditMetric("new", group.id)}
-                >
-                  <Plus size={15} /> {group.id === "Daily Work" ? "Add work activity" : "Add metric"}
-                </Button>
-              )}
-              {group.id === "Daily Work" && <p className="hint"><Link href="/work-activities">Work activities & earlier records</Link></p>}
-            </section>
-          );
+        {displayedGroups.map(({ group, items, total }) => {
+          const expanded = term ? (searchExpansion[group.id] ?? true) : expandedGroup === group.id;
+          return <TrackingAccordion key={group.id} title={group.name} count={`${total} ${group.id === "Daily Work" ? (total === 1 ? "activity" : "activities") : (total === 1 ? "metric" : "metrics")}`} expanded={expanded} onToggle={() => {
+            if (term) setSearchExpansion((current) => ({ ...current, [group.id]: !expanded }));
+            else setExpandedGroup((current) => current === group.id ? null : group.id);
+          }} actions={isAdmin && <>
+            <button type="button" className="tracking-remove" disabled={busy} aria-label={`Configure ${group.name} group`} onClick={() => setGroupEditor({ group, settings })}>Configure group</button>
+            <TrackingActionMenu name={`${group.name} group`} disabled={busy} onRemove={() => removeGroup(group)} />
+          </>}>
+            {group.description && <p className="tracking-group-description">{group.description}</p>}
+            <ul className="tracking-compact-items">
+              {items.map((item) => <li key={item.id}>
+                <div className="tracking-item-label"><Link href={item.href}>{item.label}</Link>{item.definition?.status === "Inactive" && <small>Inactive · history available</small>}</div>
+                {isAdmin && <div className="tracking-item-actions">
+                  <button type="button" className="tracking-remove" disabled={busy} aria-label={`Configure ${item.label}`} onClick={() => item.definition ? onEditMetric(item.definition, group.id) : setDefaultEditor({ id: item.id as DefaultMetricId, settings })}>Configure</button>
+                  <TrackingActionMenu name={item.label} disabled={busy} onRemove={() => removeMetric(item)} />
+                </div>}
+              </li>)}
+            </ul>
+            {!items.length && <p className="tracking-workspace-empty">{total === 0 ? group.id === "Daily Work" ? "No work activities yet. Add a work activity to start recording this site's work." : "No active metrics. Add a metric or restore one below." : "No matching metrics or activities in this group."}</p>}
+            {isAdmin && <Button variant="secondary" className="tracking-group-add" disabled={busy} aria-label={group.id === "Daily Work" ? "Add work activity" : `Add metric to ${group.name}`} onClick={() => onEditMetric("new", group.id)}><Plus size={15} /> {group.id === "Daily Work" ? "Add work activity" : "Add metric"}</Button>}
+            {group.id === "Daily Work" && <p className="hint"><Link href="/work-activities">Work activities & earlier records</Link></p>}
+          </TrackingAccordion>;
         })}
       </div>
-      {!layout.active.length && (
-        <p className="tracking-workspace-empty">
-          No active groups. Add a group, restore one below, or load defaults.
-        </p>
-      )}
-      <details className="tracking-removed">
-        <summary>
-          Removed groups and metrics{" "}
-          <span>
-            {layout.removedGroups.length + layout.removedMetrics.length}
-          </span>
-        </summary>
-        {!layout.removedGroups.length && !layout.removedMetrics.length && (
-          <p className="tracking-workspace-empty">No removed items.</p>
-        )}
-        {layout.removedGroups.map((group) => (
-          <section
-            className="tracking-removed-group"
-            key={group.id}
-            aria-label={`Removed ${group.name} group`}
-          >
-            <div className="tracking-removed-heading">
-              <h3>{group.name}</h3>
-              {archiveActions(
-                { kind: "group", id: group.id },
-                `${group.name} group`,
-                () =>
-                  void save(
-                    {
-                      ...settings,
-                      hiddenGroups: (settings.hiddenGroups ?? []).filter(
-                        (id) => id !== group.id,
-                      ),
-                    },
-                    `${group.name} group restored. Individually removed metrics stay below.`,
-                  ),
-              )}
+      {!term && !layout.active.length && <p className="tracking-workspace-empty">No active groups. Add a group, restore one below, or load defaults.</p>}
+      {term && !hasResults && <p className="tracking-search-empty" role="status">No groups, metrics or work activities match “{query}”.</p>}
+      {(!term || removedMatches) && <div className="tracking-archive">
+        <TrackingAccordion title="Removed groups and metrics" count={String(layout.removedGroups.length + layout.removedMetrics.length)} expanded={!!removedExpanded} onToggle={() => setRemovedOpen((current) => !current)} className="tracking-archive-accordion">
+          {!removedGroups.length && !removedMetrics.length && <p className="tracking-workspace-empty">No removed items.</p>}
+          {removedGroups.map((group) => <section className="tracking-removed-group" key={group.id} aria-label={`Removed ${group.name} group`}>
+            <div className="tracking-removed-heading"><h4>{group.name}</h4>
+              {archiveActions({ kind: "group", id: group.id }, `${group.name} group`, () => void save({ ...settings, hiddenGroups: (settings.hiddenGroups ?? []).filter((id) => id !== group.id) }, `${group.name} group restored. Individually removed metrics stay below.`))}
             </div>
-            <ul>{group.items.map((item) => removedMetric(item, true))}</ul>
-          </section>
-        ))}
-        {!!layout.removedMetrics.length && (
-          <ul className="tracking-removed-metrics">
-            {layout.removedMetrics.map((item) => removedMetric(item))}
-          </ul>
-        )}
-      </details>
+            <ul>{group.items.filter((item) => !term || matches(group.name) || matches(item.label)).map((item) => removedMetric(item, true))}</ul>
+          </section>)}
+          {!!removedMetrics.length && <ul className="tracking-removed-metrics">{removedMetrics.map((item) => removedMetric(item))}</ul>}
+        </TrackingAccordion>
+        <p className="tracking-archive-note">Removed items and their records remain available here.</p>
+      </div>}
       {pending && (
         <Confirm
           open

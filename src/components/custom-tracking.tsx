@@ -406,6 +406,7 @@ export function CustomTrackingPage({
     <>
       <PageHeading
         title={definition?.name ?? "Manage Metrics"}
+        hideIcon={!definition}
         description={
           definition
             ? definition.description || "Enter and review this site's records."
