@@ -469,9 +469,18 @@ export function AppShell() {
   const content = selectedTemplate && projectId ? <CloudDomainGate domains={["customTracking"]}>
     {selectedTemplate.id === "work" && <div className="metric-record-toolbar"><Link href="/work-activities">Work activities</Link><span>Earlier Daily Work records · original history and fields</span></div>}
     <VersionedTrackingPage key={`${projectId}:${selectedTemplate.id}`} id={selectedTemplate.id as import("@/lib/default-tracking").DefaultMetricId} projectId={projectId} legacy={baseContent}/></CloudDomainGate> : baseContent;
+  const trackingPage = pathname.startsWith("/tracking-groups/") ||
+    pathname.startsWith("/custom-tracking/") ||
+    pathname.startsWith("/work-activities") ||
+    [
+      "/machinery", "/diesel", "/employees", "/non-technical-employees",
+      "/labour", "/materials", "/inventory", "/steel", "/cement",
+      "/fine-aggregate", "/coarse-aggregate", "/stores", "/work",
+      "/accounts", "/accounts/history", "/issues", "/concrete",
+    ].includes(pathname);
   return (
     <div
-      className={`app-shell ${pathname === "/attendance" ? "attendance-shell" : ""} ${sidebarCollapsed ? "sidebar-is-collapsed" : ""}`}
+      className={`app-shell ${pathname === "/attendance" ? "attendance-shell" : ""} ${trackingPage ? "tracking-shell" : ""} ${sidebarCollapsed ? "sidebar-is-collapsed" : ""}`}
     >
       <aside
         id="workspace-sidebar"
