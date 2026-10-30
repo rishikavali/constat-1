@@ -4,23 +4,23 @@ import { businessDay, entryTimeError, entryWindowLocked } from "@/lib/entry-edit
 import { recordDefinition } from "@/lib/versioned-tracking";
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Save, Users, Trash2 } from "lucide-react";
+import { CalendarDays, Check, Save, Users, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
 import { useLegacyHistory } from "./tracking-display";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { TrackingFieldLabel } from "./tracking-display";
 import { employeeTypeOf } from "@/lib/models";
-import { number, displayDate } from "@/lib/format";
+import { displayDate } from "@/lib/format";
 import { useStore } from "./store";
 import { Button, Confirm, Empty, PageHeading, Stat } from "./ui";
 export function AttendancePage({ projectId }: { projectId: string }) {
   const [date, setDate] = useState(businessDay());
   return (
-    <>
+    <div className="attendance-page">
       <PageHeading
         title="Daily Attendance"
-        description="Mark technical and non-technical employees for the selected day and save together."
+        description="Mark attendance for your site team."
         action={
           <Link className="btn btn-secondary" href="/employees">
             <Users size={16} />
@@ -28,34 +28,37 @@ export function AttendancePage({ projectId }: { projectId: string }) {
           </Link>
         }
       />
-      <div className="filters">
-        <label className="inline-field">
-          <TrackingFieldLabel label="Attendance date"/>
-          <input
-            aria-label="Attendance date"
-            type="date"
-            required
-            value={date}
-            onChange={(e) => {
-              if (e.target.value) setDate(e.target.value);
-            }}
-          />
-        </label>
-      </div>
       <DailyAttendance
         key={`${projectId}:${date}`}
         projectId={projectId}
         date={date}
+        dateControl={
+          <label className="attendance-date-control">
+            <CalendarDays size={16} aria-hidden="true" />
+            <span className="visually-hidden"><TrackingFieldLabel label="Attendance date" /></span>
+            <input
+              aria-label="Attendance date"
+              type="date"
+              required
+              value={date}
+              onChange={(e) => {
+                if (e.target.value) setDate(e.target.value);
+              }}
+            />
+          </label>
+        }
       />
-    </>
+    </div>
   );
 }
 function DailyAttendance({
   projectId,
   date,
+  dateControl,
 }: {
   projectId: string;
   date: string;
+  dateControl: React.ReactNode;
 }) {
   const { db, readOnly, saveAttendanceDay, clearAttendanceDay } = useStore();
   const window = useEntryWindow();
@@ -90,8 +93,9 @@ function DailyAttendance({
   const hasEditable = employees.some(e => !rowLocked(e.id));
   const get = (id: string) =>
     draft[id] ?? saved.find((r) => r.employeeId === id);
-  const present = saved.filter((r) => r.status === "Present").length,
-    absent = saved.filter((r) => r.status === "Absent").length;
+  const present = employees.filter((e) => get(e.id)?.status === "Present").length;
+  const absent = employees.filter((e) => get(e.id)?.status === "Absent").length;
+  const marked = present + absent;
   async function save() {
     const entries = employees.map((e) => ({
       employeeId: e.id,
@@ -135,11 +139,12 @@ function DailyAttendance({
   }
   if (!employees.length)
     return (
-      <div className="panel">
+      <div className="panel attendance-panel">
+        <div className="attendance-header">{dateControl}</div>
         <Empty
           illustration={savedOnly ? undefined : "attendance"}
           title={savedOnly?"No saved attendance for this date.":"No employees yet."}
-          action={savedOnly ? undefined :
+          action={savedOnly || readOnly ? undefined :
             <Link className="btn btn-primary" href="/employees">
               Add employee
             </Link>
@@ -149,32 +154,18 @@ function DailyAttendance({
     );
   return (
     <>
-      <div className="stats-grid four">
-        <Stat label="Present" value={present} detail="Saved attendance" />
-        <Stat label="Absent" value={absent} detail="Saved attendance" />
-        <Stat
-          label="Total employees"
-          value={employees.length}
-          detail={`${employees.length - present - absent} not marked`}
-        />
-        <Stat
-          label="Attendance"
-          value={`${number(present + absent ? (present / (present + absent)) * 100 : 0)}%`}
-          detail="Present / marked employees"
-        />
+      <div className="stats-grid four attendance-summary" aria-label="Attendance summary">
+        <Stat label="Employees" value={employees.length} />
+        <Stat label="Present" value={present} />
+        <Stat label="Absent" value={absent} />
+        <Stat label="Not marked" value={employees.length - marked} />
       </div>
       <div className="panel attendance-panel">
         <div className="attendance-header">
-          <div>
-            <h2>{displayDate(date)}</h2>
-            <p>
-              {Object.keys(draft).length
-                ? "You have unsaved attendance changes."
-                : saved.length
-                  ? readOnly ? "Saved attendance · read-only" : "Saved attendance · edit below to update"
-                  : "No attendance saved for this date."}
-            </p>
-          </div>
+          {dateControl}
+          <p className="attendance-header-status" role="status">
+            {readOnly ? "Read-only for this site" : !hasEditable ? "Read-only" : Object.keys(draft).length ? "Unsaved changes" : ""}
+          </p>
           <Button
             variant="secondary"
             disabled={!hasEditable}
@@ -192,6 +183,11 @@ function DailyAttendance({
             <Check size={16} />
             Mark all present
           </Button>
+        </div>
+        <div className="attendance-columns" aria-hidden="true">
+          <span>Employee</span>
+          <span>Attendance</span>
+          <span>Notes</span>
         </div>
         {employees.map((e) => (
           <div className="attendance-row" key={e.id}>
@@ -239,7 +235,7 @@ function DailyAttendance({
               <input
                 disabled={rowLocked(e.id)}
                 aria-label={`Notes for ${e.name}`}
-                placeholder="Notes (optional)"
+                placeholder="Add a note…"
                 value={get(e.id)?.notes ?? ""}
                 maxLength={2000}
                 onChange={(ev) => {
@@ -264,6 +260,7 @@ function DailyAttendance({
           </div>
         ))}
         <div className="attendance-footer">
+          <span className="attendance-marked-count">{marked} of {employees.length} marked</span>
           {saved.length > 0 && (
             <Button disabled={readOnly || saved.some(row => rowLocked(row.employeeId))} variant="ghost" onClick={() => setConfirm(true)}>
               <Trash2 size={15} />
