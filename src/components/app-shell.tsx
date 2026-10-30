@@ -471,7 +471,7 @@ export function AppShell() {
     <VersionedTrackingPage key={`${projectId}:${selectedTemplate.id}`} id={selectedTemplate.id as import("@/lib/default-tracking").DefaultMetricId} projectId={projectId} legacy={baseContent}/></CloudDomainGate> : baseContent;
   return (
     <div
-      className={`app-shell ${sidebarCollapsed ? "sidebar-is-collapsed" : ""}`}
+      className={`app-shell ${pathname === "/attendance" ? "attendance-shell" : ""} ${sidebarCollapsed ? "sidebar-is-collapsed" : ""}`}
     >
       <aside
         id="workspace-sidebar"
