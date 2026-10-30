@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { useTabMotion } from "./interaction-motion";
 import { TrackingAccessEditor } from "./tracking-access";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -168,6 +169,7 @@ function LocalUserManagement() {
     ?? "";
   const [trackingAccess, setTrackingAccess] = useState<{profileId:string;employeeName:string}|null>(null);
   const [tab, setTab] = useState("Pending Approvals");
+  const tabsRef = useTabMotion(tab);
   const [editing, setEditing] = useState<{
     user: PublicUser;
     approve: boolean;
@@ -205,6 +207,7 @@ function LocalUserManagement() {
         description="Approve your team and decide which construction sites each employee can access."
       />
       <div
+        ref={tabsRef}
         className="access-tabs"
         role="tablist"
         aria-label="User management sections"

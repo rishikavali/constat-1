@@ -1,8 +1,13 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
 import Link from "next/link";
-import { useId, type MouseEvent, type ReactNode } from "react";
+import { useId, useRef, type MouseEvent, type ReactNode } from "react";
+import { interactionEase, useReducedMotion } from "./interaction-motion";
+
+gsap.registerPlugin(useGSAP);
 
 export function SidebarGroup({
   label,
@@ -28,6 +33,37 @@ export function SidebarGroup({
   onNavigate?: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const panelId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const chevronRef = useRef<SVGSVGElement>(null);
+  const initialized = useRef(false);
+  const reduced = useReducedMotion();
+
+  useGSAP(() => {
+    if (!label || !panelRef.current || !chevronRef.current) return;
+    const panel = panelRef.current;
+    const chevron = chevronRef.current;
+    if (!initialized.current || reduced) {
+      gsap.killTweensOf([panel, chevron]);
+      gsap.set(panel, { height: expanded ? "auto" : 0, opacity: expanded ? 1 : 0 });
+      gsap.set(chevron, { rotation: expanded ? 90 : 0 });
+      initialized.current = true;
+      return;
+    }
+    gsap.to(panel, {
+      height: expanded ? panel.scrollHeight : 0,
+      opacity: expanded ? 1 : 0,
+      duration: 0.2,
+      ease: interactionEase,
+      overwrite: "auto",
+      onComplete: () => { if (expanded) gsap.set(panel, { height: "auto" }); },
+    });
+    gsap.to(chevron, {
+      rotation: expanded ? 90 : 0,
+      duration: 0.18,
+      ease: interactionEase,
+      overwrite: "auto",
+    });
+  }, { dependencies: [expanded, reduced], scope: panelRef });
 
   if (!label)
     return (
@@ -50,7 +86,7 @@ export function SidebarGroup({
       onClick={onToggle}
     >
       {!href && <span>{label}</span>}
-      <ChevronRight size={15} aria-hidden="true" />
+      <ChevronRight ref={chevronRef} size={15} aria-hidden="true" />
     </button>
   );
 
@@ -86,6 +122,7 @@ export function SidebarGroup({
       )}
       <div
         id={panelId}
+        ref={panelRef}
         className={`nav-group-content ${expanded ? "is-expanded" : ""}`}
         aria-hidden={!expanded}
         inert={!expanded}

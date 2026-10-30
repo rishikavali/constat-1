@@ -1,6 +1,8 @@
 "use client";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
 import { X, ChevronLeft, ChevronRight, Search, FolderOpen, Building2, ClipboardList, Database, LayoutDashboard, Layers3, Package, SlidersHorizontal, Truck, UserRound, Users, Wallet } from "lucide-react";
 import { Children, createContext, useContext, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -8,6 +10,9 @@ import { clsx } from "clsx";
 import { useTrackingDisplay, trackingFieldLabel, defaultRecordSupports, TrackingRecordValues, renameTrackingText } from "./tracking-display";
 import { defaultExtraParameters } from "@/lib/default-tracking";
 import { EmptyIllustration, type EmptyIllustrationKind } from "./empty-illustration";
+import { interactionEase, useReducedMotion } from "./interaction-motion";
+
+gsap.registerPlugin(useGSAP);
 const ExternalDialogContext = createContext<null | (() => () => void)>(null);
 export const useExternalDialogHandoff = () => useContext(ExternalDialogContext);
 
@@ -52,6 +57,39 @@ function useVisibleDialogViewport(open: boolean) {
     };
   }, [open]);
   return contentRef;
+}
+
+function useDialogMotion(
+  open: boolean,
+  onClose: () => void,
+  contentRef: React.RefObject<HTMLDivElement | null>,
+  overlayRef: React.RefObject<HTMLDivElement | null>,
+) {
+  const reduced = useReducedMotion();
+  const closing = useRef(false);
+  const { contextSafe } = useGSAP(() => {
+    if (!open || !contentRef.current || !overlayRef.current) return;
+    closing.current = false;
+    gsap.fromTo(overlayRef.current, { opacity: reduced ? 1 : 0 }, {
+      opacity: 1, duration: reduced ? 0 : 0.16, overwrite: "auto",
+    });
+    gsap.fromTo(contentRef.current, { opacity: reduced ? 1 : 0, y: reduced ? 0 : 8, scale: reduced ? 1 : 0.985 }, {
+      opacity: 1, y: 0, scale: 1, duration: reduced ? 0 : 0.2,
+      ease: interactionEase, overwrite: "auto",
+    });
+  }, { dependencies: [open, reduced], scope: contentRef });
+
+  return () => contextSafe(() => {
+    if (closing.current || !open) return;
+    closing.current = true;
+    if (!contentRef.current || !overlayRef.current || reduced) {
+      onClose();
+      return;
+    }
+    gsap.killTweensOf([contentRef.current, overlayRef.current]);
+    gsap.to(contentRef.current, { opacity: 0, y: 5, scale: 0.99, duration: 0.14, ease: "power1.in", overwrite: "auto" });
+    gsap.to(overlayRef.current, { opacity: 0, duration: 0.14, overwrite: "auto", onComplete: onClose });
+  })();
 }
 export function IconTile({ children, small = false }: { children: React.ReactNode; small?: boolean }) {
   return <span className={clsx("icon-tile", small && "icon-tile-small")} aria-hidden="true">{children}</span>;
@@ -104,6 +142,8 @@ export function Modal({
   const displayTitle=renameTrackingText(display,title);
   const [externalOpen, setExternalOpen] = useState(false);
   const contentRef = useVisibleDialogViewport(open && !externalOpen);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const requestClose = useDialogMotion(open && !externalOpen, onClose, contentRef, overlayRef);
   function handoff() {
     // Unmount Radix's focus/pointer/aria lock before Razorpay mounts its own
     // dialog. The Modal owner stays mounted and can restore it on dismissal.
@@ -112,9 +152,9 @@ export function Modal({
   }
   return (
     <ExternalDialogContext.Provider value={handoff}>
-    <Dialog.Root open={open && !externalOpen} onOpenChange={(v) => !v && !externalOpen && onClose()}>
+    <Dialog.Root open={open && !externalOpen} onOpenChange={(v) => !v && !externalOpen && requestClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="overlay" />
+        <Dialog.Overlay ref={overlayRef} className="overlay" />
         <Dialog.Content ref={contentRef} className={clsx("modal", className)} onEscapeKeyDown={(event) => {
           if (document.querySelector(".smart-select-menu")) event.preventDefault();
         }}>
@@ -159,10 +199,12 @@ export function Confirm({
   variant?: "primary" | "danger";
 }) {
   const contentRef = useVisibleDialogViewport(open);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const requestClose = useDialogMotion(open, onClose, contentRef, overlayRef);
   return (
-    <AlertDialog.Root open={open} onOpenChange={(v) => !v && onClose()}>
+    <AlertDialog.Root open={open} onOpenChange={(v) => !v && requestClose()}>
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="overlay" />
+        <AlertDialog.Overlay ref={overlayRef} className="overlay" />
         <AlertDialog.Content ref={contentRef} className="modal confirm">
           <AlertDialog.Title>{title}</AlertDialog.Title>
           <AlertDialog.Description>{description}</AlertDialog.Description>

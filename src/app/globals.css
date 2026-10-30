@@ -290,6 +290,7 @@ textarea::placeholder {
 }
 .app-shell {
   --sidebar-expanded-width: 228px;
+  --sidebar-space: 228px;
   display: flex;
   min-height: 100vh;
 }
@@ -306,7 +307,6 @@ textarea::placeholder {
   z-index: 40;
   padding: 27px 16px 15px;
   overflow: visible;
-  transition: transform 200ms cubic-bezier(.2, .7, .2, 1), visibility 0s;
 }
 .brand {
   display: flex;
@@ -405,20 +405,11 @@ textarea::placeholder {
 }
 .nav-group-toggle > svg {
   flex-shrink: 0;
-  transition: transform 260ms ease;
-}
-.nav-group-toggle[aria-expanded="true"] > svg {
-  transform: rotate(90deg);
 }
 .nav-group-content {
-  display: grid;
-  grid-template-rows: 0fr;
+  height: 0;
+  overflow: hidden;
   opacity: 0;
-  transition: grid-template-rows 260ms ease, opacity 260ms ease;
-}
-.nav-group-content.is-expanded {
-  grid-template-rows: 1fr;
-  opacity: 1;
 }
 .nav-group-links {
   min-height: 0;
@@ -483,21 +474,13 @@ textarea::placeholder {
 }
 @media (min-width: 851px) {
   .sidebar-is-collapsed .sidebar {
-    transform: translateX(-100%);
-    visibility: hidden;
     pointer-events: none;
-    transition: transform 200ms cubic-bezier(.2, .7, .2, 1), visibility 0s 200ms;
-  }
-  .sidebar-is-collapsed .main-shell {
-    width: 100%;
-    margin-left: 0;
   }
 }
 .main-shell {
-  width: calc(100% - var(--sidebar-expanded-width));
-  margin-left: var(--sidebar-expanded-width);
+  width: calc(100% - var(--sidebar-space));
+  margin-left: var(--sidebar-space);
   min-width: 0;
-  transition: width 200ms cubic-bezier(.2, .7, .2, 1), margin-left 200ms cubic-bezier(.2, .7, .2, 1);
 }
 .topbar {
   height: 65px;
@@ -1856,12 +1839,8 @@ td strong {
 @media (max-width: 850px) {
   .sidebar-header-toggle { display: none; }
   .sidebar {
-    transform: translateX(-100%);
     width: 240px;
-    transition: transform 0.2s;
-  }
-  .sidebar.is-open {
-    transform: translateX(0);
+    visibility: hidden;
   }
   .main-shell {
     margin-left: 0;

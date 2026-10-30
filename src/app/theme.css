@@ -456,9 +456,7 @@ tbody tr:hover { background: var(--surface-hover); }
       calc(16px + env(safe-area-inset-left, 0px));
     overflow: hidden;
     visibility: hidden;
-    transition: transform 210ms cubic-bezier(.2, .7, .2, 1), visibility 0s 210ms;
   }
-  .sidebar.is-open { visibility: visible; transition: transform 210ms cubic-bezier(.2, .7, .2, 1), visibility 0s; }
   .sidebar .brand { margin: 0 56px 14px 2px; }
   .sidebar .brand .beta { margin-left: 0; }
   .sidebar nav { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
@@ -540,13 +538,8 @@ tbody tr:hover { background: var(--surface-hover); }
 .btn:active:not(:disabled), .icon-button:active:not(:disabled), .sidebar-utility:active { transform: scale(.97); }
 .appearance-popover { animation: popover-arrive 150ms cubic-bezier(.2,.75,.25,1) both; transform-origin: bottom left; }
 .site-action-menu { animation: popover-arrive 150ms cubic-bezier(.2,.75,.25,1) both; transform-origin: top right; }
-.overlay[data-state="open"] { animation: overlay-arrive 150ms ease both; }
-.modal[data-state="open"] { animation: modal-arrive 180ms cubic-bezier(.2,.75,.25,1) both; }
-.sidebar .nav-group-content, .nav-group-toggle > svg { transition-duration: 190ms; }
 [data-sonner-toast][data-type="success"] [data-icon] { animation: confirmed-pop 360ms cubic-bezier(.2,.75,.25,1) both; }
 @keyframes popover-arrive { from { opacity: 0; transform: translateY(4px) scale(.97); } to { opacity: 1; transform: none; } }
-@keyframes overlay-arrive { from { opacity: 0; } to { opacity: 1; } }
-@keyframes modal-arrive { from { opacity: 0; transform: translate(-50%, calc(-50% + 6px)) scale(.985); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 @keyframes confirmed-pop { 0% { transform: scale(.7); } 70% { transform: scale(1.12); } 100% { transform: scale(1); } }
 
 /* Neutral lighting is local to the dark theme's icons and control edges. */

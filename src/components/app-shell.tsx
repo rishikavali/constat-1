@@ -2,6 +2,8 @@
 import { SmartSelect } from "./smart-select";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import {
   LayoutDashboard,
@@ -59,6 +61,9 @@ import { VersionedTrackingPage } from "./versioned-tracking";
 import { TrackingDisplayProvider } from "./tracking-display";
 import { SidebarUtilities } from "./sidebar-utilities";
 import { HelpPage } from "./help-page";
+import { interactionDuration, interactionEase, useReducedMotion } from "./interaction-motion";
+
+gsap.registerPlugin(useGSAP);
 const groups = [
   {
     label: "",
@@ -127,6 +132,11 @@ export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileViewport, setMobileViewport] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const appShellRef = useRef<HTMLDivElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const motionReady = useRef(false);
+  const previousMobile = useRef<boolean | null>(null);
+  const reducedMotion = useReducedMotion();
   const navigationToggle = useRef<HTMLButtonElement>(null);
   const mobileClose = useRef<HTMLButtonElement>(null);
   const mainContent = useRef<HTMLElement>(null);
@@ -153,6 +163,49 @@ export function AppShell() {
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
+  useGSAP(() => {
+    const shell = appShellRef.current;
+    const sidebar = sidebarRef.current;
+    if (!shell || !sidebar) return;
+    const isMobile = window.matchMedia("(max-width: 850px)").matches;
+    const instant = !motionReady.current || reducedMotion || previousMobile.current !== isMobile;
+    motionReady.current = true;
+    previousMobile.current = isMobile;
+    if (isMobile) {
+      gsap.killTweensOf(shell);
+      gsap.set(shell, { "--sidebar-space": "0px" });
+      if (instant) {
+        gsap.killTweensOf(sidebar);
+        gsap.set(sidebar, { xPercent: mobileOpen ? 0 : -100, visibility: mobileOpen ? "visible" : "hidden" });
+      } else {
+        if (mobileOpen) gsap.set(sidebar, { visibility: "visible" });
+        gsap.to(sidebar, {
+          xPercent: mobileOpen ? 0 : -100,
+          duration: interactionDuration,
+          ease: interactionEase,
+          overwrite: "auto",
+          onComplete: () => { if (!mobileOpen) gsap.set(sidebar, { visibility: "hidden" }); },
+        });
+      }
+      return;
+    }
+    const sidebarSpace = sidebarCollapsed ? "0px" : "228px";
+    if (instant) {
+      gsap.killTweensOf([shell, sidebar]);
+      gsap.set(shell, { "--sidebar-space": sidebarSpace });
+      gsap.set(sidebar, { xPercent: sidebarCollapsed ? -100 : 0, visibility: sidebarCollapsed ? "hidden" : "visible" });
+    } else {
+      if (!sidebarCollapsed) gsap.set(sidebar, { visibility: "visible" });
+      gsap.to(shell, { "--sidebar-space": sidebarSpace, duration: interactionDuration, ease: interactionEase, overwrite: "auto" });
+      gsap.to(sidebar, {
+        xPercent: sidebarCollapsed ? -100 : 0,
+        duration: interactionDuration,
+        ease: interactionEase,
+        overwrite: "auto",
+        onComplete: () => { if (sidebarCollapsed) gsap.set(sidebar, { visibility: "hidden" }); },
+      });
+    }
+  }, { dependencies: [ready, sidebarCollapsed, mobileOpen, mobileViewport, reducedMotion], scope: appShellRef });
   useEffect(() => {
     if (!mobileOpen || !mobileViewport) return;
     const scrollY = window.scrollY;
@@ -480,9 +533,11 @@ export function AppShell() {
     ].includes(pathname);
   return (
     <div
+      ref={appShellRef}
       className={`app-shell ${pathname === "/attendance" ? "attendance-shell" : ""} ${trackingPage ? "tracking-shell" : ""} ${sidebarCollapsed ? "sidebar-is-collapsed" : ""}`}
     >
       <aside
+        ref={sidebarRef}
         id="workspace-sidebar"
         className={`sidebar ${mobileOpen ? "is-open" : ""}`}
         role={mobileOpen ? "dialog" : undefined}

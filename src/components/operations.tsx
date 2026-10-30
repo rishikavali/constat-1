@@ -1,5 +1,6 @@
 "use client";
 import { SmartSelect } from "./smart-select";
+import { useTabMotion } from "./interaction-motion";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -62,10 +63,12 @@ export function OperationsModule({
             ]
           : [{ key: module, label: module }];
   const [tab, setTab] = useState<OperationKind>(tabs[0].key);
+  const tabsRef = useTabMotion(tab);
   return (
     <>
       {tabs.length > 1 && (
         <div
+          ref={tabsRef}
           className="module-tabs"
           role="tablist"
           aria-label={`${module} sections`}

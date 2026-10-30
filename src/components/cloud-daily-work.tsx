@@ -1,5 +1,6 @@
 "use client";
 import { SmartSelect } from "./smart-select";
+import { useTabMotion } from "./interaction-motion";
 import { recordDefinition } from "@/lib/versioned-tracking";
 
 import { useRef, useState, type FormEvent } from "react";
@@ -528,6 +529,7 @@ function SupabaseDailyWorkPage({
   } = useStore();
   const legacyOnly=useLegacyHistory();
   const [tab, setTab] = useState<"logs" | "activities">("logs");
+  const tabsRef = useTabMotion(tab);
   const [search, setSearch] = useState("");
   const [editingActivity, setEditingActivity] = useState<
     WorkActivity | "new" | null
@@ -623,7 +625,7 @@ function SupabaseDailyWorkPage({
 
   return (
     <>
-      <div className="module-tabs" role="tablist" aria-label="Daily Work sections">
+      <div ref={tabsRef} className="module-tabs" role="tablist" aria-label="Daily Work sections">
         <button
           role="tab"
           aria-selected={tab === "logs"}
