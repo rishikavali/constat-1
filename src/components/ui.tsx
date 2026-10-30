@@ -143,6 +143,10 @@ export function Modal({
   const [externalOpen, setExternalOpen] = useState(false);
   const contentRef = useVisibleDialogViewport(open && !externalOpen);
   const overlayRef = useRef<HTMLDivElement>(null);
+  const [returnFocus, setReturnFocus] = useState<HTMLElement | null>(() =>
+    typeof document !== "undefined" && document.activeElement instanceof HTMLElement
+      ? document.activeElement : null,
+  );
   const requestClose = useDialogMotion(open && !externalOpen, onClose, contentRef, overlayRef);
   function handoff() {
     // Unmount Radix's focus/pointer/aria lock before Razorpay mounts its own
@@ -155,7 +159,15 @@ export function Modal({
     <Dialog.Root open={open && !externalOpen} onOpenChange={(v) => !v && !externalOpen && requestClose()}>
       <Dialog.Portal>
         <Dialog.Overlay ref={overlayRef} className="overlay" />
-        <Dialog.Content ref={contentRef} className={clsx("modal", className)} onEscapeKeyDown={(event) => {
+        <Dialog.Content ref={contentRef} className={clsx("modal", className)} onOpenAutoFocus={() => {
+          if (document.activeElement instanceof HTMLElement && !contentRef.current?.contains(document.activeElement)) {
+            setReturnFocus(document.activeElement);
+          }
+        }} onCloseAutoFocus={(event) => {
+          if (!returnFocus?.isConnected) return;
+          event.preventDefault();
+          queueMicrotask(() => { if (returnFocus.isConnected) returnFocus.focus(); });
+        }} onEscapeKeyDown={(event) => {
           if (document.querySelector(".smart-select-menu")) event.preventDefault();
         }}>
           <div className="modal-heading">
@@ -200,12 +212,24 @@ export function Confirm({
 }) {
   const contentRef = useVisibleDialogViewport(open);
   const overlayRef = useRef<HTMLDivElement>(null);
+  const [returnFocus, setReturnFocus] = useState<HTMLElement | null>(() =>
+    typeof document !== "undefined" && document.activeElement instanceof HTMLElement
+      ? document.activeElement : null,
+  );
   const requestClose = useDialogMotion(open, onClose, contentRef, overlayRef);
   return (
     <AlertDialog.Root open={open} onOpenChange={(v) => !v && requestClose()}>
       <AlertDialog.Portal>
         <AlertDialog.Overlay ref={overlayRef} className="overlay" />
-        <AlertDialog.Content ref={contentRef} className="modal confirm">
+        <AlertDialog.Content ref={contentRef} className="modal confirm" onOpenAutoFocus={() => {
+          if (document.activeElement instanceof HTMLElement && !contentRef.current?.contains(document.activeElement)) {
+            setReturnFocus(document.activeElement);
+          }
+        }} onCloseAutoFocus={(event) => {
+          if (!returnFocus?.isConnected) return;
+          event.preventDefault();
+          queueMicrotask(() => { if (returnFocus.isConnected) returnFocus.focus(); });
+        }}>
           <AlertDialog.Title>{title}</AlertDialog.Title>
           <AlertDialog.Description>{description}</AlertDialog.Description>
           <div className="form-actions">
