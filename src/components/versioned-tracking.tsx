@@ -27,7 +27,7 @@ import { canWrite } from "@/lib/permissions";
 import { defaultTrackingCatalog } from "@/lib/default-tracking";
 import type { Collection } from "@/lib/models";
 import { useStore } from "./store";
-import { Button, Modal, PageHeading } from "./ui";
+import { Button, Modal, ModalDismiss, PageHeading } from "./ui";
 import { CloudMediaImage } from "./cloud-media";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import {
@@ -320,14 +320,13 @@ function VersionedEntryForm({
           </p>
         )}
         <div className="form-actions">
-          <Button
+          <ModalDismiss><Button
             type="button"
             variant="secondary"
             disabled={saving}
-            onClick={onClose}
           >
             Cancel
-          </Button>
+          </Button></ModalDismiss>
           <Button type="submit" disabled={window.locked || window.isDateLocked(workDate) || saving || busyCount > 0}>
             {saving ? "Saving…" : "Save record"}
           </Button>

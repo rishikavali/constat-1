@@ -23,7 +23,7 @@ import { today, money, number } from "@/lib/format";
 import { newId } from "@/lib/id";
 import { inventory } from "@/lib/statistics";
 import { useStore } from "./store";
-import { Button, Field, Modal } from "./ui";
+import { Button, Field, Modal, ModalDismiss } from "./ui";
 import { PhotoUpload } from "./photo-upload";
 import { fields, FormValues } from "./form-fields";
 import { toast } from "sonner";
@@ -327,9 +327,9 @@ export function RecordForm<K extends Collection>({
           )}
         </fieldset>
         <div className="form-actions">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <ModalDismiss><Button type="button" variant="secondary">
             Cancel
-          </Button>
+          </Button></ModalDismiss>
           <Button type="submit" disabled={window.locked || window.isDateLocked(String(values.date ?? "")) || busyCount > 0 || isSubmitting}>
             {isSubmitting ? "Saving…" : record ? "Save changes" : "Save record"}
           </Button>

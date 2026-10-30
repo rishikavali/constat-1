@@ -39,6 +39,7 @@ import {
   Confirm,
   Field,
   Modal,
+  ModalDismiss,
   PageHeading,
   SearchInput,
   Stat,
@@ -204,14 +205,13 @@ function ActivityForm({
           )}
         </div>
         <div className="form-actions">
-          <Button
+          <ModalDismiss><Button
             type="button"
             variant="secondary"
-            onClick={onClose}
             disabled={saving || isSubmitting}
           >
             Cancel
-          </Button>
+          </Button></ModalDismiss>
           <Button type="submit" disabled={saving || isSubmitting}>
             {saving || isSubmitting ? "Saving…" : "Save activity"}
           </Button>
@@ -468,14 +468,13 @@ function WorkLogForm({
           )}
         </fieldset>
         <div className="form-actions">
-          <Button
+          <ModalDismiss><Button
             type="button"
             variant="secondary"
-            onClick={onClose}
             disabled={saving || isSubmitting}
           >
             Cancel
-          </Button>
+          </Button></ModalDismiss>
           <Button type="submit" disabled={window.locked || window.isDateLocked(workDate) || saving || isSubmitting}>
             {saving || isSubmitting ? "Saving…" : "Save work entry"}
           </Button>
@@ -626,6 +625,7 @@ function SupabaseDailyWorkPage({
   return (
     <>
       <div ref={tabsRef} className="module-tabs" role="tablist" aria-label="Daily Work sections">
+        <span className="tab-motion-indicator" aria-hidden="true" />
         <button
           role="tab"
           aria-selected={tab === "logs"}
@@ -643,6 +643,7 @@ function SupabaseDailyWorkPage({
           Activity types
         </button>
       </div>
+      <div className="tab-motion-body">
       <PageHeading
         title={tab === "logs" ? "Daily Work" : "Work Activity Types"}
         description={
@@ -788,6 +789,7 @@ function SupabaseDailyWorkPage({
           ]}
         />
       )}
+      </div>
       {editingActivity && (
         <ActivityForm
           activity={editingActivity === "new" ? undefined : editingActivity}

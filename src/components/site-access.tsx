@@ -5,7 +5,7 @@ import { TrackingAccessEditor } from "./tracking-access";
 import Link from "next/link";
 import { toast } from "sonner";
 import { useStore } from "./store";
-import { Badge, Button, Field, Modal, PageHeading, Table, Confirm } from "./ui";
+import { Badge, Button, Field, Modal, ModalDismiss, PageHeading, Table, Confirm } from "./ui";
 import { PublicUser } from "@/lib/auth-models";
 import { displayDate } from "@/lib/format";
 import { CloudMySites, CloudUserManagement } from "./cloud-workspace";
@@ -141,13 +141,12 @@ function LocalMySites({ companyId }: { companyId: string }) {
             />
           </Field>
           <div className="form-actions">
-            <Button
+            <ModalDismiss><Button
               type="button"
               variant="secondary"
-              onClick={() => setRequest(null)}
             >
               Cancel
-            </Button>
+            </Button></ModalDismiss>
             <Button type="submit">Send Request</Button>
           </div>
         </form>
@@ -212,6 +211,7 @@ function LocalUserManagement() {
         role="tablist"
         aria-label="User management sections"
       >
+        <span className="tab-motion-indicator" aria-hidden="true" />
         {[
           "Pending Approvals",
           "Employees",
@@ -230,6 +230,7 @@ function LocalUserManagement() {
           </button>
         ))}
       </div>
+      <div className="tab-motion-body">
       {tab === "Site Access Requests" ? (
         <Table
           rows={requests.toReversed()}
@@ -376,6 +377,7 @@ function LocalUserManagement() {
           ]}
         />
       )}
+      </div>
       <Modal
         open={!!editing}
         onClose={() => setEditing(null)}
@@ -429,13 +431,12 @@ function LocalUserManagement() {
             )}
           </div>
           <div className="form-actions">
-            <Button
+            <ModalDismiss><Button
               variant="secondary"
               type="button"
-              onClick={() => setEditing(null)}
             >
               Cancel
-            </Button>
+            </Button></ModalDismiss>
             <Button type="submit">
               {editing?.approve ? "Approve Employee" : "Save Access"}
             </Button>

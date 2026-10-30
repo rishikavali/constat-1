@@ -70,9 +70,7 @@ function useDialogMotion(
   const { contextSafe } = useGSAP(() => {
     if (!open || !contentRef.current || !overlayRef.current) return;
     closing.current = false;
-    gsap.fromTo(overlayRef.current, { opacity: reduced ? 1 : 0 }, {
-      opacity: 1, duration: reduced ? 0 : 0.16, overwrite: "auto",
-    });
+    gsap.set(overlayRef.current, { opacity: 1 });
     gsap.fromTo(contentRef.current, { opacity: reduced ? 1 : 0, y: reduced ? 0 : 8, scale: reduced ? 1 : 0.985 }, {
       opacity: 1, y: 0, scale: 1, duration: reduced ? 0 : 0.2,
       ease: interactionEase, overwrite: "auto",
@@ -87,8 +85,7 @@ function useDialogMotion(
       return;
     }
     gsap.killTweensOf([contentRef.current, overlayRef.current]);
-    gsap.to(contentRef.current, { opacity: 0, y: 5, scale: 0.99, duration: 0.14, ease: "power1.in", overwrite: "auto" });
-    gsap.to(overlayRef.current, { opacity: 0, duration: 0.14, overwrite: "auto", onComplete: onClose });
+    gsap.to(contentRef.current, { opacity: 0, y: 5, scale: 0.99, duration: 0.14, ease: "power1.in", overwrite: "auto", onComplete: onClose });
   })();
 }
 export function IconTile({ children, small = false }: { children: React.ReactNode; small?: boolean }) {
@@ -122,6 +119,9 @@ export function Button({
   return (
     <button className={clsx("btn", `btn-${variant}`, className)} {...props}>{Children.map(props.children,child=>typeof child==="string"?renameTrackingText(display,child):child)}</button>
   );
+}
+export function ModalDismiss({ children }: { children: React.ReactElement }) {
+  return <Dialog.Close asChild>{children}</Dialog.Close>;
 }
 export function Modal({
   open,

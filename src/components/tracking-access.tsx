@@ -13,7 +13,7 @@ import {
 } from "@/lib/tracking-group-navigation";
 import { pathTrackingMetric, toggleTrackingGroup } from "@/lib/tracking-access";
 import { useStore } from "./store";
-import { Button, Field, Modal } from "./ui";
+import { Button, Field, Modal, ModalDismiss } from "./ui";
 import { SiteReadOnlyContext } from "./site-read-only";
 
 type Group = {
@@ -194,9 +194,9 @@ export function TrackingAccessEditor({
             tracking entry permissions.
           </p>
           <div className="form-actions">
-            <Button variant="secondary" onClick={onClose}>
+            <ModalDismiss><Button variant="secondary">
               Cancel
-            </Button>
+            </Button></ModalDismiss>
           </div>
         </>
       )}
@@ -371,9 +371,9 @@ function SiteTrackingAccessForm({
         </p>
       </div>
       <div className="form-actions">
-        <Button variant="secondary" disabled={busy} onClick={onClose}>
+        <ModalDismiss><Button variant="secondary" disabled={busy}>
           Cancel
-        </Button>
+        </Button></ModalDismiss>
         <Button
           disabled={busy || readOnly || !assignmentId}
           onClick={async () => {

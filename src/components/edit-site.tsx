@@ -5,7 +5,7 @@ import { siteDetailsSchema, type ProjectInput } from "@/lib/project-entry";
 import { updateSiteDetails } from "@/lib/supabase/projects";
 import type { WorkspaceProject } from "@/lib/supabase/workspace";
 import { useStore } from "./store";
-import { Button, Field, Modal } from "./ui";
+import { Button, Field, Modal, ModalDismiss } from "./ui";
 import { SiteReadOnlyContext } from "./site-read-only";
 
 type EditableSite = Pick<WorkspaceProject, "id" | "organization_id" | "name" | "location" | "description" | "status">;
@@ -60,7 +60,7 @@ function EditSiteForm({ project, onClose }: { project: EditableSite; onClose: ()
       </Field>
       {error && <p role="alert" className="error-message">{error}</p>}
       <div className="form-actions">
-        <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>Cancel</Button>
+        <ModalDismiss><Button type="button" variant="secondary" disabled={busy}>Cancel</Button></ModalDismiss>
         <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save changes"}</Button>
       </div>
     </form>

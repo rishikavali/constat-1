@@ -28,7 +28,7 @@ import {
 import { displayDate, number } from "@/lib/format";
 import { newId } from "@/lib/id";
 import { useStore } from "./store";
-import { Badge, Button, Field, Modal, PageHeading, Table } from "./ui";
+import { Badge, Button, Field, Modal, ModalDismiss, PageHeading, Table } from "./ui";
 import { TrackingWorkspaceSettings } from "./tracking-workspace";
 import { MetricParametersEditor, newParameter } from "./tracking-parameters";
 
@@ -189,14 +189,13 @@ export function MetricForm({
           </p>
         )}
         <div className="form-actions">
-          <Button
+          <ModalDismiss><Button
             type="button"
             variant="secondary"
             disabled={saving}
-            onClick={onClose}
           >
             Cancel
-          </Button>
+          </Button></ModalDismiss>
           <Button type="submit" disabled={saving}>
             {saving ? "Saving…" : workActivity ? "Save activity" : "Save metric"}
           </Button>
@@ -337,14 +336,13 @@ function EntryForm({
           </p>
         )}
         <div className="form-actions">
-          <Button
+          <ModalDismiss><Button
             type="button"
             variant="secondary"
             disabled={saving}
-            onClick={onClose}
           >
             Cancel
-          </Button>
+          </Button></ModalDismiss>
           <Button type="submit" disabled={saving || window.locked || window.isDateLocked(date)}>
             {saving ? "Saving…" : entry ? "Save correction" : "Save record"}
           </Button>

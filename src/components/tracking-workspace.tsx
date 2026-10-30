@@ -21,7 +21,7 @@ import {
 import type { CustomTrackingDefinition } from "@/lib/custom-tracking";
 import { newId } from "@/lib/id";
 import { useStore } from "./store";
-import { Button, Confirm, Field, Modal } from "./ui";
+import { Button, Confirm, Field, Modal, ModalDismiss } from "./ui";
 import { DefaultMetricEditor } from "./default-metric-editor";
 import { validateDefaultConfiguration, type DefaultMetricId } from "@/lib/default-tracking";
 
@@ -528,9 +528,9 @@ function TrackingGroupForm({
           </p>
         )}
         <div className="form-actions">
-          <Button type="button" variant="secondary" disabled={saving} onClick={onClose}>
+          <ModalDismiss><Button type="button" variant="secondary" disabled={saving}>
             Cancel
-          </Button>
+          </Button></ModalDismiss>
           <Button type="submit" disabled={saving}>
             {saving ? "Saving…" : group ? "Save group" : "Create group"}
           </Button>

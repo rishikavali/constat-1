@@ -13,7 +13,7 @@ import {
 } from "@/lib/default-tracking";
 import { trackingConsequences } from "@/lib/versioned-tracking";
 import { useStore } from "./store";
-import { Button, Field, Modal } from "./ui";
+import { Button, Field, Modal, ModalDismiss } from "./ui";
 import { MetricParametersEditor } from "./tracking-parameters";
 
 export function DefaultMetricEditor({
@@ -134,14 +134,13 @@ export function DefaultMetricEditor({
           </p>
         )}
         <div className="form-actions">
-          <Button
+          <ModalDismiss><Button
             type="button"
             variant="secondary"
             disabled={saving}
-            onClick={onClose}
           >
             Cancel
-          </Button>
+          </Button></ModalDismiss>
           <Button
             type="submit"
             disabled={saving || (consequences.length > 0 && !accepted)}

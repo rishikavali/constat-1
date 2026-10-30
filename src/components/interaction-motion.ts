@@ -28,19 +28,31 @@ export function useTabMotion(selected: string) {
   const initialized = useRef(false);
   const reduced = useReducedMotion();
   useGSAP(() => {
-    const selectedTab = listRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-    if (!selectedTab) return;
+    const list = listRef.current;
+    const selectedTab = list?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    const indicator = list?.querySelector<HTMLElement>(".tab-motion-indicator");
+    const body = list?.nextElementSibling as HTMLElement | null;
+    if (!list || !selectedTab || !indicator || !body?.classList.contains("tab-motion-body")) return;
+    const segmented = list.classList.contains("access-tabs") || !!list.closest(".tracking-shell");
+    const bounds = {
+      x: selectedTab.offsetLeft,
+      y: segmented ? selectedTab.offsetTop : list.clientHeight - 2,
+      width: selectedTab.offsetWidth,
+      height: segmented ? selectedTab.offsetHeight : 2,
+    };
     if (!initialized.current || reduced) {
-      gsap.killTweensOf(selectedTab);
-      gsap.set(selectedTab, { opacity: 1, y: 0 });
+      gsap.killTweensOf([body, indicator]);
+      gsap.set(body, { opacity: 1, y: 0 });
+      gsap.set(indicator, bounds);
       initialized.current = true;
       return;
     }
-    gsap.fromTo(selectedTab, { opacity: 0.72, y: 3 }, {
+    gsap.to(indicator, { ...bounds, duration: 0.18, ease: interactionEase, overwrite: "auto" });
+    gsap.fromTo(body, { opacity: 0.6, y: 3 }, {
       opacity: 1,
       y: 0,
-      duration: 0.18,
-      ease: interactionEase,
+      duration: 0.16,
+      ease: "power1.out",
       overwrite: "auto",
     });
   }, { dependencies: [selected, reduced], scope: listRef });

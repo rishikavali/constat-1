@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, type LucideIcon } from "lucide-react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import Link from "next/link";
@@ -11,6 +11,8 @@ gsap.registerPlugin(useGSAP);
 
 export function SidebarGroup({
   label,
+  icon: Icon,
+  collapsed = false,
   expanded,
   onToggle,
   children,
@@ -22,6 +24,8 @@ export function SidebarGroup({
   onNavigate,
 }: {
   label: string;
+  icon?: LucideIcon;
+  collapsed?: boolean;
   expanded: boolean;
   onToggle: () => void;
   children: ReactNode;
@@ -85,7 +89,7 @@ export function SidebarGroup({
       aria-controls={panelId}
       onClick={onToggle}
     >
-      {!href && <span>{label}</span>}
+      {!href && <span className="nav-group-toggle-label">{Icon && <Icon size={17} aria-hidden="true" />}<span className="sidebar-motion-label">{label}</span></span>}
       <ChevronRight ref={chevronRef} size={15} aria-hidden="true" />
     </button>
   );
@@ -101,14 +105,15 @@ export function SidebarGroup({
             href={href}
             prefetch={false}
             className="nav-group-page-link"
-            title={description || undefined}
+            title={collapsed ? label : description || undefined}
             aria-describedby={
               description ? `${panelId}-description` : undefined
             }
             aria-current={active ? "page" : undefined}
             onClick={onNavigate}
           >
-            <span>{label}</span>
+            {Icon && <Icon size={17} aria-hidden="true" />}
+            <span className="sidebar-motion-label">{label}</span>
           </Link>
           {toggle}
         </div>

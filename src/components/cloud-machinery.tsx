@@ -26,6 +26,7 @@ import {
   Confirm,
   Field,
   Modal,
+  ModalDismiss,
   PageHeading,
   SearchInput,
   Table,
@@ -228,14 +229,13 @@ function MachineForm({
           )}
         </div>
         <div className="form-actions">
-          <Button
+          <ModalDismiss><Button
             type="button"
             variant="secondary"
-            onClick={onClose}
             disabled={saving || isSubmitting}
           >
             Cancel
-          </Button>
+          </Button></ModalDismiss>
           <Button type="submit" disabled={saving || isSubmitting}>
             {saving || isSubmitting
               ? machine

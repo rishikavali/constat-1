@@ -73,6 +73,7 @@ export function OperationsModule({
           role="tablist"
           aria-label={`${module} sections`}
         >
+          <span className="tab-motion-indicator" aria-hidden="true" />
           {tabs.map((t) => (
             <button
               key={t.key}
@@ -86,7 +87,7 @@ export function OperationsModule({
           ))}
         </div>
       )}
-      <Suspense fallback={<p role="status">Loading records…</p>}>
+      <div className="tab-motion-body"><Suspense fallback={<p role="status">Loading records…</p>}>
         <OperationsPage
           key={`${projectId}:${tab}:${expensesOnly}`}
           expensesOnly={expensesOnly && tab === "accounts"}
@@ -94,7 +95,7 @@ export function OperationsModule({
           projectId={projectId}
           companyId={companyId}
         />
-      </Suspense>
+      </Suspense></div>
     </>
   );
 }

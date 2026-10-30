@@ -4,7 +4,7 @@ import Link from "next/link";
 import { projectAssignmentRestriction, renewalState } from "@/lib/site-renewal";
 import { toast } from "sonner";
 import { useStore } from "./store";
-import { Button, Modal } from "./ui";
+import { Button, Modal, ModalDismiss } from "./ui";
 import type { AccessSite } from "./tracking-access";
 
 export function ProjectAccessEditor({
@@ -121,9 +121,9 @@ export function ProjectAccessEditor({
           </p>
         )}
         <div className="form-actions">
-          <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
+          <ModalDismiss><Button type="button" variant="secondary" disabled={busy}>
             Cancel
-          </Button>
+          </Button></ModalDismiss>
           <Button type="submit" disabled={busy || !projects.some(project => selected.includes(project.id) !== saved.includes(project.id))}>
             {busy ? "Saving…" : "Save project access"}
           </Button>

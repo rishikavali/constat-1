@@ -13,7 +13,7 @@ import {
   type Appearance,
 } from "@/lib/appearance";
 import { FEEDBACK_MAX_LENGTH, FEEDBACK_MIN_LENGTH } from "@/lib/feedback";
-import { Button, Modal } from "./ui";
+import { Button, Modal, ModalDismiss } from "./ui";
 
 const choices = [
   { value: "light", label: "Light", icon: Sun },
@@ -203,7 +203,7 @@ export function SidebarUtilities({ companyId, demo = false, shortcut = false, on
           <p className="feedback-count">{message.trim().length}/{FEEDBACK_MAX_LENGTH}</p>
           {error && <p className="error-message" role="alert">{error}</p>}
           <div className="form-actions">
-            <Button type="button" variant="secondary" onClick={closeFeedback}>Cancel</Button>
+            <ModalDismiss><Button type="button" variant="secondary">Cancel</Button></ModalDismiss>
             <Button type="submit" disabled={busy}>{busy ? "Sending…" : "Send"}</Button>
           </div>
         </form>

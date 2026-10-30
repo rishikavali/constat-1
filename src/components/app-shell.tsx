@@ -29,6 +29,7 @@ import {
   Boxes,
   SlidersHorizontal,
   Search,
+  Settings2,
 } from "lucide-react";
 import { useStore } from "./store";
 import { Dashboard, InventoryPage } from "./dashboard";
@@ -64,6 +65,15 @@ import { HelpPage } from "./help-page";
 import { interactionDuration, interactionEase, useReducedMotion } from "./interaction-motion";
 
 gsap.registerPlugin(useGSAP);
+const groupIcons = {
+  Machinery: Truck,
+  Workforce: Users,
+  Materials: Package,
+  Accounts: Wallet,
+  "Daily Work": NotebookPen,
+  "Site Operations": Warehouse,
+  settings: Settings2,
+} as const;
 const groups = [
   {
     label: "",
@@ -174,6 +184,7 @@ export function AppShell() {
     if (isMobile) {
       gsap.killTweensOf(shell);
       gsap.set(shell, { "--sidebar-space": "0px" });
+      gsap.set(sidebar.querySelectorAll(".sidebar-motion-label, .brand .public-brand-copy, .brand .beta"), { opacity: 1, x: 0 });
       if (instant) {
         gsap.killTweensOf(sidebar);
         gsap.set(sidebar, { xPercent: mobileOpen ? 0 : -100, visibility: mobileOpen ? "visible" : "hidden" });
@@ -189,23 +200,35 @@ export function AppShell() {
       }
       return;
     }
-    const sidebarSpace = sidebarCollapsed ? "0px" : "228px";
+    const expandedWidth = getComputedStyle(shell).getPropertyValue("--sidebar-expanded-width").trim();
+    const sidebarSpace = sidebarCollapsed ? "62px" : expandedWidth;
+    const labels = sidebar.querySelectorAll(".sidebar-motion-label, .brand .public-brand-copy, .brand .beta");
+    gsap.killTweensOf(sidebar);
+    gsap.set(sidebar, { clearProps: "transform", visibility: "visible" });
     if (instant) {
-      gsap.killTweensOf([shell, sidebar]);
+      gsap.killTweensOf(shell);
+      gsap.killTweensOf(labels);
       gsap.set(shell, { "--sidebar-space": sidebarSpace });
-      gsap.set(sidebar, { xPercent: sidebarCollapsed ? -100 : 0, visibility: sidebarCollapsed ? "hidden" : "visible" });
+      gsap.set(labels, { opacity: sidebarCollapsed ? 0 : 1, x: sidebarCollapsed ? -5 : 0 });
     } else {
-      if (!sidebarCollapsed) gsap.set(sidebar, { visibility: "visible" });
       gsap.to(shell, { "--sidebar-space": sidebarSpace, duration: interactionDuration, ease: interactionEase, overwrite: "auto" });
-      gsap.to(sidebar, {
-        xPercent: sidebarCollapsed ? -100 : 0,
-        duration: interactionDuration,
-        ease: interactionEase,
-        overwrite: "auto",
-        onComplete: () => { if (sidebarCollapsed) gsap.set(sidebar, { visibility: "hidden" }); },
-      });
+      gsap.to(labels, { opacity: sidebarCollapsed ? 0 : 1, x: sidebarCollapsed ? -5 : 0,
+        duration: 0.13, ease: "power1.out", overwrite: "auto" });
     }
   }, { dependencies: [ready, sidebarCollapsed, mobileOpen, mobileViewport, reducedMotion], scope: appShellRef });
+  useEffect(() => {
+    const updateWidth = () => {
+      const shell = appShellRef.current;
+      if (!shell || window.matchMedia("(max-width: 850px)").matches) return;
+      // The CSS rail changes from 228px to 208px at the laptop breakpoint.
+      // Match its live width even when the viewport changes without remounting.
+      const expandedWidth = getComputedStyle(shell).getPropertyValue("--sidebar-expanded-width").trim();
+      gsap.killTweensOf(shell);
+      gsap.set(shell, { "--sidebar-space": sidebarCollapsed ? "62px" : expandedWidth });
+    };
+    window.addEventListener("resize", updateWidth);
+    return () => window.removeEventListener("resize", updateWidth);
+  }, [sidebarCollapsed]);
   useEffect(() => {
     if (!mobileOpen || !mobileViewport) return;
     const scrollY = window.scrollY;
@@ -543,8 +566,8 @@ export function AppShell() {
         role={mobileOpen ? "dialog" : undefined}
         aria-modal={mobileOpen ? true : undefined}
         aria-label={mobileOpen ? "Navigation menu" : undefined}
-        aria-hidden={!mobileOpen && (sidebarCollapsed || mobileViewport)}
-        inert={!mobileOpen && (sidebarCollapsed || mobileViewport)}
+        aria-hidden={!mobileOpen && mobileViewport}
+        inert={!mobileOpen && mobileViewport}
         onKeyDown={onMobileSidebarKeyDown}
       >
         <PublicBrand
@@ -570,14 +593,16 @@ export function AppShell() {
             <Fragment key={`${projectId}:${g.id}`}>
               <SidebarGroup
                 label={g.label}
+                icon={g.id in groupIcons ? groupIcons[g.id as keyof typeof groupIcons] : SlidersHorizontal}
+                collapsed={sidebarCollapsed && !mobileViewport}
                 description={"description" in g ? g.description : undefined}
                 href={"href" in g ? g.href : undefined}
                 active={"href" in g && g.href === activePath}
                 onNavigate={(event) => {
                   if ("href" in g) navigateWorkspace(event, g.href);
                 }}
-                expanded={expandedGroupId === g.id}
-                onToggle={() => toggleGroup(g.id)}
+                expanded={expandedGroupId === g.id && (!sidebarCollapsed || mobileViewport)}
+                onToggle={() => { if (sidebarCollapsed && !mobileViewport) setSidebarCollapsed(false); toggleGroup(g.id); }}
                 hidden={g.hidden}
                 className={
                   g.id === "settings"
@@ -599,7 +624,7 @@ export function AppShell() {
                     aria-current={activePath === item.href ? "page" : undefined}
                   >
                     <item.icon size={18} />
-                    {item.label}
+                    <span className="sidebar-motion-label">{item.label}</span>
                     {activePath === item.href && <ChevronRight size={14} />}
                   </Link>
                 ))}
