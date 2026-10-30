@@ -44,6 +44,7 @@ export function useTabMotion(selected: string) {
       gsap.killTweensOf([body, indicator]);
       gsap.set(body, { opacity: 1, y: 0 });
       gsap.set(indicator, bounds);
+      list.classList.add("tab-motion-ready");
       initialized.current = true;
       return;
     }
