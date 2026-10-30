@@ -665,7 +665,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
               label="Custom Tracking"
               status={customStatus}
             />
-          ) : customMetrics.length ? (
+          ) : customMetrics.some((metric) => metric.count > 0) ? (
             <>
               <div className="section-heading custom-metrics-heading">
                 <div>
@@ -699,33 +699,9 @@ export function Dashboard({ projectId }: { projectId: string }) {
                     ))}
                 </div>
               )}
-              {customMetrics.some((metric) => metric.count === 0) && (
-                <p className="dashboard-section-notes">
-                  No entries in this period for{" "}
-                  {customMetrics
-                    .filter((metric) => metric.count === 0)
-                    .map((metric) => metric.label)
-                    .join(", ")}
-                  .
-                </p>
-              )}
             </>
           ) : null}
           <OperationsOverview projectId={projectId} from={from} to={to} />
-          {(costsStatus === "ready" && !presence.diesel ||
-            workStatus === "ready" && customStatus === "ready" && hasOtherOperations && !presence.work && configuredWorkCount === 0 && workActivityIds.size > 0) && (
-            <div className="dashboard-missing-grid">
-              {costsStatus === "ready" && !presence.diesel && (
-                <DashboardEmptySection title="Diesel" message="No entries for this period."
-                  href="/diesel" action="View diesel log" />
-              )}
-              {workStatus === "ready" && customStatus === "ready" && hasOtherOperations && !presence.work &&
-                configuredWorkCount === 0 && workActivityIds.size > 0 && (
-                  <DashboardEmptySection title={groupText("Daily Work", "Daily Work")}
-                    message="No work activities for this period." href="/work-activities" action="View daily work" />
-                )}
-            </div>
-          )}
           <div className="section-heading">
             <h2>{groupText("Materials", "Materials")} at a glance</h2>
             <Link href="/inventory">
@@ -790,6 +766,29 @@ export function Dashboard({ projectId }: { projectId: string }) {
                 </p>
               </>
             )}
+          {(costsStatus === "ready" && !presence.diesel ||
+            workStatus === "ready" && customStatus === "ready" && hasOtherOperations && !presence.work && configuredWorkCount === 0 && workActivityIds.size > 0) && (
+            <div className="dashboard-missing-grid">
+              {costsStatus === "ready" && !presence.diesel && (
+                <DashboardEmptySection title="Diesel" message="No entries for this period."
+                  href="/diesel" action="View diesel log" />
+              )}
+              {workStatus === "ready" && customStatus === "ready" && hasOtherOperations && !presence.work &&
+                configuredWorkCount === 0 && workActivityIds.size > 0 && (
+                  <DashboardEmptySection title={groupText("Daily Work", "Daily Work")}
+                    message="No work activities for this period." href="/work-activities" action="View daily work" />
+                )}
+            </div>
+          )}
+          {customStatus === "ready" && customMetrics.some((metric) => metric.count === 0) && (
+            <DashboardEmptySection
+              title="Metrics without entries"
+              message={`No entries in this period for ${customMetrics
+                .filter((metric) => metric.count === 0)
+                .map((metric) => metric.label)
+                .join(", ")}.`}
+            />
+          )}
     </div>
   );
 }
