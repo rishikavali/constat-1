@@ -1781,14 +1781,9 @@
   object-position: right bottom;
   filter: grayscale(1) contrast(1.04);
 }
-.hero-construction-visual > .hero-rotation-image {
+.hero-construction-visual > .hero-still-image {
   z-index: 1;
-  object-position: var(--hero-position, center bottom);
-  opacity: 0;
-  transition: opacity 1200ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-.hero-construction-visual > .hero-rotation-image.is-active {
-  opacity: 1;
+  object-position: center 80%;
 }
 .hero-photo-fade {
   position: absolute;
@@ -2947,8 +2942,8 @@
   .hero-construction-visual > img {
     object-position: 72% bottom;
   }
-  .hero-construction-visual > .hero-rotation-image {
-    object-position: var(--hero-mobile-position, center bottom);
+  .hero-construction-visual > .hero-still-image {
+    object-position: center bottom;
   }
   .hero-photo-fade {
     background: linear-gradient(180deg, #fff 0%, transparent 19%);
@@ -3122,9 +3117,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-construction-visual > .hero-rotation-image {
-    transition: none;
-  }
   .light-feature-icon-tile {
     transition: none;
   }

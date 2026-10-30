@@ -501,23 +501,6 @@ tbody tr:hover { background: var(--surface-hover); }
   max-width: 100%;
   overflow: visible;
 }
-.empty-motion-artwork {
-  position: relative;
-  flex: none;
-  width: 192px;
-  height: 148px;
-  max-width: 100%;
-}
-.motion-stage { position: relative; isolation: isolate; width: 100%; height: 100%; }
-.motion-stage canvas { position: relative; z-index: 2; display: block; width: 100%; height: 100%; }
-.motion-halo { position: absolute; z-index: 0; pointer-events: none; width: 60%; height: 76%; left: 20%; top: 8%; border-radius: 50%; background: radial-gradient(ellipse, rgba(141, 150, 160, .23), rgba(141, 150, 160, .055) 45%, transparent 75%); filter: blur(17px); }
-.motion-stage-dark .motion-halo { background: radial-gradient(ellipse, rgba(215, 220, 227, .2), rgba(190, 198, 207, .045) 44%, transparent 74%); }
-.motion-shadow { position: absolute; z-index: 1; pointer-events: none; width: 40%; height: 10%; left: 30%; bottom: 12%; border-radius: 50%; background: rgba(27, 30, 34, .18); filter: blur(20px); }
-.motion-stage-dark .motion-shadow { background: rgba(206, 212, 220, .08); }
-.motion-static-fallback { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; padding: 8%; filter: drop-shadow(0 10px 10px #0002); }
-.motion-stage[data-webgl="ready"] .motion-static-fallback { display: none; }
-.empty-motion-artwork .empty-artwork-pause { z-index: 3; }
-.dashboard-section-illustrated .empty-motion-artwork { width: 175px; height: 135px; }
 .empty-artwork::before {
   content: "";
   position: absolute;
@@ -527,8 +510,6 @@ tbody tr:hover { background: var(--surface-hover); }
   background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--illustration-glow) 22%, transparent), transparent 69%);
   opacity: .42;
   pointer-events: none;
-  animation: illustration-ambient 7.5s ease-in-out infinite alternate;
-  animation-play-state: paused;
 }
 .empty-illustration {
   display: block;
@@ -536,43 +517,7 @@ tbody tr:hover { background: var(--surface-hover); }
   height: 100%;
   overflow: visible;
   filter: drop-shadow(0 13px 12px #0002);
-  animation: illustration-arrive 420ms cubic-bezier(.2,.75,.25,1) both;
 }
-.empty-illustration-object {
-  transform-box: view-box;
-  transform-origin: 50% 65%;
-  animation: illustration-turn 6s ease-in-out infinite alternate;
-  animation-play-state: paused;
-}
-.illustration-tile-light { animation: illustration-tile-glow 6s ease-in-out infinite alternate; animation-play-state: paused; }
-.illustration-moving-part, .illustration-material-layer, .illustration-crane-arm {
-  animation: illustration-detail 6s ease-in-out infinite alternate;
-  animation-play-state: paused;
-}
-.illustration-material-layer { animation-name: illustration-material-glint; }
-.illustration-material-layer:nth-of-type(2) { animation-delay: -2s; }
-.illustration-material-layer:nth-of-type(3) { animation-delay: -4s; }
-.illustration-crane-arm { transform-box: view-box; transform-origin: 56% 20%; animation-name: illustration-crane; }
-.empty-artwork[data-motion="playing"]::before,
-.empty-artwork[data-motion="playing"] :is(.empty-illustration-object, .illustration-tile-light, .illustration-moving-part, .illustration-material-layer, .illustration-crane-arm) { animation-play-state: running; }
-.empty-artwork-pause {
-  position: absolute;
-  right: 0;
-  bottom: 2px;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--surface);
-  color: var(--muted);
-  opacity: .72;
-  cursor: pointer;
-  transition: opacity 150ms ease, background-color 150ms ease;
-}
-.empty-artwork-pause:is(:hover, :focus-visible) { background: var(--surface-hover); opacity: 1; }
-.empty-artwork-pause:disabled { cursor: default; opacity: .5; }
 .dashboard-section-illustrated .empty-artwork { width: 175px; height: 135px; }
 .onboarding-artwork { margin: -8px auto 8px; }
 .registration-intro .empty-artwork { margin: 12px 0 4px; }
@@ -583,14 +528,6 @@ tbody tr:hover { background: var(--surface-hover); }
 .dashboard-section-illustrated { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 275px; padding: 18px 20px 28px; text-align: center; background: var(--surface); }
 .dashboard-section-illustrated h3 { margin: 1px 0 5px; }
 .dashboard-section-illustrated a { margin-top: 10px; }
-@keyframes illustration-arrive { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
-@keyframes illustration-turn { from { transform: translate(-2px, 0) rotate(-3deg); filter: brightness(.95); } to { transform: translate(2px, -3px) rotate(3deg); filter: brightness(1.12); } }
-@keyframes illustration-detail { from { transform: translateY(0); opacity: .88; } to { transform: translateY(-2px); opacity: 1; } }
-@keyframes illustration-material-glint { from { opacity: .82; filter: brightness(.96); } to { opacity: 1; filter: brightness(1.07); } }
-@keyframes illustration-crane { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
-@keyframes illustration-ambient { from { opacity: .27; transform: scale(.94); } to { opacity: .48; transform: scale(1.03); } }
-@keyframes illustration-tile-glow { from { opacity: .62; } to { opacity: .94; } }
-
 /* Interaction feedback uses transforms and colours; content stays in place. */
 .btn, .icon-button, .sidebar-utility, .nav-link, .nav-group-toggle,
 .nav-group-page-link, .appearance-choice, .help-category, .help-article-link,
@@ -735,11 +672,9 @@ tbody tr:hover { background: var(--surface-hover); }
 
 @media (prefers-reduced-motion: reduce) {
   .sidebar, .main-shell { transition-duration: 0ms !important; transition-delay: 0ms !important; }
-  .empty-illustration, .empty-artwork::before, .empty-illustration-object, .illustration-tile-light,
-  .illustration-moving-part, .illustration-material-layer, .illustration-crane-arm,
   .appearance-popover, .site-action-menu, .overlay[data-state="open"],
   .modal[data-state="open"], [data-sonner-toast][data-type="success"] [data-icon] { animation: none !important; }
-  .empty-illustration-object, .btn, .icon-button, .sidebar-utility,
+  .btn, .icon-button, .sidebar-utility,
   .nav-link, .nav-group-toggle, .nav-group-page-link, .appearance-choice,
   .help-category, .help-article-link, .site-action-menu button,
   .site-action-menu a, .account-trigger, .module-tabs button, [role="tab"], .sidebar .nav-group-content,
