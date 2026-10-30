@@ -4,7 +4,7 @@ import { MoreHorizontal } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-export function TrackingActionMenu({ name, disabled, onRemove }: { name: string; disabled?: boolean; onRemove: () => void }) {
+export function TrackingActionMenu({ name, disabled, onRemove, actionLabel = "Remove", destructive = false }: { name: string; disabled?: boolean; onRemove: () => void; actionLabel?: string; destructive?: boolean }) {
   const id = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -46,7 +46,7 @@ export function TrackingActionMenu({ name, disabled, onRemove }: { name: string;
       <div id={id} ref={menuRef} role="menu" aria-label={`Actions for ${name}`} className="tracking-action-menu" style={position} onKeyDown={(event) => {
         if (event.key === "Escape") { event.preventDefault(); setOpen(false); triggerRef.current?.focus(); }
         if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) { event.preventDefault(); menuRef.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus(); }
-      }}><button type="button" role="menuitem" className="tracking-action-remove" onClick={() => { setOpen(false); triggerRef.current?.focus(); onRemove(); }}>Remove</button></div>,
+      }}><button type="button" role="menuitem" className={`tracking-action-remove${destructive ? " tracking-action-destructive" : ""}`} onClick={() => { setOpen(false); triggerRef.current?.focus(); onRemove(); }}>{actionLabel}</button></div>,
       document.body,
     )}
   </>;

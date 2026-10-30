@@ -1375,6 +1375,59 @@ td strong {
   font-size: 11px;
   white-space: nowrap;
 }
+/* Hosted User Management main page. Access dialogs retain their own styles. */
+.user-management-page .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.user-management-page .page-heading > .btn { min-height: 40px; flex: 0 0 auto; }
+.user-management-page .user-pending-section { margin-bottom: 20px; }
+.user-management-page .user-pending-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 52px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-muted); }
+.user-management-page .user-pending-bar h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 650; white-space: nowrap; }
+.user-management-page .user-pending-count { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 23px; padding: 2px 6px; border: 1px solid var(--border); border-radius: 5px; background: var(--background); color: var(--muted); font-size: 11px; font-weight: 500; }
+.user-management-page .user-pending-bar p { margin: 0; color: var(--muted); font-size: 12px; text-align: center; }
+.user-management-page .user-pending-bar .btn { min-height: 36px; }
+.user-management-page .user-pending-section > .panel { margin-top: 8px; }
+.user-management-page .approved-employees-section { margin-top: 0; }
+.user-management-page .approved-employees-section h2 { margin: 0; font-size: 18px; font-weight: 650; }
+.user-management-page .approved-employee-filters { align-items: center; margin: 10px 0 12px; }
+.user-management-page .approved-employee-search { width: min(100%, 340px); min-height: 40px; }
+.user-management-page .approved-employee-site-filter { margin-left: auto; font-size: 12px; }
+.user-management-page .approved-employee-count { margin-left: 6px; font-size: 12px; }
+.user-management-page .approved-employees-table { border-color: var(--border); }
+.user-management-page .approved-employees-table th { font-size: 11px; }
+.user-management-page .approved-employees-table td { font-size: 12px; }
+.user-management-page .approved-employees-table .cell-sub { font-size: 11px; overflow-wrap: anywhere; }
+.user-management-page .approved-employees-table .btn { min-height: 34px; }
+.user-management-page .approved-employees-table .tracking-action-trigger { min-height: 34px; width: 36px; }
+.user-management-page .approved-employees-table .empty { min-height: 0; padding: 22px 16px; }
+.user-invite-form { display: grid; gap: 14px; }
+.user-invite-result { display: flex; align-items: end; gap: 8px; min-width: 0; }
+.user-invite-result .field { flex: 1; min-width: 0; margin: 0; }
+.user-invite-result .field input { width: 100%; }
+.user-invite-result .btn { flex: 0 0 auto; }
+:root[data-theme="dark"] .user-management-page .user-pending-bar { background: var(--background); border-color: #56595f; box-shadow: inset 0 1px 0 #ffffff12; }
+:root[data-theme="dark"] .user-management-page .approved-employees-table { background: var(--background); border-color: #56595f; }
+@media (max-width: 650px) {
+  .user-management-page .page-heading { align-items: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+  .user-management-page .page-heading > .btn { min-height: 40px; }
+  .user-management-page .user-pending-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+  .user-management-page .user-pending-bar h2 { white-space: normal; }
+  .user-management-page .user-pending-bar p { grid-column: 1; grid-row: 2; text-align: left; }
+  .user-management-page .user-pending-bar .btn { grid-column: 2; grid-row: 1 / span 2; min-height: 40px; }
+  .user-management-page .approved-employee-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+  .user-management-page .approved-employee-search { width: 100%; grid-column: 1 / -1; }
+  .user-management-page .approved-employee-site-filter { width: 100%; margin: 0; }
+  .user-management-page .approved-employee-site-filter .smart-select { width: 100%; }
+  .user-management-page .approved-employee-count { margin: 0 0 8px; }
+  .user-management-page .approved-employees-table .table-scroll { overflow: visible; }
+  .user-management-page .approved-employees-table table, .user-management-page .approved-employees-table tbody { display: block; width: 100%; white-space: normal; }
+  .user-management-page .approved-employees-table thead { display: none; }
+  .user-management-page .approved-employees-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 8px; padding: 12px; border-bottom: 1px solid var(--border); }
+  .user-management-page .approved-employees-table tbody tr:last-child { border-bottom: 0; }
+  .user-management-page .approved-employees-table tbody td { display: block; min-width: 0; padding: 0; border: 0; }
+  .user-management-page .approved-employees-table tbody td:first-child { grid-column: 1 / -1; }
+  .user-management-page .approved-employees-table tbody td .btn { width: 100%; min-height: 40px; padding-inline: 4px; white-space: normal; }
+  .user-management-page .approved-employees-table tbody td .tracking-action-trigger { width: 40px; min-height: 40px; }
+  .user-invite-result { flex-wrap: wrap; }
+}
 .search-input {
   display: flex;
   align-items: center;
@@ -2578,6 +2631,7 @@ td strong {
 .tracking-action-menu { position: fixed; z-index: 1000; width: 176px; padding: 4px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); color: var(--foreground); box-shadow: 0 12px 26px #0002; }
 .tracking-action-menu button { width: 100%; min-height: 38px; padding: 8px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--foreground); text-align: left; font-size: 13px; cursor: pointer; }
 .tracking-action-menu button:hover, .tracking-action-menu button:focus-visible { background: var(--surface-hover); }
+.tracking-action-menu .tracking-action-destructive { color: var(--status-red-text, #9b3030); }
 .tracking-section .tracking-group-add { min-height: 36px; margin-top: 8px; }
 .tracking-section .tracking-archive { margin-top: 22px; }
 .tracking-section .tracking-archive-note { margin: 5px 1px 0; color: var(--muted); font-size: 12px; }

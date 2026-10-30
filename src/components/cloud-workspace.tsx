@@ -9,7 +9,7 @@ import { SiteStartDateText, useSiteStartDates } from "./site-start-date";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { FolderKanban, Plus, Search, ShieldCheck } from "lucide-react";
+import { Copy, FolderKanban, Plus, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { AuthGuard } from "./auth-guard";
 import { PublicBrand } from "./public-brand";
@@ -21,6 +21,7 @@ import { Button, Field, Modal, PageHeading, Table } from "./ui";
 import { EmptyIllustration } from "./empty-illustration";
 import { filterApprovedEmployees } from "@/lib/approved-employees";
 import { readAllRows } from "@/lib/supabase/read-all";
+import { TrackingActionMenu } from "./tracking-action-menu";
 
 export function CompanyOnboarding() {
   const {
@@ -310,6 +311,7 @@ export function CloudUserManagement() {
   } = useStore();
   const [saving, setSaving] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteCode, setInviteCode] = useState({ companyId: "", value: "" });
   const [inviteError, setInviteError] = useState("");
   const [trackingAccess, setTrackingAccess] = useState<{companyId:string;profileId:string;employeeName:string}|null>(null);
@@ -385,80 +387,25 @@ export function CloudUserManagement() {
   );
   return (
     <>
+      <div className="user-management-page">
       <PageHeading
         title="User Management"
-        description="Invite Employees, approve their requests and choose which sites they can open."
+        description="Manage employees and their access."
+        hideIcon
+        action={<Button type="button" onClick={() => setInviteOpen(true)}><Plus size={16} /> Invite employee</Button>}
       />
-      <section className="content-section">
-        <h2>Invite an Employee</h2>
-        <p>
-          Enter the email they will verify at signup. Share the invitation code
-          with them privately; it expires after seven days.
-        </p>
-        <form
-          className="access-form"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            setInviteError("");
-            setInviteCode({ companyId: "", value: "" });
-            setSaving("invite");
-            try {
-              const companyId = selection.companyId;
-              const code = await createEmployeeInvitation(inviteEmail);
-              setInviteCode({ companyId, value: code });
-              toast.success("Invitation ready to share.");
-            } catch (caught) {
-              setInviteError(
-                caught instanceof Error
-                  ? caught.message
-                  : "Unable to invite Employee.",
-              );
-            } finally {
-              setSaving("");
-            }
-          }}
-        >
-          <Field label="Employee email" required>
-            <input
-              type="email"
-              autoComplete="off"
-              maxLength={320}
-              value={inviteEmail}
-              onChange={(event) => setInviteEmail(event.target.value)}
-            />
-          </Field>
-          {inviteError && (
-            <p className="error-message" role="alert">
-              {inviteError}
-            </p>
-          )}
-          <Button
-            type="submit"
-            disabled={saving === "invite" || !inviteEmail.trim()}
-          >
-            {saving === "invite" ? "Preparing…" : "Create invitation"}
-          </Button>
-        </form>
-        {inviteCode.value && inviteCode.companyId === selection.companyId && (
-          <Field label="Invitation code">
-            <input
-              readOnly
-              value={inviteCode.value}
-              onFocus={(event) => event.target.select()}
-            />
-          </Field>
-        )}
-      </section>
-      <section className="content-section">
-        <h2>Pending Employee requests</h2>
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => void refreshWorkspace()}
-        >
-          Refresh requests
-        </Button>
-        <Table
+      <section className="user-pending-section" aria-labelledby="user-pending-heading">
+        <div className="user-pending-bar">
+          <h2 id="user-pending-heading">Pending requests <span className="user-pending-count">{pendingEmployees.length}</span></h2>
+          {!pendingEmployees.length && <p>No pending requests</p>}
+          <Button type="button" variant="secondary" disabled={saving === "refresh"} onClick={async () => {
+            setSaving("refresh");
+            try { await refreshWorkspace(); }
+            catch (caught) { toast.error(caught instanceof Error ? caught.message : "Could not refresh requests."); }
+            finally { setSaving(""); }
+          }}><RefreshCw size={15} /> {saving === "refresh" ? "Refreshing…" : "Refresh"}</Button>
+        </div>
+        {!!pendingEmployees.length && <Table
           rows={pendingEmployees}
           empty="No Employee requests are waiting for approval."
           columns={[
@@ -487,7 +434,7 @@ export function CloudUserManagement() {
               ),
             },
           ]}
-        />
+        />}
         {pendingEmployees.some((membership) => membership.id === approving) && (
           <div className="access-form">
             <h3>Approve Employee access</h3>
@@ -543,7 +490,7 @@ export function CloudUserManagement() {
         )}
       </section>
       <section className="approved-employees-section" aria-labelledby="approved-employees-heading">
-      <h2 id="approved-employees-heading">Approved Employees</h2>
+      <h2 id="approved-employees-heading">Approved employees</h2>
       <div className="approved-employee-filters">
         <label className="approved-employee-search">
           <Search size={16} aria-hidden="true" />
@@ -574,6 +521,7 @@ export function CloudUserManagement() {
         Employee email search could not be loaded. {emailLookup.error}{" "}
         <Button type="button" variant="secondary" onClick={() => setEmailRetry((value) => value + 1)}>Retry</Button>
       </div> : !emailsReady ? <p className="info-note" role="status">Loading the complete approved Employee list…</p> : <Table
+        className="approved-employees-table"
         key={`${companyId}:${selectedSiteId}:${employeeSearch.trim().toLocaleLowerCase()}`}
         rows={matchingEmployees}
         empty={!employees.length
@@ -581,7 +529,6 @@ export function CloudUserManagement() {
           : !siteEmployees.length && selectedSiteName
             ? `No approved employees have access to ${selectedSiteName}.`
             : "No employees match your search and site filter."}
-        illustration={!employees.length ? "employees" : undefined}
         columns={[
           {
             title: "Employee",
@@ -611,22 +558,62 @@ export function CloudUserManagement() {
             })}>Tracking access</Button>,
           },
           {
-            title: "Account access",
+            title: "Actions",
             render: (membership) => (
-              <Button
-                type="button"
-                variant="danger"
-                className="deactivate-employee-button"
+              <TrackingActionMenu
+                name={membership.profile?.full_name ?? "Employee"}
+                actionLabel="Deactivate employee"
+                destructive
                 disabled={Boolean(saving)}
-                onClick={() => setDeactivating(membership.id)}
-              >
-                Deactivate Employee
-              </Button>
+                onRemove={() => setDeactivating(membership.id)}
+              />
             ),
           },
         ]}
       />}
       </section>
+      </div>
+      <Modal
+        open={inviteOpen}
+        onClose={() => { if (saving !== "invite") setInviteOpen(false); }}
+        title="Invite employee"
+        description="Enter the email they will verify at signup. Share the invitation code privately; it expires after seven days."
+      >
+        <form className="access-form user-invite-form" onSubmit={async (event) => {
+          event.preventDefault();
+          setInviteError("");
+          setInviteCode({ companyId: "", value: "" });
+          setSaving("invite");
+          try {
+            const targetCompanyId = selection.companyId;
+            const code = await createEmployeeInvitation(inviteEmail);
+            setInviteCode({ companyId: targetCompanyId, value: code });
+            toast.success("Invitation ready to share.");
+          } catch (caught) {
+            setInviteError(caught instanceof Error ? caught.message : "Unable to invite Employee.");
+          } finally {
+            setSaving("");
+          }
+        }}>
+          <Field label="Employee email" required>
+            <input type="email" autoComplete="off" maxLength={320} value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} />
+          </Field>
+          {inviteError && <p className="error-message" role="alert">{inviteError}</p>}
+          {inviteCode.value && inviteCode.companyId === selection.companyId && <div className="user-invite-result" role="status">
+            <Field label="Invitation code">
+              <input readOnly value={inviteCode.value} onFocus={(event) => event.target.select()} />
+            </Field>
+            <Button type="button" variant="secondary" onClick={async () => {
+              try { await navigator.clipboard.writeText(inviteCode.value); toast.success("Invitation code copied."); }
+              catch { toast.error("Could not copy automatically. Select the code to copy it."); }
+            }}><Copy size={15} /> Copy code</Button>
+          </div>}
+          <div className="form-actions">
+            <Button type="button" variant="secondary" disabled={saving === "invite"} onClick={() => setInviteOpen(false)}>Close</Button>
+            <Button type="submit" disabled={saving === "invite" || !inviteEmail.trim()}>{saving === "invite" ? "Preparing…" : "Create invitation"}</Button>
+          </div>
+        </form>
+      </Modal>
       {projectAccess?.companyId === selection.companyId && <ProjectAccessEditor
         key={`${projectAccess.companyId}:${projectAccess.profileId}`}
         {...projectAccess}
