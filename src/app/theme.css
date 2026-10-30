@@ -1009,7 +1009,6 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .dashboard-page .page-heading { margin-bottom: 10px; }
 .dashboard-page .page-heading-main > .icon-tile { display: none !important; }
 .dashboard-page .dashboard-toolbar { margin-bottom: 12px; }
-.dashboard-page .dashboard-toolbar .period-label { font-size: 12px; font-weight: 600; }
 .dashboard-page .dashboard-workforce-stats {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
@@ -1017,6 +1016,16 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 }
 .dashboard-page .stat { min-height: 84px; padding: 12px 15px; border-radius: 7px; }
 .dashboard-page .stat-label { margin-bottom: 4px; font-size: 11px; }
+.dashboard-page .dashboard-workforce-stats .stat-label > .icon-tile {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border-radius: 7px;
+}
+.dashboard-page .dashboard-workforce-stats .stat-label > .icon-tile svg { width: 17px; height: 17px; }
 .dashboard-page .stat strong { font-size: 23px; line-height: 1.2; }
 .dashboard-page .stat small { margin-top: 4px; font-size: 10px; line-height: 1.4; }
 .dashboard-page .dashboard-primary-grid {

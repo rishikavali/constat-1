@@ -77,7 +77,11 @@ describe("dashboard record-aware empty states", () => {
   it("shows compact missing sections and distinguishes missing workforce from zero", () => {
     const html = render();
     expect(text(html)).toContain(emptyActivity);
-    expect(text(html)).toContain("Employees present—Employees absent—Labourers present—Total workforce—");
+    expect(text(html)).toContain("Employees present—Attendance not recorded.");
+    expect(text(html)).toContain("Labourers present—Labour count not recorded.");
+    expect(text(html)).toContain("Recorded workforce—");
+    expect(text(html)).toContain("No workforce records for this day.");
+    expect(html).not.toContain('class="period-label"');
     expect(html).toContain('href="/work-activities"');
     expect(html).toContain('href="/materials"');
     expect(text(html)).toContain(displayDate(today()));
@@ -109,7 +113,7 @@ describe("dashboard record-aware empty states", () => {
     ];
     const html = render();
     expect(text(html)).toContain("Labourers present0People on selected day");
-    expect(text(html)).toContain("Total workforce0Employees present + labour");
+    expect(text(html)).toContain("Recorded workforce0Only saved records included");
     expect(html).not.toContain(emptyActivity);
     expect(html).not.toContain('class="stat-label">Diesel filled');
     expect(text(html)).toContain("Employees present—");
@@ -118,6 +122,25 @@ describe("dashboard record-aware empty states", () => {
     expect(html).not.toContain('class="chart"');
     expect(html.indexOf('class="dashboard-workforce-stats"')).toBeLessThan(html.indexOf('class="dashboard-primary-grid"'));
     expect(html).not.toContain("Custom site metrics");
+  });
+  it("explains missing labour while keeping a saved zero attendance value", () => {
+    store.db.attendance = [
+      { ...createSeed(photo).attendance[0], date: today(), status: "Absent" },
+    ];
+    const page = text(render());
+    expect(page).toContain("Employees present0");
+    expect(page).toContain("Employees absent1");
+    expect(page).toContain("Labourers present—Labour count not recorded.");
+    expect(page).toContain("Recorded workforce0Only saved records included");
+  });
+  it("uses the complete single-day label when attendance and labour are both saved", () => {
+    const seed = createSeed(photo);
+    store.db.attendance = [{ ...seed.attendance[0], date: today(), status: "Present" }];
+    store.db.labour = [{ ...seed.labour[0], date: today(), count: 0 }];
+    const page = text(render());
+    expect(page).toContain("Labourers present0People on selected day");
+    expect(page).toContain("Total workforce1Employees present + labourers");
+    expect(page).not.toContain("Labour count not recorded.");
   });
   it("keeps depleted stock at zero but omits materials with no transactions", () => {
     const base = createSeed(photo).transactions[0];

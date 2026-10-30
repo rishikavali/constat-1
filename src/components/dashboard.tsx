@@ -311,7 +311,9 @@ export function Dashboard({ projectId }: { projectId: string }) {
       id: "attendance",
       label: defaultMetricLabel(db, projectId, "attendance", "Daily Attendance"),
       href: "/attendance",
-      detail: multi ? `${number(s.present)} present person-days · ${number(s.absent)} absent person-days` : `${number(s.present)} present · ${number(s.absent)} absent`,
+      detail: multi
+        ? `${number(s.present)} present person-${s.present === 1 ? "day" : "days"} · ${number(s.absent)} absent person-${s.absent === 1 ? "day" : "days"}`
+        : `${number(s.present)} present · ${number(s.absent)} absent`,
     },
     workforceStatus === "ready" && presence.labour && {
       id: "labour",
@@ -358,7 +360,21 @@ export function Dashboard({ projectId }: { projectId: string }) {
         detail: `${number(metric.count)} ${metric.count === 1 ? "entry" : "entries"}`,
       })) : []),
   ].filter((item): item is { id: string; label: string; href: string; detail: string } => Boolean(item));
-  const workforceAvailable = workforceStatus === "ready" && (presence.attendance || presence.labour);
+  const attendanceRecorded = workforceStatus === "ready" && presence.attendance;
+  const labourRecorded = workforceStatus === "ready" && presence.labour;
+  const workforceAvailable = attendanceRecorded || labourRecorded;
+  const workforceLabel = multi
+    ? "Recorded workforce person-days"
+    : attendanceRecorded && labourRecorded
+      ? "Total workforce"
+      : "Recorded workforce";
+  const workforceDetail = workforceStatus !== "ready"
+    ? undefined
+    : !workforceAvailable
+      ? multi ? "No workforce records for this period." : undefined
+      : multi || !attendanceRecorded || !labourRecorded
+        ? "Only saved records included"
+        : "Employees present + labourers";
   const workforceMax = Math.max(s.present, s.labourers, 1);
   return (
     <div className="dashboard-page">
@@ -369,9 +385,6 @@ export function Dashboard({ projectId }: { projectId: string }) {
         />
       </div>
       <div className="dashboard-toolbar">
-        <h2 className="period-label">
-          {from === now && to === now ? "Today" : multi ? "Selected period" : displayDate(from)}
-        </h2>
         <div className="dashboard-date-options" aria-busy={boundary.loading}>
           <DateRange
             key={projectId}
@@ -411,21 +424,21 @@ export function Dashboard({ projectId }: { projectId: string }) {
         </p>
       )}
       <div className="stats-grid dashboard-workforce-stats" aria-label="Workforce summary">
-        <Stat label={multi ? "Employees present days" : "Employees present"}
-          value={workforceStatus === "ready" && presence.attendance ? number(s.present) : "—"}
-          detail={workforceStatus === "ready" && presence.attendance ? `${number(s.percentage)}% attendance · ${s.employees} employees` : undefined}
+        <Stat label={multi ? "Employee present person-days" : "Employees present"}
+          value={attendanceRecorded ? number(s.present) : "—"}
+          detail={attendanceRecorded ? `${number(s.percentage)}% attendance · ${s.employees} employees` : workforceStatus === "ready" ? "Attendance not recorded." : undefined}
           icon={<UserCheck size={17} />} />
-        <Stat label={multi ? "Employees absent days" : "Employees absent"}
-          value={workforceStatus === "ready" && presence.attendance ? number(s.absent) : "—"}
-          detail={workforceStatus === "ready" && presence.attendance ? "Based on saved attendance" : undefined}
+        <Stat label={multi ? "Employee absent person-days" : "Employees absent"}
+          value={attendanceRecorded ? number(s.absent) : "—"}
+          detail={attendanceRecorded ? "Based on saved attendance" : undefined}
           icon={<UserX size={17} />} />
         <Stat label={multi ? "Labour person-days" : "Labourers present"}
-          value={workforceStatus === "ready" && presence.labour ? number(s.labourers) : "—"}
-          detail={workforceStatus === "ready" && presence.labour ? daily : undefined}
+          value={labourRecorded ? number(s.labourers) : "—"}
+          detail={labourRecorded ? daily : workforceStatus === "ready" ? "Labour count not recorded." : undefined}
           icon={<HardHat size={17} />} />
-        <Stat label={multi ? "Workforce person-days" : "Total workforce"}
+        <Stat label={workforceLabel}
           value={workforceAvailable ? number(s.workforce) : "—"}
-          detail={workforceAvailable ? "Employees present + labour" : undefined}
+          detail={workforceDetail}
           icon={<Users size={17} />} />
       </div>
       <DomainFeedback domain="workforce" label="Workforce" status={workforceStatus} />
@@ -555,7 +568,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                 <div className="chart-heading">
                   <div>
                     <h2>{groupText("Attendance", "Workforce")} trend</h2>
-                    <p>Daily attendance on site</p>
+                    <p>Saved employee and labour records by day</p>
                   </div>
                   <SmartSelect
                     aria-label="Workforce chart metric"
