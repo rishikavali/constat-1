@@ -1025,6 +1025,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   gap: 10px;
   margin-bottom: 14px;
 }
+.dashboard-page .dashboard-primary-grid:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
 .dashboard-page .dashboard-primary-grid > .panel { min-width: 0; padding: 14px 16px; border-radius: 7px; }
 .dashboard-page .dashboard-primary-grid h2 { margin: 0 0 12px; font-size: 14px; font-weight: 650; }
 .dashboard-page .dashboard-quiet-empty { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
