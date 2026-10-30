@@ -77,9 +77,8 @@ export function OperationsOverview({
         <DashboardEmptySection
           title="Site operations"
           message="No work, equipment use, expenses or consumption entries in this period, and no site issues yet."
-          href={readOnly ? undefined : "/work"}
+          href={readOnly ? undefined : "/work-activities"}
           action={readOnly ? undefined : "Record daily work"}
-          illustration="work"
         />
       </section>
     );
@@ -174,26 +173,6 @@ export function OperationsOverview({
                 : summaryDetail(materialsState)
             }
           />
-        )}
-      </div>
-      <div className="dashboard-section-notes">
-        {materialsState === "ready" && !presence.equipment && (
-          <p>No equipment usage in this period.</p>
-        )}
-        {workState === "ready" && !presence.work && (
-          <p>No daily work entries in this period.</p>
-        )}
-        {costsState === "ready" && !presence.accounts && (
-          <p>No site account entries in this period.</p>
-        )}
-        {issuesState === "ready" && !presence.issues && (
-          <p>No site issues recorded.</p>
-        )}
-        {materialsState === "ready" && !presence.steel && (
-          <p>No steel consumption entries in this period.</p>
-        )}
-        {materialsState === "ready" && !presence.concrete && (
-          <p>No concrete consumption entries in this period.</p>
         )}
       </div>
       {workState === "error" && (

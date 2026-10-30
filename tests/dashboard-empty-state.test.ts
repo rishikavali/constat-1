@@ -40,8 +40,7 @@ import { Dashboard } from "../src/components/dashboard";
 
 const site = "project-demo";
 const photo = "data:image/png;base64,test";
-const welcome =
-  "Your site is ready. Add your first entry to see activity and trends here.";
+const emptyActivity = "No activity recorded for this period.";
 function render() {
   return renderToStaticMarkup(createElement(Dashboard, { projectId: site }));
 }
@@ -75,20 +74,23 @@ beforeEach(() => {
 });
 
 describe("dashboard record-aware empty states", () => {
-  it("replaces an unused site's cards and charts with one welcome and two existing entry links", () => {
+  it("shows compact missing sections and distinguishes missing workforce from zero", () => {
     const html = render();
-    expect(text(html)).toContain(welcome);
-    expect(html).toContain('href="/labour"');
-    expect(html).toContain('href="/steel"');
+    expect(text(html)).toContain(emptyActivity);
+    expect(text(html)).toContain("Employees present—Employees absent—Labourers present—Total workforce—");
+    expect(html).toContain('href="/work-activities"');
+    expect(html).toContain('href="/materials"');
     expect(text(html)).toContain(displayDate(today()));
     const inactiveDates = html.match(
       /<div[^>]*class="[^"]*date-custom-controls[^"]*"[^>]*>/,
     )?.[0];
     expect(inactiveDates).toContain('aria-hidden="true"');
     expect(inactiveDates).toContain('inert=""');
-    expect(html).not.toContain('class="stat"');
+    expect(html.match(/class="stat"/g)).toHaveLength(4);
     expect(html).not.toContain("Diesel trend");
     expect(html).not.toContain("Material inventory");
+    expect(html).not.toContain("All caught up");
+    expect(html).not.toContain("dashboard-section-illustrated");
     expect(html).not.toContain("No numeric metrics");
   });
   it("does not mistake site setup or another site's entries for this site's activity", () => {
@@ -99,23 +101,22 @@ describe("dashboard record-aware empty states", () => {
     store.db.labour = [
       { ...seed.labour[0], projectId: "another-site", count: 0 },
     ];
-    expect(text(render())).toContain(welcome);
+    expect(text(render())).toContain(emptyActivity);
   });
-  it("keeps a saved zero labour headcount and hides unrelated zero cards and empty axes", () => {
+  it("keeps a saved zero labour headcount without fabricating other totals or chart points", () => {
     store.db.labour = [
       { ...createSeed(photo).labour[0], date: today(), count: 0 },
     ];
     const html = render();
     expect(text(html)).toContain("Labourers present0People on selected day");
     expect(text(html)).toContain("Total workforce0Employees present + labour");
-    expect(html).not.toContain(welcome);
+    expect(html).not.toContain(emptyActivity);
     expect(html).not.toContain('class="stat-label">Diesel filled');
-    expect(html).not.toContain('class="stat-label">Employees present');
-    expect(html).toContain("No diesel entries in this period.");
-    expect(html.match(/class="chart"/g)).toHaveLength(1);
-    expect(html.indexOf('class="dashboard-toolbar"')).toBeLessThan(html.indexOf('class="today-on-site"'));
-    expect(html.indexOf('class="today-on-site"')).toBeLessThan(html.indexOf('class="stat"'));
-    expect(html.match(/id="today-on-site-title"/g)).toHaveLength(1);
+    expect(text(html)).toContain("Employees present—");
+    expect(text(html)).toContain("Labourers present0People on selected day");
+    expect(html).toContain('href="/diesel"');
+    expect(html).not.toContain('class="chart"');
+    expect(html.indexOf('class="dashboard-workforce-stats"')).toBeLessThan(html.indexOf('class="dashboard-primary-grid"'));
     expect(html).not.toContain("Custom site metrics");
   });
   it("keeps depleted stock at zero but omits materials with no transactions", () => {
@@ -287,17 +288,17 @@ describe("dashboard record-aware empty states", () => {
     expect(text(html)).toContain(`Diesel cost${money(calculated.cost)}`);
     expect(text(html)).toContain(`Total workforce${calculated.workforce}`);
     expect(text(html)).toContain("Open site issues1Current");
-    expect(html).not.toContain(welcome);
-    expect(html.match(/class="chart"/g)).toHaveLength(2);
-    expect(html.indexOf('class="operations-overview"')).toBeLessThan(html.indexOf('class="charts-grid dashboard-charts"'));
+    expect(html).not.toContain(emptyActivity);
+    expect(html).not.toContain('class="chart"');
+    expect(html.indexOf('class="dashboard-primary-grid"')).toBeLessThan(html.indexOf('class="operations-overview"'));
   });
   it("does not call a previously used site new just because the selected date is empty", () => {
     store.db.diesel = [
       { ...createSeed(photo).diesel[0], date: shiftDay(today(), -2) },
     ];
     const html = render();
-    expect(text(html)).not.toContain(welcome);
-    expect(html).toContain("No diesel or attendance entries in this period.");
+    expect(text(html)).toContain(emptyActivity);
+    expect(html).toContain('href="/diesel"');
     expect(html).not.toContain('class="chart"');
   });
   it("keeps missing trend days null and a recorded zero as zero without changing statistics", () => {
@@ -327,7 +328,7 @@ describe("dashboard record-aware empty states", () => {
     expect(render().match(/aria-label="Date range"/g)).toHaveLength(1);
     boundary.showLoading = true;
     expect(text(render())).toContain("Loading date options. Today is available.");
-    expect(text(render())).toContain(welcome);
+    expect(text(render())).toContain(emptyActivity);
     expect(render()).toContain('aria-label="Date range" disabled=""');
     store.db.labour = [{ ...createSeed(photo).labour[0], id: "today-record", projectId: site, date: today(), count: 7 }];
     expect(text(render())).toContain("Labourers present7");
@@ -340,12 +341,12 @@ describe("dashboard record-aware empty states", () => {
     store.mode = "supabase";
     store.cloudDomains.costs.loading = true;
     expect(text(render())).toContain("Loading site activity…");
-    expect(text(render())).not.toContain(welcome);
+    expect(text(render())).not.toContain(emptyActivity);
     store.cloudDomains.costs.loading = false;
     store.cloudDomains.costs.projectId = "previous-site";
-    expect(text(render())).not.toContain(welcome);
+    expect(text(render())).not.toContain(emptyActivity);
     store.cloudDomains.costs.projectId = site;
-    expect(text(render())).toContain(welcome);
+    expect(text(render())).toContain(emptyActivity);
   });
   it("reports failed reads with a retry rather than claiming no records", () => {
     store.mode = "supabase";
@@ -353,10 +354,10 @@ describe("dashboard record-aware empty states", () => {
     const html = render();
     expect(html).toContain('role="alert"');
     expect(html).toContain("Retry Materials");
-    expect(text(html)).not.toContain(welcome);
+    expect(text(html)).not.toContain(emptyActivity);
     store.cloudDomains.materials.error = null;
     store.cloudDailyWork.error = "Unavailable";
     expect(render()).toContain("Retry Daily Work");
-    expect(text(render())).not.toContain(welcome);
+    expect(text(render())).not.toContain(emptyActivity);
   });
 });

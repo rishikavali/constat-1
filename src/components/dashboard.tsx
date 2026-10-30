@@ -32,7 +32,7 @@ import { displayDate, money, number } from "@/lib/format";
 import { boundedDashboardRange } from "@/lib/dashboard-date-range";
 
 import { DateRange } from "./filters";
-import { Badge, Button, PageHeading, Stat } from "./ui";
+import { Button, PageHeading, Stat } from "./ui";
 import {
   defaultMetricSummaries,
   defaultMetricLabel,
@@ -48,8 +48,10 @@ import { customMetricSummaries } from "@/lib/custom-tracking";
 import type { CloudDomain } from "@/lib/supabase/operations";
 import { dashboardPresence, dashboardTrend } from "@/lib/dashboard-presence";
 import { useSiteDateBoundary, useKolkataToday } from "./site-date-boundary";
-import { TodayOnSite } from "./today-on-site";
 import { DashboardEmptySection } from "./dashboard-empty-section";
+import { operationsStatistics } from "@/lib/operations-statistics";
+import { inRange } from "@/lib/format";
+import { projectVersionedEntries } from "@/lib/versioned-tracking";
 
 type DomainStatus = "loading" | "error" | "ready";
 
@@ -186,8 +188,6 @@ export function Dashboard({ projectId }: { projectId: string }) {
     selection,
     cloudDomains,
     cloudDailyWork,
-    refreshDailyWork,
-    refreshCloudDomain,
   } = useStore();
   const now = useKolkataToday();
   const [range, setRange] = useState(() => ({ projectId, from: now, to: now }));
@@ -216,6 +216,22 @@ export function Dashboard({ projectId }: { projectId: string }) {
   const stock = useMemo(
     () => configuredMaterialInventory(db, projectId),
     [db, projectId],
+  );
+  const operations = useMemo(
+    () => operationsStatistics(db, projectId, from, to),
+    [db, projectId, from, to],
+  );
+  const materialEntries = useMemo(
+    () => projectVersionedEntries(db).transactions.filter(
+      (row) => row.projectId === projectId && inRange(row.date, from, to),
+    ).length,
+    [db, projectId, from, to],
+  );
+  const accountEntries = useMemo(
+    () => projectVersionedEntries(db).accounts.filter(
+      (row) => row.projectId === projectId && inRange(row.date, from, to),
+    ).length,
+    [db, projectId, from, to],
   );
   const customMetrics = useMemo(
     () => {
@@ -252,7 +268,6 @@ export function Dashboard({ projectId }: { projectId: string }) {
     settings.defaultGroupOverrides?.find((row) => row.id === id)?.name ??
     fallback;
   const multi = from !== to;
-  const project = db.projects.find((p) => p.id === projectId);
   const daily = multi
     ? "Person-days in selected period"
     : "People on selected day";
@@ -271,6 +286,16 @@ export function Dashboard({ projectId }: { projectId: string }) {
   const workforceStatus = statusFor("workforce");
   const materialsStatus = statusFor("materials");
   const customStatus = statusFor("customTracking");
+  const visibleItems = workspaceTrackingItems(db, projectId);
+  const workActivityIds = new Set(visibleItems
+    .filter((item) => item.group === "Daily Work" && item.id.startsWith("custom:"))
+    .map((item) => item.id));
+  const configuredWorkCount = db.customTrackingEntries.filter((row) =>
+    row.projectId === projectId && inRange(row.date, from, to) &&
+    workActivityIds.has(`custom:${row.definitionId}`),
+  ).length;
+  const hasOtherOperations = presence.equipment || presence.accounts || presence.issues ||
+    presence.steel || presence.concrete;
   const workStatus: DomainStatus =
     mode !== "supabase"
       ? "ready"
@@ -281,43 +306,71 @@ export function Dashboard({ projectId }: { projectId: string }) {
         : cloudDailyWork.error
           ? "error"
           : "ready";
-  const todayPanel = readOnly ? null : (
-    <TodayOnSite
-      db={db}
-      projectId={projectId}
-      date={now}
-      hasSiteRecords={presence.hasRecords}
-      states={{
-        costs: costsStatus,
-        workforce: workforceStatus,
-        materials: materialsStatus,
-        customTracking: customStatus,
-        issues: statusFor("issues"),
-        dailyWork: workStatus,
-      }}
-      onRetry={(source) =>
-        source === "dailyWork" ? refreshDailyWork() : refreshCloudDomain(source)
-      }
-    />
-  );
+  const recordedActivity = [
+    workforceStatus === "ready" && presence.attendance && {
+      id: "attendance",
+      label: defaultMetricLabel(db, projectId, "attendance", "Daily Attendance"),
+      href: "/attendance",
+      detail: multi ? `${number(s.present)} present person-days · ${number(s.absent)} absent person-days` : `${number(s.present)} present · ${number(s.absent)} absent`,
+    },
+    workforceStatus === "ready" && presence.labour && {
+      id: "labour",
+      label: defaultMetricLabel(db, projectId, "labour", "Labour Count / Day"),
+      href: "/labour",
+      detail: `${number(s.labourers)} ${multi ? "labour person-days" : "labourers"}`,
+    },
+    costsStatus === "ready" && presence.diesel && {
+      id: "diesel",
+      label: defaultMetricLabel(db, projectId, "diesel", "Diesel"),
+      href: "/diesel",
+      detail: `${number(s.litres)} L filled`,
+    },
+    workStatus === "ready" && customStatus === "ready" && (operations.activities + configuredWorkCount) > 0 && {
+      id: "work",
+      label: groupText("Daily Work", "Daily Work"),
+      href: "/work-activities",
+      detail: `${number(operations.activities + configuredWorkCount)} ${operations.activities + configuredWorkCount === 1 ? "activity" : "activities"}`,
+    },
+    costsStatus === "ready" && presence.accounts && {
+      id: "accounts",
+      label: defaultMetricLabel(db, projectId, "accounts", "Site accounts"),
+      href: "/accounts",
+      detail: presence.expenses ? `${number(accountEntries)} entries · ${money(operations.expenses)} expenses` : `${number(accountEntries)} account entries`,
+    },
+    materialsStatus === "ready" && materialEntries > 0 && {
+      id: "materials",
+      label: groupText("Materials", "Materials"),
+      href: "/materials",
+      detail: `${number(materialEntries)} ${materialEntries === 1 ? "entry" : "entries"}`,
+    },
+    statusFor("issues") === "ready" && operations.raised > 0 && {
+      id: "issues",
+      label: defaultMetricLabel(db, projectId, "issues", "Site issues"),
+      href: "/issues",
+      detail: `${number(operations.raised)} ${operations.raised === 1 ? "issue" : "issues"} raised`,
+    },
+    ...((customStatus === "ready") ? customMetrics
+      .filter((metric) => "definition" in metric && metric.count > 0)
+      .map((metric) => ({
+        id: metric.key,
+        label: metric.label,
+        href: visibleItems.find((item) => item.id === `custom:${metric.key.split(":")[0]}`)?.href ?? "/dashboard",
+        detail: `${number(metric.count)} ${metric.count === 1 ? "entry" : "entries"}`,
+      })) : []),
+  ].filter((item): item is { id: string; label: string; href: string; detail: string } => Boolean(item));
+  const workforceAvailable = workforceStatus === "ready" && (presence.attendance || presence.labour);
+  const workforceMax = Math.max(s.present, s.labourers, 1);
   return (
-    <>
+    <div className="dashboard-page">
       <div className="dashboard-heading">
         <PageHeading
           title="Site overview"
           description={`A clear picture of your site, all in one place.`}
-          action={
-            <div className="overview-status">
-              <Badge>{project?.status ?? "Active"}</Badge>
-            </div>
-          }
         />
       </div>
       <div className="dashboard-toolbar">
         <h2 className="period-label">
-          <span className="live-dot" />
-          {from === now && to === now ? "Today’s activity" : "Selected period"}
-          <span className="muted">· {project?.name}</span>
+          {from === now && to === now ? "Today" : multi ? "Selected period" : displayDate(from)}
         </h2>
         <div className="dashboard-date-options" aria-busy={boundary.loading}>
           <DateRange
@@ -357,7 +410,47 @@ export function Dashboard({ projectId }: { projectId: string }) {
           The start date must be before the end date.
         </p>
       )}
-      {todayPanel}
+      <div className="stats-grid dashboard-workforce-stats" aria-label="Workforce summary">
+        <Stat label={multi ? "Employees present days" : "Employees present"}
+          value={workforceStatus === "ready" && presence.attendance ? number(s.present) : "—"}
+          detail={workforceStatus === "ready" && presence.attendance ? `${number(s.percentage)}% attendance · ${s.employees} employees` : undefined}
+          icon={<UserCheck size={17} />} />
+        <Stat label={multi ? "Employees absent days" : "Employees absent"}
+          value={workforceStatus === "ready" && presence.attendance ? number(s.absent) : "—"}
+          detail={workforceStatus === "ready" && presence.attendance ? "Based on saved attendance" : undefined}
+          icon={<UserX size={17} />} />
+        <Stat label={multi ? "Labour person-days" : "Labourers present"}
+          value={workforceStatus === "ready" && presence.labour ? number(s.labourers) : "—"}
+          detail={workforceStatus === "ready" && presence.labour ? daily : undefined}
+          icon={<HardHat size={17} />} />
+        <Stat label={multi ? "Workforce person-days" : "Total workforce"}
+          value={workforceAvailable ? number(s.workforce) : "—"}
+          detail={workforceAvailable ? "Employees present + labour" : undefined}
+          icon={<Users size={17} />} />
+      </div>
+      <DomainFeedback domain="workforce" label="Workforce" status={workforceStatus} />
+      <div className="dashboard-primary-grid">
+        {!multi && <section className="panel dashboard-workforce-comparison" aria-labelledby="dashboard-workforce-title">
+          <h2 id="dashboard-workforce-title">Workforce on {from === now ? "site today" : displayDate(from)}</h2>
+          {workforceAvailable ? (
+            <div className="dashboard-comparison-bars">
+              {presence.attendance && <div className="dashboard-comparison-row"><span>Employees</span><div className="dashboard-comparison-track"><i style={{ width: `${s.present / workforceMax * 100}%` }} /></div><strong>{number(s.present)}</strong></div>}
+              {presence.labour && <div className="dashboard-comparison-row"><span>Labourers</span><div className="dashboard-comparison-track"><i style={{ width: `${s.labourers / workforceMax * 100}%` }} /></div><strong>{number(s.labourers)}</strong></div>}
+            </div>
+          ) : <div className="dashboard-quiet-empty">
+            <p>{workforceStatus === "ready" ? "No workforce records for this day." : "Workforce records are unavailable."}</p>
+            {workforceStatus === "ready" && <nav className="dashboard-workforce-links" aria-label="Workforce records">
+              <Link href="/attendance">View attendance</Link>
+              <Link href="/labour">View labour count</Link>
+            </nav>}
+          </div>}
+        </section>}
+        <section className="panel dashboard-recorded-activity" aria-labelledby="dashboard-activity-title">
+          <h2 id="dashboard-activity-title">Recorded activity</h2>
+          {recordedActivity.length ? <ul>{recordedActivity.map((item) => <li key={item.id}><Link href={item.href}>{item.label}<ArrowUpRight size={14} aria-hidden="true" /></Link><span>{item.detail}</span></li>)}</ul> :
+            <p className="dashboard-quiet-empty">{[costsStatus, workforceStatus, materialsStatus, customStatus, workStatus].some((status) => status === "loading") ? "Loading site activity…" : [costsStatus, workforceStatus, materialsStatus, customStatus, workStatus].some((status) => status === "error") ? "Some site activity is unavailable." : "No activity recorded for this period."}</p>}
+        </section>
+      </div>
       {db.defaultTrackingEntries.some(
         (entry) => entry.projectId === projectId,
       ) && (
@@ -367,219 +460,20 @@ export function Dashboard({ projectId }: { projectId: string }) {
           never converted automatically.
         </p>
       )}
-      {(presence.hasRecords ||
-        customMetrics.some(
-          (metric) => metric.key.startsWith("default:") && metric.count > 0,
-        )) && (
-        <>
-          {(presence.diesel || presence.attendance || presence.labour) && (
-            <div className="stats-grid dashboard-stats">
-              {costsStatus === "ready" && presence.diesel && (
-                <>
-                  <Stat
-                    label={metricText("diesel", "Diesel filled", "filled")}
-                    value={
-                      <>
-                        {number(s.litres)} <em>L</em>
-                      </>
-                    }
-                    detail="Filled into site machinery"
-                    icon={<Fuel size={17} />}
-                  />
-                  <Stat
-                    label={metricText("diesel", "Diesel cost", "cost")}
-                    value={money(s.cost)}
-                    detail={`${money(s.average)} average / L`}
-                    icon={<IndianRupee size={17} />}
-                  />
-                </>
-              )}
-              {workforceStatus === "ready" && presence.attendance && (
-                <>
-                  <Stat
-                    label={
-                      multi ? "Employees present days" : "Employees present"
-                    }
-                    value={number(s.present)}
-                    detail={`${number(s.percentage)}% attendance · ${s.employees} employees`}
-                    icon={<UserCheck size={17} />}
-                  />
-                  <Stat
-                    label={multi ? "Employees absent days" : "Employees absent"}
-                    value={number(s.absent)}
-                    detail="Based on saved attendance"
-                    icon={<UserX size={17} />}
-                  />
-                </>
-              )}
-              {workforceStatus === "ready" && presence.labour && (
-                <Stat
-                  label={multi ? "Labour person-days" : "Labourers present"}
-                  value={number(s.labourers)}
-                  detail={daily}
-                  icon={<HardHat size={17} />}
-                />
-              )}
-              {workforceStatus === "ready" &&
-                (presence.attendance || presence.labour) && (
-                  <Stat
-                    label={multi ? "Workforce person-days" : "Total workforce"}
-                    value={number(s.workforce)}
-                    detail="Employees present + labour"
-                    icon={<Users size={17} />}
-                  />
-                )}
+          {costsStatus === "ready" && presence.diesel && (
+            <div className="stats-grid dashboard-diesel-stats">
+              <Stat label={metricText("diesel", "Diesel filled", "filled")}
+                value={<>{number(s.litres)} <em>L</em></>}
+                detail="Filled into site machinery" icon={<Fuel size={17} />} />
+              <Stat label={metricText("diesel", "Diesel cost", "cost")}
+                value={money(s.cost)} detail={`${money(s.average)} average / L`}
+                icon={<IndianRupee size={17} />} />
             </div>
           )}
           <DomainFeedback domain="costs" label="Costs" status={costsStatus} />
-          <DomainFeedback
-            domain="workforce"
-            label="Workforce"
-            status={workforceStatus}
-          />
-          {costsStatus === "ready" &&
-          workforceStatus === "ready" &&
-          !presence.diesel &&
-          !presence.attendance &&
-          !presence.labour ? (
-            <DashboardEmptySection
-              title="Daily activity"
-              message="No diesel or attendance entries in this period."
-              href={readOnly ? undefined : "/labour"}
-              action={readOnly ? undefined : "Record labour"}
-              illustration="employees"
-            />
-          ) : (
-            <div className="dashboard-section-notes">
-              {costsStatus === "ready" && !presence.diesel && (
-                <p>
-                  No diesel entries in this period.{" "}
-                  <Link href="/diesel">Open diesel log</Link>
-                </p>
-              )}
-              {workforceStatus === "ready" && !presence.attendance && (
-                <p>
-                  No employee attendance in this period.{" "}
-                  <Link href="/attendance">Mark attendance</Link>
-                </p>
-              )}
-              {workforceStatus === "ready" && !presence.labour && (
-                <p>
-                  No labour entries in this period.{" "}
-                  <Link href="/labour">Record labour</Link>
-                </p>
-              )}
-            </div>
-          )}
-          {customStatus !== "ready" ? (
-            <DomainFeedback
-              domain="customTracking"
-              label="Custom Tracking"
-              status={customStatus}
-            />
-          ) : customMetrics.length ? (
-            <>
-              <div className="section-heading custom-metrics-heading">
-                <div>
-                  <h2>
-                    {customMetrics.some((metric) =>
-                      metric.key.startsWith("default:"),
-                    )
-                      ? "Site metrics"
-                      : "Custom site metrics"}
-                  </h2>
-                  <span>
-                    Sum of recorded values · selected dashboard period
-                  </span>
-                </div>
-              </div>
-              {customMetrics.some((metric) => metric.count > 0) && (
-                <div className="stats-grid custom-metric-stats">
-                  {customMetrics
-                    .filter((metric) => metric.count > 0)
-                    .map(({ key, label, unit, count, total }) => (
-                      <Stat
-                        key={key}
-                        label={label}
-                        value={
-                          <>
-                            {number(total)} {unit && <em>{unit}</em>}
-                          </>
-                        }
-                        detail={`${count} ${count === 1 ? "entry" : "entries"} · sum · ${displayDate(from)}${from === to ? "" : ` – ${displayDate(to)}`}`}
-                      />
-                    ))}
-                </div>
-              )}
-              {customMetrics.some((metric) => metric.count === 0) && (
-                <p className="dashboard-section-notes">
-                  No entries in this period for{" "}
-                  {customMetrics
-                    .filter((metric) => metric.count === 0)
-                    .map((metric) => metric.label)
-                    .join(", ")}
-                  .
-                </p>
-              )}
-            </>
-          ) : null}
-          <OperationsOverview projectId={projectId} from={from} to={to} />
-          <div className="section-heading">
-            <h2>{groupText("Materials", "Materials")} at a glance</h2>
-            <Link href="/inventory">
-              View inventory <ArrowUpRight size={15} />
-            </Link>
-          </div>
-          {materialsStatus !== "ready" ? (
-            <DomainFeedback
-              domain="materials"
-              label="Materials"
-              status={materialsStatus}
-            />
-          ) : !presence.materials.size ? (
-            <DashboardEmptySection
-              title="Material records"
-              message="No material receipts or consumption entries yet."
-              href={readOnly ? undefined : "/materials"}
-              action={readOnly ? undefined : "Add a material entry"}
-              illustration="materials"
-            />
-          ) : !stock.some((row) => presence.materials.has(row.material)) ? (
-            <DashboardEmptySection
-              title="Material inventory"
-              message="Stock calculation is unavailable for the current material templates. Their historical records are preserved."
-            />
-          ) : (
-            <div className="stats-grid four stock-stats">
-              {stock
-                .filter((row) => presence.materials.has(row.material))
-                .map((r) => (
-                  <Stat
-                    key={`${r.material}:${r.unit}`}
-                    label={defaultMetricLabel(
-                      db,
-                      projectId,
-                      materialMetricIds[r.material],
-                      r.material,
-                    )}
-                    value={
-                      <>
-                        {number(r.available)} <em>{r.unit || "—"}</em>
-                      </>
-                    }
-                    detail="Current stock · all dates"
-                  />
-                ))}
-            </div>
-          )}
-          <div className="charts-grid dashboard-charts">
-            {costsStatus !== "ready" ? (
-              <DomainFeedback
-                domain="costs"
-                label="Costs"
-                status={costsStatus}
-              />
-            ) : (
+          {multi && ((costsStatus === "ready" && presence.diesel) ||
+            (workforceStatus === "ready" && (presence.attendance || presence.labour))) && <div className="charts-grid dashboard-charts">
+            {costsStatus === "ready" && presence.diesel && (
               <div className="panel chart-panel">
                 <div className="chart-heading">
                   <div>
@@ -656,13 +550,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                 )}
               </div>
             )}
-            {workforceStatus !== "ready" ? (
-              <DomainFeedback
-                domain="workforce"
-                label="Workforce"
-                status={workforceStatus}
-              />
-            ) : (
+            {workforceStatus === "ready" && (presence.attendance || presence.labour) && (
               <div className="panel chart-panel">
                 <div className="chart-heading">
                   <div>
@@ -770,7 +658,121 @@ export function Dashboard({ projectId }: { projectId: string }) {
                 )}
               </div>
             )}
+          </div>}
+          {customStatus !== "ready" ? (
+            <DomainFeedback
+              domain="customTracking"
+              label="Custom Tracking"
+              status={customStatus}
+            />
+          ) : customMetrics.length ? (
+            <>
+              <div className="section-heading custom-metrics-heading">
+                <div>
+                  <h2>
+                    {customMetrics.some((metric) =>
+                      metric.key.startsWith("default:"),
+                    )
+                      ? "Site metrics"
+                      : "Custom site metrics"}
+                  </h2>
+                  <span>
+                    Sum of recorded values · selected dashboard period
+                  </span>
+                </div>
+              </div>
+              {customMetrics.some((metric) => metric.count > 0) && (
+                <div className="stats-grid custom-metric-stats">
+                  {customMetrics
+                    .filter((metric) => metric.count > 0)
+                    .map(({ key, label, unit, count, total }) => (
+                      <Stat
+                        key={key}
+                        label={label}
+                        value={
+                          <>
+                            {number(total)} {unit && <em>{unit}</em>}
+                          </>
+                        }
+                        detail={`${count} ${count === 1 ? "entry" : "entries"} · sum · ${displayDate(from)}${from === to ? "" : ` – ${displayDate(to)}`}`}
+                      />
+                    ))}
+                </div>
+              )}
+              {customMetrics.some((metric) => metric.count === 0) && (
+                <p className="dashboard-section-notes">
+                  No entries in this period for{" "}
+                  {customMetrics
+                    .filter((metric) => metric.count === 0)
+                    .map((metric) => metric.label)
+                    .join(", ")}
+                  .
+                </p>
+              )}
+            </>
+          ) : null}
+          <OperationsOverview projectId={projectId} from={from} to={to} />
+          {(costsStatus === "ready" && !presence.diesel ||
+            workStatus === "ready" && customStatus === "ready" && hasOtherOperations && !presence.work && configuredWorkCount === 0 && workActivityIds.size > 0) && (
+            <div className="dashboard-missing-grid">
+              {costsStatus === "ready" && !presence.diesel && (
+                <DashboardEmptySection title="Diesel" message="No entries for this period."
+                  href="/diesel" action="View diesel log" />
+              )}
+              {workStatus === "ready" && customStatus === "ready" && hasOtherOperations && !presence.work &&
+                configuredWorkCount === 0 && workActivityIds.size > 0 && (
+                  <DashboardEmptySection title={groupText("Daily Work", "Daily Work")}
+                    message="No work activities for this period." href="/work-activities" action="View daily work" />
+                )}
+            </div>
+          )}
+          <div className="section-heading">
+            <h2>{groupText("Materials", "Materials")} at a glance</h2>
+            <Link href="/inventory">
+              View inventory <ArrowUpRight size={15} />
+            </Link>
           </div>
+          {materialsStatus !== "ready" ? (
+            <DomainFeedback
+              domain="materials"
+              label="Materials"
+              status={materialsStatus}
+            />
+          ) : !presence.materials.size ? (
+            <DashboardEmptySection
+              title="Material records"
+              message="No material receipts or consumption entries yet."
+              href={readOnly ? undefined : "/materials"}
+              action={readOnly ? undefined : "Add a material entry"}
+            />
+          ) : !stock.some((row) => presence.materials.has(row.material)) ? (
+            <DashboardEmptySection
+              title="Material inventory"
+              message="Stock calculation is unavailable for the current material templates. Their historical records are preserved."
+            />
+          ) : (
+            <div className="stats-grid four stock-stats">
+              {stock
+                .filter((row) => presence.materials.has(row.material))
+                .map((r) => (
+                  <Stat
+                    key={`${r.material}:${r.unit}`}
+                    label={defaultMetricLabel(
+                      db,
+                      projectId,
+                      materialMetricIds[r.material],
+                      r.material,
+                    )}
+                    value={
+                      <>
+                        {number(r.available)} <em>{r.unit || "—"}</em>
+                      </>
+                    }
+                    detail="Current stock · all dates"
+                  />
+                ))}
+            </div>
+          )}
           {materialsStatus === "ready" &&
             presence.materials.size > 0 &&
             stock.some((row) => presence.materials.has(row.material)) && (
@@ -788,8 +790,6 @@ export function Dashboard({ projectId }: { projectId: string }) {
                 </p>
               </>
             )}
-        </>
-      )}
-    </>
+    </div>
   );
 }

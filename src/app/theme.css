@@ -1004,3 +1004,71 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   background: transparent;
   box-shadow: none;
 }
+
+/* Dashboard content follows the compact Attendance rhythm in either theme. */
+.dashboard-page .page-heading { margin-bottom: 10px; }
+.dashboard-page .page-heading-main > .icon-tile { display: none !important; }
+.dashboard-page .dashboard-toolbar { margin-bottom: 12px; }
+.dashboard-page .dashboard-toolbar .period-label { font-size: 12px; font-weight: 600; }
+.dashboard-page .dashboard-workforce-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.dashboard-page .stat { min-height: 84px; padding: 12px 15px; border-radius: 7px; }
+.dashboard-page .stat-label { margin-bottom: 4px; font-size: 11px; }
+.dashboard-page .stat strong { font-size: 23px; line-height: 1.2; }
+.dashboard-page .stat small { margin-top: 4px; font-size: 10px; line-height: 1.4; }
+.dashboard-page .dashboard-primary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.dashboard-page .dashboard-primary-grid > .panel { min-width: 0; padding: 14px 16px; border-radius: 7px; }
+.dashboard-page .dashboard-primary-grid h2 { margin: 0 0 12px; font-size: 14px; font-weight: 650; }
+.dashboard-page .dashboard-quiet-empty { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.dashboard-page .dashboard-quiet-empty p { margin: 0; }
+.dashboard-page .dashboard-workforce-links { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; }
+.dashboard-page .dashboard-workforce-links a { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
+.dashboard-page .dashboard-workforce-links a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.dashboard-comparison-bars { display: grid; gap: 11px; }
+.dashboard-comparison-row { display: grid; grid-template-columns: minmax(80px, 100px) minmax(0, 1fr) 40px; align-items: center; gap: 10px; font-size: 12px; }
+.dashboard-comparison-row strong { font-variant-numeric: tabular-nums; }
+.dashboard-comparison-track { height: 9px; border-radius: 4px; background: var(--surface-muted); overflow: hidden; }
+.dashboard-comparison-track i { display: block; height: 100%; border-radius: inherit; background: var(--strong-surface); }
+.dashboard-recorded-activity ul { list-style: none; padding: 0; margin: 0; }
+.dashboard-recorded-activity li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 12px; }
+.dashboard-recorded-activity li a { display: inline-flex; align-items: center; gap: 5px; color: var(--foreground); font-weight: 550; }
+.dashboard-recorded-activity li a:hover { text-decoration: underline; }
+.dashboard-recorded-activity li a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.dashboard-recorded-activity li span { color: var(--muted); text-align: right; }
+.dashboard-page .dashboard-diesel-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.dashboard-page .dashboard-charts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); margin-bottom: 14px; }
+.dashboard-page .operations-overview { margin-top: 16px; }
+.dashboard-page .dashboard-section-empty { min-height: 0; padding: 13px 16px; margin-bottom: 12px; border-radius: 7px; background: var(--surface); }
+.dashboard-page .dashboard-section-empty h3 { margin-bottom: 3px; font-size: 13px; }
+.dashboard-page .dashboard-section-empty p { margin: 0; }
+.dashboard-page .dashboard-section-empty a { margin-top: 6px; }
+.dashboard-page .dashboard-missing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+:root[data-theme="dark"] .dashboard-page .stat,
+:root[data-theme="dark"] .dashboard-page .panel,
+:root[data-theme="dark"] .dashboard-page .dashboard-section-empty {
+  background: var(--background);
+  border-color: #43464a;
+  box-shadow: inset 0 1px 0 #ffffff13;
+}
+:root[data-theme="dark"] .dashboard-comparison-track { background: #292b2e; }
+@media (max-width: 900px) {
+  .dashboard-page .dashboard-workforce-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-page .dashboard-primary-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .dashboard-page .dashboard-workforce-stats { gap: 8px; }
+  .dashboard-page .stat { min-height: 74px; padding: 10px 12px; }
+  .dashboard-page .stat strong { font-size: 21px; }
+  .dashboard-page .dashboard-primary-grid > .panel { padding: 12px; }
+  .dashboard-page .dashboard-recorded-activity li { flex-wrap: wrap; }
+  .dashboard-page .dashboard-recorded-activity li span { text-align: left; }
+  .dashboard-page .dashboard-diesel-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
