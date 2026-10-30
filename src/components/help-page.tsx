@@ -38,10 +38,12 @@ export function HelpPage({ slug }: { slug: string | null }) {
           <h2 id="help-steps-title">How it works</h2>
           <ol>{article.steps.map((step) => <li key={step}>{step}</li>)}</ol>
         </section>
-        <section className="help-related" aria-labelledby="help-related-title">
-          <h2 id="help-related-title">Open in ConStat</h2>
-          <div>{article.links.map((link) => <Link key={link.href} href={link.href} className="btn btn-secondary">{link.label}<ChevronRight size={15} aria-hidden="true" /></Link>)}</div>
-        </section>
+        {article.links.length > 0 && (
+          <section className="help-related" aria-labelledby="help-related-title">
+            <h2 id="help-related-title">Open in ConStat</h2>
+            <div>{article.links.map((link) => <Link key={link.href} href={link.href} className="btn btn-secondary">{link.label}<ChevronRight size={15} aria-hidden="true" /></Link>)}</div>
+          </section>
+        )}
         <Link href="/help" className="help-back">← Back to all Help articles</Link>
       </article>
     );

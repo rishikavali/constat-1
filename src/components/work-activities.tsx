@@ -67,7 +67,6 @@ export function WorkActivitiesPage({
         }
       />
       <div className="metric-record-toolbar">
-        <Link href="/custom-tracking">Manage Metrics</Link>
         <Link href="/work">Earlier Daily Work records</Link>
       </div>
       <p className="hint">

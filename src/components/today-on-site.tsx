@@ -92,8 +92,7 @@ export function TodayOnSite({
         </div>
       ) : !items.length ? (
         <p className="today-on-site-empty">
-          No daily tracking items are enabled for this site.{" "}
-          <Link href="/custom-tracking">Manage Metrics</Link>
+          No daily tracking items are enabled for this site.
         </p>
       ) : starting ? (
         <>

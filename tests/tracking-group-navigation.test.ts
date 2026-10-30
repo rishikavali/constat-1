@@ -76,7 +76,8 @@ describe("tracking group main pages", () => {
       );
     }
     expect(html).toContain('href="/cement"');
-    expect(html).toContain('href="/custom-tracking"');
+    expect(html.match(/href="\/custom-tracking"/g)).toHaveLength(1);
+    expect(renderGroup("Materials")).not.toContain('href="/custom-tracking"');
     expect(html).not.toContain("Activities &amp; history");
     expect(html).not.toContain('href="/tracking-groups/settings"');
   });
@@ -162,7 +163,7 @@ describe("tracking group main pages", () => {
     ];
     const before = structuredClone(state.db);
     expect(renderGroup("empty")).toContain("No active metrics in this group");
-    expect(renderGroup("empty")).toContain('href="/custom-tracking"');
+    expect(renderGroup("empty")).not.toContain('href="/custom-tracking"');
     expect(navigation().find((group) => group.id === "empty")?.items).toEqual(
       [],
     );

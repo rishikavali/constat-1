@@ -436,7 +436,6 @@ export function CustomTrackingPage({
             {siteTrackingWorkspace(db, projectId).customItems.some(item => item.definitionId === metricId && item.group === "Daily Work") && (
               <Link href="/work-activities">Work activities & history</Link>
             )}
-            <Link href="/custom-tracking">Manage Metrics</Link>
             <Badge>{definition.status}</Badge>
             <div className="metric-history-filter">
               <Field label="From">

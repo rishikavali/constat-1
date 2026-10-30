@@ -225,6 +225,6 @@ describe("Today on site", () => {
     ];
     const html = render(db);
     expect(text(html)).toContain("No daily tracking items are enabled");
-    expect(html).toContain('href="/custom-tracking"');
+    expect(html).not.toContain('href="/custom-tracking"');
   });
 });

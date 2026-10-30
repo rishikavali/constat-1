@@ -331,27 +331,14 @@ textarea::placeholder {
 .logo-mark {
   height: 32px;
   width: 32px;
-  background: var(--strong-surface);
-  border-radius: 7px;
-  color: var(--on-strong-surface);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  font-size: 25px;
-  line-height: 1;
-  font-weight: 700;
-  flex-shrink: 0;
+  display: block;
+  overflow: visible;
+  flex: 0 0 32px;
 }
-.logo-mark span {
-  height: 9px;
-  width: 9px;
-  background: var(--surface-muted);
-  position: absolute;
-  right: -1px;
-  top: 11px;
-  border-left: 3px solid #111;
-}
+.logo-mark-base { fill: var(--strong-surface); }
+.logo-mark-letter { fill: var(--on-strong-surface); stroke: var(--on-strong-surface); stroke-width: .9; stroke-linejoin: round; }
+.logo-mark-cutout { fill: var(--surface-muted); }
+.logo-mark-cutout-edge { fill: #111; }
 .beta {
   font-size: 8px;
   border: 1px solid var(--border-strong);
@@ -2412,12 +2399,9 @@ td strong {
   .mobile-header-brand .logo-mark {
     width: 28px;
     height: 28px;
-    font-size: 22px;
+    flex-basis: 28px;
   }
-  .mobile-header-brand .logo-mark span {
-    top: 9px;
-    background: var(--surface);
-  }
+  .mobile-header-brand .logo-mark-cutout { fill: var(--surface); }
   .mobile-header-brand .public-brand-copy {
     line-height: 1.05;
     font-size: 17px;

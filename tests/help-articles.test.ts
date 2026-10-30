@@ -17,4 +17,9 @@ describe("Help knowledge base", () => {
     expect(searchHelpArticles("PAYMENT", "Daily tracking")).toHaveLength(0);
     expect(searchHelpArticles("something impossible")).toHaveLength(0);
   });
+
+  it("directs metric configuration through Settings without a Help shortcut", () => {
+    expect(helpArticles.flatMap((article) => article.links).some((link) => link.href === "/custom-tracking")).toBe(false);
+    expect(helpArticles.find((article) => article.slug === "configure-metrics")?.steps[0]).toContain("Settings → Manage Metrics");
+  });
 });

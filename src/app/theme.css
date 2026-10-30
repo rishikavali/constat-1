@@ -270,8 +270,10 @@ tbody tr:hover { background: var(--surface-hover); }
 :root[data-theme="dark"] .auth-visual-content > .public-brand,
 :root[data-theme="dark"] .auth-visual h2 { color: var(--foreground); }
 :root[data-theme="dark"] .auth-visual p { color: var(--muted); }
-:root[data-theme="dark"] .auth-visual-content .logo-mark { background: var(--strong-surface); color: var(--on-strong-surface); }
-:root[data-theme="dark"] .auth-visual-content .logo-mark span { background: var(--surface); border-left-color: var(--on-strong-surface); }
+:root[data-theme="dark"] .auth-visual-content .logo-mark-base { fill: var(--strong-surface); }
+:root[data-theme="dark"] .auth-visual-content .logo-mark-letter { fill: var(--on-strong-surface); stroke: var(--on-strong-surface); }
+:root[data-theme="dark"] .auth-visual-content .logo-mark-cutout { fill: var(--surface); }
+:root[data-theme="dark"] .auth-visual-content .logo-mark-cutout-edge { fill: var(--on-strong-surface); }
 :root[data-theme="dark"] .light-landing .landing-nav { background: #000e; border-color: var(--border); }
 :root[data-theme="dark"] .light-hero-copy h1 span { color: var(--muted); }
 :root[data-theme="dark"] .light-hero-copy > .light-hero-statement { color: var(--foreground); }

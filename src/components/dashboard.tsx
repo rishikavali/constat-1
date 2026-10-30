@@ -492,9 +492,6 @@ export function Dashboard({ projectId }: { projectId: string }) {
                     Sum of recorded values · selected dashboard period
                   </span>
                 </div>
-                <Link href="/custom-tracking">
-                  Manage tracking metrics <ArrowUpRight size={15} />
-                </Link>
               </div>
               {customMetrics.some((metric) => metric.count > 0) && (
                 <div className="stats-grid custom-metric-stats">
@@ -551,8 +548,6 @@ export function Dashboard({ projectId }: { projectId: string }) {
             <DashboardEmptySection
               title="Material inventory"
               message="Stock calculation is unavailable for the current material templates. Their historical records are preserved."
-              href="/custom-tracking"
-              action="Manage Metrics"
             />
           ) : (
             <div className="stats-grid four stock-stats">

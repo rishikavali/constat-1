@@ -77,9 +77,9 @@ export const helpArticles: HelpArticle[] = [
       "Choose a site from Current project, then expand a tracking group in the sidebar.",
       "Open the metric you need. Use the date controls to inspect the correct workday before adding an entry.",
       "For Daily Work, open Work activities to define the activities your team records, then use Daily Work to enter progress.",
-      "Super Admins can adjust group and metric setup in Manage Metrics; employees see only their permitted tracking items.",
+      "Super Admins can adjust group and metric setup from Settings → Manage Metrics; employees see only their permitted tracking items.",
     ],
-    links: [{ label: "Daily Work", href: "/work" }, { label: "Work activities", href: "/work-activities" }, { label: "Manage Metrics", href: "/custom-tracking" }],
+    links: [{ label: "Daily Work", href: "/work" }, { label: "Work activities", href: "/work-activities" }],
   },
   {
     slug: "workforce-and-attendance",
@@ -137,12 +137,12 @@ export const helpArticles: HelpArticle[] = [
     category: "Daily tracking",
     summary: "Change future forms without rewriting the fields on past records.",
     steps: [
-      "As a Super Admin, open Manage Metrics and choose the site and tracking metric to configure.",
+      "As a Super Admin, open Settings → Manage Metrics and choose the site and tracking metric to configure.",
       "Save field and group changes after reviewing the form. New entries use the current setup.",
       "Past entries retain the field version recorded with them. Open their history to see the labels and values that applied when saved.",
       "If a metric is hidden or a field is removed from the current form, review the historical entries before assuming data was deleted.",
     ],
-    links: [{ label: "Manage Metrics", href: "/custom-tracking" }],
+    links: [],
   },
   {
     slug: "complete-renew-and-read-only",

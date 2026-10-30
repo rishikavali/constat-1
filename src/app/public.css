@@ -482,13 +482,9 @@
   padding: 50px 11%;
   gap: 0;
 }
-.auth-visual-content .logo-mark {
-  background: #111;
-  color: #fff;
-}
-.auth-visual-content .logo-mark span {
-  background: #fafafa;
-}
+.auth-visual-content .logo-mark-base { fill: #111; }
+.auth-visual-content .logo-mark-letter { fill: #fff; stroke: #fff; }
+.auth-visual-content .logo-mark-cutout { fill: #fafafa; }
 .auth-visual-content > .public-brand {
   width: max-content;
   color: #111;
