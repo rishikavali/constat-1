@@ -255,6 +255,7 @@ export function SearchInput({
 export function Table<T extends { id: string }>({
   rows,
   columns,
+  className,
   empty = "No records yet.",
   emptyDescription,
   action,
@@ -263,6 +264,7 @@ export function Table<T extends { id: string }>({
 }: {
   rows: T[];
   columns: { id?: string; title: string; render: (row: T) => React.ReactNode }[];
+  className?: string;
   empty?: string;
   emptyDescription?: string;
   action?: React.ReactNode;
@@ -278,12 +280,12 @@ export function Table<T extends { id: string }>({
   const current = Math.min(page, Math.max(0, count - 1));
   if (!rows.length)
     return (
-      <div className="panel">
+      <div className={clsx("panel", className)}>
         <Empty title={empty} description={emptyDescription} action={action} illustration={illustration} />
       </div>
     );
   return (
-    <div className="panel table-panel">
+    <div className={clsx("panel table-panel", className)}>
       <div className="table-scroll">
         <table>
           <thead>

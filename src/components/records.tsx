@@ -1,7 +1,7 @@
 "use client";
 import { SmartSelect } from "./smart-select";
 import { useState } from "react";
-import { Pencil, Trash2, Eye, Plus } from "lucide-react";
+import { ChevronDown, Pencil, Trash2, Eye, Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
   consumptionAreas,
@@ -78,15 +78,29 @@ export function RowActions({
   onDelete,
   disabled = false,
   record,
+  mobileMenuLabel,
 }: {
   onView?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
   disabled?: boolean;
   record?: TimedEntry;
+  mobileMenuLabel?: string;
 }) {
   const window = useEntryWindow(record, !!record && "date" in record);
   disabled = disabled || window.locked;
+  if (mobileMenuLabel) return (
+    <details className="mobile-machine-actions">
+      <summary aria-label={`Actions for ${mobileMenuLabel}`}>
+        Actions <ChevronDown size={14} aria-hidden="true" />
+      </summary>
+      <div className="mobile-machine-action-list">
+        {onView && <button type="button" onClick={onView}><Eye size={16} />View</button>}
+        {onEdit && <button type="button" disabled={disabled} onClick={onEdit}><Pencil size={16} />Edit</button>}
+        {onDelete && <button type="button" className="delete-button" disabled={disabled} onClick={onDelete}><Trash2 size={16} />Delete</button>}
+      </div>
+    </details>
+  );
   return (
     <div className="row-actions">
       {window.message && <small className="entry-window-notice">{window.message}</small>}
@@ -329,7 +343,16 @@ export function RecordsPage({
       ? [
           {
             title: "Machine",
-            render: (r) => <strong>{(r as Machine).name}</strong>,
+            render: (r) => <div className="machine-name-cell">
+              <strong>{(r as Machine).name}</strong>
+              <RowActions
+                record={r}
+                mobileMenuLabel={(r as Machine).name}
+                onView={() => setView(r)}
+                onEdit={writable ? () => setEditing(r) : undefined}
+                onDelete={writable ? () => setDeleting(r) : undefined}
+              />
+            </div>,
           },
           { title: "Type", render: (r) => (r as Machine).type },
           {
@@ -632,6 +655,7 @@ export function RecordsPage({
       )}
       <Table
         key={`${search}-${from}-${to}-${machine}-${selectedType}-${material}`}
+        className={kind === "machines" ? "machinery-records-table" : undefined}
         rows={rows}
         columns={columns}
         empty={search ? `No matching ${title.toLowerCase()} records` : `No ${title.toLowerCase()} records yet`}

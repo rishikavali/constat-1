@@ -365,6 +365,7 @@ function SupabaseMachineryPage({
       ) : (
         <Table
           key={`${projectId}-${search}-${selectedType}`}
+          className="machinery-records-table"
           rows={rows}
           empty={search || selectedType ? "No matching machinery" : "No machinery yet"}
           emptyDescription={search || selectedType ? "Try a different search or filter." : "Add equipment used on this site."}
@@ -380,7 +381,15 @@ function SupabaseMachineryPage({
           columns={[
             {
               title: "Machine",
-              render: (machine) => <strong>{machine.name}</strong>,
+              render: (machine) => <div className="machine-name-cell">
+                <strong>{machine.name}</strong>
+                <RowActions
+                  mobileMenuLabel={machine.name}
+                  onView={() => setViewing(machine)}
+                  onEdit={writable ? () => setEditing(machine) : undefined}
+                  onDelete={writable ? () => setDeleting(machine) : undefined}
+                />
+              </div>,
             },
             { title: "Type", render: (machine) => machine.type },
             {
