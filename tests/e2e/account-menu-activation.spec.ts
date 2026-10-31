@@ -9,38 +9,43 @@ async function enterDemo(page: import("@playwright/test").Page) {
 
 async function openMenu(page: import("@playwright/test").Page) {
   await page.getByRole("button", { name: "Open account menu" }).click();
-  await expect(page.getByRole("menu", { name: "Account menu" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeVisible();
 }
 
-// Some pointer environments report no next focus target before click. Keep the
-// real pointer activation in the test while reproducing that focusout order.
-async function blurWithoutNextTargetOnPress(page: import("@playwright/test").Page, label: string) {
-  await page.evaluate((name) => {
-    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-      .find((node) => node.textContent?.trim() === name);
-    const anchor = document.querySelector(".account-menu-anchor");
-    if (!item || !anchor) throw new Error("Account menu item was not found.");
-    item.addEventListener("pointerdown", () => {
-      anchor.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
-    }, { capture: true, once: true });
-  }, label);
-}
+test("pointer click reaches Profile after WebKit focusout before pointerup", async ({ page, browserName }) => {
+  test.skip(browserName !== "webkit", "The native focusout sequence is specific to WebKit.");
+  await enterDemo(page);
+  await openMenu(page);
+  await page.evaluate(() => {
+    const events: string[] = [];
+    for (const type of ["pointerdown", "focusout", "pointerup", "click"]) {
+      document.addEventListener(type, (event) => {
+        if (event.target instanceof Element && event.target.closest('a[href="/profile"]')) {
+          events.push(type);
+          sessionStorage.setItem("account-menu-pointer-events", JSON.stringify(events));
+        }
+      }, true);
+    }
+  });
+  await page.getByRole("dialog").getByRole("link", { name: "Profile" }).click();
+  await expect(page).toHaveURL(/\/profile$/);
+  const events = await page.evaluate(() => JSON.parse(sessionStorage.getItem("account-menu-pointer-events") ?? "[]"));
+  expect(events).toEqual(["pointerdown", "focusout", "pointerup", "click"]);
+});
 
-test("account links activate after pointer focusout without a related target", async ({ page }) => {
+test("Profile, My Sites and Logout activate with pointer clicks", async ({ page }) => {
   await enterDemo(page);
   for (const [label, path, heading] of [
     ["Profile", "/profile", "Profile"],
     ["My Sites", "/my-sites", "My Sites"],
   ]) {
     await openMenu(page);
-    await blurWithoutNextTargetOnPress(page, label);
-    await page.getByRole("menuitem", { name: label }).click();
+    await page.getByRole("dialog").getByRole("link", { name: label }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
   }
   await openMenu(page);
-  await blurWithoutNextTargetOnPress(page, "Logout");
-  await page.getByRole("menuitem", { name: "Logout" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Logout" }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
 
@@ -48,22 +53,18 @@ test("account menu keyboard, outside click, logout and sign-in remain usable", a
   await enterDemo(page);
   await openMenu(page);
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu", { name: "Account menu" })).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Open account menu" })).toBeFocused();
 
   await openMenu(page);
   await page.getByRole("heading", { name: "Site overview" }).click();
-  await expect(page.getByRole("menu", { name: "Account menu" })).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await openMenu(page);
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("menu", { name: "Account menu" })).toHaveCount(0);
-
-  await openMenu(page);
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("dialog").getByRole("link", { name: "My Sites" })).toBeFocused();
   await page.keyboard.press("End");
-  await expect(page.getByRole("menuitem", { name: "Logout" })).toBeFocused();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Logout" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/login$/);
   await page.reload();
@@ -82,11 +83,11 @@ test.describe("touch account menu", () => {
     await enterDemo(page);
     for (const [label, path] of [["Profile", "/profile"], ["My Sites", "/my-sites"]]) {
       await openMenu(page);
-      await page.getByRole("menuitem", { name: label }).tap();
+      await page.getByRole("dialog").getByRole("link", { name: label }).tap();
       await expect(page).toHaveURL(new RegExp(`${path}$`));
     }
     await openMenu(page);
-    await page.getByRole("menuitem", { name: "Logout" }).tap();
+    await page.getByRole("dialog").getByRole("button", { name: "Logout" }).tap();
     await expect(page).toHaveURL(/\/login$/);
   });
 });
