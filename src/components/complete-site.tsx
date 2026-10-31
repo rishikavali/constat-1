@@ -55,8 +55,8 @@ export function CompleteSiteButton({ project, label = "Complete site" }: { label
   </>;
 }
 
-export function CompletedSites({ projects, startDates = {}, dateError: startDateError = false }: { projects: WorkspaceProject[]; startDates?: Record<string, SiteStartDate>; dateError?: boolean }) {
-  const { selectWorkspace, supabase, role } = useStore();
+export function useCompletedSiteHolds(projects: WorkspaceProject[]) {
+  const { supabase } = useStore();
   const completed = projects.filter(p => p.status === "completed");
   const ids = completed.map(p => p.id).sort().join(",");
   const [holds, setHolds] = useState<Record<string, string>>({});
@@ -66,6 +66,13 @@ export function CompletedSites({ projects, startDates = {}, dateError: startDate
     void supabase.from("site_subscription_holds").select("project_id,phase").in("project_id",ids.split(",")).then(({ data }) => { if (active) setHolds(Object.fromEntries((data ?? []).map(h => [h.project_id,h.phase]))); });
     return () => { active = false; };
   }, [ids, supabase]);
+  return holds;
+}
+
+export function CompletedSites({ projects, startDates = {}, dateError: startDateError = false }: { projects: WorkspaceProject[]; startDates?: Record<string, SiteStartDate>; dateError?: boolean }) {
+  const { selectWorkspace, role } = useStore();
+  const completed = projects.filter(p => p.status === "completed");
+  const holds = useCompletedSiteHolds(projects);
   return <section className="content-section" aria-label="Completed sites">
     <h2>Completed sites</h2>
     {!completed.length ? <p className="muted">Completed sites will appear here with read-only access to their history.</p> :

@@ -19,7 +19,7 @@ import { renewalState, replacementRestriction, prepaidCoverageMessage, type Site
 type State = { status: string; effective_slots: number; period_end: string | null; subscription_status: string | null; requires_payment: boolean };
 type Management = SubscriptionDetails;
 
-export function SiteSubscription({ organizationId, project, actions, onPaid }: { organizationId: string; project: { id: string; name: string }; actions?: ReactNode; onPaid?: (projectId: string) => void }) {
+export function SiteSubscription({ organizationId, project, actions, onPaid, tableCells = false, statusNote }: { organizationId: string; project: { id: string; name: string }; actions?: ReactNode; onPaid?: (projectId: string) => void; tableCells?: boolean; statusNote?: ReactNode }) {
   const { supabase } = useStore();
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -115,9 +115,8 @@ export function SiteSubscription({ organizationId, project, actions, onPaid }: {
     } finally { setBusy(false); }
     await recoverPayment();
   }
-  return <section id={`subscription-${project.id}`} className="site-subscription" aria-label={`Subscription for ${project.name}`}>
-    <div className="site-subscription-summary">{rowStatus}</div>
-    <div className="site-row-actions">
+  const statusView = <div className="site-subscription-summary">{rowStatus}{statusNote}</div>;
+  const actionsView = <div className="site-row-actions">
       <SiteReadOnlyContext.Provider value={deleting || !state || !!error || state.requires_payment &&
         !(state.status === "paid" && !!state.period_end && Date.parse(state.period_end) > checkedAt)}>
         <SiteActionMenu name={project.name}>
@@ -127,8 +126,8 @@ export function SiteSubscription({ organizationId, project, actions, onPaid }: {
           <DeleteSiteButton project={{ ...project, organization_id: organizationId }} />
         </SiteActionMenu>
       </SiteReadOnlyContext.Provider>
-    </div>
-    <Modal open={open} onClose={() => { if (!busy) setOpen(false); }} title={`Subscription — ${project.name}`} description="Manage this site's subscription. Other sites are unaffected.">
+    </div>;
+  const managementDialog = <Modal open={open} onClose={() => { if (!busy) setOpen(false); }} title={`Subscription — ${project.name}`} description="Manage this site's subscription. Other sites are unaffected.">
       <div className="site-subscription-options">
         {summary}
         {access && <p><strong>{access.requiresPayment ? "Monthly · ₹2,999 per site, including GST" : "Free site"}</strong></p>}
@@ -154,6 +153,13 @@ export function SiteSubscription({ organizationId, project, actions, onPaid }: {
         </>}
 
       </div>
-    </Modal>
+    </Modal>;
+  if (tableCells) return <>
+    <td id={`subscription-${project.id}`} className="site-status-cell">{statusView}</td>
+    <td className="site-actions-cell">{actionsView}</td>
+    {managementDialog}
+  </>;
+  return <section id={`subscription-${project.id}`} className="site-subscription" aria-label={`Subscription for ${project.name}`}>
+    {statusView}{actionsView}{managementDialog}
   </section>;
 }

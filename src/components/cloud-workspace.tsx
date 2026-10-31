@@ -2,14 +2,16 @@
 import { SmartSelect } from "./smart-select";
 import { TrackingAccessEditor } from "./tracking-access";
 import { ProjectAccessEditor } from "./project-access";
-import { CompleteSiteButton, CompletedSites } from "./complete-site";
+import { CompleteSiteButton, useCompletedSiteHolds } from "./complete-site";
 import { EditSiteButton } from "./edit-site";
-import { SiteStartDateText, useSiteStartDates } from "./site-start-date";
+import { useSiteStartDates } from "./site-start-date";
+import { RenewSiteButton } from "./renew-site";
+import { useTabMotion } from "./interaction-motion";
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Copy, FolderKanban, Plus, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Plus, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { AuthGuard } from "./auth-guard";
 import { PublicBrand } from "./public-brand";
@@ -17,11 +19,13 @@ import { SiteSubscription } from "./site-subscriptions";
 import { RazorpayTestCheckout, useSiteCheckout } from "./razorpay-test-checkout";
 import { billingCheckoutVisible } from "@/lib/billing-mode";
 import { useStore } from "./store";
-import { Button, Field, Modal, PageHeading, Table } from "./ui";
+import { Badge, Button, Field, Modal, PageHeading, Table } from "./ui";
 import { EmptyIllustration } from "./empty-illustration";
 import { filterApprovedEmployees } from "@/lib/approved-employees";
 import { readAllRows } from "@/lib/supabase/read-all";
 import { TrackingActionMenu } from "./tracking-action-menu";
+import { searchSites, siteDirectoryPage, sitesInTab, type SiteDirectoryTab } from "@/lib/my-sites-directory";
+import { siteStartLabel } from "@/lib/site-start-date";
 
 export function CompanyOnboarding() {
   const {
@@ -156,8 +160,13 @@ export function CloudMySites() {
     selection,
     createProject,
     role,
+    selectWorkspace,
   } = useStore();
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<SiteDirectoryTab>("active");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const tabsRef = useTabMotion(tab);
   const startDates = useSiteStartDates(selection.companyId);
   const createRequest = useRef<string | null>(null);
   const [checkoutSite, setCheckoutSite] = useState<{ id: string; name: string; company: string } | null>(null);
@@ -170,54 +179,78 @@ export function CloudMySites() {
     location: "",
     description: "",
   });
-  const organization = workspace.organizations.find(
-    (row) => row.id === selection.companyId,
-  );
   const projects = workspace.projects.filter(
     (row) => row.organization_id === selection.companyId,
   );
-  const activeProjects = projects.filter(p => p.status !== "completed");
+  const activeProjects = sitesInTab(projects, "active");
+  const completedProjects = sitesInTab(projects, "completed");
+  const holds = useCompletedSiteHolds(projects);
+  const categoryProjects = tab === "active" ? activeProjects : completedProjects;
+  const matchingProjects = searchSites(categoryProjects, search);
+  const pageSize = 15;
+  const currentPage = siteDirectoryPage(matchingProjects.length, page, pageSize);
+  const visibleProjects = matchingProjects.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+  const pageCount = Math.ceil(matchingProjects.length / pageSize);
+  const chooseTab = (next: SiteDirectoryTab) => { setTab(next); setPage(0); };
+  const openAddSite = () => { checkout.reset(); setCheckoutSite(null); setOpen(true); };
   const set = (key: keyof typeof form, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
   return (
     <>
+      <div className="my-sites-page">
       <PageHeading
         title="My Sites"
-        description={`Sites for ${organization?.name ?? "your company"}. Use Current project in the header to switch active sites.`}
+        description="Manage your sites and their details."
+        hideIcon
         action={role === "Super Admin" && (
-          <Button disabled={saving} onClick={() => { checkout.reset(); setCheckoutSite(null); setOpen(true); }}>
+          <Button disabled={saving} onClick={openAddSite}>
             <Plus size={16} /> Add Site
           </Button>
         )}
       />
-      <div className="section-heading">
-        <h2>
-          <FolderKanban size={18} /> Active sites
-        </h2>
-        <span className="muted">{activeProjects.length} total</span>
+      <div ref={tabsRef} className="my-sites-tab-toolbar access-tabs">
+        <span className="tab-motion-indicator" aria-hidden="true" />
+        <div className="my-sites-tabs" role="tablist" aria-label="Site categories">
+          {(["active", "completed"] as const).map((item, index) => <button
+            key={item}
+            type="button"
+            role="tab"
+            id={`my-sites-tab-${item}`}
+            aria-controls="my-sites-results"
+            aria-selected={tab === item}
+            tabIndex={tab === item ? 0 : -1}
+            className={tab === item ? "selected" : ""}
+            onClick={() => chooseTab(item)}
+            onKeyDown={(event) => {
+              const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+              if (!keys.includes(event.key)) return;
+              event.preventDefault();
+              const next = event.key === "Home" ? 0 : event.key === "End" ? 1 :
+                (index + (event.key === "ArrowRight" ? 1 : -1) + 2) % 2;
+              const nextTab = (["active", "completed"] as const)[next];
+              chooseTab(nextTab);
+              event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+            }}
+          >{item === "active" ? "Active" : "Completed"}<span className="my-sites-tab-count">{item === "active" ? activeProjects.length : completedProjects.length}</span></button>)}
+        </div>
+        <label className="my-sites-search">
+          <Search size={16} aria-hidden="true" />
+          <input type="search" aria-label="Search sites" placeholder="Search sites…" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} />
+        </label>
       </div>
-      <div className="my-sites-table">
-        <Table
-          rows={activeProjects}
-          pageSize={Math.max(activeProjects.length, 15)}
-          empty={role === "Super Admin" ? "No active sites. Add a site or review completed sites below." : "No active construction sites assigned yet."}
-          illustration="sites"
-          action={role === "Super Admin" && <Button disabled={saving} onClick={() => { checkout.reset(); setCheckoutSite(null); setOpen(true); }}>Add Site</Button>}
-          columns={[
-            {
-              title: "Project name",
-              render: (project) => (
-                <div className="site-row-details">
-                  <strong>{project.name}</strong>
-                  <small className="cell-sub">{project.location}</small>
-                  <SiteStartDateText value={startDates.dates[project.id]} error={startDates.error} />
-                </div>
-              ),
-            },
-            ...(role === "Super Admin" ? [{
-              title: "Status",
-              render: (project: (typeof projects)[number]) => <SiteSubscription
+      <div className="tab-motion-body" id="my-sites-results" role="tabpanel" aria-labelledby={`my-sites-tab-${tab}`}>
+        {matchingProjects.length ? <div className="site-directory">
+          <table>
+            <thead><tr><th>Project</th><th>Location</th><th>Start date</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>{visibleProjects.map((project) => <tr key={project.id}>
+              <td className="site-project-cell"><div className="site-project-name"><strong>{project.name}</strong>{selection.projectId === project.id && <span className="site-current-label">Current site</span>}</div>
+                {role === "Super Admin" && project.status === "completed" && <Link href="/dashboard" onClick={() => selectWorkspace(project.organization_id, project.id)}>View history</Link>}
+              </td>
+              <td className="site-location-cell">{project.location}</td>
+              <td className="site-date-cell"><span className="mobile-site-date-label">Start date</span>{startDates.error ? "First-payment evidence unavailable" : siteStartLabel(startDates.dates[project.id])}</td>
+              {role === "Super Admin" ? <SiteSubscription
                 key={`${project.organization_id}:${project.id}`}
+                tableCells
                 organizationId={project.organization_id}
                 project={project}
                 onPaid={(projectId) => {
@@ -225,14 +258,27 @@ export function CloudMySites() {
                   setOpen(false); setCheckoutSite(null);
                   toast.success("Payment verified. Your site is ready for tracking.");
                 }}
-                actions={<><EditSiteButton project={project} /><CompleteSiteButton project={project} /></>}
-              />,
-            }] : []),
-          ]}
-        />
+                statusNote={holds[project.id] === "pausing" && <p role="alert">Read-only. Billing pause is not yet confirmed; retry completion.</p>}
+                actions={<><EditSiteButton project={project} />{project.status === "completed" ? holds[project.id] === "pausing" ? <CompleteSiteButton project={project} label="Retry completion" /> : <RenewSiteButton project={project} /> : <CompleteSiteButton project={project} />}</>}
+              /> : <><td className="site-status-cell"><Badge>{project.status === "completed" ? "Completed — read-only" : "Assigned"}</Badge></td><td className="site-actions-cell">{project.status === "completed" ? <Link href="/dashboard" onClick={() => selectWorkspace(project.organization_id, project.id)}>View history</Link> : <span className="muted">—</span>}</td></>}
+            </tr>)}</tbody>
+          </table>
+        </div> : <div className="my-sites-empty" role="status">
+          <strong>{search.trim() ? "No sites match your search." : tab === "completed" ? "No completed sites." : role === "Super Admin" ? "No active sites." : "No active construction sites assigned yet."}</strong>
+          <p>{search.trim() ? "Try another project name or location." : tab === "completed" ? "Completed sites will appear here with read-only history." : role === "Super Admin" ? "Add a site to start managing your projects." : "Ask your administrator for site access."}</p>
+        </div>}
+        <div className="my-sites-list-footer">
+          <span role="status">{search.trim() ? `${matchingProjects.length} ${matchingProjects.length === 1 ? "result" : "results"} in ${tab} sites` : `${categoryProjects.length} ${categoryProjects.length === 1 ? "site" : "sites"}`}</span>
+          {pageCount > 1 && <div className="my-sites-pagination">
+            <Button type="button" variant="secondary" aria-label="Previous page" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}><ChevronLeft size={16} /></Button>
+            <span>Page {currentPage + 1} of {pageCount}</span>
+            <Button type="button" variant="secondary" aria-label="Next page" disabled={currentPage >= pageCount - 1} onClick={() => setPage(currentPage + 1)}><ChevronRight size={16} /></Button>
+          </div>}
+        </div>
+        <p className="my-sites-switch-note">Switch sites using Current project in the header.</p>
       </div>
-      <CompletedSites projects={projects} startDates={startDates.dates} dateError={startDates.error} />
       {(startDates.error || Object.values(startDates.dates).some(date => date.status === "missing")) && <p role="status" className="info-note">Some first-payment dates could not be verified. <Button variant="secondary" onClick={startDates.retry}>Retry dates</Button></p>}
+      </div>
       <Modal
         open={open}
         onClose={() => setOpen(false)}

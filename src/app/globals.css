@@ -2702,10 +2702,50 @@ td strong {
 .project-access-options label { display: flex; align-items: flex-start; gap: 10px; overflow-wrap: anywhere; }
 .project-access-options input { flex-shrink: 0; min-height: 0; padding: 0; margin-top: 3px; }
 
-/* My Sites keeps each site's identity, entitlement and actions in one row. */
-.my-sites-table table { table-layout: fixed; }
-.my-sites-table th:first-child:not(:last-child) { width: 42%; }
-.my-sites-table td { vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+/* My Sites keeps the server-backed status and existing actions in aligned rows. */
+.my-sites-page .page-heading { margin-bottom: 18px; }
+.my-sites-page .page-heading > .btn { min-height: 40px; }
+.my-sites-tab-toolbar { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 12px; border-bottom: 1px solid var(--border); }
+.my-sites-tabs { display: flex; align-items: stretch; gap: 10px; }
+.my-sites-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 8px 12px; border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; }
+.my-sites-tabs button[aria-selected="true"] { color: var(--foreground); font-weight: 650; }
+.my-sites-tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; min-height: 22px; padding: 2px 6px; border-radius: 999px; background: var(--surface-muted); color: var(--foreground); font-size: 11px; }
+.my-sites-tab-toolbar .tab-motion-indicator { top: auto !important; bottom: -1px; height: 2px !important; border-radius: 0; background: var(--foreground); }
+.my-sites-search { display: flex; align-items: center; gap: 8px; width: min(280px, 100%); min-height: 38px; margin-bottom: 6px; padding: 0 11px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); color: var(--muted); }
+.my-sites-search:focus-within { border-color: var(--focus-ring); outline: 2px solid color-mix(in srgb, var(--focus-ring) 25%, transparent); }
+.my-sites-search input, .my-sites-search input:focus { flex: 1; min-width: 0; width: 100%; padding: 8px 0; border: 0; outline: 0; box-shadow: none; background: transparent; font-size: 12px; }
+.site-directory { border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: var(--background); }
+.site-directory table { table-layout: fixed; min-width: 0; white-space: normal; }
+.site-directory th:nth-child(1) { width: 25%; }
+.site-directory th:nth-child(2) { width: 19%; }
+.site-directory th:nth-child(3) { width: 18%; }
+.site-directory th:nth-child(4) { width: 22%; }
+.site-directory th:nth-child(5) { width: 16%; }
+.site-directory td { vertical-align: middle; white-space: normal; overflow-wrap: anywhere; padding: 11px 14px; }
+.site-directory tbody tr:last-child td { border-bottom: 0; }
+.site-project-name { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 9px; }
+.site-project-name strong { font-size: 12px; }
+.site-current-label { display: inline-flex; align-items: center; min-height: 21px; padding: 2px 7px; border-radius: 4px; background: var(--surface-muted); color: var(--muted); font-size: 10px; white-space: nowrap; }
+.site-project-cell > a { display: inline-block; margin-top: 5px; font-size: 11px; }
+.site-directory .site-subscription-summary { min-width: 0; }
+.site-directory .site-subscription-summary .badge { max-width: 100%; white-space: normal; }
+.site-directory .site-subscription-summary p[role="alert"] { margin-top: 5px; color: var(--status-red-text); font-size: 11px; }
+.site-directory .site-row-actions { min-width: 0; }
+.site-directory .site-row-actions > .btn { white-space: nowrap; }
+.site-directory .site-row-actions > .btn svg { flex: none; }
+.site-directory .site-actions-cell > a { font-size: 11px; }
+.mobile-site-date-label { display: none; }
+.my-sites-empty { padding: 22px 18px; border: 1px solid var(--border); border-radius: 7px; }
+.my-sites-empty strong { font-size: 13px; }
+.my-sites-empty p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+.my-sites-list-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; color: var(--muted); font-size: 11px; }
+.my-sites-pagination { display: flex; align-items: center; gap: 8px; }
+.my-sites-pagination .btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; min-height: 32px; padding: 0; }
+.my-sites-switch-note { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+:root[data-theme="dark"] .my-sites-page :is(.site-directory, .my-sites-empty) { background: var(--background); border-color: #56595f; }
+:root[data-theme="dark"] .my-sites-page .site-directory thead { background: #ffffff08; }
+:root[data-theme="dark"] .my-sites-page .my-sites-tab-count { background: #292b2f; }
+:root[data-theme="dark"] .my-sites-page .my-sites-tab-toolbar .tab-motion-indicator { background: var(--foreground); box-shadow: none; }
 .site-row-details .cell-sub { margin-top: 5px; font-size: 11px; }
 .site-subscription { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; scroll-margin-top: 24px; }
 .site-subscription > .site-subscription-summary { flex: 1 1 190px; }
@@ -2726,12 +2766,33 @@ td strong {
 .site-subscription-options .form-actions { margin: 0; padding: 0; border: 0; flex-wrap: wrap; }
 .site-subscription-options .form-actions .btn { flex: 1 1 180px; }
 @media (max-width: 700px) {
-  .my-sites-table table { min-width: 0; }
-  .my-sites-table thead { display: none; }
-  .my-sites-table tbody, .my-sites-table tr, .my-sites-table td { display: block; width: 100%; }
-  .my-sites-table tr + tr { border-top: 1px solid var(--border); }
-  .my-sites-table td { padding: 16px; border: 0; }
-  .my-sites-table td + td { padding-top: 0; }
+  .my-sites-page .page-heading { align-items: flex-start; flex-wrap: wrap; gap: 10px; }
+  .my-sites-page .page-heading > .btn { width: 100%; min-height: 42px; }
+  .my-sites-tab-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; border: 0; }
+  .my-sites-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: var(--surface-muted); }
+  .my-sites-tabs button { min-height: 44px; }
+  .my-sites-tab-toolbar .tab-motion-indicator { top: 0 !important; bottom: auto; height: 44px !important; border-radius: 6px; background: var(--background); border-bottom: 2px solid var(--foreground); }
+  .my-sites-search { width: 100%; min-height: 42px; margin: 0; }
+  .my-sites-search input { font-size: 16px; }
+  .site-directory { border: 0; overflow: visible; }
+  .site-directory table, .site-directory tbody { display: block; width: 100%; }
+  .site-directory thead { display: none; }
+  .site-directory tbody { display: grid; gap: 10px; }
+  .site-directory tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: 8px 10px; min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); }
+  .site-directory tbody tr:last-child td { border-bottom: 0; }
+  .site-directory td { display: block; min-width: 0; width: auto; padding: 0; border: 0; }
+  .site-project-cell { grid-column: 1; grid-row: 1; }
+  .site-project-name strong { font-size: 15px; }
+  .site-location-cell { grid-column: 1 / -1; grid-row: 2; color: var(--muted); font-size: 12px; }
+  .site-date-cell { grid-column: 1 / -1; grid-row: 3; display: grid !important; gap: 4px; padding-top: 9px !important; border-top: 1px solid var(--border) !important; font-size: 12px; }
+  .mobile-site-date-label { display: block; color: var(--muted); font-size: 11px; }
+  .site-status-cell { grid-column: 2; grid-row: 1; max-width: 132px; }
+  .site-status-cell .badge { font-size: 10px; }
+  .site-status-cell .site-subscription-summary p[role="status"] { font-size: 11px; }
+  .site-actions-cell { grid-column: 1 / -1; grid-row: 4; }
+  .site-directory .site-row-actions, .site-directory .site-row-actions > .btn { width: 100%; }
+  .site-directory .site-row-actions > .btn { justify-content: space-between; min-height: 40px; }
+  :root[data-theme="dark"] .my-sites-page .site-directory tbody tr { border-color: #56595f; background: var(--background); }
 }
 /* Account settings are independent of the selected site's tracking layout. */
 .profile-sections { display: grid; gap: 20px; max-width: 760px; }

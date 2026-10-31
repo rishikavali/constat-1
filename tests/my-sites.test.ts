@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSeed } from "../src/lib/seed";
 import type { Database } from "../src/lib/models";
 import config from "../next.config";
+import { searchSites, siteDirectoryPage, sitesInTab } from "../src/lib/my-sites-directory";
 
 const store = vi.hoisted(() => ({
   mode: "supabase",
@@ -119,7 +120,7 @@ beforeEach(() => {
 describe("consolidated My Sites", () => {
   it("uses Project name and location without showing the legacy site name", () => {
     const html = render();
-    expect(html).toContain("Project name");
+    expect(html).toContain("<th>Project</th>");
     expect(html).toContain("Test location");
     expect(html).not.toMatch(/Location selected|Location other|Location finished/);
     for (const role of ["Super Admin", "Employee"]) {
@@ -141,13 +142,15 @@ describe("consolidated My Sites", () => {
     expect(completionRows).toEqual(["selected", "other"]);
     expect(html).toContain('id="subscription-selected"');
     expect(html).toContain('id="subscription-other"');
-    expect(html).toContain('id="subscription-finished"');
+    expect(html).not.toContain('id="subscription-finished"');
+    expect(html).toContain('id="my-sites-tab-completed"');
+    expect(html).toContain('my-sites-tab-count">1</span>');
     expect(html).not.toContain("Site unrelated");
-    expect(html).toContain("Renew site");
+    expect(html).toContain("Current site");
     expect(html).not.toMatch(
       /Select project|Open site|<th>Selection<\/th>|>Selected</,
     );
-    expect(links.filter((link) => link.href === "/dashboard")).toHaveLength(1);
+    expect(links.filter((link) => link.href === "/dashboard")).toHaveLength(0);
     expect(store.selectWorkspace).not.toHaveBeenCalled();
   });
 
@@ -168,29 +171,30 @@ describe("consolidated My Sites", () => {
     expect(html).not.toContain("Check payment evidence");
   });
 
-  it("keeps payment-option anchors available for sites beyond the former table page size", () => {
+  it("paginates large active lists while retaining their full category count", () => {
     store.workspace.projects = Array.from({ length: 16 }, (_, i) => project(`site-${i}`));
     const html = render();
-    expect(html).toContain('id="subscription-site-15"');
-    expect(completionRows).toHaveLength(16);
+    expect(html).toContain('id="subscription-site-14"');
+    expect(html).not.toContain('id="subscription-site-15"');
+    expect(html).toContain('my-sites-tab-count">16</span>');
+    expect(html).toContain("Page 1 of 2");
+    expect(completionRows).toHaveLength(15);
   });
 
-  it("keeps the completed site's explicit history action targeting that site", () => {
-    render();
-    const history = links.find((link) => link.children === "View history");
-    expect(history?.href).toBe("/dashboard");
-    history?.onClick?.();
-    expect(store.selectWorkspace).toHaveBeenCalledExactlyOnceWith(
-      "company",
-      "finished",
-    );
+  it("puts only lifecycle-completed sites in the Completed category", () => {
+    const projects = store.workspace.projects as Parameters<typeof sitesInTab>[0];
+    expect(sitesInTab(projects, "completed").map((site) => site.id)).toEqual(["finished"]);
+    expect(sitesInTab(projects, "active").map((site) => site.id)).toEqual(["selected", "other", "unrelated"]);
+    const restricted = project("restricted", "read_only") as unknown as typeof projects[number];
+    expect(sitesInTab([restricted], "active")).toHaveLength(1);
+    expect(sitesInTab([restricted], "completed")).toHaveLength(0);
   });
 
   it("shows employees their sites/history without creation, completion, renewal or billing controls", () => {
     store.role = "Employee";
     const html = render();
     expect(html).toContain("Site other");
-    expect(html).toContain("View history");
+    expect(html).toContain("Completed");
     expect(html).not.toMatch(
       /Add Site|Edit site|Complete site|Renew site|Manage subscription|Site subscriptions|<th>Completion<\/th>|Open site|Selected/,
     );
@@ -205,15 +209,23 @@ describe("consolidated My Sites", () => {
     expect(html).not.toContain("Add Site");
   });
 
-  it("retains completed history and renewal when no active sites remain", () => {
+  it("keeps Completed available when no active sites remain", () => {
     store.workspace.projects = [project("finished", "completed")];
     const html = render();
     expect(html).toContain("No active sites.");
-    expect(html).toContain("View history");
-    expect(html).toContain("Renew site");
-    expect(html).toContain("Delete site");
-    expect(html).toMatch(/disabled=""[^>]*>Edit site/);
+    expect(html).toContain('my-sites-tab-count">1</span>');
+    expect(html).not.toContain("Site finished");
     expect(completionRows).toEqual([]);
+  });
+
+  it("searches project name and location without changing counts and clamps pagination", () => {
+    const sites = store.workspace.projects as Parameters<typeof searchSites>[0];
+    expect(searchSites(sites, "  SITE OTHER ").map((site) => site.id)).toEqual(["other"]);
+    expect(searchSites(sites, "test LOCATION").map((site) => site.id)).toHaveLength(4);
+    expect(searchSites(sites, "no match")).toHaveLength(0);
+    expect(siteDirectoryPage(16, 4, 15)).toBe(1);
+    expect(siteDirectoryPage(0, 4, 15)).toBe(0);
+    expect(siteDirectoryPage(16, -1, 15)).toBe(0);
   });
 
   it("retains demo management tools without an active-site selection action", () => {

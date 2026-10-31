@@ -1005,6 +1005,56 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   box-shadow: none;
 }
 
+/* My Sites uses the shared tab motion with a compact directory toolbar. */
+.app-shell .my-sites-tab-toolbar.access-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+.app-shell .my-sites-tabs button {
+  position: relative;
+  z-index: 1;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.app-shell .my-sites-tab-toolbar.access-tabs.tab-motion-ready .my-sites-tabs button[aria-selected="true"] {
+  color: var(--foreground);
+}
+.app-shell .my-sites-tab-toolbar .tab-motion-indicator {
+  top: auto !important;
+  bottom: -1px;
+  height: 2px !important;
+  border-radius: 0;
+  background: var(--foreground);
+  box-shadow: none;
+}
+@media (max-width: 700px) {
+  .app-shell .my-sites-tab-toolbar.access-tabs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    border: 0;
+  }
+  .app-shell .my-sites-tabs button { min-height: 44px; }
+  .app-shell .my-sites-tab-toolbar .tab-motion-indicator {
+    top: 0 !important;
+    bottom: auto;
+    height: 44px !important;
+    border-radius: 6px;
+    background: var(--background);
+    border: 0;
+    border-bottom: 2px solid var(--foreground);
+  }
+}
+
 /* Dashboard content follows the compact Attendance rhythm in either theme. */
 .dashboard-page .page-heading { margin-bottom: 10px; }
 .dashboard-page .page-heading-main > .icon-tile { display: none !important; }
