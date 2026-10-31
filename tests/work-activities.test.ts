@@ -117,7 +117,7 @@ describe("individual Daily Work activities", () => {
       createElement(WorkActivitiesPage, { projectId: site }),
     );
     expect(html).toContain("No work activities yet");
-    expect(html).toContain("Add work activity");
+    expect(html).not.toContain("Add work activity");
     expect(html).toContain('href="/work"');
     const legacy = {
       ...defaultMetricConfiguration(before, site, "work"),
@@ -230,7 +230,7 @@ describe("individual Daily Work activities", () => {
     state.role = "Employee";
     state.trackingMetricIds = grants;
     const html = renderToStaticMarkup(
-      createElement(WorkActivitiesPage, { projectId: site, add: true }),
+      createElement(WorkActivitiesPage, { projectId: site }),
     );
     expect(html).not.toContain("Save activity");
     expect(html).toContain('href="/work"');
@@ -240,7 +240,7 @@ describe("individual Daily Work activities", () => {
     state.readOnly = true;
     expect(
       renderToStaticMarkup(
-        createElement(WorkActivitiesPage, { projectId: site, add: true }),
+        createElement(WorkActivitiesPage, { projectId: site }),
       ),
     ).not.toContain("Save activity");
     state.readOnly = false;
@@ -251,7 +251,7 @@ describe("individual Daily Work activities", () => {
     state.db = repo.getSnapshot();
     expect(
       renderToStaticMarkup(
-        createElement(WorkActivitiesPage, { projectId: site, add: true }),
+        createElement(WorkActivitiesPage, { projectId: site }),
       ),
     ).not.toContain("Save activity");
   });

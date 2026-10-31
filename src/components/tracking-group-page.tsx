@@ -2,7 +2,8 @@
 
 import { visibleTrackingGroups } from "@/lib/tracking-group-navigation";
 import { useStore } from "./store";
-import { Empty, PageHeading } from "./ui";
+import { Empty } from "./ui";
+import { TrackingOverviewHeader } from "./tracking-overview-header";
 import { TrackingGroupOverview } from "./tracking-group-overview";
 
 const defaultDescriptions: Record<string, string> = {
@@ -39,7 +40,9 @@ export function TrackingGroupPage({
 
   return (
     <>
-      <PageHeading
+      <TrackingOverviewHeader
+        projectId={projectId}
+        groupId={group.id}
         title={group.name}
         description={
           group.description ||

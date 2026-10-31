@@ -144,8 +144,8 @@ describe("tracking group summaries", () => {
     for (const id of ["Machinery", "Attendance", "Accounts", "Site Operations"]) {
       const html = render(id);
       expect(html).toContain('class="group-overview"');
-      expect(html).toContain("Selected period");
-      expect(html.match(/aria-label="Date range"/g)).toHaveLength(1);
+      expect(html).not.toContain("Selected period");
+      expect(html).not.toContain("group-overview-note");
       expect(html).not.toContain(" · Latest ");
       for (const item of groups().find((group) => group.id === id)!.items)
         expect(html).toContain(`href="${item.href}"`);
@@ -164,6 +164,7 @@ describe("tracking group summaries", () => {
 
     const machinery = render("Machinery");
     expect(machinery).toContain("records added in this period");
+    expect(machinery).toContain('aria-label="About Machinery"');
     expect(card(machinery, "/machinery")).toContain("Records added");
     expect(card(machinery, "/machinery")).toContain("Active records added");
     expect(card(machinery, "/diesel")).toContain("Diesel filled");
@@ -172,6 +173,7 @@ describe("tracking group summaries", () => {
 
     const workforce = render("Attendance");
     expect(workforce).toContain("missing records are not zero");
+    expect(workforce).toContain('aria-label="About Daily Attendance"');
     expect(card(workforce, "/employees")).toContain("Records added");
     expect(card(workforce, "/attendance")).toContain("Attendance of marked employees");
     expect(card(workforce, "/attendance")).toContain("group-stat-values--3");
@@ -183,6 +185,7 @@ describe("tracking group summaries", () => {
     expect(card(render("Accounts"), "/accounts")).toContain("group-stat-values--1");
     const operations = render("Site Operations");
     expect(operations).toContain("unresolved means those reports remain open");
+    expect(operations).toContain('aria-label="About Reports / Issues"');
     expect(card(operations, "/issues")).toContain("Still unresolved");
   });
 
@@ -507,6 +510,6 @@ describe("tracking group summaries", () => {
     state.readOnly = true;
     html = render("Materials");
     expect(html).toContain('href="/cement"');
-    expect(html).toContain("Selected period");
+    expect(html).not.toContain("Selected period");
   });
 });

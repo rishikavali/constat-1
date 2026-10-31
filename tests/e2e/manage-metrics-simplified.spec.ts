@@ -45,9 +45,8 @@ test("Manage Metrics keeps search, editing, defaults and recovery behind compact
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("button", { name: "Load defaults" }).click();
-  await expect(page.getByRole("alertdialog")).toContainText("No records will be erased.");
-  await page.getByRole("alertdialog").getByRole("button", { name: "Load defaults" }).click();
-  await expect(page.locator(".tracking-workspace-notice")).toContainText("Defaults restored.");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.locator(".tracking-workspace-notice")).toHaveText("All default tracking groups and metrics are already available.");
   await page.getByRole("button", { name: /Site Operations 2 metrics/ }).click();
   await page.getByRole("button", { name: "Actions for Stores" }).click();
   await page.getByRole("menuitem", { name: "Remove" }).click();
@@ -62,4 +61,37 @@ test("Manage Metrics keeps search, editing, defaults and recovery behind compact
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(page.getByRole("button", { name: "Load defaults" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add tracking group" })).toBeVisible();
+});
+
+test("Load defaults adds missing templates without restoring soft removals or creating categories", async ({ page }) => {
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.evaluate(() => {
+    const key = "constat.database.v1";
+    const db = JSON.parse(localStorage.getItem(key)!);
+    const site = db.projects[0].id;
+    const settings = db.trackingWorkspaces.find((row: { projectId: string }) => row.projectId === site) ?? {
+      id: site, projectId: site, defaultsVersion: 2, hiddenItems: [], customItems: [],
+      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    };
+    settings.hiddenItems = ["steel", "labour"];
+    settings.deletedItems = ["steel"];
+    db.trackingWorkspaces = [...db.trackingWorkspaces.filter((row: { projectId: string }) => row.projectId !== site), settings];
+    localStorage.setItem(key, JSON.stringify(db));
+  });
+  await page.goto("/custom-tracking");
+  await page.getByRole("button", { name: "Load defaults" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("Steel");
+  await expect(page.getByRole("alertdialog")).toContainText("Items in Removed items remain removed.");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Load defaults" }).click();
+  await expect(page.locator(".tracking-workspace-notice")).toContainText("Missing default tracking groups and metrics were added.");
+  await page.getByRole("button", { name: "Materials 4 metrics" }).click();
+  await expect(page.getByRole("link", { name: "Steel" })).toBeVisible();
+  await page.getByRole("button", { name: "Workforce 3 metrics" }).click();
+  await expect(page.getByRole("link", { name: "Labour Count / Day" })).toHaveCount(0);
+  const categories = await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!).accountCategories);
+  await page.getByRole("button", { name: "Load defaults" }).click();
+  await expect(page.locator(".tracking-workspace-notice")).toHaveText("All default tracking groups and metrics are already available.");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!).accountCategories)).toEqual(categories);
 });

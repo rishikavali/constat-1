@@ -1,10 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, RotateCcw, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import {
-  loadTrackingDefaults,
+  addMissingTrackingDefaults,
+  missingTrackingDefaults,
+  trackingGroupName,
+  trackingItems,
   trackingWorkspaceSchema,
   trackingGroups,
   type SiteTrackingGroup,
@@ -56,6 +59,7 @@ export function TrackingWorkspaceSettings({
   const isAdmin = !useStore().readOnly && role === "Super Admin";
   const [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
+  const [errorNotice, setErrorNotice] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
   const [defaultEditor, setDefaultEditor] = useState<{ id: DefaultMetricId; settings: TrackingWorkspace } | null>(null);
   const [groupEditor, setGroupEditor] = useState<
@@ -65,10 +69,22 @@ export function TrackingWorkspaceSettings({
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const [searchExpansion, setSearchExpansion] = useState<Record<string, boolean>>({});
   const [removedOpen, setRemovedOpen] = useState(false);
+  useEffect(() => {
+    const group = new URLSearchParams(window.location.search).get("group");
+    if (!group) return;
+    const frame = requestAnimationFrame(() => setExpandedGroup(group));
+    return () => cancelAnimationFrame(frame);
+  }, [projectId]);
+  useEffect(() => {
+    if (!expandedGroup || new URLSearchParams(window.location.search).get("group") !== expandedGroup) return;
+    const frame = requestAnimationFrame(() => document.getElementById(`manage-group-${encodeURIComponent(expandedGroup)}`)?.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(frame);
+  }, [expandedGroup]);
   async function save(next: TrackingWorkspace, message: string) {
     if (busy) return false;
     setBusy(true);
     setNotice("");
+    setErrorNotice("");
     try {
       validateDefaultConfiguration(db, projectId, next);
       await saveOperationalRecord("trackingWorkspaces", {
@@ -78,11 +94,9 @@ export function TrackingWorkspaceSettings({
       setNotice(message);
       return true;
     } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Could not update this site's metrics.",
-      );
+      const message = error instanceof Error ? error.message : "Could not update this site's metrics.";
+      setErrorNotice(message);
+      toast.error(message);
       return false;
     } finally {
       setBusy(false);
@@ -119,21 +133,24 @@ export function TrackingWorkspaceSettings({
     });
   }
   function defaults() {
-    const changed = layout.groups
-      .filter((group) => !group.custom)
-      .flatMap((group) =>
-        group.items
-          .filter((item) => !item.definition && (group.hidden || item.hidden))
-          .map((item) => item.label),
-      );
+    const missing = missingTrackingDefaults(settings);
+    if (!missing.groups.length && !missing.items.length) {
+      setErrorNotice("");
+      setNotice("All default tracking groups and metrics are already available.");
+      return;
+    }
+    const names = [
+      ...missing.groups.map((id) => `${trackingGroupName(id)} group`),
+      ...missing.items.map((id) => trackingItems.find((item) => item.id === id)?.label ?? id),
+    ];
     setPending({
       title: "Load defaults?",
       label: "Load defaults",
-      description: `Restore the original default group and metric names, placements and visibility for this site${changed.length ? `, including ${changed.join(", ")}` : ""}. Deleted default templates will also be re-added with empty data. Active custom groups and metrics stay as they are. Removed custom items and all retained records stay in the bottom section. Additional fields and their recorded values will be kept. No records will be erased.`,
+      description: `Re-add missing default templates: ${names.join(", ")}. Existing names, fields, placements, custom groups and records stay as they are. Items in Removed items remain removed. Permanently deleted records cannot be recovered. Expense categories are not changed.`,
       run: () =>
         save(
-          loadTrackingDefaults(settings),
-          "Defaults restored. Removed custom items and retained records were kept.",
+          addMissingTrackingDefaults(settings),
+          "Missing default tracking groups and metrics were added. Existing configuration and records were kept.",
         ),
     });
   }
@@ -259,7 +276,7 @@ export function TrackingWorkspaceSettings({
           {query && <button type="button" aria-label="Clear search" onClick={() => { setQuery(""); setSearchExpansion({}); }}><X size={15} /></button>}
         </label>
         {isAdmin && <div className="tracking-workspace-actions">
-          <Button variant="secondary" disabled={busy} onClick={defaults}><RotateCcw size={16} /> Load defaults</Button>
+          <Button variant="secondary" disabled={busy} onClick={defaults}><RotateCcw size={16} /> {busy && pending?.title === "Load defaults?" ? "Loading defaults…" : "Load defaults"}</Button>
           <Button variant="secondary" disabled={busy} onClick={() => setGroupEditor({ group: "new", settings })}><Plus size={16} /> Add tracking group</Button>
         </div>}
       </div>
@@ -271,7 +288,7 @@ export function TrackingWorkspaceSettings({
       <div className="tracking-workspace-groups" aria-busy={busy}>
         {displayedGroups.map(({ group, items, total }) => {
           const expanded = term ? (searchExpansion[group.id] ?? true) : expandedGroup === group.id;
-          return <TrackingAccordion key={group.id} title={group.name} count={`${total} ${group.id === "Daily Work" ? (total === 1 ? "activity" : "activities") : (total === 1 ? "metric" : "metrics")}`} expanded={expanded} onToggle={() => {
+          return <TrackingAccordion key={group.id} id={`manage-group-${encodeURIComponent(group.id)}`} title={group.name} count={`${total} ${group.id === "Daily Work" ? (total === 1 ? "activity" : "activities") : (total === 1 ? "metric" : "metrics")}`} expanded={expanded} onToggle={() => {
             if (term) setSearchExpansion((current) => ({ ...current, [group.id]: !expanded }));
             else setExpandedGroup((current) => current === group.id ? null : group.id);
           }} actions={isAdmin && <TrackingActionMenu name={`${group.name} group`} disabled={busy} onEdit={() => setGroupEditor({ group, settings })} onRemove={() => removeGroup(group)} />}>
@@ -315,7 +332,7 @@ export function TrackingWorkspaceSettings({
           description={pending.description}
           busy={busy}
           confirmLabel={pending.label}
-          busyLabel="Working…"
+          busyLabel={pending.title === "Load defaults?" ? "Loading defaults…" : "Working…"}
           variant={pending.destructive ? "danger" : "primary"}
           onConfirm={() =>
             void pending.run().then((done) => {
@@ -363,6 +380,7 @@ export function TrackingWorkspaceSettings({
         if(!await save(next,`${config.name} configured.`))throw new Error("The configuration was not saved. Check the error and try again.");
       }}/>}
       {notice && <p className="tracking-workspace-notice" role="status">{notice}</p>}
+      {errorNotice && <p className="tracking-workspace-notice error-message" role="alert">{errorNotice}</p>}
     </section>
   );
 }

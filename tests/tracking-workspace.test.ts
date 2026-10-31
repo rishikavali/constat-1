@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createSeed } from "../src/lib/seed";
 import { Repository } from "../src/lib/repository";
 import {
+  addMissingTrackingDefaults,
+  missingTrackingDefaults,
   loadTrackingDefaults,
   siteTrackingWorkspace,
   workspaceTrackingItems,
@@ -22,6 +24,31 @@ function setup() {
   return repo;
 }
 describe("site workspace tracking", () => {
+  it("re-adds only permanently deleted defaults while preserving soft removals and customization", () => {
+    const repo = setup();
+    const db = repo.getSnapshot();
+    const site = db.projects[0].id;
+    const settings = {
+      ...siteTrackingWorkspace(db, site),
+      hiddenItems: ["steel", "labour"] as ("steel" | "labour")[],
+      deletedItems: ["steel"] as ["steel"],
+      hiddenGroups: ["Materials", "Accounts"],
+      deletedGroups: ["Materials"] as ["Materials"],
+      defaultGroupOverrides: [{ id: "Machinery" as const, name: "Equipment", description: "Custom name" }],
+    };
+    expect(missingTrackingDefaults(settings)).toEqual({ groups: ["Materials"], items: ["steel"] });
+    const next = addMissingTrackingDefaults(settings);
+    expect(next.hiddenItems).toEqual(["labour"]);
+    expect(next.hiddenGroups).toEqual(["Accounts"]);
+    expect(next.defaultGroupOverrides).toEqual(settings.defaultGroupOverrides);
+    expect(next.customItems).toEqual(settings.customItems);
+    expect(addMissingTrackingDefaults(next)).toEqual(next);
+    repo.save("trackingWorkspaces", next);
+    expect(workspaceTrackingItems(repo.getSnapshot(), site).some((item) => item.id === "steel")).toBe(true);
+    expect(workspaceTrackingItems(repo.getSnapshot(), site).some((item) => item.id === "labour")).toBe(false);
+    expect(repo.getSnapshot().accounts).toEqual(db.accounts);
+    expect(repo.getSnapshot().accountCategories).toEqual(db.accountCategories);
+  });
   it("hides a link while preserving records, scopes choices, and restores defaults idempotently", () => {
     const repo = setup();
     const before = structuredClone(repo.getSnapshot());

@@ -78,7 +78,7 @@ export function OperationsOverview({
           title="Site operations"
           message="No work, equipment use, expenses or consumption entries in this period, and no site issues yet."
           href={readOnly ? undefined : "/work-activities"}
-          action={readOnly ? undefined : "Record daily work"}
+          action={readOnly ? undefined : "View daily work"}
         />
       </section>
     );

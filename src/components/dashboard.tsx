@@ -29,7 +29,8 @@ import { useStore } from "./store";
 import { configuredMaterialInventory } from "@/lib/versioned-tracking";
 import { statistics } from "@/lib/statistics";
 import { displayDate, money, number } from "@/lib/format";
-import { ReportingDateRange, useReportingPeriod } from "./reporting-period";
+import { useReportingPeriod } from "./reporting-period";
+import { OverviewHeader } from "./overview-header";
 import { Button, PageHeading, Stat } from "./ui";
 import {
   defaultMetricSummaries,
@@ -357,15 +358,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
   const workforceMax = Math.max(s.present, s.labourers, 1);
   return (
     <div className="dashboard-page">
-      <div className="dashboard-heading">
-        <PageHeading
-          title="Site overview"
-          description={`A clear picture of your site, all in one place.`}
-        />
-      </div>
-      <div className="dashboard-toolbar">
-        <div className="dashboard-date-options"><ReportingDateRange compact summary /></div>
-      </div>
+      <OverviewHeader title="Site overview" description="A clear picture of your site, all in one place." />
       {from > to && (
         <p className="error-message">
           {outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}
@@ -680,7 +673,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
               title="Material records"
               message="No material receipts or consumption entries yet."
               href={readOnly ? undefined : "/materials"}
-              action={readOnly ? undefined : "Add a material entry"}
+              action={readOnly ? undefined : "View material records"}
             />
           ) : !stock.some((row) => presence.materials.has(row.material)) ? (
             <DashboardEmptySection

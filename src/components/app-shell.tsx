@@ -505,7 +505,7 @@ export function AppShell() {
       <MachineryPage key={projectId} {...props} />
     ) : pathname === "/work-activities" || pathname === "/work-activities/new" ? (
       <CloudDomainGate domains={["customTracking"]}>
-        <WorkActivitiesPage key={`${projectId}:${pathname}`} projectId={projectId} add={pathname.endsWith("/new")} />
+        <WorkActivitiesPage key={`${projectId}:${pathname}`} projectId={projectId} />
       </CloudDomainGate>
     ) : pathname.startsWith("/tracking-groups/") ? (
       <CloudDomainGate domains={["customTracking"]}>

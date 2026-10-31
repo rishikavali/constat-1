@@ -9,6 +9,7 @@ import { interactionEase, useReducedMotion } from "./interaction-motion";
 gsap.registerPlugin(useGSAP);
 
 export function TrackingAccordion({
+  id,
   title,
   count,
   expanded,
@@ -17,6 +18,7 @@ export function TrackingAccordion({
   children,
   className = "",
 }: {
+  id?: string;
   title: string;
   count: string;
   expanded: boolean;
@@ -54,7 +56,7 @@ export function TrackingAccordion({
   }, { dependencies: [expanded, reduced], scope: panelRef });
 
   return (
-    <section className={`tracking-accordion ${className}`}>
+    <section id={id} className={`tracking-accordion ${className}`}>
       <div className="tracking-accordion-heading">
         <h3>
           <button type="button" className="tracking-accordion-toggle" aria-expanded={expanded} aria-controls={panelId} onClick={onToggle}>

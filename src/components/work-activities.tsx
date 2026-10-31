@@ -1,9 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Plus } from "lucide-react";
 import {
   siteTrackingWorkspace,
   workspaceTrackingGroups,
@@ -11,21 +8,16 @@ import {
 } from "@/lib/tracking-workspace";
 import { permittedTrackingItems } from "@/lib/tracking-access";
 import { useStore } from "./store";
-import { MetricForm } from "./custom-tracking";
-import { Button, PageHeading } from "./ui";
+import { TrackingOverviewHeader } from "./tracking-overview-header";
 import { EmptyIllustration } from "./empty-illustration";
 import { TrackingGroupOverview } from "./tracking-group-overview";
 
 export function WorkActivitiesPage({
   projectId,
-  add = false,
 }: {
   projectId: string;
-  add?: boolean;
 }) {
   const { db, role, readOnly, trackingMetricIds } = useStore();
-  const [adding, setAdding] = useState(add);
-  const router = useRouter();
   const group = workspaceTrackingGroups(
     siteTrackingWorkspace(db, projectId),
   ).find((g) => g.id === "Daily Work")!;
@@ -36,18 +28,13 @@ export function WorkActivitiesPage({
   ).filter((item) => item.group === group.id);
   return (
     <>
-      <PageHeading
+      <TrackingOverviewHeader
+        projectId={projectId}
+        groupId={group.id}
         title={group.name}
         description={
           group.description ||
           "Review dated work activity records for your site."
-        }
-        action={
-          canManage ? (
-            <Button onClick={() => setAdding(true)}>
-              <Plus size={16} /> Add work activity
-            </Button>
-          ) : undefined
         }
       />
       <TrackingGroupOverview
@@ -63,7 +50,6 @@ export function WorkActivitiesPage({
                 ? "Add a work activity and choose the fields your site team needs to record."
                 : "Your Super Admin can add work activities and assign tracking access. Existing history remains available below."}
             </p>
-            {canManage && <Button onClick={() => setAdding(true)}><Plus size={16} /> Add work activity</Button>}
           </section>
         }
       />
@@ -74,16 +60,6 @@ export function WorkActivitiesPage({
         Earlier records keep their original activities, fields and history. New
         work activities are separate from material stock tracking.
       </p>
-      {canManage && adding && (
-        <MetricForm
-          projectId={projectId}
-          initialGroup="Daily Work"
-          onClose={() => {
-            setAdding(false);
-            if (add) router.replace("/work-activities");
-          }}
-        />
-      )}
     </>
   );
 }

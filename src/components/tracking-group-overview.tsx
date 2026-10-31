@@ -12,7 +12,8 @@ import {
 } from "@/lib/tracking-group-statistics";
 import { useStore } from "./store";
 import { CloudDomainGate } from "./cloud-domain";
-import { ReportingDateRange, useReportingPeriod } from "./reporting-period";
+import { useReportingPeriod } from "./reporting-period";
+import { OverviewInfo } from "./overview-info";
 
 const materialMetricIds = new Set([
   "steel",
@@ -45,26 +46,23 @@ function presentedValues(item: GroupMetric, values: MetricStatistic[], multiDay:
   return values;
 }
 
-function groupContext(groupId: string, items: GroupMetric[], multiDay: boolean, summaries: Summary[]) {
-  const ids = new Set(items.map((item) => item.id));
+function cardGuidance(item: GroupMetric, summary: Summary, multiDay: boolean) {
   const notes: string[] = [];
-  if (groupId === "Materials")
-    return ["Net movement is received minus consumed in this period. Units stay separate."];
-  if ([...materialMetricIds].some((id) => ids.has(id)))
+  if (materialMetricIds.has(item.id))
     notes.push("Net movement is received minus consumed in this period. Units stay separate.");
-  if (ids.has("machinery"))
-    notes.push("Machinery list figures count records added in this period (Asia/Kolkata), not the total fleet or machines used.");
-  if (["employees", "non-technical-employees"].some((id) => ids.has(id)))
-    notes.push("Employee list figures count records added in this period (Asia/Kolkata), not total headcount or attendance.");
-  if (["attendance", "labour"].some((id) => ids.has(id)))
+  if (item.id === "machinery")
+    notes.push("Figures count records added in this period (Asia/Kolkata), not the total fleet or machines used.");
+  if (["employees", "non-technical-employees"].includes(item.id))
+    notes.push("Figures count records added in this period (Asia/Kolkata), not total headcount or attendance.");
+  if (["attendance", "labour"].includes(item.id))
     notes.push(multiDay
-      ? "Attendance and labour totals for a range are person-days from saved entries; missing days are not zero."
-      : "Attendance and labour show saved daily entries; missing records are not zero.");
-  if (ids.has("issues"))
-    notes.push("Issue figures cover reports recorded in this period; unresolved means those reports remain open.");
-  if (summaries.some((summary) => summary.note.startsWith("Standard summaries include compatible records")))
+      ? "Range totals are person-days from saved entries; missing days are not zero."
+      : "Figures show saved daily entries; missing records are not zero.");
+  if (item.id === "issues")
+    notes.push("Figures cover reports recorded in this period; unresolved means those reports remain open.");
+  if (summary.note.startsWith("Standard summaries include compatible records"))
     notes.push("Standard summaries include compatible records only. Configured totals retain each version’s units.");
-  return notes;
+  return notes.join(" ");
 }
 
 function materialMovement(values: MetricStatistic[]) {
@@ -148,8 +146,10 @@ function MetricCard({
     materialMetricIds.has(item.id)
       ? materialMovement(summary.values)
       : { rows: [], other: summary.values };
+  const guidance = cardGuidance(item, summary, multiDay);
   return (
-    <Link className="tracking-workspace-group group-stat-card" href={item.href}>
+    <div className="tracking-workspace-group group-stat-card">
+      <Link className="group-stat-link" href={item.href}>
       <h3>{item.label}</h3>
       {materialCard ? (
         !summary.count ? (
@@ -196,7 +196,9 @@ function MetricCard({
       <span className="group-stat-records">
         View records <span aria-hidden="true">→</span>
       </span>
-    </Link>
+      </Link>
+      {guidance && <OverviewInfo label={item.label}>{guidance}</OverviewInfo>}
+    </div>
   );
 }
 
@@ -220,16 +222,8 @@ export function TrackingGroupOverview({
     () => active.map((item) => ({ item, summary: groupMetricStatistics(db, projectId, item, from, to) })),
     [active, db, projectId, from, to],
   );
-  const notes = groupContext(groupId, active, multiDay, summaries.map(({ summary }) => summary));
   const content = (
     <>
-      <div className="dashboard-toolbar">
-        <h2 className="period-label">
-          Selected period
-        </h2>
-        <div className="dashboard-date-options"><ReportingDateRange compact summary /></div>
-      </div>
-      {notes.map((note) => <p className="group-overview-note" key={note}>{note}</p>)}
       {active.length ? (
         <div className="tracking-workspace-groups group-summary-grid">
           {summaries.map(({ item, summary }) => (

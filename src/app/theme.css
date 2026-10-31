@@ -904,15 +904,10 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .tracking-section { margin-top: 18px; }
 .tracking-shell .group-summary-grid { gap: 10px; margin-bottom: 14px; }
 /* Group overviews share the approved Materials spacing and card rhythm. */
-.tracking-shell .group-overview .dashboard-toolbar { margin-bottom: 14px; }
-.tracking-shell .group-overview:has(.group-overview-note) .dashboard-toolbar { margin-bottom: 5px; }
-.tracking-shell .group-overview .period-label { flex: 1 1 auto; font-size: 12px; font-weight: 500; }
-.tracking-shell .group-overview-note { margin: 0 0 14px; color: var(--muted); font-size: 11px; line-height: 1.5; }
-.tracking-shell .group-overview-note + .group-overview-note { margin-top: -9px; }
 .tracking-shell .group-overview .group-summary-grid { gap: 16px; }
 .tracking-shell .group-overview .group-stat-card { padding: 15px 17px; background: var(--background); }
 .tracking-shell .group-overview .group-stat-card h3 { margin-bottom: 11px; font-size: 16px; line-height: 1.35; }
-.tracking-shell .group-overview .group-stat-card > .hint { margin: 0; color: var(--muted); font-size: 13px; }
+.tracking-shell .group-overview .group-stat-link > .hint { margin: 0; color: var(--muted); font-size: 13px; }
 .tracking-shell .group-overview .group-stat-records { padding-top: 16px; color: var(--muted); font-size: 12px; font-weight: 500; }
 .tracking-shell .material-movement-row + .material-movement-row { margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--border); }
 .tracking-shell .material-movement-unit { display: block; margin-bottom: 6px; color: var(--muted); font-size: 11px; }
@@ -926,7 +921,7 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .group-overview .group-stat-values dt { color: var(--muted); font-size: 11px; line-height: 1.35; }
 .tracking-shell .group-overview .group-stat-values dd { margin: 4px 0 0; font-size: 20px; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
 .tracking-shell .group-overview .group-stat-values dd .muted { font-size: 12px; font-weight: 400; }
-.tracking-shell .group-overview .group-stat-card:has(.material-movement-row) > .group-stat-values { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }
+.tracking-shell .group-overview .group-stat-link:has(.material-movement-row) > .group-stat-values { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }
 :root[data-theme="dark"] .tracking-shell .page-heading-main { display: block; }
 :root[data-theme="dark"] .tracking-shell .page-heading-main > .icon-tile { display: none; }
 :root[data-theme="dark"] .app-shell.tracking-shell :is(.panel, .stat, .tracking-workspace-group) {
@@ -1426,4 +1421,114 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 @media (max-width: 700px) {
   .tracking-shell main .expenses-page.expenses-page .page-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .tracking-shell main .expenses-page.expenses-page .page-heading > .expenses-add-action { width: auto; }
+}
+
+/* Shared viewing header for the dashboard and tracking-group overviews. */
+.tracking-shell .overview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  min-width: 0;
+  margin-bottom: 22px;
+}
+.tracking-shell .overview-header .page-heading,
+.dashboard-page .overview-header .page-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+.tracking-shell .overview-header-period {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.tracking-shell .overview-header-period > .dashboard-date-filter { flex: 0 1 auto; }
+.tracking-shell .tracking-overview-menu-trigger {
+  display: grid;
+  flex: 0 0 32px;
+  place-items: center;
+  width: 32px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--foreground);
+}
+.tracking-shell .tracking-overview-menu-trigger:hover { background: var(--surface-hover); }
+.tracking-shell .tracking-overview-menu-trigger:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+.tracking-shell .tracking-accordion[id^="manage-group-"] { scroll-margin-top: 80px; }
+.tracking-shell .group-overview .group-stat-card { position: relative; }
+.tracking-shell .group-overview .group-stat-link {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.tracking-shell .group-overview .group-stat-card:has(.overview-info) h3 { padding-right: 27px; }
+.tracking-shell .overview-info { position: absolute; top: 13px; right: 13px; z-index: 2; }
+.tracking-shell .overview-info-trigger {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--muted);
+  background: transparent;
+}
+.tracking-shell .overview-info-trigger:hover,
+.tracking-shell .overview-info-trigger:focus-visible { color: var(--foreground); background: var(--surface-muted); }
+.tracking-shell .overview-info-trigger:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+.tracking-shell .overview-info-popup {
+  position: absolute;
+  top: 30px;
+  right: 0;
+  width: min(270px, calc(100vw - 48px));
+  padding: 9px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 8px 22px #0002;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.tracking-shell .overview-info-popup[hidden] { display: none; }
+@media (max-width: 700px) {
+  .tracking-shell .overview-header { display: block; margin-bottom: 20px; }
+  .tracking-shell .overview-header .page-heading { margin-bottom: 9px; }
+  .tracking-shell .overview-header-period { width: 100%; }
+  .tracking-shell .overview-header-period > .dashboard-date-filter { flex: 1 1 auto; }
+  .tracking-shell .overview-header .dashboard-date-filter.date-filter:not(.is-custom) {
+    justify-content: space-between;
+  }
+  .tracking-shell .overview-header .dashboard-date-filter.date-filter:not(.is-custom) .date-filter-details {
+    flex: 1 1 auto;
+    width: auto;
+    overflow: visible;
+  }
+  .tracking-shell .overview-header .dashboard-date-filter.date-filter:not(.is-custom) > select {
+    flex: 0 0 110px;
+  }
+  .tracking-shell .overview-header .date-period-summary { justify-content: flex-start; }
+  .tracking-shell .overview-info { top: 11px; right: 11px; }
+}
+@media (max-width: 365px) {
+  .tracking-shell .overview-header-period { flex-wrap: wrap; justify-content: flex-end; }
+  .tracking-shell .overview-header-period > .dashboard-date-filter { flex-basis: 100%; }
+  .tracking-shell .overview-header .dashboard-date-filter.date-filter:not(.is-custom) {
+    justify-content: flex-end;
+  }
+  .tracking-shell .overview-header .dashboard-date-filter.date-filter:not(.is-custom) .date-filter-details {
+    flex: 1 1 100%;
+    width: 100%;
+  }
 }

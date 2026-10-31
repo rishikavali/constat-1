@@ -361,3 +361,26 @@ export function loadTrackingDefaults(
     updatedAt: new Date().toISOString(),
   };
 }
+
+// The Manage Metrics action re-adds permanently deleted templates only. Softly
+// removed items remain in Removed items until explicitly restored there.
+export function missingTrackingDefaults(settings: TrackingWorkspace) {
+  const groups = (settings.deletedGroups ?? []).filter((id) => trackingGroups.includes(id));
+  const items = (settings.deletedItems ?? []).filter((id) =>
+    trackingItems.some((item) => item.id === id && !("retired" in item) && !("legacyOnly" in item)),
+  );
+  return { groups, items };
+}
+
+export function addMissingTrackingDefaults(settings: TrackingWorkspace): TrackingWorkspace {
+  const missing = missingTrackingDefaults(settings);
+  const groups = new Set(missing.groups);
+  const items = new Set(missing.items);
+  return {
+    ...settings,
+    deletedGroups: (settings.deletedGroups ?? []).filter((id) => !groups.has(id)),
+    hiddenGroups: (settings.hiddenGroups ?? []).filter((id) => !groups.has(id as typeof missing.groups[number])),
+    deletedItems: (settings.deletedItems ?? []).filter((id) => !items.has(id)),
+    hiddenItems: settings.hiddenItems.filter((id) => !items.has(id)),
+  };
+}

@@ -2866,7 +2866,7 @@ td.table-action-column .entry-window-notice {
 .group-summary-grid { margin-bottom: 16px; }
 .group-stat-card { display: flex; flex-direction: column; color: inherit; text-decoration: none; }
 .group-stat-card:hover { border-color: var(--text-muted, #777); }
-.group-stat-card:focus-visible { outline: 2px solid var(--text, #242424); outline-offset: 3px; }
+.group-stat-card:has(.group-stat-link:focus-visible) { outline: 2px solid var(--text, #242424); outline-offset: 3px; }
 .group-stat-card h3, .group-stat-card p, .group-stat-values dt, .group-stat-values dd { overflow-wrap: anywhere; }
 .group-stat-records { margin-top: auto; }
 .site-action-menu {
