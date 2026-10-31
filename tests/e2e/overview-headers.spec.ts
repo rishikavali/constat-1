@@ -12,6 +12,15 @@ test("compact overview headers keep the shared period, guidance and group action
   const dashboardHeader = page.locator(".overview-header");
   await expect(dashboardHeader).toContainText("Site overview");
   await expect(dashboardHeader.getByRole("button", { name: /Actions for/ })).toHaveCount(0);
+  const dashboardGeometry = await page.evaluate(() => {
+    const header = document.querySelector(".overview-header")!.getBoundingClientRect();
+    const period = document.querySelector(".overview-header-period")!.getBoundingClientRect();
+    const cards = document.querySelector(".dashboard-workforce-stats")!.getBoundingClientRect();
+    return { sameRow: period.top < header.top + 20, gap: cards.top - header.bottom };
+  });
+  expect(dashboardGeometry.sameRow).toBe(true);
+  expect(dashboardGeometry.gap).toBeGreaterThanOrEqual(19);
+  expect(dashboardGeometry.gap).toBeLessThanOrEqual(25);
   await page.getByRole("combobox", { name: "Date range" }).selectOption("30 days");
   await page.goto("/tracking-groups/Materials");
   const header = page.locator(".overview-header");
@@ -53,6 +62,16 @@ test("compact overview headers keep the shared period, guidance and group action
 test("Daily Work and custom groups expose the same small menu at mobile widths", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await demo(page);
+  const dashboardMobile = await page.evaluate(() => {
+    const header = document.querySelector(".overview-header")!.getBoundingClientRect();
+    const cards = document.querySelector(".dashboard-workforce-stats")!.getBoundingClientRect();
+    const range = document.querySelector(".overview-header .date-filter-details")!.getBoundingClientRect();
+    const preset = document.querySelector(".overview-header select[aria-label='Date range']")!.getBoundingClientRect();
+    return { gap: cards.top - header.bottom, sameRow: Math.abs(range.top - preset.top) < 5 };
+  });
+  expect(dashboardMobile.gap).toBeGreaterThanOrEqual(19);
+  expect(dashboardMobile.gap).toBeLessThanOrEqual(25);
+  expect(dashboardMobile.sameRow).toBe(true);
   await page.evaluate(() => {
     const key = "constat.database.v1";
     const db = JSON.parse(localStorage.getItem(key)!);
