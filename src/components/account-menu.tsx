@@ -59,7 +59,12 @@ export function AccountMenu() {
 
   return (
     <div className="account-menu-anchor" ref={anchorRef} onBlur={(event) => {
-      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
+      if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+      // A pointer press can blur the focused menu item with a null relatedTarget.
+      // Let its click activate before deciding whether focus left the menu.
+      window.setTimeout(() => {
+        if (!anchorRef.current?.contains(document.activeElement)) setOpen(false);
+      }, 0);
     }}>
       <button
         ref={triggerRef}
