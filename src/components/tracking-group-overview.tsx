@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { boundedDashboardRange } from "@/lib/dashboard-date-range";
-import { displayDate, number } from "@/lib/format";
+import { number } from "@/lib/format";
 import {
   activeGroupMetrics,
   groupMetricStatistics,
@@ -23,6 +23,51 @@ const materialMetricIds = new Set([
   "coarse-aggregate",
 ]);
 const movementKeys = ["received", "consumed", "net"] as const;
+type Summary = ReturnType<typeof groupMetricStatistics>;
+
+function presentedValues(item: GroupMetric, values: MetricStatistic[], multiDay: boolean) {
+  if (item.id === "attendance")
+    return values.map((value) =>
+      value.key === "present" || value.key === "absent"
+        ? {
+            ...value,
+            label: value.key === "present" ? "Employees present" : "Employees absent",
+            unit: multiDay ? "person-days" : "people",
+          }
+        : value.key === "percentage"
+          ? { ...value, label: "Attendance of marked employees" }
+          : value,
+    );
+  if (item.id === "labour")
+    return values.map((value) =>
+      value.key === "count"
+        ? { ...value, label: "Labour recorded", unit: multiDay ? "person-days" : "people" }
+        : value,
+    );
+  return values;
+}
+
+function groupContext(groupId: string, items: GroupMetric[], multiDay: boolean, summaries: Summary[]) {
+  const ids = new Set(items.map((item) => item.id));
+  const notes: string[] = [];
+  if (groupId === "Materials")
+    return ["Net movement is received minus consumed in this period. Units stay separate."];
+  if ([...materialMetricIds].some((id) => ids.has(id)))
+    notes.push("Net movement is received minus consumed in this period. Units stay separate.");
+  if (ids.has("machinery"))
+    notes.push("Machinery list figures count records added in this period (Asia/Kolkata), not the total fleet or machines used.");
+  if (["employees", "non-technical-employees"].some((id) => ids.has(id)))
+    notes.push("Employee list figures count records added in this period (Asia/Kolkata), not total headcount or attendance.");
+  if (["attendance", "labour"].some((id) => ids.has(id)))
+    notes.push(multiDay
+      ? "Attendance and labour totals for a range are person-days from saved entries; missing days are not zero."
+      : "Attendance and labour show saved daily entries; missing records are not zero.");
+  if (ids.has("issues"))
+    notes.push("Issue figures cover reports recorded in this period; unresolved means those reports remain open.");
+  if (summaries.some((summary) => summary.note.startsWith("Standard summaries include compatible records")))
+    notes.push("Standard summaries include compatible records only. Configured totals retain each version’s units.");
+  return notes;
+}
 
 function materialMovement(values: MetricStatistic[]) {
   const byUnit = new Map<
@@ -43,20 +88,36 @@ function materialMovement(values: MetricStatistic[]) {
   return { rows: [...byUnit.entries()], other };
 }
 
-function StatisticValues({ values }: { values: MetricStatistic[] }) {
+function StatisticValues({
+  values,
+  inlineUnits = false,
+}: {
+  values: MetricStatistic[];
+  inlineUnits?: boolean;
+}) {
+  const valueUnit = (value: MetricStatistic) =>
+    value.value === 1 && value.unit === "people"
+      ? "person"
+      : value.value === 1 && value.unit === "person-days"
+        ? "person-day"
+        : value.unit;
   return (
     <dl className="group-stat-values">
       {values.map((value) => (
         <div key={value.key}>
           <dt>
             {value.label}
-            {value.unit ? ` (${value.unit})` : ""}
+            {!inlineUnits && value.unit ? ` (${value.unit})` : ""}
           </dt>
           <dd>
             {value.value === null ? (
               <span className="muted">No values</span>
             ) : (
-              number(value.value)
+              inlineUnits && value.unit === "₹"
+                ? `₹${number(value.value)}`
+                : inlineUnits && value.unit === "%"
+                  ? `${number(value.value)}%`
+                  : `${number(value.value)}${inlineUnits && value.unit ? ` ${valueUnit(value)}` : ""}`
             )}
           </dd>
         </div>
@@ -66,31 +127,29 @@ function StatisticValues({ values }: { values: MetricStatistic[] }) {
 }
 
 function MetricCard({
-  projectId,
   item,
-  from,
-  to,
+  summary,
   materials,
+  multiDay,
 }: {
-  projectId: string;
   item: GroupMetric;
-  from: string;
-  to: string;
+  summary: Summary;
   materials: boolean;
+  multiDay: boolean;
 }) {
-  const { db } = useStore();
-  const summary = useMemo(
-    () => groupMetricStatistics(db, projectId, item, from, to),
-    [db, projectId, item, from, to],
-  );
+  const materialCard = materials || materialMetricIds.has(item.id);
+  const listMetric = ["machinery", "employees", "non-technical-employees"].includes(item.id);
+  const displayValues = listMetric && summary.count
+    ? [{ key: "records-added", label: "Records added", unit: "", value: summary.count }, ...summary.values]
+    : summary.values;
   const movement =
-    materials && materialMetricIds.has(item.id)
+    materialMetricIds.has(item.id)
       ? materialMovement(summary.values)
       : { rows: [], other: summary.values };
   return (
     <Link className="tracking-workspace-group group-stat-card" href={item.href}>
       <h3>{item.label}</h3>
-      {materials ? (
+      {materialCard ? (
         !summary.count ? (
           <p className="hint">No records for this period.</p>
         ) : (
@@ -131,18 +190,21 @@ function MetricCard({
           </>
         )
       ) : !summary.count ? (
-        <p className="hint">No records in this period.</p>
+        <p className="hint">No records for this period.</p>
       ) : (
         <>
-          {summary.values.length > 0 && <StatisticValues values={summary.values} />}
-          <p className="hint">
-            {number(summary.count, 0)}{" "}
-            {summary.count === 1 ? "record" : "records"} · Latest{" "}
-            {displayDate(summary.latest)}
-          </p>
+          {displayValues.length > 0 ? (
+            <StatisticValues
+              values={presentedValues(item, displayValues, multiDay)}
+              inlineUnits
+            />
+          ) : (
+            <p className="hint">
+              {number(summary.count, 0)} {summary.count === 1 ? "record" : "records"} in this period.
+            </p>
+          )}
         </>
       )}
-      {!materials && summary.note && <p className="hint">{summary.note}</p>}
       <span className="group-stat-records">
         View records <span aria-hidden="true">→</span>
       </span>
@@ -154,12 +216,12 @@ export function TrackingGroupOverview({
   projectId,
   items,
   empty,
-  materials = false,
+  groupId,
 }: {
   projectId: string;
   items: GroupMetric[];
   empty: React.ReactNode;
-  materials?: boolean;
+  groupId: string;
 }) {
   const { db, mode, user, selection } = useStore();
   const now = useKolkataToday();
@@ -178,21 +240,18 @@ export function TrackingGroupOverview({
         now,
       )
     : { from: now, to: now };
-  const active = activeGroupMetrics(db, items);
+  const materials = groupId === "Materials";
+  const active = useMemo(() => activeGroupMetrics(db, items), [db, items]);
+  const summaries = useMemo(
+    () => active.map((item) => ({ item, summary: groupMetricStatistics(db, projectId, item, from, to) })),
+    [active, db, projectId, from, to],
+  );
+  const notes = groupContext(groupId, active, from !== to, summaries.map(({ summary }) => summary));
   const content = (
     <>
       <div className="dashboard-toolbar">
         <h2 className="period-label">
-          {materials
-            ? "Selected period"
-            : from === now && to === now
-              ? "Today’s records"
-              : "Selected period"}
-          {!materials && (
-            <span className="muted">
-              · {db.projects.find((p) => p.id === projectId)?.name}
-            </span>
-          )}
+          Selected period
         </h2>
         <div className="dashboard-date-options" aria-busy={boundary.loading}>
           <DateRange
@@ -229,21 +288,16 @@ export function TrackingGroupOverview({
           )}
         </div>
       </div>
-      {materials && (
-        <p className="materials-overview-note">
-          Net movement is received minus consumed in this period. Units stay separate.
-        </p>
-      )}
+      {notes.map((note) => <p className="group-overview-note" key={note}>{note}</p>)}
       {active.length ? (
         <div className="tracking-workspace-groups group-summary-grid">
-          {active.map((item) => (
+          {summaries.map(({ item, summary }) => (
             <CloudDomainGate key={item.id} domains={metricSummaryDomains(item)}>
               <MetricCard
-                projectId={projectId}
                 item={item}
-                from={from}
-                to={to}
+                summary={summary}
                 materials={materials}
+                multiDay={from !== to}
               />
             </CloudDomainGate>
           ))}
@@ -253,5 +307,9 @@ export function TrackingGroupOverview({
       )}
     </>
   );
-  return materials ? <div className="materials-overview">{content}</div> : content;
+  return (
+    <div className={`group-overview${materials ? " materials-overview" : ""}`}>
+      {content}
+    </div>
+  );
 }

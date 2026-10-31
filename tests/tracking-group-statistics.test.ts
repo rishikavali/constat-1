@@ -61,6 +61,8 @@ const render = (groupId: string) =>
   renderToStaticMarkup(
     createElement(TrackingGroupPage, { projectId: site, groupId }),
   );
+const card = (html: string, href: string) =>
+  html.match(new RegExp(`<a[^>]*href="${href}"[^>]*>(.*?)<\\/a>`))?.[1] ?? "";
 const custom = (id: string, unit = "m³"): CustomTrackingDefinition => ({
   id,
   projectId: site,
@@ -132,6 +134,86 @@ beforeEach(() => {
 });
 
 describe("tracking group summaries", () => {
+  it("uses the compact overview and one date toolbar for all remaining default groups", () => {
+    for (const id of ["Machinery", "Attendance", "Accounts", "Site Operations"]) {
+      const html = render(id);
+      expect(html).toContain('class="group-overview"');
+      expect(html).toContain("Selected period");
+      expect(html.match(/aria-label="Date range"/g)).toHaveLength(1);
+      expect(html).not.toContain(" · Latest ");
+      for (const item of groups().find((group) => group.id === id)!.items)
+        expect(html).toContain(`href="${item.href}"`);
+    }
+    expect(render("Accounts").match(/class="tracking-workspace-group group-stat-card"/g)).toHaveLength(1);
+    expect(render("Materials")).toContain('class="group-overview materials-overview"');
+  });
+
+  it("keeps added-machinery, saved-workforce, expense and issue meanings in compact cards", () => {
+    state.db.machines.push({ ...state.db.machines[0], id: "new-machine", createdAt: stamp, updatedAt: stamp });
+    state.db.diesel.push({ ...state.db.diesel[0], id: "new-diesel", date: now });
+    state.db.attendance.push({ ...state.db.attendance[0], id: "new-attendance", date: now });
+    state.db.labour = [{ ...state.db.labour[0], id: "zero-labour", date: now, count: 0 }];
+    state.db.accounts.push({ ...state.db.accounts[0], id: "new-expense", date: now, type: "Expense" });
+    state.db.issues.push({ ...state.db.issues[0], id: "new-issue", date: now, status: "Open" });
+
+    const machinery = render("Machinery");
+    expect(machinery).toContain("records added in this period");
+    expect(card(machinery, "/machinery")).toContain("Records added");
+    expect(card(machinery, "/machinery")).toContain("Active records added");
+    expect(card(machinery, "/diesel")).toContain("Diesel filled");
+    expect(card(machinery, "/diesel")).toMatch(/₹[\d,]+/);
+
+    const workforce = render("Attendance");
+    expect(workforce).toContain("missing records are not zero");
+    expect(card(workforce, "/employees")).toContain("Records added");
+    expect(card(workforce, "/attendance")).toContain("Attendance of marked employees");
+    expect(card(workforce, "/attendance")).toContain("people");
+    expect(card(workforce, "/labour")).toContain("0 people");
+    expect(card(workforce, "/labour")).not.toContain("No records for this period.");
+
+    expect(card(render("Accounts"), "/accounts")).toMatch(/₹[\d,]+/);
+    const operations = render("Site Operations");
+    expect(operations).toContain("unresolved means those reports remain open");
+    expect(card(operations, "/issues")).toContain("Still unresolved");
+  });
+
+  it("shows one custom card without inventing numerical values and keeps the empty-group path", () => {
+    const definition: CustomTrackingDefinition = {
+      ...custom("note"),
+      name: "Very long inspection note with site-specific wording and no numerical summary",
+      dataType: "text",
+      unit: "",
+      showOnDashboard: false,
+      parameters: [{ id: "note", name: "Note", dataType: "text", unit: "", required: true, showOnDashboard: false }],
+    };
+    state.db.customTrackingDefinitions.push(definition);
+    state.db.trackingWorkspaces = [{
+      ...siteTrackingWorkspace(state.db, site),
+      groups: [
+        { id: "quality", name: "Quality checks", description: "" },
+        { id: "empty", name: "Empty checks", description: "" },
+      ],
+      customItems: [{ definitionId: definition.id, group: "quality", hidden: false }],
+    }];
+    state.db.customTrackingEntries.push({
+      id: "note-entry",
+      projectId: site,
+      definitionId: definition.id,
+      date: now,
+      value: "Checked",
+      values: { note: "Checked" },
+      definition,
+      createdAt: stamp,
+      updatedAt: stamp,
+    });
+    const html = render("quality");
+    expect(html).toContain("Quality checks");
+    expect(html.match(/class="tracking-workspace-group group-stat-card"/g)).toHaveLength(1);
+    expect(card(html, "/custom-tracking/note")).toContain("1 record in this period.");
+    expect(card(html, "/custom-tracking/note")).not.toContain("Received");
+    expect(render("empty")).toContain("No active metrics in this group");
+  });
+
   it("reuses native diesel, attendance, labour, expense and stock calculations for the selected period", () => {
     const db = state.db,
       s = statistics(db, site, now, now),

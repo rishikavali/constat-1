@@ -5,6 +5,14 @@ import { useStore } from "./store";
 import { Empty, PageHeading } from "./ui";
 import { TrackingGroupOverview } from "./tracking-group-overview";
 
+const defaultDescriptions: Record<string, string> = {
+  Machinery: "Review machinery and diesel activity for your site.",
+  Attendance: "Review people, attendance and labour records for your site.",
+  Materials: "Review material movement for your site.",
+  Accounts: "Review recorded expenses for your site.",
+  "Site Operations": "Review stores and site issues for your site.",
+};
+
 export function TrackingGroupPage({
   projectId,
   groupId,
@@ -35,14 +43,13 @@ export function TrackingGroupPage({
         title={group.name}
         description={
           group.description ||
-          (group.id === "Materials"
-            ? "Review material movement for your site."
-            : "Choose a metric to enter or review its records.")
+          defaultDescriptions[group.id] ||
+          "Review this group's records for your site."
         }
       />
       <TrackingGroupOverview
         projectId={projectId}
-        materials={group.id === "Materials"}
+        groupId={group.id}
         items={group.items}
         empty={
           <Empty

@@ -40,7 +40,7 @@ export function WorkActivitiesPage({
         title={group.name}
         description={
           group.description ||
-          "Choose a work activity to enter or review its dated records."
+          "Review dated work activity records for your site."
         }
         action={
           canManage ? (
@@ -52,6 +52,7 @@ export function WorkActivitiesPage({
       />
       <TrackingGroupOverview
         projectId={projectId}
+        groupId={group.id}
         items={activities}
         empty={
           <section className="panel empty">
