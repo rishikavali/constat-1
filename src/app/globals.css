@@ -2795,17 +2795,24 @@ td strong {
   :root[data-theme="dark"] .my-sites-page .site-directory tbody tr { border-color: #56595f; background: var(--background); }
 }
 /* Account settings are independent of the selected site's tracking layout. */
-.profile-sections { display: grid; gap: 20px; max-width: 760px; }
-.profile-sections .content-section { margin: 0; padding: 24px; border: 1px solid var(--border, var(--border)); border-radius: 12px; background: var(--surface); }
-.profile-sections h2 { margin: 0 0 16px; }
-.profile-sections .form-fields { margin-top: 20px; }
-.profile-sections .section-heading { flex-wrap: wrap; gap: 12px; }
+.profile-sections { display: grid; gap: 14px; max-width: 860px; }
+.profile-sections .content-section { margin: 0; padding: 18px 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.profile-sections h2 { margin: 0 0 8px; font-size: 14px; }
+.profile-sections p { margin: 0; }
+.profile-sections p + p { margin-top: 3px; }
+.profile-sections .form-fields { margin-top: 14px; }
+.profile-section-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.profile-section-row .btn { justify-self: end; }
 .profile-sections p, .profile-sections strong { overflow-wrap: anywhere; min-width: 0; }
 .recovery-page { max-width: 520px; margin: 0 auto; padding: 40px 20px; }
 .recovery-page .content-section { margin-top: 32px; }
 .recovery-page h1 { font-size: 28px; margin-bottom: 12px; }
 .recovery-page .form-fields { margin: 24px 0; }
-@media (max-width: 600px) { .profile-sections .content-section { padding: 18px; } }
+@media (max-width: 600px) {
+  .profile-sections .content-section { padding: 16px; }
+  .profile-section-row { grid-template-columns: minmax(0, 1fr); }
+  .profile-section-row .btn { justify-self: start; }
+}
 
 /* Group summaries share the existing cards and dashboard date bar. */
 .group-summary-grid { margin-bottom: 16px; }

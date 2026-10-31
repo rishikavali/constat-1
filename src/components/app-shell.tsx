@@ -304,6 +304,11 @@ export function AppShell() {
   const selectorProjectId = projectOptions.some((p) => p.id === projectId)
     ? projectId
     : "";
+  const companyName = db.companies.find((company) => company.id === companyId)?.name ?? "No company";
+  const selectedProjectOption = projectOptions.find((project) => project.id === selectorProjectId);
+  const projectLabel = selectedProjectOption
+    ? `${selectedProjectOption.name} — ${selectedProjectOption.location}`
+    : projectId ? "Viewing completed site history" : "No project selected";
   const [groupSearch, setGroupSearch] = useState({ projectId, value: "" });
   const groupSearchInput = useRef<HTMLInputElement>(null);
   // Reset before rendering the new site, including switches outside this sidebar.
@@ -393,6 +398,24 @@ export function AppShell() {
   const setProject = (id: string) => {
     selectWorkspace(companyId, id);
   };
+  const projectSelect = () => (
+    <SmartSelect
+      aria-label="Current project"
+      title={projectLabel}
+      searchable={projectOptions.length > 4}
+      value={selectorProjectId}
+      onChange={(event) => setProject(event.target.value)}
+    >
+      {!selectorProjectId && (
+        <option value="" disabled>{projectLabel}</option>
+      )}
+      {projectOptions.map((project) => (
+        <option value={project.id} key={project.id}>
+          {project.name} — {project.location}
+        </option>
+      ))}
+    </SmartSelect>
+  );
   if (!ready)
     return (
       <div className="loading">
@@ -717,12 +740,18 @@ export function AppShell() {
               />
               <span className="desktop-breadcrumb">Workspace</span>
               <ChevronRight className="desktop-breadcrumb" size={14} />
-              <strong className="desktop-breadcrumb">
+              <strong className="desktop-breadcrumb" title={breadcrumbLabel}>
                 {breadcrumbLabel}
               </strong>
             </div>
           </div>
           <div className="topbar-right">
+            <div className="desktop-workspace-context">
+              <span className="desktop-company-name" title={companyName}>{companyName}</span>
+              <span className="header-context-divider" aria-hidden="true" />
+              <div className="desktop-project-selector">{projectSelect()}</div>
+              <span className="header-context-divider" aria-hidden="true" />
+            </div>
             <SidebarUtilities companyId={companyId} demo={mode === "demo"} shortcut />
             <AccountMenu />
           </div>
@@ -731,39 +760,13 @@ export function AppShell() {
           <Building2 size={19} />
           <div className="company-display">
             <span>Company</span>
-            <strong>
-              {db.companies.find((c) => c.id === companyId)?.name ??
-                "No company"}
-            </strong>
+            <strong>{companyName}</strong>
           </div>
           <span className="project-divider" />
           <label className="project-selector">
             <span>Current project</span>
-            <SmartSelect
-              aria-label="Current project"
-              searchable={projectOptions.length > 4}
-              value={selectorProjectId}
-              onChange={(e) => setProject(e.target.value)}
-            >
-              {!selectorProjectId && (
-                <option value="" disabled>
-                  {projectId
-                    ? "Viewing completed site history"
-                    : "No project selected"}
-                </option>
-              )}
-              {projectOptions.map((p) => (
-                <option value={p.id} key={p.id}>
-                  {p.name} — {p.location}
-                </option>
-              ))}
-            </SmartSelect>
+            {projectSelect()}
           </label>
-          {role === "Super Admin" && (
-            <Link href="/my-sites" className="manage-projects">
-              My Sites <ChevronRight size={14} />
-            </Link>
-          )}
         </div>
         {/* Keep the site access check across pages in the same site. A site,
             identity, or role change still remounts the whole content tree. */}

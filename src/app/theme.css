@@ -170,10 +170,27 @@ input::placeholder, textarea::placeholder { color: var(--text-subtle); opacity: 
 .sidebar-group-search button:focus-visible { outline-color: var(--focus-ring); }
 .topbar { height: 48px; padding: 0 24px 0 10px; background: var(--background); }
 .topbar-right { gap: 12px; }
+.desktop-workspace-context { display: none; }
 .project-bar { min-height: 52px; padding: 7px 24px; gap: 12px; background: var(--background); }
 .project-divider { height: 25px; }
 .project-bar .company-display strong, .project-bar select { color: var(--foreground); }
 main { min-height: calc(100vh - 100px); padding: 25px 24px 0; }
+@media (min-width: 1151px) {
+  .topbar { gap: 14px; }
+  .topbar-leading { flex: 1 1 auto; }
+  .breadcrumb { min-width: 0; }
+  .breadcrumb strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar-right { min-width: 0; flex: 0 1 auto; }
+  .desktop-workspace-context { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .desktop-company-name { display: block; max-width: clamp(130px, 15vw, 245px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 550; }
+  .header-context-divider { flex: none; width: 1px; height: 22px; background: var(--border); }
+  .desktop-project-selector { min-width: 0; width: clamp(160px, 20vw, 290px); }
+  .desktop-project-selector .smart-select { width: 100%; }
+  .desktop-project-selector .smart-select > select { min-height: 36px; padding-left: 0; border: 0; background: transparent; color: var(--foreground); font-size: 12px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+  .desktop-project-selector .smart-select-chevron { right: 2px; }
+  .project-bar { display: none; }
+  main { min-height: calc(100vh - 48px); }
+}
 .page-heading { margin-bottom: 22px; }
 h1 { font-weight: 630; letter-spacing: -.035em; }
 h2, h3 { letter-spacing: -.012em; }
@@ -216,7 +233,50 @@ tbody tr:hover { background: var(--surface-hover); }
 .badge-red { color: var(--status-red-text); background: var(--status-red-bg); border-color: var(--status-red-border); }
 .badge-yellow { color: var(--status-amber-text); background: var(--status-amber-bg); border-color: var(--status-amber-border); }
 
-.account-menu-content { padding: 0; flex-direction: column; gap: 10px; }
+.account-menu-anchor { position: relative; display: inline-flex; flex: none; }
+.account-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 80;
+  width: min(264px, calc(100vw - 24px));
+  padding: 6px;
+  background: var(--background);
+  color: var(--foreground);
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  box-shadow: 0 14px 34px #0002;
+  animation: popover-arrive 150ms cubic-bezier(.2,.75,.25,1) both;
+  transform-origin: top right;
+}
+:root[data-theme="dark"] .account-dropdown {
+  border-color: #484a4e;
+  box-shadow: 0 16px 38px #0009, inset 0 1px 0 #ffffff14;
+}
+.account-menu-identity { display: grid; gap: 2px; min-width: 0; padding: 8px 10px 10px; border-bottom: 1px solid var(--border); }
+.account-menu-identity strong { font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+.account-menu-identity span { color: var(--muted); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+.account-menu-options { display: grid; padding-top: 5px; }
+.account-menu-options :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  text-align: left;
+  text-decoration: none;
+  font-size: 12px;
+  cursor: pointer;
+}
+.account-menu-options :is(a, button):hover { background: var(--surface-hover); }
+.account-menu-options :is(a, button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; background: var(--surface-hover); }
+.account-menu-options button:disabled { opacity: .5; cursor: wait; }
+.account-menu-divider { height: 1px; margin: 5px 4px; background: var(--border); }
+@media (max-width: 600px) { .account-menu-options :is(a, button) { min-height: 44px; } }
 .appearance-control { min-width: 0; padding: 0 0 16px; margin: 0 0 6px; border: 0; border-bottom: 1px solid var(--border); }
 .appearance-control legend { padding: 0; margin-bottom: 3px; font-size: 12px; font-weight: 650; color: var(--foreground); }
 .appearance-control p { margin: 0 0 12px; font-size: 11px; }
@@ -225,7 +285,6 @@ tbody tr:hover { background: var(--surface-hover); }
 .appearance-option:has(input:checked) { border-color: var(--foreground); background: var(--surface-hover); color: var(--foreground); font-weight: 600; }
 .appearance-option:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .appearance-option input { position: absolute; opacity: 0; width: 100%; height: 100%; min-height: 0; margin: 0; cursor: pointer; }
-.account-menu-content > .btn { width: 100%; }
 
 /* The original photographic assets remain full colour in every appearance. */
 .auth-visual > img { filter: none; }
@@ -637,6 +696,10 @@ tbody tr:hover { background: var(--surface-hover); }
 :root[data-theme="dark"] .app-shell .tracking-section .tracking-workspace-group {
   border-color: #56595f;
 }
+:root[data-theme="dark"] .app-shell .profile-sections .content-section {
+  border-color: #3b3d41;
+  box-shadow: inset 0 1px 0 #ffffff10;
+}
 :root[data-theme="dark"] .deactivate-employee-button {
   background: transparent;
   color: var(--status-red-text);
@@ -956,7 +1019,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 
 @media (prefers-reduced-motion: reduce) {
   .sidebar, .main-shell { transition-duration: 0ms !important; transition-delay: 0ms !important; }
-  .appearance-popover, .site-action-menu, .overlay[data-state="open"],
+  .appearance-popover, .site-action-menu, .account-dropdown, .overlay[data-state="open"],
   .modal[data-state="open"], [data-sonner-toast][data-type="success"] [data-icon] { animation: none !important; }
   .btn, .icon-button, .sidebar-utility,
   .nav-link, .nav-group-toggle, .nav-group-page-link, .appearance-choice,
