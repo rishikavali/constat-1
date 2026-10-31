@@ -2026,15 +2026,30 @@ td strong {
   .dashboard-date-options { flex-basis: 100%; width: 100%; }
   .dashboard-date-filter.date-filter { display: block; }
   .dashboard-date-filter.date-filter > select { position: absolute; top: 0; right: 0; }
-  .dashboard-date-filter.date-filter:not(.is-custom) { --date-bar-height: 68px; }
-  .dashboard-date-filter.date-filter:not(.is-custom) .date-filter-details {
-    top: 46px;
-    right: 0;
-    width: 100%;
-    height: 22px;
-    overflow: visible;
+  .dashboard-date-filter.date-filter:not(.is-custom) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 12px;
+    height: auto;
+    min-height: 38px;
   }
-  .dashboard-date-filter.date-filter:not(.is-custom) .date-preset-controls { min-height: 22px; }
+  .dashboard-date-filter.date-filter:not(.is-custom) > select {
+    position: relative;
+    top: auto;
+    right: auto;
+    order: 2;
+  }
+  .dashboard-date-filter.date-filter:not(.is-custom) .date-filter-details {
+    position: relative;
+    top: auto;
+    right: auto;
+    order: 1;
+    flex: 0 0 var(--date-details-width);
+    width: var(--date-details-width);
+    height: 38px;
+  }
   .dashboard-date-filter.date-filter:not(.is-custom) .date-period-summary { flex-wrap: nowrap; }
   .date-filter-details {
     position: absolute;

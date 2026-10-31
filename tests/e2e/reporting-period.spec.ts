@@ -57,32 +57,55 @@ test("reporting period follows navigation, record filters, project changes and r
   await expect(page.getByRole("combobox", { name: "Date range" })).toHaveValue("Today");
 });
 
-test("390px toolbar shows complete 30-day selection and range in both themes", async ({ page }) => {
+test("390px summary toolbars keep the complete range before the preset in both themes", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await page.goto("/tracking-groups/Materials");
   for (const theme of ["light", "dark"]) {
     if (theme === "dark") {
       await page.getByRole("button", { name: "Appearance" }).click();
       await page.getByRole("radio", { name: "Dark" }).click();
     }
-    await page.getByRole("combobox", { name: "Date range" }).selectOption("30 days");
-    const geometry = await page.evaluate(() => {
-      const select = document.querySelector<HTMLSelectElement>(".dashboard-date-filter select")!;
-      const summary = document.querySelector<HTMLElement>(".date-period-summary")!;
-      const details = document.querySelector<HTMLElement>(".date-filter-details")!;
-      const s = select.getBoundingClientRect(), r = summary.getBoundingClientRect(), d = details.getBoundingClientRect();
-      return { option: select.selectedOptions[0].text, selectorWidth: s.width,
-        range: summary.textContent?.trim(), rangeWithinDetails: r.left >= d.left && r.right <= d.right,
-        reflowed: r.top >= s.bottom, overflow: document.documentElement.scrollWidth > innerWidth };
+    for (const path of ["/dashboard", "/tracking-groups/Materials", "/tracking-groups/Machinery", "/tracking-groups/Site%20Operations"]) {
+      await page.goto(path);
+      await page.getByRole("combobox", { name: "Date range" }).selectOption("30 days");
+      const geometry = await page.evaluate(() => {
+        const toolbar = document.querySelector<HTMLElement>(".dashboard-date-filter")!;
+        const select = toolbar.querySelector<HTMLSelectElement>("select")!;
+        const summary = toolbar.querySelector<HTMLElement>(".date-period-summary")!;
+        const details = toolbar.querySelector<HTMLElement>(".date-filter-details")!;
+        const b = toolbar.getBoundingClientRect(), s = select.getBoundingClientRect();
+        const r = summary.getBoundingClientRect(), d = details.getBoundingClientRect();
+        return { option: select.selectedOptions[0].text, selectorWidth: s.width,
+          arrowSpace: Number.parseFloat(getComputedStyle(select).paddingRight),
+          range: summary.textContent?.trim(), rangeWithinDetails: r.left >= d.left && r.right <= d.right,
+          sameRow: r.top < s.bottom && r.bottom > s.top, rangeFirst: r.right + 8 <= s.left,
+          rightAligned: Math.abs(s.right - b.right) < 2,
+          compactHeight: b.height, overflow: document.documentElement.scrollWidth > innerWidth };
+      });
+      expect(geometry.option, `${theme} ${path}`).toBe("30 days");
+      expect(geometry.selectorWidth).toBeGreaterThanOrEqual(108);
+      expect(geometry.arrowSpace).toBeGreaterThanOrEqual(24);
+      expect(geometry.range).toMatch(/\d+ Oct 2026 – \d+ Oct 2026/);
+      expect(geometry.rangeWithinDetails).toBe(true);
+      expect(geometry.sameRow).toBe(true);
+      expect(geometry.rangeFirst).toBe(true);
+      expect(geometry.rightAligned).toBe(true);
+      expect(geometry.compactHeight).toBeLessThanOrEqual(40);
+      expect(geometry.overflow).toBe(false);
+    }
+  }
+  for (const [width, shouldWrap] of [[320, false], [280, true]] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    const layout = await page.evaluate(() => {
+      const toolbar = document.querySelector<HTMLElement>(".dashboard-date-filter")!;
+      const select = toolbar.querySelector("select")!.getBoundingClientRect();
+      const range = toolbar.querySelector(".date-period-summary")!.getBoundingClientRect();
+      return { wraps: range.bottom <= select.top || select.bottom <= range.top,
+        overflow: document.documentElement.scrollWidth > innerWidth };
     });
-    expect(geometry.option).toBe("30 days");
-    expect(geometry.selectorWidth).toBeGreaterThanOrEqual(108);
-    expect(geometry.range).toMatch(/\d+ Oct 2026 – \d+ Oct 2026/);
-    expect(geometry.rangeWithinDetails).toBe(true);
-    expect(geometry.reflowed).toBe(true);
-    expect(geometry.overflow).toBe(false);
+    expect(layout.wraps, `${width}px`).toBe(shouldWrap);
+    expect(layout.overflow).toBe(false);
   }
 });
