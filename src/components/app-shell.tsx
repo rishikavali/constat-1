@@ -346,6 +346,11 @@ export function AppShell() {
     .find((i) => i.href === activePath) ?? navigationGroups.find(
       (group) => group.id === activeGroupId,
     );
+  const breadcrumbLabel = pathname === "/profile"
+    ? "Profile"
+    : pathname === "/help" || pathname.startsWith("/help/")
+      ? "Help"
+      : current?.label ?? "ConStat";
   const isTrackingGroup = (id: string) =>
     id !== "dashboard" && id !== "settings";
   const searchedGroups = searchSidebarGroups(navigationGroups, searchValue);
@@ -713,7 +718,7 @@ export function AppShell() {
               <span className="desktop-breadcrumb">Workspace</span>
               <ChevronRight className="desktop-breadcrumb" size={14} />
               <strong className="desktop-breadcrumb">
-                {pathname === "/profile" ? "Profile" : current?.label ?? "ConStat"}
+                {breadcrumbLabel}
               </strong>
             </div>
           </div>

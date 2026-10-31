@@ -29,7 +29,7 @@ export function HelpPage({ slug }: { slug: string | null }) {
     return (
       <article className="help-page help-article">
         <nav className="help-breadcrumbs" aria-label="Help breadcrumbs">
-          <Link href="/help">Help</Link><ChevronRight size={14} aria-hidden="true" /><span>{article.category}</span>
+          <Link href="/help">Help</Link><ChevronRight size={14} aria-hidden="true" /><span>{article.title}</span>
         </nav>
         <span className="help-eyebrow">{article.category}</span>
         <h1>{article.title}</h1>
