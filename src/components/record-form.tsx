@@ -36,6 +36,7 @@ export function RecordForm<K extends Collection>({
   title,
   defaults = {},
   lockedFields = [],
+  compactLayout = false,
 }: {
   collection: K;
   record?: RecordFor<K>;
@@ -45,6 +46,7 @@ export function RecordForm<K extends Collection>({
   title: string;
   defaults?: FormValues;
   lockedFields?: string[];
+  compactLayout?: boolean;
 }) {
   const { db, saveOperationalRecord } = useStore();
   const legacyOnly=useLegacyHistory();
@@ -53,6 +55,7 @@ export function RecordForm<K extends Collection>({
   const [saveError, setSaveError] = useState("");
   const [trackingValues,setTrackingValues]=useState<TrackingValues>(record && "trackingValues" in record ? record.trackingValues ?? {} : {});
   const config = fields[collection] ?? [];
+  const compactEntry = collection === "diesel" || (collection === "accounts" && compactLayout);
   const initial: FormValues = {};
   for (const f of config)
     initial[f.key] =
@@ -188,18 +191,17 @@ export function RecordForm<K extends Collection>({
   });
   const entryNotice = window.messageForDate(String(values.date ?? ""));
   const content = (
-    <Modal open onClose={onClose} title={title}>
-      <form className="record-form" onSubmit={submit} noValidate>
+    <Modal open onClose={onClose} title={title} description={compactEntry ? "Required fields are marked with an asterisk." : undefined} className={compactEntry ? "compact-entry-modal" : undefined}>
+      <form className={`record-form${compactEntry ? ` compact-entry-form compact-entry-form--${collection}` : ""}`} onSubmit={submit} noValidate>
         {entryNotice && <p className="hint" role="status">{entryNotice}</p>}
-        <fieldset className="form-fields entry-window-fields" disabled={window.locked}>
+        <fieldset className={`form-fields entry-window-fields${compactEntry ? " compact-entry-fields" : ""}`} disabled={window.locked}>
           {collection === "accounts" && (
             <p className="hint">
-              Entry number:{" "}
-              {record && "entryNumber" in record
-                ? record.entryNumber
-                : "Assigned automatically when saved"}
-              . Site accounts are entered separately from diesel and material
-              logs; they are not added automatically.
+              {compactEntry ? <>
+                Entry number {record && "entryNumber" in record ? record.entryNumber : "assigned on save"}. Expenses are entered separately from diesel and material logs.
+              </> : <>
+                Entry number: {record && "entryNumber" in record ? record.entryNumber : "Assigned automatically when saved"}. Site accounts are entered separately from diesel and material logs; they are not added automatically.
+              </>}
             </p>
           )}
           {record &&
@@ -219,6 +221,7 @@ export function RecordForm<K extends Collection>({
             .map((f) => (
               <Field
                 key={f.key}
+                className={compactEntry ? `entry-field-${f.key}` : undefined}
                 label={
                   f.key === "quantity" && material
                     ? `Quantity (${units[material]})`
@@ -256,7 +259,7 @@ export function RecordForm<K extends Collection>({
                   <textarea
                     aria-invalid={!!errors[f.key]}
                     {...register(f.key)}
-                    rows={3}
+                    rows={compactEntry ? 2 : 3}
                     placeholder={
                       f.optional ? "Optional details…" : "Describe briefly…"
                     }

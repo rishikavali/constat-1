@@ -374,20 +374,22 @@ export function Table<T extends { id: string }>({
   action,
   illustration,
   pageSize = 15,
+  mobileCard,
 }: {
   rows: T[];
-  columns: { id?: string; title: string; render: (row: T) => React.ReactNode }[];
+  columns: { id?: string; title: string; className?: string; render: (row: T) => React.ReactNode }[];
   className?: string;
   empty?: string;
   emptyDescription?: string;
   action?: React.ReactNode;
   illustration?: EmptyIllustrationKind;
   pageSize?: number;
+  mobileCard?: (row: T) => React.ReactNode;
 }) {
   const [page, setPage] = useState(0);
   const display=useTrackingDisplay();
   const displayedColumns = display && defaultExtraParameters(display.config).length && rows.some(row=>defaultRecordSupports(display,row as unknown as Record<string,unknown>))
-    ? [...columns.filter(c=>c.title!=="Actions"),{id:"tracking-values",title:"Additional fields",render:(row:T)=><TrackingRecordValues record={row as unknown as {trackingValues?:Record<string,string>}}/>},...columns.filter(c=>c.title==="Actions")]
+    ? [...columns.filter(c=>c.title!=="Actions"),{id:"tracking-values",title:"Additional fields",className:undefined,render:(row:T)=><TrackingRecordValues record={row as unknown as {trackingValues?:Record<string,string>}}/>},...columns.filter(c=>c.title==="Actions")]
     : columns;
   const count = Math.ceil(rows.length / pageSize);
   const current = Math.min(page, Math.max(0, count - 1));
@@ -398,13 +400,13 @@ export function Table<T extends { id: string }>({
       </div>
     );
   return (
-    <div className={clsx("panel table-panel", className)}>
+    <div className={clsx("panel table-panel", mobileCard && "compact-record-table", className)}>
       <div className="table-scroll">
         <table>
           <thead>
             <tr>
               {displayedColumns.map((c) => (
-                <th key={c.id ?? c.title}>{trackingFieldLabel(display,c.title)}</th>
+                <th key={c.id ?? c.title} className={c.className}>{trackingFieldLabel(display,c.title)}</th>
               ))}
             </tr>
           </thead>
@@ -412,13 +414,18 @@ export function Table<T extends { id: string }>({
             {rows.slice(current * pageSize, current * pageSize + pageSize).map((row) => (
               <tr key={row.id}>
                 {displayedColumns.map((c) => (
-                  <td key={c.id ?? c.title}>{c.render(row)}</td>
+                  <td key={c.id ?? c.title} className={c.className}>{c.render(row)}</td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {mobileCard && <div className="compact-record-cards">
+        {rows.slice(current * pageSize, current * pageSize + pageSize).map((row) =>
+          <div className="compact-record-card" key={row.id}>{mobileCard(row)}</div>
+        )}
+      </div>}
       <div className="pagination">
         <span>
           {current * pageSize + 1}–{Math.min(rows.length, (current + 1) * pageSize)} of{" "}
@@ -455,16 +462,18 @@ export function Field({
   error,
   children,
   literalLabel = false,
+  className,
 }: {
   label: string;
   required?: boolean;
   error?: string;
   children: React.ReactNode;
   literalLabel?: boolean;
+  className?: string;
 }) {
   const display=useTrackingDisplay();
   return (
-    <label className="field">
+    <label className={clsx("field", className)}>
       <span>
         {literalLabel ? label : trackingFieldLabel(display,label)}
         {required && <b> *</b>}

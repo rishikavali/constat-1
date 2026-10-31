@@ -34,6 +34,9 @@ import {
 } from "./operation-config";
 import { OperationChart } from "./operation-charts";
 import { CloudMediaImage } from "./cloud-media";
+import { CompactRecordActions } from "./compact-record-actions";
+import { CompactRecordCard } from "./compact-record-card";
+import { CompactRecordPeriod } from "./compact-record-period";
 export function OperationsModule({
   module,
   projectId,
@@ -64,29 +67,16 @@ export function OperationsModule({
           : [{ key: module, label: module }];
   const [tab, setTab] = useState<OperationKind>(tabs[0].key);
   const tabsRef = useTabMotion(tab);
+  const tabsNode = tabs.length > 1 && (
+    <div ref={tabsRef} className="module-tabs" role="tablist" aria-label={`${module} sections`}>
+      <span className="tab-motion-indicator" aria-hidden="true" />
+      {tabs.map((t) => <button key={t.key} role="tab" aria-selected={tab === t.key}
+        className={tab === t.key ? "selected" : ""} onClick={() => setTab(t.key)}>{t.label}</button>)}
+    </div>
+  );
   return (
     <>
-      {tabs.length > 1 && (
-        <div
-          ref={tabsRef}
-          className="module-tabs"
-          role="tablist"
-          aria-label={`${module} sections`}
-        >
-          <span className="tab-motion-indicator" aria-hidden="true" />
-          {tabs.map((t) => (
-            <button
-              key={t.key}
-              role="tab"
-              aria-selected={tab === t.key}
-              className={tab === t.key ? "selected" : ""}
-              onClick={() => setTab(t.key)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      )}
+      {!expensesOnly && tabsNode}
       <div className="tab-motion-body"><Suspense fallback={<p role="status">Loading records…</p>}>
         <OperationsPage
           key={`${projectId}:${tab}:${expensesOnly}`}
@@ -94,6 +84,7 @@ export function OperationsModule({
           kind={tab}
           projectId={projectId}
           companyId={companyId}
+          tabsNode={expensesOnly ? tabsNode : undefined}
         />
       </Suspense></div>
     </>
@@ -104,17 +95,19 @@ function OperationsPage({
   projectId,
   companyId,
   expensesOnly = false,
+  tabsNode,
 }: {
   kind: OperationKind;
   expensesOnly?: boolean;
   projectId: string;
   companyId: string;
+  tabsNode?: React.ReactNode;
 }) {
   const { db, role, readOnly, deleteOperationalRecord, initializeAccountCategories } =
     useStore();
   const legacyOnly=useLegacyHistory();
   const [search, setSearch] = useState("");
-  const { from, to, outsideBoundary } = useReportingPeriod();
+  const { from, to, period, outsideBoundary } = useReportingPeriod();
   const [filter, setFilter] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<OperationRecord | "new" | null>(null),
     [view, setView] = useState<OperationRecord | null>(null),
@@ -129,7 +122,7 @@ function OperationsPage({
   const [title, description, singular] = expensesOnly
     ? [
         "Daily Expenses",
-        "Record expenses by date, description and amount in rupees.",
+        "Record and review site expenses.",
         "Expense",
       ]
     : operationTitles[kind];
@@ -185,11 +178,21 @@ function OperationsPage({
             : kind === "concrete"
               ? ["area"]
               : ["status"];
-  const columns = operationColumns(kind, db, setPhoto);
+  const columns: { title: string; className?: string; render: (row: OperationRecord) => React.ReactNode }[] = operationColumns(kind, db, setPhoto);
+  if (expensesOnly) {
+    const amount = columns.find((column) => column.title === "Amount");
+    if (amount) amount.className = "numeric-column";
+  }
   columns.push({
     title: "Actions",
     render: (r) => (
-      <RowActions
+      expensesOnly ? <CompactRecordActions
+        name={`expense ${"entryNumber" in r ? r.entryNumber : "record"}`}
+        record={r}
+        onView={() => setView(r)}
+        onEdit={writable ? () => setEditing(r) : undefined}
+        onDelete={writable ? () => setDeleting(r) : undefined}
+      /> : <RowActions
         record={r}
         onView={() => setView(r)}
         onEdit={writable ? () => setEditing(r) : undefined}
@@ -225,6 +228,7 @@ function OperationsPage({
           )
         }
       />
+      {tabsNode}
       {kind === "accounts" && !expensesOnly && (
         <p className="period-summary">
           <Link href="/accounts">Back to Daily Expenses</Link>
@@ -287,11 +291,6 @@ function OperationsPage({
       )}
       {expensesOnly && (
         <>
-          <p className="period-summary">
-            <Link href="/accounts/history">
-              Account history, including earlier receipts
-            </Link>
-          </p>
           {!db.accountCategories.some(
             (row) => row.projectId === projectId && row.status === "Active",
           ) && (
@@ -314,11 +313,11 @@ function OperationsPage({
         </>
       )}
       {expensesOnly && (
-        <div className="stats-grid">
+        <div className="stats-grid compact-record-stats">
           <Stat
-            label="Total expenses for selected day"
+            label={`Total expenses · ${period.preset}`}
             value={money(s.expenses)}
-            detail={displayDate(from)}
+            detail={period.preset === "All time" ? "All recorded dates · matching filters" : "Selected period · matching filters"}
           />
         </div>
       )}
@@ -380,7 +379,8 @@ function OperationsPage({
           />
         </div>
       )}
-      <div className={`filters ${expensesOnly ? "expenses-filters" : ""}`}>
+      <div className={expensesOnly ? "compact-record-controls" : undefined}>
+      <div className={`filters ${expensesOnly ? "expenses-filters compact-record-filters" : ""}`}>
         <SearchInput
           value={search}
           onChange={setSearch}
@@ -398,7 +398,7 @@ function OperationsPage({
               value={filter[key] ?? ""}
               onChange={(e) => setFilter({ ...filter, [key]: e.target.value })}
             >
-              <option value="">All {f?.label.toLowerCase() ?? key}</option>
+              <option value="">All {key === "categoryId" ? "categories" : key === "paymentMode" ? "payment modes" : f?.label.toLowerCase() ?? key}</option>
               {options.map((o) => (
                 <option key={o} value={o}>
                   {key.endsWith("Id") ? relationName(db, key, o) : o}
@@ -407,7 +407,9 @@ function OperationsPage({
             </SmartSelect>
           );
         })}
-        {!master && <ReportingDateRange />}
+        {!master && !expensesOnly && <ReportingDateRange />}
+      </div>
+      {expensesOnly && <CompactRecordPeriod />}
       </div>
       {from && to && from > to && (
         <p className="error-message">
@@ -418,6 +420,24 @@ function OperationsPage({
         key={`${search}-${from}-${to}-${JSON.stringify(filter)}`}
         rows={rows}
         columns={columns}
+        className={expensesOnly ? "expenses-record-table" : undefined}
+        mobileCard={expensesOnly ? (row) => {
+          if (!("entryNumber" in row)) return null;
+          return <CompactRecordCard
+            title={row.entryNumber}
+            date={displayDate(row.date)}
+            subtitle={<><span>{row.type} · {relationName(db, "categoryId", row.categoryId)}</span><strong>{row.description}</strong></>}
+            fields={[
+              { label: "Amount", value: money(row.amount) },
+              { label: "Payment", value: row.paymentMode },
+              { label: "Paid to / from", value: row.party },
+              { label: "Reference", value: row.reference || "—" },
+            ]}
+            extra={<TrackingRecordValues record={row} />}
+            attachments={row.photo ? <div><span>Bill / receipt photo</span><button type="button" className="photo-button" aria-label={`Preview photo for ${row.entryNumber}`} onClick={() => setPhoto(row.photo)}><CloudMediaImage path={row.photo} alt="Receipt" /></button></div> : undefined}
+            actions={<CompactRecordActions name={`expense ${row.entryNumber}`} record={row} onView={() => setView(row)} onEdit={writable ? () => setEditing(row) : undefined} onDelete={writable ? () => setDeleting(row) : undefined} />}
+          />;
+        } : undefined}
         empty={`No ${title.toLowerCase()} records found.`}
         action={
           writable && (
@@ -425,6 +445,7 @@ function OperationsPage({
           )
         }
       />
+      {expensesOnly && <p className="compact-record-history"><Link href="/accounts/history">Account history, including earlier receipts →</Link></p>}
       {kind === "concrete" && (
         <div className="charts-grid">
           <OperationChart
@@ -501,7 +522,7 @@ function OperationsPage({
       )}
       {editing && (
         <RecordForm
-          defaults={expensesOnly ? { type: "Expense", date: from } : undefined}
+          defaults={expensesOnly ? { type: "Expense" } : undefined}
           lockedFields={expensesOnly ? ["type"] : []}
           collection={kind}
           record={
@@ -510,6 +531,7 @@ function OperationsPage({
           projectId={projectId}
           companyId={companyId}
           title={`${editing === "new" ? "Add" : "Edit"} ${singular}`}
+          compactLayout={expensesOnly}
           onClose={() => setEditing(null)}
         />
       )}

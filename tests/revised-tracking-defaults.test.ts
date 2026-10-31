@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSeed } from "../src/lib/seed";
 import { employeeTypeOf, type Database } from "../src/lib/models";
@@ -23,10 +23,17 @@ const state = vi.hoisted(() => ({
   saveOperationalRecord: vi.fn(),
   deleteOperationalRecord: vi.fn(),
   initializeAccountCategories: vi.fn(),
+  reportingFrom: "",
+  reportingTo: "",
+  reportingPreset: "Today",
 }));
 vi.mock("../src/components/store", () => ({ useStore: () => state }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("../src/components/reporting-period", () => ({
+  useReportingPeriod: () => ({ from: state.reportingFrom, to: state.reportingTo, period: { preset: state.reportingPreset }, outsideBoundary: false }),
+  ReportingDateRange: () => null,
 }));
 import { RecordsPage } from "../src/components/records";
 import { AttendancePage } from "../src/components/attendance";
@@ -37,6 +44,9 @@ const text = (html: string) => html.replace(/<[^>]+>/g, "");
 beforeEach(() => {
   state.db = createSeed(photo);
   state.role = "Super Admin";
+  state.reportingFrom = today();
+  state.reportingTo = today();
+  state.reportingPreset = "Today";
 });
 function repo() {
   const r = new Repository({ read: () => null, write: () => {} });
@@ -251,7 +261,7 @@ describe("revised tracking defaults", () => {
     ];
     const render = (expensesOnly: boolean) =>
       text(
-        renderToStaticMarkup(
+        renderToString(
           createElement(OperationsModule, {
             module: "accounts",
             projectId: site,
@@ -261,12 +271,20 @@ describe("revised tracking defaults", () => {
         ),
       );
     const current = render(true);
-    expect(current).toContain("Total expenses for selected day₹350");
+    expect(current).toContain("Total expenses · Today₹350");
     expect(current).toContain("Current expense");
     expect(current).not.toContain("Older expense");
     expect(current).not.toContain("Historical receipt");
-    expect(render(false)).toContain("Older expense");
-    expect(render(false)).toContain("Historical receipt");
+    state.reportingFrom = "";
+    state.reportingTo = "";
+    state.reportingPreset = "All time";
+    const history = render(false);
+    expect(history).toContain("Older expense");
+    expect(history).toContain("Historical receipt");
+    const allExpenses = render(true);
+    expect(allExpenses).toContain("Total expenses · All time₹450");
+    expect(allExpenses).toContain("All recorded dates");
+    expect(allExpenses).not.toContain("Invalid Date");
   });
   it("keeps retired material history and excludes moved workflows from Site Operations deletion", () => {
     const before = JSON.stringify(state.db),

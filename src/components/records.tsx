@@ -37,6 +37,9 @@ import { ReportingDateRange, useReportingPeriod } from "./reporting-period";
 import { CloudMediaImage } from "./cloud-media";
 import { useEntryWindow } from "./entry-edit-window";
 import { machineTypesForSite } from "@/lib/machine-types";
+import { CompactRecordActions } from "./compact-record-actions";
+import { CompactRecordCard } from "./compact-record-card";
+import { CompactRecordPeriod } from "./compact-record-period";
 import type { TimedEntry } from "@/lib/entry-edit-window";
 type Kind = "machines" | "diesel" | "employees" | "labour" | "transactions";
 type Row =
@@ -330,14 +333,20 @@ export function RecordsPage({
       ),
     );
   const actions = (r: Row) => (
-    <RowActions
+    kind === "diesel" ? <CompactRecordActions
+      name={`diesel entry ${displayDate((r as DieselLog).date)}`}
+      record={r}
+      onView={() => setView(r)}
+      onEdit={writable ? () => setEditing(r) : undefined}
+      onDelete={writable ? () => setDeleting(r) : undefined}
+    /> : <RowActions
       record={r}
       onView={() => setView(r)}
       onEdit={writable ? () => setEditing(r) : undefined}
       onDelete={writable ? () => setDeleting(r) : undefined}
     />
   );
-  const columns: { title: string; render: (r: Row) => React.ReactNode }[] =
+  const columns: { title: string; className?: string; render: (r: Row) => React.ReactNode }[] =
     kind === "machines"
       ? [
           {
@@ -424,14 +433,17 @@ export function RecordsPage({
                 },
                 {
                   title: "Diesel filled",
+                  className: "numeric-column",
                   render: (r) => `${number((r as DieselLog).litres)} L`,
                 },
                 {
                   title: "₹ / L",
+                  className: "numeric-column",
                   render: (r) => money((r as DieselLog).costPerLitre),
                 },
                 {
                   title: "Total cost",
+                  className: "numeric-column",
                   render: (r) => (
                     <strong>
                       {money(
@@ -442,10 +454,11 @@ export function RecordsPage({
                 },
                 {
                   title: "Meter",
+                  className: "numeric-column",
                   render: (r) => number((r as DieselLog).meterReading),
                 },
                 {
-                  title: "Photo",
+                  title: "Meter photo",
                   render: (r) => (
                     <button
                       className="photo-button"
@@ -555,16 +568,14 @@ export function RecordsPage({
         />
       )}
       {kind === "diesel" && (
-        <div className="stats-grid three">
+        <div className="stats-grid three compact-record-stats">
           <Stat
             label="Total diesel filled"
             value={`${number(litres)} L`}
-            detail="Matching current filters"
           />
           <Stat
             label="Total diesel cost"
             value={money(cost)}
-            detail="Matching current filters"
           />
           <Stat
             label="Average cost / litre"
@@ -573,7 +584,8 @@ export function RecordsPage({
           />
         </div>
       )}
-      <div className="filters">
+      <div className={kind === "diesel" ? "compact-record-controls" : undefined}>
+      <div className={`filters${kind === "diesel" ? " compact-record-filters" : ""}`}>
         {steelOnly && (
           <SmartSelect
             aria-label="Filter consumption area"
@@ -636,9 +648,11 @@ export function RecordsPage({
             ))}
           </SmartSelect>
         )}
-        {["diesel", "labour", "transactions"].includes(kind) && (
+        {["labour", "transactions"].includes(kind) && (
           <ReportingDateRange />
         )}
+      </div>
+      {kind === "diesel" && <CompactRecordPeriod />}
       </div>
       {from && to && from > to && (
         <p className="error-message">
@@ -647,9 +661,30 @@ export function RecordsPage({
       )}
       <Table
         key={`${search}-${from}-${to}-${machine}-${selectedType}-${material}`}
-        className={kind === "machines" ? "machinery-records-table" : undefined}
+        className={kind === "machines" ? "machinery-records-table" : kind === "diesel" ? "diesel-record-table" : undefined}
         rows={rows}
         columns={columns}
+        mobileCard={kind === "diesel" ? (row) => {
+          const entry = row as DieselLog;
+          const machineName = machineFor(entry.machineId);
+          return <CompactRecordCard
+            title={machineName?.name ?? "Unknown machine"}
+            date={displayDate(entry.date)}
+            subtitle={machineName?.type ?? "—"}
+            fields={[
+              { label: "Diesel filled", value: `${number(entry.litres)} L` },
+              { label: "Total cost", value: money(entry.litres * entry.costPerLitre) },
+              { label: "₹ / L", value: money(entry.costPerLitre) },
+              { label: "Meter", value: number(entry.meterReading) },
+            ]}
+            extra={<TrackingRecordValues record={entry} />}
+            attachments={<>
+              <div><span>Meter photo</span><button type="button" className="photo-button" aria-label={`Preview meter photo for ${machineName?.name ?? "machine"}`} onClick={() => setPhoto(entry.photo)}><CloudMediaImage path={entry.photo} alt="Meter" /></button></div>
+              <div><span>Bill</span>{entry.billPhoto ? <button type="button" className="photo-button" aria-label={`Preview diesel bill for ${machineName?.name ?? "machine"}`} onClick={() => setPhoto(entry.billPhoto)}><CloudMediaImage path={entry.billPhoto} alt="Diesel bill" /></button> : <span className="hint">Missing (legacy)</span>}</div>
+            </>}
+            actions={<CompactRecordActions name={`diesel entry ${displayDate(entry.date)}`} record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined} onDelete={writable ? () => setDeleting(entry) : undefined} />}
+          />;
+        } : undefined}
         empty={search ? `No matching ${title.toLowerCase()} records` : `No ${title.toLowerCase()} records yet`}
         emptyDescription={search ? "Try a different search or filter." : "Add the first record for this site."}
         illustration={!search && (db[kind] as Row[]).every((row) => row.projectId !== projectId)
@@ -683,7 +718,7 @@ export function RecordsPage({
                     );
                     return (
                       <tr key={m.id}>
-                        <td>{m.name}</td>
+                        <td>{m.name} <span className="cell-sub">{m.type}</span></td>
                         <td>
                           {number(matching.reduce((s, r) => s + r.litres, 0))} L
                         </td>

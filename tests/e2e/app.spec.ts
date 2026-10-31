@@ -70,7 +70,8 @@ test("diesel create, image compression, edit, filter, refresh, delete and dashbo
     .locator("tbody tr")
     .filter({ has: page.getByText("₹7,600", { exact: true }) })
     .first();
-  await row.getByRole("button", { name: "Edit record" }).click();
+  await row.getByRole("button", { name: /Actions for diesel entry/ }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
   await form(page, { "Diesel filled": "81" });
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -81,11 +82,9 @@ test("diesel create, image compression, edit, filter, refresh, delete and dashbo
     page.locator("tbody tr").filter({ hasText: "₹7,695" }),
   ).toHaveCount(0);
   await page.getByLabel("Filter machine", { exact: true }).selectOption("");
-  await page
-    .locator("tbody tr")
-    .filter({ hasText: "₹7,695" })
-    .getByRole("button", { name: "Delete record" })
-    .click();
+  await page.locator("tbody tr").filter({ hasText: "₹7,695" })
+    .getByRole("button", { name: /Actions for diesel entry/ }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await confirm(page);
   await expect(page.locator(".stat").first().locator("strong")).toHaveText(
     `${new Intl.NumberFormat("en-IN").format(before)} L`,

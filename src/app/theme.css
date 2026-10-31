@@ -1233,3 +1233,106 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .dashboard-page .dashboard-recorded-activity li span { text-align: left; }
   .dashboard-page .dashboard-diesel-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Diesel Log and Daily Expenses record pages. These rules stay scoped to their
+   tables, cards and forms; other tracking screens keep their current layout. */
+.tracking-shell .compact-record-stats { gap: 10px; margin-bottom: 14px; }
+.tracking-shell .compact-record-stats .stat { min-height: 0; padding: 12px 15px; }
+.tracking-shell .compact-record-stats .stat-label { margin-bottom: 4px; }
+.tracking-shell .compact-record-stats .stat strong { font-size: 21px; overflow-wrap: anywhere; }
+.tracking-shell .compact-record-stats:not(.three) { grid-template-columns: minmax(0, 1fr); }
+.tracking-shell .compact-record-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px 14px; margin-bottom: 12px; }
+.tracking-shell .compact-record-filters { min-width: 0; margin: 0; flex-wrap: nowrap; }
+.tracking-shell .compact-record-filters > .search-input { flex: 1 1 220px; max-width: none; min-width: 100px; }
+.tracking-shell .compact-record-filters > .smart-select { flex: 0 1 170px; min-width: 115px; }
+.tracking-shell .compact-record-period { display: block; margin: 0; min-width: 0; }
+.tracking-shell .compact-record-period .period-label { display: block; margin-bottom: 3px; font-size: 11px; font-weight: 500; }
+.tracking-shell .compact-record-period .dashboard-date-options { width: max-content; max-width: 100%; }
+.tracking-shell .compact-record-table { overflow: hidden; }
+.tracking-shell .compact-record-table th, .tracking-shell .compact-record-table td { padding-inline: 10px; }
+.tracking-shell .compact-record-table .numeric-column { text-align: right; font-variant-numeric: tabular-nums; }
+.tracking-shell .compact-record-table .photo-button { width: 48px; height: 36px; }
+.tracking-shell .compact-record-table .table-scroll { border-radius: 7px 7px 0 0; }
+.compact-record-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: max-content; }
+.compact-record-actions .compact-record-view, .compact-record-more { min-height: 34px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--background); color: var(--foreground); }
+.compact-record-actions .compact-record-view { padding: 5px 12px; font-size: 11px; }
+.compact-record-more { display: inline-flex; align-items: center; justify-content: center; width: 34px; padding: 0; cursor: pointer; }
+.compact-record-more:hover, .compact-record-more[data-state="open"] { background: var(--surface-hover); }
+.compact-record-menu { z-index: 130; min-width: 145px; padding: 4px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--background); box-shadow: 0 12px 28px #0003; }
+.compact-record-menu [role="menuitem"] { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 7px 10px; border-radius: 5px; font-size: 12px; outline: 0; cursor: pointer; }
+.compact-record-menu [role="menuitem"][data-highlighted] { background: var(--surface-hover); }
+.compact-record-menu [role="menuitem"][data-disabled] { opacity: .45; cursor: not-allowed; }
+.compact-record-menu .compact-record-delete { color: var(--status-red-text); }
+.compact-record-actions .entry-window-notice { max-width: 180px; white-space: normal; }
+.compact-record-cards { display: none; }
+.compact-record-history { margin: 9px 0 0; text-align: right; font-size: 11px; color: var(--muted); }
+.compact-record-history a:hover { text-decoration: underline; }
+.tracking-shell .machine-breakdown th:nth-child(n+2),
+.tracking-shell .machine-breakdown td:nth-child(n+2) { text-align: right; font-variant-numeric: tabular-nums; }
+.tracking-shell .compact-entry-modal { max-width: 680px; }
+.compact-entry-form .compact-entry-fields { gap: 12px 14px; }
+.compact-entry-form .field { min-width: 0; gap: 5px; }
+.compact-entry-form .field :is(input, textarea, select) { min-height: 38px; }
+.compact-entry-form .field textarea { min-height: 60px; resize: vertical; }
+.compact-entry-form .compact-entry-fields .entry-field-description,
+.compact-entry-form .compact-entry-fields .entry-field-notes,
+.compact-entry-form .compact-entry-fields .entry-field-meterReading,
+.compact-entry-form .compact-entry-fields .entry-field-photo:only-of-type { grid-column: 1 / -1; }
+.compact-entry-form--accounts .compact-entry-fields .entry-field-photo { grid-column: 1 / -1; }
+.compact-entry-form--diesel .compact-entry-fields .entry-field-photo,
+.compact-entry-form--diesel .compact-entry-fields .entry-field-billPhoto { grid-column: auto; }
+.compact-entry-form .upload-box { display: grid; grid-template-columns: 24px minmax(0, 1fr); justify-content: stretch; align-items: center; gap: 3px 10px; min-height: 50px; padding: 8px 11px; border-style: solid; }
+.compact-entry-form .upload-box > :is(svg, img) { grid-row: 1; width: 22px; height: 22px; object-fit: cover; }
+.compact-entry-form .upload-box .upload-text { grid-column: 2; grid-row: 1; min-width: 0; font-size: 12px; }
+.compact-entry-form .upload-box .upload-text svg { display: none; }
+.compact-entry-form .upload-box small { grid-column: 1 / -1; font-size: 10px; line-height: 1.2; }
+.compact-entry-form .calculation { align-items: center; padding: 9px 12px; gap: 4px 12px; }
+.compact-entry-form .calculation strong { font-size: 16px; }
+.compact-entry-form .calculation small { margin: 0; }
+.compact-entry-form .compact-entry-fields > .hint { margin: 0; }
+.compact-entry-form .form-actions { margin-top: 14px; }
+:root[data-theme="dark"] .compact-record-menu,
+:root[data-theme="dark"] .compact-record-card { background: var(--background); border-color: #3b3e43; }
+
+@media (max-width: 900px) {
+  .tracking-shell .compact-record-controls { grid-template-columns: 1fr; }
+  .tracking-shell .compact-record-period { width: 100%; }
+  .tracking-shell .compact-record-period .dashboard-date-options { width: 100%; margin-left: auto; }
+}
+@media (max-width: 700px) {
+  .tracking-shell main:has(.expenses-record-table) .page-heading { display: flex; flex-wrap: wrap; }
+  .tracking-shell main:has(.expenses-record-table) .page-heading > .btn { width: 100%; justify-content: center; }
+  .tracking-shell .compact-record-stats.three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 6px; }
+  .tracking-shell .compact-record-stats.three .stat { padding: 9px 11px; }
+  .tracking-shell .compact-record-stats.three .stat strong { font-size: 17px; letter-spacing: -.4px; }
+  .tracking-shell .compact-record-stats.three .stat-label { font-size: 10px; line-height: 1.25; }
+  .tracking-shell .compact-record-stats.three .stat small { font-size: 9px; }
+  .tracking-shell .compact-record-filters { flex-wrap: wrap; }
+  .tracking-shell .compact-record-filters > .search-input { flex-basis: 100%; }
+  .tracking-shell .compact-record-filters > .smart-select { flex: 1 1 calc(50% - 4px); min-width: 0; }
+  .tracking-shell .compact-record-period .period-label { margin-bottom: 2px; }
+  .tracking-shell .compact-record-table .table-scroll { display: none; }
+  .tracking-shell .compact-record-cards { display: grid; gap: 10px; padding: 10px; }
+  .tracking-shell .compact-record-card { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); }
+  .compact-record-card-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; }
+  .compact-record-card-heading strong { min-width: 0; overflow-wrap: anywhere; }
+  .compact-record-card-heading > :last-child { flex: none; font-size: 10px; color: var(--muted); }
+  .compact-record-card-subtitle { display: grid; gap: 2px; margin: 3px 0 9px; color: var(--muted); font-size: 11px; }
+  .compact-record-card-subtitle strong { color: var(--foreground); font-size: 13px; }
+  .compact-record-card-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 10px; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+  .compact-record-card-fields > div { min-width: 0; padding: 7px 9px; border-bottom: 1px solid var(--border); }
+  .compact-record-card-fields > div:nth-child(2n) { border-left: 1px solid var(--border); }
+  .compact-record-card-fields > div:nth-last-child(-n+2) { border-bottom: 0; }
+  .compact-record-card-fields dt { color: var(--muted); font-size: 10px; }
+  .compact-record-card-fields dd { margin: 3px 0 0; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+  .compact-record-attachments { display: flex; gap: 14px; margin: 0 0 10px; }
+  .compact-record-attachments > div { display: grid; gap: 4px; color: var(--muted); font-size: 10px; }
+  .compact-record-attachments .photo-button { width: 58px; height: 43px; }
+  .compact-record-card > .compact-record-actions { justify-content: stretch; }
+  .compact-record-card .compact-record-view { flex: 1; }
+  .compact-record-card .compact-record-more { min-width: 40px; min-height: 40px; }
+  .compact-entry-modal .compact-entry-fields { display: flex; flex-direction: column; gap: 9px; }
+  .compact-entry-form .field :is(input, textarea, select) { min-height: 42px; font-size: 16px; }
+  .compact-entry-form .field textarea { min-height: 64px; }
+  .compact-entry-form .upload-box { min-height: 54px; }
+}
