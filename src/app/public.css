@@ -3522,6 +3522,11 @@
 @media (max-width: 700px) {
   .auth-form-area { justify-content: flex-start; }
   .auth-form-wrap { margin: 0 auto; }
+  .auth-login-layout, .auth-login-layout .auth-form-area { min-height: 100dvh; }
+  .auth-login-layout .field input { font-size: 16px; }
+  .auth-login-layout:focus-within .auth-form-area {
+    padding-bottom: calc(40px + var(--auth-keyboard-inset, 0px));
+  }
   .demo-entry-layout .auth-form-area { min-height: 100vh; }
   .demo-entry-layout .auth-mobile-brand { margin-bottom: 24px; }
   .demo-role-card { padding: 17px; }

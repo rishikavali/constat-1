@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -42,6 +42,35 @@ export function AuthPage({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [paidAccountCreated, setPaidAccountCreated] = useState(false);
+  const layoutRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (signup || signupChoice) return;
+    const layout = layoutRef.current;
+    const viewport = window.visualViewport;
+    if (!layout || !viewport) return;
+    const update = () => {
+      const focused = document.activeElement;
+      const editing = focused instanceof HTMLInputElement && layout.contains(focused);
+      const covered = editing
+        ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
+        : 0;
+      layout.style.setProperty("--auth-keyboard-inset", `${Math.ceil(covered)}px`);
+    };
+    layout.addEventListener("focusin", update);
+    layout.addEventListener("focusout", update);
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    update();
+    return () => {
+      layout.removeEventListener("focusin", update);
+      layout.removeEventListener("focusout", update);
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      layout.style.removeProperty("--auth-keyboard-inset");
+    };
+  }, [signup, signupChoice]);
   const {
     register,
     handleSubmit,
@@ -92,7 +121,7 @@ export function AuthPage({
     }
   }
   return (
-    <main className="auth-layout" id="main-content">
+    <main ref={layoutRef} className={`auth-layout${signup || signupChoice ? "" : " auth-login-layout"}`} id="main-content">
       <aside className="auth-visual">
         <Image
           src="/images/landing/constat-crane-building.png"
