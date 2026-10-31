@@ -34,11 +34,15 @@ export function TrackingGroupPage({
       <PageHeading
         title={group.name}
         description={
-          group.description || "Choose a metric to enter or review its records."
+          group.description ||
+          (group.id === "Materials"
+            ? "Review material movement for your site."
+            : "Choose a metric to enter or review its records.")
         }
       />
       <TrackingGroupOverview
         projectId={projectId}
+        materials={group.id === "Materials"}
         items={group.items}
         empty={
           <Empty

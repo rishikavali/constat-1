@@ -9,54 +9,132 @@ import {
   groupMetricStatistics,
   metricSummaryDomains,
   type GroupMetric,
+  type MetricStatistic,
 } from "@/lib/tracking-group-statistics";
 import { useStore } from "./store";
 import { CloudDomainGate } from "./cloud-domain";
 import { DateRange } from "./filters";
 import { useKolkataToday, useSiteDateBoundary } from "./site-date-boundary";
 
+const materialMetricIds = new Set([
+  "steel",
+  "cement",
+  "fine-aggregate",
+  "coarse-aggregate",
+]);
+const movementKeys = ["received", "consumed", "net"] as const;
+
+function materialMovement(values: MetricStatistic[]) {
+  const byUnit = new Map<
+    string,
+    Partial<Record<(typeof movementKeys)[number], MetricStatistic>>
+  >();
+  const other: MetricStatistic[] = [];
+  for (const value of values) {
+    const kind = movementKeys.find((key) => value.key === `${key}:${value.unit}`);
+    if (!kind) {
+      other.push(value);
+      continue;
+    }
+    const row = byUnit.get(value.unit) ?? {};
+    row[kind] = value;
+    byUnit.set(value.unit, row);
+  }
+  return { rows: [...byUnit.entries()], other };
+}
+
+function StatisticValues({ values }: { values: MetricStatistic[] }) {
+  return (
+    <dl className="group-stat-values">
+      {values.map((value) => (
+        <div key={value.key}>
+          <dt>
+            {value.label}
+            {value.unit ? ` (${value.unit})` : ""}
+          </dt>
+          <dd>
+            {value.value === null ? (
+              <span className="muted">No values</span>
+            ) : (
+              number(value.value)
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function MetricCard({
   projectId,
   item,
   from,
   to,
+  materials,
 }: {
   projectId: string;
   item: GroupMetric;
   from: string;
   to: string;
+  materials: boolean;
 }) {
   const { db } = useStore();
   const summary = useMemo(
     () => groupMetricStatistics(db, projectId, item, from, to),
     [db, projectId, item, from, to],
   );
+  const movement =
+    materials && materialMetricIds.has(item.id)
+      ? materialMovement(summary.values)
+      : { rows: [], other: summary.values };
   return (
     <Link className="tracking-workspace-group group-stat-card" href={item.href}>
       <h3>{item.label}</h3>
-      {!summary.count ? (
+      {materials ? (
+        !summary.count ? (
+          <p className="hint">No records for this period.</p>
+        ) : (
+          <>
+            {movement.rows.map(([unit, values]) => (
+              <div className="material-movement-row" key={unit}>
+                {movement.rows.length > 1 && (
+                  <span className="material-movement-unit">{unit || "No unit"}</span>
+                )}
+                <dl className="material-movement-values">
+                  {movementKeys.map((key) => {
+                    const value = values[key];
+                    return value ? (
+                      <div key={key}>
+                        <dt>{value.label}</dt>
+                        <dd>
+                          {value.value === null ? (
+                            <span className="muted">No values</span>
+                          ) : (
+                            <>
+                              {key === "net" && value.value > 0 ? "+" : ""}
+                              {number(value.value)}{unit ? ` ${unit}` : ""}
+                            </>
+                          )}
+                        </dd>
+                      </div>
+                    ) : null;
+                  })}
+                </dl>
+              </div>
+            ))}
+            {movement.other.length > 0 && (
+              <StatisticValues values={movement.other} />
+            )}
+            {!summary.values.length && (
+              <p className="hint">Records available for this period.</p>
+            )}
+          </>
+        )
+      ) : !summary.count ? (
         <p className="hint">No records in this period.</p>
       ) : (
         <>
-          {summary.values.length > 0 && (
-            <dl className="group-stat-values">
-              {summary.values.map((value) => (
-                <div key={value.key}>
-                  <dt>
-                    {value.label}
-                    {value.unit ? ` (${value.unit})` : ""}
-                  </dt>
-                  <dd>
-                    {value.value === null ? (
-                      <span className="muted">No values</span>
-                    ) : (
-                      number(value.value)
-                    )}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
+          {summary.values.length > 0 && <StatisticValues values={summary.values} />}
           <p className="hint">
             {number(summary.count, 0)}{" "}
             {summary.count === 1 ? "record" : "records"} · Latest{" "}
@@ -64,7 +142,7 @@ function MetricCard({
           </p>
         </>
       )}
-      {summary.note && <p className="hint">{summary.note}</p>}
+      {!materials && summary.note && <p className="hint">{summary.note}</p>}
       <span className="group-stat-records">
         View records <span aria-hidden="true">→</span>
       </span>
@@ -76,10 +154,12 @@ export function TrackingGroupOverview({
   projectId,
   items,
   empty,
+  materials = false,
 }: {
   projectId: string;
   items: GroupMetric[];
   empty: React.ReactNode;
+  materials?: boolean;
 }) {
   const { db, mode, user, selection } = useStore();
   const now = useKolkataToday();
@@ -99,14 +179,20 @@ export function TrackingGroupOverview({
       )
     : { from: now, to: now };
   const active = activeGroupMetrics(db, items);
-  return (
+  const content = (
     <>
       <div className="dashboard-toolbar">
         <h2 className="period-label">
-          {from === now && to === now ? "Today’s records" : "Selected period"}
-          <span className="muted">
-            · {db.projects.find((p) => p.id === projectId)?.name}
-          </span>
+          {materials
+            ? "Selected period"
+            : from === now && to === now
+              ? "Today’s records"
+              : "Selected period"}
+          {!materials && (
+            <span className="muted">
+              · {db.projects.find((p) => p.id === projectId)?.name}
+            </span>
+          )}
         </h2>
         <div className="dashboard-date-options" aria-busy={boundary.loading}>
           <DateRange
@@ -143,6 +229,11 @@ export function TrackingGroupOverview({
           )}
         </div>
       </div>
+      {materials && (
+        <p className="materials-overview-note">
+          Net movement is received minus consumed in this period. Units stay separate.
+        </p>
+      )}
       {active.length ? (
         <div className="tracking-workspace-groups group-summary-grid">
           {active.map((item) => (
@@ -152,6 +243,7 @@ export function TrackingGroupOverview({
                 item={item}
                 from={from}
                 to={to}
+                materials={materials}
               />
             </CloudDomainGate>
           ))}
@@ -161,4 +253,5 @@ export function TrackingGroupOverview({
       )}
     </>
   );
+  return materials ? <div className="materials-overview">{content}</div> : content;
 }

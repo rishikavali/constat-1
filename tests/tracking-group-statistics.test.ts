@@ -286,6 +286,58 @@ describe("tracking group summaries", () => {
     );
     expect(summary("cement").count).toBe(2);
     expect(summary("cement", now, now, "other-site").count).toBe(0);
+    const card = render("Materials").match(/<a[^>]*href="\/cement"[^>]*>(.*?)<\/a>/)?.[1];
+    expect(card).toContain("20 bags");
+    expect(card).toContain("30 kg");
+    expect(card).toContain("+20 bags");
+    expect(card).toContain("+30 kg");
+  });
+  it("shows Materials-only empty, saved-zero, renamed and custom cards without inventing movement", () => {
+    state.db.transactions = [];
+    state.db.defaultTrackingEntries = [];
+    const definition = { ...custom("moisture"), name: "Moisture reading" };
+    state.db.customTrackingDefinitions.push(definition);
+    state.db.customTrackingEntries.push({
+      id: "moisture-zero",
+      projectId: site,
+      definitionId: definition.id,
+      date: now,
+      value: "",
+      values: { quantity: "0", hours: "3" },
+      definition,
+      createdAt: stamp,
+      updatedAt: stamp,
+    });
+    const cement = defaultMetricConfiguration(state.db, site, "cement");
+    state.db.defaultTrackingEntries.push({
+      id: "cement-zero",
+      projectId: site,
+      metricId: "cement",
+      date: now,
+      definition: cement,
+      values: { date: now, type: "Received", quantity: "0" },
+      createdAt: stamp,
+      updatedAt: stamp,
+    });
+    state.db.trackingWorkspaces = [{
+      ...siteTrackingWorkspace(state.db, site),
+      defaultMetricOverrides: [{ ...cement, name: "Binder" }],
+      customItems: [{ definitionId: definition.id, group: "Materials", hidden: false }],
+    }];
+    const html = render("Materials");
+    const cementCard = html.match(/<a[^>]*href="\/cement"[^>]*>(.*?)<\/a>/)?.[1];
+    const steelCard = html.match(/<a[^>]*href="\/steel"[^>]*>(.*?)<\/a>/)?.[1];
+    const customCard = html.match(/<a[^>]*href="\/custom-tracking\/moisture"[^>]*>(.*?)<\/a>/)?.[1];
+    expect(cementCard).toContain("<h3>Binder</h3>");
+    expect(cementCard).toContain("0 bags");
+    expect(cementCard).not.toContain("No records for this period.");
+    expect(steelCard).toContain("No records for this period.");
+    expect(steelCard).not.toContain("<dl");
+    expect(customCard).toContain("<h3>Moisture reading</h3>");
+    expect(customCard).toContain("Quantity (m³)");
+    expect(customCard).toContain("Hours (hours)");
+    expect(customCard).not.toContain("Net movement");
+    expect(html.match(/aria-label="Date range"/g)).toHaveLength(1);
   });
   it("refreshes names, placement, visibility, Active state and grants without changing records", () => {
     const d = addCustom();
@@ -361,6 +413,6 @@ describe("tracking group summaries", () => {
     state.readOnly = true;
     html = render("Materials");
     expect(html).toContain('href="/cement"');
-    expect(html).toContain("Today’s records");
+    expect(html).toContain("Selected period");
   });
 });
