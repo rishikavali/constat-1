@@ -1307,6 +1307,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .tracking-shell .compact-record-stats.three .stat strong { font-size: 17px; letter-spacing: -.4px; }
   .tracking-shell .compact-record-stats.three .stat-label { font-size: 10px; line-height: 1.25; }
   .tracking-shell .compact-record-stats.three .stat small { font-size: 9px; }
+  .tracking-shell .compact-record-stats.three .stat:last-child { grid-column: 1 / -1; }
   .tracking-shell .compact-record-filters { flex-wrap: wrap; }
   .tracking-shell .compact-record-filters > .search-input { flex-basis: 100%; }
   .tracking-shell .compact-record-filters > .smart-select { flex: 1 1 calc(50% - 4px); min-width: 0; }

@@ -152,6 +152,7 @@ export function AppShell() {
   const mobileClose = useRef<HTMLButtonElement>(null);
   const mainContent = useRef<HTMLElement>(null);
   const focusDestination = useRef(false);
+  const previousPathname = useRef(pathname);
   const navigateWorkspace = (event: MouseEvent<HTMLAnchorElement>, to: string) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -261,6 +262,15 @@ export function AppShell() {
     if (!focusDestination.current) return;
     focusDestination.current = false;
     requestAnimationFrame(() => mainContent.current?.focus());
+  }, [pathname]);
+  useEffect(() => {
+    const navigated = previousPathname.current !== pathname;
+    previousPathname.current = pathname;
+    // These compact record pages should open at their header even when the
+    // previous page was scrolled. Next can otherwise retain the old offset.
+    if (navigated && (pathname === "/accounts" || pathname === "/diesel")) {
+      window.scrollTo(0, 0);
+    }
   }, [pathname]);
   useEffect(() => {
     document.title = pathname === "/my-sites" ? "My Sites — ConStat"
