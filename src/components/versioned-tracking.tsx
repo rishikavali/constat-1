@@ -22,12 +22,16 @@ import {
   type VersionedTrackingEntry,
 } from "@/lib/versioned-tracking";
 import { newId } from "@/lib/id";
-import { displayDate } from "@/lib/format";
+import { displayDate, inRange } from "@/lib/format";
 import { canWrite } from "@/lib/permissions";
 import { defaultTrackingCatalog } from "@/lib/default-tracking";
 import type { Collection } from "@/lib/models";
 import { useStore } from "./store";
-import { Button, Modal, ModalDismiss, PageHeading } from "./ui";
+import { Button, Modal, ModalDismiss, PageHeading, Table } from "./ui";
+import { CompactRecordActions } from "./compact-record-actions";
+import { CompactRecordCard } from "./compact-record-card";
+import { CompactRecordPeriod } from "./compact-record-period";
+import { useReportingPeriod } from "./reporting-period";
 import { CloudMediaImage } from "./cloud-media";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import {
@@ -35,6 +39,17 @@ import {
   LegacyHistoryProvider,
   TrackingDefinitionProvider,
 } from "./tracking-display";
+
+const compactTrackingIds = new Set<DefaultMetricId>([
+  "machinery", "employees", "non-technical-employees", "labour",
+  "steel", "cement", "fine-aggregate", "coarse-aggregate",
+]);
+const datedTrackingIds = new Set<DefaultMetricId>([
+  "labour", "steel", "cement", "fine-aggregate", "coarse-aggregate",
+]);
+const materialTrackingIds = new Set<DefaultMetricId>([
+  "steel", "cement", "fine-aggregate", "coarse-aggregate",
+]);
 
 export function VersionedTrackingPage({
   id,
@@ -62,6 +77,10 @@ export function VersionedTrackingPage({
       null,
     ),
     [view, setView] = useState<VersionedTrackingEntry | null>(null);
+  const { from, to, outsideBoundary } = useReportingPeriod();
+  const compactTarget = compactTrackingIds.has(id);
+  const dated = datedTrackingIds.has(id);
+  const visibleEntries = entries.filter((entry) => !dated || inRange(entry.date, from, to)).toSorted((a, b) => b.date.localeCompare(a.date));
   if (
     !flexibleTemplate(config) &&
     !entries.length &&
@@ -106,7 +125,7 @@ export function VersionedTrackingPage({
         config.parameters.some(
           (p) => p.id === "type" && p.dataType === "text",
         ) && (
-          <div className="panel">
+          <div className={compactTarget ? "panel compact-versioned-stock" : "panel"}>
             <h2>Stock by recorded unit</h2>
             <p className="hint">
               All dates. Units remain separate; no conversion is applied.
@@ -123,7 +142,33 @@ export function VersionedTrackingPage({
             ))}
           </div>
         )}
-      <div className="panel">
+      {compactTarget && dated && <CompactRecordPeriod />}
+      {compactTarget && dated && from && to && from > to && <p className="error-message">{outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}</p>}
+      {compactTarget ? <>
+        <h2 className="compact-versioned-heading">Recorded entries</h2>
+        <Table
+          key={`${id}-${from}-${to}`}
+          className="tracking-record-table"
+          rows={visibleEntries}
+          empty={dated ? "No entries in this period." : "No entries in this configuration yet."}
+          columns={[
+            { title: "Date", render: (entry) => displayDate(entry.date) },
+            { title: "Configuration", render: (entry) => `Version ${entry.definition.version ?? 1}` },
+            { title: "Recorded values", render: (entry) => <div className="compact-versioned-values">{entry.definition.parameters.map((p) => <div key={p.id}>{p.name}: {defaultTrackingValue(entry.values[p.id], p.dataType, p.unit)}</div>)}</div> },
+            { title: "Actions", render: (entry) => <CompactRecordActions name={`${entry.definition.name} ${displayDate(entry.date)}`} record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined} /> },
+          ]}
+          mobileCard={(entry) => <CompactRecordCard
+            title={entry.values.name || entry.definition.name}
+            date={displayDate(entry.date)}
+            subtitle={`Version ${entry.definition.version ?? 1}`}
+            fields={entry.definition.parameters.map((p) => ({
+              label: `${p.name}${p.unit ? ` (${p.unit})` : ""}`,
+              value: defaultTrackingValue(entry.values[p.id], p.dataType, ""),
+            }))}
+            actions={<CompactRecordActions name={`${entry.definition.name} ${displayDate(entry.date)}`} record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined} />}
+          />}
+        />
+      </> : <div className="panel">
         <h2>Recorded entries</h2>
         {!entries.length ? (
           <p className="hint">No entries in this configuration yet.</p>
@@ -171,7 +216,7 @@ export function VersionedTrackingPage({
             </table>
           </div>
         )}
-      </div>
+      </div>}
       <details className="tracking-removed">
         <summary>
           Original workflow and historical records ({old.length})
@@ -259,6 +304,8 @@ function VersionedEntryForm({
     [busyCount, setBusyCount] = useState(0),
     [entryId] = useState(() => record?.id ?? newId());
   const workDate = definition.parameters.some(p => p.id === "date" && p.dataType === "date") && values.date ? values.date : record?.date ?? businessDay();
+  const compactTarget = compactTrackingIds.has(id);
+  const materialLayout = materialTrackingIds.has(id);
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (saving) return;
@@ -297,10 +344,11 @@ function VersionedEntryForm({
       onClose={onClose}
       title={`${record ? "Edit" : "Add"} ${definition.name}`}
       description={`Version ${definition.version ?? 1}. ${record ? "This record keeps its original fields and units." : "Saved changes apply only to this site."}`}
+      className={compactTarget ? "compact-entry-modal" : undefined}
     >
-      <form className="record-form" onSubmit={save}>
+      <form className={`record-form${compactTarget ? " compact-entry-form" : ""}${materialLayout ? " compact-entry-form--material" : ""}${materialLayout && values.type === "Consumed" ? " compact-entry-form--consumed" : ""}`} onSubmit={save}>
         <EntryWindowNotice record={record} date={workDate}/>
-        <fieldset className="metric-form-fields form-fields" disabled={saving || window.locked}>
+        <fieldset className={`metric-form-fields form-fields${compactTarget ? " compact-entry-fields" : ""}`} disabled={saving || window.locked}>
           <DefaultTrackingFields
             onBusyChange={(busy) => setBusyCount((n) => n + (busy ? 1 : -1))}
             all

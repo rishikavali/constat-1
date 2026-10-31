@@ -13,15 +13,15 @@ export function CompactRecordActions({
   onDelete,
 }: {
   name: string;
-  record: TimedEntry;
+  record?: TimedEntry;
   onView: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
 }) {
-  const entryWindow = useEntryWindow(record, "date" in record);
+  const entryWindow = useEntryWindow(record, !!record && "date" in record);
   return <div className="compact-record-actions">
     <button type="button" className="btn btn-secondary compact-record-view" onClick={onView} aria-label={`View ${name}`}>View</button>
-    {(onEdit || onDelete) && <DropdownMenu.Root>
+    {(onEdit || onDelete) && <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger className="compact-record-more" aria-label={`Actions for ${name}`} title={`Actions for ${name}`}>
         <MoreHorizontal size={18} aria-hidden="true" />
       </DropdownMenu.Trigger>

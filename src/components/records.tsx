@@ -30,10 +30,10 @@ import {
   Table,
 } from "./ui";
 import { RecordForm } from "./record-form";
-import { useLegacyHistory, RecordDefinitionBoundary, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
+import { useLegacyHistory, useTrackingDisplay, trackingFieldLabel, renameTrackingText, RecordDefinitionBoundary, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import { canWrite } from "@/lib/permissions";
 import { ConsumptionSummary } from "./consumption-summary";
-import { ReportingDateRange, useReportingPeriod } from "./reporting-period";
+import { useReportingPeriod } from "./reporting-period";
 import { CloudMediaImage } from "./cloud-media";
 import { useEntryWindow } from "./entry-edit-window";
 import { machineTypesForSite } from "@/lib/machine-types";
@@ -239,6 +239,7 @@ export function RecordsPage({
   employeeType?: EmployeeType;
 }) {
   const { db, repo, role, readOnly, deleteOperationalRecord } = useStore();
+  const display = useTrackingDisplay();
   const writable = !readOnly && canWrite(role, kind);
   const legacyOnly=useLegacyHistory();
   const [area, setArea] = useState("");
@@ -333,13 +334,8 @@ export function RecordsPage({
       ),
     );
   const actions = (r: Row) => (
-    kind === "diesel" ? <CompactRecordActions
-      name={`diesel entry ${displayDate((r as DieselLog).date)}`}
-      record={r}
-      onView={() => setView(r)}
-      onEdit={writable ? () => setEditing(r) : undefined}
-      onDelete={writable ? () => setDeleting(r) : undefined}
-    /> : <RowActions
+    <CompactRecordActions
+      name={"name" in r ? r.name : `${singular.toLowerCase()} ${"date" in r ? displayDate(r.date) : "record"}`}
       record={r}
       onView={() => setView(r)}
       onEdit={writable ? () => setEditing(r) : undefined}
@@ -351,16 +347,7 @@ export function RecordsPage({
       ? [
           {
             title: "Machine",
-            render: (r) => <div className="machine-name-cell">
-              <strong>{(r as Machine).name}</strong>
-              <RowActions
-                record={r}
-                mobileMenuLabel={(r as Machine).name}
-                onView={() => setView(r)}
-                onEdit={writable ? () => setEditing(r) : undefined}
-                onDelete={writable ? () => setDeleting(r) : undefined}
-              />
-            </div>,
+            render: (r) => <strong>{(r as Machine).name}</strong>,
           },
           { title: "Type", render: (r) => (r as Machine).type },
           {
@@ -399,6 +386,7 @@ export function RecordsPage({
               },
               {
                 title: "Labourers present",
+                className: "numeric-column",
                 render: (r) => (
                   <strong>{number((r as LabourAttendance).count, 0)}</strong>
                 ),
@@ -492,6 +480,7 @@ export function RecordsPage({
                 },
                 {
                   title: "Quantity",
+                  className: "numeric-column",
                   render: (r) => number((r as MaterialTransaction).quantity),
                 },
                 {
@@ -584,8 +573,8 @@ export function RecordsPage({
           />
         </div>
       )}
-      <div className={kind === "diesel" ? "compact-record-controls" : undefined}>
-      <div className={`filters${kind === "diesel" ? " compact-record-filters" : ""}`}>
+      <div className="compact-record-controls">
+      <div className="filters compact-record-filters">
         {steelOnly && (
           <SmartSelect
             aria-label="Filter consumption area"
@@ -648,11 +637,8 @@ export function RecordsPage({
             ))}
           </SmartSelect>
         )}
-        {["labour", "transactions"].includes(kind) && (
-          <ReportingDateRange />
-        )}
       </div>
-      {kind === "diesel" && <CompactRecordPeriod />}
+      {["diesel", "labour", "transactions"].includes(kind) && <CompactRecordPeriod />}
       </div>
       {from && to && from > to && (
         <p className="error-message">
@@ -661,7 +647,7 @@ export function RecordsPage({
       )}
       <Table
         key={`${search}-${from}-${to}-${machine}-${selectedType}-${material}`}
-        className={kind === "machines" ? "machinery-records-table" : kind === "diesel" ? "diesel-record-table" : undefined}
+        className={kind === "machines" ? "machinery-records-table" : kind === "diesel" ? "diesel-record-table" : "tracking-record-table"}
         rows={rows}
         columns={columns}
         mobileCard={kind === "diesel" ? (row) => {
@@ -684,7 +670,41 @@ export function RecordsPage({
             </>}
             actions={<CompactRecordActions name={`diesel entry ${displayDate(entry.date)}`} record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined} onDelete={writable ? () => setDeleting(entry) : undefined} />}
           />;
-        } : undefined}
+        } : (row) => {
+          if (kind === "machines") {
+            const entry = row as Machine;
+            return <CompactRecordCard title={entry.name} date={<Badge>{entry.status}</Badge>}
+              fields={[{ label: trackingFieldLabel(display, "Machine type"), value: entry.type }, { label: trackingFieldLabel(display, "Identification"), value: entry.identification || "—" }]}
+              extra={<TrackingRecordValues record={entry} />} actions={actions(entry)} />;
+          }
+          if (kind === "employees") {
+            const entry = row as TechnicalEmployee;
+            return <CompactRecordCard title={entry.name} date={<Badge>{entry.status}</Badge>}
+              fields={[{ label: trackingFieldLabel(display, "Designation"), value: entry.designation }, { label: trackingFieldLabel(display, "Employee code"), value: entry.code || "—" }]}
+              extra={<TrackingRecordValues record={entry} />} actions={actions(entry)} />;
+          }
+          if (kind === "labour") {
+            const entry = row as LabourAttendance;
+            return <CompactRecordCard title={displayDate(entry.date)} date="Labour count"
+              fields={[{ label: trackingFieldLabel(display, "Labourers present"), value: number(entry.count, 0) }, ...(entry.notes ? [{ label: trackingFieldLabel(display, "Notes"), value: entry.notes }] : [])]}
+              extra={<TrackingRecordValues record={entry} />} actions={actions(entry)} />;
+          }
+          const entry = row as MaterialTransaction;
+          return <CompactRecordCard title={renameTrackingText(display, entry.material)} date={displayDate(entry.date)} subtitle={entry.type}
+            fields={[
+              { label: trackingFieldLabel(display, "Quantity"), value: `${number(entry.quantity)} ${units[entry.material]}` },
+              ...(entry.type === "Received" ? [
+                ...(entry.supplier ? [{ label: trackingFieldLabel(display, "Supplier"), value: entry.supplier }] : []),
+                ...(entry.reference ? [{ label: trackingFieldLabel(display, "Reference"), value: entry.reference }] : []),
+                ...(entry.vehicle ? [{ label: trackingFieldLabel(display, "Vehicle"), value: entry.vehicle }] : []),
+              ] : []),
+              ...(entry.material === "Steel" && entry.type === "Consumed" && (entry.area || entry.legacyAreaMissing)
+                ? [{ label: trackingFieldLabel(display, "Consumption area"), value: entry.area || "Unclassified (legacy)" }]
+                : []),
+              ...(entry.notes ? [{ label: trackingFieldLabel(display, "Notes"), value: entry.notes }] : []),
+            ]}
+            extra={<TrackingRecordValues record={entry} />} actions={actions(entry)} />;
+        }}
         empty={search ? `No matching ${title.toLowerCase()} records` : `No ${title.toLowerCase()} records yet`}
         emptyDescription={search ? "Try a different search or filter." : "Add the first record for this site."}
         illustration={!search && (db[kind] as Row[]).every((row) => row.projectId !== projectId)

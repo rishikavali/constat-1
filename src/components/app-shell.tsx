@@ -266,9 +266,13 @@ export function AppShell() {
   useEffect(() => {
     const navigated = previousPathname.current !== pathname;
     previousPathname.current = pathname;
-    // These compact record pages should open at their header even when the
-    // previous page was scrolled. Next can otherwise retain the old offset.
-    if (navigated && (pathname === "/accounts" || pathname === "/diesel")) {
+    // Compact record pages should open at their header even when the previous
+    // page was scrolled. Next can otherwise retain the old offset.
+    if (navigated && [
+      "/accounts", "/diesel", "/machinery", "/employees",
+      "/non-technical-employees", "/labour", "/materials", "/steel",
+      "/cement", "/fine-aggregate", "/coarse-aggregate",
+    ].includes(pathname)) {
       window.scrollTo(0, 0);
     }
   }, [pathname]);
@@ -681,7 +685,6 @@ export function AppShell() {
                   >
                     <item.icon size={18} />
                     <span className="sidebar-motion-label">{item.label}</span>
-                    {activePath === item.href && <ChevronRight size={14} />}
                   </Link>
                 ))}
               </SidebarGroup>

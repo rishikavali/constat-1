@@ -55,7 +55,7 @@ export function RecordForm<K extends Collection>({
   const [saveError, setSaveError] = useState("");
   const [trackingValues,setTrackingValues]=useState<TrackingValues>(record && "trackingValues" in record ? record.trackingValues ?? {} : {});
   const config = fields[collection] ?? [];
-  const compactEntry = collection === "diesel" || (collection === "accounts" && compactLayout);
+  const compactEntry = ["diesel", "machines", "employees", "labour", "transactions"].includes(collection) || (collection === "accounts" && compactLayout);
   const initial: FormValues = {};
   for (const f of config)
     initial[f.key] =
@@ -192,7 +192,7 @@ export function RecordForm<K extends Collection>({
   const entryNotice = window.messageForDate(String(values.date ?? ""));
   const content = (
     <Modal open onClose={onClose} title={title} description={compactEntry ? "Required fields are marked with an asterisk." : undefined} className={compactEntry ? "compact-entry-modal" : undefined}>
-      <form className={`record-form${compactEntry ? ` compact-entry-form compact-entry-form--${collection}` : ""}`} onSubmit={submit} noValidate>
+      <form className={`record-form${compactEntry ? ` compact-entry-form compact-entry-form--${collection}` : ""}${collection === "transactions" && values.type === "Consumed" ? " compact-entry-form--consumed" : ""}`} onSubmit={submit} noValidate>
         {entryNotice && <p className="hint" role="status">{entryNotice}</p>}
         <fieldset className={`form-fields entry-window-fields${compactEntry ? " compact-entry-fields" : ""}`} disabled={window.locked}>
           {collection === "accounts" && (

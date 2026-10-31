@@ -11,7 +11,7 @@ import { machineTypesForSite } from "@/lib/machine-types";
 import { newId } from "@/lib/id";
 import { defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
 import { DefaultTrackingFields } from "./default-tracking-fields";
-import { useLegacyHistory, TrackingDefinitionProvider, RecordDefinitionBoundary, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
+import { useLegacyHistory, useTrackingDisplay, trackingFieldLabel, TrackingDefinitionProvider, RecordDefinitionBoundary, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import {
   machineFromRow,
   machineryErrorMessage,
@@ -19,7 +19,9 @@ import {
   machineToUpdate,
 } from "@/lib/supabase/machinery";
 import { useStore } from "./store";
-import { RecordsPage, RowActions } from "./records";
+import { RecordsPage } from "./records";
+import { CompactRecordActions } from "./compact-record-actions";
+import { CompactRecordCard } from "./compact-record-card";
 import {
   Badge,
   Button,
@@ -170,9 +172,10 @@ function MachineForm({
       open
       onClose={onClose}
       title={`${machine ? "Edit" : "Add"} Machine`}
+      className="compact-entry-modal"
     >
-      <form className="record-form" onSubmit={submit} noValidate>
-        <div className="form-fields">
+      <form className="record-form compact-entry-form compact-entry-form--machines" onSubmit={submit} noValidate>
+        <div className="form-fields compact-entry-fields">
           <Field label="Machine name" required error={errors.name?.message}>
             <input
               aria-invalid={!!errors.name}
@@ -259,6 +262,7 @@ function SupabaseMachineryPage({
   companyId: string;
 }) {
   const { supabase, role, cloudDomains, refreshCloudDomain } = useStore();
+  const display = useTrackingDisplay();
   const legacyOnly=useLegacyHistory();
   const domain = cloudDomains.machinery;
   const scoped =
@@ -333,7 +337,7 @@ function SupabaseMachineryPage({
           add, edit, or delete machinery.
         </p>
       )}
-      <div className="filters">
+      <div className="filters compact-record-filters">
         <SearchInput
           value={search}
           onChange={setSearch}
@@ -381,15 +385,7 @@ function SupabaseMachineryPage({
           columns={[
             {
               title: "Machine",
-              render: (machine) => <div className="machine-name-cell">
-                <strong>{machine.name}</strong>
-                <RowActions
-                  mobileMenuLabel={machine.name}
-                  onView={() => setViewing(machine)}
-                  onEdit={writable ? () => setEditing(machine) : undefined}
-                  onDelete={writable ? () => setDeleting(machine) : undefined}
-                />
-              </div>,
+              render: (machine) => <strong>{machine.name}</strong>,
             },
             { title: "Type", render: (machine) => machine.type },
             {
@@ -403,7 +399,8 @@ function SupabaseMachineryPage({
             {
               title: "Actions",
               render: (machine) => (
-                <RowActions
+                <CompactRecordActions
+                  name={machine.name}
                   onView={() => setViewing(machine)}
                   onEdit={writable ? () => setEditing(machine) : undefined}
                   onDelete={writable ? () => setDeleting(machine) : undefined}
@@ -411,6 +408,11 @@ function SupabaseMachineryPage({
               ),
             },
           ]}
+          mobileCard={(machine) => <CompactRecordCard title={machine.name} date={<Badge>{machine.status}</Badge>}
+            fields={[{ label: trackingFieldLabel(display, "Machine type"), value: machine.type }, { label: trackingFieldLabel(display, "Identification"), value: machine.identification || "—" }]}
+            extra={<TrackingRecordValues record={machine} />}
+            actions={<CompactRecordActions name={machine.name} onView={() => setViewing(machine)}
+              onEdit={writable ? () => setEditing(machine) : undefined} onDelete={writable ? () => setDeleting(machine) : undefined} />} />}
         />
       )}
       {editing && (

@@ -63,6 +63,7 @@ export function DefaultTrackingFields({
         <Field
           literalLabel
           key={p.id}
+          className={all ? `entry-field-${p.id}` : undefined}
           label={`${prefix}${p.name}${p.unit ? ` (${p.unit})` : ""}`}
           required={isNew && p.required}
         >

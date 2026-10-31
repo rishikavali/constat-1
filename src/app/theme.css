@@ -1291,6 +1291,17 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .compact-entry-form .calculation small { margin: 0; }
 .compact-entry-form .compact-entry-fields > .hint { margin: 0; }
 .compact-entry-form .form-actions { margin-top: 14px; }
+.compact-entry-form--transactions.compact-entry-form--consumed .entry-field-date { grid-column: 1 / -1; }
+.compact-entry-form--material.compact-entry-form--consumed .entry-field-date { grid-column: 1 / -1; }
+.compact-versioned-heading { margin: 0 0 9px; font-size: 14px; font-weight: 650; }
+.tracking-shell .compact-versioned-stock { margin-bottom: 14px; padding: 12px 15px; }
+.tracking-shell .compact-versioned-stock h2 { margin: 0 0 6px; font-size: 13px; }
+.tracking-shell .compact-versioned-stock p { margin: 0; font-size: 11px; line-height: 1.5; }
+.tracking-shell .compact-versioned-stock .hint { margin-bottom: 6px; }
+.compact-versioned-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; font-size: 11px; }
+.compact-versioned-values > div { min-width: 0; overflow-wrap: anywhere; }
+.tracking-shell .tracking-record-table .numeric-column { text-align: right; font-variant-numeric: tabular-nums; }
+.tracking-shell .tracking-record-table td { vertical-align: top; }
 :root[data-theme="dark"] .compact-record-menu,
 :root[data-theme="dark"] .compact-record-card { background: var(--background); border-color: #3b3e43; }
 
@@ -1300,6 +1311,8 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .tracking-shell .compact-record-period .dashboard-date-options { width: 100%; margin-left: auto; }
 }
 @media (max-width: 700px) {
+  .tracking-shell main:has(.tracking-record-table, .machinery-records-table) .page-heading { display: flex; flex-wrap: wrap; }
+  .tracking-shell main:has(.tracking-record-table, .machinery-records-table) .page-heading > .btn { width: 100%; justify-content: center; }
   .tracking-shell main:has(.expenses-record-table) .page-heading { display: flex; flex-wrap: wrap; }
   .tracking-shell main:has(.expenses-record-table) .page-heading > .btn { width: 100%; justify-content: center; }
   .tracking-shell .compact-record-stats.three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 6px; }
@@ -1324,6 +1337,8 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .compact-record-card-fields > div { min-width: 0; padding: 7px 9px; border-bottom: 1px solid var(--border); }
   .compact-record-card-fields > div:nth-child(2n) { border-left: 1px solid var(--border); }
   .compact-record-card-fields > div:nth-last-child(-n+2) { border-bottom: 0; }
+  .compact-record-card-fields > div:last-child:nth-child(odd) { grid-column: 1 / -1; border-left: 0; }
+  .compact-record-card-fields > div:nth-last-child(2):nth-child(even) { border-bottom: 1px solid var(--border); }
   .compact-record-card-fields dt { color: var(--muted); font-size: 10px; }
   .compact-record-card-fields dd { margin: 3px 0 0; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
   .compact-record-attachments { display: flex; gap: 14px; margin: 0 0 10px; }
