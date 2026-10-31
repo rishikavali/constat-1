@@ -91,9 +91,11 @@ function materialMovement(values: MetricStatistic[]) {
 function StatisticValues({
   values,
   inlineUnits = false,
+  movementUnits = false,
 }: {
   values: MetricStatistic[];
   inlineUnits?: boolean;
+  movementUnits?: boolean;
 }) {
   const valueUnit = (value: MetricStatistic) =>
     value.value === 1 && value.unit === "people"
@@ -102,22 +104,24 @@ function StatisticValues({
         ? "person-day"
         : value.unit;
   return (
-    <dl className="group-stat-values">
+    <dl className={`group-stat-values group-stat-values--${Math.min(values.length, 3)}`}>
       {values.map((value) => (
         <div key={value.key}>
           <dt>
             {value.label}
-            {!inlineUnits && value.unit ? ` (${value.unit})` : ""}
+            {!inlineUnits && !movementUnits && value.unit ? ` (${value.unit})` : ""}
           </dt>
           <dd>
             {value.value === null ? (
               <span className="muted">No values</span>
             ) : (
-              inlineUnits && value.unit === "₹"
-                ? `₹${number(value.value)}`
-                : inlineUnits && value.unit === "%"
-                  ? `${number(value.value)}%`
-                  : `${number(value.value)}${inlineUnits && value.unit ? ` ${valueUnit(value)}` : ""}`
+              movementUnits
+                ? `${value.key.startsWith("net:") && value.value > 0 ? "+" : ""}${number(value.value)}${value.unit ? ` ${value.unit}` : ""}`
+                : inlineUnits && value.unit === "₹"
+                  ? `₹${number(value.value)}`
+                  : inlineUnits && value.unit === "%"
+                    ? `${number(value.value)}%`
+                    : `${number(value.value)}${inlineUnits && value.unit ? ` ${valueUnit(value)}` : ""}`
             )}
           </dd>
         </div>
@@ -159,26 +163,12 @@ function MetricCard({
                 {movement.rows.length > 1 && (
                   <span className="material-movement-unit">{unit || "No unit"}</span>
                 )}
-                <dl className="material-movement-values">
-                  {movementKeys.map((key) => {
-                    const value = values[key];
-                    return value ? (
-                      <div key={key}>
-                        <dt>{value.label}</dt>
-                        <dd>
-                          {value.value === null ? (
-                            <span className="muted">No values</span>
-                          ) : (
-                            <>
-                              {key === "net" && value.value > 0 ? "+" : ""}
-                              {number(value.value)}{unit ? ` ${unit}` : ""}
-                            </>
-                          )}
-                        </dd>
-                      </div>
-                    ) : null;
-                  })}
-                </dl>
+                <StatisticValues
+                  values={movementKeys
+                    .map((key) => values[key])
+                    .filter((value): value is MetricStatistic => Boolean(value))}
+                  movementUnits
+                />
               </div>
             ))}
             {movement.other.length > 0 && (

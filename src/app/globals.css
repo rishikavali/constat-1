@@ -2820,11 +2820,7 @@ td strong {
 .group-stat-card:hover { border-color: var(--text-muted, #777); }
 .group-stat-card:focus-visible { outline: 2px solid var(--text, #242424); outline-offset: 3px; }
 .group-stat-card h3, .group-stat-card p, .group-stat-values dt, .group-stat-values dd { overflow-wrap: anywhere; }
-.group-stat-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; margin: 6px 0 12px; }
-.group-stat-values dt { color: var(--muted); font-size: 12px; line-height: 1.5; }
-.group-stat-values dd { margin: 3px 0 0; font-size: 22px; font-weight: 600; }
-.group-stat-values dd .muted { font-size: 13px; font-weight: 400; }
-.group-stat-records { margin-top: auto; padding-top: 10px; font-size: 12px; font-weight: 600; }
+.group-stat-records { margin-top: auto; }
 .site-action-menu {
   position: fixed; z-index: 80; width: 220px; padding: 5px;
   border: 1px solid var(--border, #dfe3e8); border-radius: 9px;

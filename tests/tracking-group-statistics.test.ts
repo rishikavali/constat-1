@@ -161,17 +161,20 @@ describe("tracking group summaries", () => {
     expect(card(machinery, "/machinery")).toContain("Records added");
     expect(card(machinery, "/machinery")).toContain("Active records added");
     expect(card(machinery, "/diesel")).toContain("Diesel filled");
+    expect(card(machinery, "/diesel")).toContain("group-stat-values--2");
     expect(card(machinery, "/diesel")).toMatch(/₹[\d,]+/);
 
     const workforce = render("Attendance");
     expect(workforce).toContain("missing records are not zero");
     expect(card(workforce, "/employees")).toContain("Records added");
     expect(card(workforce, "/attendance")).toContain("Attendance of marked employees");
+    expect(card(workforce, "/attendance")).toContain("group-stat-values--3");
     expect(card(workforce, "/attendance")).toContain("people");
     expect(card(workforce, "/labour")).toContain("0 people");
     expect(card(workforce, "/labour")).not.toContain("No records for this period.");
 
     expect(card(render("Accounts"), "/accounts")).toMatch(/₹[\d,]+/);
+    expect(card(render("Accounts"), "/accounts")).toContain("group-stat-values--1");
     const operations = render("Site Operations");
     expect(operations).toContain("unresolved means those reports remain open");
     expect(card(operations, "/issues")).toContain("Still unresolved");
@@ -412,12 +415,15 @@ describe("tracking group summaries", () => {
     const customCard = html.match(/<a[^>]*href="\/custom-tracking\/moisture"[^>]*>(.*?)<\/a>/)?.[1];
     expect(cementCard).toContain("<h3>Binder</h3>");
     expect(cementCard).toContain("0 bags");
+    expect(cementCard).toContain("group-stat-values--3");
+    expect(cementCard).not.toContain("Received (bags)");
     expect(cementCard).not.toContain("No records for this period.");
     expect(steelCard).toContain("No records for this period.");
     expect(steelCard).not.toContain("<dl");
     expect(customCard).toContain("<h3>Moisture reading</h3>");
     expect(customCard).toContain("Quantity (m³)");
     expect(customCard).toContain("Hours (hours)");
+    expect(customCard).toContain("group-stat-values--2");
     expect(customCard).not.toContain("Net movement");
     expect(html.match(/aria-label="Date range"/g)).toHaveLength(1);
   });

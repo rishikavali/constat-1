@@ -903,11 +903,6 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .module-tabs .selected { background: var(--strong-surface); color: var(--on-strong-surface); }
 .tracking-shell .tracking-section { margin-top: 18px; }
 .tracking-shell .group-summary-grid { gap: 10px; margin-bottom: 14px; }
-.tracking-shell .group-stat-card { min-height: 150px; padding: 14px 15px; }
-.tracking-shell .group-stat-card h3 { margin-bottom: 6px; }
-.tracking-shell .group-stat-values { gap: 10px 16px; margin-block: 4px 8px; }
-.tracking-shell .group-stat-values dd { font-size: 20px; }
-.tracking-shell .group-stat-records { padding-top: 6px; }
 /* Group overviews share the approved Materials spacing and card rhythm. */
 .tracking-shell .group-overview .dashboard-toolbar { margin-bottom: 14px; }
 .tracking-shell .group-overview:has(.group-overview-note) .dashboard-toolbar { margin-bottom: 5px; }
@@ -915,19 +910,23 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .group-overview-note { margin: 0 0 14px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .tracking-shell .group-overview-note + .group-overview-note { margin-top: -9px; }
 .tracking-shell .group-overview .group-summary-grid { gap: 16px; }
-.tracking-shell .group-overview .group-stat-card { min-height: 145px; padding: 15px 17px; background: var(--background); }
+.tracking-shell .group-overview .group-stat-card { padding: 15px 17px; background: var(--background); }
 .tracking-shell .group-overview .group-stat-card h3 { margin-bottom: 11px; font-size: 16px; line-height: 1.35; }
 .tracking-shell .group-overview .group-stat-card > .hint { margin: 0; color: var(--muted); font-size: 13px; }
 .tracking-shell .group-overview .group-stat-records { padding-top: 16px; color: var(--muted); font-size: 12px; font-weight: 500; }
 .tracking-shell .material-movement-row + .material-movement-row { margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--border); }
 .tracking-shell .material-movement-unit { display: block; margin-bottom: 6px; color: var(--muted); font-size: 11px; }
-.tracking-shell .material-movement-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
-.tracking-shell .material-movement-values > div { min-width: 0; padding-right: 12px; }
-.tracking-shell .material-movement-values > div + div { padding-left: 16px; border-left: 1px solid var(--border-strong); }
-.tracking-shell .material-movement-values dt { color: var(--muted); font-size: 11px; line-height: 1.35; }
-.tracking-shell .material-movement-values dd { margin: 4px 0 0; font-size: 20px; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
-.tracking-shell .material-movement-values dd .muted { font-size: 12px; font-weight: 400; }
-.tracking-shell .group-overview .group-stat-card:has(.material-movement-row) .group-stat-values { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }
+.tracking-shell .group-overview .group-stat-values { display: grid; gap: 10px 0; margin: 0; }
+.tracking-shell .group-overview .group-stat-values--1 { grid-template-columns: minmax(0, 1fr); }
+.tracking-shell .group-overview .group-stat-values--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tracking-shell .group-overview .group-stat-values--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tracking-shell .group-overview .group-stat-values > div { min-width: 0; padding-right: 12px; }
+.tracking-shell .group-overview .group-stat-values--2 > div:nth-child(2n),
+.tracking-shell .group-overview .group-stat-values--3 > div:not(:nth-child(3n + 1)) { padding-left: 16px; border-left: 1px solid var(--border-strong); }
+.tracking-shell .group-overview .group-stat-values dt { color: var(--muted); font-size: 11px; line-height: 1.35; }
+.tracking-shell .group-overview .group-stat-values dd { margin: 4px 0 0; font-size: 20px; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
+.tracking-shell .group-overview .group-stat-values dd .muted { font-size: 12px; font-weight: 400; }
+.tracking-shell .group-overview .group-stat-card:has(.material-movement-row) > .group-stat-values { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }
 :root[data-theme="dark"] .tracking-shell .page-heading-main { display: block; }
 :root[data-theme="dark"] .tracking-shell .page-heading-main > .icon-tile { display: none; }
 :root[data-theme="dark"] .app-shell.tracking-shell :is(.panel, .stat, .tracking-workspace-group) {
@@ -1033,12 +1032,12 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .tracking-shell .module-tabs { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
   .tracking-shell .module-tabs button { flex: none; }
   .tracking-shell .tracking-workspace-groups { grid-template-columns: 1fr; }
-  .tracking-shell .group-stat-card { min-height: 0; padding: 12px; }
-  .tracking-shell .group-overview .group-stat-card { min-height: 132px; padding: 14px; }
+  .tracking-shell .group-overview .group-stat-card { padding: 14px; }
   .tracking-shell .group-overview .group-summary-grid { gap: 10px; }
-  .tracking-shell .material-movement-values > div { padding-right: 7px; }
-  .tracking-shell .material-movement-values > div + div { padding-left: 10px; }
-  .tracking-shell .material-movement-values dd { font-size: 18px; }
+  .tracking-shell .group-overview .group-stat-values > div { padding-right: 7px; }
+  .tracking-shell .group-overview .group-stat-values--2 > div:nth-child(2n),
+  .tracking-shell .group-overview .group-stat-values--3 > div:not(:nth-child(3n + 1)) { padding-left: 10px; }
+  .tracking-shell .group-overview .group-stat-values dd { font-size: 18px; }
   body:has(.tracking-shell) .modal:not(.tracking-access-modal) {
     top: var(--dialog-visible-center-y, 50%);
     left: var(--dialog-visible-center-x, 50%);
