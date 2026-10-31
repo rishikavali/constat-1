@@ -34,28 +34,41 @@ export function useTabMotion(selected: string) {
     const body = list?.nextElementSibling as HTMLElement | null;
     if (!list || !selectedTab || !indicator || !body?.classList.contains("tab-motion-body")) return;
     const segmented = list.classList.contains("access-tabs") || !!list.closest(".tracking-shell");
-    const bounds = {
+    const bounds = () => ({
       x: selectedTab.offsetLeft,
       y: segmented ? selectedTab.offsetTop : list.clientHeight - 2,
       width: selectedTab.offsetWidth,
       height: segmented ? selectedTab.offsetHeight : 2,
-    };
+    });
     if (!initialized.current || reduced) {
       gsap.killTweensOf([body, indicator]);
       gsap.set(body, { opacity: 1, y: 0 });
-      gsap.set(indicator, bounds);
+      gsap.set(indicator, bounds());
       list.classList.add("tab-motion-ready");
       initialized.current = true;
-      return;
+    } else {
+      gsap.to(indicator, { ...bounds(), duration: 0.18, ease: interactionEase, overwrite: "auto" });
+      gsap.fromTo(body, { opacity: 0.6, y: 3 }, {
+        opacity: 1,
+        y: 0,
+        duration: 0.16,
+        ease: "power1.out",
+        overwrite: "auto",
+      });
     }
-    gsap.to(indicator, { ...bounds, duration: 0.18, ease: interactionEase, overwrite: "auto" });
-    gsap.fromTo(body, { opacity: 0.6, y: 3 }, {
-      opacity: 1,
-      y: 0,
-      duration: 0.16,
-      ease: "power1.out",
-      overwrite: "auto",
+    if (typeof ResizeObserver === "undefined") return;
+    let lastBounds = bounds();
+    const observer = new ResizeObserver(() => {
+      const nextBounds = bounds();
+      if (Object.keys(nextBounds).every((key) =>
+        nextBounds[key as keyof typeof nextBounds] === lastBounds[key as keyof typeof lastBounds])) return;
+      lastBounds = nextBounds;
+      gsap.killTweensOf(indicator);
+      gsap.set(indicator, nextBounds);
     });
+    observer.observe(list);
+    observer.observe(selectedTab);
+    return () => observer.disconnect();
   }, { dependencies: [selected, reduced], scope: listRef });
   return listRef;
 }
