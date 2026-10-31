@@ -28,6 +28,7 @@ import {
 import { displayDate, number } from "@/lib/format";
 import { newId } from "@/lib/id";
 import { useStore } from "./store";
+import { ReportingDateRange, useReportingPeriod } from "./reporting-period";
 import { Badge, Button, Field, Modal, ModalDismiss, PageHeading, Table } from "./ui";
 import { TrackingWorkspaceSettings } from "./tracking-workspace";
 import { MetricParametersEditor, newParameter } from "./tracking-parameters";
@@ -378,8 +379,7 @@ export function CustomTrackingPage({
   const [entryEditor, setEntryEditor] = useState<
     CustomTrackingEntry | "new" | null
   >(null);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const { from, to } = useReportingPeriod();
   const definition = db.customTrackingDefinitions.find(
     (row) => row.projectId === projectId && row.id === metricId,
   );
@@ -436,35 +436,7 @@ export function CustomTrackingPage({
               <Link href="/work-activities">Work activities & history</Link>
             )}
             <Badge>{definition.status}</Badge>
-            <div className="metric-history-filter">
-              <Field label="From">
-                <input
-                  type="date"
-                  value={from}
-                  max={to || undefined}
-                  onChange={(e) => setFrom(e.target.value)}
-                />
-              </Field>
-              <Field label="To">
-                <input
-                  type="date"
-                  value={to}
-                  min={from || undefined}
-                  onChange={(e) => setTo(e.target.value)}
-                />
-              </Field>
-              {(from || to) && (
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setFrom("");
-                    setTo("");
-                  }}
-                >
-                  Clear dates
-                </Button>
-              )}
-            </div>
+            <div className="metric-history-filter"><ReportingDateRange /></div>
           </div>
           {definition.status !== "Active" && (
             <p className="info-note">

@@ -21,7 +21,7 @@ import {
   Stat,
   Table,
 } from "./ui";
-import { DateRange } from "./filters";
+import { ReportingDateRange, useReportingPeriod } from "./reporting-period";
 import { RecordForm } from "./record-form";
 import { RecordDefinitionBoundary, useLegacyHistory, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import { RowActions } from "./records";
@@ -113,9 +113,8 @@ function OperationsPage({
   const { db, role, readOnly, deleteOperationalRecord, initializeAccountCategories } =
     useStore();
   const legacyOnly=useLegacyHistory();
-  const [search, setSearch] = useState(""),
-    [from, setFrom] = useState(expensesOnly ? today() : ""),
-    [to, setTo] = useState(expensesOnly ? today() : "");
+  const [search, setSearch] = useState("");
+  const { from, to } = useReportingPeriod();
   const [filter, setFilter] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<OperationRecord | "new" | null>(null),
     [view, setView] = useState<OperationRecord | null>(null),
@@ -408,34 +407,7 @@ function OperationsPage({
             </SmartSelect>
           );
         })}
-        {expensesOnly ? (
-          <label className="inline-field">
-            Expense date
-            <input
-              aria-label="Expense date"
-              type="date"
-              required
-              value={from}
-              onChange={(event) => {
-                if (event.target.value) {
-                  setFrom(event.target.value);
-                  setTo(event.target.value);
-                }
-              }}
-            />
-          </label>
-        ) : (
-          !master && (
-            <DateRange
-              from={from}
-              to={to}
-              onChange={(a, b) => {
-                setFrom(a);
-                setTo(b);
-              }}
-            />
-          )
-        )}
+        {!master && <ReportingDateRange />}
       </div>
       {from && to && from > to && (
         <p className="error-message">

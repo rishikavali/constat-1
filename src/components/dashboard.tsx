@@ -29,9 +29,7 @@ import { useStore } from "./store";
 import { configuredMaterialInventory } from "@/lib/versioned-tracking";
 import { statistics } from "@/lib/statistics";
 import { displayDate, money, number } from "@/lib/format";
-import { boundedDashboardRange } from "@/lib/dashboard-date-range";
-
-import { DateRange } from "./filters";
+import { ReportingDateRange, useReportingPeriod } from "./reporting-period";
 import { Button, PageHeading, Stat } from "./ui";
 import {
   defaultMetricSummaries,
@@ -47,7 +45,6 @@ import {
 import { customMetricSummaries } from "@/lib/custom-tracking";
 import type { CloudDomain } from "@/lib/supabase/operations";
 import { dashboardPresence, dashboardTrend } from "@/lib/dashboard-presence";
-import { useSiteDateBoundary, useKolkataToday } from "./site-date-boundary";
 import { DashboardEmptySection } from "./dashboard-empty-section";
 import { operationsStatistics } from "@/lib/operations-statistics";
 import { inRange } from "@/lib/format";
@@ -184,29 +181,11 @@ export function Dashboard({ projectId }: { projectId: string }) {
     db,
     readOnly,
     mode,
-    user,
     selection,
     cloudDomains,
     cloudDailyWork,
   } = useStore();
-  const now = useKolkataToday();
-  const [range, setRange] = useState(() => ({ projectId, from: now, to: now }));
-  const boundary = useSiteDateBoundary(
-    projectId,
-    mode,
-    user?.id ?? "",
-    selection.companyId,
-  );
-  const minimumDate = boundary.minimumDate;
-  // Normalize every render before any calculation: restored ranges cannot bypass the boundary.
-  const { from, to } = boundary.ready
-    ? boundedDashboardRange(
-        range.projectId === projectId ? range.from : now,
-        range.projectId === projectId ? range.to : now,
-        minimumDate,
-        now,
-      )
-    : { from: now, to: now };
+  const { from, to, now, period } = useReportingPeriod();
   const [dieselMode, setDieselMode] = useState("litres");
   const [workforceMode, setWorkforceMode] = useState("workforce");
   const s = useMemo(
@@ -267,7 +246,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
   const groupText = (id: string, fallback: string) =>
     settings.defaultGroupOverrides?.find((row) => row.id === id)?.name ??
     fallback;
-  const multi = from !== to;
+  const multi = period.preset === "All time" || from !== to;
   const daily = multi
     ? "Person-days in selected period"
     : "People on selected day";
@@ -385,38 +364,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
         />
       </div>
       <div className="dashboard-toolbar">
-        <div className="dashboard-date-options" aria-busy={boundary.loading}>
-          <DateRange
-            key={projectId}
-            bounded
-            disabled={!boundary.ready}
-            loading={boundary.showLoading}
-            minimumDate={boundary.ready ? minimumDate : now}
-            currentDay={now}
-            compact
-            summary
-            from={from}
-            to={to}
-            onChange={(a, b) => {
-              const next = boundedDashboardRange(a, b, minimumDate, now);
-              setRange({ projectId, ...next });
-            }}
-          />
-          {boundary.error && (
-            <div className="dashboard-date-status" role="alert">
-              <span>
-                Date options could not be loaded. Today is still available.
-              </span>
-              <button
-                type="button"
-                className="text-link"
-                onClick={boundary.retry}
-              >
-                Retry date options
-              </button>
-            </div>
-          )}
-        </div>
+        <div className="dashboard-date-options"><ReportingDateRange compact summary /></div>
       </div>
       {from > to && (
         <p className="error-message">
@@ -444,7 +392,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
       <DomainFeedback domain="workforce" label="Workforce" status={workforceStatus} />
       <div className="dashboard-primary-grid">
         {!multi && <section className="panel dashboard-workforce-comparison" aria-labelledby="dashboard-workforce-title">
-          <h2 id="dashboard-workforce-title">Workforce on {from === now ? "site today" : displayDate(from)}</h2>
+          <h2 id="dashboard-workforce-title">Workforce on {from === now && to === now ? "site today" : from ? displayDate(from) : "site in this period"}</h2>
           {workforceAvailable ? (
             <div className="dashboard-comparison-bars">
               {presence.attendance && <div className="dashboard-comparison-row"><span>Employees</span><div className="dashboard-comparison-track"><i style={{ width: `${s.present / workforceMax * 100}%` }} /></div><strong>{number(s.present)}</strong></div>}
@@ -707,7 +655,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
                             {number(total)} {unit && <em>{unit}</em>}
                           </>
                         }
-                        detail={`${count} ${count === 1 ? "entry" : "entries"} · sum · ${displayDate(from)}${from === to ? "" : ` – ${displayDate(to)}`}`}
+                        detail={`${count} ${count === 1 ? "entry" : "entries"} · sum · ${period.preset === "All time" ? "all recorded dates" : `${displayDate(from)}${from === to ? "" : ` – ${displayDate(to)}`}`}`}
                       />
                     ))}
                 </div>

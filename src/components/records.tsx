@@ -33,7 +33,7 @@ import { RecordForm } from "./record-form";
 import { useLegacyHistory, RecordDefinitionBoundary, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import { canWrite } from "@/lib/permissions";
 import { ConsumptionSummary } from "./consumption-summary";
-import { DateRange } from "./filters";
+import { ReportingDateRange, useReportingPeriod } from "./reporting-period";
 import { CloudMediaImage } from "./cloud-media";
 import { useEntryWindow } from "./entry-edit-window";
 import { machineTypesForSite } from "@/lib/machine-types";
@@ -240,8 +240,7 @@ export function RecordsPage({
   const legacyOnly=useLegacyHistory();
   const [area, setArea] = useState("");
   const [search, setSearch] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const { from, to } = useReportingPeriod();
   const [machine, setMachine] = useState("");
   const [typeFilter, setTypeFilter] = useState({ projectId, type: "" });
   const type = typeFilter.projectId === projectId ? typeFilter.type : "";
@@ -638,14 +637,7 @@ export function RecordsPage({
           </SmartSelect>
         )}
         {["diesel", "labour", "transactions"].includes(kind) && (
-          <DateRange
-            from={from}
-            to={to}
-            onChange={(a, b) => {
-              setFrom(a);
-              setTo(b);
-            }}
-          />
+          <ReportingDateRange />
         )}
       </div>
       {from && to && from > to && (

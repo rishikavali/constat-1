@@ -60,6 +60,7 @@ import {
 import { trackingItems } from "@/lib/tracking-workspace";
 import { VersionedTrackingPage } from "./versioned-tracking";
 import { TrackingDisplayProvider } from "./tracking-display";
+import { ReportingPeriodProvider, ReportingPeriodGate } from "./reporting-period";
 import { SidebarUtilities } from "./sidebar-utilities";
 import { HelpPage } from "./help-page";
 import { interactionDuration, interactionEase, useReducedMotion } from "./interaction-motion";
@@ -584,7 +585,22 @@ export function AppShell() {
       "/fine-aggregate", "/coarse-aggregate", "/stores", "/work",
       "/accounts", "/accounts/history", "/issues", "/concrete",
     ].includes(pathname);
+  const reportingPage = !!projectId && (pathname === "/dashboard" ||
+    pathname.startsWith("/tracking-groups/") ||
+    pathname.startsWith("/custom-tracking/") ||
+    ["/work-activities", "/diesel", "/labour", "/materials", "/steel",
+      "/cement", "/fine-aggregate", "/coarse-aggregate", "/stores",
+      "/accounts", "/accounts/history", "/issues", "/concrete"].includes(pathname) ||
+    (pathname === "/work" && mode === "demo"));
+  const displayedContent = reportingPage ? <ReportingPeriodGate>{content}</ReportingPeriodGate> : content;
   return (
+    <ReportingPeriodProvider
+      key={`${mode}:${user?.id ?? "none"}`}
+      actorId={user?.id ?? ""}
+      companyId={companyId}
+      projectId={projectId}
+      mode={mode}
+    >
     <div
       ref={appShellRef}
       className={`app-shell ${pathname === "/attendance" ? "attendance-shell" : ""} ${trackingPage ? "tracking-shell" : ""} ${sidebarCollapsed ? "sidebar-is-collapsed" : ""}`}
@@ -788,10 +804,10 @@ export function AppShell() {
           projectId &&
           !["/users", "/my-sites", "/profile", "/data", "/help"].includes(pathname) && !pathname.startsWith("/help/") ? (
             <CloudBillingGate key={projectId} projectId={projectId}>
-              <TrackingEntryGate key={pathname} path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{content}</TrackingDisplayProvider></TrackingEntryGate>
+              <TrackingEntryGate key={pathname} path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{displayedContent}</TrackingDisplayProvider></TrackingEntryGate>
             </CloudBillingGate>
           ) : (
-            <TrackingEntryGate key={pathname} path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{content}</TrackingDisplayProvider></TrackingEntryGate>
+            <TrackingEntryGate key={pathname} path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{displayedContent}</TrackingDisplayProvider></TrackingEntryGate>
           )}
           <footer className="page-footer">
             <span>ConStat · Construction Statistics Tracker</span>
@@ -800,5 +816,6 @@ export function AppShell() {
         </main>
       </div>
     </div>
+    </ReportingPeriodProvider>
   );
 }

@@ -8,6 +8,7 @@ import {
   readableDateValue,
 } from "@/lib/dashboard-date-range";
 import { displayDate, today, shiftDay } from "@/lib/format";
+import type { ReportingPeriod, ReportingPreset } from "@/lib/reporting-period";
 
 function ReadableDateInput({
   label,
@@ -156,6 +157,8 @@ export function DateRange({
   bounded = false,
   disabled = false,
   loading = false,
+  reportingPeriod,
+  onReportingPeriodChange,
 }: {
   from: string;
   to: string;
@@ -167,6 +170,8 @@ export function DateRange({
   bounded?: boolean;
   disabled?: boolean;
   loading?: boolean;
+  reportingPeriod?: ReportingPeriod;
+  onReportingPeriodChange?: (period: ReportingPeriod) => void;
 }) {
   const [custom, setCustom] = useState(false);
   const [chosenPreset, setChosenPreset] = useState<string | null>(null);
@@ -189,6 +194,11 @@ export function DateRange({
   const now = currentDay ?? today();
   const change = (a: string, b: string) => {
     if (disabled) return;
+    if (onReportingPeriodChange) {
+      const next = bounded ? boundedDashboardRange(a, b, minimumDate, now) : { from: a, to: b };
+      onReportingPeriodChange({ preset: "Custom", ...next });
+      return;
+    }
     if (!bounded) return onChange(a, b);
     const next = boundedDashboardRange(a, b, minimumDate, now);
     onChange(next.from, next.to);
@@ -214,13 +224,13 @@ export function DateRange({
     chosenPreset &&
     to === now &&
     from === dashboardPresetRange(chosenPreset, minimumDate, now).from;
-  const selected = disabled
+  const selected = reportingPeriod?.preset ?? (disabled
     ? "Today"
     : custom
       ? "Custom"
       : chosenMatches
         ? chosenPreset
-        : preset;
+        : preset);
   const isCustom = selected === "Custom";
   const customFrom = isCustom ? from : lastCustom.from;
   const customTo = isCustom ? to : lastCustom.to;
@@ -254,6 +264,18 @@ export function DateRange({
           setLastPreset({ from, to, allTime: selected === "All time" });
         setCustom(v === "Custom");
         setChosenPreset(v);
+        if (onReportingPeriodChange) {
+          if (v === "Custom") {
+            const next = customInitialized.current
+              ? boundedDashboardRange(from, to || now, minimumDate, now)
+              : dashboardPresetRange("Custom", minimumDate, now);
+            customInitialized.current = true;
+            onReportingPeriodChange({ preset: "Custom", ...next });
+          } else {
+            onReportingPeriodChange({ preset: v as ReportingPreset });
+          }
+          return;
+        }
         if (bounded && v !== "All time") {
           const next =
             v === "Custom" && customInitialized.current
@@ -281,7 +303,7 @@ export function DateRange({
         "Today",
         "7 days",
         "30 days",
-        ...(!compact ? ["All time"] : []),
+        ...(!compact || reportingPeriod ? ["All time"] : []),
         "Custom",
       ].map((v) => (
         <option key={v}>{v}</option>

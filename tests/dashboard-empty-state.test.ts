@@ -37,12 +37,15 @@ vi.mock("../src/components/store", () => ({ useStore: () => store }));
 const boundary = vi.hoisted(() => ({ ready: true, minimumDate: null as string | null, loading: false, showLoading: false, error: null as string | null, retry: vi.fn() }));
 vi.mock("../src/components/site-date-boundary", () => ({ useSiteDateBoundary: () => boundary, useKolkataToday: () => today() }));
 import { Dashboard } from "../src/components/dashboard";
+import { ReportingPeriodProvider, ReportingPeriodGate } from "../src/components/reporting-period";
 
 const site = "project-demo";
 const photo = "data:image/png;base64,test";
 const emptyActivity = "No activity recorded for this period.";
 function render() {
-  return renderToStaticMarkup(createElement(Dashboard, { projectId: site }));
+  return renderToStaticMarkup(createElement(ReportingPeriodProvider, {
+    actorId: "admin", companyId: store.selection.companyId, projectId: site, mode: store.mode,
+  }, createElement(ReportingPeriodGate, null, createElement(Dashboard, { projectId: site }))));
 }
 function text(html: string) {
   return html.replace(/<[^>]+>/g, "");
@@ -343,21 +346,18 @@ describe("dashboard record-aware empty states", () => {
     expect(trend[1].litres).toBeNull();
     expect(JSON.stringify(raw)).toBe(before);
   });
-  it("shows Today data while dates load, with only date controls disabled and an inline retry", () => {
+  it("holds results while the selected site's date boundary loads", () => {
     store.mode = "supabase";
     boundary.ready = false; boundary.loading = true;
-    expect(text(render())).not.toContain("Loading date options");
-    expect(render()).toContain('aria-busy="true"');
-    expect(render().match(/aria-label="Date range"/g)).toHaveLength(1);
-    boundary.showLoading = true;
-    expect(text(render())).toContain("Loading date options. Today is available.");
-    expect(text(render())).toContain(emptyActivity);
-    expect(render()).toContain('aria-label="Date range" disabled=""');
+    expect(text(render())).toContain("Loading reporting dates…");
+    expect(text(render())).not.toContain(emptyActivity);
     store.db.labour = [{ ...createSeed(photo).labour[0], id: "today-record", projectId: site, date: today(), count: 7 }];
-    expect(text(render())).toContain("Labourers present7");
+    expect(text(render())).not.toContain("Labourers present7");
     boundary.loading = false; boundary.error = "Verified site date unavailable";
     expect(render()).toContain('role="alert"');
     expect(text(render())).toContain("Retry date options");
+    expect(text(render())).not.toContain("Labourers present7");
+    boundary.ready = true; boundary.error = null;
     expect(text(render())).toContain("Labourers present7");
   });
   it("waits for scoped cloud reads before claiming the site is empty", () => {

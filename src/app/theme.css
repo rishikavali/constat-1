@@ -1037,6 +1037,8 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .tracking-shell .group-overview .group-stat-values > div { padding-right: 7px; }
   .tracking-shell .group-overview .group-stat-values--2 > div:nth-child(2n),
   .tracking-shell .group-overview .group-stat-values--3 > div:not(:nth-child(3n + 1)) { padding-left: 10px; }
+  .tracking-shell .group-overview .group-stat-values--3 > div { padding-right: 0; }
+  .tracking-shell .group-overview .group-stat-values--3 > div:not(:nth-child(3n + 1)) { padding-left: 6px; }
   .tracking-shell .group-overview .group-stat-values dd { font-size: 18px; }
   body:has(.tracking-shell) .modal:not(.tracking-access-modal) {
     top: var(--dialog-visible-center-y, 50%);

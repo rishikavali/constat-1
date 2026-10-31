@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { boundedDashboardRange } from "@/lib/dashboard-date-range";
+import { useMemo } from "react";
 import { number } from "@/lib/format";
 import {
   activeGroupMetrics,
@@ -13,8 +12,7 @@ import {
 } from "@/lib/tracking-group-statistics";
 import { useStore } from "./store";
 import { CloudDomainGate } from "./cloud-domain";
-import { DateRange } from "./filters";
-import { useKolkataToday, useSiteDateBoundary } from "./site-date-boundary";
+import { ReportingDateRange, useReportingPeriod } from "./reporting-period";
 
 const materialMetricIds = new Set([
   "steel",
@@ -213,70 +211,23 @@ export function TrackingGroupOverview({
   empty: React.ReactNode;
   groupId: string;
 }) {
-  const { db, mode, user, selection } = useStore();
-  const now = useKolkataToday();
-  const [range, setRange] = useState(() => ({ projectId, from: now, to: now }));
-  const boundary = useSiteDateBoundary(
-    projectId,
-    mode,
-    user?.id ?? "",
-    selection.companyId,
-  );
-  const { from, to } = boundary.ready
-    ? boundedDashboardRange(
-        range.projectId === projectId ? range.from : now,
-        range.projectId === projectId ? range.to : now,
-        boundary.minimumDate,
-        now,
-      )
-    : { from: now, to: now };
+  const { db } = useStore();
+  const { from, to, period } = useReportingPeriod();
+  const multiDay = period.preset === "All time" || from !== to;
   const materials = groupId === "Materials";
   const active = useMemo(() => activeGroupMetrics(db, items), [db, items]);
   const summaries = useMemo(
     () => active.map((item) => ({ item, summary: groupMetricStatistics(db, projectId, item, from, to) })),
     [active, db, projectId, from, to],
   );
-  const notes = groupContext(groupId, active, from !== to, summaries.map(({ summary }) => summary));
+  const notes = groupContext(groupId, active, multiDay, summaries.map(({ summary }) => summary));
   const content = (
     <>
       <div className="dashboard-toolbar">
         <h2 className="period-label">
           Selected period
         </h2>
-        <div className="dashboard-date-options" aria-busy={boundary.loading}>
-          <DateRange
-            key={projectId}
-            bounded
-            compact
-            summary
-            from={from}
-            to={to}
-            currentDay={now}
-            minimumDate={boundary.ready ? boundary.minimumDate : now}
-            disabled={!boundary.ready}
-            loading={boundary.showLoading}
-            onChange={(a, b) =>
-              setRange({
-                projectId,
-                ...boundedDashboardRange(a, b, boundary.minimumDate, now),
-              })
-            }
-          />
-          {boundary.error && (
-            <div className="dashboard-date-status" role="alert">
-              <span>
-                Date options could not be loaded. Today is still available.
-              </span>
-              <button
-                type="button"
-                className="text-link"
-                onClick={boundary.retry}
-              >
-                Retry date options
-              </button>
-            </div>
-          )}
-        </div>
+        <div className="dashboard-date-options"><ReportingDateRange compact summary /></div>
       </div>
       {notes.map((note) => <p className="group-overview-note" key={note}>{note}</p>)}
       {active.length ? (
@@ -287,7 +238,7 @@ export function TrackingGroupOverview({
                 item={item}
                 summary={summary}
                 materials={materials}
-                multiDay={from !== to}
+                multiDay={multiDay}
               />
             </CloudDomainGate>
           ))}

@@ -44,6 +44,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("@/components/store", () => ({ useStore: () => state }));
 import { TrackingGroupPage } from "@/components/tracking-group-page";
+import { ReportingPeriodProvider } from "@/components/reporting-period";
 const groups = () =>
   visibleTrackingGroups(
     state.db,
@@ -59,7 +60,12 @@ const summary = (id: string, from = now, to = now, target = site) =>
   groupMetricStatistics(state.db, target, metric(id), from, to);
 const render = (groupId: string) =>
   renderToStaticMarkup(
-    createElement(TrackingGroupPage, { projectId: site, groupId }),
+    createElement(ReportingPeriodProvider, {
+      actorId: state.user.id,
+      companyId: state.selection.companyId,
+      projectId: site,
+      mode: state.mode,
+    }, createElement(TrackingGroupPage, { projectId: site, groupId })),
   );
 const card = (html: string, href: string) =>
   html.match(new RegExp(`<a[^>]*href="${href}"[^>]*>(.*?)<\\/a>`))?.[1] ?? "";
