@@ -478,8 +478,8 @@ export class Repository {
       throw new Error(
         "This parameter has historical entries. Deactivate it instead.",
       );
-    if (collection === "employees")
-      next.attendance = next.attendance.filter((r) => r.employeeId !== id);
+    if (collection === "employees" && next.attendance.some((r) => r.employeeId === id))
+      throw new Error("This employee has attendance history. Mark the employee inactive to keep those records.");
     if (collection === "companies" || collection === "projects") {
       const projectIds = new Set(
         next.projects

@@ -143,6 +143,7 @@ test("material create, edit, negative-stock validation, delete and inventory", a
 });
 test("bulk attendance, labour uniqueness and workforce", async ({ page }) => {
   await navigate(page, "/attendance");
+  await page.getByRole("button", { name: "Mark attendance" }).click();
   await page.getByRole("button", { name: "Mark all present" }).click();
   const groups = page.getByRole("group");
   await groups
@@ -320,13 +321,14 @@ test("company, machinery and employee registry CRUD from an empty workspace", as
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await navigate(page, "/attendance");
+  await page.getByRole("button", { name: "Mark attendance" }).click();
   await page.getByRole("button", { name: "Mark all present" }).click();
   await page.getByRole("button", { name: "Save attendance" }).click();
   await navigate(page, "/employees");
   await page.getByRole("button", { name: "Delete record" }).click();
   await confirm(page);
+  await expect(page.getByText(/attendance history/i)).toBeVisible();
   await navigate(page, "/attendance");
-  await expect(
-    page.getByText("No technical employees yet.", { exact: true }),
-  ).toBeVisible();
+  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
+  await expect(page.locator(".attendance-days-table tbody tr").first()).toBeVisible();
 });

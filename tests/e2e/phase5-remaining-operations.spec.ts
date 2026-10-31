@@ -108,6 +108,7 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await expect(page.locator("tbody")).toContainText(uniqueEmployee);
 
   await page.goto("/attendance");
+  await page.getByRole("button", { name: "Mark attendance" }).click();
   await page.getByRole("button", { name: "Present", exact: true }).click();
   await page.getByRole("button", { name: "Save attendance" }).click();
   await expect(page.getByText(/Attendance saved/)).toBeVisible();

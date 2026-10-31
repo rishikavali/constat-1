@@ -108,6 +108,14 @@ describe("Repository and derived statistics", () => {
       repo.getSnapshot().attendance.filter((r) => r.date === today()),
     ).toHaveLength(6);
   });
+  it("keeps attendance history when an employee is removed", () => {
+    const { repo } = setup();
+    const employee = repo.getSnapshot().employees.find(e => repo.getSnapshot().attendance.some(a => a.employeeId === e.id));
+    expect(employee).toBeDefined();
+    const before = repo.getSnapshot().attendance.filter(a => a.employeeId === employee!.id);
+    expect(() => repo.remove("employees", employee!.id)).toThrow(/attendance history/);
+    expect(repo.getSnapshot().attendance.filter(a => a.employeeId === employee!.id)).toEqual(before);
+  });
   it("keeps existing records and snapshot unchanged if storage quota is exceeded", () => {
     const { repo, storage } = setup();
     const before = repo.getSnapshot();

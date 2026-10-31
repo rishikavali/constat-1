@@ -2,63 +2,118 @@
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { businessDay, entryTimeError, entryWindowLocked } from "@/lib/entry-edit-window";
 import { recordDefinition } from "@/lib/versioned-tracking";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarDays, Check, Save, Users, Trash2 } from "lucide-react";
+import { CalendarDays, Check, Save, Users, Trash2, Plus, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
-import { defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
+import { defaultExtraParameters, defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
 import { useLegacyHistory } from "./tracking-display";
 import { DefaultTrackingFields } from "./default-tracking-fields";
-import { TrackingFieldLabel } from "./tracking-display";
-import { employeeTypeOf } from "@/lib/models";
+import { TrackingFieldLabel, defaultTrackingValue } from "./tracking-display";
+import { employeeTypeOf, type TechnicalAttendance } from "@/lib/models";
 import { displayDate } from "@/lib/format";
+import { attendanceDays, type AttendanceDay } from "@/lib/attendance-days";
 import { useStore } from "./store";
-import { Button, Confirm, Empty, PageHeading, Stat } from "./ui";
+import { Button, Confirm, Empty, PageHeading, Stat, Table } from "./ui";
+import { RowActions } from "./records";
+import { CompactRecordActions } from "./compact-record-actions";
+import { CompactRecordPeriod } from "./compact-record-period";
+import { useReportingPeriod } from "./reporting-period";
 export function AttendancePage({ projectId }: { projectId: string }) {
   const [date, setDate] = useState(businessDay());
+  const [mode, setMode] = useState<"list" | "view" | "mark">("list");
+  useEffect(() => { window.scrollTo(0, 0); }, [mode]);
+  const { db, readOnly, role } = useStore();
+  const { from, to, outsideBoundary } = useReportingPeriod();
+  const days = attendanceDays(db.attendance, projectId, from, to, outsideBoundary);
+  const selected = db.attendance.filter((row) => row.projectId === projectId && row.date === date);
+  const openDay = (day: AttendanceDay, nextMode: "view" | "mark") => {
+    setDate(day.date);
+    setMode(nextMode);
+  };
+  const manageEmployees = role === "Super Admin" && !readOnly ?
+    <Link className="btn btn-secondary" href="/employees"><Users size={16} />Manage employees</Link> : null;
   return (
     <div className="attendance-page">
       <PageHeading
         title="Daily Attendance"
-        description="Mark attendance for your site team."
-        action={
-          <Link className="btn btn-secondary" href="/employees">
-            <Users size={16} />
-            Manage employees
-          </Link>
-        }
+        description="Review and mark attendance for your site team."
+        action={<div className="attendance-page-actions">
+          {mode !== "list" && <Button variant="secondary" onClick={() => setMode("list")}><ArrowLeft size={16} />Back to records</Button>}
+          {mode === "list" && manageEmployees}
+          {mode === "list" && !readOnly && <Button onClick={() => { setDate(businessDay()); setMode("mark"); }}><Plus size={16} />Mark attendance</Button>}
+          {mode === "view" && !readOnly && <RowActions record={{ date }} onEdit={() => setMode("mark")} />}
+        </div>}
       />
-      <DailyAttendance
+      {mode === "list" && <>
+        <CompactRecordPeriod />
+        <Table
+          className="attendance-days-table"
+          rows={days}
+          empty="No attendance recorded for this period."
+          emptyDescription="Choose another period or mark attendance for a day."
+          columns={[
+            { title: "Date", render: (day) => displayDate(day.date) },
+            { title: "Present", render: (day) => day.present },
+            { title: "Absent", render: (day) => day.absent },
+            { title: "Actions", render: (day) => <RowActions record={{date:day.date}} onView={() => openDay(day,"view")} onEdit={!readOnly ? () => openDay(day,"mark") : undefined} /> },
+          ]}
+          mobileCard={(day) => <>
+            <div className="attendance-day-card-heading"><strong>{displayDate(day.date)}</strong></div>
+            <dl className="attendance-day-card-counts"><div><dt>Present</dt><dd>{day.present}</dd></div><div><dt>Absent</dt><dd>{day.absent}</dd></div></dl>
+            <CompactRecordActions name={`attendance for ${displayDate(day.date)}`} record={{date:day.date}} onView={() => openDay(day,"view")} onEdit={!readOnly ? () => openDay(day,"mark") : undefined} />
+          </>}
+        />
+      </>}
+      {mode === "view" && <AttendanceDayView projectId={projectId} date={date} entries={selected} />}
+      {mode === "mark" && <DailyAttendance
         key={`${projectId}:${date}`}
         projectId={projectId}
         date={date}
-        dateControl={
-          <label className="attendance-date-control">
-            <CalendarDays size={16} aria-hidden="true" />
-            <span className="visually-hidden"><TrackingFieldLabel label="Attendance date" /></span>
-            <input
-              aria-label="Attendance date"
-              type="date"
-              required
-              value={date}
-              onChange={(e) => {
-                if (e.target.value) setDate(e.target.value);
-              }}
-            />
-          </label>
-        }
-      />
+        onSaved={() => setMode("list")}
+        onCancel={() => setMode("list")}
+        dateControl={<label className="attendance-date-control">
+          <CalendarDays size={16} aria-hidden="true" />
+          <span className="visually-hidden"><TrackingFieldLabel label="Attendance date" /></span>
+          <input aria-label="Attendance date" type="date" required value={date} onChange={(event) => {
+            if (event.target.value) setDate(event.target.value);
+          }} />
+        </label>}
+      />}
     </div>
   );
+}
+function AttendanceDayView({projectId,date,entries}:{projectId:string;date:string;entries:TechnicalAttendance[]}) {
+  const { db } = useStore();
+  const employees = new Map(db.employees.filter(e => e.projectId === projectId).map(e => [e.id,e]));
+  const config = defaultMetricConfiguration(db,projectId,"attendance");
+  return <div className="panel attendance-day-view">
+    <h2>{displayDate(date)}</h2>
+    <p className="hint">{entries.filter(e => e.status === "Present").length} present · {entries.filter(e => e.status === "Absent").length} absent</p>
+    {entries.map(entry => {
+      const employee = employees.get(entry.employeeId);
+      const definition = recordDefinition(entry,config);
+      return <div className="attendance-day-person" key={entry.id}>
+        <div><strong>{employee?.name ?? "Former employee"}</strong><small>{employee ? `${employeeTypeOf(employee)} · ${employee.designation}` : "Saved attendance retained"}</small></div>
+        <strong>{entry.status}</strong>
+        {entry.notes && <p>{entry.notes}</p>}
+        {!!defaultExtraParameters(definition).length && <dl>{defaultExtraParameters(definition).map(field => <div key={field.id}><dt>{field.name}{field.unit ? ` (${field.unit})` : ""}</dt><dd>{defaultTrackingValue(entry.trackingValues?.[field.id],field.dataType,"")}</dd></div>)}</dl>}
+      </div>;
+    })}
+  </div>;
 }
 function DailyAttendance({
   projectId,
   date,
   dateControl,
+  onSaved,
+  onCancel,
 }: {
   projectId: string;
   date: string;
   dateControl: React.ReactNode;
+  onSaved: () => void;
+  onCancel: () => void;
 }) {
   const { db, readOnly, saveAttendanceDay, clearAttendanceDay } = useStore();
   const window = useEntryWindow();
@@ -129,6 +184,7 @@ function DailyAttendance({
       );
       setDraft({});
       toast.success("Attendance saved for " + displayDate(date) + ".");
+      onSaved();
     } catch (e) {
       toast.error(
         e instanceof Error ? e.message : "Could not save attendance.",
@@ -140,7 +196,7 @@ function DailyAttendance({
   if (!employees.length)
     return (
       <div className="panel attendance-panel">
-        <div className="attendance-header">{dateControl}</div>
+        <div className="attendance-header">{dateControl}<Button variant="secondary" onClick={onCancel}>Cancel</Button></div>
         <Empty
           illustration={savedOnly ? undefined : "attendance"}
           title={savedOnly?"No saved attendance for this date.":"No employees yet."}
@@ -267,6 +323,7 @@ function DailyAttendance({
               Clear day
             </Button>
           )}
+          <Button variant="secondary" onClick={onCancel} disabled={busy}>Cancel</Button>
           <Button onClick={() => void save()} disabled={busy || !hasEditable}>
             <Save size={16} />
             {busy ? "Saving…" : "Save attendance"}
@@ -288,6 +345,7 @@ function DailyAttendance({
               setDraft({});
               setConfirm(false);
               toast.success("Attendance cleared.");
+              onSaved();
             } catch (e) {
               toast.error(
                 e instanceof Error ? e.message : "Could not clear attendance.",

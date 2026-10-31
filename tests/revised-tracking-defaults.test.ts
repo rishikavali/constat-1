@@ -124,7 +124,7 @@ describe("revised tracking defaults", () => {
     expect(restored.hiddenGroups).toEqual([]);
     expect(restored.customItems[0].hidden).toBe(true);
   });
-  it("keeps technical and non-technical employee lists separate and includes both in daily attendance", () => {
+  it("keeps technical and non-technical employee lists separate while attendance opens on daily records", () => {
     state.db.employees[0].name = "Technical fixture";
     state.db.employees[1] = {
       ...state.db.employees[1],
@@ -149,9 +149,10 @@ describe("revised tracking defaults", () => {
     const attendance = text(
       renderToStaticMarkup(createElement(AttendancePage, { projectId: site })),
     );
-    expect(attendance).toContain("Technical fixture");
-    expect(attendance).toContain("Nontechnical fixture");
     expect(attendance).toContain("Daily Attendance");
+    expect(attendance).toContain("DatePresentAbsentActions");
+    expect(attendance).toContain("Mark attendance");
+    expect(attendance).not.toContain("Mark all present");
   });
   it("preserves old employee classification, saves both types on one day and retains a saved zero labour count", () => {
     const r = repo(),
