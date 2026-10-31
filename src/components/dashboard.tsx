@@ -185,7 +185,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
     cloudDomains,
     cloudDailyWork,
   } = useStore();
-  const { from, to, now, period } = useReportingPeriod();
+  const { from, to, now, period, outsideBoundary } = useReportingPeriod();
   const [dieselMode, setDieselMode] = useState("litres");
   const [workforceMode, setWorkforceMode] = useState("workforce");
   const s = useMemo(
@@ -368,7 +368,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
       </div>
       {from > to && (
         <p className="error-message">
-          The start date must be before the end date.
+          {outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}
         </p>
       )}
       <div className="stats-grid dashboard-workforce-stats" aria-label="Workforce summary">

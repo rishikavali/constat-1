@@ -114,7 +114,7 @@ function OperationsPage({
     useStore();
   const legacyOnly=useLegacyHistory();
   const [search, setSearch] = useState("");
-  const { from, to } = useReportingPeriod();
+  const { from, to, outsideBoundary } = useReportingPeriod();
   const [filter, setFilter] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<OperationRecord | "new" | null>(null),
     [view, setView] = useState<OperationRecord | null>(null),
@@ -411,7 +411,7 @@ function OperationsPage({
       </div>
       {from && to && from > to && (
         <p className="error-message">
-          The start date must be before the end date.
+          {outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}
         </p>
       )}
       <Table

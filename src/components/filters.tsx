@@ -195,7 +195,7 @@ export function DateRange({
   const change = (a: string, b: string) => {
     if (disabled) return;
     if (onReportingPeriodChange) {
-      const next = bounded ? boundedDashboardRange(a, b, minimumDate, now) : { from: a, to: b };
+      const next = bounded ? boundedDashboardRange(a, b, null, now) : { from: a, to: b };
       onReportingPeriodChange({ preset: "Custom", ...next });
       return;
     }
@@ -358,7 +358,7 @@ export function DateRange({
             <ReadableDateInput
               label="From"
               value={customFrom}
-              min={minimumDate || undefined}
+              min={reportingPeriod ? undefined : minimumDate || undefined}
               max={
                 bounded
                   ? customTo && customTo < now
@@ -396,7 +396,7 @@ export function DateRange({
           aria-label="From date"
           type="date"
           value={from}
-          min={minimumDate || undefined}
+          min={reportingPeriod ? undefined : minimumDate || undefined}
           max={bounded ? (to && to < now ? to : now) : to || undefined}
           disabled={disabled}
           onChange={(e) => {

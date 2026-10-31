@@ -29,6 +29,8 @@ test("reporting period follows navigation, record filters, project changes and r
 
   await page.goto("/materials");
   await expect(page.getByRole("combobox", { name: "Date range" })).toHaveValue("Custom");
+  await page.goto("/steel");
+  await expect(page.getByRole("combobox", { name: "Date range" })).toHaveValue("Custom");
   await page.getByLabel("From date").fill("2026-10-05");
   await page.getByLabel("To date").fill("2026-10-05");
   await expect(page.getByLabel("To date")).toHaveValue("2026-10-05");

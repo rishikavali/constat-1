@@ -240,7 +240,7 @@ export function RecordsPage({
   const legacyOnly=useLegacyHistory();
   const [area, setArea] = useState("");
   const [search, setSearch] = useState("");
-  const { from, to } = useReportingPeriod();
+  const { from, to, outsideBoundary } = useReportingPeriod();
   const [machine, setMachine] = useState("");
   const [typeFilter, setTypeFilter] = useState({ projectId, type: "" });
   const type = typeFilter.projectId === projectId ? typeFilter.type : "";
@@ -642,7 +642,7 @@ export function RecordsPage({
       </div>
       {from && to && from > to && (
         <p className="error-message">
-          The start date must be before the end date.
+          {outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}
         </p>
       )}
       <Table

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseReportingPeriod, reportingRange } from "../src/lib/reporting-period";
+import { parseReportingPeriod, reportingRange, selectedReportingRange } from "../src/lib/reporting-period";
 
 describe("shared reporting period", () => {
   it("restores only valid saved selections", () => {
@@ -23,11 +23,18 @@ describe("shared reporting period", () => {
 
   it("applies a site's paid boundary without changing the saved selection", () => {
     const custom = { preset: "Custom" as const, from: "2026-10-05", to: "2026-10-25" };
-    expect(reportingRange(custom, "2026-10-31", "2026-10-20"))
-      .toEqual({ from: "2026-10-20", to: "2026-10-25" });
+    const effective = reportingRange(custom, "2026-10-31", "2026-10-20");
+    expect(effective).toEqual({ from: "2026-10-20", to: "2026-10-25" });
+    expect(selectedReportingRange(custom, effective))
+      .toEqual({ from: "2026-10-05", to: "2026-10-25" });
     expect(custom.from).toBe("2026-10-05");
     expect(reportingRange(custom, "2026-10-31", null))
       .toEqual({ from: "2026-10-05", to: "2026-10-25" });
+    const beforeBoundary = { preset: "Custom" as const, from: "2026-10-05", to: "2026-10-10" };
+    expect(reportingRange(beforeBoundary, "2026-10-31", "2026-10-20"))
+      .toEqual({ from: "2026-10-20", to: "2026-10-10" });
+    expect(selectedReportingRange(beforeBoundary, reportingRange(beforeBoundary, "2026-10-31", "2026-10-20")))
+      .toEqual({ from: "2026-10-05", to: "2026-10-10" });
     expect(reportingRange({ preset: "All time" }, "2026-10-31", "2026-10-20"))
       .toEqual({ from: "2026-10-20", to: "" });
   });

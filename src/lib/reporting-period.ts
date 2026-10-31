@@ -1,4 +1,4 @@
-import { boundedDashboardRange, dashboardPresetRange, isCalendarDay } from "./dashboard-date-range";
+import { dashboardPresetRange, isCalendarDay } from "./dashboard-date-range";
 
 export type ReportingPreset = "Today" | "7 days" | "30 days" | "All time" | "Custom";
 export type ReportingPeriod = { preset: ReportingPreset; from?: string; to?: string };
@@ -25,7 +25,18 @@ export function parseReportingPeriod(value: string | null): ReportingPeriod {
 
 export function reportingRange(period: ReportingPeriod, now: string, minimum: string | null) {
   if (period.preset === "All time") return { from: minimum ?? "", to: "" };
-  if (period.preset === "Custom")
-    return boundedDashboardRange(period.from ?? now, period.to ?? now, minimum, now);
+  if (period.preset === "Custom") {
+    const from = period.from ?? now;
+    const to = period.to ?? now;
+    // Keep the requested end date when the whole range predates this site's
+    // paid boundary. An inverted effective range yields no records.
+    return { from: minimum && from < minimum ? minimum : from, to };
+  }
   return dashboardPresetRange(period.preset, minimum, now);
+}
+
+export function selectedReportingRange(period: ReportingPeriod, effective: { from: string; to: string }) {
+  return period.preset === "Custom"
+    ? { from: period.from ?? effective.from, to: period.to ?? effective.to }
+    : effective;
 }
