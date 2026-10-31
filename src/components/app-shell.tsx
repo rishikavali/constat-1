@@ -749,7 +749,10 @@ export function AppShell() {
             <div className="desktop-workspace-context">
               <span className="desktop-company-name" title={companyName}>{companyName}</span>
               <span className="header-context-divider" aria-hidden="true" />
-              <div className="desktop-project-selector">{projectSelect()}</div>
+              <div className="desktop-project-selector">
+                <span className="desktop-project-value" aria-hidden="true">{projectLabel}</span>
+                {projectSelect()}
+              </div>
               <span className="header-context-divider" aria-hidden="true" />
             </div>
             <SidebarUtilities companyId={companyId} demo={mode === "demo"} shortcut />

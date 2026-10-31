@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Building2, LogOut, UserRound } from "lucide-react";
+import { Building2, ChevronDown, LogOut, UserRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { toast } from "sonner";
 import { useStore } from "./store";
@@ -75,6 +75,7 @@ export function AccountMenu() {
       >
         <UserRound size={18} />
         <span>{user?.fullName}</span>
+        <ChevronDown className="account-trigger-chevron" size={14} aria-hidden="true" />
       </button>
       {open && <div id="workspace-account-menu" className="account-dropdown" role="menu" aria-label="Account menu" onKeyDown={onMenuKeyDown}>
         <div className="account-menu-identity">

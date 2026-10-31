@@ -171,25 +171,37 @@ input::placeholder, textarea::placeholder { color: var(--text-subtle); opacity: 
 .topbar { height: 48px; padding: 0 24px 0 10px; background: var(--background); }
 .topbar-right { gap: 12px; }
 .desktop-workspace-context { display: none; }
+.account-trigger-chevron { display: none; }
 .project-bar { min-height: 52px; padding: 7px 24px; gap: 12px; background: var(--background); }
 .project-divider { height: 25px; }
 .project-bar .company-display strong, .project-bar select { color: var(--foreground); }
 main { min-height: calc(100vh - 100px); padding: 25px 24px 0; }
+@media (min-width: 851px) {
+  .topbar { height: 56px; }
+  .topbar .account-trigger { min-height: 40px; padding: 0 9px; gap: 8px; border-color: transparent; background: transparent; font-weight: 500; }
+  .topbar .account-trigger:hover, .topbar .account-trigger[aria-expanded="true"] { border-color: transparent; background: var(--surface-hover); }
+  .topbar .account-trigger:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  .account-trigger-chevron { display: block; flex: none; color: var(--muted); }
+}
+@media (min-width: 851px) and (max-width: 1150px) {
+  main { min-height: calc(100vh - 108px); }
+}
 @media (min-width: 1151px) {
   .topbar { gap: 14px; }
   .topbar-leading { flex: 1 1 auto; }
-  .breadcrumb { min-width: 0; }
+  .breadcrumb { min-width: 0; gap: 10px; font-size: 12px; color: var(--muted); }
   .breadcrumb strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .topbar-right { min-width: 0; flex: 0 1 auto; }
-  .desktop-workspace-context { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .desktop-company-name { display: block; max-width: clamp(130px, 15vw, 245px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 550; }
-  .header-context-divider { flex: none; width: 1px; height: 22px; background: var(--border); }
-  .desktop-project-selector { min-width: 0; width: clamp(160px, 20vw, 290px); }
-  .desktop-project-selector .smart-select { width: 100%; }
-  .desktop-project-selector .smart-select > select { min-height: 36px; padding-left: 0; border: 0; background: transparent; color: var(--foreground); font-size: 12px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+  .desktop-workspace-context { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .desktop-company-name { display: block; max-width: clamp(130px, 14vw, 230px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; }
+  .header-context-divider { flex: none; width: 1px; height: 20px; background: var(--border); }
+  .desktop-project-selector { position: relative; display: inline-flex; min-width: 0; max-width: clamp(180px, 22vw, 300px); flex: none; }
+  .desktop-project-value { display: block; min-height: 40px; padding-right: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; visibility: hidden; font-size: 12px; font-weight: 500; line-height: 40px; }
+  .desktop-project-selector .smart-select { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .desktop-project-selector .smart-select > select { height: 100%; min-height: 40px; padding: 0 24px 0 0; border: 0; background: transparent; color: var(--foreground); font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .desktop-project-selector .smart-select-chevron { right: 2px; }
   .project-bar { display: none; }
-  main { min-height: calc(100vh - 48px); }
+  main { min-height: calc(100vh - 56px); }
 }
 .page-heading { margin-bottom: 22px; }
 h1 { font-weight: 630; letter-spacing: -.035em; }
