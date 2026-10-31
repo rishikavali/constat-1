@@ -35,7 +35,7 @@ export function HelpPage({ slug }: { slug: string | null }) {
         <h1>{article.title}</h1>
         <p className="help-lead">{article.summary}</p>
         <section className="help-article-body" aria-labelledby="help-steps-title">
-          <h2 id="help-steps-title">How it works</h2>
+          <h2 id="help-steps-title">{article.sectionTitle ?? "How it works"}</h2>
           <ol>{article.steps.map((step) => <li key={step}>{step}</li>)}</ol>
         </section>
         {article.links.length > 0 && (

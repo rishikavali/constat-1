@@ -211,7 +211,7 @@ export function LocalSiteManagement({
   );
 }
 export function DataManagement() {
-  const { db, repo, clearError, mode, role } = useStore();
+  const { db, repo, clearError, role } = useStore();
   const [action, setAction] = useState<"sample" | "reset" | "import" | null>(
     null,
   );
@@ -251,24 +251,6 @@ export function DataManagement() {
       );
     }
   }
-  if (mode === "supabase")
-    return (
-      <>
-        <PageHeading
-          title="Data Management"
-          description="Cloud workspace data is managed securely by ConStat."
-        />
-        <div className="info-note" role="status">
-          <DatabaseIcon size={22} />
-          <p>
-            Registered workspaces use project-scoped cloud records. The local
-            JSON backup tools are available only in the isolated demo because
-            they do not represent a complete cloud export. Existing browser
-            history is preserved locally and is not uploaded automatically.
-          </p>
-        </div>
-      </>
-    );
   return (
     <>
       <PageHeading

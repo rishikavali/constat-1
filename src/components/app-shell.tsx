@@ -335,8 +335,10 @@ export function AppShell() {
     { ...groups[groups.length - 1], id: "settings" },
   ].map((group) => ({
     ...group,
-    items: group.items.filter(
-      (item) => role === "Super Admin" || !["/users", "/data"].includes(item.href),
+    items: group.items.filter((item) =>
+      item.href === "/data"
+        ? mode === "demo" && role === "Super Admin"
+        : role === "Super Admin" || item.href !== "/users",
     ),
   }));
   const current = navigationGroups
@@ -401,7 +403,7 @@ export function AppShell() {
       <ProfilePage />
     ) : pathname === "/my-sites" ? (
       <MySites {...props} onSelectCompany={selectCompany} />
-    ) : pathname === "/data" && role === "Super Admin" ? (
+    ) : pathname === "/data" && mode === "demo" && role === "Super Admin" ? (
       <DataManagement />
     ) : pathname === "/help" || pathname.startsWith("/help/") ? (
       <HelpPage slug={pathname === "/help" ? null : pathname.slice("/help/".length)} />

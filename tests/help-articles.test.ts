@@ -22,4 +22,14 @@ describe("Help knowledge base", () => {
     expect(helpArticles.flatMap((article) => article.links).some((link) => link.href === "/custom-tracking")).toBe(false);
     expect(helpArticles.find((article) => article.slug === "configure-metrics")?.steps[0]).toContain("Settings → Manage Metrics");
   });
+
+  it("explains registered cloud records and the limits of local demo backups", () => {
+    const article = helpArticles.find((item) => item.slug === "about-your-data");
+    expect(article?.title).toBe("About your data");
+    expect(article?.steps.join(" ")).toMatch(/cloud for each site/);
+    expect(article?.steps.join(" ")).toMatch(/not complete exports/);
+    expect(article?.steps.join(" ")).toMatch(/not automatically uploaded/);
+    expect(searchHelpArticles("browser-local")).toContain(article);
+    expect(article?.links.some((link) => link.href === "/data")).toBe(false);
+  });
 });

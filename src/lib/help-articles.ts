@@ -4,6 +4,7 @@ export type HelpArticle = {
   title: string;
   category: HelpCategory;
   summary: string;
+  sectionTitle?: string;
   steps: string[];
   links: { label: string; href: string }[];
 };
@@ -16,6 +17,19 @@ export const helpCategories: { name: HelpCategory; description: string }[] = [
 ];
 
 export const helpArticles: HelpArticle[] = [
+  {
+    slug: "about-your-data",
+    title: "About your data",
+    category: "Getting started",
+    summary: "Registered sites and the local demo keep different kinds of records.",
+    sectionTitle: "Where your data is kept",
+    steps: [
+      "Registered workspace records are stored in the cloud for each site. Choose Current project to view that site's records.",
+      "Local demo backups cover browser-local demo data. They are not complete exports of your registered cloud workspace.",
+      "History kept only in this browser is not automatically uploaded into a registered workspace.",
+    ],
+    links: [],
+  },
   {
     slug: "start-a-company",
     title: "Start a company and first site",
