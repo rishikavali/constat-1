@@ -171,11 +171,14 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
 
   await page.goto("/accounts");
   await page.getByRole("tab", { name: "Categories" }).click();
-  await page.getByRole("button", { name: "Load default categories" }).click();
+  await expect(page.getByRole("heading", { name: "No categories yet" })).toBeVisible();
+  await page.getByRole("button", { name: "Add category" }).click();
+  dialog = page.getByRole("dialog", { name: "Add Category" });
+  await dialog.getByLabel("Category name").fill("Site Expense");
+  await dialog.getByRole("button", { name: "Save record" }).click();
   await expect(page.locator("tbody")).toContainText("Site Expense");
-  await page.getByRole("tab", { name: "Entries" }).click();
-  dialog = await openAdd(page, "Add Account Entry");
-  await dialog.getByLabel("Entry type").selectOption("Expense");
+  await page.getByRole("tab", { name: "Expenses" }).click();
+  dialog = await openAdd(page, "Add Expense");
   await dialog.getByLabel("Category").selectOption({ label: "Site Expense" });
   await dialog.getByLabel("Description").fill(`Site purchase ${suffix}`);
   await dialog.getByLabel("Amount (₹)").fill("1200");

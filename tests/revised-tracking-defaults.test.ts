@@ -22,7 +22,6 @@ const state = vi.hoisted(() => ({
   repo: {},
   saveOperationalRecord: vi.fn(),
   deleteOperationalRecord: vi.fn(),
-  initializeAccountCategories: vi.fn(),
   reportingFrom: "",
   reportingTo: "",
   reportingPreset: "Today",

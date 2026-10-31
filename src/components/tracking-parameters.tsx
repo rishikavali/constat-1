@@ -46,12 +46,12 @@ export function MetricParametersEditor({
       const locked = !!lockedReason?.(parameter);
       return (
         <fieldset className="metric-parameter" key={parameter.id}>
-          <legend>Parameter {index + 1}</legend>
+          <legend>Field {index + 1}</legend>
           {lockedReason?.(parameter) && (
             <p className="tracking-guidance">{lockedReason(parameter)}</p>
           )}
           <div className="form-grid">
-            <Field label="Parameter name" required>
+            <Field label="Field name" required>
               <input
                 required
                 maxLength={200}
@@ -164,7 +164,7 @@ export function MetricParametersEditor({
               type="button"
               className="tracking-remove"
               disabled={locked || parameters.length === 1}
-              aria-label={`Remove parameter ${index + 1}`}
+              aria-label={`Remove field ${index + 1}`}
               onClick={() =>
                 setParameters((rows) =>
                   rows.filter((p) => p.id !== parameter.id),
@@ -180,7 +180,7 @@ export function MetricParametersEditor({
   return (
     <>
       <div className="metric-parameters-heading">
-        <h3>Parameters</h3>
+        <h3>Fields</h3>
         <span>
           {parameters.length} / {maxParameters}
         </span>
@@ -217,7 +217,7 @@ export function MetricParametersEditor({
           )
         }
       >
-        <Plus size={16} /> Add parameter
+        <Plus size={16} /> Add field
       </Button>
     </>
   );

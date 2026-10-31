@@ -260,7 +260,7 @@ export function TrackingWorkspaceSettings({
         </label>
         {isAdmin && <div className="tracking-workspace-actions">
           <Button variant="secondary" disabled={busy} onClick={defaults}><RotateCcw size={16} /> Load defaults</Button>
-          <Button disabled={busy} onClick={() => setGroupEditor({ group: "new", settings })}><Plus size={16} /> Add tracking group</Button>
+          <Button variant="secondary" disabled={busy} onClick={() => setGroupEditor({ group: "new", settings })}><Plus size={16} /> Add tracking group</Button>
         </div>}
       </div>
       {!isAdmin && (
@@ -274,16 +274,13 @@ export function TrackingWorkspaceSettings({
           return <TrackingAccordion key={group.id} title={group.name} count={`${total} ${group.id === "Daily Work" ? (total === 1 ? "activity" : "activities") : (total === 1 ? "metric" : "metrics")}`} expanded={expanded} onToggle={() => {
             if (term) setSearchExpansion((current) => ({ ...current, [group.id]: !expanded }));
             else setExpandedGroup((current) => current === group.id ? null : group.id);
-          }} actions={isAdmin && <>
-            <button type="button" className="tracking-remove" disabled={busy} aria-label={`Configure ${group.name} group`} onClick={() => setGroupEditor({ group, settings })}>Configure group</button>
-            <TrackingActionMenu name={`${group.name} group`} disabled={busy} onRemove={() => removeGroup(group)} />
-          </>}>
+          }} actions={isAdmin && <TrackingActionMenu name={`${group.name} group`} disabled={busy} onEdit={() => setGroupEditor({ group, settings })} onRemove={() => removeGroup(group)} />}>
             {group.description && <p className="tracking-group-description">{group.description}</p>}
             <ul className="tracking-compact-items">
               {items.map((item) => <li key={item.id}>
                 <div className="tracking-item-label"><Link href={item.href}>{item.label}</Link>{item.definition?.status === "Inactive" && <small>Inactive · history available</small>}</div>
                 {isAdmin && <div className="tracking-item-actions">
-                  <button type="button" className="tracking-remove" disabled={busy} aria-label={`Configure ${item.label}`} onClick={() => item.definition ? onEditMetric(item.definition, group.id) : setDefaultEditor({ id: item.id as DefaultMetricId, settings })}>Configure</button>
+                  <button type="button" className="tracking-remove" disabled={busy} aria-label={`Edit fields for ${item.label}`} onClick={() => item.definition ? onEditMetric(item.definition, group.id) : setDefaultEditor({ id: item.id as DefaultMetricId, settings })}>Edit fields</button>
                   <TrackingActionMenu name={item.label} disabled={busy} onRemove={() => removeMetric(item)} />
                 </div>}
               </li>)}
@@ -297,7 +294,7 @@ export function TrackingWorkspaceSettings({
       {!term && !layout.active.length && <p className="tracking-workspace-empty">No active groups. Add a group, restore one below, or load defaults.</p>}
       {term && !hasResults && <p className="tracking-search-empty" role="status">No groups, metrics or work activities match “{query}”.</p>}
       {(!term || removedMatches) && <div className="tracking-archive">
-        <TrackingAccordion title="Removed groups and metrics" count={String(layout.removedGroups.length + layout.removedMetrics.length)} expanded={!!removedExpanded} onToggle={() => setRemovedOpen((current) => !current)} className="tracking-archive-accordion">
+        <TrackingAccordion title="Removed items" count={`(${layout.removedGroups.length + layout.removedMetrics.length})`} expanded={!!removedExpanded} onToggle={() => setRemovedOpen((current) => !current)} className="tracking-archive-accordion">
           {!removedGroups.length && !removedMetrics.length && <p className="tracking-workspace-empty">No removed items.</p>}
           {removedGroups.map((group) => <section className="tracking-removed-group" key={group.id} aria-label={`Removed ${group.name} group`}>
             <div className="tracking-removed-heading"><h4>{group.name}</h4>
@@ -307,7 +304,6 @@ export function TrackingWorkspaceSettings({
           </section>)}
           {!!removedMetrics.length && <ul className="tracking-removed-metrics">{removedMetrics.map((item) => removedMetric(item))}</ul>}
         </TrackingAccordion>
-        <p className="tracking-archive-note">Removed items and their records remain available here.</p>
       </div>}
       {pending && (
         <Confirm
@@ -366,10 +362,7 @@ export function TrackingWorkspaceSettings({
         const next=trackingWorkspaceSchema.parse({...defaultEditor.settings,defaultMetricOverrides:[...(defaultEditor.settings.defaultMetricOverrides??[]).filter(row=>row.id!==config.id),config]});
         if(!await save(next,`${config.name} configured.`))throw new Error("The configuration was not saved. Check the error and try again.");
       }}/>}
-      <p className="tracking-workspace-notice" role="status">
-        {notice ||
-          "Dashboard and Settings are always available. Permanent deletion cannot be undone."}
-      </p>
+      {notice && <p className="tracking-workspace-notice" role="status">{notice}</p>}
     </section>
   );
 }

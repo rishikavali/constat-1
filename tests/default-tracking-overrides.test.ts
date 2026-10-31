@@ -345,7 +345,7 @@ describe("site-owned default configuration", () => {
       ).find((r) => r.id === "materials")!.recorded,
     ).toBe(true);
   });
-  it("offers all default Configure controls only to admins", () => {
+  it("offers group menus and metric field editing only to admins", () => {
     const { repo, projectId } = setup();
     mock.value = { db: repo.getSnapshot(), role: "Super Admin" };
     let html = renderToStaticMarkup(
@@ -354,8 +354,9 @@ describe("site-owned default configuration", () => {
         onEditMetric: () => {},
       }),
     );
-    expect((html.match(/>Configure group</g) ?? []).length).toBe(6);
-    expect((html.match(/>Configure</g) ?? []).length).toBe(13);
+    expect((html.match(/aria-label="Actions for [^"]+ group"/g) ?? []).length).toBe(6);
+    expect((html.match(/>Edit fields</g) ?? []).length).toBe(13);
+    expect(html).not.toContain(">Configure group");
     mock.value = { db: repo.getSnapshot(), role: "Employee" };
     html = renderToStaticMarkup(
       createElement(TrackingWorkspaceSettings, {
@@ -363,7 +364,7 @@ describe("site-owned default configuration", () => {
         onEditMetric: () => {},
       }),
     );
-    expect(html).not.toContain(">Configure");
+    expect(html).not.toContain(">Edit fields");
     repo.setAccessProvider(() => ({
       role: "Employee",
       projectIds: [projectId],

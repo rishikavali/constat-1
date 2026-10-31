@@ -118,8 +118,12 @@ test("configured material history keeps units separate and hides receipt fields 
   await expect(page.getByText(/bags available/)).toBeVisible();
   await expect(page.getByText("10 kg available", { exact: false })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Selected period" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Configuration" })).toHaveCount(0);
+  await expect(page.locator(".compact-record-cards").first()).not.toContainText(/Version \d+/);
+  await expect(page.getByText(/Configuration version/)).toHaveCount(0);
   await page.getByRole("button", { name: "Add entry" }).click();
   const dialog = page.getByRole("dialog");
+  await expect(dialog).not.toContainText(/Version \d+/);
   await dialog.getByRole("combobox", { name: "Transaction type *" }).selectOption({ label: "Consumed" });
   await expect(dialog.getByRole("textbox", { name: "Supplier" })).toHaveCount(0);
   await expect(dialog.getByRole("textbox", { name: "Vehicle number" })).toHaveCount(0);

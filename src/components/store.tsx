@@ -163,7 +163,6 @@ type ContextValue = {
     }>,
   ) => Promise<void>;
   clearAttendanceDay: (date: string) => Promise<void>;
-  initializeAccountCategories: () => Promise<void>;
 };
 
 type CloudDailyWorkState = {
@@ -1669,47 +1668,6 @@ export function StoreProvider({
     refreshCloudDomain("workforce");
   }
 
-  async function initializeAccountCategories() {
-    if (modeRef.current === "demo") {
-      repo.initializeProjectMasters(selectionRef.current.projectId);
-      return;
-    }
-    const result = await supabase.rpc("initialize_default_account_categories", {
-      target_project_id: selectionRef.current.projectId,
-    });
-    if (result.error) throw new Error(operationalErrorMessage(result.error));
-    const organizationId = selectionRef.current.companyId;
-    const projectId = selectionRef.current.projectId;
-    const categories = await readAllRows((from, to) => supabase
-      .from("account_categories")
-      .select("*", { count: "exact" })
-      .eq("organization_id", organizationId)
-      .eq("project_id", projectId)
-      .order("name").order("id").range(from, to));
-    if (categories.error)
-      throw new Error(operationalErrorMessage(categories.error));
-    setCloudDomains((current) => {
-      const costs = current.costs;
-      if (
-        costs.organizationId !== organizationId ||
-        costs.projectId !== projectId
-      )
-        return current;
-      return {
-        ...current,
-        costs: {
-          ...costs,
-          data: {
-            ...costs.data,
-            accountCategories: (categories.data ?? []).map(
-              accountCategoryFromRow,
-            ),
-          },
-        },
-      };
-    });
-  }
-
   return (
     <Context.Provider
       value={{
@@ -1755,7 +1713,6 @@ export function StoreProvider({
         deleteOperationalRecord,
         saveAttendanceDay,
         clearAttendanceDay,
-        initializeAccountCategories,
       }}
     >
       {children}

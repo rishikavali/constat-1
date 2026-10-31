@@ -27,6 +27,7 @@ import {
 } from "@/lib/tracking-workspace";
 import { displayDate, number } from "@/lib/format";
 import { newId } from "@/lib/id";
+import { trackingLayout } from "@/lib/tracking-removal";
 import { useStore } from "./store";
 import { ReportingDateRange, useReportingPeriod } from "./reporting-period";
 import { Badge, Button, Field, Modal, ModalDismiss, PageHeading, Table } from "./ui";
@@ -119,7 +120,7 @@ export function MetricForm({
       open
       onClose={onClose}
       title={definition ? "Configure tracking metric" : workActivity ? "Add work activity" : "Add metric"}
-      description={`Define the parameters for ${workspaceTrackingGroups(siteTrackingWorkspace(db, projectId)).find((item) => item.id === group)?.name ?? "this group"}.`}
+      description={`Define the fields for ${workspaceTrackingGroups(siteTrackingWorkspace(db, projectId)).find((item) => item.id === group)?.name ?? "this group"}.`}
     >
       <form className="metric-configuration-form" onSubmit={submit}>
         <fieldset disabled={saving} className="metric-form-fields">
@@ -166,7 +167,7 @@ export function MetricForm({
             reorderable
             guidance={
               hasHistory
-                ? "Changes create a new configuration version for future entries. Earlier records retain their original fields, types, units and values. Units are kept separate without automatic conversion."
+                ? "Field changes apply to future entries. Earlier records retain their original fields, types, units and values. Units are kept separate without automatic conversion."
                 : "Configure fields in the order your team should enter them."
             }
           />
@@ -273,7 +274,7 @@ function EntryForm({
           ? `Edit ${configuration.name} record`
           : `Add ${configuration.name} record`
       }
-      description={`Version ${configuration.version ?? 1}. ${entry ? "This record keeps its original fields and units." : "The record date determines its dashboard period."}`}
+      description={entry ? "This record keeps its original fields and units." : "The record date determines its dashboard period."}
     >
       <form onSubmit={submit}>
         <EntryWindowNotice record={entry} date={date}/>
@@ -383,6 +384,9 @@ export function CustomTrackingPage({
   const definition = db.customTrackingDefinitions.find(
     (row) => row.projectId === projectId && row.id === metricId,
   );
+  const trackingConfigured = !metricId && trackingLayout(db, projectId).active.some(
+    (group) => group.items.some((item) => !item.hidden && item.id !== "work"),
+  );
   const entries = db.customTrackingEntries
     .filter(
       (row) =>
@@ -410,7 +414,9 @@ export function CustomTrackingPage({
         description={
           definition
             ? definition.description || "Enter and review this site's records."
-            : "Create tracking groups and configure the metrics your site team records."
+            : trackingConfigured
+              ? "Your site is ready to use. Customize what you track whenever you need."
+              : "Add a tracking group or load defaults to set up what your site tracks."
         }
         action={
           definition ? (
@@ -463,12 +469,6 @@ export function CustomTrackingPage({
                   render: (row: CustomTrackingEntry) => displayDate(row.date),
                 },
                 {
-                  id: "configuration",
-                  title: "Configuration",
-                  render: (row: CustomTrackingEntry) =>
-                    `Version ${customEntryDefinition(row, definition).version ?? 1}`,
-                },
-                {
                   id: "recorded-values",
                   title: "Recorded values",
                   render: (row: CustomTrackingEntry) =>
@@ -482,7 +482,7 @@ export function CustomTrackingPage({
                 },
                 {
                   id: "record-actions",
-                  title: "",
+                  title: "Actions",
                   render: (row: CustomTrackingEntry) => (
                     <RowActions record={row} onEdit={() => setEntryEditor(row)} disabled={readOnly}/>
                   ),

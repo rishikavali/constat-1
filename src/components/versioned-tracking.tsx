@@ -105,8 +105,7 @@ export function VersionedTrackingPage({
         }
       />
       <p className="hint">
-        Configuration version {config.version ?? 1}. Each entry retains the
-        fields and units used when it was created.
+        Each entry retains the fields and units used when it was created.
       </p>
       {consequences.length > 0 && (
         <details className="tracking-removed">
@@ -153,14 +152,12 @@ export function VersionedTrackingPage({
           empty={dated ? "No entries in this period." : "No entries in this configuration yet."}
           columns={[
             { title: "Date", render: (entry) => displayDate(entry.date) },
-            { title: "Configuration", render: (entry) => `Version ${entry.definition.version ?? 1}` },
             { title: "Recorded values", render: (entry) => <div className="compact-versioned-values">{entry.definition.parameters.map((p) => <div key={p.id}>{p.name}: {defaultTrackingValue(entry.values[p.id], p.dataType, p.unit)}</div>)}</div> },
             { title: "Actions", render: (entry) => <CompactRecordActions name={`${entry.definition.name} ${displayDate(entry.date)}`} record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined} /> },
           ]}
           mobileCard={(entry) => <CompactRecordCard
             title={entry.values.name || entry.definition.name}
             date={displayDate(entry.date)}
-            subtitle={`Version ${entry.definition.version ?? 1}`}
             fields={entry.definition.parameters.map((p) => ({
               label: `${p.name}${p.unit ? ` (${p.unit})` : ""}`,
               value: defaultTrackingValue(entry.values[p.id], p.dataType, ""),
@@ -178,9 +175,8 @@ export function VersionedTrackingPage({
               <thead>
                 <tr>
                   <th>Date</th>
-                  <th>Configuration</th>
                   <th>Recorded values</th>
-                  <th>Actions</th>
+                  <th className="table-action-column">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -189,7 +185,6 @@ export function VersionedTrackingPage({
                   .map((entry) => (
                     <tr key={entry.id}>
                       <td>{displayDate(entry.date)}</td>
-                      <td>Version {entry.definition.version ?? 1}</td>
                       <td>
                         {entry.definition.parameters.map((p) => (
                           <div key={p.id}>
@@ -207,7 +202,7 @@ export function VersionedTrackingPage({
                           </div>
                         ))}
                       </td>
-                      <td>
+                      <td className="table-action-column">
                         <RowActions record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined}/>
                       </td>
                     </tr>
@@ -243,7 +238,7 @@ export function VersionedTrackingPage({
       {view && (
         <Modal
           open
-          title={`${view.definition.name} · version ${view.definition.version ?? 1}`}
+          title={view.definition.name}
           onClose={() => setView(null)}
         >
           <dl className="details">
@@ -343,7 +338,7 @@ function VersionedEntryForm({
       open
       onClose={onClose}
       title={`${record ? "Edit" : "Add"} ${definition.name}`}
-      description={`Version ${definition.version ?? 1}. ${record ? "This record keeps its original fields and units." : "Saved changes apply only to this site."}`}
+      description={record ? "This record keeps its original fields and units." : "Saved changes apply only to this site."}
       className={compactTarget ? "compact-entry-modal" : undefined}
     >
       <form className={`record-form${compactTarget ? " compact-entry-form" : ""}${materialLayout ? " compact-entry-form--material" : ""}${materialLayout && values.type === "Consumed" ? " compact-entry-form--consumed" : ""}`} onSubmit={save}>

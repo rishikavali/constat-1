@@ -97,7 +97,7 @@ describe("distinct tracking field limits", () => {
         parameters: extras(max), setParameters: () => {}, maxParameters: max,
       }));
       expect(html.replace(/<[^>]+>/g, "")).toContain(`Up to ${max} fields per metric. Remove a field before adding another.`);
-      expect(html).toMatch(/<button[^>]*disabled=""[^>]*>[\s\S]*?Add parameter/);
+      expect(html).toMatch(/<button[^>]*disabled=""[^>]*>[\s\S]*?Add field/);
     }
   });
 });

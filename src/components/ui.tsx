@@ -406,7 +406,7 @@ export function Table<T extends { id: string }>({
           <thead>
             <tr>
               {displayedColumns.map((c) => (
-                <th key={c.id ?? c.title} className={c.className}>{trackingFieldLabel(display,c.title)}</th>
+                <th key={c.id ?? c.title} className={clsx(c.className, c.title === "Actions" && "table-action-column")}>{trackingFieldLabel(display,c.title)}</th>
               ))}
             </tr>
           </thead>
@@ -414,7 +414,7 @@ export function Table<T extends { id: string }>({
             {rows.slice(current * pageSize, current * pageSize + pageSize).map((row) => (
               <tr key={row.id}>
                 {displayedColumns.map((c) => (
-                  <td key={c.id ?? c.title} className={c.className}>{c.render(row)}</td>
+                  <td key={c.id ?? c.title} className={clsx(c.className, c.title === "Actions" && "table-action-column")}>{c.render(row)}</td>
                 ))}
               </tr>
             ))}

@@ -6,7 +6,6 @@ import { migrateDatabase } from "./migrations";
 import { projectCollections, validateOperations } from "./operations-integrity";
 import { canWrite } from "./permissions";
 import { newId } from "./id";
-import { addProjectDefaults } from "./project-defaults";
 import { today } from "./format";
 import { siteTrackingWorkspace, type TrackingGroup } from "./tracking-workspace";
 import {
@@ -202,7 +201,6 @@ export class Repository {
       const index = next.projects.findIndex((row) => row.id === project.id);
       if (index === -1) {
         next.projects.push(record);
-        addProjectDefaults(next, project.id);
       } else {
         record.nextAccountNumber = next.projects[index].nextAccountNumber;
         next.projects[index] = record;
@@ -430,7 +428,6 @@ export class Repository {
     const index = rows.findIndex((r) => r.id === record.id);
     if (index === -1) {
       rows.push(record);
-      if (collection === "projects") addProjectDefaults(next, record.id);
     } else rows[index] = record;
     this.commit(next);
   }
@@ -519,12 +516,6 @@ export class Repository {
         (r) => r.projectId !== projectId || r.date !== date,
       ),
     });
-  }
-  initializeProjectMasters(projectId: string) {
-    this.assertWrite("projects");
-    const next = structuredClone(this.db);
-    addProjectDefaults(next, projectId);
-    this.commit(next);
   }
   saveAttendance(
     projectId: string,

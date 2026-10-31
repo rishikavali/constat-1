@@ -33,6 +33,7 @@ export function RecordForm<K extends Collection>({
   projectId,
   companyId,
   onClose,
+  onSaved,
   title,
   defaults = {},
   lockedFields = [],
@@ -43,6 +44,7 @@ export function RecordForm<K extends Collection>({
   projectId: string;
   companyId: string;
   onClose: () => void;
+  onSaved?: () => void;
   title: string;
   defaults?: FormValues;
   lockedFields?: string[];
@@ -183,6 +185,7 @@ export function RecordForm<K extends Collection>({
       );
       toast.success(record ? "Changes saved." : "Record added.");
       onClose();
+      onSaved?.();
     } catch (e) {
       setSaveError(
         e instanceof Error ? e.message : "Could not save this record.",

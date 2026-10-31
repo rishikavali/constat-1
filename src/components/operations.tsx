@@ -4,7 +4,7 @@ import { useTabMotion } from "./interaction-motion";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Paperclip, Plus, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { RecordFor } from "@/lib/models";
 import { fields } from "./form-fields";
@@ -35,7 +35,6 @@ import {
 import { OperationChart } from "./operation-charts";
 import { CloudMediaImage } from "./cloud-media";
 import { CompactRecordActions } from "./compact-record-actions";
-import { CompactRecordCard } from "./compact-record-card";
 import { CompactRecordPeriod } from "./compact-record-period";
 export function OperationsModule({
   module,
@@ -66,6 +65,25 @@ export function OperationsModule({
             ]
           : [{ key: module, label: module }];
   const [tab, setTab] = useState<OperationKind>(tabs[0].key);
+  const [returnToExpense, setReturnToExpense] = useState(false);
+  const [openCategory, setOpenCategory] = useState(false);
+  const [openExpense, setOpenExpense] = useState(false);
+  const startFirstCategory = () => {
+    setReturnToExpense(true);
+    setOpenCategory(true);
+    setTab("accountCategories");
+  };
+  const startExpense = () => {
+    setOpenExpense(true);
+    setTab("accounts");
+  };
+  const categorySaved = () => {
+    if (!returnToExpense) return;
+    setReturnToExpense(false);
+    setOpenCategory(false);
+    setOpenExpense(true);
+    setTab("accounts");
+  };
   const tabsRef = useTabMotion(tab);
   const tabsNode = tabs.length > 1 && (
     <div ref={tabsRef} className="module-tabs" role="tablist" aria-label={`${module} sections`}>
@@ -75,7 +93,7 @@ export function OperationsModule({
     </div>
   );
   return (
-    <>
+    <div className={expensesOnly ? "expenses-page" : undefined}>
       {!expensesOnly && tabsNode}
       <div className="tab-motion-body"><Suspense fallback={<p role="status">Loading records…</p>}>
         <OperationsPage
@@ -85,9 +103,15 @@ export function OperationsModule({
           projectId={projectId}
           companyId={companyId}
           tabsNode={expensesOnly ? tabsNode : undefined}
+          expensesModule={expensesOnly}
+          openNew={tab === "accountCategories" ? openCategory : openExpense}
+          onFirstCategory={startFirstCategory}
+          onStartExpense={startExpense}
+          onCategorySaved={categorySaved}
+          onCloseNew={() => { setOpenCategory(false); setOpenExpense(false); setReturnToExpense(false); }}
         />
       </Suspense></div>
-    </>
+    </div>
   );
 }
 function OperationsPage({
@@ -95,30 +119,55 @@ function OperationsPage({
   projectId,
   companyId,
   expensesOnly = false,
+  expensesModule = false,
   tabsNode,
+  openNew = false,
+  onFirstCategory,
+  onStartExpense,
+  onCategorySaved,
+  onCloseNew,
 }: {
   kind: OperationKind;
   expensesOnly?: boolean;
+  expensesModule?: boolean;
   projectId: string;
   companyId: string;
   tabsNode?: React.ReactNode;
+  openNew?: boolean;
+  onFirstCategory?: () => void;
+  onStartExpense?: () => void;
+  onCategorySaved?: () => void;
+  onCloseNew?: () => void;
 }) {
-  const { db, role, readOnly, deleteOperationalRecord, initializeAccountCategories } =
+  const { db, role, readOnly, deleteOperationalRecord } =
     useStore();
   const legacyOnly=useLegacyHistory();
   const [search, setSearch] = useState("");
+  const [filterPanelOpen, setFilterPanelOpen] = useState(false);
   const { from, to, period, outsideBoundary } = useReportingPeriod();
   const [filter, setFilter] = useState<Record<string, string>>({});
-  const [editing, setEditing] = useState<OperationRecord | "new" | null>(null),
+  const [editing, setEditing] = useState<OperationRecord | "new" | null>(openNew ? "new" : null),
     [view, setView] = useState<OperationRecord | null>(null),
     [deleting, setDeleting] = useState<OperationRecord | null>(null),
     [photo, setPhoto] = useState("");
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const [initializeBusy, setInitializeBusy] = useState(false);
   const master = ["storeItems", "workActivities", "accountCategories"].includes(
     kind,
   );
   const writable = !readOnly && canWrite(role, kind);
+  const hasActiveCategory = db.accountCategories.some(
+    (row) => row.projectId === projectId && row.status === "Active",
+  );
+  const activeFilterCount = Object.values(filter).filter(Boolean).length;
+  const addExpense = () => {
+    if (hasActiveCategory) {
+      if (kind === "accounts") setEditing("new");
+      else onStartExpense?.();
+    } else {
+      onFirstCategory?.();
+      if (kind === "accountCategories") setEditing("new");
+    }
+  };
   const [title, description, singular] = expensesOnly
     ? [
         "Daily Expenses",
@@ -200,34 +249,22 @@ function OperationsPage({
       />
     ),
   });
-  async function initialize() {
-    if (initializeBusy) return;
-    setInitializeBusy(true);
-    try {
-      await initializeAccountCategories();
-      toast.success("Default account categories are ready.");
-    } catch (e) {
-      toast.error(
-        e instanceof Error ? e.message : "Unable to configure defaults.",
-      );
-    } finally {
-      setInitializeBusy(false);
-    }
-  }
   return (
     <>
-      <PageHeading
-        title={title}
-        description={description}
-        action={
-          writable && (
-            <Button disabled={legacyOnly && !master} onClick={() => setEditing("new")}>
-              <Plus size={16} />
-              Add {singular}
-            </Button>
-          )
-        }
-      />
+      {expensesModule && kind === "accountCategories" && <div className="expenses-desktop-heading"><PageHeading
+        title={title} description={description}
+        action={writable && all.length > 0 && <Button onClick={() => setEditing("new")}><Plus size={16} />Add Category</Button>}
+      /></div>}
+      {(!expensesModule || kind === "accounts") && <PageHeading
+        title={title} description={description}
+        action={expensesModule ? writable && <Button className="expenses-add-action" disabled={legacyOnly && !master} onClick={addExpense}>
+          <Plus size={16} /><span className="expenses-add-full">Add Expense</span><span className="expenses-add-short">Add</span>
+        </Button> : writable && <Button disabled={legacyOnly && !master} onClick={() => setEditing("new")}><Plus size={16} />Add {singular}</Button>}
+      />}
+      {expensesModule && kind === "accountCategories" && <div className="expenses-mobile-heading"><PageHeading
+        title="Daily Expenses" description="Record and review site expenses."
+        action={writable && <Button className="expenses-add-action" onClick={addExpense}><Plus size={16} /><span>Add</span></Button>}
+      /></div>}
       {tabsNode}
       {kind === "accounts" && !expensesOnly && (
         <p className="period-summary">
@@ -242,16 +279,9 @@ function OperationsPage({
       )}
       {!all.length &&
         writable &&
-        ["workActivities", "accountCategories"].includes(kind) && (
+        kind === "workActivities" && (
           <div className="info-note">
-            <Button
-              variant="secondary"
-              onClick={() => void initialize()}
-              disabled={initializeBusy}
-            >
-              {initializeBusy ? "Loading…" : "Load default categories"}
-            </Button>
-            <p>You can also create custom entries.</p>
+            <p>Create an activity type to begin recording daily work.</p>
           </div>
         )}
       {kind === "storeUsage" && (
@@ -289,29 +319,7 @@ function OperationsPage({
           <Stat label="Ongoing" value={s.ongoing} />
         </div>
       )}
-      {expensesOnly && (
-        <>
-          {!db.accountCategories.some(
-            (row) => row.projectId === projectId && row.status === "Active",
-          ) && (
-            <div className="info-note">
-              <p>
-                The site owner needs to configure expense categories before the
-                first entry.
-              </p>
-              {!readOnly && role === "Super Admin" && (
-                <Button
-                  variant="secondary"
-                  disabled={initializeBusy}
-                  onClick={() => void initialize()}
-                >
-                  {initializeBusy ? "Loading…" : "Load default categories"}
-                </Button>
-              )}
-            </div>
-          )}
-        </>
-      )}
+      {expensesOnly && !hasActiveCategory && <p className="expenses-category-hint">Create a category before adding your first expense.</p>}
       {expensesOnly && (
         <div className="stats-grid compact-record-stats">
           <Stat
@@ -379,13 +387,18 @@ function OperationsPage({
           />
         </div>
       )}
-      <div className={expensesOnly ? "compact-record-controls" : undefined}>
+      {expensesModule && kind === "accountCategories" && <div className="expenses-categories-heading"><h2>Categories</h2>{all.length > 0 && writable && <Button onClick={() => setEditing("new")}><Plus size={15} />Add category</Button>}</div>}
+      {!(expensesModule && kind === "accountCategories" && !all.length) && <div className={expensesOnly ? "compact-record-controls" : undefined}>
       <div className={`filters ${expensesOnly ? "expenses-filters compact-record-filters" : ""}`}>
         <SearchInput
           value={search}
           onChange={setSearch}
           placeholder={`Search ${title.toLowerCase()}…`}
         />
+        {expensesOnly && <button type="button" className="btn btn-secondary expenses-mobile-filter-trigger" aria-expanded={filterPanelOpen} aria-controls="expenses-filter-panel" onClick={() => setFilterPanelOpen(!filterPanelOpen)}>
+          <SlidersHorizontal size={16} aria-hidden="true" />Filters{activeFilterCount > 0 && <span className="expenses-filter-count" aria-label={`${activeFilterCount} active filters`}>{activeFilterCount}</span>}
+        </button>}
+        <div id={expensesOnly ? "expenses-filter-panel" : undefined} className={expensesOnly ? `expenses-filter-panel${filterPanelOpen ? " is-open" : ""}` : "operation-filter-fields"} aria-label={expensesOnly ? "Expense filters" : undefined}>
         {filterKeys.map((key) => {
           const f = fields[kind]?.find((f) => f.key === key);
           const options = f?.options ?? [
@@ -407,15 +420,18 @@ function OperationsPage({
             </SmartSelect>
           );
         })}
+        {expensesOnly && activeFilterCount > 0 && <button type="button" className="btn btn-ghost expenses-clear-filters" onClick={() => setFilter({})}>Clear filters</button>}
+        </div>
         {!master && !expensesOnly && <ReportingDateRange />}
       </div>
       {expensesOnly && <CompactRecordPeriod />}
-      </div>
+      </div>}
       {from && to && from > to && (
         <p className="error-message">
           {outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}
         </p>
       )}
+      {expensesOnly && <div className="expenses-list-heading"><h2>Expenses</h2><span>{rows.length} {rows.length === 1 ? "record" : "records"}</span></div>}
       <Table
         key={`${search}-${from}-${to}-${JSON.stringify(filter)}`}
         rows={rows}
@@ -423,26 +439,20 @@ function OperationsPage({
         className={expensesOnly ? "expenses-record-table" : undefined}
         mobileCard={expensesOnly ? (row) => {
           if (!("entryNumber" in row)) return null;
-          return <CompactRecordCard
-            title={row.entryNumber}
-            date={displayDate(row.date)}
-            subtitle={<><span>{row.type} · {relationName(db, "categoryId", row.categoryId)}</span><strong>{row.description}</strong></>}
-            fields={[
-              { label: "Amount", value: money(row.amount) },
-              { label: "Payment", value: row.paymentMode },
-              { label: "Paid to / from", value: row.party },
-              { label: "Reference", value: row.reference || "—" },
-            ]}
-            extra={<TrackingRecordValues record={row} />}
-            attachments={row.photo ? <div><span>Bill / receipt photo</span><button type="button" className="photo-button" aria-label={`Preview photo for ${row.entryNumber}`} onClick={() => setPhoto(row.photo)}><CloudMediaImage path={row.photo} alt="Receipt" /></button></div> : undefined}
-            actions={<CompactRecordActions name={`expense ${row.entryNumber}`} record={row} onView={() => setView(row)} onEdit={writable ? () => setEditing(row) : undefined} onDelete={writable ? () => setDeleting(row) : undefined} />}
-          />;
+          return <div className="expense-mobile-card">
+            <button type="button" className="expense-card-open" aria-label={`View ${row.type.toLowerCase()} ${row.entryNumber}: ${row.description}`} onClick={() => setView(row)}>
+              <span className="expense-card-top"><strong>{row.description || row.type}</strong><strong className="expense-card-amount">{money(row.amount)}</strong></span>
+              <span className="expense-card-meta">{displayDate(row.date)}<span aria-hidden="true"> · </span>{relationName(db, "categoryId", row.categoryId)}<span aria-hidden="true"> · </span>{row.paymentMode}</span>
+              <span className="expense-card-bottom"><span>{row.party}</span>{row.photo && <span className="expense-card-attachment"><Paperclip size={14} aria-hidden="true" />1 attachment</span>}</span>
+            </button>
+            <CompactRecordActions hideView name={`${row.type.toLowerCase()} ${row.entryNumber}`} record={row} onView={() => setView(row)} onEdit={writable ? () => setEditing(row) : undefined} onDelete={writable ? () => setDeleting(row) : undefined} />
+          </div>;
         } : undefined}
-        empty={`No ${title.toLowerCase()} records found.`}
+        empty={expensesModule && kind === "accountCategories" && !all.length ? "No categories yet" : `No ${title.toLowerCase()} records found.`}
+        emptyDescription={expensesModule && kind === "accountCategories" && !all.length ? "Create categories that suit your site." : undefined}
         action={
-          writable && (
-            <Button disabled={legacyOnly && !master} onClick={() => setEditing("new")}>Add {singular}</Button>
-          )
+          expensesModule && kind === "accountCategories" && !all.length && writable ? <Button onClick={() => setEditing("new")}>Add category</Button> :
+          writable && !expensesModule && <Button disabled={legacyOnly && !master} onClick={() => setEditing("new")}>Add {singular}</Button>
         }
       />
       {expensesOnly && <p className="compact-record-history"><Link href="/accounts/history">Account history, including earlier receipts →</Link></p>}
@@ -532,7 +542,8 @@ function OperationsPage({
           companyId={companyId}
           title={`${editing === "new" ? "Add" : "Edit"} ${singular}`}
           compactLayout={expensesOnly}
-          onClose={() => setEditing(null)}
+          onSaved={kind === "accountCategories" ? onCategorySaved : undefined}
+          onClose={() => { setEditing(null); onCloseNew?.(); }}
         />
       )}
       {displayedView && (

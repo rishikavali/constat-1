@@ -17,7 +17,6 @@ import {
   pathTrackingMetric,
 } from "@/lib/tracking-access";
 import { todayOnSiteItems } from "@/lib/today-on-site";
-import { addProjectDefaults } from "@/lib/project-defaults";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
 const state = vi.hoisted(() => ({
   db: null as unknown as ReturnType<typeof createSeed>,
@@ -28,6 +27,10 @@ const state = vi.hoisted(() => ({
   trackingMetricIds: null as string[] | null,
 }));
 vi.mock("@/components/store", () => ({ useStore: () => state }));
+vi.mock("@/components/reporting-period", () => ({
+  useReportingPeriod: () => ({ from: "2026-10-01", to: "2026-10-31", period: { preset: "30 days" }, outsideBoundary: false }),
+  ReportingDateRange: () => null,
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 import { WorkActivitiesPage } from "@/components/work-activities";
 const site = "project-demo",
@@ -126,10 +129,6 @@ describe("individual Daily Work activities", () => {
         defaultMetricOverrides: [legacy],
       }).defaultMetricOverrides,
     ).toContainEqual(legacy);
-    addProjectDefaults(before, "other-site");
-    expect(
-      before.workActivities.some((row) => row.projectId === "other-site"),
-    ).toBe(false);
     expect(before.workActivities).toEqual(repo.getSnapshot().workActivities);
   });
   it("creates two independently dated metrics, persists on reload and keeps material stock and other sites unchanged", () => {

@@ -54,7 +54,7 @@ test("isolated Expense and Diesel forms validate, save and retain the shared per
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/accounts");
   await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
-  await page.getByRole("button", { name: "Add Expense", exact: true }).first().click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   let dialog = page.getByRole("dialog", { name: "Add Expense" });
   await dialog.getByRole("button", { name: "Save record" }).click();
   await expect(dialog.getByRole("alert").first()).toBeVisible();
