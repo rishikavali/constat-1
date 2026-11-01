@@ -109,8 +109,15 @@ export function AuthPage({
         }
         if (!paidEmail) router.replace("/onboarding/company");
       } else {
-        await login(values.identifier, values.password);
-        router.replace(loginDestination());
+        const destination = loginDestination();
+        let navigationStarted = false;
+        await login(values.identifier, values.password, () => {
+          if (destination === "/dashboard") {
+            router.replace(destination);
+            navigationStarted = true;
+          }
+        });
+        if (!navigationStarted) router.replace(destination);
       }
     } catch (e) {
       setError(

@@ -107,7 +107,7 @@ type ContextValue = {
   workspace: CloudWorkspace;
   selection: { companyId: string; projectId: string };
   selectWorkspace: (companyId: string, projectId: string) => void;
-  login: (identifier: string, password: string) => Promise<void>;
+  login: (identifier: string, password: string, onSessionReady?: () => void) => Promise<void>;
   startDemo: (role: "super_admin" | "employee") => Promise<void>;
   signup: (input: SignupInput) => Promise<{ confirmationRequired: boolean }>;
   logout: () => Promise<void>;
@@ -625,7 +625,7 @@ export function StoreProvider({
     ],
   );
 
-  async function login(identifier: string, password: string) {
+  async function login(identifier: string, password: string, onSessionReady?: () => void) {
     setAuthError("");
     const normalized = identifier.trim().toLowerCase();
     if (!normalized.includes("@"))
@@ -641,6 +641,11 @@ export function StoreProvider({
       if (result.error) throw new Error(result.error.message);
       if (workspaceReadGateRef.current.currentUserId !== result.data.user.id)
         transitionIdentity(result.data.user.id, true);
+      // The protected route can start loading while workspace data is fetched.
+      // A navigation failure must not invalidate an otherwise valid sign-in.
+      if (result.data.session) {
+        try { onSessionReady?.(); } catch { /* Navigation can retry after workspace loading. */ }
+      }
       if (!(await loadWorkspace(result.data.user)))
         throw new Error("The signed-in account changed. Please try again.");
     } finally {
