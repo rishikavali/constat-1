@@ -5,9 +5,9 @@ import { Plus, RotateCcw, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   addMissingTrackingDefaults,
+  configuredDefaultItems,
   missingTrackingDefaults,
   trackingGroupName,
-  trackingItems,
   trackingWorkspaceSchema,
   trackingGroups,
   type SiteTrackingGroup,
@@ -134,23 +134,31 @@ export function TrackingWorkspaceSettings({
   }
   function defaults() {
     const missing = missingTrackingDefaults(settings);
-    if (!missing.groups.length && !missing.items.length) {
+    if (!missing.groups.length && !missing.items.length &&
+        !missing.restoredGroups.length && !missing.restoredItems.length) {
       setErrorNotice("");
-      setNotice("All default tracking groups and metrics are already available.");
+      setNotice("All default tracking groups and metrics are already active.");
       return;
     }
-    const names = [
-      ...missing.groups.map((id) => `${trackingGroupName(id)} group`),
-      ...missing.items.map((id) => trackingItems.find((item) => item.id === id)?.label ?? id),
+    const defaultItems = configuredDefaultItems(settings);
+    const groupName = (id: string) => layout.groups.find(group => group.id === id)?.name ?? trackingGroupName(id);
+    const itemName = (id: string) => defaultItems.find(item => item.id === id)?.label ?? id;
+    const added = [
+      ...missing.groups.map((id) => `${groupName(id)} group`),
+      ...missing.items.map(itemName),
+    ];
+    const restored = [
+      ...missing.restoredGroups.map((id) => `${groupName(id)} group`),
+      ...missing.restoredItems.map(itemName),
     ];
     setPending({
       title: "Load defaults?",
       label: "Load defaults",
-      description: `Re-add missing default templates: ${names.join(", ")}. Existing names, fields, placements, custom groups and records stay as they are. Items in Removed items remain removed. Permanently deleted records cannot be recovered. Expense categories are not changed.`,
+      description: `${added.length ? `Add: ${added.join(", ")}. ` : ""}${restored.length ? `Restore: ${restored.join(", ")}. ` : ""}Existing default names, fields and records are kept. Removed custom groups, metrics and activities stay removed. Permanently deleted records cannot be recovered. Expense categories are not changed.`,
       run: () =>
         save(
           addMissingTrackingDefaults(settings),
-          "Missing default tracking groups and metrics were added. Existing configuration and records were kept.",
+          `${added.length ? `Defaults added: ${added.join(", ")}.` : ""}${added.length && restored.length ? " " : ""}${restored.length ? `Defaults restored: ${restored.join(", ")}.` : ""}`,
         ),
     });
   }

@@ -362,25 +362,48 @@ export function loadTrackingDefaults(
   };
 }
 
-// The Manage Metrics action re-adds permanently deleted templates only. Softly
-// removed items remain in Removed items until explicitly restored there.
+// Default templates are virtual: their IDs and saved configuration already exist.
+// Loading them changes only visibility, including the soft-removal state.
 export function missingTrackingDefaults(settings: TrackingWorkspace) {
-  const groups = (settings.deletedGroups ?? []).filter((id) => trackingGroups.includes(id));
-  const items = (settings.deletedItems ?? []).filter((id) =>
-    trackingItems.some((item) => item.id === id && !("retired" in item) && !("legacyOnly" in item)),
-  );
-  return { groups, items };
+  const hiddenGroups = new Set(settings.hiddenGroups ?? []);
+  const deletedGroups = new Set(settings.deletedGroups ?? []);
+  const hiddenItems = new Set(settings.hiddenItems);
+  const deletedItems = new Set(settings.deletedItems ?? []);
+  const defaultGroups = new Set<string>(trackingGroups);
+  const availableItems = trackingItems.filter(item => !("retired" in item) && !("legacyOnly" in item));
+  const movedFromRemovedCustomGroup = availableItems.filter(item => {
+    const group = settings.defaultMetricOverrides?.find(override => override.id === item.id)?.group;
+    return !!group && !defaultGroups.has(group) && hiddenGroups.has(group);
+  }).map(item => item.id);
+  return {
+    groups: trackingGroups.filter(id => deletedGroups.has(id)),
+    restoredGroups: trackingGroups.filter(id => hiddenGroups.has(id) && !deletedGroups.has(id)),
+    items: availableItems.filter(item => deletedItems.has(item.id)).map(item => item.id),
+    restoredItems: availableItems.filter(item =>
+      !deletedItems.has(item.id) && (hiddenItems.has(item.id) || movedFromRemovedCustomGroup.includes(item.id)),
+    ).map(item => item.id),
+    movedFromRemovedCustomGroup,
+  };
 }
 
 export function addMissingTrackingDefaults(settings: TrackingWorkspace): TrackingWorkspace {
   const missing = missingTrackingDefaults(settings);
-  const groups = new Set(missing.groups);
-  const items = new Set(missing.items);
+  const groups = new Set<string>([...missing.groups, ...missing.restoredGroups]);
+  const items = new Set<string>([...missing.items, ...missing.restoredItems]);
+  const moved = new Set<string>(missing.movedFromRemovedCustomGroup);
   return {
     ...settings,
     deletedGroups: (settings.deletedGroups ?? []).filter((id) => !groups.has(id)),
-    hiddenGroups: (settings.hiddenGroups ?? []).filter((id) => !groups.has(id as typeof missing.groups[number])),
+    hiddenGroups: (settings.hiddenGroups ?? []).filter((id) => !groups.has(id)),
     deletedItems: (settings.deletedItems ?? []).filter((id) => !items.has(id)),
     hiddenItems: settings.hiddenItems.filter((id) => !items.has(id)),
+    // A removed default parent must not also reactivate its custom children.
+    customItems: settings.customItems.map(item => groups.has(item.group) ? { ...item, hidden: true } : item),
+    // Keep names, fields and units; only move a default out of a removed custom group.
+    defaultMetricOverrides: settings.defaultMetricOverrides?.map(override =>
+      moved.has(override.id)
+        ? { ...override, group: trackingItems.find(item => item.id === override.id)!.group }
+        : override,
+    ),
   };
 }
