@@ -910,6 +910,9 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell th { height: 32px; padding-block: 8px; font-weight: 600; }
 .tracking-shell td { padding-block: 10px; }
 .tracking-shell .filters { gap: 8px; margin-bottom: 12px; }
+.tracking-shell .polished-operation-filters > .search-input { flex: 1 1 220px; max-width: none; min-width: 150px; min-height: 38px; }
+.tracking-shell .polished-operation-filters .smart-select { flex: 0 1 150px; min-width: 110px; min-height: 38px; }
+.tracking-shell .polished-operation-filters > .dashboard-date-filter.date-filter { flex: 0 0 auto; width: max-content; max-width: 100%; margin-left: auto; }
 .tracking-shell .filters > :is(.search-input, .smart-select, input, select),
 .tracking-shell .metric-history-filter :is(input, .smart-select) { min-height: 36px; }
 .tracking-shell .search-input { border-radius: 7px; }
@@ -1446,6 +1449,10 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .compact-entry-form .upload-box { min-height: 54px; }
 }
 @media (max-width: 700px) {
+  .tracking-shell .polished-operation-filters > .search-input { flex-basis: 100%; }
+  .tracking-shell .polished-operation-filters .smart-select { flex: 1 1 130px; min-width: 0; }
+  .tracking-shell .polished-operation-filters > .dashboard-date-filter.date-filter { flex: 0 1 auto; }
+  .tracking-shell .polished-operation-filters > .dashboard-date-filter.is-custom { width: min(100%, 336px); }
   .tracking-shell main .expenses-page.expenses-page .page-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .tracking-shell main .expenses-page.expenses-page .page-heading > .expenses-add-action { width: auto; }
 }

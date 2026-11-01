@@ -6,6 +6,7 @@ import {
 } from "../src/lib/repository";
 import { createSeed } from "../src/lib/seed";
 import { operationsStatistics } from "../src/lib/operations-statistics";
+import { storeUsageQuantity } from "../src/components/operation-config";
 import { today } from "../src/lib/format";
 const photo =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII=";
@@ -26,6 +27,12 @@ function setup() {
   return { repo, storage, db: repo.getSnapshot() };
 }
 describe("Extended V1 operations", () => {
+  it("uses the inventory unit for store usage details, including saved zero", () => {
+    const db = createSeed(photo);
+    expect(storeUsageQuantity(db, "2", db.storeItems[0].id)).toBe("2 Nos");
+    expect(storeUsageQuantity(db, "0", db.storeItems[0].id)).toBe("0 Nos");
+    expect(storeUsageQuantity(db, "", db.storeItems[0].id)).toBe("—");
+  });
   it("migrates old backups without inventing diesel bills or steel areas", () => {
     const db = createSeed(photo);
     const old = {

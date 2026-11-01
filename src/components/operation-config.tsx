@@ -74,6 +74,11 @@ export function relationName(db: Database, key: string, value: string) {
           : "")
     : value || "—";
 }
+export function storeUsageQuantity(db: Database, quantity: string, storeItemId: string) {
+  if (quantity === "") return "—";
+  const unit = db.storeItems.find((item) => item.id === storeItemId)?.unit;
+  return `${number(Number(quantity))}${unit ? ` ${unit}` : ""}`;
+}
 export function operationColumns(
   kind: OperationKind,
   db: Database,
@@ -121,11 +126,7 @@ export function operationColumns(
       date,
       col("Item", "storeItemId", (v) => relationName(db, "storeItemId", v)),
       col("Used", "used"),
-      col("Quantity used", "quantity", (v, r) =>
-        v
-          ? `${number(Number(v))} ${db.storeItems.find((i) => i.id === text("storeItemId", r))?.unit ?? ""}`
-          : "—",
-      ),
+      col("Quantity used", "quantity", (v, r) => storeUsageQuantity(db, v, text("storeItemId", r))),
       col("Team", "team"),
       col("Area", "workArea"),
     ];

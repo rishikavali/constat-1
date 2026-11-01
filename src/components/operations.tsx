@@ -31,6 +31,7 @@ import {
   operationTitles,
   operationColumns,
   relationName,
+  storeUsageQuantity,
 } from "./operation-config";
 import { OperationChart } from "./operation-charts";
 import { CloudMediaImage } from "./cloud-media";
@@ -228,6 +229,7 @@ function OperationsPage({
               ? ["area"]
               : ["status"];
   const columns: { title: string; className?: string; render: (row: OperationRecord) => React.ReactNode }[] = operationColumns(kind, db, setPhoto);
+  const polishedRecords = kind === "storeUsage" || kind === "issues";
   if (expensesOnly) {
     const amount = columns.find((column) => column.title === "Amount");
     if (amount) amount.className = "numeric-column";
@@ -235,8 +237,10 @@ function OperationsPage({
   columns.push({
     title: "Actions",
     render: (r) => (
-      expensesOnly ? <CompactRecordActions
-        name={`expense ${"entryNumber" in r ? r.entryNumber : "record"}`}
+      expensesOnly || polishedRecords ? <CompactRecordActions
+        name={expensesOnly ? `expense ${"entryNumber" in r ? r.entryNumber : "record"}` :
+          kind === "issues" ? `issue ${value(r, "title")}` :
+          `store usage for ${relationName(db, "storeItemId", value(r, "storeItemId"))} on ${displayDate(value(r, "date"))}`}
         record={r}
         onView={() => setView(r)}
         onEdit={writable ? () => setEditing(r) : undefined}
@@ -389,7 +393,7 @@ function OperationsPage({
       )}
       {expensesModule && kind === "accountCategories" && <div className="expenses-categories-heading"><h2>Categories</h2>{all.length > 0 && writable && <Button onClick={() => setEditing("new")}><Plus size={15} />Add category</Button>}</div>}
       {!(expensesModule && kind === "accountCategories" && !all.length) && <div className={expensesOnly ? "compact-record-controls" : undefined}>
-      <div className={`filters ${expensesOnly ? "expenses-filters compact-record-filters" : ""}`}>
+      <div className={`filters ${expensesOnly ? "expenses-filters compact-record-filters" : polishedRecords ? "polished-operation-filters" : ""}`}>
         <SearchInput
           value={search}
           onChange={setSearch}
@@ -411,7 +415,7 @@ function OperationsPage({
               value={filter[key] ?? ""}
               onChange={(e) => setFilter({ ...filter, [key]: e.target.value })}
             >
-              <option value="">All {key === "categoryId" ? "categories" : key === "paymentMode" ? "payment modes" : f?.label.toLowerCase() ?? key}</option>
+              <option value="">{kind === "storeUsage" ? (key === "storeItemId" ? "All store items" : "All usage statuses") : kind === "issues" ? ({ type: "All issue types", severity: "All severities", status: "All statuses" } as Record<string, string>)[key] : `All ${key === "categoryId" ? "categories" : key === "paymentMode" ? "payment modes" : f?.label.toLowerCase() ?? key}`}</option>
               {options.map((o) => (
                 <option key={o} value={o}>
                   {key.endsWith("Id") ? relationName(db, key, o) : o}
@@ -422,7 +426,7 @@ function OperationsPage({
         })}
         {expensesOnly && activeFilterCount > 0 && <button type="button" className="btn btn-ghost expenses-clear-filters" onClick={() => setFilter({})}>Clear filters</button>}
         </div>
-        {!master && !expensesOnly && <ReportingDateRange />}
+        {!master && !expensesOnly && <ReportingDateRange compact={polishedRecords} summary={polishedRecords} />}
       </div>
       {expensesOnly && <CompactRecordPeriod />}
       </div>}
@@ -521,7 +525,7 @@ function OperationsPage({
             {s.equipment.slice(0, 5).map((r) => (
               <p key={r.id}>
                 <span>{r.name}</span>
-                <strong>{r.days} days</strong>
+                <strong>{r.days} {r.days === 1 ? "day" : "days"}</strong>
               </p>
             ))}
             <small>
@@ -582,7 +586,9 @@ function OperationsPage({
                 <div key={f.key}>
                   <dt><TrackingFieldLabel label={f.label}/></dt>
                   <dd>
-                    {f.key.endsWith("Id")
+                    {kind === "storeUsage" && f.key === "quantity"
+                      ? storeUsageQuantity(db, v, value(displayedView, "storeItemId"))
+                      : f.key.endsWith("Id")
                       ? relationName(db, f.key, v)
                       : f.type === "date" && v
                         ? displayDate(v)
