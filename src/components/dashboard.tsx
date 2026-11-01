@@ -29,7 +29,7 @@ import { useStore } from "./store";
 import { configuredMaterialInventory } from "@/lib/versioned-tracking";
 import { statistics } from "@/lib/statistics";
 import { displayDate, money, number } from "@/lib/format";
-import { useReportingPeriod } from "./reporting-period";
+import { ReportingPeriodGate, useReportingPeriod } from "./reporting-period";
 import { OverviewHeader } from "./overview-header";
 import { Button, PageHeading, Stat } from "./ui";
 import {
@@ -178,6 +178,15 @@ function Inventory({
   );
 }
 export function Dashboard({ projectId }: { projectId: string }) {
+  return (
+    <div className="dashboard-page">
+      <OverviewHeader title="Site overview" description="A clear picture of your site, all in one place." />
+      <ReportingPeriodGate><DashboardResults projectId={projectId} /></ReportingPeriodGate>
+    </div>
+  );
+}
+
+function DashboardResults({ projectId }: { projectId: string }) {
   const {
     db,
     readOnly,
@@ -357,8 +366,7 @@ export function Dashboard({ projectId }: { projectId: string }) {
         : "Employees present + labourers";
   const workforceMax = Math.max(s.present, s.labourers, 1);
   return (
-    <div className="dashboard-page">
-      <OverviewHeader title="Site overview" description="A clear picture of your site, all in one place." />
+    <>
       {from > to && (
         <p className="error-message">
           {outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}
@@ -743,6 +751,6 @@ export function Dashboard({ projectId }: { projectId: string }) {
                 .join(", ")}.`}
             />
           )}
-    </div>
+    </>
   );
 }

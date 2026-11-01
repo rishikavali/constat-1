@@ -37,7 +37,7 @@ vi.mock("../src/components/store", () => ({ useStore: () => store }));
 const boundary = vi.hoisted(() => ({ ready: true, minimumDate: null as string | null, loading: false, showLoading: false, error: null as string | null, retry: vi.fn() }));
 vi.mock("../src/components/site-date-boundary", () => ({ useSiteDateBoundary: () => boundary, useKolkataToday: () => today() }));
 import { Dashboard } from "../src/components/dashboard";
-import { ReportingPeriodProvider, ReportingPeriodGate } from "../src/components/reporting-period";
+import { ReportingPeriodProvider } from "../src/components/reporting-period";
 
 const site = "project-demo";
 const photo = "data:image/png;base64,test";
@@ -45,7 +45,7 @@ const emptyActivity = "No activity recorded for this period.";
 function render() {
   return renderToStaticMarkup(createElement(ReportingPeriodProvider, {
     actorId: "admin", companyId: store.selection.companyId, projectId: site, mode: store.mode,
-  }, createElement(ReportingPeriodGate, null, createElement(Dashboard, { projectId: site }))));
+  }, createElement(Dashboard, { projectId: site })));
 }
 function text(html: string) {
   return html.replace(/<[^>]+>/g, "");
@@ -350,6 +350,8 @@ describe("dashboard record-aware empty states", () => {
     store.mode = "supabase";
     boundary.ready = false; boundary.loading = true;
     expect(text(render())).toContain("Loading reporting dates…");
+    expect(text(render())).toContain("Site overview");
+    expect(render()).toContain('aria-label="Date range"');
     expect(text(render())).not.toContain(emptyActivity);
     store.db.labour = [{ ...createSeed(photo).labour[0], id: "today-record", projectId: site, date: today(), count: 7 }];
     expect(text(render())).not.toContain("Labourers present7");

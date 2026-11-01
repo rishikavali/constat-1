@@ -43,6 +43,14 @@ const state = vi.hoisted(() => ({
   refreshCloudDomain: vi.fn(),
 }));
 vi.mock("@/components/store", () => ({ useStore: () => state }));
+const boundary = vi.hoisted(() => ({
+  ready: true, minimumDate: null as string | null, loading: false,
+  showLoading: false, error: null as string | null, retry: vi.fn(),
+}));
+vi.mock("@/components/site-date-boundary", () => ({
+  useSiteDateBoundary: () => boundary,
+  useKolkataToday: () => kolkataDay(),
+}));
 import { TrackingGroupPage } from "@/components/tracking-group-page";
 import { ReportingPeriodProvider } from "@/components/reporting-period";
 const groups = () =>
@@ -114,6 +122,10 @@ function addCustom() {
   return definition;
 }
 beforeEach(() => {
+  boundary.ready = true;
+  boundary.minimumDate = null;
+  boundary.loading = false;
+  boundary.error = null;
   state.db = createSeed("data:image/png;base64,test");
   state.role = "Super Admin";
   state.trackingMetricIds = null;
@@ -495,11 +507,19 @@ describe("tracking group summaries", () => {
   });
   it("keeps Today available while paid limits load and displays loading/errors instead of false empty statistics", () => {
     state.mode = "supabase";
-    state.cloudDomains.materials.loading = true;
+    boundary.ready = false;
+    boundary.loading = true;
     let html = render("Materials");
+    expect(html).toContain("Loading reporting dates");
+    expect(html).toContain("Review material movement for your site.");
+    expect(html).not.toContain("No records for this period.");
+    expect(html).toContain("disabled");
+    boundary.ready = true;
+    boundary.loading = false;
+    state.cloudDomains.materials.loading = true;
+    html = render("Materials");
     expect(html).toContain("Loading materials");
     expect(html).not.toContain("No records in this period");
-    expect(html).toContain("disabled");
     state.cloudDomains.materials.loading = false;
     state.cloudDomains.materials.error = "Fixture load failure";
     html = render("Materials");

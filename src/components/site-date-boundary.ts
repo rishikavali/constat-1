@@ -30,6 +30,7 @@ export function useSiteDateBoundary(
   mode: string,
   actorId: string,
   companyId: string,
+  active = true,
 ) {
   const key = siteDateKey(actorId, companyId, projectId);
   const subscribe = useCallback(
@@ -70,8 +71,8 @@ export function useSiteDateBoundary(
     return data.minimumDate as string;
   }, [projectId]);
   useEffect(() => {
-    if (mode === "supabase" && key) void cache.load(key, read);
-  }, [mode, key, read]);
+    if (active && mode === "supabase" && key) void cache.load(key, read);
+  }, [active, mode, key, read]);
   return {
     ...availability,
     showLoading:

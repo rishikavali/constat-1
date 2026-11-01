@@ -28,6 +28,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/account-menu", () => ({ AccountMenu: () => null }));
 import { AppShell } from "@/components/app-shell";
 import { TrackingGroupPage } from "@/components/tracking-group-page";
+import { ReportingPeriodProvider } from "@/components/reporting-period";
 
 const site = "project-demo";
 const navigation = () =>
@@ -39,7 +40,9 @@ const navigation = () =>
   );
 const renderGroup = (groupId: string) =>
   renderToStaticMarkup(
-    createElement(TrackingGroupPage, { projectId: site, groupId }),
+    createElement(ReportingPeriodProvider, {
+      actorId: "admin", companyId: state.selection.companyId, projectId: site, mode: "demo",
+    }, createElement(TrackingGroupPage, { projectId: site, groupId })),
   );
 
 beforeEach(() => {

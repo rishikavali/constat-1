@@ -5,6 +5,7 @@ import { useStore } from "./store";
 import { Empty } from "./ui";
 import { TrackingOverviewHeader } from "./tracking-overview-header";
 import { TrackingGroupOverview } from "./tracking-group-overview";
+import { ReportingPeriodGate } from "./reporting-period";
 
 const defaultDescriptions: Record<string, string> = {
   Machinery: "Review machinery and diesel activity for your site.",
@@ -50,18 +51,20 @@ export function TrackingGroupPage({
           "Review this group's records for your site."
         }
       />
-      <TrackingGroupOverview
-        projectId={projectId}
-        groupId={group.id}
-        items={group.items}
-        empty={
-          <Empty
-            illustration={group.id === "Daily Work" ? "work" : "records"}
-            title="No active metrics in this group"
-            description="No metrics or activities are active in this group yet."
-          />
-        }
-      />
+      <ReportingPeriodGate>
+        <TrackingGroupOverview
+          projectId={projectId}
+          groupId={group.id}
+          items={group.items}
+          empty={
+            <Empty
+              illustration={group.id === "Daily Work" ? "work" : "records"}
+              title="No active metrics in this group"
+              description="No metrics or activities are active in this group yet."
+            />
+          }
+        />
+      </ReportingPeriodGate>
     </>
   );
 }

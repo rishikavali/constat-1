@@ -21,11 +21,12 @@ type ReportingContextValue = {
 
 const ReportingContext = createContext<ReportingContextValue | null>(null);
 
-export function ReportingPeriodProvider({ actorId, companyId, projectId, mode, children }: {
+export function ReportingPeriodProvider({ actorId, companyId, projectId, mode, active = true, children }: {
   actorId: string;
   companyId: string;
   projectId: string;
   mode: string;
+  active?: boolean;
   children?: React.ReactNode;
 }) {
   const storageKey = `constat.reporting-period.v1.${mode}.${actorId}`;
@@ -35,7 +36,7 @@ export function ReportingPeriodProvider({ actorId, companyId, projectId, mode, c
     catch { return defaultReportingPeriod; }
   });
   const now = useKolkataToday();
-  const boundary = useSiteDateBoundary(projectId, mode, actorId, companyId);
+  const boundary = useSiteDateBoundary(projectId, mode, actorId, companyId, active);
   const { from, to } = reportingRange(period, now, boundary.minimumDate);
   const outsideBoundary = period.preset === "Custom" && !!boundary.minimumDate && !!period.to && period.to < boundary.minimumDate;
   useEffect(() => {

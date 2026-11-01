@@ -606,7 +606,10 @@ export function AppShell() {
       "/cement", "/fine-aggregate", "/coarse-aggregate", "/stores",
       "/accounts", "/accounts/history", "/issues", "/concrete"].includes(pathname) ||
     (pathname === "/work" && mode === "demo"));
-  const displayedContent = reportingPage ? <ReportingPeriodGate>{content}</ReportingPeriodGate> : content;
+  // Overview headers remain available while their period boundary loads. Their
+  // summary sections gate themselves so no provisional dates reach statistics.
+  const overviewPage = pathname === "/dashboard" || pathname.startsWith("/tracking-groups/");
+  const displayedContent = reportingPage && !overviewPage ? <ReportingPeriodGate>{content}</ReportingPeriodGate> : content;
   return (
     <ReportingPeriodProvider
       key={`${mode}:${user?.id ?? "none"}`}
@@ -614,6 +617,7 @@ export function AppShell() {
       companyId={companyId}
       projectId={projectId}
       mode={mode}
+      active={reportingPage}
     >
     <div
       ref={appShellRef}
