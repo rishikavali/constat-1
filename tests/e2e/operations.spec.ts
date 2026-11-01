@@ -26,11 +26,16 @@ async function fill(page: Page, values: Record<string, string>) {
     await page.getByRole("dialog").getByLabel(k, { exact: false }).fill(v);
 }
 async function remove(page: Page, text: string) {
-  await page
+  const row = page
     .locator("tbody tr")
-    .filter({ hasText: text })
-    .getByRole("button", { name: "Delete record" })
-    .click();
+    .filter({ hasText: text });
+  const menu = row.getByRole("button", { name: /^Actions for / });
+  if (await menu.count()) {
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+  } else {
+    await row.getByRole("button", { name: "Delete record" }).click();
+  }
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: "Confirm", exact: true })
@@ -198,7 +203,8 @@ test("store admin and employee workflows preserve three owned pumps after two ar
     0,
   );
   await page.getByRole("tab", { name: "Daily usage" }).click();
-  await page.getByRole("button", { name: "Edit record" }).click();
+  await page.getByRole("button", { name: /^Actions for store usage/ }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
   await page.getByRole("dialog").getByLabel("Used today?").selectOption("No");
   await save(page, true);
   await expect(page.locator("tbody")).toContainText("No");
@@ -340,7 +346,8 @@ test("site issues resolve and update dashboard counts with photo and project iso
       .locator("strong"),
   ).toHaveText("1");
   await go(page, "/issues");
-  await page.getByRole("button", { name: "Edit record" }).click();
+  await page.getByRole("button", { name: /^Actions for issue/ }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
   await page.getByRole("dialog").getByLabel("Status").selectOption("Resolved");
   await fill(page, { "Resolution notes": "Hose replaced" });
   await save(page, true);

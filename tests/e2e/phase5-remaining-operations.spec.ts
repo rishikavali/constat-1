@@ -362,7 +362,8 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   const issueRow = page
     .locator("tbody tr")
     .filter({ hasText: `Hydraulic hose ${suffix}` });
-  await issueRow.getByRole("button", { name: "Delete record" }).click();
+  await issueRow.getByRole("button", { name: /^Actions for issue/ }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: "Confirm", exact: true })
