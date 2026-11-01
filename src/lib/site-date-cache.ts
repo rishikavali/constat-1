@@ -29,6 +29,21 @@ export class SiteDateCache {
       if (!set.size) this.listeners.delete(key);
     };
   }
+  accept(key: string, date: unknown): boolean {
+    if (!key || typeof date !== "string" || !isCalendarDay(date) || date > kolkataDay())
+      return false;
+    const current = this.entries.get(key);
+    if (current?.state.status === "ready" && current.state.minimumDate === date) {
+      current.loadedAt = Date.now();
+      return true;
+    }
+    this.entries.set(key, {
+      state: { status: "ready", minimumDate: date, error: null },
+      loadedAt: Date.now(),
+    });
+    this.notify(key);
+    return true;
+  }
   load(key: string, read: () => Promise<string>, force = false): Promise<void> {
     const existing = this.entries.get(key);
     if (existing?.pending) return existing.pending;

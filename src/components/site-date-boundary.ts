@@ -25,6 +25,41 @@ export function useKolkataToday() {
 }
 
 const cache = new SiteDateCache();
+export function acceptSiteDateBoundary(
+  actorId: string,
+  companyId: string,
+  projectId: string,
+  date: unknown,
+) {
+  return cache.accept(siteDateKey(actorId, companyId, projectId), date);
+}
+
+export function loadSiteDateBoundary(
+  actorId: string,
+  companyId: string,
+  projectId: string,
+  force = false,
+) {
+  const key = siteDateKey(actorId, companyId, projectId);
+  if (!key) return Promise.resolve();
+  return cache.load(key, async () => {
+    const response = await fetch(
+      `/api/sites/${encodeURIComponent(projectId)}/date-boundary`,
+      { cache: "no-store" },
+    );
+    const data = await response.json();
+    if (
+      !response.ok ||
+      data.projectId !== projectId ||
+      typeof data.minimumDate !== "string"
+    )
+      throw new Error(
+        data.error || "The site's verified paid start date is unavailable.",
+      );
+    return data.minimumDate as string;
+  }, force);
+}
+
 export function useSiteDateBoundary(
   projectId: string,
   mode: string,
@@ -54,25 +89,6 @@ export function useSiteDateBoundary(
     );
     return () => window.clearTimeout(timeout);
   }, [availability.loading, key, result]);
-  const read = useCallback(async () => {
-    const response = await fetch(
-      `/api/sites/${encodeURIComponent(projectId)}/date-boundary`,
-      { cache: "no-store" },
-    );
-    const data = await response.json();
-    if (
-      !response.ok ||
-      data.projectId !== projectId ||
-      typeof data.minimumDate !== "string"
-    )
-      throw new Error(
-        data.error || "The site's verified paid start date is unavailable.",
-      );
-    return data.minimumDate as string;
-  }, [projectId]);
-  useEffect(() => {
-    if (active && mode === "supabase" && key) void cache.load(key, read);
-  }, [active, mode, key, read]);
   return {
     ...availability,
     showLoading:
@@ -80,7 +96,8 @@ export function useSiteDateBoundary(
       slowRequest?.key === key &&
       slowRequest.state === result,
     retry: () => {
-      if (mode === "supabase" && key) void cache.load(key, read, true);
+      if (active && mode === "supabase" && key)
+        void loadSiteDateBoundary(actorId, companyId, projectId, true);
     },
   };
 }

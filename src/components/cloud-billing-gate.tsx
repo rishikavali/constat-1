@@ -6,6 +6,7 @@ import { Button } from "./ui";
 import { SiteReadOnlyContext } from "./site-read-only";
 import Link from "next/link";
 import { onSiteAccessChanged } from "@/lib/site-access-refresh";
+import { acceptSiteDateBoundary, loadSiteDateBoundary } from "./site-date-boundary";
 import { expireCachedSiteAccess, nextAccessCheck, renewalState, type SiteRenewalState } from "@/lib/site-renewal";
 
 type Access = "history" | "completed" | "loading" | "legacy" | "covered" | "uncovered" | "expired" | "error" | "unavailable";
@@ -17,7 +18,9 @@ export function CloudBillingGate({
   projectId: string;
   children: React.ReactNode;
 }) {
-  const { mode, supabase, refreshSiteData } = useStore();
+  const { mode, supabase, refreshSiteData, user, selection } = useStore();
+  const actorId = user?.id ?? "";
+  const companyId = selection.companyId;
   const request = useRef(0);
   const previousAccess = useRef<{ projectId: string; access: string; canTrack: boolean } | null>(null);
   const [result, setResult] = useState<{ projectId: string; access: Access; renewal?: SiteRenewalState; checkFailed?: boolean }>({
@@ -44,6 +47,12 @@ export function CloudBillingGate({
       if (!["history", "completed", "legacy", "covered", "uncovered", "expired"].includes(renewal.access ?? "")) {
         throw new Error("Site access could not be checked.");
       }
+      if (["history", "completed", "legacy", "covered"].includes(renewal.access ?? "")) {
+        // The access RPC now includes the same verified reporting start. Older
+        // database deployments can still use the original authenticated route.
+        if (!acceptSiteDateBoundary(actorId, companyId, projectId, renewal.reportingStart))
+          void loadSiteDateBoundary(actorId, companyId, projectId);
+      }
       const previous = previousAccess.current;
       if (previous?.projectId === projectId && (previous.access !== renewal.access || previous.canTrack !== renewal.canTrack)) refreshSiteData(projectId);
       previousAccess.current = { projectId, access: renewal.access!, canTrack: renewal.canTrack };
@@ -58,7 +67,7 @@ export function CloudBillingGate({
         return { projectId, access: "error" };
       });
     }
-  }, [projectId, supabase, refreshSiteData]);
+  }, [projectId, supabase, refreshSiteData, actorId, companyId]);
 
   useEffect(() => {
     if (mode !== "supabase") return;

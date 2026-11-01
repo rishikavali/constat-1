@@ -15,6 +15,8 @@ export type SiteRenewalState = {
   billingHold?: "pausing" | "paused" | "resuming" | "active" | "ending" | "ended" | null;
   billingHoldError?: string | null;
   originalBillingDate?: string | null;
+  reportingStart?: string | null;
+  reportingBasis?: "first_verified_paid_period" | "legacy_site_start" | null;
 };
 
 export function renewalState(value: unknown, projectId: string): SiteRenewalState {

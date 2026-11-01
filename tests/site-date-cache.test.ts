@@ -19,6 +19,33 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 describe("paid site date loading and cache", () => {
+  it("accepts a verified access response without fetching and updates a changed boundary", async () => {
+    const cache = new SiteDateCache();
+    const read = vi.fn(async () => "2026-09-30");
+    expect(cache.accept("account:site", "2026-09-24")).toBe(true);
+    await cache.load("account:site", read);
+    expect(read).not.toHaveBeenCalled();
+    expect(cache.snapshot("account:site").minimumDate).toBe("2026-09-24");
+    expect(cache.accept("account:site", "2026-10-01")).toBe(true);
+    expect(cache.snapshot("account:site").minimumDate).toBe("2026-10-01");
+  });
+  it("keeps invalid access responses closed for the authenticated fallback", async () => {
+    const cache = new SiteDateCache();
+    expect(cache.accept("account:site", null)).toBe(false);
+    expect(cache.accept("account:site", "2026-10-14")).toBe(false);
+    expect(cache.snapshot("account:site")).toBe(idleSiteDate);
+    await cache.load("account:site", async () => "2026-09-30");
+    expect(cache.snapshot("account:site").minimumDate).toBe("2026-09-30");
+  });
+  it("does not let a slower fallback replace a newer verified access response", async () => {
+    const cache = new SiteDateCache();
+    const wait = deferred<string>();
+    const pending = cache.load("account:site", () => wait.promise);
+    expect(cache.accept("account:site", "2026-10-01")).toBe(true);
+    wait.resolve("2026-09-30");
+    await pending;
+    expect(cache.snapshot("account:site").minimumDate).toBe("2026-10-01");
+  });
   it("shares a pending request and stable snapshot instead of refetching on renders", async () => {
     const cache = new SiteDateCache(),
       wait = deferred<string>(),
