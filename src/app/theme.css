@@ -905,6 +905,16 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .tracking-workspace-group { border-radius: 7px; }
 .tracking-shell :not(.panel) > .empty-with-illustration { border: 1px solid var(--border); border-radius: 7px; }
 .tracking-shell .table-panel { min-width: 0; max-width: 100%; }
+.tracking-shell .custom-record-table .table-scroll { overflow-x: auto; }
+.tracking-shell .custom-record-table table { width: max-content; min-width: 100%; }
+.tracking-shell .custom-record-table :is(th, td).custom-record-numeric { text-align: right; min-width: 132px; }
+.tracking-shell .custom-record-table th.custom-record-value { min-width: 140px; max-width: 240px; white-space: normal; overflow-wrap: anywhere; }
+.tracking-shell .custom-record-table td.custom-record-value { min-width: 140px; max-width: 280px; white-space: normal; overflow-wrap: anywhere; }
+.tracking-shell .custom-record-table .compact-record-actions :is(.compact-record-view, .compact-record-more) { min-height: 40px; }
+.tracking-shell .custom-record-table .compact-record-more { width: 40px; }
+.tracking-shell .daily-work-record-table .compact-record-actions :is(.compact-record-view, .compact-record-more) { min-height: 40px; }
+.tracking-shell .daily-work-record-table .compact-record-more { width: 40px; }
+.tracking-shell .daily-work-record-filters > .dashboard-date-filter { margin-left: auto; max-width: 100%; }
 .tracking-shell .table-scroll { overscroll-behavior-inline: contain; }
 .mobile-machine-actions { display: none; }
 .tracking-shell th { height: 32px; padding-block: 8px; font-weight: 600; }
@@ -1566,4 +1576,15 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
     flex: 1 1 100%;
     width: 100%;
   }
+}
+@media (max-width: 650px) {
+  .tracking-shell .custom-record-table :is(th, td) { padding-inline: 6px; }
+  .tracking-shell .custom-record-table :is(th, td).custom-record-numeric { min-width: 84px; }
+  .tracking-shell .custom-record-table th.custom-record-numeric { white-space: normal; overflow-wrap: anywhere; }
+  .tracking-shell .custom-record-table :is(th, td).table-action-column { padding-inline: 4px; }
+  .tracking-shell .custom-record-table .compact-record-view { padding-inline: 8px; }
+  .tracking-shell .custom-record-table-compact table { width: 100%; min-width: 100%; table-layout: fixed; }
+  .tracking-shell .custom-record-table-compact :is(th, td).custom-record-numeric { min-width: 0; }
+  .tracking-shell .custom-record-table-compact th:first-child { width: 82px; }
+  .tracking-shell .custom-record-table-compact th:last-child { width: 98px; }
 }

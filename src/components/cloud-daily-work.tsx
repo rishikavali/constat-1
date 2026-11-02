@@ -18,7 +18,7 @@ import {
   type WorkActivity,
   type WorkLog,
 } from "@/lib/operations-models";
-import { displayDate, number, today } from "@/lib/format";
+import { displayDate, inRange, number, today } from "@/lib/format";
 import {
   dailyWorkErrorMessage,
   workActivityFromRow,
@@ -32,6 +32,8 @@ import { OperationsModule } from "./operations";
 import { useEntryWindow } from "./entry-edit-window";
 import { businessDay } from "@/lib/entry-edit-window";
 import { RowActions } from "./records";
+import { CompactRecordActions } from "./compact-record-actions";
+import { ReportingDateRange, useReportingPeriod } from "./reporting-period";
 import { useStore } from "./store";
 import {
   Badge,
@@ -542,6 +544,7 @@ function SupabaseDailyWorkPage({
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [initializing, setInitializing] = useState(false);
   const readOnly = useStore().readOnly;
+  const { from, to } = useReportingPeriod();
   const isAdmin = !readOnly && role === "Super Admin";
   const { activities, logs, loading, error } = cloudDailyWork;
   const scoped =
@@ -552,11 +555,12 @@ function SupabaseDailyWorkPage({
   const filteredLogs = visibleLogs.filter((log) => {
     const activity = visibleActivities.find((row) => row.id === log.activityId);
     return (
-      !search ||
-      [activity?.name, log.location, log.description, log.status, log.notes]
-        .join(" ")
-        .toLowerCase()
-        .includes(search.toLowerCase())
+      inRange(log.date, from, to) &&
+      (!search ||
+        [activity?.name, log.location, log.description, log.status, log.notes]
+          .join(" ")
+          .toLowerCase()
+          .includes(search.toLowerCase()))
     );
   });
   const filteredActivities = visibleActivities.filter(
@@ -706,12 +710,13 @@ function SupabaseDailyWorkPage({
           />
         </div>
       )}
-      <div className="filters">
+      <div className="filters daily-work-record-filters">
         <SearchInput
           value={search}
           onChange={setSearch}
           placeholder={tab === "logs" ? "Search work entries…" : "Search activities…"}
         />
+        {tab === "logs" && <ReportingDateRange compact summary />}
       </div>
       {loading || !scoped ? (
         <div className="panel loading" role="status" aria-live="polite">
@@ -725,7 +730,8 @@ function SupabaseDailyWorkPage({
         </div>
       ) : tab === "logs" ? (
         <Table
-          key={`${projectId}-logs-${search}`}
+          key={`${projectId}-logs-${search}-${from}-${to}`}
+          className="daily-work-record-table"
           rows={filteredLogs}
           empty={search ? "No matching work entries" : "No work entries yet"}
           emptyDescription={search ? "Try a different search." : "Record the first work entry for this site."}
@@ -755,7 +761,8 @@ function SupabaseDailyWorkPage({
             {
               title: "Actions",
               render: (log) => (
-                <RowActions
+                <CompactRecordActions
+                  name={`work entry ${displayDate(log.date)}`}
                   record={log}
                   onView={() => setViewingLog(log)}
                   onEdit={readOnly ? undefined : () => setEditingLog(log)}

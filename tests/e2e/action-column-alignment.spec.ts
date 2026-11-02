@@ -47,6 +47,7 @@ test("Actions headings share the button-group axis across record and Settings ta
     "/users",
   ]) {
     await page.goto(path);
+    if (path === "/custom-tracking/fixture-daily-work-metric") await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
     if (path === "/users") await page.getByRole("tab", { name: "Employees", exact: false }).click();
     const table = page.locator("table:has(th.table-action-column)").first();
     await expect(table.locator("tbody tr").first()).toBeVisible();
@@ -87,6 +88,7 @@ test("custom metric records hide configuration versions while keeping date guida
   await openDemo(page);
   await addDailyWorkFixture(page);
   await page.goto("/custom-tracking/fixture-daily-work-metric");
+  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
   await expect(page.getByRole("heading", { name: "Recorded values" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Configuration" })).toHaveCount(0);
   await expect(page.getByRole("columnheader", { name: "Actions" })).toBeVisible();
@@ -98,7 +100,8 @@ test("custom metric records hide configuration versions while keeping date guida
   await expect(dialog).not.toContainText(/Version \d+/);
   await dialog.getByRole("button", { name: "Close" }).click();
 
-  await page.getByRole("button", { name: "Edit record" }).click();
+  await page.getByRole("button", { name: /Actions for Test activity/ }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
   dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("This record keeps its original fields and units.");
   await expect(dialog).not.toContainText(/Version \d+/);

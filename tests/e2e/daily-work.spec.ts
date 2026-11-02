@@ -184,7 +184,8 @@ test("authenticated Daily Work is cloud-backed, project-scoped and visible on th
   await page.reload();
   await expect(page.locator("tbody")).toContainText(cloudDescription);
 
-  await page.getByRole("button", { name: "Edit record" }).first().click();
+  await page.getByRole("button", { name: /^Actions for work entry/ }).first().click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
   dialog = page.getByRole("dialog");
   await dialog.getByLabel("Description").fill(`${cloudDescription} updated`);
   let failedOnce = false;
@@ -309,7 +310,8 @@ test("authenticated Daily Work is cloud-backed, project-scoped and visible on th
   await dialog.getByRole("button", { name: "Save work entry" }).click();
   await expect(page.locator("tbody")).toContainText(employeeDescription);
   const employeeRow = page.locator("tbody tr").filter({ hasText: employeeDescription });
-  await employeeRow.getByRole("button", { name: "Edit record" }).click();
+  await employeeRow.getByRole("button", { name: /^Actions for work entry/ }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
   dialog = page.getByRole("dialog");
   await dialog.getByLabel("Description").fill(`${employeeDescription} updated`);
   await dialog.getByRole("button", { name: "Save work entry" }).click();
@@ -317,8 +319,9 @@ test("authenticated Daily Work is cloud-backed, project-scoped and visible on th
   await page
     .locator("tbody tr")
     .filter({ hasText: `${employeeDescription} updated` })
-    .getByRole("button", { name: "Delete record" })
+    .getByRole("button", { name: /^Actions for work entry/ })
     .click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Confirm" }).click();
   await expect(page.locator("tbody")).not.toContainText(employeeDescription);
 
@@ -377,8 +380,9 @@ test("authenticated Daily Work is cloud-backed, project-scoped and visible on th
   await page
     .locator("tbody tr")
     .filter({ hasText: `${cloudDescription} updated` })
-    .getByRole("button", { name: "Delete record" })
+    .getByRole("button", { name: /^Actions for work entry/ })
     .click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Confirm" }).click();
   await expect(page.getByText(cloudDescription, { exact: false })).toHaveCount(0);
 

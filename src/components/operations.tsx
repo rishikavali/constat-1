@@ -229,7 +229,7 @@ function OperationsPage({
               ? ["area"]
               : ["status"];
   const columns: { title: string; className?: string; render: (row: OperationRecord) => React.ReactNode }[] = operationColumns(kind, db, setPhoto);
-  const polishedRecords = kind === "storeUsage" || kind === "issues";
+  const polishedRecords = kind === "storeUsage" || kind === "issues" || kind === "workLogs";
   if (expensesOnly) {
     const amount = columns.find((column) => column.title === "Amount");
     if (amount) amount.className = "numeric-column";
@@ -240,6 +240,7 @@ function OperationsPage({
       expensesOnly || polishedRecords ? <CompactRecordActions
         name={expensesOnly ? `expense ${"entryNumber" in r ? r.entryNumber : "record"}` :
           kind === "issues" ? `issue ${value(r, "title")}` :
+          kind === "workLogs" ? `work entry ${displayDate(value(r, "date"))}` :
           `store usage for ${relationName(db, "storeItemId", value(r, "storeItemId"))} on ${displayDate(value(r, "date"))}`}
         record={r}
         onView={() => setView(r)}
@@ -440,7 +441,7 @@ function OperationsPage({
         key={`${search}-${from}-${to}-${JSON.stringify(filter)}`}
         rows={rows}
         columns={columns}
-        className={expensesOnly ? "expenses-record-table" : undefined}
+        className={expensesOnly ? "expenses-record-table" : kind === "workLogs" ? "daily-work-record-table" : undefined}
         mobileCard={expensesOnly ? (row) => {
           if (!("entryNumber" in row)) return null;
           return <div className="expense-mobile-card">

@@ -2,7 +2,7 @@
 import { SmartSelect } from "./smart-select";
 
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
-import { RowActions } from "./records";
+import { CompactRecordActions } from "./compact-record-actions";
 import { businessDay } from "@/lib/entry-edit-window";
 import Link from "next/link";
 import { useState } from "react";
@@ -26,6 +26,7 @@ import {
   type TrackingGroup,
 } from "@/lib/tracking-workspace";
 import { displayDate, number } from "@/lib/format";
+import { recordFieldColumns, recordedFields, recordedFieldValue, type RecordedField } from "@/lib/custom-record-presentation";
 import { newId } from "@/lib/id";
 import { trackingLayout } from "@/lib/tracking-removal";
 import { useStore } from "./store";
@@ -353,15 +354,10 @@ function EntryForm({
     </Modal>
   );
 }
-function displayValue(
-  entry: CustomTrackingEntry,
-  parameter: TrackingParameter,
-) {
-  const value = entryParameterValues(entry)[parameter.id];
-  if (value === undefined || value.trim() === "")
-    return <span className="text-muted">—</span>;
+function displayValue(value: string | undefined, parameter: TrackingParameter) {
+  if (value === undefined) return <span className="text-muted">—</span>;
   if (parameter.dataType === "number")
-    return `${number(Number(value))}${parameter.unit ? ` ${parameter.unit}` : ""}`;
+    return number(Number(value));
   if (parameter.dataType === "date") return displayDate(value);
   return value;
 }
@@ -380,6 +376,7 @@ export function CustomTrackingPage({
   const [entryEditor, setEntryEditor] = useState<
     CustomTrackingEntry | "new" | null
   >(null);
+  const [view, setView] = useState<CustomTrackingEntry | null>(null);
   const { from, to } = useReportingPeriod();
   const definition = db.customTrackingDefinitions.find(
     (row) => row.projectId === projectId && row.id === metricId,
@@ -399,6 +396,7 @@ export function CustomTrackingPage({
       (a, b) =>
         b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
     );
+  const columns = definition ? recordFieldColumns(definition, entries) : [];
   if (metricId && !definition)
     return (
       <PageHeading
@@ -442,7 +440,7 @@ export function CustomTrackingPage({
               <Link href="/work-activities">Work activities & history</Link>
             )}
             <Badge>{definition.status}</Badge>
-            <div className="metric-history-filter"><ReportingDateRange /></div>
+            <div className="metric-history-filter"><ReportingDateRange compact summary /></div>
           </div>
           {definition.status !== "Active" && (
             <p className="info-note">
@@ -461,30 +459,25 @@ export function CustomTrackingPage({
               </span>
             </div>
             <Table
+              className={`custom-record-table${columns.length <= 2 ? " custom-record-table-compact" : ""}`}
               rows={entries}
               columns={[
                 {
                   id: "record-date",
-                  title: "Record date",
+                  title: "Date",
                   render: (row: CustomTrackingEntry) => displayDate(row.date),
                 },
-                {
-                  id: "recorded-values",
-                  title: "Recorded values",
-                  render: (row: CustomTrackingEntry) =>
-                    metricParameters(
-                      customEntryDefinition(row, definition),
-                    ).map((p) => (
-                      <div key={p.id}>
-                        {p.name}: {displayValue(row, p)}
-                      </div>
-                    )),
-                },
+                ...columns.map((column: RecordedField) => ({
+                  id: column.key,
+                  title: column.heading,
+                  className: column.parameter.dataType === "number" ? "custom-record-numeric" : "custom-record-value",
+                  render: (row: CustomTrackingEntry) => displayValue(recordedFieldValue(row, definition, column), column.parameter),
+                })),
                 {
                   id: "record-actions",
                   title: "Actions",
                   render: (row: CustomTrackingEntry) => (
-                    <RowActions record={row} onEdit={() => setEntryEditor(row)} disabled={readOnly}/>
+                    <CompactRecordActions name={`${definition.name} ${displayDate(row.date)}`} record={row} onView={() => setView(row)} onEdit={readOnly ? undefined : () => setEntryEditor(row)} />
                   ),
                 },
               ]}
@@ -509,6 +502,21 @@ export function CustomTrackingPage({
           entry={entryEditor === "new" ? undefined : entryEditor}
           onClose={() => setEntryEditor(null)}
         />
+      )}
+      {definition && view && (
+        <Modal open title={`${view.definition?.name ?? definition.name} record details`} description="Saved details for this site." onClose={() => setView(null)}>
+          <dl className="details">
+            <div><dt>Record date</dt><dd>{displayDate(view.date)}</dd></div>
+            {recordedFields(view, definition).map((parameter) => {
+              const value = entryParameterValues(view)[parameter.id];
+              return <div key={parameter.id}>
+                <dt>{parameter.name}{parameter.unit ? ` (${parameter.unit})` : ""}</dt>
+                <dd>{displayValue(value === undefined || value.trim() === "" ? undefined : value, parameter)}</dd>
+              </div>;
+            })}
+          </dl>
+          <div className="form-actions"><ModalDismiss><Button type="button" variant="secondary">Close</Button></ModalDismiss></div>
+        </Modal>
       )}
     </>
   );
