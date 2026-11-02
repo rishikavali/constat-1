@@ -367,7 +367,7 @@ function DashboardResults({ projectId }: { projectId: string }) {
   const workforceMax = Math.max(s.present, s.labourers, 1);
   return (
     <>
-      {from > to && (
+      {from && to && from > to && (
         <p className="error-message">
           {outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}
         </p>

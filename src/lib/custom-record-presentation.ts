@@ -8,6 +8,13 @@ import {
 
 export type RecordedField = { key: string; parameter: TrackingParameter; heading: string };
 
+export function recordedFieldLabel(parameter: Pick<TrackingParameter, "name" | "unit">) {
+  const unit = parameter.unit?.trim();
+  return unit && parameter.name.trim().toLocaleLowerCase() !== unit.toLocaleLowerCase()
+    ? `${parameter.name} (${unit})`
+    : parameter.name;
+}
+
 function fieldKey(parameter: TrackingParameter) {
   return JSON.stringify([parameter.id, parameter.name, parameter.dataType, parameter.unit]);
 }
@@ -44,7 +51,7 @@ export function recordFieldColumns(
   const columns = [...fields].map(([key, parameter]) => ({
     key,
     parameter,
-    heading: `${parameter.name}${parameter.unit ? ` (${parameter.unit})` : ""}`,
+    heading: recordedFieldLabel(parameter),
   }));
   const counts = new Map<string, number>();
   for (const column of columns) counts.set(column.heading, (counts.get(column.heading) ?? 0) + 1);

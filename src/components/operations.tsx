@@ -416,7 +416,7 @@ function OperationsPage({
               value={filter[key] ?? ""}
               onChange={(e) => setFilter({ ...filter, [key]: e.target.value })}
             >
-              <option value="">{kind === "storeUsage" ? (key === "storeItemId" ? "All store items" : "All usage statuses") : kind === "issues" ? ({ type: "All issue types", severity: "All severities", status: "All statuses" } as Record<string, string>)[key] : `All ${key === "categoryId" ? "categories" : key === "paymentMode" ? "payment modes" : f?.label.toLowerCase() ?? key}`}</option>
+              <option value="">{kind === "storeUsage" ? (key === "storeItemId" ? "All store items" : "All usage statuses") : kind === "issues" ? ({ type: "All issue types", severity: "All severities", status: "All statuses" } as Record<string, string>)[key] : kind === "workLogs" ? (key === "activityId" ? "All activity types" : "All statuses") : `All ${key === "categoryId" ? "categories" : key === "paymentMode" ? "payment modes" : f?.label.toLowerCase() ?? key}`}</option>
               {options.map((o) => (
                 <option key={o} value={o}>
                   {key.endsWith("Id") ? relationName(db, key, o) : o}

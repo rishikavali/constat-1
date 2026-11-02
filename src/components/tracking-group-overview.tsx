@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { number } from "@/lib/format";
+import { recordedFieldLabel } from "@/lib/custom-record-presentation";
 import {
   activeGroupMetrics,
   groupMetricStatistics,
@@ -104,8 +105,9 @@ function StatisticValues({
       {values.map((value) => (
         <div key={value.key}>
           <dt>
-            {value.label}
-            {!inlineUnits && !movementUnits && value.unit ? ` (${value.unit})` : ""}
+            {!inlineUnits && !movementUnits
+              ? recordedFieldLabel({ name: value.label, unit: value.unit })
+              : value.label}
           </dt>
           <dd>
             {value.value === null ? (

@@ -443,7 +443,7 @@ describe("tracking group summaries", () => {
     expect(steelCard).not.toContain("<dl");
     expect(customCard).toContain("<h3>Moisture reading</h3>");
     expect(customCard).toContain("Quantity (m³)");
-    expect(customCard).toContain("Hours (hours)");
+    expect(customCard).toContain("<dt>Hours</dt>");
     expect(customCard).toContain("group-stat-values--2");
     expect(customCard).not.toContain("Net movement");
     expect(html.match(/aria-label="Date range"/g)).toHaveLength(1);

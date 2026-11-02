@@ -35,7 +35,7 @@ test("configured columns, historical units, View, Edit and shared period stay us
   await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
   await expect(page.getByRole("columnheader", { name: "Moisture (%)" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Moisture (kg)" })).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Batches (batches)" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Batches" })).toBeVisible();
   const rows = page.locator(".custom-record-table tbody tr");
   await expect(rows.first()).toContainText("0");
   await expect(rows.first()).toContainText("No");
@@ -44,6 +44,8 @@ test("configured columns, historical units, View, Edit and shared period stay us
   await rows.first().getByRole("button", { name: /^View / }).click();
   const details = page.getByRole("dialog");
   await expect(details).toContainText("Moisture (%)");
+  await expect(details).toContainText("Batches");
+  await expect(details).not.toContainText("Batches (batches)");
   await expect(details).toContainText("No");
   await details.getByRole("button", { name: "Close" }).first().click();
   await rows.last().getByRole("button", { name: /^View / }).click();
@@ -76,6 +78,8 @@ test("earlier Daily Work records use compact actions and date selection", async 
   const period = page.getByRole("combobox", { name: "Date range" });
   await expect(period).toBeVisible();
   await period.selectOption("All time");
+  await expect(page.getByRole("combobox", { name: "Filter Activity type" })).toContainText("All activity types");
+  await expect(page.getByRole("combobox", { name: "Filter Status" })).toContainText("All statuses");
   const row = page.locator(".daily-work-record-table tbody tr").first();
   await expect(row).toBeVisible();
   await row.getByRole("button", { name: /^View / }).click();

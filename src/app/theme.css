@@ -912,6 +912,7 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .custom-record-table td.custom-record-value { min-width: 140px; max-width: 280px; white-space: normal; overflow-wrap: anywhere; }
 .tracking-shell .custom-record-table .compact-record-actions :is(.compact-record-view, .compact-record-more) { min-height: 40px; }
 .tracking-shell .custom-record-table .compact-record-more { width: 40px; }
+.custom-record-details dt { text-transform: none; }
 .tracking-shell .daily-work-record-table .compact-record-actions :is(.compact-record-view, .compact-record-more) { min-height: 40px; }
 .tracking-shell .daily-work-record-table .compact-record-more { width: 40px; }
 .tracking-shell .daily-work-record-filters > .dashboard-date-filter { margin-left: auto; max-width: 100%; }

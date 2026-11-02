@@ -26,7 +26,7 @@ import {
   type TrackingGroup,
 } from "@/lib/tracking-workspace";
 import { displayDate, number } from "@/lib/format";
-import { recordFieldColumns, recordedFields, recordedFieldValue, type RecordedField } from "@/lib/custom-record-presentation";
+import { recordFieldColumns, recordedFieldLabel, recordedFields, recordedFieldValue, type RecordedField } from "@/lib/custom-record-presentation";
 import { newId } from "@/lib/id";
 import { trackingLayout } from "@/lib/tracking-removal";
 import { useStore } from "./store";
@@ -292,7 +292,7 @@ function EntryForm({
           {metricParameters(configuration).map((p) => (
             <Field
               key={p.id}
-              label={`${p.name}${p.unit ? ` (${p.unit})` : ""}`}
+              label={recordedFieldLabel(p)}
               required={p.required}
             >
               {p.dataType === "yes_no" ? (
@@ -505,12 +505,12 @@ export function CustomTrackingPage({
       )}
       {definition && view && (
         <Modal open title={`${view.definition?.name ?? definition.name} record details`} description="Saved details for this site." onClose={() => setView(null)}>
-          <dl className="details">
+          <dl className="details custom-record-details">
             <div><dt>Record date</dt><dd>{displayDate(view.date)}</dd></div>
             {recordedFields(view, definition).map((parameter) => {
               const value = entryParameterValues(view)[parameter.id];
               return <div key={parameter.id}>
-                <dt>{parameter.name}{parameter.unit ? ` (${parameter.unit})` : ""}</dt>
+                <dt>{recordedFieldLabel(parameter)}</dt>
                 <dd>{displayValue(value === undefined || value.trim() === "" ? undefined : value, parameter)}</dd>
               </div>;
             })}

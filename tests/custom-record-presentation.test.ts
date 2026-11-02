@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { recordFieldColumns, recordedFieldValue } from "../src/lib/custom-record-presentation";
+import { recordFieldColumns, recordedFieldLabel, recordedFieldValue } from "../src/lib/custom-record-presentation";
 import type { CustomTrackingDefinition, CustomTrackingEntry } from "../src/lib/custom-tracking";
 
 const stamp = "2026-10-31T06:00:00.000Z";
@@ -18,10 +18,14 @@ function entry(id: string, definition: CustomTrackingEntry["definition"], values
 }
 
 describe("custom record columns", () => {
+  it("omits repeated units and retains the exact configured unit casing", () => {
+    expect(recordedFieldLabel(current.parameters![1])).toBe("Batches");
+    expect(recordedFieldLabel({ ...current.parameters![0], name: "Quantity", unit: "m³" })).toBe("Quantity (m³)");
+  });
   it("uses configured order and keeps zero, No, and missing values distinct", () => {
     const record = entry("one", current, { moisture: "0", approved: "No" });
     const columns = recordFieldColumns(current, [record]);
-    expect(columns.map((column) => column.heading)).toEqual(["Moisture (%)", "Batches (batches)", "Approved"]);
+    expect(columns.map((column) => column.heading)).toEqual(["Moisture (%)", "Batches", "Approved"]);
     expect(columns.map((column) => recordedFieldValue(record, current, column))).toEqual(["0", undefined, "No"]);
   });
 
@@ -32,7 +36,7 @@ describe("custom record columns", () => {
     ] };
     const record = entry("old", old, { moisture: "12", batches: "3" });
     const columns = recordFieldColumns(current, [record]);
-    expect(columns.map((column) => column.heading)).toEqual(["Moisture (%)", "Batches (batches)", "Approved", "Water content (kg)"]);
+    expect(columns.map((column) => column.heading)).toEqual(["Moisture (%)", "Batches", "Approved", "Water content (kg)"]);
     expect(columns.map((column) => recordedFieldValue(record, current, column))).toEqual([undefined, "3", undefined, "12"]);
   });
 
