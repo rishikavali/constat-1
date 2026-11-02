@@ -31,6 +31,7 @@ function useVisibleDialogViewport(open: boolean) {
         content.style.setProperty("--dialog-visible-center-y", `${viewport.offsetTop + viewport.height / 2}px`);
         content.style.setProperty("--dialog-visible-width", `${viewport.width}px`);
         content.style.setProperty("--dialog-visible-height", `${viewport.height}px`);
+        content.style.setProperty("--dialog-visible-bottom", `${viewport.offsetTop + viewport.height}px`);
 
         const focused = document.activeElement;
         if (!(focused instanceof HTMLElement) || !content.contains(focused) ||

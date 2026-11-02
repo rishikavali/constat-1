@@ -1589,3 +1589,69 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .tracking-shell .custom-record-table-compact th:first-child { width: 82px; }
   .tracking-shell .custom-record-table-compact th:last-child { width: 98px; }
 }
+
+/* Shared mobile reporting-date control. Desktop keeps the established toolbar. */
+.mobile-reporting-period { display: none; }
+@media (max-width: 700px) {
+  .reporting-period-desktop { display: none !important; }
+  .mobile-reporting-period { display: block; flex: 1 1 100%; min-width: 0; width: 100%; }
+  .mobile-reporting-trigger {
+    display: flex; align-items: center; gap: 12px;
+    width: 100%; min-height: 52px; padding: 11px 14px;
+    border: 1px solid var(--border-strong); border-radius: 7px;
+    background: var(--background); color: var(--foreground);
+    text-align: left; font-size: 13px; line-height: 1.35; cursor: pointer;
+  }
+  .mobile-reporting-trigger > svg:first-child { flex: 0 0 auto; color: var(--muted); }
+  .mobile-reporting-trigger > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .mobile-reporting-trigger strong { font-weight: 650; }
+  .mobile-reporting-trigger > svg:last-child { flex: 0 0 auto; margin-left: auto; }
+  .mobile-reporting-separator { color: var(--muted); }
+  .mobile-reporting-trigger:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  .mobile-reporting-trigger:disabled { opacity: .65; cursor: wait; }
+  .tracking-shell .compact-record-period .period-label { display: none; }
+  .tracking-shell .compact-record-period .dashboard-date-options { width: 100%; max-width: none; }
+  .overview-header-period { flex-wrap: nowrap; align-items: center; }
+  .overview-header-period > .mobile-reporting-period { flex: 1 1 auto; }
+  .tracking-shell .polished-operation-filters > .mobile-reporting-period,
+  .tracking-shell .daily-work-record-filters > .mobile-reporting-period,
+  .tracking-shell .metric-history-filter > .mobile-reporting-period { flex: 1 1 100%; width: 100%; margin-left: 0; }
+  body:has(.tracking-shell) .modal.reporting-date-sheet,
+  .modal.reporting-date-sheet {
+    top: var(--dialog-visible-bottom, 100dvh);
+    left: var(--dialog-visible-center-x, 50%);
+    transform: translate(-50%, -100%);
+    width: min(100vw, var(--dialog-visible-width, 100vw));
+    max-width: none;
+    max-height: calc(var(--dialog-visible-height, 100dvh) - 8px);
+    padding: 16px 20px calc(20px + env(safe-area-inset-bottom));
+    border-radius: 18px 18px 0 0;
+    overscroll-behavior: contain;
+  }
+  .reporting-date-sheet::before {
+    content: ""; display: block; width: 42px; height: 5px;
+    margin: -5px auto 14px; border-radius: 5px; background: var(--border-strong);
+  }
+  .reporting-date-sheet .modal-heading { margin-bottom: 14px; }
+  .reporting-date-sheet .modal-heading p { display: none; }
+  .reporting-date-presets { display: grid; gap: 6px; }
+  .reporting-date-option {
+    display: flex; align-items: center; gap: 10px; min-height: 45px;
+    padding: 9px 13px; border: 1px solid var(--border);
+    border-radius: 7px; color: var(--foreground); cursor: pointer;
+  }
+  .reporting-date-option:has(:checked) { border-color: var(--border-strong); font-weight: 650; }
+  .reporting-date-option:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  .reporting-date-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .reporting-date-option span { flex: 1; }
+  .reporting-date-custom { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  .reporting-date-field { display: grid; align-content: start; gap: 5px; min-width: 0; }
+  .reporting-date-field label { font-size: 12px; color: var(--muted); }
+  .reporting-date-field input {
+    width: 100%; min-width: 0; min-height: 44px; padding: 8px;
+    border: 1px solid var(--border-strong); border-radius: 6px;
+    background: var(--background); color: var(--foreground); font-size: 16px;
+  }
+  .reporting-date-field .date-field-error { font-size: 11px; line-height: 1.35; }
+  .reporting-date-apply { width: 100%; min-height: 48px; margin-top: 14px; }
+}

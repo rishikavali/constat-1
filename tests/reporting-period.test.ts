@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseReportingPeriod, reportingRange, selectedReportingRange } from "../src/lib/reporting-period";
+import { mobileReportingLabel, parseReportingPeriod, reportingRange, selectedReportingRange } from "../src/lib/reporting-period";
 
 describe("shared reporting period", () => {
   it("restores only valid saved selections", () => {
@@ -37,5 +37,16 @@ describe("shared reporting period", () => {
       .toEqual({ from: "2026-10-05", to: "2026-10-10" });
     expect(reportingRange({ preset: "All time" }, "2026-10-31", "2026-10-20"))
       .toEqual({ from: "2026-10-20", to: "" });
+  });
+
+  it("formats the mobile control without closing All time or dropping cross-year context", () => {
+    expect(mobileReportingLabel({ preset: "Today" }, { from: "2026-11-02", to: "2026-11-02" }))
+      .toBe("Today · 2 Nov 2026");
+    expect(mobileReportingLabel({ preset: "30 days" }, { from: "2026-10-04", to: "2026-11-02" }))
+      .toBe("30 days · 4 Oct – 2 Nov 2026");
+    expect(mobileReportingLabel({ preset: "Custom", from: "2025-12-20", to: "2026-01-04" }, { from: "2025-12-20", to: "2026-01-04" }))
+      .toBe("Custom · 20 Dec 2025 – 4 Jan 2026");
+    expect(mobileReportingLabel({ preset: "All time" }, { from: "2026-01-01", to: "" }))
+      .toBe("All time");
   });
 });

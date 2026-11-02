@@ -1,4 +1,5 @@
 import { dashboardPresetRange, isCalendarDay } from "./dashboard-date-range";
+import { displayDate, shortDate } from "./format";
 
 export type ReportingPreset = "Today" | "7 days" | "30 days" | "All time" | "Custom";
 export type ReportingPeriod = { preset: ReportingPreset; from?: string; to?: string };
@@ -39,4 +40,14 @@ export function selectedReportingRange(period: ReportingPeriod, effective: { fro
   return period.preset === "Custom"
     ? { from: period.from ?? effective.from, to: period.to ?? effective.to }
     : effective;
+}
+
+export function mobileReportingLabel(period: ReportingPeriod, selected: { from: string; to: string }) {
+  if (period.preset === "All time") return "All time";
+  const { from, to } = selected;
+  if (!from || !to) return period.preset;
+  const dates = from === to
+    ? displayDate(from)
+    : `${from.slice(0, 4) === to.slice(0, 4) ? shortDate(from) : displayDate(from)} – ${displayDate(to)}`;
+  return `${period.preset} · ${dates}`;
 }

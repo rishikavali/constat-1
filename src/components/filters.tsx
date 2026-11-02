@@ -159,6 +159,7 @@ export function DateRange({
   loading = false,
   reportingPeriod,
   onReportingPeriodChange,
+  className = "",
 }: {
   from: string;
   to: string;
@@ -172,6 +173,7 @@ export function DateRange({
   loading?: boolean;
   reportingPeriod?: ReportingPeriod;
   onReportingPeriodChange?: (period: ReportingPeriod) => void;
+  className?: string;
 }) {
   const [custom, setCustom] = useState(false);
   const [chosenPreset, setChosenPreset] = useState<string | null>(null);
@@ -313,7 +315,7 @@ export function DateRange({
   if (summary)
     return (
       <div
-        className={`date-filter dashboard-date-filter${isCustom ? " is-custom" : ""}${summaryFrom === summaryTo ? " is-single-day" : ""}`}
+        className={`date-filter dashboard-date-filter${isCustom ? " is-custom" : ""}${summaryFrom === summaryTo ? " is-single-day" : ""} ${className}`}
         style={
           summaryWidth === null
             ? undefined
@@ -388,7 +390,7 @@ export function DateRange({
       </div>
     );
   return (
-    <div className="date-filter">
+    <div className={`date-filter ${className}`}>
       {selector()}
       <label className="date-input-label">
         From
