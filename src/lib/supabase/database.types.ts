@@ -44,6 +44,12 @@ export type Database = {
   }
   public: {
     Tables: PaymentMethodTables & RegistrationTables & RazorpayTestTables & RazorpayLiveTables & {
+      dashboard_total_preferences: {
+        Row: { profile_id: string; project_id: string; selected_ids: string[]; updated_at: string };
+        Insert: { profile_id: string; project_id: string; selected_ids: string[]; updated_at?: string };
+        Update: { selected_ids?: string[]; updated_at?: string };
+        Relationships: [];
+      };
       feedback_submissions: {
         Row: { id: string; request_id: string; profile_id: string; organization_id: string | null; message: string; page_path: string; created_at: string };
         Insert: { id?: string; request_id: string; profile_id: string; organization_id?: string | null; message: string; page_path: string; created_at?: string };

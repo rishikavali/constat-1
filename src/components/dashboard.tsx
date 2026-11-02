@@ -50,6 +50,9 @@ import { DashboardEmptySection } from "./dashboard-empty-section";
 import { operationsStatistics } from "@/lib/operations-statistics";
 import { inRange } from "@/lib/format";
 import { projectVersionedEntries } from "@/lib/versioned-tracking";
+import { dashboardTotalOptions, visibleDashboardTotalIds } from "@/lib/dashboard-totals";
+import { useDashboardTotalPreference } from "./dashboard-total-preference";
+import { DashboardTotalDialog } from "./dashboard-total-customizer";
 
 type DomainStatus = "loading" | "error" | "ready";
 
@@ -178,15 +181,34 @@ function Inventory({
   );
 }
 export function Dashboard({ projectId }: { projectId: string }) {
+  const { db, trackingMetricIds } = useStore();
+  const preference = useDashboardTotalPreference(projectId);
+  const options = useMemo(() => dashboardTotalOptions(db, projectId, trackingMetricIds), [db, projectId, trackingMetricIds]);
+  const visibleTotalIds = useMemo(() => visibleDashboardTotalIds(options, preference.selected), [options, preference.selected]);
+  const [customizing, setCustomizing] = useState(false);
   return (
     <div className="dashboard-page">
-      <OverviewHeader title="Site overview" description="A clear picture of your site, all in one place." />
-      <ReportingPeriodGate><DashboardResults projectId={projectId} /></ReportingPeriodGate>
+      <OverviewHeader title="Site overview" description="A clear picture of your site, all in one place."
+        action={<Button type="button" variant="secondary" className="dashboard-customize-action"
+          disabled={!preference.ready} onClick={() => { preference.clearSaveError(); setCustomizing(true); }}>
+          {preference.ready && visibleTotalIds.size === 0 ? "Choose dashboard totals" : "Customize dashboard"}
+        </Button>} />
+      {preference.error && <div className="info-note" role="alert"><p>{preference.error}</p><Button type="button" variant="secondary" onClick={preference.retry}>Retry</Button></div>}
+      {!preference.ready && !preference.error && <p className="hint" role="status">Loading Dashboard totals…</p>}
+      <ReportingPeriodGate><DashboardResults projectId={projectId} visibleTotalIds={preference.ready ? visibleTotalIds : new Set()} totalsReady={preference.ready} /></ReportingPeriodGate>
+      <DashboardTotalDialog open={customizing} onClose={() => setCustomizing(false)} options={options}
+        selected={visibleTotalIds} ready={preference.ready} saving={preference.saving}
+        error={preference.saveError} onSave={async (ids) => {
+          const eligible = new Set(options.map((option) => option.id));
+          const retained = preference.selected?.filter((id) => !eligible.has(id)) ?? [];
+          return preference.save([...retained, ...ids]);
+        }} />
     </div>
   );
 }
 
-function DashboardResults({ projectId }: { projectId: string }) {
+function DashboardResults({ projectId, visibleTotalIds, totalsReady }: { projectId: string; visibleTotalIds: Set<string>; totalsReady: boolean }) {
+  const showTotal = (id: string) => totalsReady && visibleTotalIds.has(id);
   const {
     db,
     readOnly,
@@ -372,24 +394,25 @@ function DashboardResults({ projectId }: { projectId: string }) {
           {outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}
         </p>
       )}
+      {["workforce:present", "workforce:absent", "workforce:labour", "workforce:combined"].some(showTotal) &&
       <div className="stats-grid dashboard-workforce-stats" aria-label="Workforce summary">
-        <Stat label={multi ? "Employee present person-days" : "Employees present"}
+        {showTotal("workforce:present") && <Stat label={multi ? "Employee present person-days" : "Employees present"}
           value={attendanceRecorded ? number(s.present) : "—"}
           detail={attendanceRecorded ? `${number(s.percentage)}% attendance · ${s.employees} employees` : workforceStatus === "ready" ? "Attendance not recorded." : undefined}
-          icon={<UserCheck size={17} />} />
-        <Stat label={multi ? "Employee absent person-days" : "Employees absent"}
+          icon={<UserCheck size={17} />} />}
+        {showTotal("workforce:absent") && <Stat label={multi ? "Employee absent person-days" : "Employees absent"}
           value={attendanceRecorded ? number(s.absent) : "—"}
           detail={attendanceRecorded ? "Based on saved attendance" : undefined}
-          icon={<UserX size={17} />} />
-        <Stat label={multi ? "Labour person-days" : "Labourers present"}
+          icon={<UserX size={17} />} />}
+        {showTotal("workforce:labour") && <Stat label={multi ? "Labour person-days" : "Labourers present"}
           value={labourRecorded ? number(s.labourers) : "—"}
           detail={labourRecorded ? daily : workforceStatus === "ready" ? "Labour count not recorded." : undefined}
-          icon={<HardHat size={17} />} />
-        <Stat label={workforceLabel}
+          icon={<HardHat size={17} />} />}
+        {showTotal("workforce:combined") && <Stat label={workforceLabel}
           value={workforceAvailable ? number(s.workforce) : "—"}
           detail={workforceDetail}
-          icon={<Users size={17} />} />
-      </div>
+          icon={<Users size={17} />} />}
+      </div>}
       <DomainFeedback domain="workforce" label="Workforce" status={workforceStatus} />
       <div className="dashboard-primary-grid">
         {!multi && <section className="panel dashboard-workforce-comparison" aria-labelledby="dashboard-workforce-title">
@@ -422,14 +445,15 @@ function DashboardResults({ projectId }: { projectId: string }) {
           never converted automatically.
         </p>
       )}
-          {costsStatus === "ready" && presence.diesel && (
+          {costsStatus === "ready" && presence.diesel &&
+            (showTotal("diesel:filled") || showTotal("diesel:cost")) && (
             <div className="stats-grid dashboard-diesel-stats">
-              <Stat label={metricText("diesel", "Diesel filled", "filled")}
+              {showTotal("diesel:filled") && <Stat label={metricText("diesel", "Diesel filled", "filled")}
                 value={<>{number(s.litres)} <em>L</em></>}
-                detail="Filled into site machinery" icon={<Fuel size={17} />} />
-              <Stat label={metricText("diesel", "Diesel cost", "cost")}
+                detail="Filled into site machinery" icon={<Fuel size={17} />} />}
+              {showTotal("diesel:cost") && <Stat label={metricText("diesel", "Diesel cost", "cost")}
                 value={money(s.cost)} detail={`${money(s.average)} average / L`}
-                icon={<IndianRupee size={17} />} />
+                icon={<IndianRupee size={17} />} />}
             </div>
           )}
           <DomainFeedback domain="costs" label="Costs" status={costsStatus} />
@@ -627,7 +651,7 @@ function DashboardResults({ projectId }: { projectId: string }) {
               label="Custom Tracking"
               status={customStatus}
             />
-          ) : customMetrics.some((metric) => metric.count > 0) ? (
+          ) : customMetrics.some((metric) => metric.count > 0 && showTotal(`summary:${metric.key}`)) ? (
             <>
               <div className="section-heading custom-metrics-heading">
                 <div>
@@ -643,10 +667,9 @@ function DashboardResults({ projectId }: { projectId: string }) {
                   </span>
                 </div>
               </div>
-              {customMetrics.some((metric) => metric.count > 0) && (
-                <div className="stats-grid custom-metric-stats">
+              <div className="stats-grid custom-metric-stats">
                   {customMetrics
-                    .filter((metric) => metric.count > 0)
+                    .filter((metric) => metric.count > 0 && showTotal(`summary:${metric.key}`))
                     .map(({ key, label, unit, count, total }) => (
                       <Stat
                         key={key}
@@ -660,16 +683,15 @@ function DashboardResults({ projectId }: { projectId: string }) {
                       />
                     ))}
                 </div>
-              )}
             </>
           ) : null}
-          <OperationsOverview projectId={projectId} from={from} to={to} />
-          <div className="section-heading">
+          <OperationsOverview projectId={projectId} from={from} to={to} visibleTotalIds={totalsReady ? visibleTotalIds : new Set()} />
+          {materialsStatus === "ready" && stock.some((row) => presence.materials.has(row.material) && showTotal(`stock:${materialMetricIds[row.material]}:${row.unit}`)) && <div className="section-heading">
             <h2>{groupText("Materials", "Materials")} at a glance</h2>
             <Link href="/inventory">
               View inventory <ArrowUpRight size={15} />
             </Link>
-          </div>
+          </div>}
           {materialsStatus !== "ready" ? (
             <DomainFeedback
               domain="materials"
@@ -688,10 +710,10 @@ function DashboardResults({ projectId }: { projectId: string }) {
               title="Material inventory"
               message="Stock calculation is unavailable for the current material templates. Their historical records are preserved."
             />
-          ) : (
+          ) : stock.some((row) => presence.materials.has(row.material) && showTotal(`stock:${materialMetricIds[row.material]}:${row.unit}`)) ? (
             <div className="stats-grid four stock-stats">
               {stock
-                .filter((row) => presence.materials.has(row.material))
+                .filter((row) => presence.materials.has(row.material) && showTotal(`stock:${materialMetricIds[row.material]}:${row.unit}`))
                 .map((r) => (
                   <Stat
                     key={`${r.material}:${r.unit}`}
@@ -710,7 +732,7 @@ function DashboardResults({ projectId }: { projectId: string }) {
                   />
                 ))}
             </div>
-          )}
+          ) : null}
           {materialsStatus === "ready" &&
             presence.materials.size > 0 &&
             stock.some((row) => presence.materials.has(row.material)) && (
@@ -742,11 +764,11 @@ function DashboardResults({ projectId }: { projectId: string }) {
                 )}
             </div>
           )}
-          {customStatus === "ready" && customMetrics.some((metric) => metric.count === 0) && (
+          {customStatus === "ready" && customMetrics.some((metric) => metric.count === 0 && showTotal(`summary:${metric.key}`)) && (
             <DashboardEmptySection
               title="Metrics without entries"
               message={`No entries in this period for ${customMetrics
-                .filter((metric) => metric.count === 0)
+                .filter((metric) => metric.count === 0 && showTotal(`summary:${metric.key}`))
                 .map((metric) => metric.label)
                 .join(", ")}.`}
             />

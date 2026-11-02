@@ -14,10 +14,12 @@ export function OperationsOverview({
   projectId,
   from,
   to,
+  visibleTotalIds,
 }: {
   projectId: string;
   from: string;
   to: string;
+  visibleTotalIds: Set<string>;
 }) {
   const {
     db,
@@ -59,6 +61,14 @@ export function OperationsOverview({
   const issuesState = domainState("issues");
   const summaryDetail = (state: "ready" | "loading" | "error") =>
     state === "loading" ? "Loading…" : "Records unavailable";
+  const show = (id: string) => visibleTotalIds.has(`operations:${id}`);
+  const hasVisibleCard =
+    (show("equipment") && (materialsState !== "ready" || presence.equipment)) ||
+    (show("work") && (workState !== "ready" || presence.work)) ||
+    (show("expenses") && (costsState !== "ready" || presence.accounts)) ||
+    (show("issues") && (issuesState !== "ready" || presence.issues)) ||
+    (show("steel") && (materialsState !== "ready" || presence.steel)) ||
+    (show("concrete") && (materialsState !== "ready" || presence.concrete));
   const hasOperations =
     presence.equipment ||
     presence.work ||
@@ -87,10 +97,10 @@ export function OperationsOverview({
     <section className="operations-overview">
       <div className="section-heading">
         <h2>Site operations</h2>
-        <span className="muted">Selected period unless noted</span>
+        {hasVisibleCard && <span className="muted">Selected period unless noted</span>}
       </div>
-      <div className="stats-grid dashboard-stats">
-        {(materialsState !== "ready" || presence.equipment) && (
+      {hasVisibleCard && <div className="stats-grid dashboard-stats">
+        {show("equipment") && (materialsState !== "ready" || presence.equipment) && (
           <Stat
             label={defaultMetricLabel(db,projectId,"stores","Equipment usage")}
             value={materialsState === "ready" ? s.used : "—"}
@@ -103,7 +113,7 @@ export function OperationsOverview({
             }
           />
         )}
-        {(workState !== "ready" || presence.work) && (
+        {show("work") && (workState !== "ready" || presence.work) && (
           <Stat
             label={defaultMetricLabel(db,projectId,"work","Work activities")}
             value={workState === "ready" ? s.activities : "—"}
@@ -116,7 +126,7 @@ export function OperationsOverview({
             }
           />
         )}
-        {(costsState !== "ready" || presence.accounts) && (
+        {show("expenses") && (costsState !== "ready" || presence.accounts) && (
           <Stat
             label={defaultMetricLabel(db,projectId,"accounts","Site expenses")}
             value={
@@ -131,7 +141,7 @@ export function OperationsOverview({
             }
           />
         )}
-        {(issuesState !== "ready" || presence.issues) && (
+        {show("issues") && (issuesState !== "ready" || presence.issues) && (
           <Stat
             label={defaultMetricLabel(db,projectId,"issues","Open site issues")}
             value={issuesState === "ready" ? s.open : "—"}
@@ -142,7 +152,7 @@ export function OperationsOverview({
             }
           />
         )}
-        {(materialsState !== "ready" || presence.steel) && (
+        {show("steel") && (materialsState !== "ready" || presence.steel) && (
           <Stat
             label={defaultMetricLabel(db,projectId,"steel","Steel consumed")}
             value={
@@ -155,7 +165,7 @@ export function OperationsOverview({
             }
           />
         )}
-        {(materialsState !== "ready" || presence.concrete) && (
+        {show("concrete") && (materialsState !== "ready" || presence.concrete) && (
           <Stat
             label="Concrete consumed"
             value={
@@ -174,7 +184,7 @@ export function OperationsOverview({
             }
           />
         )}
-      </div>
+      </div>}
       {workState === "error" && (
         <div className="info-note" role="alert">
           <p>
