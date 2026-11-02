@@ -47,7 +47,7 @@ export function DashboardTotalCustomizer({
             {rows.map((option) => (
               <label key={option.id} className="dashboard-total-choice">
                 <input type="checkbox" checked={draft.has(option.id)} onChange={() => toggle(option.id)} />
-                <span>{option.label}{option.unit && <small>{option.unit}</small>}</span>
+                <span>{option.label}{option.unit && !option.label.toLocaleLowerCase().endsWith(option.unit.toLocaleLowerCase()) && <small>{option.unit}</small>}</span>
               </label>
             ))}
           </fieldset>

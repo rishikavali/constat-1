@@ -2,24 +2,26 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
-import { defaultMetricLabel } from "@/lib/default-tracking";
 import { operationsStatistics } from "@/lib/operations-statistics";
-import { number, money, today } from "@/lib/format";
+import { number, money } from "@/lib/format";
 import { dashboardPresence } from "@/lib/dashboard-presence";
 import { DashboardEmptySection } from "./dashboard-empty-section";
 import { useStore } from "./store";
 import { Stat, Badge, Button } from "./ui";
 import { OperationChart } from "./operation-charts";
+import type { DashboardTotalOption } from "@/lib/dashboard-totals";
 export function OperationsOverview({
   projectId,
   from,
   to,
   visibleTotalIds,
+  options,
 }: {
   projectId: string;
   from: string;
   to: string;
   visibleTotalIds: Set<string>;
+  options: DashboardTotalOption[];
 }) {
   const {
     db,
@@ -62,13 +64,12 @@ export function OperationsOverview({
   const summaryDetail = (state: "ready" | "loading" | "error") =>
     state === "loading" ? "Loading…" : "Records unavailable";
   const show = (id: string) => visibleTotalIds.has(`operations:${id}`);
+  const totalLabel = (id: string) => options.find((option) => option.id === `operations:${id}`)?.label ?? "";
   const hasVisibleCard =
     (show("equipment") && (materialsState !== "ready" || presence.equipment)) ||
-    (show("work") && (workState !== "ready" || presence.work)) ||
     (show("expenses") && (costsState !== "ready" || presence.accounts)) ||
     (show("issues") && (issuesState !== "ready" || presence.issues)) ||
-    (show("steel") && (materialsState !== "ready" || presence.steel)) ||
-    (show("concrete") && (materialsState !== "ready" || presence.concrete));
+    (show("steel") && (materialsState !== "ready" || presence.steel));
   const hasOperations =
     presence.equipment ||
     presence.work ||
@@ -102,7 +103,7 @@ export function OperationsOverview({
       {hasVisibleCard && <div className="stats-grid dashboard-stats">
         {show("equipment") && (materialsState !== "ready" || presence.equipment) && (
           <Stat
-            label={defaultMetricLabel(db,projectId,"stores","Equipment usage")}
+            label={totalLabel("equipment")}
             value={materialsState === "ready" ? s.used : "—"}
             detail={
               materialsState === "ready"
@@ -113,22 +114,9 @@ export function OperationsOverview({
             }
           />
         )}
-        {show("work") && (workState !== "ready" || presence.work) && (
-          <Stat
-            label={defaultMetricLabel(db,projectId,"work","Work activities")}
-            value={workState === "ready" ? s.activities : "—"}
-            detail={
-              workState === "loading"
-                ? "Loading Daily Work…"
-                : workState === "error"
-                  ? "Daily Work unavailable"
-                  : `${s.completed} completed · ${s.ongoing} ongoing`
-            }
-          />
-        )}
         {show("expenses") && (costsState !== "ready" || presence.accounts) && (
           <Stat
-            label={defaultMetricLabel(db,projectId,"accounts","Site expenses")}
+            label={totalLabel("expenses")}
             value={
               costsState === "ready" && presence.expenses
                 ? money(s.expenses)
@@ -143,7 +131,7 @@ export function OperationsOverview({
         )}
         {show("issues") && (issuesState !== "ready" || presence.issues) && (
           <Stat
-            label={defaultMetricLabel(db,projectId,"issues","Open site issues")}
+            label={totalLabel("issues")}
             value={issuesState === "ready" ? s.open : "—"}
             detail={
               issuesState === "ready"
@@ -154,32 +142,13 @@ export function OperationsOverview({
         )}
         {show("steel") && (materialsState !== "ready" || presence.steel) && (
           <Stat
-            label={defaultMetricLabel(db,projectId,"steel","Steel consumed")}
+            label={totalLabel("steel")}
             value={
               materialsState === "ready" ? `${number(s.steel)} tonnes` : "—"
             }
             detail={
               materialsState === "ready"
                 ? "Included in steel inventory"
-                : summaryDetail(materialsState)
-            }
-          />
-        )}
-        {show("concrete") && (materialsState !== "ready" || presence.concrete) && (
-          <Stat
-            label="Concrete consumed"
-            value={
-              materialsState === "ready" ? `${number(s.concrete)} m³` : "—"
-            }
-            detail={
-              materialsState === "ready"
-                ? db.concrete.some(
-                    (row) =>
-                      row.projectId === projectId &&
-                      row.date.startsWith(today().slice(0, 7)),
-                  )
-                  ? `${number(s.monthlyConcrete)} m³ this month`
-                  : "No concrete entries this month"
                 : summaryDetail(materialsState)
             }
           />

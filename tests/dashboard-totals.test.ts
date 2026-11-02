@@ -3,6 +3,7 @@ import { createSeed } from "../src/lib/seed";
 import { defaultMetricConfiguration } from "../src/lib/default-tracking";
 import { siteTrackingWorkspace } from "../src/lib/tracking-workspace";
 import {
+  canonicalDashboardTotalId,
   dashboardTotalOptions,
   demoDashboardPreferenceKey,
   visibleDashboardTotalIds,
@@ -25,6 +26,9 @@ describe("personal Dashboard totals", () => {
     expect([...visibleDashboardTotalIds(dieselOnly, ["diesel:cost", "workforce:present"])]).toEqual(["diesel:cost"]);
     expect(dashboardTotalOptions(db, site, ["attendance"]).some((row) => row.id === "workforce:combined")).toBe(false);
     expect(dashboardTotalOptions(db, site, ["attendance", "labour"]).some((row) => row.id === "workforce:combined")).toBe(true);
+    expect(all.some((row) => row.id === "operations:concrete" || row.id === "operations:work")).toBe(false);
+    expect(canonicalDashboardTotalId("summary:default:diesel:litres:L")).toBe("diesel:filled");
+    expect(visibleDashboardTotalIds(all, ["summary:default:diesel:litres:L"])).toEqual(new Set(["diesel:filled"]));
   });
 
   it("keeps stable IDs when a configured metric is renamed and separates users and sites in demo storage", () => {
@@ -59,5 +63,47 @@ describe("personal Dashboard totals", () => {
     const total = dashboardTotalOptions(db, site, null).find((row) => row.id === "summary:custom-hours:value:hours");
     expect(total).toMatchObject({ group: "Daily Work", label: "Pump hours", unit: "hours" });
     expect(dashboardTotalOptions(db, site, ["diesel"]).some((row) => row.id === total?.id)).toBe(false);
+    db.customTrackingDefinitions.find((row) => row.id === "custom-hours")!.status = "Inactive";
+    expect(dashboardTotalOptions(db, site, null).some((row) => row.id === total?.id)).toBe(false);
+  });
+
+  it("uses active configured groups and sources, current labels, and stable IDs", () => {
+    const db = seed();
+    const site = db.projects[0].id;
+    const before = dashboardTotalOptions(db, site, null);
+    const dieselId = before.find((row) => row.id === "diesel:filled")?.id;
+    const settings = siteTrackingWorkspace(db, site);
+    const diesel = defaultMetricConfiguration(db, site, "diesel");
+    db.trackingWorkspaces = [{
+      ...settings,
+      defaultGroupOverrides: [{ id: "Machinery", name: "Fleet", description: "" }],
+      defaultMetricOverrides: [{
+        ...diesel,
+        name: "Fuel log",
+        parameters: diesel.parameters.map((field) => field.id === "litres" ? { ...field, name: "Fuel dispensed (L)" } : field),
+      }],
+    }];
+    const renamed = dashboardTotalOptions(db, site, null).find((row) => row.id === dieselId);
+    expect(renamed).toMatchObject({ group: "Fleet", label: "Fuel log · Fuel dispensed", unit: "L" });
+    db.trackingWorkspaces[0].hiddenItems = ["diesel"];
+    expect(dashboardTotalOptions(db, site, null).some((row) => row.id === dieselId)).toBe(false);
+    expect(visibleDashboardTotalIds(dashboardTotalOptions(db, site, null), [dieselId!]).size).toBe(0);
+  });
+
+  it("offers one choice when a configured field also powers an existing card", () => {
+    const db = seed();
+    const site = db.projects[0].id;
+    const settings = siteTrackingWorkspace(db, site);
+    const diesel = defaultMetricConfiguration(db, site, "diesel");
+    db.trackingWorkspaces = [{
+      ...settings,
+      defaultMetricOverrides: [{
+        ...diesel,
+        parameters: diesel.parameters.map((field) => field.id === "litres" ? { ...field, showOnDashboard: true } : field),
+      }],
+    }];
+    const options = dashboardTotalOptions(db, site, null);
+    expect(options.filter((row) => row.id === "diesel:filled")).toHaveLength(1);
+    expect(options.some((row) => row.id === "summary:default:diesel:litres:L")).toBe(false);
   });
 });
