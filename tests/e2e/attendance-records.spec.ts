@@ -40,17 +40,11 @@ test("attendance starts with daily records and supports view, mark, edit and can
   await expect(row.locator("td").nth(2)).toHaveText(/^[1-9]/);
 });
 
-test("employee without attendance access can view saved days but cannot mark or edit", async ({ page }) => {
+test("employee without attendance access cannot open attendance records directly", async ({ page }) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Employee" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/attendance");
+  await expect(page.getByText("Tracking metric unavailable")).toBeVisible();
   await expect(page.getByRole("button", { name: "Mark attendance" })).toHaveCount(0);
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
-  const firstDay = page.locator(".attendance-days-table tbody tr").first();
-  await expect(firstDay).toBeVisible();
-  await expect(firstDay.getByRole("button", { name: "Edit record" })).toHaveCount(0);
-  await firstDay.getByRole("button", { name: "View record" }).click();
-  await expect(page.locator(".attendance-day-view")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Edit record" })).toHaveCount(0);
 });

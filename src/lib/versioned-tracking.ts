@@ -289,6 +289,9 @@ export function projectVersionedEntries(db: Database): Database {
       stores: ["date", "storeItemId", "used"],
       issues: ["date", "title", "severity", "status"],
     };
+    // These records have dedicated list and form workflows. They must not be
+    // projected into the earlier Daily Work table or its calculations.
+    if (!needed[id]) continue;
     if (
       !needed[id].every((key) => {
         const core = coreParameters(id).find((p) => p.id === key)!;

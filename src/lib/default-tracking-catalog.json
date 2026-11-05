@@ -360,6 +360,28 @@
       }
     ]
   },
+  "work-log": {
+    "collection": "workLogs",
+    "table": "work_logs",
+    "description": "Record the quantity of work executed each day.",
+    "parameters": [
+      { "id": "date", "name": "Date", "dataType": "date", "unit": "", "required": true, "showOnDashboard": false },
+      { "id": "description", "name": "Description of work", "dataType": "text", "unit": "", "required": true, "showOnDashboard": false },
+      { "id": "unit", "name": "Unit", "dataType": "text", "unit": "", "required": true, "showOnDashboard": false },
+      { "id": "quantity", "name": "Quantity executed", "dataType": "number", "unit": "", "required": true, "showOnDashboard": false },
+      { "id": "remarks", "name": "Remarks", "dataType": "text", "unit": "", "required": false, "showOnDashboard": false }
+    ]
+  },
+  "daily-work-notes": {
+    "collection": "workLogs",
+    "table": "work_logs",
+    "description": "Keep a written record of works executed each day.",
+    "parameters": [
+      { "id": "date", "name": "Date", "dataType": "date", "unit": "", "required": true, "showOnDashboard": false },
+      { "id": "works", "name": "Works executed", "dataType": "text", "unit": "", "required": true, "showOnDashboard": false },
+      { "id": "remarks", "name": "General remarks", "dataType": "text", "unit": "", "required": false, "showOnDashboard": false }
+    ]
+  },
   "work": {
     "collection": "workLogs",
     "table": "work_logs",

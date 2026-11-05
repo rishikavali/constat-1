@@ -55,6 +55,7 @@ export class AuthRepository {
             .map((m) => m.projectId),
           allProjects: u.role === "super_admin",
           trackingMetricIds: Object.fromEntries(this.db.memberships.filter(m => m.userId === u.id && m.status === "active").map(m => [m.projectId, m.trackingMetricIds ?? []])),
+          trackingViewMetricIds: Object.fromEntries(this.db.memberships.filter(m => m.userId === u.id && m.status === "active").map(m => [m.projectId, m.trackingViewMetricIds ?? m.trackingMetricIds ?? []])),
         }
       : null;
   };
@@ -280,13 +281,15 @@ export class AuthRepository {
     this.assign(next, id, projectIds, admin.id);
     this.commit(next);
   }
-  setTrackingAccess(id: string, projectId: string, metricIds: string[]) {
+  setTrackingAccess(id: string, projectId: string, metricIds: string[], viewMetricIds: string[] = metricIds) {
     this.admin();
+    if (metricIds.some(metric => !viewMetricIds.includes(metric))) throw new Error("Editing requires viewing access to the metric.");
     const next = structuredClone(this.db);
     const membership = next.memberships.find(m => m.userId === id && m.projectId === projectId && m.status === "active");
     if (!membership || !next.users.some(u => u.id === id && u.role === "employee" && u.status === "approved"))
       throw new Error("Choose an approved Employee assigned to this site.");
     membership.trackingMetricIds = [...new Set(metricIds)];
+    membership.trackingViewMetricIds = [...new Set(viewMetricIds)];
     this.commit(next);
   }
   requestSite(projectId: string, message: string) {

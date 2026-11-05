@@ -176,9 +176,12 @@ export function groupMetricStatistics(
       note =
         "Standard summaries include compatible records only. Configured totals retain each version’s units.";
 
+    if (id === "work-log" && dates.length) values.push({ key: "work-items", label: "Work items", unit: "", value: dates.length });
+    if (id === "daily-work-notes" && dates.length) values.push({ key: "daily-notes", label: "Daily notes", unit: "", value: dates.length });
     for (const row of versionedNumericSummaries(db, site, from, to).filter(
       (r) => r.key.startsWith(`default:${id}:`),
     )) {
+      if (id === "work-log" || id === "daily-work-notes") continue;
       const fieldId = row.key.slice(`default:${id}:`.length).split(":")[0];
       // Avoid displaying the same native total twice, but retain historical units.
       if (

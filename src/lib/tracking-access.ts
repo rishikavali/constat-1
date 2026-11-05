@@ -8,6 +8,7 @@ type Assignment = {
   organization_id: string;
   status: string;
   tracking_metric_ids?: string[];
+  tracking_view_metric_ids?: string[];
 };
 export function employeeMetricIds(
   assignments: Assignment[],
@@ -24,6 +25,10 @@ export function employeeMetricIds(
         row.status === "active",
     )?.tracking_metric_ids ?? []
   );
+}
+export function employeeViewMetricIds(assignments: Assignment[], companyId: string, projectId: string, profileId: string) {
+  const row = assignments.find(item => item.organization_id === companyId && item.project_id === projectId && item.profile_id === profileId && item.status === "active");
+  return row?.tracking_view_metric_ids ?? row?.tracking_metric_ids ?? [];
 }
 export function permittedTrackingItems<T extends { id: string }>(
   items: T[],
@@ -59,6 +64,8 @@ export function recordTrackingMetric(
 ) {
   if (collection === "customTrackingEntries")
     return `custom:${record.definitionId}`;
+  if (collection === "customTrackingDefinitions")
+    return `custom:${record.id}`;
   if (collection === "defaultTrackingEntries") return String(record.metricId);
   if (collection === "accounts" || collection === "accountCategories")
     return "accounts";

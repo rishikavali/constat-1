@@ -1,6 +1,6 @@
 "use client";
 import { SmartSelect } from "./smart-select";
-import { useContext, useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { emptyDatabase } from "@/lib/models";
@@ -11,9 +11,9 @@ import {
 import {
   trackingAccessGroups,
 } from "@/lib/tracking-group-navigation";
-import { pathTrackingMetric, toggleTrackingGroup } from "@/lib/tracking-access";
+import { pathTrackingMetric } from "@/lib/tracking-access";
 import { useStore } from "./store";
-import { Button, Field, Modal, ModalDismiss } from "./ui";
+import { Button, Empty, Field, Modal, ModalDismiss } from "./ui";
 import { SiteReadOnlyContext } from "./site-read-only";
 
 type Group = {
@@ -21,65 +21,25 @@ type Group = {
   name: string;
   items: { id: string; label: string }[];
 };
-function GroupCheckbox({
-  group,
-  selected,
-  disabled,
-  onChange,
-}: {
-  group: Group;
-  selected: string[];
-  disabled: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  const ref = useRef<HTMLInputElement>(null);
-  const count = group.items.filter((item) => selected.includes(item.id)).length;
-  useEffect(() => {
-    if (ref.current)
-      ref.current.indeterminate = count > 0 && count < group.items.length;
-  }, [count, group.items.length]);
-  return (
-    <label className="tracking-access-select-group">
-      <input
-        ref={ref}
-        type="checkbox"
-        aria-label={`Select all ${group.name} metrics or activities`}
-        checked={group.items.length > 0 && count === group.items.length}
-        disabled={disabled || group.items.length === 0}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-    </label>
-  );
-}
-
 function TrackingAccessGroup({
   group,
-  selected,
+  viewIds,
+  editIds,
   disabled,
   onChange,
 }: {
   group: Group;
-  selected: string[];
+  viewIds: string[];
+  editIds: string[];
   disabled: boolean;
-  onChange: (ids: string[], checked: boolean) => void;
+  onChange: (id: string, level: "none" | "view" | "edit") => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const id = useId();
-  const count = group.items.filter((item) => selected.includes(item.id)).length;
+  const count = group.items.filter((item) => viewIds.includes(item.id)).length;
   return (
     <div className="tracking-access-group">
       <div className="tracking-access-group-heading">
-        <GroupCheckbox
-          group={group}
-          selected={selected}
-          disabled={disabled}
-          onChange={(checked) =>
-            onChange(
-              group.items.map((item) => item.id),
-              checked,
-            )
-          }
-        />
         <button
           type="button"
           className="tracking-access-toggle"
@@ -108,17 +68,16 @@ function TrackingAccessGroup({
             {group.items.length === 0 && (
               <p className="hint">No metrics or activities yet</p>
             )}
-            {group.items.map((item) => (
-              <label key={item.id}>
-                <input
-                  type="checkbox"
-                  checked={selected.includes(item.id)}
-                  disabled={disabled}
-                  onChange={(event) => onChange([item.id], event.target.checked)}
-                />
-                {item.label}
-              </label>
-            ))}
+            {group.items.map((item) => <label key={item.id} className="tracking-access-level">
+              <span>{item.label}</span>
+              <select aria-label={`${item.label} access`} disabled={disabled}
+                value={editIds.includes(item.id) ? "edit" : viewIds.includes(item.id) ? "view" : "none"}
+                onChange={event => onChange(item.id, event.target.value as "none" | "view" | "edit")}>
+                <option value="none">No access</option>
+                <option value="view">View only</option>
+                <option value="edit">View and edit</option>
+              </select>
+            </label>)}
           </div>
         </div>
       </div>
@@ -232,7 +191,8 @@ function SiteTrackingAccessForm({
   const demoDb = mode === "demo" ? localDb : null;
   const demoMemberships = mode === "demo" ? memberships : null;
   const [groups, setGroups] = useState<Group[]>([]);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [viewIds, setViewIds] = useState<string[]>([]);
+  const [editIds, setEditIds] = useState<string[]>([]);
   const [assignmentId, setAssignmentId] = useState("");
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -252,14 +212,15 @@ function SiteTrackingAccessForm({
           if (!assignment)
             throw new Error("This Employee no longer has access to this site.");
           setGroups(trackingAccessGroups(demoDb, projectId));
-          setSelected(assignment.trackingMetricIds ?? []);
+          setEditIds(assignment.trackingMetricIds ?? []);
+          setViewIds(assignment.trackingViewMetricIds ?? assignment.trackingMetricIds ?? []);
           setAssignmentId(assignment.id);
           return;
         }
         const [assignment, settings, definitions] = await Promise.all([
           supabase
             .from("project_memberships")
-            .select("id,tracking_metric_ids,status")
+            .select("id,tracking_metric_ids,tracking_view_metric_ids,status")
             .eq("organization_id", companyId)
             .eq("project_id", projectId)
             .eq("profile_id", profileId)
@@ -294,7 +255,8 @@ function SiteTrackingAccessForm({
           customDefinitionFromRow,
         );
         setGroups(trackingAccessGroups(db, projectId));
-        setSelected(assignment.data.tracking_metric_ids);
+        setEditIds(assignment.data.tracking_metric_ids);
+        setViewIds(assignment.data.tracking_view_metric_ids);
         setAssignmentId(assignment.data.id);
       } catch (e) {
         if (current)
@@ -322,8 +284,7 @@ function SiteTrackingAccessForm({
     <>
       <div className="tracking-access-body">
         <p className="hint">
-          Select metrics and work activities this Employee can enter and update
-          on this site. Unselected and new items remain read-only.
+          Choose what this Employee can view or edit on this site. Site access is managed separately.
         </p>
         {readOnly && (
           <p className="info-note">
@@ -352,13 +313,13 @@ function SiteTrackingAccessForm({
             <TrackingAccessGroup
               key={group.id}
               group={group}
-              selected={selected}
+              viewIds={viewIds}
+              editIds={editIds}
               disabled={busy || readOnly || !assignmentId}
-              onChange={(ids, checked) =>
-                setSelected((current) =>
-                  toggleTrackingGroup(current, ids, checked),
-                )
-              }
+              onChange={(id, level) => {
+                setViewIds(current => level === "none" ? current.filter(item => item !== id) : [...new Set([...current, id])]);
+                setEditIds(current => level === "edit" ? [...new Set([...current, id])] : current.filter(item => item !== id));
+              }}
             />
           ))}
         </div>
@@ -366,8 +327,7 @@ function SiteTrackingAccessForm({
           <p>No tracking metrics are currently enabled for this site.</p>
         )}
         <p className="hint">
-          Hidden metrics retain their grants. Existing viewing, admin and
-          deletion rules still apply.
+          Hidden metrics retain their grants. Site read-only and date restrictions still apply.
         </p>
       </div>
       <div className="form-actions">
@@ -381,11 +341,11 @@ function SiteTrackingAccessForm({
             setError("");
             try {
               if (mode === "demo")
-                auth.setTrackingAccess(profileId, projectId, selected);
+                auth.setTrackingAccess(profileId, projectId, editIds, viewIds);
               else {
                 const result = await supabase
                   .from("project_memberships")
-                  .update({ tracking_metric_ids: selected })
+                  .update({ tracking_metric_ids: editIds, tracking_view_metric_ids: viewIds })
                   .eq("id", assignmentId)
                   .eq("organization_id", companyId)
                   .eq("project_id", projectId)
@@ -423,21 +383,19 @@ export function TrackingEntryGate({
   path: string;
   children: React.ReactNode;
 }) {
-  const { trackingMetricIds } = useStore();
+  const { trackingMetricIds, trackingViewMetricIds } = useStore();
+  const viewIds = trackingViewMetricIds ?? trackingMetricIds;
   const inherited = useContext(SiteReadOnlyContext);
   const metric = pathTrackingMetric(path);
-  const denied =
+  const noAccess =
+    viewIds !== null && metric !== null && !viewIds.includes(metric);
+  const viewOnly =
     trackingMetricIds !== null &&
     metric !== null &&
     !trackingMetricIds.includes(metric);
+  if (noAccess) return <Empty title="Tracking metric unavailable" description="Ask your company Super Admin for access to this metric." />;
   return (
-    <SiteReadOnlyContext.Provider value={inherited || denied}>
-      {denied && (
-        <p className="info-note" role="status">
-          You can view this metric’s history. Ask your company Super Admin for
-          tracking entry access.
-        </p>
-      )}
+    <SiteReadOnlyContext.Provider value={inherited || viewOnly}>
       {children}
     </SiteReadOnlyContext.Provider>
   );

@@ -22,12 +22,12 @@ export function TrackingGroupPage({
   projectId: string;
   groupId: string;
 }) {
-  const { db, role, trackingMetricIds } = useStore();
+  const { db, role, trackingViewMetricIds, trackingMetricIds } = useStore();
   const isAdmin = role === "Super Admin";
   const group = visibleTrackingGroups(
     db,
     projectId,
-    trackingMetricIds,
+    trackingViewMetricIds ?? trackingMetricIds,
     isAdmin,
   ).find((item) => item.id === groupId);
 

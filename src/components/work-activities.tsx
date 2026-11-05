@@ -17,14 +17,14 @@ export function WorkActivitiesPage({
 }: {
   projectId: string;
 }) {
-  const { db, role, readOnly, trackingMetricIds } = useStore();
+  const { db, role, readOnly, trackingViewMetricIds, trackingMetricIds } = useStore();
   const group = workspaceTrackingGroups(
     siteTrackingWorkspace(db, projectId),
   ).find((g) => g.id === "Daily Work")!;
   const canManage = role === "Super Admin" && !readOnly && !group.hidden;
   const activities = permittedTrackingItems(
     workspaceTrackingItems(db, projectId),
-    trackingMetricIds,
+    trackingViewMetricIds ?? trackingMetricIds,
   ).filter((item) => item.group === group.id);
   return (
     <>
@@ -53,13 +53,15 @@ export function WorkActivitiesPage({
           </section>
         }
       />
-      <div className="metric-record-toolbar">
-        <Link href="/work">Earlier Daily Work records</Link>
-      </div>
-      <p className="hint">
-        Earlier records keep their original activities, fields and history. New
-        work activities are separate from material stock tracking.
-      </p>
+      {(trackingViewMetricIds ?? trackingMetricIds) === null || (trackingViewMetricIds ?? trackingMetricIds)?.includes("work") ? <>
+        <div className="metric-record-toolbar">
+          <Link href="/work">Earlier Daily Work records</Link>
+        </div>
+        <p className="hint">
+          Earlier records keep their original activities, fields and history. New
+          work activities are separate from material stock tracking.
+        </p>
+      </> : null}
     </>
   );
 }

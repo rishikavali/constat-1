@@ -37,6 +37,9 @@ export function visibleTrackingGroups(
     workspaceTrackingItems(db, projectId),
     metricIds,
   );
+  // Earlier Daily Work records use the legacy `work` metric. Keep their
+  // navigation available only to employees explicitly allowed to view them.
+  if (metricIds?.includes("work")) items.push({ id: "work", label: "Earlier Daily Work records", group: "Daily Work", href: "/work" });
   return workspaceTrackingGroups(siteTrackingWorkspace(db, projectId))
     .filter((group) => !group.hidden)
     .map((group) => ({
@@ -53,6 +56,7 @@ export function trackingAccessGroups(db: Database, projectId: string) {
   return visibleTrackingGroups(db, projectId, null, true).map((group) => ({
     id: group.id,
     name: group.name,
-    items: group.items.map((item) => ({ id: item.id, label: item.label })),
+    items: [...group.items.map((item) => ({ id: item.id, label: item.label })),
+      ...(group.id === "Daily Work" ? [{ id: "work", label: "Earlier Daily Work records" }] : [])],
   }));
 }

@@ -53,7 +53,6 @@ import { projectVersionedEntries } from "@/lib/versioned-tracking";
 import { canonicalDashboardTotalId, dashboardTotalOptions, visibleDashboardTotalIds, type DashboardTotalOption } from "@/lib/dashboard-totals";
 import { permittedTrackingItems } from "@/lib/tracking-access";
 import { useDashboardTotalPreference } from "./dashboard-total-preference";
-import { DashboardTotalDialog } from "./dashboard-total-customizer";
 
 type DomainStatus = "loading" | "error" | "ready";
 
@@ -182,28 +181,19 @@ function Inventory({
   );
 }
 export function Dashboard({ projectId }: { projectId: string }) {
-  const { db, trackingMetricIds } = useStore();
+  const { db, trackingViewMetricIds, trackingMetricIds } = useStore();
   const preference = useDashboardTotalPreference(projectId);
-  const options = useMemo(() => dashboardTotalOptions(db, projectId, trackingMetricIds), [db, projectId, trackingMetricIds]);
+  const options = useMemo(() => dashboardTotalOptions(db, projectId, trackingViewMetricIds ?? trackingMetricIds), [db, projectId, trackingViewMetricIds, trackingMetricIds]);
   const visibleTotalIds = useMemo(() => visibleDashboardTotalIds(options, preference.selected), [options, preference.selected]);
-  const [customizing, setCustomizing] = useState(false);
   return (
     <div className="dashboard-page">
       <OverviewHeader title="Site overview" description="A clear picture of your site, all in one place."
-        action={<Button type="button" variant="secondary" className="dashboard-customize-action"
-          disabled={!preference.ready} onClick={() => { preference.clearSaveError(); setCustomizing(true); }}>
+        action={<Link href="/dashboard/totals" className="btn btn-secondary dashboard-customize-action">
           {preference.ready && visibleTotalIds.size === 0 ? "Choose dashboard totals" : "Customize dashboard"}
-        </Button>} />
+        </Link>} />
       {preference.error && <div className="info-note" role="alert"><p>{preference.error}</p><Button type="button" variant="secondary" onClick={preference.retry}>Retry</Button></div>}
       {!preference.ready && !preference.error && <p className="hint" role="status">Loading Dashboard totals…</p>}
       <ReportingPeriodGate><DashboardResults projectId={projectId} options={options} visibleTotalIds={preference.ready ? visibleTotalIds : new Set()} totalsReady={preference.ready} /></ReportingPeriodGate>
-      <DashboardTotalDialog open={customizing} onClose={() => setCustomizing(false)} options={options}
-        selected={visibleTotalIds} ready={preference.ready} saving={preference.saving}
-        error={preference.saveError} onSave={async (ids) => {
-          const eligible = new Set(options.map((option) => option.id));
-          const retained = preference.selected?.filter((id) => !eligible.has(canonicalDashboardTotalId(id))) ?? [];
-          return preference.save([...retained, ...ids]);
-        }} />
     </div>
   );
 }
@@ -218,6 +208,7 @@ function DashboardResults({ projectId, options, visibleTotalIds, totalsReady }: 
     selection,
     cloudDomains,
     cloudDailyWork,
+    trackingViewMetricIds: viewMetricIds,
     trackingMetricIds,
   } = useStore();
   const { from, to, now, period, outsideBoundary } = useReportingPeriod();
@@ -300,7 +291,7 @@ function DashboardResults({ projectId, options, visibleTotalIds, totalsReady }: 
   const workforceStatus = statusFor("workforce");
   const materialsStatus = statusFor("materials");
   const customStatus = statusFor("customTracking");
-  const visibleItems = permittedTrackingItems(workspaceTrackingItems(db, projectId), trackingMetricIds);
+  const visibleItems = permittedTrackingItems(workspaceTrackingItems(db, projectId), viewMetricIds ?? trackingMetricIds);
   const allowedItems = new Set(visibleItems.map((item) => item.id));
   const workActivityIds = new Set(visibleItems
     .filter((item) => item.group === "Daily Work" && item.id.startsWith("custom:") &&
@@ -399,7 +390,7 @@ function DashboardResults({ projectId, options, visibleTotalIds, totalsReady }: 
       <div className="stats-grid dashboard-workforce-stats" aria-label="Workforce summary">
         {showTotal("workforce:present") && <Stat label={totalLabel("workforce:present")}
           value={attendanceRecorded ? number(s.present) : "—"}
-          detail={attendanceRecorded ? `${number(s.percentage)}% attendance · ${s.employees} employees` : workforceStatus === "ready" ? "Attendance not recorded." : undefined}
+          detail={attendanceRecorded ? `${number(s.percentage)}% attendance${allowedItems.has("employees") && allowedItems.has("non-technical-employees") ? ` · ${s.employees} employees` : ""}` : workforceStatus === "ready" ? "Attendance not recorded." : undefined}
           icon={<UserCheck size={17} />} />}
         {showTotal("workforce:absent") && <Stat label={totalLabel("workforce:absent")}
           value={attendanceRecorded ? number(s.absent) : "—"}

@@ -52,13 +52,14 @@ beforeEach(() => {
 });
 
 describe("tracking group main pages", () => {
-  it("gives all six default groups stable routes, retaining Workforce's Attendance ID and Daily Work's page", () => {
+  it("gives default groups stable routes, retaining Workforce's Attendance ID and Daily Work's page", () => {
     expect(navigation().map((group) => group.name)).toEqual([
       "Machinery",
       "Workforce",
       "Materials",
       "Accounts",
       "Daily Work",
+      "Work Diary",
       "Site Operations",
     ]);
     for (const group of navigation()) {
@@ -203,7 +204,9 @@ describe("tracking group main pages", () => {
       navigation().map(({ id, name }) => [id, name]),
     );
     expect(groups.find((group) => group.id === "Daily Work")?.items).toEqual([
+      { id: "work-log", label: "Work Log" },
       { id: "custom:foundation-work", label: "Foundation pour" },
+      { id: "work", label: "Earlier Daily Work records" },
     ]);
     expect(groups.find((group) => group.id === "site-quality")?.items).toEqual([
       { id: "cement", label: "Site binder" },
@@ -212,7 +215,7 @@ describe("tracking group main pages", () => {
       (item) => item.id === "cement",
     )).toBe(false);
     db.trackingWorkspaces[0].customItems = [];
-    expect(trackingAccessGroups(db, site).find((group) => group.id === "Daily Work")?.items).toEqual([]);
+    expect(trackingAccessGroups(db, site).find((group) => group.id === "Daily Work")?.items).toEqual([{ id: "work-log", label: "Work Log" }, { id: "work", label: "Earlier Daily Work records" }]);
     expect(trackingAccessGroups(db, "other-site").some((group) => group.id === "site-quality")).toBe(false);
   });
 });

@@ -54,7 +54,7 @@ function repo() {
   return r;
 }
 describe("revised tracking defaults", () => {
-  it("provides the six groups in order and only the requested defaults", () => {
+  it("provides the default groups in order, including Work Diary", () => {
     const groups = workspaceTrackingGroups(
       siteTrackingWorkspace(state.db, site),
     );
@@ -64,6 +64,7 @@ describe("revised tracking defaults", () => {
       "Materials",
       "Accounts",
       "Daily Work",
+      "Work Diary",
       "Site Operations",
     ]);
     const items = workspaceTrackingItems(state.db, site);
@@ -81,10 +82,11 @@ describe("revised tracking defaults", () => {
       ],
       ["Steel", "Cement", "Fine Aggregate", "Coarse Aggregate"],
       ["Daily Expenses"],
-      [],
+      ["Work Log"],
+      ["Daily Work Notes"],
       ["Stores", "Reports / Issues"],
     ]);
-    expect(items).toHaveLength(13);
+    expect(items).toHaveLength(15);
   });
   it("upgrades old visibility choices once without moving custom groups or changing recorded data", () => {
     const old = {

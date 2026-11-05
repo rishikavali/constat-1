@@ -105,7 +105,7 @@ describe("site workspace tracking", () => {
     expect(repo.getSnapshot().labour).toEqual(before.labour);
     repo.save("trackingWorkspaces", loadTrackingDefaults(settings));
     repo.save("trackingWorkspaces", loadTrackingDefaults(settings));
-    expect(workspaceTrackingItems(repo.getSnapshot(), site)).toHaveLength(13);
+    expect(workspaceTrackingItems(repo.getSnapshot(), site)).toHaveLength(15);
     expect(repo.getSnapshot().trackingWorkspaces).toHaveLength(1);
   });
   it("preserves custom selections and zero-valued entries when restoring defaults", () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   employeeMetricIds,
+  employeeViewMetricIds,
   pathTrackingMetric,
   permittedTrackingItems,
   recordTrackingMetric,
@@ -33,6 +34,8 @@ describe("site employee metric permissions", () => {
       },
     ];
     expect(employeeMetricIds(rows, "org", "a", "u")).toEqual(["cement"]);
+    expect(employeeViewMetricIds(rows, "org", "a", "u")).toEqual(["cement"]);
+    expect(employeeViewMetricIds([{ ...rows[0], tracking_view_metric_ids: ["cement", "steel"] }], "org", "a", "u")).toEqual(["cement", "steel"]);
     for (const [org, site, user] of [
       ["other", "a", "u"],
       ["org", "b", "u"],
@@ -137,6 +140,23 @@ describe("site employee metric permissions", () => {
       repo.save("employees", repo.getSnapshot().employees[0]),
     ).toThrow(/Super Admin/);
   });
+  it("separates no access, view only and edit grants for a demo employee", () => {
+    const repo = new Repository(memory());
+    let access: Access = { role: "Super Admin", projectIds: [] };
+    repo.setAccessProvider(() => access);
+    repo.replace(createSeed("data:image/jpeg;base64,test"));
+    const record = repo.getSnapshot().labour[0];
+    access = { role: "Employee", projectIds: [record.projectId], trackingMetricIds: { [record.projectId]: [] }, trackingViewMetricIds: { [record.projectId]: [] } };
+    repo.refreshAccess();
+    expect(repo.getSnapshot().labour).toHaveLength(0);
+    access.trackingViewMetricIds![record.projectId] = ["labour"];
+    repo.refreshAccess();
+    expect(repo.getSnapshot().labour.some(row => row.id === record.id)).toBe(true);
+    expect(() => repo.save("labour", record)).toThrow(/Tracking entry permission/);
+    access.trackingMetricIds![record.projectId] = ["labour"];
+    repo.save("labour", { ...record, count: 0 });
+    expect(repo.getSnapshot().labour.find(row => row.id === record.id)?.count).toBe(0);
+  });
   it("persists explicit demo assignments after reload and prevents employee self-grants", async () => {
     const storage = memory(),
       session = memory();
@@ -154,6 +174,10 @@ describe("site employee metric permissions", () => {
     auth.reload();
     await auth.login("siteemployee", "Employee@123");
     expect(auth.getAccess()?.trackingMetricIds).toEqual({
+      "project-demo": ["cement", "custom:one"],
+      other: [],
+    });
+    expect(auth.getAccess()?.trackingViewMetricIds).toEqual({
       "project-demo": ["cement", "custom:one"],
       other: [],
     });

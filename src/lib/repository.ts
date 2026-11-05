@@ -79,6 +79,10 @@ export function validateDatabase(input: unknown): Database {
     db.attendance.map((r) => `${r.projectId}:${r.employeeId}:${r.date}`),
     "Attendance already exists for this employee and date.",
   );
+  unique(
+    db.defaultTrackingEntries.filter((r) => r.metricId === "daily-work-notes").map((r) => `${r.projectId}:${r.date}`),
+    "A daily note already exists for this date. Edit the existing entry.",
+  );
   for (const p of db.projects)
     for (const metric of ["steel", "cement", "fine-aggregate", "coarse-aggregate"] as const)
     for (const row of recordedMaterialStock(db, p.id, metric))
@@ -145,7 +149,12 @@ export class Repository {
     );
     const filter = <K extends (typeof projectCollections)[number]>(key: K) => {
       next[key] = this.db[key].filter((r) =>
-        ids.has(r.projectId),
+        ids.has(r.projectId) && (
+          access.role !== "Employee" ||
+          !recordTrackingMetric(key, r as unknown as Record<string, unknown>) ||
+          (access.trackingViewMetricIds?.[r.projectId] ?? access.trackingMetricIds?.[r.projectId] ?? [])
+            .includes(recordTrackingMetric(key, r as unknown as Record<string, unknown>)!)
+        ),
       ) as Database[K];
     };
     for (const key of projectCollections) filter(key);

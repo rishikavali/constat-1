@@ -1,5 +1,5 @@
 "use client";
-import { employeeMetricIds } from "@/lib/tracking-access";
+import { employeeMetricIds, employeeViewMetricIds } from "@/lib/tracking-access";
 import { onSiteAccessChanged } from "@/lib/site-access-refresh";
 import { saveProjectAssignment } from "@/lib/supabase/projects";
 import { SiteReadOnlyContext } from "./site-read-only";
@@ -984,7 +984,7 @@ export function StoreProvider({
         if (!active || result.error) return;
         const previous = workspaceRef.current.projectMemberships.find(m=>m.project_id===selection.projectId&&m.profile_id===userId);
         if (result.data?.status !== previous?.status) { await loadWorkspace(workspaceRef.current.authUser); return; }
-        if (result.data && JSON.stringify(result.data.tracking_metric_ids)!==JSON.stringify(previous?.tracking_metric_ids)) {
+        if (result.data && (JSON.stringify(result.data.tracking_metric_ids)!==JSON.stringify(previous?.tracking_metric_ids) || JSON.stringify(result.data.tracking_view_metric_ids)!==JSON.stringify(previous?.tracking_view_metric_ids))) {
           const next={...workspaceRef.current,projectMemberships:workspaceRef.current.projectMemberships.map(m=>m.id===result.data!.id?result.data!:m)};
           workspaceRef.current=next;setWorkspace(next);
         }
@@ -1809,5 +1809,8 @@ export function useStore() {
   const trackingMetricIds = role !== "Employee" ? null : ctx.mode === "supabase"
     ? employeeMetricIds(ctx.workspace.projectMemberships,ctx.selection.companyId,ctx.selection.projectId,ctx.workspace.authUser?.id ?? "")
     : ctx.auth.getAccess()?.trackingMetricIds?.[demoProjectId] ?? [];
-  return { ...ctx, db: operationalDb, ...account, purchaseRequests, role, readOnly, trackingMetricIds };
+  const trackingViewMetricIds = role !== "Employee" ? null : ctx.mode === "supabase"
+    ? employeeViewMetricIds(ctx.workspace.projectMemberships,ctx.selection.companyId,ctx.selection.projectId,ctx.workspace.authUser?.id ?? "")
+    : ctx.auth.getAccess()?.trackingViewMetricIds?.[demoProjectId] ?? trackingMetricIds;
+  return { ...ctx, db: operationalDb, ...account, purchaseRequests, role, readOnly, trackingMetricIds, trackingViewMetricIds };
 }

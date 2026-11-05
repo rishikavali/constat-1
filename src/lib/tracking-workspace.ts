@@ -10,6 +10,7 @@ export const trackingGroups = [
   "Materials",
   "Accounts",
   "Daily Work",
+  "Work Diary",
   "Site Operations",
 ] as const;
 // The former Attendance ID stays stable so existing custom placements and preferences survive.
@@ -98,6 +99,8 @@ export const trackingItems = [
   { id: "stores", label: "Stores", group: "Site Operations", href: "/stores" },
   // Keep the stable template for old records and configuration versions only.
   { id: "work", legacyOnly: true, label: "Daily Work", group: "Daily Work", href: "/work" },
+  { id: "work-log", label: "Work Log", group: "Daily Work", href: "/work-log" },
+  { id: "daily-work-notes", label: "Daily Work Notes", group: "Work Diary", href: "/daily-work-notes" },
   {
     id: "accounts",
     label: "Daily Expenses",
@@ -130,8 +133,8 @@ export const trackingWorkspaceSchema = z
     // Keep Postgres precision for optimistic saves; never use a client clock.
     serverUpdatedAt: z.string().optional(),
     defaultsVersion: z.literal(2).optional(),
-    defaultGroupOverrides: z.array(trackingGroupSchema.extend({id:z.enum(trackingGroups)})).max(6).optional(),
-    defaultMetricOverrides: z.array(defaultMetricOverrideSchema).max(14).optional(),
+    defaultGroupOverrides: z.array(trackingGroupSchema.extend({id:z.enum(trackingGroups)})).max(7).optional(),
+    defaultMetricOverrides: z.array(defaultMetricOverrideSchema).max(16).optional(),
     defaultMetricVersions: z.array(defaultMetricOverrideSchema).optional(),
     hiddenItems: z
       .array(z.enum(trackingItems.map((item) => item.id)))

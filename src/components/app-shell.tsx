@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { useStore } from "./store";
 import { Dashboard, InventoryPage } from "./dashboard";
+import { DashboardTotalsPage } from "./dashboard-totals-page";
 import { RecordsPage } from "./records";
 import { AttendancePage } from "./attendance";
 import { DataManagement } from "./management";
@@ -46,6 +47,7 @@ import { CustomTrackingPage } from "./custom-tracking";
 import { MachineryPage } from "./cloud-machinery";
 import { DailyWorkPage } from "./cloud-daily-work";
 import { WorkActivitiesPage } from "./work-activities";
+import { WorkRecordsPage } from "./work-records";
 import { TrackingGroupPage } from "./tracking-group-page";
 import { CloudDomainGate } from "./cloud-domain";
 import { CloudBillingGate } from "./cloud-billing-gate";
@@ -72,6 +74,7 @@ const groupIcons = {
   Materials: Package,
   Accounts: Wallet,
   "Daily Work": NotebookPen,
+  "Work Diary": NotebookPen,
   "Site Operations": Warehouse,
   settings: Settings2,
 } as const;
@@ -135,7 +138,7 @@ const groups = [
   },
 ];
 export function AppShell() {
-  const { db, ready, error, mode, user, selection, selectWorkspace, role, trackingMetricIds } =
+  const { db, ready, error, mode, user, selection, selectWorkspace, role, trackingViewMetricIds, trackingMetricIds } =
     useStore();
   const pathname = usePathname();
   const activePath = pathname === "/accounts/history" ? "/accounts" : pathname;
@@ -335,7 +338,7 @@ export function AppShell() {
   const activeGroupId = trackingGroupIdFromPath(activePath);
   const navigationGroups = [
     { ...groups[0], id: "dashboard" },
-    ...visibleTrackingGroups(db, projectId, trackingMetricIds, role === "Super Admin")
+    ...visibleTrackingGroups(db, projectId, trackingViewMetricIds ?? trackingMetricIds, role === "Super Admin")
       .map((group) => ({
         id: group.id,
         label: group.name,
@@ -476,6 +479,8 @@ export function AppShell() {
       />
     ) : pathname === "/dashboard" ? (
       <Dashboard projectId={projectId} />
+    ) : pathname === "/dashboard/totals" ? (
+      <DashboardTotalsPage key={projectId} projectId={projectId} />
     ) : pathname === "/inventory" ? (
       <CloudDomainGate domains={["materials"]}>
         <InventoryPage projectId={projectId} />
@@ -484,9 +489,13 @@ export function AppShell() {
       <CloudDomainGate domains={["workforce"]}>
         <AttendancePage projectId={projectId} />
       </CloudDomainGate>
+    ) : pathname === "/work-log" || pathname === "/daily-work-notes" ? (
+      <CloudDomainGate domains={["customTracking"]}>
+        <WorkRecordsPage key={`${projectId}:${pathname}`} projectId={projectId} kind={pathname === "/work-log" ? "work-log" : "daily-work-notes"} />
+      </CloudDomainGate>
     ) : pathname === "/custom-tracking" ||
       pathname.startsWith("/custom-tracking/") ? (
-      <CloudDomainGate domains={["customTracking"]}>
+      pathname === "/custom-tracking" && role !== "Super Admin" ? <Empty title="Settings unavailable" description="Only a company Super Admin can manage tracking configuration." /> : <CloudDomainGate domains={["customTracking"]}>
         <CustomTrackingPage
           key={`${projectId}:${pathname}`}
           projectId={projectId}
@@ -586,7 +595,7 @@ export function AppShell() {
         action={<Link href="/dashboard">Go to dashboard</Link>}
       />
     );
-  const selectedTemplate = trackingItems.find(item=>item.href===pathname&&!("retired" in item));
+  const selectedTemplate = trackingItems.find(item=>item.href===pathname&&!("retired" in item)&&!["work-log","daily-work-notes"].includes(item.id));
   const content = selectedTemplate && projectId ? <CloudDomainGate domains={["customTracking"]}>
     {selectedTemplate.id === "work" && <div className="metric-record-toolbar"><Link href="/work-activities">Work activities</Link><span>Earlier Daily Work records · original history and fields</span></div>}
     <VersionedTrackingPage key={`${projectId}:${selectedTemplate.id}`} id={selectedTemplate.id as import("@/lib/default-tracking").DefaultMetricId} projectId={projectId} legacy={baseContent}/></CloudDomainGate> : baseContent;
@@ -596,13 +605,13 @@ export function AppShell() {
     [
       "/machinery", "/diesel", "/employees", "/non-technical-employees",
       "/labour", "/materials", "/inventory", "/steel", "/cement",
-      "/fine-aggregate", "/coarse-aggregate", "/stores", "/work",
+      "/fine-aggregate", "/coarse-aggregate", "/stores", "/work", "/work-log", "/daily-work-notes",
       "/accounts", "/accounts/history", "/issues", "/concrete",
     ].includes(pathname);
   const reportingPage = !!projectId && (pathname === "/dashboard" ||
     pathname.startsWith("/tracking-groups/") ||
     pathname.startsWith("/custom-tracking/") ||
-    ["/work-activities", "/attendance", "/diesel", "/labour", "/materials", "/steel",
+    ["/work-activities", "/attendance", "/work-log", "/daily-work-notes", "/diesel", "/labour", "/materials", "/steel",
       "/cement", "/fine-aggregate", "/coarse-aggregate", "/stores",
       "/accounts", "/accounts/history", "/issues", "/concrete"].includes(pathname) ||
     (pathname === "/work" && mode === "demo"));

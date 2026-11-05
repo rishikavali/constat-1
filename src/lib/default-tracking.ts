@@ -81,6 +81,7 @@ export function defaultMetricForRecord(
     return record.employeeType === "Non-Technical"
       ? "non-technical-employees"
       : "employees";
+  if (collection === "workLogs") return "work";
   if (collection === "accounts" && record.type !== "Expense") return undefined;
   return (Object.keys(catalog) as DefaultMetricId[]).find(
     (id) => catalog[id].collection === collection,
@@ -91,6 +92,9 @@ export function defaultMetricRecords(
   projectId: string,
   id: DefaultMetricId,
 ) {
+  if (id === "work-log" || id === "daily-work-notes")
+    return db.defaultTrackingEntries.filter(row => row.projectId === projectId && row.metricId === id)
+      .map(row => ({ id: row.id, projectId: row.projectId, createdAt: row.createdAt, trackingValues: row.values, trackingDefinition: row.definition }));
   return (
     db[catalog[id].collection as Collection] as Array<{
       id: string;

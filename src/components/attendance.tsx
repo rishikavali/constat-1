@@ -14,7 +14,7 @@ import { employeeTypeOf, type TechnicalAttendance } from "@/lib/models";
 import { displayDate } from "@/lib/format";
 import { attendanceDays, type AttendanceDay } from "@/lib/attendance-days";
 import { useStore } from "./store";
-import { Button, Confirm, Empty, PageHeading, Stat, Table } from "./ui";
+import { Button, Confirm, Empty, Modal, PageHeading, Stat, Table } from "./ui";
 import { RowActions } from "./records";
 import { CompactRecordActions } from "./compact-record-actions";
 import { CompactRecordPeriod } from "./compact-record-period";
@@ -39,7 +39,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
         title="Daily Attendance"
         description="Review and mark attendance for your site team."
         action={<div className="attendance-page-actions">
-          {mode !== "list" && <Button variant="secondary" onClick={() => setMode("list")}><ArrowLeft size={16} />Back to records</Button>}
+          {mode === "view" && <Button variant="secondary" onClick={() => setMode("list")}><ArrowLeft size={16} />Back to records</Button>}
           {mode === "list" && manageEmployees}
           {mode === "list" && !readOnly && <Button onClick={() => { setDate(businessDay()); setMode("mark"); }}><Plus size={16} />Mark attendance</Button>}
           {mode === "view" && !readOnly && <RowActions record={{ date }} onEdit={() => setMode("mark")} />}
@@ -66,7 +66,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
         />
       </>}
       {mode === "view" && <AttendanceDayView projectId={projectId} date={date} entries={selected} />}
-      {mode === "mark" && <DailyAttendance
+      {mode === "mark" && <Modal open title={selected.length ? "Edit attendance" : "Mark attendance"} onClose={() => setMode("list")} className="attendance-mark-modal"><DailyAttendance
         key={`${projectId}:${date}`}
         projectId={projectId}
         date={date}
@@ -79,7 +79,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
             if (event.target.value) setDate(event.target.value);
           }} />
         </label>}
-      />}
+      /></Modal>}
     </div>
   );
 }
