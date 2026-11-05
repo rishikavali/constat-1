@@ -10,7 +10,7 @@ const workspaceRouteRoots = [
   "custom-tracking", "tracking-groups", "work-activities", "diesel", "machinery",
   "employees", "non-technical-employees", "attendance", "labour", "materials",
   "inventory", "steel", "cement", "fine-aggregate", "coarse-aggregate",
-  "concrete", "stores", "work", "accounts", "issues",
+  "concrete", "stores", "work", "work-log", "daily-work-notes", "accounts", "issues",
 ] as const;
 
 export function isWorkspacePath(pathname: string): boolean {

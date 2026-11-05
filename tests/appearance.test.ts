@@ -63,7 +63,7 @@ describe("appearance preference", () => {
     expect(document.documentElement.dataset).toEqual({ appearance: "light", theme: "light" });
   });
 
-  it.each(["/dashboard", "/my-sites", "/help/adding-sites", "/tracking-groups/example", "/custom-tracking/example"])(
+  it.each(["/dashboard", "/my-sites", "/help/adding-sites", "/tracking-groups/example", "/custom-tracking/example", "/work-log", "/daily-work-notes"])(
     "restores explicit Dark on workspace route %s",
     (pathname) => {
       expect(isWorkspacePath(pathname)).toBe(true);

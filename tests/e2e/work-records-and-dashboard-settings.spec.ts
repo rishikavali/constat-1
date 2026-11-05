@@ -65,3 +65,14 @@ test("Daily Work Notes shows an existing day instead of saving a duplicate", asy
   await page.getByRole("button", { name: "View existing entry" }).click();
   await expect(page.getByRole("dialog")).toContainText("Continued reinforcement fixing");
 });
+
+test("the new record routes honour Dark after navigation and refresh", async ({ page }) => {
+  await page.goto("/work-log");
+  await page.getByRole("button", { name: "Appearance" }).click();
+  await page.getByRole("radio", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.goto("/daily-work-notes");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
