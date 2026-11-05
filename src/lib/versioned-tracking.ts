@@ -30,6 +30,9 @@ export const versionedTrackingEntrySchema = z.object({
   ),
   definition: defaultMetricOverrideSchema,
   date: daySchema,
+  // A Work Log type is configuration, while values keep their historical snapshot.
+  workTypeId: z.string().uuid().optional(),
+  workSheetId: z.string().uuid().optional(),
   values: z.record(z.string(), z.string().max(450000)),
 });
 export type VersionedTrackingEntry = z.infer<

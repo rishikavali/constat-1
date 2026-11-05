@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
   reportingFrom: "",
   reportingTo: "",
   reportingPreset: "Today",
+  workspace: { authUser: null },
 }));
 vi.mock("../src/components/store", () => ({ useStore: () => state }));
 vi.mock("next/navigation", () => ({
@@ -54,7 +55,7 @@ function repo() {
   return r;
 }
 describe("revised tracking defaults", () => {
-  it("provides the default groups in order, including Work Diary", () => {
+  it("places Work Diary with Work Log inside Daily Work", () => {
     const groups = workspaceTrackingGroups(
       siteTrackingWorkspace(state.db, site),
     );
@@ -64,7 +65,6 @@ describe("revised tracking defaults", () => {
       "Materials",
       "Accounts",
       "Daily Work",
-      "Work Diary",
       "Site Operations",
     ]);
     const items = workspaceTrackingItems(state.db, site);
@@ -82,8 +82,7 @@ describe("revised tracking defaults", () => {
       ],
       ["Steel", "Cement", "Fine Aggregate", "Coarse Aggregate"],
       ["Daily Expenses"],
-      ["Work Log"],
-      ["Daily Work Notes"],
+      ["Work Log", "Work Diary"],
       ["Stores", "Reports / Issues"],
     ]);
     expect(items).toHaveLength(15);

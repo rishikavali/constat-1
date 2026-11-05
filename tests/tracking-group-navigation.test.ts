@@ -59,7 +59,6 @@ describe("tracking group main pages", () => {
       "Materials",
       "Accounts",
       "Daily Work",
-      "Work Diary",
       "Site Operations",
     ]);
     for (const group of navigation()) {
@@ -205,6 +204,7 @@ describe("tracking group main pages", () => {
     );
     expect(groups.find((group) => group.id === "Daily Work")?.items).toEqual([
       { id: "work-log", label: "Work Log" },
+      { id: "daily-work-notes", label: "Work Diary" },
       { id: "custom:foundation-work", label: "Foundation pour" },
       { id: "work", label: "Earlier Daily Work records" },
     ]);
@@ -215,7 +215,7 @@ describe("tracking group main pages", () => {
       (item) => item.id === "cement",
     )).toBe(false);
     db.trackingWorkspaces[0].customItems = [];
-    expect(trackingAccessGroups(db, site).find((group) => group.id === "Daily Work")?.items).toEqual([{ id: "work-log", label: "Work Log" }, { id: "work", label: "Earlier Daily Work records" }]);
+    expect(trackingAccessGroups(db, site).find((group) => group.id === "Daily Work")?.items).toEqual([{ id: "work-log", label: "Work Log" }, { id: "daily-work-notes", label: "Work Diary" }, { id: "work", label: "Earlier Daily Work records" }]);
     expect(trackingAccessGroups(db, "other-site").some((group) => group.id === "site-quality")).toBe(false);
   });
 });

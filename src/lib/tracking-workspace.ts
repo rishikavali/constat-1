@@ -13,6 +13,11 @@ export const trackingGroups = [
   "Work Diary",
   "Site Operations",
 ] as const;
+// Work Diary was briefly a built-in group. Keep its ID valid for sites that
+// placed other metrics there, but it is no longer loaded as a default group.
+export const defaultTrackingGroups = trackingGroups.filter(
+  (id): id is Exclude<(typeof trackingGroups)[number], "Work Diary"> => id !== "Work Diary",
+);
 // The former Attendance ID stays stable so existing custom placements and preferences survive.
 export const trackingGroupName = (id: string) =>
   id === "Attendance" ? "Workforce" : id;
@@ -100,7 +105,7 @@ export const trackingItems = [
   // Keep the stable template for old records and configuration versions only.
   { id: "work", legacyOnly: true, label: "Daily Work", group: "Daily Work", href: "/work" },
   { id: "work-log", label: "Work Log", group: "Daily Work", href: "/work-log" },
-  { id: "daily-work-notes", label: "Daily Work Notes", group: "Work Diary", href: "/daily-work-notes" },
+  { id: "daily-work-notes", label: "Work Diary", group: "Daily Work", href: "/daily-work-notes" },
   {
     id: "accounts",
     label: "Daily Expenses",
@@ -219,11 +224,47 @@ export const trackingWorkspaceSchema = z
   });
 export type TrackingWorkspace = z.infer<typeof trackingWorkspaceSchema>;
 
+// The diary's metric ID and recorded definitions stay unchanged. Only its
+// current placement and default label change. A legacy group survives when
+// another metric or activity still belongs to it.
+export function correctWorkDiaryHierarchy(settings: TrackingWorkspace): TrackingWorkspace {
+  const legacyHasContent = settings.customItems.some(item => item.group === "Work Diary") ||
+    (settings.defaultMetricOverrides ?? []).some(item => item.id !== "daily-work-notes" && item.group === "Work Diary");
+  const legacyHidden = (settings.hiddenGroups ?? []).includes("Work Diary");
+  const legacyDeleted = (settings.deletedGroups ?? []).includes("Work Diary");
+  const diary = settings.defaultMetricOverrides?.find(item => item.id === "daily-work-notes");
+  const previousDiaryGroup = diary?.group ?? "Work Diary";
+  const diaryParentHidden = previousDiaryGroup !== "Daily Work" && (settings.hiddenGroups ?? []).includes(previousDiaryGroup);
+  const diaryParentDeleted = previousDiaryGroup !== "Daily Work" && (settings.deletedGroups ?? []).includes(previousDiaryGroup as typeof trackingGroups[number]);
+  const needsDiaryMove = !!diary && (diary.group !== "Daily Work" || diary.name === "Daily Work Notes");
+  const needsCleanup = !legacyHasContent && (
+    legacyHidden || legacyDeleted || (settings.defaultGroupOverrides ?? []).some(group => group.id === "Work Diary")
+  );
+  const needsHide = diaryParentHidden && !settings.hiddenItems.includes("daily-work-notes");
+  const needsDelete = diaryParentDeleted && !(settings.deletedItems ?? []).includes("daily-work-notes");
+  if (!needsDiaryMove && !needsCleanup && !needsHide && !needsDelete) return settings;
+  return {
+    ...settings,
+    defaultMetricOverrides: needsDiaryMove ? settings.defaultMetricOverrides?.map(item => item.id === "daily-work-notes"
+      ? { ...item, group: "Daily Work", name: item.name === "Daily Work Notes" ? "Work Diary" : item.name }
+      : item) : settings.defaultMetricOverrides,
+    hiddenItems: needsHide || needsDelete
+      ? [...new Set([...settings.hiddenItems, "daily-work-notes" as const])]
+      : settings.hiddenItems,
+    deletedItems: needsDelete
+      ? [...new Set([...(settings.deletedItems ?? []), "daily-work-notes" as const])]
+      : settings.deletedItems,
+    hiddenGroups: legacyHasContent ? settings.hiddenGroups : settings.hiddenGroups?.filter(id => id !== "Work Diary"),
+    deletedGroups: legacyHasContent ? settings.deletedGroups : settings.deletedGroups?.filter(id => id !== "Work Diary"),
+    defaultGroupOverrides: legacyHasContent ? settings.defaultGroupOverrides : settings.defaultGroupOverrides?.filter(group => group.id !== "Work Diary"),
+  };
+}
+
 // One-time compatibility mapping: never changes custom placements or operational records.
 export function upgradeTrackingWorkspace(
   settings: TrackingWorkspace,
 ): TrackingWorkspace {
-  if (settings.defaultsVersion === 2) return settings;
+  if (settings.defaultsVersion === 2) return correctWorkDiaryHierarchy(settings);
   const hiddenItems = new Set(settings.hiddenItems);
   const deletedItems = new Set(settings.deletedItems ?? []);
   for (const [oldId, added] of [
@@ -246,14 +287,14 @@ export function upgradeTrackingWorkspace(
       hiddenGroups.add(id);
     }
   }
-  return {
+  return correctWorkDiaryHierarchy({
     ...settings,
     defaultsVersion: 2,
     hiddenItems: [...hiddenItems],
     deletedItems: [...deletedItems],
     hiddenGroups: [...hiddenGroups],
     deletedGroups: [...deletedGroups],
-  };
+  });
 }
 
 export function siteTrackingWorkspace(
@@ -274,6 +315,7 @@ export function siteTrackingWorkspace(
 }
 
 export function configuredDefaultItems(settings: TrackingWorkspace) {
+  settings = correctWorkDiaryHierarchy(settings);
   return trackingItems.map(item => {
     const override = settings.defaultMetricOverrides?.find(row => row.id === item.id);
     return { ...item, label: override?.name ?? item.label, group: override?.group ?? item.group,
@@ -313,8 +355,11 @@ export function workspaceTrackingItems(db: Database, projectId: string) {
 }
 
 export function workspaceTrackingGroups(settings: TrackingWorkspace) {
+  settings = correctWorkDiaryHierarchy(settings);
+  const legacyHasContent = settings.customItems.some(item => item.group === "Work Diary") ||
+    (settings.defaultMetricOverrides ?? []).some(item => item.id !== "daily-work-notes" && item.group === "Work Diary");
   return [
-    ...trackingGroups.map((name) => ({
+    ...trackingGroups.filter(id => id !== "Work Diary" || legacyHasContent).map((name) => ({
       id: name,
       name: settings.defaultGroupOverrides?.find(row => row.id === name)?.name ?? trackingGroupName(name),
       description: settings.defaultGroupOverrides?.find(row => row.id === name)?.description ?? "",
@@ -333,6 +378,7 @@ export function workspaceTrackingGroups(settings: TrackingWorkspace) {
 export function loadTrackingDefaults(
   settings: TrackingWorkspace,
 ): TrackingWorkspace {
+  settings = correctWorkDiaryHierarchy(settings);
   return {
     ...settings,
     defaultsVersion: 2,
@@ -351,15 +397,15 @@ export function loadTrackingDefaults(
     deletedItems: (settings.deletedItems ?? []).filter((id) =>
       trackingItems.some((item) => item.id === id && "retired" in item),
     ),
-    deletedGroups: [],
+    deletedGroups: (settings.deletedGroups ?? []).filter(id => !defaultTrackingGroups.some(group => group === id)),
     customItems: settings.customItems.map((item) =>
       (settings.hiddenGroups ?? []).includes(item.group) &&
-      trackingGroups.some((name) => name === item.group)
+      defaultTrackingGroups.some((name) => name === item.group)
         ? { ...item, hidden: true }
         : item,
     ),
     hiddenGroups: (settings.hiddenGroups ?? []).filter(
-      (id) => !trackingGroups.some((name) => name === id),
+      (id) => !defaultTrackingGroups.some((name) => name === id),
     ),
     updatedAt: new Date().toISOString(),
   };
@@ -368,19 +414,20 @@ export function loadTrackingDefaults(
 // Default templates are virtual: their IDs and saved configuration already exist.
 // Loading them changes only visibility, including the soft-removal state.
 export function missingTrackingDefaults(settings: TrackingWorkspace) {
+  settings = correctWorkDiaryHierarchy(settings);
   const hiddenGroups = new Set(settings.hiddenGroups ?? []);
   const deletedGroups = new Set(settings.deletedGroups ?? []);
   const hiddenItems = new Set(settings.hiddenItems);
   const deletedItems = new Set(settings.deletedItems ?? []);
-  const defaultGroups = new Set<string>(trackingGroups);
+  const defaultGroups = new Set<string>(defaultTrackingGroups);
   const availableItems = trackingItems.filter(item => !("retired" in item) && !("legacyOnly" in item));
   const movedFromRemovedCustomGroup = availableItems.filter(item => {
     const group = settings.defaultMetricOverrides?.find(override => override.id === item.id)?.group;
     return !!group && !defaultGroups.has(group) && hiddenGroups.has(group);
   }).map(item => item.id);
   return {
-    groups: trackingGroups.filter(id => deletedGroups.has(id)),
-    restoredGroups: trackingGroups.filter(id => hiddenGroups.has(id) && !deletedGroups.has(id)),
+    groups: defaultTrackingGroups.filter(id => deletedGroups.has(id)),
+    restoredGroups: defaultTrackingGroups.filter(id => hiddenGroups.has(id) && !deletedGroups.has(id)),
     items: availableItems.filter(item => deletedItems.has(item.id)).map(item => item.id),
     restoredItems: availableItems.filter(item =>
       !deletedItems.has(item.id) && (hiddenItems.has(item.id) || movedFromRemovedCustomGroup.includes(item.id)),
@@ -390,6 +437,7 @@ export function missingTrackingDefaults(settings: TrackingWorkspace) {
 }
 
 export function addMissingTrackingDefaults(settings: TrackingWorkspace): TrackingWorkspace {
+  settings = correctWorkDiaryHierarchy(settings);
   const missing = missingTrackingDefaults(settings);
   const groups = new Set<string>([...missing.groups, ...missing.restoredGroups]);
   const items = new Set<string>([...missing.items, ...missing.restoredItems]);

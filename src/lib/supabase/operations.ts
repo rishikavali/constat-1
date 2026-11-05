@@ -388,7 +388,7 @@ function commonInsert(record: { id: string; projectId: string }, organizationId:
 }
 
 export function versionedEntryFromRow(row: Tables["default_tracking_entries"]["Row"]) {
- return versionedTrackingEntrySchema.parse({id:row.id,projectId:row.project_id,metricId:row.metric_id,definition:row.definition,values:row.field_values,date:row.record_date,...timestamps(row)});
+ return versionedTrackingEntrySchema.parse({id:row.id,projectId:row.project_id,metricId:row.metric_id,definition:row.definition,values:row.field_values,date:row.record_date,workTypeId:row.work_type_id??undefined,workSheetId:row.work_sheet_id??undefined,...timestamps(row)});
 }
 export function trackingWorkspaceFromRow(row: Tables["project_tracking_workspaces"]["Row"]) {
   return upgradeTrackingWorkspace(trackingWorkspaceSchema.parse({
@@ -415,7 +415,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
   switch (collection) {
     case "defaultTrackingEntries": {
       const value=versionedTrackingEntrySchema.parse(record);
-      const payload={definition:value.definition,field_values:value.values,record_date:value.date};
+      const payload={definition:value.definition,field_values:value.values,record_date:value.date,work_type_id:value.workTypeId??null,work_sheet_id:value.workSheetId??null};
       const query=exists?supabase.from("default_tracking_entries").update(payload).eq("id",value.id).eq("project_id",value.projectId):supabase.from("default_tracking_entries").insert({...payload,id:value.id,organization_id:organizationId,project_id:value.projectId,metric_id:value.metricId});
       return versionedEntryFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
     }
