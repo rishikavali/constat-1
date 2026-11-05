@@ -10,7 +10,8 @@ import { defaultExtraParameters, defaultMetricConfiguration, validateDefaultValu
 import { useLegacyHistory } from "./tracking-display";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { TrackingFieldLabel, defaultTrackingValue } from "./tracking-display";
-import { employeeTypeOf, type TechnicalAttendance } from "@/lib/models";
+import { employeeTypeOf, type TechnicalAttendance, type TechnicalEmployee } from "@/lib/models";
+import { createClient } from "@/lib/supabase/client";
 import { displayDate } from "@/lib/format";
 import { attendanceDays, type AttendanceDay } from "@/lib/attendance-days";
 import { useStore } from "./store";
@@ -19,11 +20,46 @@ import { RowActions } from "./records";
 import { CompactRecordActions } from "./compact-record-actions";
 import { CompactRecordPeriod } from "./compact-record-period";
 import { useReportingPeriod } from "./reporting-period";
+type AttendancePerson = Pick<TechnicalEmployee, "id" | "name" | "designation" | "employeeType" | "status">;
 export function AttendancePage({ projectId }: { projectId: string }) {
   const [date, setDate] = useState(businessDay());
   const [mode, setMode] = useState<"list" | "view" | "mark">("list");
   useEffect(() => { window.scrollTo(0, 0); }, [mode]);
-  const { db, readOnly, role } = useStore();
+  const { db, readOnly, role, mode: storeMode, repo, workspace, trackingViewMetricIds } = useStore();
+  const needsRoster = role === "Employee" &&
+    !(trackingViewMetricIds?.includes("employees") && trackingViewMetricIds?.includes("non-technical-employees"));
+  const [rosterRequest, setRosterRequest] = useState(0);
+  const rosterScope = `${workspace.authUser?.id ?? ""}:${projectId}`;
+  const [cloudRoster, setCloudRoster] = useState<{ scope: string; people: AttendancePerson[]; error: string } | null>(null);
+  useEffect(() => {
+    if (!needsRoster || storeMode !== "supabase") return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { data, error } = await createClient().rpc("attendance_employee_roster", { target_project_id: projectId });
+        if (cancelled) return;
+        setCloudRoster({
+          scope: rosterScope,
+          people: (data ?? []).map(row => ({
+            id: row.id,
+            name: row.name,
+            designation: row.designation,
+            employeeType: row.employee_type === "non_technical" ? "Non-Technical" : "Technical",
+            status: row.status === "active" ? "Active" : "Inactive",
+          })),
+          error: error?.message ?? "",
+        });
+      } catch (error) {
+        if (!cancelled) setCloudRoster({ scope: rosterScope, people: [], error: error instanceof Error ? error.message : "Could not load employees." });
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [needsRoster, storeMode, projectId, rosterScope, rosterRequest]);
+  const rosterLoading = needsRoster && storeMode === "supabase" && cloudRoster?.scope !== rosterScope;
+  const rosterError = needsRoster && storeMode === "supabase" && cloudRoster?.scope === rosterScope ? cloudRoster.error : "";
+  const people: AttendancePerson[] = needsRoster
+    ? storeMode === "supabase" ? cloudRoster?.scope === rosterScope ? cloudRoster.people : [] : repo.attendanceRoster(projectId)
+    : db.employees.filter(employee => employee.projectId === projectId);
   const { from, to, outsideBoundary } = useReportingPeriod();
   const days = attendanceDays(db.attendance, projectId, from, to, outsideBoundary);
   const selected = db.attendance.filter((row) => row.projectId === projectId && row.date === date);
@@ -65,11 +101,12 @@ export function AttendancePage({ projectId }: { projectId: string }) {
           </>}
         />
       </>}
-      {mode === "view" && <AttendanceDayView projectId={projectId} date={date} entries={selected} />}
-      {mode === "mark" && <Modal open title={selected.length ? "Edit attendance" : "Mark attendance"} onClose={() => setMode("list")} className="attendance-mark-modal"><DailyAttendance
+      {mode === "view" && (rosterLoading ? <p role="status">Loading attendance details…</p> : rosterError ? <p role="alert">Attendance details could not be loaded: {rosterError} <Button variant="secondary" onClick={() => { setCloudRoster(null); setRosterRequest(value => value + 1); }}>Retry</Button></p> : <AttendanceDayView projectId={projectId} date={date} entries={selected} people={people} />)}
+      {mode === "mark" && <Modal open title={selected.length ? "Edit attendance" : "Mark attendance"} onClose={() => setMode("list")} className="attendance-mark-modal">{rosterLoading ? <p role="status">Loading employees…</p> : rosterError ? <p role="alert">Employees could not be loaded: {rosterError} <Button variant="secondary" onClick={() => { setCloudRoster(null); setRosterRequest(value => value + 1); }}>Retry</Button></p> : <DailyAttendance
         key={`${projectId}:${date}`}
         projectId={projectId}
         date={date}
+        people={people}
         onSaved={() => setMode("list")}
         onCancel={() => setMode("list")}
         dateControl={<label className="attendance-date-control">
@@ -79,13 +116,13 @@ export function AttendancePage({ projectId }: { projectId: string }) {
             if (event.target.value) setDate(event.target.value);
           }} />
         </label>}
-      /></Modal>}
+      />}</Modal>}
     </div>
   );
 }
-function AttendanceDayView({projectId,date,entries}:{projectId:string;date:string;entries:TechnicalAttendance[]}) {
+function AttendanceDayView({projectId,date,entries,people}:{projectId:string;date:string;entries:TechnicalAttendance[];people:AttendancePerson[]}) {
   const { db } = useStore();
-  const employees = new Map(db.employees.filter(e => e.projectId === projectId).map(e => [e.id,e]));
+  const employees = new Map(people.map(e => [e.id,e]));
   const config = defaultMetricConfiguration(db,projectId,"attendance");
   return <div className="panel attendance-day-view">
     <h2>{displayDate(date)}</h2>
@@ -94,7 +131,7 @@ function AttendanceDayView({projectId,date,entries}:{projectId:string;date:strin
       const employee = employees.get(entry.employeeId);
       const definition = recordDefinition(entry,config);
       return <div className="attendance-day-person" key={entry.id}>
-        <div><strong>{employee?.name ?? "Former employee"}</strong><small>{employee ? `${employeeTypeOf(employee)} · ${employee.designation}` : "Saved attendance retained"}</small></div>
+        <div><strong>{employee?.name ?? "Employee details unavailable"}</strong><small>{employee ? `${employeeTypeOf(employee)} · ${employee.designation}` : "Saved attendance retained"}</small></div>
         <strong>{entry.status}</strong>
         {entry.notes && <p>{entry.notes}</p>}
         {!!defaultExtraParameters(definition).length && <dl>{defaultExtraParameters(definition).map(field => <div key={field.id}><dt>{field.name}{field.unit ? ` (${field.unit})` : ""}</dt><dd>{defaultTrackingValue(entry.trackingValues?.[field.id],field.dataType,"")}</dd></div>)}</dl>}
@@ -105,12 +142,14 @@ function AttendanceDayView({projectId,date,entries}:{projectId:string;date:strin
 function DailyAttendance({
   projectId,
   date,
+  people,
   dateControl,
   onSaved,
   onCancel,
 }: {
   projectId: string;
   date: string;
+  people: AttendancePerson[];
   dateControl: React.ReactNode;
   onSaved: () => void;
   onCancel: () => void;
@@ -128,10 +167,9 @@ function DailyAttendance({
     (r) => r.projectId === projectId && r.date === date,
   );
   const savedOnly = legacyOnly || (window.employee && entryWindowLocked({ date }, window.now));
-  const employees = db.employees
+  const employees = people
     .filter(
       (e) =>
-        e.projectId === projectId &&
         (savedOnly ? saved.some(r=>r.employeeId===e.id) : (e.status === "Active" || saved.some((r) => r.employeeId === e.id))),
     )
     .sort(

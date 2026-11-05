@@ -9,6 +9,8 @@ test("three tracking levels control record navigation and actions after refresh"
   await page.getByRole("button", { name: "Tracking access" }).click();
   const access = page.getByRole("dialog", { name: "Tracking access" });
   await access.getByRole("button", { name: /Workforce/ }).click();
+  await access.getByRole("combobox", { name: "Technical Employees access", exact: true }).selectOption("none");
+  await access.getByRole("combobox", { name: "Non-Technical Employees access", exact: true }).selectOption("none");
   await access.getByRole("combobox", { name: "Daily Attendance access" }).selectOption("view");
   await access.getByRole("button", { name: /Daily Work/ }).click();
   await access.getByRole("combobox", { name: "Work Log access" }).selectOption("edit");
@@ -26,6 +28,7 @@ test("three tracking levels control record navigation and actions after refresh"
   await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
   await page.locator(".attendance-days-table tbody tr").first().getByRole("button", { name: "View record" }).click();
   await expect(page.locator(".attendance-day-view")).toBeVisible();
+  await expect(page.locator(".attendance-day-person").first()).not.toContainText("Employee details unavailable");
   await expect(page.getByRole("button", { name: "Edit record" })).toHaveCount(0);
   await page.goto("/work-log");
   await expect(page.getByRole("button", { name: "Add work entry" })).toBeVisible();
@@ -33,4 +36,30 @@ test("three tracking levels control record navigation and actions after refresh"
   await expect(page.getByText("Tracking metric unavailable")).toBeVisible();
   await page.reload();
   await expect(page.getByText("Tracking metric unavailable")).toBeVisible();
+});
+
+test("attendance edit can use its roster without Employees metric access", async ({ page }) => {
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/users");
+  await page.getByRole("tab", { name: "Employees" }).click();
+  await page.getByRole("button", { name: "Tracking access" }).click();
+  const access = page.getByRole("dialog", { name: "Tracking access" });
+  await access.getByRole("button", { name: /Workforce/ }).click();
+  await access.getByRole("combobox", { name: "Technical Employees access", exact: true }).selectOption("none");
+  await access.getByRole("combobox", { name: "Non-Technical Employees access", exact: true }).selectOption("none");
+  await access.getByRole("combobox", { name: "Daily Attendance access" }).selectOption("edit");
+  await access.getByRole("button", { name: "Save tracking access" }).click();
+  await page.getByRole("button", { name: "Open account menu" }).click();
+  await page.getByRole("button", { name: "Logout" }).click();
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Employee" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/attendance");
+  await expect(page.getByRole("heading", { name: "Daily Attendance" })).toBeVisible();
+  await page.getByRole("button", { name: "Mark attendance" }).click();
+  await expect(page.locator(".attendance-row").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mark all present" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
 });

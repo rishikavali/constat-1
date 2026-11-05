@@ -129,6 +129,18 @@ export class Repository {
     this.projectSnapshot();
     this.emit();
   };
+  attendanceRoster(projectId: string) {
+    this.assertProject(projectId);
+    const access = this.access();
+    const viewIds = access?.trackingViewMetricIds?.[projectId] ?? access?.trackingMetricIds?.[projectId] ?? [];
+    if (access?.role === "Employee" && !viewIds.includes("attendance"))
+      throw new Error("Attendance viewing permission is not available for this site.");
+    const mayMark = access?.role !== "Employee" || Boolean(access.trackingMetricIds?.[projectId]?.includes("attendance"));
+    const editableSite = this.db.projects.some(project => project.id === projectId && project.status !== "Completed");
+    const savedEmployeeIds = new Set(this.db.attendance.filter(row => row.projectId === projectId).map(row => row.employeeId));
+    return this.db.employees.filter(employee => employee.projectId === projectId &&
+      (savedEmployeeIds.has(employee.id) || (mayMark && editableSite && employee.status === "Active")));
+  }
   private projectSnapshot() {
     const access = this.access();
     if (!access) {

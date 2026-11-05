@@ -1787,6 +1787,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: RegistrationFunctions & RazorpayTestFunctions & RazorpayLiveFunctions & {
+      attendance_employee_roster: { Args: { target_project_id: string }; Returns: {
+        id: string; name: string; designation: string; employee_type: string; status: string;
+      }[] };
       tracking_entry_clock: { Args: Record<PropertyKey, never>; Returns: string }
       reserve_site_delete_attempt: { Args: { target_project: string; actor: string }; Returns: string };
       site_deletion_step: { Args: { target_project: string; actor: string; proof: string; action: string; subscription_key?: string; provider_status?: string }; Returns: Json };
