@@ -243,7 +243,7 @@ function WorkDiaryPage({ projectId }: { projectId: string }) {
         {defaultExtraParameters(view.definition).map(field => <div key={field.id}><dt>{field.name}{field.unit ? ` (${field.unit})` : ""}</dt><dd>{view.values[field.id] || "—"}</dd></div>)}
       </dl><div className="form-actions"><Button variant="secondary" onClick={() => setView(null)}>Close</Button></div>
     </Modal>}
-    {viewPhoto && <Modal open title="Photo of work done" onClose={() => setViewPhoto(null)} className="diary-photo-dialog">
+    {viewPhoto && <Modal open title="Photo of work done" description="Saved work photo." onClose={() => setViewPhoto(null)} className="diary-photo-dialog">
       <CloudMediaImage path={viewPhoto.path} alt={viewPhoto.caption || "Work photo"} className="diary-photo-large" />
       {viewPhoto.caption && <p>{viewPhoto.caption}</p>}
       <div className="form-actions"><Button variant="secondary" onClick={() => setViewPhoto(null)}>Close</Button></div>

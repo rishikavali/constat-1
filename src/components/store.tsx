@@ -1207,7 +1207,7 @@ export function StoreProvider({
             error: "",
           },
         }));
-        if (domain === "costs" || domain === "issues")
+        if (domain === "costs" || domain === "issues" || domain === "customTracking")
           void retryPendingMediaCleanup(
             supabase,
             organizationId,
