@@ -4,6 +4,7 @@ import { stopDeletionSubscription, type SiteDeletion } from "./site-deletion";
 import { fetchTestSubscription, fetchTestPlan, changeTestSubscriptionHold } from "./razorpay/client";
 import { fetchLiveSubscription, fetchLivePlan, changeLiveSubscriptionHold } from "./razorpay/live-client";
 import { subscriptionMatches } from "./razorpay/charge-evidence";
+import { removeSiteDiaryPhotos } from "./site-diary-media";
 
 export async function deleteVerifiedSite(projectId: string, actor: string, proof: string) {
   const db = holdDatabase();
@@ -36,6 +37,7 @@ export async function deleteVerifiedSite(projectId: string, actor: string, proof
     });
   }
   // Storage API removes the objects themselves, not just database metadata.
+  await removeSiteDiaryPhotos(db.storage, deletion.organization_id, projectId);
   for (let batch = 0; batch < 10; batch++) {
     const paths = await step("media") as string[];
     if (!paths.length) { await step("finish"); return; }
