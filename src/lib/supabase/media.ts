@@ -3,11 +3,12 @@ import { createClient } from "./client";
 import type { CloudCollection } from "./operations";
 
 export const PRIVATE_MEDIA_BUCKET = "constat-private-media";
+export const PRIVATE_DIARY_BUCKET = "constat-work-diary-photos";
 const CLEANUP_KEY = "constat.pending-media-cleanup.v1";
 const mediaCollections = ["diesel", "accounts", "issues"] as const;
 type MediaCollection = (typeof mediaCollections)[number];
 const mediaPathPattern =
-  /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/(diesel|accounts|issues)\/[0-9a-f-]{36}\/[A-Za-z0-9_-]+\.jpg$/i;
+  /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/(diesel|accounts|issues|diary)\/[0-9a-f-]{36}\/[A-Za-z0-9_-]+\.jpg$/i;
 
 type Client = ReturnType<typeof createClient>;
 export type MediaRecord =
@@ -31,7 +32,7 @@ export function mediaPathBelongsToRecord(
   path: string,
   organizationId: string,
   projectId: string,
-  collection: MediaCollection,
+  collection: MediaCollection | "diary",
   recordId: string,
 ) {
   return (
@@ -122,15 +123,23 @@ function clearConfirmedMediaCleanup(paths: string[]) {
 export async function removePrivateMedia(supabase: Client, paths: string[]) {
   const unique = [...new Set(paths.filter(isPrivateMediaPath))];
   if (!unique.length) return true;
-  const result = await supabase.storage
-    .from(PRIVATE_MEDIA_BUCKET)
-    .remove(unique);
-  // Storage may report no API error while RLS silently removes zero rows.
-  const removed = new Set(result.data?.map((file) => file.name) ?? []);
-  const pending = unique.filter((path) => !removed.has(path));
-  clearConfirmedMediaCleanup(unique.filter((path) => removed.has(path)));
-  queueMediaCleanup(pending);
-  return pending.length === 0;
+  let success = true;
+  for (const bucket of [PRIVATE_MEDIA_BUCKET, PRIVATE_DIARY_BUCKET]) {
+    const batch = unique.filter(path => bucketForPath(path) === bucket);
+    if (!batch.length) continue;
+    const result = await supabase.storage.from(bucket).remove(batch);
+    // Storage can report no API error while RLS removes zero rows.
+    const removed = new Set(result.data?.map(file => file.name) ?? []);
+    const pending = batch.filter(path => !removed.has(path));
+    clearConfirmedMediaCleanup(batch.filter(path => removed.has(path)));
+    queueMediaCleanup(pending);
+    if (pending.length) success = false;
+  }
+  return success;
+}
+
+function bucketForPath(path: string) {
+  return path.split("/")[2] === "diary" ? PRIVATE_DIARY_BUCKET : PRIVATE_MEDIA_BUCKET;
 }
 
 export async function retryPendingMediaCleanup(
@@ -142,13 +151,14 @@ export async function retryPendingMediaCleanup(
   const allQueued = readCleanupQueue();
   const queued = readCleanupQueue(organizationId, projectId);
   if (!queued.length) return;
-  const result = await supabase.storage
-    .from(PRIVATE_MEDIA_BUCKET)
-    .remove(queued);
-  if (!result.error) {
-    const removed = new Set(result.data?.map((file) => file.name) ?? []);
-    writeCleanupQueue(allQueued.filter((path) => !removed.has(path)));
+  const removed = new Set<string>();
+  for (const bucket of [PRIVATE_MEDIA_BUCKET, PRIVATE_DIARY_BUCKET]) {
+    const batch = queued.filter(path => bucketForPath(path) === bucket);
+    if (!batch.length) continue;
+    const result = await supabase.storage.from(bucket).remove(batch);
+    if (!result.error) result.data?.forEach(file => removed.add(file.name));
   }
+  writeCleanupQueue(allQueued.filter(path => !removed.has(path)));
 }
 
 export async function uploadRecordMedia(
@@ -195,11 +205,43 @@ export async function uploadRecordMedia(
   }
 }
 
+export async function uploadDiaryMedia(
+  supabase: Client,
+  photos: { id: string; path: string; caption: string }[],
+  organizationId: string,
+  projectId: string,
+  recordId: string,
+) {
+  const uploaded: string[] = [];
+  try {
+    const next = [];
+    for (let index = 0; index < photos.length; index++) {
+      const photo = photos[index];
+      if (!isEmbeddedPhoto(photo.path)) {
+        next.push(photo);
+        continue;
+      }
+      const path = `${organizationId}/${projectId}/diary/${recordId}/photo-${crypto.randomUUID()}.jpg`;
+      if (!mediaPathBelongsToRecord(path, organizationId, projectId, "diary", recordId))
+        throw new Error("The diary photo path is invalid.");
+      const result = await supabase.storage.from(PRIVATE_DIARY_BUCKET)
+        .upload(path, dataUrlToBlob(photo.path), { contentType: "image/jpeg", cacheControl: "0", upsert: false });
+      if (result.error) throw new Error(`Photo ${index + 1} could not upload: ${result.error.message}. Retry saving this photo.`);
+      uploaded.push(path);
+      next.push({ ...photo, path });
+    }
+    return { photos: next, uploaded };
+  } catch (error) {
+    await removePrivateMedia(supabase, uploaded);
+    throw error;
+  }
+}
+
 export async function downloadPrivateMedia(supabase: Client, path: string) {
   if (!isPrivateMediaPath(path))
     throw new Error("The private photo path is invalid.");
   const result = await supabase.storage
-    .from(PRIVATE_MEDIA_BUCKET)
+    .from(bucketForPath(path))
     .download(path, { cacheNonce: crypto.randomUUID() }, { cache: "no-store" });
   if (result.error) throw result.error;
   if (!result.data) throw new Error("The private photo is unavailable.");

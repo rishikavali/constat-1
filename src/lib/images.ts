@@ -1,6 +1,7 @@
 export async function preparePhoto(file: File): Promise<string> {
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type))
-    throw new Error("Choose a JPG, PNG, or WebP image.");
+  if (!["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"].includes(file.type)
+    && !(file.type === "" && /\.(heic|heif)$/i.test(file.name)))
+    throw new Error("Choose a JPG, PNG, WebP, or supported iPhone photo.");
   if (file.size > 25 * 1024 * 1024)
     throw new Error("Choose an image smaller than 25 MB.");
   const url = URL.createObjectURL(file);

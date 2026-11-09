@@ -33,6 +33,11 @@ export const versionedTrackingEntrySchema = z.object({
   // A Work Log type is configuration, while values keep their historical snapshot.
   workTypeId: z.string().uuid().optional(),
   workSheetId: z.string().uuid().optional(),
+  diaryPhotos: z.array(z.object({
+    id: z.string().uuid(),
+    path: z.string().max(450000),
+    caption: z.string().max(160),
+  })).max(8).optional(),
   values: z.record(z.string(), z.string().max(450000)),
 });
 export type VersionedTrackingEntry = z.infer<

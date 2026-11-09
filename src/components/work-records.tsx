@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Camera, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
 import { displayDate, inRange } from "@/lib/format";
 import { newId } from "@/lib/id";
+import { preparePhoto } from "@/lib/images";
 import { canWrite } from "@/lib/permissions";
 import { defaultExtraParameters, defaultMetricConfiguration, type TrackingValues } from "@/lib/default-tracking";
 import { validateVersionedValues, type VersionedTrackingEntry } from "@/lib/versioned-tracking";
@@ -18,6 +19,7 @@ import { CompactRecordActions } from "./compact-record-actions";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { useWorkLogTypes, type WorkLogType } from "./work-log-types";
 import { WorkSheetPage } from "./work-sheet";
+import { CloudMediaImage } from "./cloud-media";
 
 type Kind = "work-log" | "daily-work-notes";
 type WorkSheet = { id: string; date: string; lines: VersionedTrackingEntry[] };
@@ -202,6 +204,7 @@ function WorkDiaryPage({ projectId }: { projectId: string }) {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<VersionedTrackingEntry | "new" | null>(null);
   const [view, setView] = useState<VersionedTrackingEntry | null>(null);
+  const [viewPhoto, setViewPhoto] = useState<{ path: string; caption: string } | null>(null);
   const writable = !readOnly && canWrite(role, "workLogs") &&
     (trackingMetricIds === null || trackingMetricIds.includes("daily-work-notes"));
   const entries = useMemo(() => db.defaultTrackingEntries.filter(row => row.projectId === projectId && row.metricId === "daily-work-notes"),
@@ -220,16 +223,30 @@ function WorkDiaryPage({ projectId }: { projectId: string }) {
       columns={[
         { title: "Date", render: row => displayDate(row.date) },
         { title: "Works executed", render: row => <span className="work-preview">{workLines(row).slice(0, 2).join(" · ") || "—"}</span> },
+        { title: "Photos", render: row => row.diaryPhotos?.length ? `${row.diaryPhotos.length} photo${row.diaryPhotos.length === 1 ? "" : "s"}` : "—" },
         { title: "Actions", render: actions },
       ]}
       mobileCard={row => <div className="work-record-card"><strong>{displayDate(row.date)}</strong>
-        <p>{workLines(row).slice(0, 2).join(" · ")}</p>{actions(row)}</div>} />
+        <p>{workLines(row).slice(0, 2).join(" · ")}</p>
+        {!!row.diaryPhotos?.length && <small>{row.diaryPhotos.length} photo{row.diaryPhotos.length === 1 ? "" : "s"}</small>}
+        {actions(row)}</div>} />
     {view && <Modal open title={`Work Diary · ${displayDate(view.date)}`} description="Saved record details." onClose={() => setView(null)}>
       <dl className="details"><div><dt>Date</dt><dd>{displayDate(view.date)}</dd></div>
         <div><dt>Works executed</dt><dd><ol className="work-note-lines">{workLines(view).map((line, i) => <li key={i}>{line}</li>)}</ol></dd></div>
         <div><dt>General remarks</dt><dd>{view.values.remarks || "—"}</dd></div>
+        {!!view.diaryPhotos?.length && <div><dt>Photos of work done</dt><dd><div className="diary-photo-grid">
+          {view.diaryPhotos.map((photo, index) => <button key={photo.id} type="button" className="diary-photo-thumb"
+            aria-label={`Open work photo ${index + 1}${photo.caption ? `: ${photo.caption}` : ""}`}
+            onClick={() => setViewPhoto(photo)}><CloudMediaImage path={photo.path} alt={photo.caption || `Work photo ${index + 1}`} />
+            {photo.caption && <span>{photo.caption}</span>}</button>)}
+        </div></dd></div>}
         {defaultExtraParameters(view.definition).map(field => <div key={field.id}><dt>{field.name}{field.unit ? ` (${field.unit})` : ""}</dt><dd>{view.values[field.id] || "—"}</dd></div>)}
       </dl><div className="form-actions"><Button variant="secondary" onClick={() => setView(null)}>Close</Button></div>
+    </Modal>}
+    {viewPhoto && <Modal open title="Photo of work done" onClose={() => setViewPhoto(null)} className="diary-photo-dialog">
+      <CloudMediaImage path={viewPhoto.path} alt={viewPhoto.caption || "Work photo"} className="diary-photo-large" />
+      {viewPhoto.caption && <p>{viewPhoto.caption}</p>}
+      <div className="form-actions"><Button variant="secondary" onClick={() => setViewPhoto(null)}>Close</Button></div>
     </Modal>}
     {editing && <WorkDiaryForm key={editing === "new" ? `new:${projectId}` : editing.id}
       projectId={projectId} entries={entries} record={editing === "new" ? undefined : editing}
@@ -247,12 +264,15 @@ function WorkDiaryForm({ projectId, entries, record, onClose, onOpenExisting }: 
   const [date, setDate] = useState(record?.date ?? businessDay());
   const [lines, setLines] = useState<string[]>(record ? workLines(record) : [""]);
   const [remarks, setRemarks] = useState(record?.values.remarks ?? "");
+  const [photos, setPhotos] = useState(record?.diaryPhotos ?? []);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState("");
   const [extra, setExtra] = useState<TrackingValues>(record?.values ?? {});
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const existing = entries.find(row => row.date === date && row.id !== record?.id);
   async function save(event: React.FormEvent) {
-    event.preventDefault(); if (saving) return; setError("");
+    event.preventDefault(); if (saving || photoBusy) return; setError("");
     try {
       entryWindow.check(date);
       if (existing) throw new Error("A daily note already exists for this date. Open it from the records list.");
@@ -264,11 +284,30 @@ function WorkDiaryForm({ projectId, entries, record, onClose, onOpenExisting }: 
       const stamp = new Date().toISOString();
       await saveOperationalRecord("defaultTrackingEntries", {
         id: record?.id ?? newId(), projectId, metricId: "daily-work-notes",
-        definition, values, date, createdAt: record?.createdAt ?? stamp, updatedAt: stamp,
+        definition, values, date, diaryPhotos: photos,
+        createdAt: record?.createdAt ?? stamp, updatedAt: stamp,
       });
       toast.success("Daily note saved."); onClose();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save the record."); }
     finally { setSaving(false); }
+  }
+  async function addPhotos(files: FileList | null) {
+    if (!files?.length || photoBusy) return;
+    setPhotoError(""); setPhotoBusy(true);
+    try {
+      const selected = Array.from(files);
+      if (photos.length + selected.length > 8) throw new Error("Choose up to eight photos per daily note.");
+      const prepared: NonNullable<VersionedTrackingEntry["diaryPhotos"]> = [];
+      for (let index = 0; index < selected.length; index++) {
+        try {
+          prepared.push({ id: newId(), path: await preparePhoto(selected[index]), caption: "" });
+        } catch (cause) {
+          throw new Error(`Photo ${index + 1} could not be prepared: ${cause instanceof Error ? cause.message : "Try a different image."}`);
+        }
+      }
+      setPhotos(current => [...current, ...prepared]);
+    } catch (cause) { setPhotoError(cause instanceof Error ? cause.message : "Could not add photos."); }
+    finally { setPhotoBusy(false); }
   }
   return <Modal open title={`${record ? "Edit" : "Add"} Work Diary`} onClose={onClose} className="work-entry-modal"
     description="Record the works completed on this date.">
@@ -284,13 +323,34 @@ function WorkDiaryForm({ projectId, entries, record, onClose, onOpenExisting }: 
         </div>)}
         <Button type="button" variant="secondary" onClick={() => setLines(current => [...current, ""])}><Plus size={16} />Add work line</Button>
         <Field label="General remarks"><textarea value={remarks} maxLength={2000} onChange={event => setRemarks(event.target.value)} /></Field>
+        <div className="diary-photo-section"><strong>Photos of work done <span className="muted">(optional)</span></strong>
+          <div className="diary-photo-choices">
+            <label className="btn btn-secondary"><ImagePlus size={16} />Choose photos
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={photoBusy || saving}
+                onChange={event => { void addPhotos(event.target.files); event.target.value = ""; }} />
+            </label>
+            <label className="btn btn-secondary"><Camera size={16} />Take photo
+              <input type="file" accept="image/*" capture="environment" disabled={photoBusy || saving}
+                onChange={event => { void addPhotos(event.target.files); event.target.value = ""; }} />
+            </label>
+          </div>
+          {photoBusy && <small role="status">Preparing photos…</small>}
+          {photoError && <small className="field-error" role="alert">{photoError}</small>}
+          {!!photos.length && <div className="diary-photo-grid">{photos.map((photo, index) => <div className="diary-photo-draft" key={photo.id}>
+            <CloudMediaImage path={photo.path} alt={`Work photo ${index + 1} preview`} />
+            <Field label={`Caption for photo ${index + 1}`}><input value={photo.caption} maxLength={160}
+              onChange={event => setPhotos(current => current.map(item => item.id === photo.id ? { ...item, caption: event.target.value } : item))} /></Field>
+            <Button type="button" variant="secondary" disabled={saving} onClick={() => setPhotos(current => current.filter(item => item.id !== photo.id))}
+              aria-label={`Remove photo ${index + 1}`}><Trash2 size={16} />Remove</Button>
+          </div>)}</div>}
+        </div>
         {!!defaultExtraParameters(definition).length && <DefaultTrackingFields config={definition} values={extra} onChange={setExtra} isNew={!record} />}
       </div>
       {existing && <div className="info-note" role="alert"><p>A daily note already exists for {displayDate(date)}.</p>
         <Button type="button" variant="secondary" onClick={() => onOpenExisting(existing)}>View existing entry</Button></div>}
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="form-actions"><Button type="button" variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button>
-        <Button type="submit" disabled={saving || !!existing || entryWindow.locked || entryWindow.isDateLocked(date)}>{saving ? "Saving…" : "Save record"}</Button></div>
+        <Button type="submit" disabled={saving || photoBusy || !!existing || entryWindow.locked || entryWindow.isDateLocked(date)}>{saving ? "Saving…" : "Save record"}</Button></div>
     </form>
   </Modal>;
 }

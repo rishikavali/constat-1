@@ -80,6 +80,7 @@ import {
   queueMediaCleanup,
   retryPendingMediaCleanup,
   uploadRecordMedia,
+  uploadDiaryMedia,
   type MediaRecord,
 } from "@/lib/supabase/media";
 
@@ -1482,6 +1483,13 @@ export function StoreProvider({
     let uploaded: string[] = [];
     if (cloudCollection === "defaultTrackingEntries") {
       const entry = cloudRecord as RecordFor<"defaultTrackingEntries">;
+      if (entry.metricId === "daily-work-notes") {
+        const media = await uploadDiaryMedia(
+          supabase, entry.diaryPhotos ?? [], organizationId, projectId, entry.id,
+        );
+        nextRecord = { ...entry, diaryPhotos: media.photos };
+        uploaded = media.uploaded;
+      }
       const source = versionedMediaRecord(entry);
       if (source) {
         const media = await uploadRecordMedia(
@@ -1553,6 +1561,13 @@ export function StoreProvider({
         };
       });
       if (previous && cloudCollection === "defaultTrackingEntries") {
+        const beforeDiary = previous as RecordFor<"defaultTrackingEntries">;
+        const afterDiary = saved as RecordFor<"defaultTrackingEntries">;
+        if (beforeDiary.metricId === "daily-work-notes") {
+          const retained = new Set((afterDiary.diaryPhotos ?? []).map(photo => photo.path));
+          await removePrivateMedia(supabase, (beforeDiary.diaryPhotos ?? [])
+            .map(photo => photo.path).filter(path => !retained.has(path)));
+        }
         const before = versionedMediaRecord(
           previous as RecordFor<"defaultTrackingEntries">,
         );
