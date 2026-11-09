@@ -47,7 +47,7 @@ export function WorkRecordsPage({ projectId, kind }: { projectId: string; kind: 
 
 function WorkLogPage({ projectId }: { projectId: string }) {
   const [historyOpen, setHistoryOpen] = useState(false);
-  return historyOpen ? <><Button variant="secondary" onClick={() => setHistoryOpen(false)}>Back to Work Sheet</Button>
+  return historyOpen ? <><button type="button" className="work-sheet-history-action" onClick={() => setHistoryOpen(false)}>← Work Sheet</button>
     <LegacyWorkLogPage projectId={projectId} /></> :
     <WorkSheetPage projectId={projectId} onOpenHistory={() => setHistoryOpen(true)} />;
 }

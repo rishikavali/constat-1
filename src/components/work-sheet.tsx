@@ -12,7 +12,8 @@ import { displayDate, number } from "@/lib/format";
 import { newId } from "@/lib/id";
 import { canWrite } from "@/lib/permissions";
 import { siteTrackingWorkspace } from "@/lib/tracking-workspace";
-import { isWorkItem, legacyWorkTotals, workItemTotals, WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
+import { visibleWorkItems } from "@/lib/work-item-selection";
+import { workItemTotals, WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
 import { CompactRecordActions } from "./compact-record-actions";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { CompactRecordPeriod } from "./compact-record-period";
@@ -24,20 +25,17 @@ const quantityText = (totals: { unit: string; quantity: number }[]) => totals.le
   ? totals.map(row => `${number(row.quantity)}${row.unit ? ` ${row.unit}` : ""}`).join(" · ") : "—";
 
 export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string; onOpenHistory: () => void }) {
-  const { db, role, readOnly, trackingViewMetricIds } = useStore();
+  const { db, role, readOnly, trackingViewMetricIds, trackingMetricIds } = useStore();
   const [adding, setAdding] = useState(false);
   const config = defaultMetricConfiguration(db, projectId, "work-log");
-  const settings = siteTrackingWorkspace(db, projectId);
-  const configured = settings.customItems.filter(item => item.group === "Daily Work" && !item.hidden);
-  const items = db.customTrackingDefinitions.filter(definition => definition.projectId === projectId &&
-    configured.some(item => item.definitionId === definition.id) && isWorkItem(definition) &&
-    (trackingViewMetricIds === null || trackingViewMetricIds.includes(`custom:${definition.id}`)));
+  const viewMetricIds = trackingViewMetricIds ?? trackingMetricIds;
+  const items = visibleWorkItems(db, projectId, viewMetricIds);
   const historical = db.defaultTrackingEntries.filter(entry => entry.projectId === projectId && entry.metricId === "work-log");
-  const legacy = (trackingViewMetricIds === null || trackingViewMetricIds.includes("work-log")) ? legacyWorkTotals(historical) : [];
-  const rows = [
-    ...items.map(item => ({ id: item.id, name: item.name, href: `/custom-tracking/${encodeURIComponent(item.id)}`, totals: workItemTotals(item, db.customTrackingEntries) })),
-    ...legacy.map(item => ({ id: `legacy:${item.id}`, name: item.description, href: "", totals: item.totals })),
-  ];
+  const canViewHistory = viewMetricIds === null || viewMetricIds.includes("work-log");
+  const rows = items.map(item => ({
+    id: item.id, name: item.label, href: item.href,
+    totals: workItemTotals(item.definition, db.customTrackingEntries),
+  }));
   const canConfigure = !readOnly && role === "Super Admin";
   return <div className="work-records-page work-sheet-page">
     <PageHeading title={config.name} description="Review work executed to date, by item."
@@ -51,13 +49,14 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
       <p>{canConfigure ? "Add a work item with its description and unit to begin recording quantities." : "A site administrator can add work items here."}</p>
       {canConfigure && <Button variant="secondary" onClick={() => setAdding(true)}>Add work item</Button>}
     </div> : <div className="work-sheet-summary"><div className="work-boq-scroll"><table className="work-sheet-table"><thead><tr>
-      <th scope="col">S.No.</th><th scope="col">Description of work</th><th scope="col">Total quantity executed so far</th>
+      <th scope="col">S.No.</th><th scope="col">Description of work</th><th scope="col">Quantity executed to date</th>
     </tr></thead><tbody>{rows.map((row, index) => <tr key={row.id}>
-      <td>{index + 1}</td><td>{row.href ? <Link href={row.href}>{row.name}</Link> : <button type="button" className="text-action" onClick={onOpenHistory}>{row.name}</button>}</td>
+      <td>{index + 1}</td><td><Link href={row.href}>{row.name}</Link></td>
       <td>{quantityText(row.totals)}</td>
     </tr>)}</tbody></table></div></div>}
-    {!!historical.length && <div className="work-sheet-history-link"><Button variant="secondary" onClick={onOpenHistory}>Earlier dated sheets</Button>
-      <p>Earlier sheets remain available with their recorded quantities, remarks and units.</p></div>}
+    {canViewHistory && historical.length > 0 && <div className="work-sheet-history-link">
+      <button type="button" className="work-sheet-history-action" onClick={onOpenHistory}>Earlier dated sheets</button>
+    </div>}
     {adding && <AddWorkItem projectId={projectId} onClose={() => setAdding(false)} />}
   </div>;
 }

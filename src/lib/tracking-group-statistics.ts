@@ -20,6 +20,7 @@ import {
   versionedNumericSummaries,
 } from "./versioned-tracking";
 import { visibleTrackingGroups } from "./tracking-group-navigation";
+import { visibleWorkItems } from "./work-item-selection";
 
 export type GroupMetric = ReturnType<
   typeof visibleTrackingGroups
@@ -67,7 +68,17 @@ export function groupMetricStatistics(
   item: GroupMetric,
   from: string,
   to: string,
+  viewMetricIds: readonly string[] | null = null,
 ) {
+  if (item.id === "work-log") {
+    const count = visibleWorkItems(db, site, viewMetricIds).length;
+    return {
+      values: [{ key: "active-work-items", label: "Active work items", unit: "", value: count }],
+      count,
+      latest: "",
+      note: "",
+    };
+  }
   const within = (row: { createdAt: string; date?: unknown }) =>
     inRange(recordDay(row), from, to);
   const values: MetricStatistic[] = [];
@@ -176,7 +187,6 @@ export function groupMetricStatistics(
       note =
         "Standard summaries include compatible records only. Configured totals retain each version’s units.";
 
-    if (id === "work-log" && dates.length) values.push({ key: "work-items", label: "Work items", unit: "", value: dates.length });
     if (id === "daily-work-notes" && dates.length) values.push({ key: "daily-notes", label: "Daily notes", unit: "", value: dates.length });
     for (const row of versionedNumericSummaries(db, site, from, to).filter(
       (r) => r.key.startsWith(`default:${id}:`),

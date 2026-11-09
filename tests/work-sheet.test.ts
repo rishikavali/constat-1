@@ -5,6 +5,9 @@ import { siteTrackingWorkspace, workspaceTrackingItems } from "@/lib/tracking-wo
 import { customMetricSnapshot, type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/custom-tracking";
 import { isWorkItem, legacyWorkTotals, workItemTotals, WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
+import { visibleWorkItems } from "@/lib/work-item-selection";
+import { visibleTrackingGroups } from "@/lib/tracking-group-navigation";
+import { groupMetricStatistics } from "@/lib/tracking-group-statistics";
 import type { VersionedTrackingEntry } from "@/lib/versioned-tracking";
 
 const stamp = "2026-11-09T12:00:00.000Z";
@@ -25,6 +28,40 @@ const entry = (id: string, date: string, quantity: string, definition = item): C
 });
 
 describe("Work Sheet identity and totals", () => {
+  it("uses active sidebar items for the period-independent overview count and sheet", () => {
+    const repo = new Repository({ read: () => null, write: () => {} });
+    repo.setAccessProvider(() => ({ role: "Super Admin", projectIds: [] }));
+    repo.replace(createSeed("data:image/png;base64,test"));
+    const before = structuredClone(repo.getSnapshot());
+    const workSheet = visibleTrackingGroups(before, site, null, true)
+      .find(group => group.id === "Daily Work")!.items.find(row => row.id === "work-log")!;
+    const historical: VersionedTrackingEntry = {
+      id: "earlier-row", projectId: site, metricId: "work-log",
+      definition: defaultMetricConfiguration(before, site, "work-log"), date: "2026-10-01",
+      values: { date: "2026-10-01", description: "Earlier excavation", quantity: "3", unit: "m³", remarks: "" },
+      createdAt: stamp, updatedAt: stamp,
+    };
+    before.defaultTrackingEntries.push(historical);
+    expect(visibleWorkItems(before, site, null)).toHaveLength(0);
+    expect(groupMetricStatistics(before, site, workSheet, "2026-11-01", "2026-11-09").values)
+      .toEqual([{ key: "active-work-items", label: "Active work items", unit: "", value: 0 }]);
+
+    repo.saveTrackingMetric(item, "Daily Work");
+    const active = structuredClone(repo.getSnapshot());
+    active.defaultTrackingEntries.push(historical);
+    const permitted = ["work-log", `custom:${item.id}`];
+    const selected = visibleWorkItems(active, site, permitted);
+    expect(selected.map(row => [row.label, row.href])).toEqual([["Excavation", `/custom-tracking/${item.id}`]]);
+    expect(groupMetricStatistics(active, site, workSheet, "2026-10-01", "2026-10-01", permitted).count).toBe(1);
+    expect(groupMetricStatistics(active, site, workSheet, "2026-11-09", "2026-11-09", permitted).count).toBe(1);
+    expect(visibleWorkItems(active, site, ["work-log"])).toHaveLength(0);
+    expect(groupMetricStatistics(active, site, workSheet, "", "", ["work-log"]).count).toBe(0);
+    expect(visibleWorkItems(active, site, [`custom:${item.id}`])).toHaveLength(1);
+    const settings = siteTrackingWorkspace(active, site);
+    active.trackingWorkspaces = [{ ...settings, customItems: settings.customItems.map(row => ({ ...row, hidden: true })) }];
+    expect(visibleWorkItems(active, site, permitted)).toHaveLength(0);
+  });
+
   it("starts empty, creates one sidebar metric, and totals saved entries across reporting dates", () => {
     const repo = new Repository({ read: () => null, write: () => {} });
     repo.setAccessProvider(() => ({ role: "Super Admin", projectIds: [] }));

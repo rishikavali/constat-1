@@ -1259,12 +1259,15 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .work-sheet-table th { background: var(--surface); font-size: 12px; font-weight: 650; }
 .work-sheet-table tr:last-child td { border-bottom: 0; }
 .work-sheet-table th:first-child, .work-sheet-table td:first-child { width: 64px; text-align: center; }
-.work-sheet-table th:last-child, .work-sheet-table td:last-child { width: 34%; }
+.work-sheet-table th:last-child, .work-sheet-table td:last-child { width: 34%; text-align: right; }
 .work-sheet-table a, .work-sheet-table .text-action { color: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 .work-sheet-table .text-action { border: 0; padding: 0; background: none; cursor: pointer; font: inherit; text-align: left; }
 .work-sheet-empty { padding: 22px; }
-.work-sheet-empty p, .work-sheet-history-link p { margin: 7px 0 12px; color: var(--muted); }
+.work-sheet-empty p { margin: 7px 0 12px; color: var(--muted); }
 .work-sheet-history-link { margin-top: 14px; }
+.work-sheet-history-action { border: 0; padding: 3px 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.work-sheet-history-action:hover { color: var(--foreground); }
+.work-sheet-history-action:focus-visible { outline: 2px solid var(--foreground); outline-offset: 3px; }
 .work-type-list { display: grid; gap: 8px; max-height: 42vh; overflow-y: auto; }
 .work-type-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
 .work-type-item > div:first-child { min-width: 0; overflow-wrap: anywhere; }

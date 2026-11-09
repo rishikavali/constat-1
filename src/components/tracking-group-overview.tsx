@@ -179,6 +179,8 @@ function MetricCard({
             )}
           </>
         )
+      ) : item.id === "work-log" ? (
+        <StatisticValues values={summary.values} inlineUnits />
       ) : !summary.count ? (
         <p className="hint">No records for this period.</p>
       ) : (
@@ -196,7 +198,7 @@ function MetricCard({
         </>
       )}
       <span className="group-stat-records">
-        View records <span aria-hidden="true">→</span>
+        {item.id === "work-log" ? "Open Work Sheet" : item.id === "daily-work-notes" ? "Open Work Diary" : "View records"} <span aria-hidden="true">→</span>
       </span>
       </Link>
       {guidance && <OverviewInfo label={item.label}>{guidance}</OverviewInfo>}
@@ -215,14 +217,14 @@ export function TrackingGroupOverview({
   empty: React.ReactNode;
   groupId: string;
 }) {
-  const { db } = useStore();
+  const { db, trackingViewMetricIds, trackingMetricIds } = useStore();
   const { from, to, period } = useReportingPeriod();
   const multiDay = period.preset === "All time" || from !== to;
   const materials = groupId === "Materials";
   const active = useMemo(() => activeGroupMetrics(db, items), [db, items]);
   const summaries = useMemo(
-    () => active.map((item) => ({ item, summary: groupMetricStatistics(db, projectId, item, from, to) })),
-    [active, db, projectId, from, to],
+    () => active.map((item) => ({ item, summary: groupMetricStatistics(db, projectId, item, from, to, trackingViewMetricIds ?? trackingMetricIds) })),
+    [active, db, projectId, from, to, trackingViewMetricIds, trackingMetricIds],
   );
   const content = (
     <>

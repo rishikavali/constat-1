@@ -2,6 +2,7 @@ import { z } from "zod";
 import { projectBase, required } from "./schema-fields";
 import type { Database } from "./models";
 import { trackingParameterSchema } from "./custom-tracking";
+import { isWorkItem } from "./work-sheet";
 import catalog from "./default-tracking-catalog.json";
 
 export const trackingGroups = [
@@ -343,6 +344,7 @@ export function workspaceTrackingItems(db: Database, projectId: string) {
     );
     return definition &&
       !item.hidden &&
+      (definition.status === "Active" || !isWorkItem(definition)) &&
       !(settings.hiddenGroups ?? []).includes(item.group) &&
       !(settings.deletedGroups ?? []).some((id) => id === item.group)
       ? [
