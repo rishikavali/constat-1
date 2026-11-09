@@ -1255,7 +1255,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .work-boq-history { display: block; margin-top: 3px; color: var(--muted); }
 .work-boq-extras { margin-top: 12px; }
 .work-sheet-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.work-sheet-table th, .work-sheet-table td { padding: 12px 14px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.work-sheet-table th, .work-sheet-table td { padding: 12px 14px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
 .work-sheet-table th { background: var(--surface); font-size: 12px; font-weight: 650; }
 .work-sheet-table tr:last-child td { border-bottom: 0; }
 .work-sheet-table th:first-child, .work-sheet-table td:first-child { width: 64px; text-align: center; }
@@ -1287,7 +1287,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .work-boq-table th:nth-child(2) { width: 30%; }
   .work-boq-table th:nth-child(3) { width: 22%; }
   .work-sheet-table th, .work-sheet-table td { padding: 10px 8px; }
-  .work-sheet-table th:first-child, .work-sheet-table td:first-child { width: 48px; }
+  .work-sheet-table th:first-child, .work-sheet-table td:first-child { width: 54px; padding-inline: 4px; white-space: nowrap; }
   .work-sheet-table th:last-child, .work-sheet-table td:last-child { width: 38%; }
   .work-entry-modal .form-actions { position: sticky; bottom: -20px; z-index: 2; padding: 12px 0 max(18px, env(safe-area-inset-bottom, 0px)); background: var(--surface); }
   :root[data-theme="dark"] .work-entry-modal .form-actions { background: var(--background); }
