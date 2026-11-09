@@ -116,7 +116,8 @@ describe("individual Daily Work activities", () => {
     const html = renderToStaticMarkup(
       createElement(WorkActivitiesPage, { projectId: site }),
     );
-    expect(html).toContain("No work activities yet");
+    expect(html).toContain("BOQ Sheet");
+    expect(html).toContain("Work Diary");
     expect(html).not.toContain("Add work activity");
     expect(html).toContain('href="/work"');
     const legacy = {
@@ -149,7 +150,7 @@ describe("individual Daily Work activities", () => {
       workspaceTrackingItems(db, site)
         .filter((item) => item.group === "Daily Work")
         .map((item) => item.label),
-    ).toEqual(["Earthwork", "Blasting"]);
+    ).toEqual(["BOQ Sheet", "Work Diary", "Earthwork", "Blasting"]);
     expect(
       db.customTrackingEntries.filter((row) => row.definitionId === "earth"),
     ).toHaveLength(2);
@@ -188,6 +189,18 @@ describe("individual Daily Work activities", () => {
     );
     expect(html).toContain('href="/custom-tracking/earth"');
     expect(html).toContain('href="/custom-tracking/blast"');
+  });
+  it("keeps a Steel work-output metric separate from Materials inventory Steel", () => {
+    const repo = setup();
+    repo.saveTrackingMetric(definition("steel-output", "Steel"), "Daily Work");
+    repo.reload();
+    const items = workspaceTrackingItems(repo.getSnapshot(), site);
+    expect(items.find(item => item.id === "custom:steel-output")).toMatchObject({
+      label: "Steel", group: "Daily Work", href: "/custom-tracking/steel-output",
+    });
+    expect(items.find(item => item.id === "steel")).toMatchObject({
+      label: "Steel", group: "Materials", href: "/steel",
+    });
   });
   it("uses explicit per-activity employee grants and rejects revocation, other-site entry and configuration", () => {
     const repo = setup();
@@ -233,7 +246,7 @@ describe("individual Daily Work activities", () => {
       createElement(WorkActivitiesPage, { projectId: site }),
     );
     expect(html).not.toContain("Save activity");
-    expect(html).toContain('href="/work"');
+    expect(html).not.toContain('href="/work"');
   });
   it("does not open a new activity editor for read-only or hidden groups", () => {
     const repo = setup();

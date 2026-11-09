@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createSeed } from "@/lib/seed";
 import { Repository } from "@/lib/repository";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
-import { addMissingTrackingDefaults, correctWorkDiaryHierarchy, missingTrackingDefaults, siteTrackingWorkspace, workspaceTrackingGroups, workspaceTrackingItems } from "@/lib/tracking-workspace";
+import { addMissingTrackingDefaults, correctWorkDiaryHierarchy, missingTrackingDefaults, siteTrackingWorkspace, workspaceTrackingGroups, workspaceTrackingItems, type TrackingWorkspace } from "@/lib/tracking-workspace";
 import { draftsFor, sheetsFor } from "@/components/work-records";
 
 const memory = () => { let value: string | null = null; return { read: () => value, write: (next: string) => { value = next; } }; };
@@ -16,6 +16,27 @@ function setup() {
 }
 
 describe("Work Log and Work Diary defaults", () => {
+  it("renames the default group and BOQ child without changing IDs, history, or custom names", () => {
+    const { repo, site } = setup();
+    const before = siteTrackingWorkspace(repo.getSnapshot(), site);
+    const beforeEntries = structuredClone(repo.getSnapshot().defaultTrackingEntries);
+    const boqConfig = defaultMetricConfiguration(repo.getSnapshot(), site, "work-log");
+    const old: TrackingWorkspace = { ...before,
+      defaultGroupOverrides: [{ id: "Daily Work", name: "Daily Work", description: "" }],
+      defaultMetricOverrides: [{ ...boqConfig, name: "Work Log" }],
+    };
+    const renamed = correctWorkDiaryHierarchy(old);
+    expect(renamed.defaultGroupOverrides?.[0]).toMatchObject({ id: "Daily Work", name: "Work Log" });
+    expect(renamed.defaultMetricOverrides?.[0]).toMatchObject({ id: "work-log", name: "BOQ Sheet" });
+    expect(correctWorkDiaryHierarchy(renamed)).toEqual(renamed);
+    expect(repo.getSnapshot().defaultTrackingEntries).toEqual(beforeEntries);
+    const customized = correctWorkDiaryHierarchy({ ...old,
+      defaultGroupOverrides: [{ id: "Daily Work", name: "Site progress", description: "" }],
+      defaultMetricOverrides: [{ ...boqConfig, name: "Measured work" }],
+    });
+    expect(customized.defaultGroupOverrides?.[0].name).toBe("Site progress");
+    expect(customized.defaultMetricOverrides?.[0].name).toBe("Measured work");
+  });
   it("moves the existing diary metric without replacing its ID or reviving removed custom content", () => {
     const { repo, site } = setup();
     const before = siteTrackingWorkspace(repo.getSnapshot(), site);

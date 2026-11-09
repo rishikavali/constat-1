@@ -282,7 +282,7 @@ export function AppShell() {
   useEffect(() => {
     document.title = pathname === "/my-sites" ? "My Sites — ConStat"
       : pathname === "/custom-tracking" || pathname.startsWith("/custom-tracking/") ? "Manage Metrics — ConStat"
-      : pathname === "/work-activities" || pathname.startsWith("/work-activities/") ? "Daily Work — ConStat"
+      : pathname === "/work-activities" || pathname.startsWith("/work-activities/") ? "Work Log — ConStat"
       : pathname === "/help" || pathname.startsWith("/help/") ? "Help — ConStat"
       : pathname === "/profile" ? "Profile — ConStat"
       : "ConStat — Construction Statistics Tracker";

@@ -15,7 +15,7 @@ export function TrackingOverviewHeader({
   const { db, role, readOnly } = useStore();
   const [adding, setAdding] = useState(false);
   const canManage = role === "Super Admin" && !readOnly && workspaceTrackingGroups(siteTrackingWorkspace(db, projectId)).some((group) => group.id === groupId && !group.hidden);
-  const addLabel = groupId === "Daily Work" ? "Add work activity" : "Add metric";
+  const addLabel = groupId === "Daily Work" ? "Add tracking metric" : "Add metric";
   return <>
     <OverviewHeader title={title} description={description} action={canManage && (
       <DropdownMenu.Root modal={false}>

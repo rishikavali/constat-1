@@ -11,7 +11,7 @@ export async function generateMetadata({
     : slug[0] === "help" ? { title: "Help — ConStat" }
     : slug.length === 1 && slug[0] === "my-sites"
       ? { title: "My Sites — ConStat" }
-      : slug.length === 1 && slug[0] === "profile" ? { title: "Profile — ConStat" } : slug[0] === "work-activities" ? { title: "Daily Work — ConStat" } : {};
+      : slug.length === 1 && slug[0] === "profile" ? { title: "Profile — ConStat" } : slug[0] === "work-activities" ? { title: "Work Log — ConStat" } : {};
 }
 
 export default function Page() {

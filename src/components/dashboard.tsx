@@ -337,7 +337,7 @@ function DashboardResults({ projectId, options, visibleTotalIds, totalsReady }: 
     },
     workStatus === "ready" && customStatus === "ready" && workActivityIds.size > 0 && (operations.activities + configuredWorkCount) > 0 && {
       id: "work",
-      label: groupText("Daily Work", "Daily Work"),
+      label: groupText("Daily Work", "Work Log"),
       href: "/work-activities",
       detail: `${number(operations.activities + configuredWorkCount)} ${operations.activities + configuredWorkCount === 1 ? "activity" : "activities"}`,
     },
@@ -746,8 +746,8 @@ function DashboardResults({ projectId, options, visibleTotalIds, totalsReady }: 
               )}
               {workStatus === "ready" && customStatus === "ready" && hasOtherOperations && !presence.work &&
                 configuredWorkCount === 0 && workActivityIds.size > 0 && (
-                  <DashboardEmptySection title={groupText("Daily Work", "Daily Work")}
-                    message="No work activities for this period." href="/work-activities" action="View daily work" />
+                  <DashboardEmptySection title={groupText("Daily Work", "Work Log")}
+                    message="No work activities for this period." href="/work-activities" action="View Work Log" />
                 )}
             </div>
           )}

@@ -34,7 +34,7 @@ const entryScreens = [
   },
   {
     id: "work",
-    label: "Daily Work",
+    label: "Work Log",
     href: "/work-activities",
     collection: "workLogs",
     source: "customTracking",
@@ -93,7 +93,7 @@ export function todayOnSiteItems(
     )
     .map((item) => ({
       ...item,
-      ...(item.id === "work" ? { label: siteTrackingWorkspace(db, projectId).defaultGroupOverrides?.find(group => group.id === "Daily Work")?.name ?? "Daily Work" } : {}),
+      ...(item.id === "work" ? { label: siteTrackingWorkspace(db, projectId).defaultGroupOverrides?.find(group => group.id === "Daily Work")?.name ?? "Work Log" } : {}),
       ...(item.id!=="materials" && item.id!=="work"?{label:defaultMetricLabel(db,projectId,item.id as DefaultMetricId,item.label),action:siteTrackingWorkspace(db,projectId).defaultMetricOverrides?.some(row=>row.id===item.id)?`Record ${defaultMetricLabel(db,projectId,item.id as DefaultMetricId)}`:item.action}:{}),
       ...(item.id === "materials"
         ? {

@@ -89,7 +89,7 @@ test("Daily Work and custom groups expose the same small menu at mobile widths",
     ["/tracking-groups/Attendance", "Workforce", "Add metric"],
     ["/tracking-groups/Materials", "Materials", "Add metric"],
     ["/tracking-groups/Accounts", "Accounts", "Add metric"],
-    ["/work-activities", "Daily Work", "Add work activity"],
+    ["/work-activities", "Work Log", "Add tracking metric"],
     ["/tracking-groups/Site%20Operations", "Site Operations", "Add metric"],
     ["/tracking-groups/mess", "Mess", "Add metric"],
   ];

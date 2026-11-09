@@ -296,7 +296,7 @@ export function TrackingWorkspaceSettings({
       <div className="tracking-workspace-groups" aria-busy={busy}>
         {displayedGroups.map(({ group, items, total }) => {
           const expanded = term ? (searchExpansion[group.id] ?? true) : expandedGroup === group.id;
-          return <TrackingAccordion key={group.id} id={`manage-group-${encodeURIComponent(group.id)}`} title={group.name} count={`${total} ${group.id === "Daily Work" ? (total === 1 ? "activity" : "activities") : (total === 1 ? "metric" : "metrics")}`} expanded={expanded} onToggle={() => {
+          return <TrackingAccordion key={group.id} id={`manage-group-${encodeURIComponent(group.id)}`} title={group.name} count={`${total} ${total === 1 ? "metric" : "metrics"}`} expanded={expanded} onToggle={() => {
             if (term) setSearchExpansion((current) => ({ ...current, [group.id]: !expanded }));
             else setExpandedGroup((current) => current === group.id ? null : group.id);
           }} actions={isAdmin && <TrackingActionMenu name={`${group.name} group`} disabled={busy} onEdit={() => setGroupEditor({ group, settings })} onRemove={() => removeGroup(group)} />}>
@@ -310,14 +310,14 @@ export function TrackingWorkspaceSettings({
                 </div>}
               </li>)}
             </ul>
-            {!items.length && <p className="tracking-workspace-empty">{total === 0 ? group.id === "Daily Work" ? "No work activities yet. Add a work activity to start recording this site's work." : "No active metrics. Add a metric or restore one below." : "No matching metrics or activities in this group."}</p>}
-            {isAdmin && <Button variant="secondary" className="tracking-group-add" disabled={busy} aria-label={group.id === "Daily Work" ? "Add work activity" : `Add metric to ${group.name}`} onClick={() => onEditMetric("new", group.id)}><Plus size={15} /> {group.id === "Daily Work" ? "Add work activity" : "Add metric"}</Button>}
-            {group.id === "Daily Work" && <p className="hint"><Link href="/work-activities">Work activities & earlier records</Link></p>}
+            {!items.length && <p className="tracking-workspace-empty">{total === 0 ? "No active metrics. Add a metric or restore one below." : "No matching metrics in this group."}</p>}
+            {isAdmin && <Button variant="secondary" className="tracking-group-add" disabled={busy} aria-label={group.id === "Daily Work" ? "Add tracking metric" : `Add metric to ${group.name}`} onClick={() => onEditMetric("new", group.id)}><Plus size={15} /> {group.id === "Daily Work" ? "Add tracking metric" : "Add metric"}</Button>}
+            {group.id === "Daily Work" && <p className="hint"><Link href="/work-activities">Work Log & earlier records</Link></p>}
           </TrackingAccordion>;
         })}
       </div>
       {!term && !layout.active.length && <p className="tracking-workspace-empty">No active groups. Add a group, restore one below, or load defaults.</p>}
-      {term && !hasResults && <p className="tracking-search-empty" role="status">No groups, metrics or work activities match “{query}”.</p>}
+      {term && !hasResults && <p className="tracking-search-empty" role="status">No groups or metrics match “{query}”.</p>}
       {(!term || removedMatches) && <div className="tracking-archive">
         <TrackingAccordion title="Removed items" count={`(${layout.removedGroups.length + layout.removedMetrics.length})`} expanded={!!removedExpanded} onToggle={() => setRemovedOpen((current) => !current)} className="tracking-archive-accordion">
           {!removedGroups.length && !removedMetrics.length && <p className="tracking-workspace-empty">No removed items.</p>}

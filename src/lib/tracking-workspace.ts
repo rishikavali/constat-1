@@ -20,7 +20,7 @@ export const defaultTrackingGroups = trackingGroups.filter(
 );
 // The former Attendance ID stays stable so existing custom placements and preferences survive.
 export const trackingGroupName = (id: string) =>
-  id === "Attendance" ? "Workforce" : id;
+  id === "Attendance" ? "Workforce" : id === "Daily Work" ? "Work Log" : id;
 export type TrackingGroup = string;
 export const trackingGroupSchema = z.object({
   id: z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/),
@@ -104,7 +104,7 @@ export const trackingItems = [
   { id: "stores", label: "Stores", group: "Site Operations", href: "/stores" },
   // Keep the stable template for old records and configuration versions only.
   { id: "work", legacyOnly: true, label: "Daily Work", group: "Daily Work", href: "/work" },
-  { id: "work-log", label: "Work Log", group: "Daily Work", href: "/work-log" },
+  { id: "work-log", label: "BOQ Sheet", group: "Daily Work", href: "/work-log" },
   { id: "daily-work-notes", label: "Work Diary", group: "Daily Work", href: "/daily-work-notes" },
   {
     id: "accounts",
@@ -224,9 +224,8 @@ export const trackingWorkspaceSchema = z
   });
 export type TrackingWorkspace = z.infer<typeof trackingWorkspaceSchema>;
 
-// The diary's metric ID and recorded definitions stay unchanged. Only its
-// current placement and default label change. A legacy group survives when
-// another metric or activity still belongs to it.
+// Preserve group/metric IDs and recorded definitions while projecting the
+// current default names. A legacy diary group survives when it has other content.
 export function correctWorkDiaryHierarchy(settings: TrackingWorkspace): TrackingWorkspace {
   const legacyHasContent = settings.customItems.some(item => item.group === "Work Diary") ||
     (settings.defaultMetricOverrides ?? []).some(item => item.id !== "daily-work-notes" && item.group === "Work Diary");
@@ -237,17 +236,21 @@ export function correctWorkDiaryHierarchy(settings: TrackingWorkspace): Tracking
   const diaryParentHidden = previousDiaryGroup !== "Daily Work" && (settings.hiddenGroups ?? []).includes(previousDiaryGroup);
   const diaryParentDeleted = previousDiaryGroup !== "Daily Work" && (settings.deletedGroups ?? []).includes(previousDiaryGroup as typeof trackingGroups[number]);
   const needsDiaryMove = !!diary && (diary.group !== "Daily Work" || diary.name === "Daily Work Notes");
+  const needsGroupRename = (settings.defaultGroupOverrides ?? []).some(group =>
+    group.id === "Daily Work" && group.name === "Daily Work");
+  const needsBoqRename = (settings.defaultMetricOverrides ?? []).some(item =>
+    item.id === "work-log" && item.name === "Work Log");
   const needsCleanup = !legacyHasContent && (
     legacyHidden || legacyDeleted || (settings.defaultGroupOverrides ?? []).some(group => group.id === "Work Diary")
   );
   const needsHide = diaryParentHidden && !settings.hiddenItems.includes("daily-work-notes");
   const needsDelete = diaryParentDeleted && !(settings.deletedItems ?? []).includes("daily-work-notes");
-  if (!needsDiaryMove && !needsCleanup && !needsHide && !needsDelete) return settings;
+  if (!needsDiaryMove && !needsCleanup && !needsHide && !needsDelete && !needsGroupRename && !needsBoqRename) return settings;
   return {
     ...settings,
-    defaultMetricOverrides: needsDiaryMove ? settings.defaultMetricOverrides?.map(item => item.id === "daily-work-notes"
+    defaultMetricOverrides: settings.defaultMetricOverrides?.map(item => item.id === "daily-work-notes" && needsDiaryMove
       ? { ...item, group: "Daily Work", name: item.name === "Daily Work Notes" ? "Work Diary" : item.name }
-      : item) : settings.defaultMetricOverrides,
+      : item.id === "work-log" && item.name === "Work Log" ? { ...item, name: "BOQ Sheet" } : item),
     hiddenItems: needsHide || needsDelete
       ? [...new Set([...settings.hiddenItems, "daily-work-notes" as const])]
       : settings.hiddenItems,
@@ -256,7 +259,8 @@ export function correctWorkDiaryHierarchy(settings: TrackingWorkspace): Tracking
       : settings.deletedItems,
     hiddenGroups: legacyHasContent ? settings.hiddenGroups : settings.hiddenGroups?.filter(id => id !== "Work Diary"),
     deletedGroups: legacyHasContent ? settings.deletedGroups : settings.deletedGroups?.filter(id => id !== "Work Diary"),
-    defaultGroupOverrides: legacyHasContent ? settings.defaultGroupOverrides : settings.defaultGroupOverrides?.filter(group => group.id !== "Work Diary"),
+    defaultGroupOverrides: (legacyHasContent ? settings.defaultGroupOverrides : settings.defaultGroupOverrides?.filter(group => group.id !== "Work Diary"))
+      ?.map(group => group.id === "Daily Work" && group.name === "Daily Work" ? { ...group, name: "Work Log" } : group),
   };
 }
 

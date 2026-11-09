@@ -34,7 +34,7 @@ export function WorkActivitiesPage({
         title={group.name}
         description={
           group.description ||
-          "Review dated work activity records for your site."
+          "Review recorded work for your site."
         }
       />
       <TrackingGroupOverview
@@ -44,11 +44,11 @@ export function WorkActivitiesPage({
         empty={
           <section className="panel empty">
             <EmptyIllustration kind="work" />
-            <h3>No work activities yet</h3>
+            <h3>No tracking metrics yet</h3>
             <p>
               {canManage
-                ? "Add a work activity and choose the fields your site team needs to record."
-                : "Your Super Admin can add work activities and assign tracking access. Existing history remains available below."}
+                ? "Add a tracking metric and choose the fields your site team needs to record."
+                : "Your Super Admin can add tracking metrics and assign access. Existing history remains available below."}
             </p>
           </section>
         }
@@ -58,8 +58,8 @@ export function WorkActivitiesPage({
           <Link href="/work">Earlier Daily Work records</Link>
         </div>
         <p className="hint">
-          Earlier records keep their original activities, fields and history. New
-          work activities are separate from material stock tracking.
+          Earlier records keep their original activities, fields and history.
+          Work output metrics are separate from material stock tracking.
         </p>
       </> : null}
     </>

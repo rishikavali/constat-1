@@ -84,16 +84,16 @@ export const helpArticles: HelpArticle[] = [
   },
   {
     slug: "tracking-groups-and-daily-work",
-    title: "Tracking groups, metrics and Daily Work",
+    title: "Tracking groups, metrics and Work Log",
     category: "Daily tracking",
     summary: "Open a group from the sidebar and record the work your site actually tracks.",
     steps: [
       "Choose a site from Current project, then expand a tracking group in the sidebar.",
       "Open the metric you need. Use the date controls to inspect the correct workday before adding an entry.",
-      "For Daily Work, open Work activities to define the activities your team records, then use Daily Work to enter progress.",
+      "In Work Log, add tracking metrics for work outputs. BOQ Sheet keeps dated quantities by work type, and Work Diary keeps written notes.",
       "Super Admins can adjust group and metric setup from Settings → Manage Metrics; employees see only their permitted tracking items.",
     ],
-    links: [{ label: "Daily Work", href: "/work" }, { label: "Work activities", href: "/work-activities" }],
+    links: [{ label: "Work Log", href: "/work-activities" }, { label: "BOQ Sheet", href: "/work-log" }, { label: "Work Diary", href: "/daily-work-notes" }],
   },
   {
     slug: "workforce-and-attendance",

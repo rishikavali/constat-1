@@ -63,7 +63,7 @@ function WorkLogPage({ projectId }: { projectId: string }) {
     (!query || sheet.lines.some(line => [line.values.description, line.values.unit, line.values.remarks]
       .some(value => (value ?? "").toLocaleLowerCase().includes(query.toLocaleLowerCase())))));
   const actions = (sheet: WorkSheet) => <CompactRecordActions
-    name={`Work Log for ${displayDate(sheet.date)}`} record={sheet.lines[0]}
+    name={`${config.name} for ${displayDate(sheet.date)}`} record={sheet.lines[0]}
     onView={() => setView(sheet)} onEdit={canEdit ? () => setEditing(sheet) : undefined} />;
   return <div className="work-records-page work-log-page">
     <PageHeading title={config.name} description={config.description}
@@ -88,7 +88,7 @@ function WorkLogPage({ projectId }: { projectId: string }) {
       ]}
       mobileCard={sheet => <div className="work-record-card"><strong>{displayDate(sheet.date)}</strong>
         <p>{sheet.lines.map(line => line.values.description).join(" · ")}</p>{actions(sheet)}</div>} />
-    {view && <Modal open title={`Work Log · ${displayDate(view.date)}`} description="Saved work sheet." className="work-entry-modal" onClose={() => setView(null)}>
+    {view && <Modal open title={`${config.name} · ${displayDate(view.date)}`} description="Saved work sheet." className="work-entry-modal" onClose={() => setView(null)}>
       <WorkBoqSheet lines={view.lines} />
       <div className="form-actions"><Button variant="secondary" onClick={() => setView(null)}>Close</Button></div>
     </Modal>}
@@ -158,7 +158,7 @@ function WorkLogForm({ projectId, entries, types, sheet, onClose, onViewExisting
       setError(`${completed ? `${completed} work item${completed === 1 ? " was" : "s were"} saved. ` : ""}${cause instanceof Error ? cause.message : "Could not save the sheet."}`);
     } finally { setSaving(false); }
   }
-  return <Modal open title={sheet ? "Edit Work Log" : "Add work entry"} className="work-entry-modal"
+  return <Modal open title={sheet ? `Edit ${definition.name}` : "Add work entry"} className="work-entry-modal"
     description="Record quantities against configured work types for one date." onClose={onClose}>
     <form className="record-form work-entry-form" onSubmit={save}>
       <EntryWindowNotice record={sheet?.lines[0]} date={date} />
