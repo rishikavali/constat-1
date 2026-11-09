@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { createSeed } from "@/lib/seed";
+import { Repository } from "@/lib/repository";
+import { siteTrackingWorkspace, workspaceTrackingItems } from "@/lib/tracking-workspace";
+import { customMetricSnapshot, type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/custom-tracking";
+import { isWorkItem, legacyWorkTotals, workItemTotals, WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
+import { defaultMetricConfiguration } from "@/lib/default-tracking";
+import type { VersionedTrackingEntry } from "@/lib/versioned-tracking";
+
+const stamp = "2026-11-09T12:00:00.000Z";
+const site = "project-demo";
+const item: CustomTrackingDefinition = {
+  id: "work-item-id", projectId: site, name: "Excavation", description: "", status: "Active",
+  dataType: "text", unit: "", showOnDashboard: false, createdAt: stamp, updatedAt: stamp,
+  parameters: [
+    { id: WORK_QUANTITY, name: "Quantity executed", dataType: "number", unit: "m³", required: true, showOnDashboard: false },
+    { id: WORK_REMARKS, name: "Remarks", dataType: "text", unit: "", required: false, showOnDashboard: false },
+    { id: WORK_REMOVED, name: "Removed", dataType: "yes_no", unit: "", required: false, showOnDashboard: false },
+  ],
+};
+const entry = (id: string, date: string, quantity: string, definition = item): CustomTrackingEntry => ({
+  id, projectId: site, definitionId: item.id, definition: customMetricSnapshot(definition),
+  date, value: "", values: { [WORK_QUANTITY]: quantity, [WORK_REMARKS]: "", [WORK_REMOVED]: "No" },
+  createdAt: stamp, updatedAt: stamp,
+});
+
+describe("Work Sheet identity and totals", () => {
+  it("starts empty, creates one sidebar metric, and totals saved entries across reporting dates", () => {
+    const repo = new Repository({ read: () => null, write: () => {} });
+    repo.setAccessProvider(() => ({ role: "Super Admin", projectIds: [] }));
+    repo.replace(createSeed("data:image/png;base64,test"));
+    const before = repo.getSnapshot();
+    expect(before.customTrackingDefinitions.some(isWorkItem)).toBe(false);
+    repo.saveTrackingMetric(item, "Daily Work");
+    expect(workspaceTrackingItems(repo.getSnapshot(), site).filter(row => row.id === `custom:${item.id}`)).toHaveLength(1);
+    repo.save("customTrackingEntries", entry("first", "2026-10-01", "3"));
+    repo.save("customTrackingEntries", entry("second", "2026-11-08", "5"));
+    expect(workItemTotals(item, repo.getSnapshot().customTrackingEntries)).toEqual([{ unit: "m³", quantity: 8 }]);
+    const renamed = { ...item, name: "Excavation works", updatedAt: "2026-11-09T12:01:00.000Z" };
+    repo.saveTrackingMetric(renamed, "Daily Work");
+    expect(workspaceTrackingItems(repo.getSnapshot(), site).find(row => row.id === `custom:${item.id}`)?.label).toBe("Excavation works");
+    expect(workItemTotals(renamed, repo.getSnapshot().customTrackingEntries)).toEqual([{ unit: "m³", quantity: 8 }]);
+    expect(siteTrackingWorkspace(repo.getSnapshot(), site).customItems).toHaveLength(1);
+  });
+
+  it("keeps historical units separate and excludes removed entries without deleting history", () => {
+    const tonnes = { ...item, parameters: item.parameters!.map(field => field.id === WORK_QUANTITY ? { ...field, unit: "tonnes" } : field) };
+    const a = entry("a", "2026-10-01", "3");
+    const b = entry("b", "2026-11-08", "5");
+    const c = entry("c", "2026-11-09", "2", tonnes);
+    expect(workItemTotals(tonnes, [a, b, c])).toEqual([{ unit: "m³", quantity: 8 }, { unit: "tonnes", quantity: 2 }]);
+    expect(workItemTotals(tonnes, [a, { ...b, values: { ...b.values!, [WORK_REMOVED]: "Yes" } }, c]))
+      .toEqual([{ unit: "m³", quantity: 3 }, { unit: "tonnes", quantity: 2 }]);
+  });
+
+  it("counts legacy rows once by stable work type, and leaves unmatched rows for history", () => {
+    const db = createSeed("data:image/png;base64,test");
+    const definition = defaultMetricConfiguration(db, site, "work-log");
+    const make = (id: string, workTypeId: string | undefined, quantity: string, unit: string): VersionedTrackingEntry => ({
+      id, projectId: site, metricId: "work-log", workTypeId, definition, date: "2026-11-05",
+      values: { date: "2026-11-05", description: "Earlier excavation", quantity, unit, remarks: "" }, createdAt: stamp, updatedAt: stamp,
+    });
+    const totals = legacyWorkTotals([make("a", "same-id", "3", "m³"), make("b", "same-id", "5", "m³"),
+      make("c", "same-id", "2", "tonnes"), make("orphan", undefined, "99", "m³")]);
+    expect(totals).toHaveLength(1);
+    expect(totals[0].totals).toEqual([{ unit: "m³", quantity: 8 }, { unit: "tonnes", quantity: 2 }]);
+  });
+});

@@ -1,0 +1,196 @@
+"use client";
+
+import Link from "next/link";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { useMemo, useState } from "react";
+import { MoreHorizontal, Plus, Settings2 } from "lucide-react";
+import { toast } from "sonner";
+import { businessDay } from "@/lib/entry-edit-window";
+import { customMetricSnapshot, customTrackingDefinitionSchema, customTrackingEntrySchema, entryParameterValues, type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/custom-tracking";
+import { defaultMetricConfiguration } from "@/lib/default-tracking";
+import { displayDate, number } from "@/lib/format";
+import { newId } from "@/lib/id";
+import { canWrite } from "@/lib/permissions";
+import { siteTrackingWorkspace } from "@/lib/tracking-workspace";
+import { isWorkItem, legacyWorkTotals, workItemTotals, WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
+import { CompactRecordActions } from "./compact-record-actions";
+import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
+import { CompactRecordPeriod } from "./compact-record-period";
+import { useReportingPeriod } from "./reporting-period";
+import { useStore } from "./store";
+import { Button, Field, Modal, PageHeading, Table } from "./ui";
+
+const quantityText = (totals: { unit: string; quantity: number }[]) => totals.length
+  ? totals.map(row => `${number(row.quantity)}${row.unit ? ` ${row.unit}` : ""}`).join(" · ") : "—";
+
+export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string; onOpenHistory: () => void }) {
+  const { db, role, readOnly, trackingViewMetricIds } = useStore();
+  const [adding, setAdding] = useState(false);
+  const config = defaultMetricConfiguration(db, projectId, "work-log");
+  const settings = siteTrackingWorkspace(db, projectId);
+  const configured = settings.customItems.filter(item => item.group === "Daily Work" && !item.hidden);
+  const items = db.customTrackingDefinitions.filter(definition => definition.projectId === projectId &&
+    configured.some(item => item.definitionId === definition.id) && isWorkItem(definition) &&
+    (trackingViewMetricIds === null || trackingViewMetricIds.includes(`custom:${definition.id}`)));
+  const historical = db.defaultTrackingEntries.filter(entry => entry.projectId === projectId && entry.metricId === "work-log");
+  const legacy = (trackingViewMetricIds === null || trackingViewMetricIds.includes("work-log")) ? legacyWorkTotals(historical) : [];
+  const rows = [
+    ...items.map(item => ({ id: item.id, name: item.name, href: `/custom-tracking/${encodeURIComponent(item.id)}`, totals: workItemTotals(item, db.customTrackingEntries) })),
+    ...legacy.map(item => ({ id: `legacy:${item.id}`, name: item.description, href: "", totals: item.totals })),
+  ];
+  const canConfigure = !readOnly && role === "Super Admin";
+  return <div className="work-records-page work-sheet-page">
+    <PageHeading title={config.name} description="Review work executed to date, by item."
+      action={canConfigure ? <div className="work-log-heading-actions">{!!rows.length && <Button onClick={() => setAdding(true)}><Plus size={16} />Add work item</Button>}
+        <DropdownMenu.Root modal={false}><DropdownMenu.Trigger className="tracking-overview-menu-trigger" aria-label="Work Sheet actions">
+          <MoreHorizontal size={17} aria-hidden="true" /></DropdownMenu.Trigger><DropdownMenu.Portal>
+          <DropdownMenu.Content className="compact-record-menu" align="end" sideOffset={5} collisionPadding={8}>
+            <DropdownMenu.Item asChild><Link href="/custom-tracking?group=Daily%20Work"><Settings2 size={15} aria-hidden="true" />Manage tracking metrics</Link></DropdownMenu.Item>
+          </DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root></div> : undefined} />
+    {!rows.length ? <div className="panel work-sheet-empty"><strong>No work items yet</strong>
+      <p>{canConfigure ? "Add a work item with its description and unit to begin recording quantities." : "A site administrator can add work items here."}</p>
+      {canConfigure && <Button variant="secondary" onClick={() => setAdding(true)}>Add work item</Button>}
+    </div> : <div className="work-sheet-summary"><div className="work-boq-scroll"><table className="work-sheet-table"><thead><tr>
+      <th scope="col">S.No.</th><th scope="col">Description of work</th><th scope="col">Total quantity executed so far</th>
+    </tr></thead><tbody>{rows.map((row, index) => <tr key={row.id}>
+      <td>{index + 1}</td><td>{row.href ? <Link href={row.href}>{row.name}</Link> : <button type="button" className="text-action" onClick={onOpenHistory}>{row.name}</button>}</td>
+      <td>{quantityText(row.totals)}</td>
+    </tr>)}</tbody></table></div></div>}
+    {!!historical.length && <div className="work-sheet-history-link"><Button variant="secondary" onClick={onOpenHistory}>Earlier dated sheets</Button>
+      <p>Earlier sheets remain available with their recorded quantities, remarks and units.</p></div>}
+    {adding && <AddWorkItem projectId={projectId} onClose={() => setAdding(false)} />}
+  </div>;
+}
+
+function AddWorkItem({ projectId, onClose }: { projectId: string; onClose: () => void }) {
+  const { db, saveTrackingMetric } = useStore();
+  const [id] = useState(newId);
+  const [description, setDescription] = useState("");
+  const [unit, setUnit] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [workspaceUpdatedAt] = useState(siteTrackingWorkspace(db, projectId).serverUpdatedAt ?? null);
+  async function submit(event: React.FormEvent) {
+    event.preventDefault(); if (busy) return;
+    setError("");
+    const stamp = new Date().toISOString();
+    const parsed = customTrackingDefinitionSchema.safeParse({ id, projectId, name: description,
+      description: "", status: "Active", dataType: "text", unit: "", showOnDashboard: false,
+      parameters: [
+        { id: WORK_QUANTITY, name: "Quantity executed", dataType: "number", unit, required: true, showOnDashboard: false },
+        { id: WORK_REMARKS, name: "Remarks", dataType: "text", unit: "", required: false, showOnDashboard: false },
+        { id: WORK_REMOVED, name: "Removed", dataType: "yes_no", unit: "", required: false, showOnDashboard: false },
+      ], createdAt: stamp, updatedAt: stamp,
+    });
+    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? "Check the work item."); return; }
+    setBusy(true);
+    try { await saveTrackingMetric(parsed.data, "Daily Work", { mode: "create", metricUpdatedAt: null, workspaceUpdatedAt });
+      toast.success("Work item added to Work Sheet and the sidebar."); onClose();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not add the work item."); }
+    finally { setBusy(false); }
+  }
+  return <Modal open title="Add work item" description="Create one site tracking metric for this work item." onClose={onClose}>
+    <form className="record-form" onSubmit={submit}><fieldset disabled={busy} className="metric-form-fields">
+      <Field label="Description of work" required><input required maxLength={200} value={description} onChange={e => setDescription(e.target.value)} /></Field>
+      <Field label="Unit" required><input required maxLength={50} list="work-sheet-units" value={unit} onChange={e => setUnit(e.target.value)} /></Field>
+      <datalist id="work-sheet-units"><option value="m³" /><option value="m²" /><option value="metres" /><option value="tonnes" /><option value="numbers" /></datalist>
+    </fieldset>{error && <p className="form-error" role="alert">{error}</p>}
+      <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save work item"}</Button></div>
+    </form>
+  </Modal>;
+}
+
+export function WorkItemRecordsPage({ definition }: { definition: CustomTrackingDefinition }) {
+  const { db, role, readOnly, trackingMetricIds, trackingViewMetricIds, saveOperationalRecord } = useStore();
+  const { from, to } = useReportingPeriod();
+  const [editing, setEditing] = useState<CustomTrackingEntry | "new" | null>(null);
+  const [view, setView] = useState<CustomTrackingEntry | null>(null);
+  const [removing, setRemoving] = useState<CustomTrackingEntry | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const metricKey = `custom:${definition.id}`;
+  const canView = trackingViewMetricIds === null || trackingViewMetricIds.includes(metricKey);
+  const canEdit = !readOnly && definition.status === "Active" && canWrite(role, "customTrackingEntries") &&
+    (trackingMetricIds === null || trackingMetricIds.includes(metricKey));
+  const allEntries = useMemo(() => db.customTrackingEntries.filter(row => row.projectId === definition.projectId && row.definitionId === definition.id),
+    [db.customTrackingEntries, definition.id, definition.projectId]);
+  const entries = allEntries.filter(row => entryParameterValues(row)[WORK_REMOVED] !== "Yes" && (!from || row.date >= from) && (!to || row.date <= to))
+    .toSorted((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+  if (!canView) return <PageHeading title="Tracking metric unavailable" description="You do not have access to this work item." />;
+  const quantity = (row: CustomTrackingEntry) => {
+    const unit = row.definition?.parameters?.find(field => field.id === WORK_QUANTITY)?.unit ?? "";
+    return `${number(Number(entryParameterValues(row)[WORK_QUANTITY]))}${unit ? ` ${unit}` : ""}`;
+  };
+  const actions = (row: CustomTrackingEntry) => <CompactRecordActions name={`${definition.name} ${displayDate(row.date)}`} record={row}
+    onView={() => setView(row)} onEdit={canEdit ? () => setEditing(row) : undefined} onDelete={canEdit ? () => setRemoving(row) : undefined} />;
+  async function remove() {
+    if (!removing || busy) return;
+    setBusy(true); setError("");
+    try { await saveRemoved(); } finally { setBusy(false); }
+  }
+  // Keep a saved snapshot and record ID so removal changes only this entry.
+  async function saveRemoved() {
+    if (!removing) return;
+    try { await saveOperationalRecord("customTrackingEntries", { ...removing,
+      values: { ...entryParameterValues(removing), [WORK_REMOVED]: "Yes" }, updatedAt: new Date().toISOString() });
+      toast.success("Entry removed from the cumulative total."); setRemoving(null);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not remove this entry."); }
+  }
+  return <div className="work-records-page">
+    <PageHeading title={definition.name} description="Record and review quantities for this work item."
+      action={canEdit ? <Button onClick={() => setEditing("new")}><Plus size={16} />Add entry</Button> : undefined} />
+    <div className="metric-record-toolbar"><Link href="/work-log">Work Sheet</Link><div className="metric-history-filter"><CompactRecordPeriod /></div></div>
+    <Table className="work-records-table" rows={entries} empty="No entries for this period."
+      columns={[{ title: "Date", render: row => displayDate(row.date) },
+        { title: "Quantity executed", render: quantity }, { title: "Remarks", render: row => entryParameterValues(row)[WORK_REMARKS] || "—" },
+        { title: "Actions", render: actions }]}
+      mobileCard={row => <div className="work-record-card"><strong>{displayDate(row.date)}</strong><span>{quantity(row)}</span>
+        <p>{entryParameterValues(row)[WORK_REMARKS] || "—"}</p>{actions(row)}</div>} />
+    {view && <Modal open title={`${definition.name} · ${displayDate(view.date)}`} description="Saved work entry." onClose={() => setView(null)}>
+      <dl className="details"><div><dt>Date</dt><dd>{displayDate(view.date)}</dd></div><div><dt>Quantity executed</dt><dd>{quantity(view)}</dd></div>
+        <div><dt>Remarks</dt><dd>{entryParameterValues(view)[WORK_REMARKS] || "—"}</dd></div></dl>
+      <div className="form-actions"><Button variant="secondary" onClick={() => setView(null)}>Close</Button></div></Modal>}
+    {editing && <WorkItemEntryForm key={editing === "new" ? "new" : editing.id} definition={definition}
+      entry={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
+    {removing && <Modal open title="Remove entry" description={`Remove the ${displayDate(removing.date)} entry from the cumulative total?`} onClose={() => setRemoving(null)}>
+      <p>The saved record is retained in history.</p>{error && <p className="form-error" role="alert">{error}</p>}
+      <div className="form-actions"><Button variant="secondary" onClick={() => setRemoving(null)}>Cancel</Button><Button disabled={busy} onClick={remove}>{busy ? "Removing…" : "Remove entry"}</Button></div></Modal>}
+  </div>;
+}
+
+function WorkItemEntryForm({ definition, entry, onClose }: { definition: CustomTrackingDefinition; entry?: CustomTrackingEntry; onClose: () => void }) {
+  const { saveOperationalRecord } = useStore();
+  const window = useEntryWindow(entry);
+  const [id] = useState(() => entry?.id ?? newId());
+  const [date, setDate] = useState(entry?.date ?? businessDay());
+  const [quantity, setQuantity] = useState(entry ? entryParameterValues(entry)[WORK_QUANTITY] ?? "" : "");
+  const [remarks, setRemarks] = useState(entry ? entryParameterValues(entry)[WORK_REMARKS] ?? "" : "");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const unit = (entry?.definition ?? definition).parameters?.find(field => field.id === WORK_QUANTITY)?.unit ?? "";
+  async function submit(event: React.FormEvent) {
+    event.preventDefault(); if (busy) return; setError("");
+    try {
+      window.check(date);
+      if (quantity.trim() === "" || !Number.isFinite(Number(quantity))) throw new Error("Enter a valid quantity.");
+      const stamp = new Date().toISOString();
+      const parsed = customTrackingEntrySchema.parse({ id, projectId: definition.projectId, definitionId: definition.id,
+        definition: entry?.definition ?? customMetricSnapshot(definition), date, value: "",
+        values: { [WORK_QUANTITY]: quantity, [WORK_REMARKS]: remarks, [WORK_REMOVED]: "No" },
+        createdAt: entry?.createdAt ?? stamp, updatedAt: stamp });
+      setBusy(true); await saveOperationalRecord("customTrackingEntries", parsed);
+      toast.success(entry ? "Entry updated." : "Entry added."); onClose();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save the entry."); }
+    finally { setBusy(false); }
+  }
+  return <Modal open title={entry ? `Edit ${definition.name} entry` : `Add ${definition.name} entry`} description="Record the quantity executed on one date." onClose={onClose}>
+    <form className="record-form" onSubmit={submit}><EntryWindowNotice record={entry} date={date} />
+      <fieldset disabled={busy || window.locked} className="metric-form-fields">
+        <Field label="Date" required><input type="date" required {...window.dateProps} value={date} onChange={e => setDate(e.target.value)} /></Field>
+        <Field label={`Quantity executed${unit ? ` (${unit})` : ""}`} required><input type="number" step="any" required value={quantity} onChange={e => setQuantity(e.target.value)} /></Field>
+        <Field label="Remarks"><textarea rows={3} maxLength={2000} value={remarks} onChange={e => setRemarks(e.target.value)} /></Field>
+      </fieldset>{error && <p className="form-error" role="alert">{error}</p>}
+      <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" disabled={busy || window.locked}>{busy ? "Saving…" : "Save entry"}</Button></div>
+    </form>
+  </Modal>;
+}

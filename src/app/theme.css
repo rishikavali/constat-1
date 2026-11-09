@@ -1254,6 +1254,17 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .work-boq-quantity span { flex: 0 0 auto; color: var(--muted); white-space: nowrap; }
 .work-boq-history { display: block; margin-top: 3px; color: var(--muted); }
 .work-boq-extras { margin-top: 12px; }
+.work-sheet-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.work-sheet-table th, .work-sheet-table td { padding: 12px 14px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.work-sheet-table th { background: var(--surface); font-size: 12px; font-weight: 650; }
+.work-sheet-table tr:last-child td { border-bottom: 0; }
+.work-sheet-table th:first-child, .work-sheet-table td:first-child { width: 64px; text-align: center; }
+.work-sheet-table th:last-child, .work-sheet-table td:last-child { width: 34%; }
+.work-sheet-table a, .work-sheet-table .text-action { color: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.work-sheet-table .text-action { border: 0; padding: 0; background: none; cursor: pointer; font: inherit; text-align: left; }
+.work-sheet-empty { padding: 22px; }
+.work-sheet-empty p, .work-sheet-history-link p { margin: 7px 0 12px; color: var(--muted); }
+.work-sheet-history-link { margin-top: 14px; }
 .work-type-list { display: grid; gap: 8px; max-height: 42vh; overflow-y: auto; }
 .work-type-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
 .work-type-item > div:first-child { min-width: 0; overflow-wrap: anywhere; }
@@ -1275,6 +1286,9 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .work-boq-table th:first-child, .work-boq-table td:first-child { width: 48px; }
   .work-boq-table th:nth-child(2) { width: 30%; }
   .work-boq-table th:nth-child(3) { width: 22%; }
+  .work-sheet-table th, .work-sheet-table td { padding: 10px 8px; }
+  .work-sheet-table th:first-child, .work-sheet-table td:first-child { width: 48px; }
+  .work-sheet-table th:last-child, .work-sheet-table td:last-child { width: 38%; }
   .work-entry-modal .form-actions { position: sticky; bottom: -20px; z-index: 2; padding: 12px 0 max(18px, env(safe-area-inset-bottom, 0px)); background: var(--surface); }
   :root[data-theme="dark"] .work-entry-modal .form-actions { background: var(--background); }
   .tracking-access-items .tracking-access-level { flex-wrap: wrap; }

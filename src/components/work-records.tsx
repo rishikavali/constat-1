@@ -1,9 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import Link from "next/link";
-import { ArrowDown, ArrowUp, MoreHorizontal, Plus, Settings2, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
 import { displayDate, inRange } from "@/lib/format";
@@ -19,6 +17,7 @@ import { CompactRecordPeriod } from "./compact-record-period";
 import { CompactRecordActions } from "./compact-record-actions";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { useWorkLogTypes, type WorkLogType } from "./work-log-types";
+import { WorkSheetPage } from "./work-sheet";
 
 type Kind = "work-log" | "daily-work-notes";
 type WorkSheet = { id: string; date: string; lines: VersionedTrackingEntry[] };
@@ -47,54 +46,35 @@ export function WorkRecordsPage({ projectId, kind }: { projectId: string; kind: 
 }
 
 function WorkLogPage({ projectId }: { projectId: string }) {
+  const [historyOpen, setHistoryOpen] = useState(false);
+  return historyOpen ? <><Button variant="secondary" onClick={() => setHistoryOpen(false)}>Back to Work Sheet</Button>
+    <LegacyWorkLogPage projectId={projectId} /></> :
+    <WorkSheetPage projectId={projectId} onOpenHistory={() => setHistoryOpen(true)} />;
+}
+
+function LegacyWorkLogPage({ projectId }: { projectId: string }) {
   const { db, role, readOnly, trackingMetricIds } = useStore();
   const config = defaultMetricConfiguration(db, projectId, "work-log");
-  const { from, to } = useReportingPeriod();
-  const { types, loading, error, save, move } = useWorkLogTypes(projectId);
+  const { types, loading, error } = useWorkLogTypes(projectId);
   const [query, setQuery] = useState("");
   const [view, setView] = useState<WorkSheet | null>(null);
   const [editing, setEditing] = useState<WorkSheet | "new" | null>(null);
-  const [managing, setManaging] = useState(false);
   const canEdit = !readOnly && canWrite(role, "workLogs") &&
     (trackingMetricIds === null || trackingMetricIds.includes("work-log"));
-  const canConfigure = !readOnly && role === "Super Admin";
   const entries = useMemo(() => db.defaultTrackingEntries.filter(row =>
     row.projectId === projectId && row.metricId === "work-log"), [db.defaultTrackingEntries, projectId]);
   const sheets = sheetsFor(entries);
-  const visible = sheets.filter(sheet => inRange(sheet.date, from, to) &&
+  const visible = sheets.filter(sheet =>
     (!query || sheet.lines.some(line => [line.values.description, line.values.unit, line.values.remarks]
       .some(value => (value ?? "").toLocaleLowerCase().includes(query.toLocaleLowerCase())))));
   const actions = (sheet: WorkSheet) => <CompactRecordActions
     name={`${config.name} for ${displayDate(sheet.date)}`} record={sheet.lines[0]}
     onView={() => setView(sheet)} onEdit={canEdit ? () => setEditing(sheet) : undefined} />;
   return <div className="work-records-page work-log-page">
-    <PageHeading title={config.name} description={config.description}
-      action={<div className="work-log-heading-actions">
-        {canConfigure && <Button variant="secondary" onClick={() => setManaging(true)}>Manage work types</Button>}
-        {canEdit && <Button disabled={loading || !types.some(type => type.active)} onClick={() => setEditing("new")}>
-          <Plus size={16} />Add work entry</Button>}
-        {canConfigure && <DropdownMenu.Root modal={false}>
-          <DropdownMenu.Trigger className="tracking-overview-menu-trigger" aria-label={`${config.name} actions`}>
-            <MoreHorizontal size={17} aria-hidden="true" />
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content className="compact-record-menu" align="end" sideOffset={5} collisionPadding={8} aria-label={`${config.name} actions`}>
-              <DropdownMenu.Item asChild>
-                <Link href="/custom-tracking?group=Daily%20Work"><Settings2 size={15} aria-hidden="true" />Manage tracking metrics</Link>
-              </DropdownMenu.Item>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>}
-      </div>} />
+    <PageHeading title="Earlier dated sheets" description="Saved BOQ sheets retain their original descriptions, quantities, units and remarks." />
     {error && <p className="form-error" role="alert">{error}</p>}
-    {!loading && !types.some(type => type.active) && <div className="panel work-log-setup-note">
-      <strong>{types.length ? "No active work types" : "No work types yet"}</strong>
-      <p>{canConfigure ? "Add or reactivate work types with descriptions and units before recording quantities." :
-        "Ask a site administrator to set up active work types before recording quantities."}</p>
-      {canConfigure && <Button variant="secondary" onClick={() => setManaging(true)}>Manage work types</Button>}
-    </div>}
-    <div className="work-record-filters"><SearchInput value={query} onChange={setQuery} placeholder="Search work entries" /><CompactRecordPeriod /></div>
-    <Table className="work-records-table" rows={visible} empty={loading ? "Loading work types…" : "No work entries for this period."}
+    <div className="work-record-filters"><SearchInput value={query} onChange={setQuery} placeholder="Search earlier sheets" /></div>
+    <Table className="work-records-table" rows={visible} empty={loading ? "Loading earlier sheets…" : "No earlier dated sheets."}
       columns={[
         { title: "Date", render: sheet => displayDate(sheet.date) },
         { title: "Work items", render: sheet => <span className="work-preview">{sheet.lines.map(line => line.values.description).join(" · ")}</span> },
@@ -110,7 +90,6 @@ function WorkLogPage({ projectId }: { projectId: string }) {
       projectId={projectId} entries={entries} types={types} sheet={editing === "new" ? undefined : editing}
       onClose={() => setEditing(null)} onViewExisting={sheet => { setEditing(null); setView(sheet); }}
       onEditExisting={sheet => setEditing(sheet)} />}
-    {managing && <WorkTypeManager types={types} save={save} move={move} onClose={() => setManaging(false)} />}
   </div>;
 }
 
@@ -212,62 +191,6 @@ function WorkLogForm({ projectId, entries, types, sheet, onClose, onViewExisting
       <div className="form-actions"><Button type="button" variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button>
         <Button type="submit" disabled={saving || !!existing || !drafts.length || entryWindow.locked || entryWindow.isDateLocked(date)}>
           {saving ? "Saving…" : "Save work sheet"}</Button></div>
-    </form>
-  </Modal>;
-}
-
-function WorkTypeManager({ types, save, move, onClose }: {
-  types: WorkLogType[]; save: ReturnType<typeof useWorkLogTypes>["save"];
-  move: ReturnType<typeof useWorkLogTypes>["move"]; onClose: () => void;
-}) {
-  const [editing, setEditing] = useState<WorkLogType | null>(null);
-  const [description, setDescription] = useState("");
-  const [unit, setUnit] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  function choose(row: WorkLogType | null) {
-    setEditing(row); setDescription(row?.description ?? ""); setUnit(row?.unit ?? ""); setError("");
-  }
-  async function commit(event: React.FormEvent) {
-    event.preventDefault(); setBusy(true); setError("");
-    try { await save({ id: editing?.id, description, unit, active: editing?.active });
-      toast.success(editing ? "Work type updated." : "Work type added."); choose(null);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save work type."); }
-    finally { setBusy(false); }
-  }
-  async function action(run: () => Promise<void>, message: string) {
-    setBusy(true); setError("");
-    try { await run(); toast.success(message); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not update work type."); }
-    finally { setBusy(false); }
-  }
-  return <Modal open title="Manage work types" description="Set up reusable descriptions and units. Saved sheets retain their original wording and units."
-    className="work-entry-modal" onClose={onClose}>
-    <div className="work-type-list">{types.length ? types.map((row, index) => <div className="work-type-item" key={row.id}>
-      <div><strong>{row.description}</strong><small>{row.unit} · {row.active ? "Active" : "Inactive"}</small></div>
-      <div className="work-type-actions">
-        <Button variant="secondary" aria-label={`Move ${row.description} up`} disabled={busy || index === 0}
-          onClick={() => action(() => move(row.id, -1), "Work type order updated.")}><ArrowUp size={15} /></Button>
-        <Button variant="secondary" aria-label={`Move ${row.description} down`} disabled={busy || index === types.length - 1}
-          onClick={() => action(() => move(row.id, 1), "Work type order updated.")}><ArrowDown size={15} /></Button>
-        <Button variant="secondary" disabled={busy} onClick={() => choose(row)}>Edit</Button>
-        <Button variant="secondary" disabled={busy} onClick={() => action(
-          () => save({ id: row.id, description: row.description, unit: row.unit, active: !row.active }),
-          row.active ? "Work type deactivated." : "Work type reactivated.")}>{row.active ? "Deactivate" : "Activate"}</Button>
-      </div>
-    </div>) : <p>No work types yet.</p>}</div>
-    <form className="record-form work-type-form" onSubmit={commit}>
-      <strong>{editing ? "Edit work type" : "Add work type"}</strong>
-      <Field label="Description of work" required><input value={description} required maxLength={2000}
-        onChange={event => setDescription(event.target.value)} /></Field>
-      <Field label="Unit" required><input value={unit} required maxLength={80} list="work-log-unit-suggestions"
-        onChange={event => setUnit(event.target.value)} /></Field>
-      <datalist id="work-log-unit-suggestions"><option value="m³" /><option value="m²" />
-        <option value="metres" /><option value="tonnes" /><option value="numbers" /></datalist>
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="form-actions">{editing && <Button type="button" variant="secondary" onClick={() => choose(null)}>Cancel edit</Button>}
-        <Button type="submit" disabled={busy}>{busy ? "Saving…" : editing ? "Save work type" : "Add work type"}</Button>
-        <Button type="button" variant="secondary" onClick={onClose}>Close</Button></div>
     </form>
   </Modal>;
 }

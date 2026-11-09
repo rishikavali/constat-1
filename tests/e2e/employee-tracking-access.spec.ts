@@ -13,7 +13,7 @@ test("three tracking levels control record navigation and actions after refresh"
   await access.getByRole("combobox", { name: "Non-Technical Employees access", exact: true }).selectOption("none");
   await access.getByRole("combobox", { name: "Daily Attendance access" }).selectOption("view");
   await access.getByRole("button", { name: /Work Log/ }).click();
-  await access.getByRole("combobox", { name: "BOQ Sheet access" }).selectOption("edit");
+  await access.getByRole("combobox", { name: "Work Sheet access" }).selectOption("edit");
   await access.getByRole("button", { name: "Save tracking access" }).click();
   await page.getByRole("button", { name: "Open account menu" }).click();
   await page.getByRole("button", { name: "Logout" }).click();
@@ -31,7 +31,8 @@ test("three tracking levels control record navigation and actions after refresh"
   await expect(page.locator(".attendance-day-person").first()).not.toContainText("Employee details unavailable");
   await expect(page.getByRole("button", { name: "Edit record" })).toHaveCount(0);
   await page.goto("/work-log");
-  await expect(page.getByRole("button", { name: "Add work entry" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Work Sheet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add work item" })).toHaveCount(0);
   await page.goto("/daily-work-notes");
   await expect(page.getByText("Tracking metric unavailable")).toBeVisible();
   await page.reload();

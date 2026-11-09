@@ -23,30 +23,44 @@ test("Dashboard totals use a saved settings page and Cancel discards a draft", a
   await expect(page.getByRole("checkbox").first()).not.toBeChecked();
 });
 
-test("Work Log saves distinct work rows with their original units and permits View/Edit", async ({ page }) => {
+test("Work Sheet creates one metric and totals dated entries without a period limit", async ({ page }) => {
   await page.goto("/work-log");
-  await page.getByRole("button", { name: "Add work entry" }).click();
-  const form = page.getByRole("dialog", { name: "Add Work Log" });
-  await form.getByRole("textbox", { name: "Description of work *" }).fill("Cast pier cap");
-  await form.getByRole("textbox", { name: "Unit *" }).fill("m³");
-  await form.getByRole("spinbutton", { name: "Quantity executed *" }).fill("12.3456789");
-  await form.getByRole("button", { name: "Add another work item" }).click();
-  const second = form.getByRole("group", { name: "Work item 2" });
-  await second.getByRole("textbox", { name: "Description of work *" }).fill("Install reinforcement");
-  await second.getByRole("textbox", { name: "Unit *" }).fill("tonnes");
-  await second.getByRole("spinbutton", { name: "Quantity executed *" }).fill("0.025");
-  await form.getByRole("button", { name: "Save record" }).click();
-  await expect(form).toHaveCount(0);
-  await expect(page.getByRole("cell", { name: "Cast pier cap" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "Install reinforcement" })).toBeVisible();
+  await expect(page.getByText("No work items yet")).toBeVisible();
+  await page.getByRole("button", { name: "Add work item" }).click();
+  const itemForm = page.getByRole("dialog", { name: "Add work item" });
+  await itemForm.getByRole("textbox", { name: "Description of work *" }).fill("Cast pier cap");
+  await itemForm.getByRole("combobox", { name: "Unit *" }).fill("m³");
+  await itemForm.getByRole("button", { name: "Save work item" }).click();
+  await expect(page.getByRole("row", { name: /Cast pier cap/ })).toBeVisible();
+  await page.getByRole("link", { name: "Cast pier cap" }).first().click();
+  for (const [date, quantity] of [["2026-10-01", "3"], ["2026-11-08", "5"]]) {
+    await page.getByRole("button", { name: "Add entry" }).click();
+    const form = page.getByRole("dialog", { name: "Add Cast pier cap entry" });
+    await form.locator('input[type="date"]').fill(date);
+    await form.getByRole("spinbutton", { name: "Quantity executed (m³) *" }).fill(quantity);
+    await form.getByRole("button", { name: "Save entry" }).click();
+  }
+  await page.goto("/work-log");
   await page.reload();
-  await page.getByRole("button", { name: /View Work Log/ }).first().click();
-  await expect(page.getByRole("dialog")).toContainText("tonnes");
+  await expect(page.getByRole("row", { name: /Cast pier cap.*8 m³/ })).toBeVisible();
+  await page.getByRole("link", { name: "Cast pier cap" }).first().click();
+  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
+  await page.getByRole("button", { name: /View Cast pier cap/ }).first().click();
+  await expect(page.getByRole("dialog")).toContainText("m³");
   await page.getByRole("button", { name: "Close" }).last().click();
-  await page.getByRole("button", { name: /Actions for Work Log/ }).first().click();
+  await page.getByRole("button", { name: /Actions for Cast pier cap/ }).first().click();
   await page.getByRole("menuitem", { name: "Edit" }).click();
-  await expect(page.getByRole("dialog", { name: "Edit Work Log" })).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  const correction = page.getByRole("dialog", { name: "Edit Cast pier cap entry" });
+  await correction.getByRole("spinbutton", { name: "Quantity executed (m³) *" }).fill("6");
+  await correction.getByRole("button", { name: "Save entry" }).click();
+  await page.goto("/work-log");
+  await expect(page.getByRole("row", { name: /Cast pier cap.*9 m³/ })).toBeVisible();
+  await page.getByRole("link", { name: "Cast pier cap" }).first().click();
+  await page.getByRole("button", { name: /Actions for Cast pier cap/ }).first().click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("dialog", { name: "Remove entry" }).getByRole("button", { name: "Remove entry" }).click();
+  await page.goto("/work-log");
+  await expect(page.getByRole("row", { name: /Cast pier cap.*3 m³/ })).toBeVisible();
 });
 
 test("Daily Work Notes shows an existing day instead of saving a duplicate", async ({ page }) => {

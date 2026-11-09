@@ -611,7 +611,7 @@ export function AppShell() {
   const reportingPage = !!projectId && (pathname === "/dashboard" ||
     pathname.startsWith("/tracking-groups/") ||
     pathname.startsWith("/custom-tracking/") ||
-    ["/work-activities", "/attendance", "/work-log", "/daily-work-notes", "/diesel", "/labour", "/materials", "/steel",
+    ["/work-activities", "/attendance", "/daily-work-notes", "/diesel", "/labour", "/materials", "/steel",
       "/cement", "/fine-aggregate", "/coarse-aggregate", "/stores",
       "/accounts", "/accounts/history", "/issues", "/concrete"].includes(pathname) ||
     (pathname === "/work" && mode === "demo"));

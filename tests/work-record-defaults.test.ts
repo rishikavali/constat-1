@@ -27,7 +27,7 @@ describe("Work Log and Work Diary defaults", () => {
     };
     const renamed = correctWorkDiaryHierarchy(old);
     expect(renamed.defaultGroupOverrides?.[0]).toMatchObject({ id: "Daily Work", name: "Work Log" });
-    expect(renamed.defaultMetricOverrides?.[0]).toMatchObject({ id: "work-log", name: "BOQ Sheet" });
+    expect(renamed.defaultMetricOverrides?.[0]).toMatchObject({ id: "work-log", name: "Work Sheet" });
     expect(correctWorkDiaryHierarchy(renamed)).toEqual(renamed);
     expect(repo.getSnapshot().defaultTrackingEntries).toEqual(beforeEntries);
     const customized = correctWorkDiaryHierarchy({ ...old,

@@ -116,7 +116,7 @@ describe("individual Daily Work activities", () => {
     const html = renderToStaticMarkup(
       createElement(WorkActivitiesPage, { projectId: site }),
     );
-    expect(html).toContain("BOQ Sheet");
+    expect(html).toContain("Work Sheet");
     expect(html).toContain("Work Diary");
     expect(html).not.toContain("Add work activity");
     expect(html).toContain('href="/work"');
@@ -150,7 +150,7 @@ describe("individual Daily Work activities", () => {
       workspaceTrackingItems(db, site)
         .filter((item) => item.group === "Daily Work")
         .map((item) => item.label),
-    ).toEqual(["BOQ Sheet", "Work Diary", "Earthwork", "Blasting"]);
+    ).toEqual(["Work Sheet", "Work Diary", "Earthwork", "Blasting"]);
     expect(
       db.customTrackingEntries.filter((row) => row.definitionId === "earth"),
     ).toHaveLength(2);

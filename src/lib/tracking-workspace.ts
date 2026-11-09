@@ -104,7 +104,7 @@ export const trackingItems = [
   { id: "stores", label: "Stores", group: "Site Operations", href: "/stores" },
   // Keep the stable template for old records and configuration versions only.
   { id: "work", legacyOnly: true, label: "Daily Work", group: "Daily Work", href: "/work" },
-  { id: "work-log", label: "BOQ Sheet", group: "Daily Work", href: "/work-log" },
+  { id: "work-log", label: "Work Sheet", group: "Daily Work", href: "/work-log" },
   { id: "daily-work-notes", label: "Work Diary", group: "Daily Work", href: "/daily-work-notes" },
   {
     id: "accounts",
@@ -239,7 +239,7 @@ export function correctWorkDiaryHierarchy(settings: TrackingWorkspace): Tracking
   const needsGroupRename = (settings.defaultGroupOverrides ?? []).some(group =>
     group.id === "Daily Work" && group.name === "Daily Work");
   const needsBoqRename = (settings.defaultMetricOverrides ?? []).some(item =>
-    item.id === "work-log" && item.name === "Work Log");
+    item.id === "work-log" && (item.name === "Work Log" || item.name === "BOQ Sheet"));
   const needsCleanup = !legacyHasContent && (
     legacyHidden || legacyDeleted || (settings.defaultGroupOverrides ?? []).some(group => group.id === "Work Diary")
   );
@@ -250,7 +250,7 @@ export function correctWorkDiaryHierarchy(settings: TrackingWorkspace): Tracking
     ...settings,
     defaultMetricOverrides: settings.defaultMetricOverrides?.map(item => item.id === "daily-work-notes" && needsDiaryMove
       ? { ...item, group: "Daily Work", name: item.name === "Daily Work Notes" ? "Work Diary" : item.name }
-      : item.id === "work-log" && item.name === "Work Log" ? { ...item, name: "BOQ Sheet" } : item),
+      : item.id === "work-log" && (item.name === "Work Log" || item.name === "BOQ Sheet") ? { ...item, name: "Work Sheet" } : item),
     hiddenItems: needsHide || needsDelete
       ? [...new Set([...settings.hiddenItems, "daily-work-notes" as const])]
       : settings.hiddenItems,

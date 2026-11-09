@@ -90,10 +90,10 @@ export const helpArticles: HelpArticle[] = [
     steps: [
       "Choose a site from Current project, then expand a tracking group in the sidebar.",
       "Open the metric you need. Use the date controls to inspect the correct workday before adding an entry.",
-      "In Work Log, add tracking metrics for work outputs. BOQ Sheet keeps dated quantities by work type, and Work Diary keeps written notes.",
+      "In Work Log, add tracking metrics for work outputs. Work Sheet shows quantities executed by work item, and Work Diary keeps written notes.",
       "Super Admins can adjust group and metric setup from Settings → Manage Metrics; employees see only their permitted tracking items.",
     ],
-    links: [{ label: "Work Log", href: "/work-activities" }, { label: "BOQ Sheet", href: "/work-log" }, { label: "Work Diary", href: "/daily-work-notes" }],
+    links: [{ label: "Work Log", href: "/work-activities" }, { label: "Work Sheet", href: "/work-log" }, { label: "Work Diary", href: "/daily-work-notes" }],
   },
   {
     slug: "workforce-and-attendance",

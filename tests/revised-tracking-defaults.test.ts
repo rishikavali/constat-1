@@ -55,7 +55,7 @@ function repo() {
   return r;
 }
 describe("revised tracking defaults", () => {
-  it("shows BOQ Sheet and Work Diary inside the stable Daily Work group", () => {
+  it("shows Work Sheet and Work Diary inside the stable Daily Work group", () => {
     const groups = workspaceTrackingGroups(
       siteTrackingWorkspace(state.db, site),
     );
@@ -82,7 +82,7 @@ describe("revised tracking defaults", () => {
       ],
       ["Steel", "Cement", "Fine Aggregate", "Coarse Aggregate"],
       ["Daily Expenses"],
-      ["BOQ Sheet", "Work Diary"],
+      ["Work Sheet", "Work Diary"],
       ["Stores", "Reports / Issues"],
     ]);
     expect(items).toHaveLength(15);

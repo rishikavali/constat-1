@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-test("BOQ Sheet opens Work Log metric management for add and reversible removal", async ({ page }) => {
+test("Work Sheet opens Work Log metric management for add and reversible removal", async ({ page }) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/work-log");
 
-  await page.getByRole("button", { name: "BOQ Sheet actions" }).click();
+  await page.getByRole("button", { name: "Work Sheet actions" }).click();
   await page.getByRole("menuitem", { name: "Manage tracking metrics" }).click();
   await expect(page).toHaveURL(/\/custom-tracking\?group=Daily%20Work$/);
   const group = page.locator('[id="manage-group-Daily%20Work"]');
@@ -26,7 +26,7 @@ test("BOQ Sheet opens Work Log metric management for add and reversible removal"
   await expect(page.getByRole("link", { name: /BOQ shortcut test.*View records/ })).toBeVisible();
 
   await page.goto("/work-log");
-  await page.getByRole("button", { name: "BOQ Sheet actions" }).click();
+  await page.getByRole("button", { name: "Work Sheet actions" }).click();
   await page.getByRole("menuitem", { name: "Manage tracking metrics" }).click();
   const item = group.locator("li").filter({ has: page.getByRole("link", { name: "BOQ shortcut test" }) });
   await item.getByRole("button", { name: "Actions for BOQ shortcut test" }).click();

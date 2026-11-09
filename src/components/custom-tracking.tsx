@@ -34,6 +34,8 @@ import { ReportingDateRange, useReportingPeriod } from "./reporting-period";
 import { Badge, Button, Field, Modal, ModalDismiss, PageHeading, Table } from "./ui";
 import { TrackingWorkspaceSettings } from "./tracking-workspace";
 import { MetricParametersEditor, newParameter } from "./tracking-parameters";
+import { isWorkItem } from "@/lib/work-sheet";
+import { WorkItemRecordsPage } from "./work-sheet";
 
 export function MetricForm({
   projectId,
@@ -404,6 +406,7 @@ export function CustomTrackingPage({
         description="This metric does not belong to the selected site. Choose a metric from its sidebar."
       />
     );
+  if (definition && isWorkItem(definition)) return <WorkItemRecordsPage definition={definition} />;
   return (
     <>
       <PageHeading
