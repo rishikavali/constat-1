@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import Link from "next/link";
+import { ArrowDown, ArrowUp, MoreHorizontal, Plus, Settings2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
 import { displayDate, inRange } from "@/lib/format";
@@ -71,6 +73,18 @@ function WorkLogPage({ projectId }: { projectId: string }) {
         {canConfigure && <Button variant="secondary" onClick={() => setManaging(true)}>Manage work types</Button>}
         {canEdit && <Button disabled={loading || !types.some(type => type.active)} onClick={() => setEditing("new")}>
           <Plus size={16} />Add work entry</Button>}
+        {canConfigure && <DropdownMenu.Root modal={false}>
+          <DropdownMenu.Trigger className="tracking-overview-menu-trigger" aria-label={`${config.name} actions`}>
+            <MoreHorizontal size={17} aria-hidden="true" />
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content className="compact-record-menu" align="end" sideOffset={5} collisionPadding={8} aria-label={`${config.name} actions`}>
+              <DropdownMenu.Item asChild>
+                <Link href="/custom-tracking?group=Daily%20Work"><Settings2 size={15} aria-hidden="true" />Manage tracking metrics</Link>
+              </DropdownMenu.Item>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>}
       </div>} />
     {error && <p className="form-error" role="alert">{error}</p>}
     {!loading && !types.some(type => type.active) && <div className="panel work-log-setup-note">
