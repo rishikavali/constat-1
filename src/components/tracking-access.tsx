@@ -1,6 +1,6 @@
 "use client";
 import { SmartSelect } from "./smart-select";
-import { useContext, useEffect, useId, useState } from "react";
+import { forwardRef, useContext, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { emptyDatabase } from "@/lib/models";
@@ -12,8 +12,9 @@ import {
   trackingAccessGroups,
 } from "@/lib/tracking-group-navigation";
 import { pathTrackingMetric } from "@/lib/tracking-access";
+import { sameAccessIds } from "@/lib/unsaved-changes";
 import { useStore } from "./store";
-import { Button, Empty, Field, Modal, ModalDismiss } from "./ui";
+import { Button, Empty, Field, Modal, UnsavedChangesPrompt } from "./ui";
 import { SiteReadOnlyContext } from "./site-read-only";
 
 type Group = {
@@ -86,6 +87,7 @@ function TrackingAccessGroup({
 }
 
 export type AccessSite = { id: string; name: string; completed?: boolean };
+type AccessFormHandle = { isDirty: () => boolean; save: () => Promise<boolean> };
 
 export function TrackingAccessEditor({
   companyId,
@@ -102,16 +104,32 @@ export function TrackingAccessEditor({
 }) {
   const [siteId, setSiteId] = useState(projects[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<{ kind: "close" } | { kind: "switch"; siteId: string } | null>(null);
+  const formRef = useRef<AccessFormHandle>(null);
   const project = projects.find((site) => site.id === siteId) ?? projects[0];
+  function beforeClose() {
+    if (busy) return false;
+    if (formRef.current?.isDirty()) {
+      setPending({ kind: "close" });
+      return false;
+    }
+    return true;
+  }
+  function requestClose() { if (beforeClose()) onClose(); }
+  function requestSite(nextSiteId: string) {
+    if (busy || nextSiteId === siteId) return;
+    if (formRef.current?.isDirty()) setPending({ kind: "switch", siteId: nextSiteId });
+    else setSiteId(nextSiteId);
+  }
   return (
+    <>
     <Modal
       open
       title="Tracking access"
       className={`tracking-access-modal${project ? " has-site" : ""}`}
       description={employeeName}
-      onClose={() => {
-        if (!busy) onClose();
-      }}
+      onBeforeClose={beforeClose}
+      onClose={onClose}
     >
       <div className="tracking-access-site">
         <Field label="Site">
@@ -119,7 +137,7 @@ export function TrackingAccessEditor({
             searchable={projects.length > 4}
             value={project?.id ?? ""}
             disabled={busy || !projects.length}
-            onChange={(event) => setSiteId(event.target.value)}
+            onChange={(event) => requestSite(event.target.value)}
           >
             {!projects.length && <option value="">No assigned sites</option>}
             {projects.map((site) => (
@@ -130,13 +148,11 @@ export function TrackingAccessEditor({
             ))}
           </SmartSelect>
         </Field>
-        <p className="hint">
-          Save before switching sites; unsaved changes are discarded. Your
-          workspace site stays unchanged.
-        </p>
+        <p className="hint">Your workspace site stays unchanged.</p>
       </div>
       {project ? (
         <SiteTrackingAccessForm
+          ref={formRef}
           key={`${companyId}:${profileId}:${project.id}`}
           companyId={companyId}
           projectId={project.id}
@@ -145,6 +161,7 @@ export function TrackingAccessEditor({
           busy={busy}
           setBusy={setBusy}
           onClose={onClose}
+          onRequestClose={requestClose}
         />
       ) : (
         <>
@@ -153,25 +170,29 @@ export function TrackingAccessEditor({
             tracking entry permissions.
           </p>
           <div className="form-actions">
-            <ModalDismiss><Button variant="secondary">
-              Cancel
-            </Button></ModalDismiss>
+            <Button variant="secondary" onClick={requestClose}>Cancel</Button>
           </div>
         </>
       )}
     </Modal>
+    <UnsavedChangesPrompt open={pending !== null} switching={pending?.kind === "switch"} busy={busy}
+      onStay={() => setPending(null)}
+      onDiscard={() => {
+        if (pending?.kind === "switch") setSiteId(pending.siteId);
+        else onClose();
+        setPending(null);
+      }}
+      onSave={pending?.kind === "switch" ? () => void (async () => {
+        const target = pending.siteId;
+        const saved = await formRef.current?.save();
+        setPending(null);
+        if (saved) setSiteId(target);
+      })() : undefined} />
+    </>
   );
 }
 
-function SiteTrackingAccessForm({
-  companyId,
-  projectId,
-  profileId,
-  readOnly,
-  busy,
-  setBusy,
-  onClose,
-}: {
+const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
   companyId: string;
   projectId: string;
   profileId: string;
@@ -179,7 +200,17 @@ function SiteTrackingAccessForm({
   busy: boolean;
   setBusy: (busy: boolean) => void;
   onClose: () => void;
-}) {
+  onRequestClose: () => void;
+}>(function SiteTrackingAccessForm({
+  companyId,
+  projectId,
+  profileId,
+  readOnly,
+  busy,
+  setBusy,
+  onClose,
+  onRequestClose,
+}, ref) {
   const {
     supabase,
     refreshWorkspace,
@@ -194,12 +225,15 @@ function SiteTrackingAccessForm({
   const [viewIds, setViewIds] = useState<string[]>([]);
   const [editIds, setEditIds] = useState<string[]>([]);
   const [assignmentId, setAssignmentId] = useState("");
+  const [opened, setOpened] = useState<{ viewIds: string[]; editIds: string[] } | null>(null);
+  const savingRef = useRef(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let current = true;
     async function load() {
       setAssignmentId("");
+      setOpened(null);
       setError("");
       try {
         if (demoDb && demoMemberships) {
@@ -214,6 +248,7 @@ function SiteTrackingAccessForm({
           setGroups(trackingAccessGroups(demoDb, projectId));
           setEditIds(assignment.trackingMetricIds ?? []);
           setViewIds(assignment.trackingViewMetricIds ?? assignment.trackingMetricIds ?? []);
+          setOpened({ editIds: assignment.trackingMetricIds ?? [], viewIds: assignment.trackingViewMetricIds ?? assignment.trackingMetricIds ?? [] });
           setAssignmentId(assignment.id);
           return;
         }
@@ -254,9 +289,12 @@ function SiteTrackingAccessForm({
         db.customTrackingDefinitions = (definitions.data ?? []).map(
           customDefinitionFromRow,
         );
+        const nextEditIds = assignment.data.tracking_metric_ids ?? [];
+        const nextViewIds = assignment.data.tracking_view_metric_ids ?? nextEditIds;
         setGroups(trackingAccessGroups(db, projectId));
-        setEditIds(assignment.data.tracking_metric_ids);
-        setViewIds(assignment.data.tracking_view_metric_ids);
+        setEditIds(nextEditIds);
+        setViewIds(nextViewIds);
+        setOpened({ editIds: nextEditIds, viewIds: nextViewIds });
         setAssignmentId(assignment.data.id);
       } catch (e) {
         if (current)
@@ -280,6 +318,41 @@ function SiteTrackingAccessForm({
     demoDb,
     demoMemberships,
   ]);
+  const isDirty = () => Boolean(opened && assignmentId &&
+    (!sameAccessIds(editIds, opened.editIds) || !sameAccessIds(viewIds, opened.viewIds)));
+  async function save(): Promise<boolean> {
+    if (savingRef.current || busy || readOnly || !assignmentId) return false;
+    savingRef.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      if (mode === "demo") auth.setTrackingAccess(profileId, projectId, editIds, viewIds);
+      else {
+        const result = await supabase
+          .from("project_memberships")
+          .update({ tracking_metric_ids: editIds, tracking_view_metric_ids: viewIds })
+          .eq("id", assignmentId)
+          .eq("organization_id", companyId)
+          .eq("project_id", projectId)
+          .eq("profile_id", profileId)
+          .eq("status", "active")
+          .select("id")
+          .single();
+        if (result.error) throw new Error(result.error.message);
+        await refreshWorkspace();
+      }
+      setOpened({ editIds: [...editIds], viewIds: [...viewIds] });
+      toast.success("Tracking access saved.");
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Tracking access could not be saved.");
+      return false;
+    } finally {
+      savingRef.current = false;
+      setBusy(false);
+    }
+  }
+  useImperativeHandle(ref, () => ({ isDirty, save }));
   return (
     <>
       <div className="tracking-access-body">
@@ -331,50 +404,17 @@ function SiteTrackingAccessForm({
         </p>
       </div>
       <div className="form-actions">
-        <ModalDismiss><Button variant="secondary" disabled={busy}>
-          Cancel
-        </Button></ModalDismiss>
+        <Button variant="secondary" disabled={busy} onClick={onRequestClose}>Cancel</Button>
         <Button
           disabled={busy || readOnly || !assignmentId}
-          onClick={async () => {
-            setBusy(true);
-            setError("");
-            try {
-              if (mode === "demo")
-                auth.setTrackingAccess(profileId, projectId, editIds, viewIds);
-              else {
-                const result = await supabase
-                  .from("project_memberships")
-                  .update({ tracking_metric_ids: editIds, tracking_view_metric_ids: viewIds })
-                  .eq("id", assignmentId)
-                  .eq("organization_id", companyId)
-                  .eq("project_id", projectId)
-                  .eq("profile_id", profileId)
-                  .eq("status", "active")
-                  .select("id")
-                  .single();
-                if (result.error) throw new Error(result.error.message);
-                await refreshWorkspace();
-              }
-              toast.success("Tracking access saved.");
-              onClose();
-            } catch (e) {
-              setError(
-                e instanceof Error
-                  ? e.message
-                  : "Tracking access could not be saved.",
-              );
-            } finally {
-              setBusy(false);
-            }
-          }}
+          onClick={() => void save().then(saved => { if (saved) onClose(); })}
         >
           {busy ? "Saving…" : "Save tracking access"}
         </Button>
       </div>
     </>
   );
-}
+});
 
 export function TrackingEntryGate({
   path,

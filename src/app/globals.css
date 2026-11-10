@@ -1592,6 +1592,9 @@ td.table-action-column .entry-window-notice {
 .form-actions .btn {
   min-height: 40px;
 }
+.unsaved-prompt-overlay { z-index: 100; }
+.unsaved-prompt-content { z-index: 110; }
+.unsaved-prompt-actions { flex-wrap: wrap; }
 .upload-box {
   display: flex;
   align-items: center;

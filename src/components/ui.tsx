@@ -127,6 +127,7 @@ export function ModalDismiss({ children }: { children: React.ReactElement }) {
 export function Modal({
   open,
   onClose,
+  onBeforeClose,
   title,
   description,
   className,
@@ -134,6 +135,7 @@ export function Modal({
 }: {
   open: boolean;
   onClose: () => void;
+  onBeforeClose?: () => boolean;
   title: string;
   description?: string;
   className?: string;
@@ -148,7 +150,11 @@ export function Modal({
     typeof document !== "undefined" && document.activeElement instanceof HTMLElement
       ? document.activeElement : null,
   );
-  const requestClose = useDialogMotion(open && !externalOpen, onClose, contentRef, overlayRef);
+  const animatedClose = useDialogMotion(open && !externalOpen, onClose, contentRef, overlayRef);
+  const requestClose = () => {
+    if (onBeforeClose?.() === false) return;
+    animatedClose();
+  };
   function handoff() {
     // Unmount Radix's focus/pointer/aria lock before Razorpay mounts its own
     // dialog. The Modal owner stays mounted and can restore it on dismissal.
@@ -247,6 +253,53 @@ export function Confirm({
       </AlertDialog.Portal>
     </AlertDialog.Root>
   );
+}
+
+export function UnsavedChangesPrompt({
+  open, onStay, onDiscard, onSave, switching = false, busy = false,
+}: {
+  open: boolean;
+  onStay: () => void;
+  onDiscard: () => void;
+  onSave?: () => void;
+  switching?: boolean;
+  busy?: boolean;
+}) {
+  const contentRef = useVisibleDialogViewport(open);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const requestClose = useDialogMotion(open, onStay, contentRef, overlayRef);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  return <AlertDialog.Root open={open} onOpenChange={value => !value && !busy && requestClose()}>
+    <AlertDialog.Portal>
+      <AlertDialog.Overlay ref={overlayRef} className="overlay unsaved-prompt-overlay" />
+      <AlertDialog.Content ref={contentRef} className="modal confirm unsaved-prompt-content" onOpenAutoFocus={() => {
+        if (document.activeElement instanceof HTMLElement && !contentRef.current?.contains(document.activeElement)) {
+          returnFocus.current = document.activeElement;
+        }
+      }} onCloseAutoFocus={event => {
+        if (!returnFocus.current?.isConnected) return;
+        event.preventDefault();
+        const target = returnFocus.current;
+        queueMicrotask(() => { if (target.isConnected) target.focus(); });
+      }}>
+        <AlertDialog.Title>Unsaved changes</AlertDialog.Title>
+        <AlertDialog.Description>
+          {switching ? "Save or discard your changes before switching sites." : "Discard the changes you made in this form?"}
+        </AlertDialog.Description>
+        <div className="form-actions unsaved-prompt-actions">
+          <AlertDialog.Cancel asChild><Button type="button" variant="secondary" disabled={busy} onClick={onStay}>
+            {switching ? "Stay here" : "Keep editing"}
+          </Button></AlertDialog.Cancel>
+          <Button type="button" variant="secondary" disabled={busy} onClick={onDiscard}>
+            {switching ? "Discard and switch" : "Discard changes"}
+          </Button>
+          {onSave && <Button type="button" disabled={busy} onClick={onSave}>
+            {busy ? "Saving…" : "Save and switch"}
+          </Button>}
+        </div>
+      </AlertDialog.Content>
+    </AlertDialog.Portal>
+  </AlertDialog.Root>;
 }
 export function PageHeading({
   title,

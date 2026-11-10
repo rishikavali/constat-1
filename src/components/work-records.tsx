@@ -13,7 +13,7 @@ import { validateVersionedValues, type VersionedTrackingEntry } from "@/lib/vers
 import { useStore } from "./store";
 import { useReportingPeriod } from "./reporting-period";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
-import { Button, Field, Modal, PageHeading, SearchInput, Table } from "./ui";
+import { Button, Field, Modal, PageHeading, SearchInput, Table, UnsavedChangesPrompt } from "./ui";
 import { CompactRecordPeriod } from "./compact-record-period";
 import { CompactRecordActions } from "./compact-record-actions";
 import { DefaultTrackingFields } from "./default-tracking-fields";
@@ -21,6 +21,7 @@ import { useWorkLogTypes, type WorkLogType } from "./work-log-types";
 import { WorkSheetPage } from "./work-sheet";
 import { DiaryPhotoGallery } from "./diary-photo-gallery";
 import { CloudMediaImage } from "./cloud-media";
+import { sameDraft } from "@/lib/unsaved-changes";
 
 type Kind = "work-log" | "daily-work-notes";
 type WorkSheet = { id: string; date: string; lines: VersionedTrackingEntry[] };
@@ -260,6 +261,32 @@ function WorkDiaryForm({ projectId, entries, record, onClose, onOpenExisting }: 
   const [extra, setExtra] = useState<TrackingValues>(record?.values ?? {});
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [pendingExisting, setPendingExisting] = useState<VersionedTrackingEntry | null>(null);
+  const extraValues = (values: TrackingValues) => Object.fromEntries(
+    defaultExtraParameters(definition).map(field => [field.id, values[field.id] ?? ""]),
+  );
+  const [opened] = useState(() => ({
+    date: record?.date ?? businessDay(),
+    lines: record ? workLines(record) : [""],
+    remarks: record?.values.remarks ?? "",
+    photos: (record?.diaryPhotos ?? []).map(photo => ({ id: photo.id, path: photo.path, caption: photo.caption })),
+    extra: extraValues(record?.values ?? {}),
+  }));
+  const changed = !sameDraft(opened, {
+    date, lines, remarks,
+    photos: photos.map(photo => ({ id: photo.id, path: photo.path, caption: photo.caption })),
+    extra: extraValues(extra),
+  });
+  function beforeClose() {
+    if (saving || photoBusy) return false;
+    if (changed) {
+      setConfirmDiscard(true);
+      return false;
+    }
+    return true;
+  }
+  function requestClose() { if (beforeClose()) onClose(); }
   const existing = entries.find(row => row.date === date && row.id !== record?.id);
   async function save(event: React.FormEvent) {
     event.preventDefault(); if (saving || photoBusy) return; setError("");
@@ -299,7 +326,7 @@ function WorkDiaryForm({ projectId, entries, record, onClose, onOpenExisting }: 
     } catch (cause) { setPhotoError(cause instanceof Error ? cause.message : "Could not add photos."); }
     finally { setPhotoBusy(false); }
   }
-  return <Modal open title={`${record ? "Edit" : "Add"} Work Diary`} onClose={onClose} className="work-entry-modal"
+  return <><Modal open title={`${record ? "Edit" : "Add"} Work Diary`} onBeforeClose={beforeClose} onClose={onClose} className="work-entry-modal"
     description="Record the works completed on this date.">
     <form className="record-form work-entry-form" onSubmit={save}>
       <EntryWindowNotice record={record} date={date} />
@@ -337,10 +364,20 @@ function WorkDiaryForm({ projectId, entries, record, onClose, onOpenExisting }: 
         {!!defaultExtraParameters(definition).length && <DefaultTrackingFields config={definition} values={extra} onChange={setExtra} isNew={!record} />}
       </div>
       {existing && <div className="info-note" role="alert"><p>A daily note already exists for {displayDate(date)}.</p>
-        <Button type="button" variant="secondary" onClick={() => onOpenExisting(existing)}>View existing entry</Button></div>}
+        <Button type="button" variant="secondary" onClick={() => {
+          if (changed) { setPendingExisting(existing); setConfirmDiscard(true); }
+          else onOpenExisting(existing);
+        }}>View existing entry</Button></div>}
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="form-actions"><Button type="button" variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button>
+      <div className="form-actions"><Button type="button" variant="secondary" disabled={saving || photoBusy} onClick={requestClose}>Cancel</Button>
         <Button type="submit" disabled={saving || photoBusy || !!existing || entryWindow.locked || entryWindow.isDateLocked(date)}>{saving ? "Saving…" : "Save record"}</Button></div>
     </form>
-  </Modal>;
+  </Modal>
+  <UnsavedChangesPrompt open={confirmDiscard} onStay={() => { setConfirmDiscard(false); setPendingExisting(null); }}
+    onDiscard={() => {
+      setConfirmDiscard(false);
+      if (pendingExisting) onOpenExisting(pendingExisting);
+      else onClose();
+    }} />
+  </>;
 }

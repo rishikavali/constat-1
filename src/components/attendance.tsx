@@ -15,7 +15,8 @@ import { createClient } from "@/lib/supabase/client";
 import { displayDate } from "@/lib/format";
 import { attendanceDays, type AttendanceDay } from "@/lib/attendance-days";
 import { useStore } from "./store";
-import { Button, Confirm, Empty, Modal, PageHeading, Stat, Table } from "./ui";
+import { attendanceChanged } from "@/lib/unsaved-changes";
+import { Button, Confirm, Empty, Modal, PageHeading, Stat, Table, UnsavedChangesPrompt } from "./ui";
 import { RowActions } from "./records";
 import { CompactRecordActions } from "./compact-record-actions";
 import { CompactRecordPeriod } from "./compact-record-period";
@@ -24,6 +25,10 @@ type AttendancePerson = Pick<TechnicalEmployee, "id" | "name" | "designation" | 
 export function AttendancePage({ projectId }: { projectId: string }) {
   const [date, setDate] = useState(businessDay());
   const [mode, setMode] = useState<"list" | "view" | "mark">("list");
+  const [openedDate, setOpenedDate] = useState(date);
+  const [markDirty, setMarkDirty] = useState(false);
+  const [markBusy, setMarkBusy] = useState(false);
+  const [pendingDismiss, setPendingDismiss] = useState<{ kind: "close" } | { kind: "date"; date: string } | null>(null);
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get("viewDate");
     if (requested && /^\d{4}-\d{2}-\d{2}$/.test(requested)) {
@@ -72,9 +77,24 @@ export function AttendancePage({ projectId }: { projectId: string }) {
   const { from, to, outsideBoundary } = useReportingPeriod();
   const days = attendanceDays(db.attendance, projectId, from, to, outsideBoundary);
   const selected = db.attendance.filter((row) => row.projectId === projectId && row.date === date);
+  const openMark = (nextDate: string) => {
+    setDate(nextDate);
+    setOpenedDate(nextDate);
+    setMarkDirty(false);
+    setMode("mark");
+  };
+  const beforeMarkClose = () => {
+    if (markBusy) return false;
+    if (markDirty || date !== openedDate) {
+      setPendingDismiss({ kind: "close" });
+      return false;
+    }
+    return true;
+  };
+  const requestMarkClose = () => { if (beforeMarkClose()) setMode("list"); };
   const openDay = (day: AttendanceDay, nextMode: "view" | "mark") => {
-    setDate(day.date);
-    setMode(nextMode);
+    if (nextMode === "mark") openMark(day.date);
+    else { setDate(day.date); setMode(nextMode); }
   };
   const manageEmployees = role === "Super Admin" && !readOnly ?
     <Link className="btn btn-secondary" href="/employees"><Users size={16} />Manage employees</Link> : null;
@@ -86,8 +106,8 @@ export function AttendancePage({ projectId }: { projectId: string }) {
         action={<div className="attendance-page-actions">
           {mode === "view" && <Button variant="secondary" onClick={() => setMode("list")}><ArrowLeft size={16} />Back to records</Button>}
           {mode === "list" && manageEmployees}
-          {mode === "list" && !readOnly && <Button onClick={() => { setDate(businessDay()); setMode("mark"); }}><Plus size={16} />Mark attendance</Button>}
-          {mode === "view" && !readOnly && <RowActions record={{ date }} onEdit={() => setMode("mark")} />}
+          {mode === "list" && !readOnly && <Button onClick={() => openMark(businessDay())}><Plus size={16} />Mark attendance</Button>}
+          {mode === "view" && !readOnly && <RowActions record={{ date }} onEdit={() => openMark(date)} />}
         </div>}
       />
       {mode === "list" && <>
@@ -111,21 +131,32 @@ export function AttendancePage({ projectId }: { projectId: string }) {
         />
       </>}
       {mode === "view" && (rosterLoading ? <p role="status">Loading attendance details…</p> : rosterError ? <p role="alert">Attendance details could not be loaded: {rosterError} <Button variant="secondary" onClick={() => { setCloudRoster(null); setRosterRequest(value => value + 1); }}>Retry</Button></p> : <AttendanceDayView projectId={projectId} date={date} entries={selected} people={people} />)}
-      {mode === "mark" && <Modal open title={selected.length ? "Edit attendance" : "Mark attendance"} onClose={() => setMode("list")} className="attendance-mark-modal">{rosterLoading ? <p role="status">Loading employees…</p> : rosterError ? <p role="alert">Employees could not be loaded: {rosterError} <Button variant="secondary" onClick={() => { setCloudRoster(null); setRosterRequest(value => value + 1); }}>Retry</Button></p> : <DailyAttendance
+      {mode === "mark" && <Modal open title={selected.length ? "Edit attendance" : "Mark attendance"} onBeforeClose={beforeMarkClose} onClose={() => setMode("list")} className="attendance-mark-modal">{rosterLoading ? <p role="status">Loading employees…</p> : rosterError ? <p role="alert">Employees could not be loaded: {rosterError} <Button variant="secondary" onClick={() => { setCloudRoster(null); setRosterRequest(value => value + 1); }}>Retry</Button></p> : <DailyAttendance
         key={`${projectId}:${date}`}
         projectId={projectId}
         date={date}
         people={people}
         onSaved={() => setMode("list")}
-        onCancel={() => setMode("list")}
+        onCancel={requestMarkClose}
+        onDirtyChange={setMarkDirty}
+        onBusyChange={setMarkBusy}
         dateControl={<label className="attendance-date-control">
           <CalendarDays size={16} aria-hidden="true" />
           <span className="visually-hidden"><TrackingFieldLabel label="Attendance date" /></span>
           <input aria-label="Attendance date" type="date" required value={date} onChange={(event) => {
-            if (event.target.value) setDate(event.target.value);
+            if (event.target.value && event.target.value !== date) {
+              if (markDirty) setPendingDismiss({ kind: "date", date: event.target.value });
+              else setDate(event.target.value);
+            }
           }} />
         </label>}
       />}</Modal>}
+      <UnsavedChangesPrompt open={pendingDismiss !== null} onStay={() => setPendingDismiss(null)}
+        onDiscard={() => {
+          if (pendingDismiss?.kind === "date") setDate(pendingDismiss.date);
+          else setMode("list");
+          setPendingDismiss(null);
+        }} />
     </div>
   );
 }
@@ -155,6 +186,8 @@ function DailyAttendance({
   dateControl,
   onSaved,
   onCancel,
+  onDirtyChange,
+  onBusyChange,
 }: {
   projectId: string;
   date: string;
@@ -162,6 +195,8 @@ function DailyAttendance({
   dateControl: React.ReactNode;
   onSaved: () => void;
   onCancel: () => void;
+  onDirtyChange: (dirty: boolean) => void;
+  onBusyChange: (busy: boolean) => void;
 }) {
   const { db, readOnly, saveAttendanceDay, clearAttendanceDay } = useStore();
   const window = useEntryWindow();
@@ -175,6 +210,9 @@ function DailyAttendance({
   const saved = db.attendance.filter(
     (r) => r.projectId === projectId && r.date === date,
   );
+  const changed = attendanceChanged(draft, saved);
+  useEffect(() => { onDirtyChange(changed); }, [changed, onDirtyChange]);
+  useEffect(() => { onBusyChange(busy); }, [busy, onBusyChange]);
   const savedOnly = legacyOnly || (window.employee && entryWindowLocked({ date }, window.now));
   const employees = people
     .filter(
@@ -324,12 +362,12 @@ function DailyAttendance({
                     disabled={rowLocked(e.id)}
                     aria-pressed={get(e.id)?.status === status}
                     className={get(e.id)?.status === status ? "selected" : ""}
-                    onClick={() =>
-                      setDraft({
-                        ...draft,
-                        [e.id]: { status, notes: get(e.id)?.notes ?? "",trackingValues:get(e.id)?.trackingValues ?? {} },
-                      })
-                    }
+                    onClick={() => setDraft(current => {
+                      if (!saved.some(row => row.employeeId === e.id) && get(e.id)?.status === status) {
+                        const next = { ...current }; delete next[e.id]; return next;
+                      }
+                      return { ...current, [e.id]: { status, notes: get(e.id)?.notes ?? "",trackingValues:get(e.id)?.trackingValues ?? {} } };
+                    })}
                   >
                     {status}
                   </button>
