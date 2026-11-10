@@ -72,7 +72,7 @@ export function BuyPage() {
           </p>
           <div className="setup-order-summary">
             <PublicBrand />
-            <p>Construction Statistics Tracker</p>
+            <p>Construction Operations Tracker</p>
             <p className="setup-product-copy">
               One ConStat setup for your construction company.
             </p>

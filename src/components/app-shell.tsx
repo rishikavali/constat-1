@@ -285,7 +285,7 @@ export function AppShell() {
       : pathname === "/work-activities" || pathname.startsWith("/work-activities/") ? "Work Log — ConStat"
       : pathname === "/help" || pathname.startsWith("/help/") ? "Help — ConStat"
       : pathname === "/profile" ? "Profile — ConStat"
-      : "ConStat — Construction Statistics Tracker";
+      : "ConStat — Construction Operations Tracker";
   }, [pathname]);
   const closeMobileSidebar = () => {
     setMobileOpen(false);
@@ -836,7 +836,7 @@ export function AppShell() {
             <TrackingEntryGate key={pathname} path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{displayedContent}</TrackingDisplayProvider></TrackingEntryGate>
           )}
           <footer className="page-footer">
-            <span>ConStat · Construction Statistics Tracker</span>
+            <span>ConStat · Construction Operations Tracker</span>
             {mode === "demo" && <span>Local demo / V1.0</span>}
           </footer>
         </main>

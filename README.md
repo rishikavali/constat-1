@@ -1,4 +1,4 @@
-# ConStat — Construction Statistics Tracker
+# ConStat — Construction Operations Tracker
 
 A V1 beta built with Next.js App Router, TypeScript, Supabase Auth/PostgreSQL, React Hook Form, Zod, Lucide, and Recharts. Registered accounts, companies, memberships and projects use Supabase with Row Level Security. Registered operational modules use Supabase; demo accounts remain browser-local. Fourteen migrations are applied to `constat-staging`, and the separate staging app has independent ₹2,999/month Test Mode site subscriptions. New sites stay locked until verified settlement. Existing free access is preserved.
 

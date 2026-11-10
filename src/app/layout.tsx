@@ -9,7 +9,7 @@ import "./globals.css";
 import "./public.css";
 import "./theme.css";
 export const metadata: Metadata = {
-  title: "ConStat — Construction Statistics Tracker",
+  title: "ConStat — Construction Operations Tracker",
   description: "Simple, local construction site operations tracking.",
 };
 export default async function RootLayout({
