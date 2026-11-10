@@ -168,7 +168,7 @@ export function AppShell() {
     // Every sidebar destination is rendered by this persistent client layout.
     // Next syncs pushState with usePathname and browser Back/Forward, so these
     // routes do not need an empty catch-all page fetched before they can render.
-    if (to !== pathname) {
+    if (to !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       focusDestination.current = mobileOpen;
       window.history.pushState(null, "", to);
     } else if (mobileOpen) requestAnimationFrame(() => navigationToggle.current?.focus());

@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { MoreHorizontal, Plus, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
@@ -14,6 +15,7 @@ import { canWrite } from "@/lib/permissions";
 import { siteTrackingWorkspace } from "@/lib/tracking-workspace";
 import { visibleWorkItems } from "@/lib/work-item-selection";
 import { workItemTotals, WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
+import { dashboardReportHref, reportLinkedDate } from "@/lib/daily-report-navigation";
 import { CompactRecordActions } from "./compact-record-actions";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { CompactRecordPeriod } from "./compact-record-period";
@@ -100,8 +102,18 @@ function AddWorkItem({ projectId, onClose }: { projectId: string; onClose: () =>
 }
 
 export function WorkItemRecordsPage({ definition }: { definition: CustomTrackingDefinition }) {
+  return <Suspense fallback={<div className="panel loading" role="status">Loading work item records…</div>}>
+    <WorkItemRecordsContent definition={definition} />
+  </Suspense>;
+}
+
+function WorkItemRecordsContent({ definition }: { definition: CustomTrackingDefinition }) {
   const { db, role, readOnly, trackingMetricIds, trackingViewMetricIds, saveOperationalRecord } = useStore();
-  const { from, to } = useReportingPeriod();
+  const params = useSearchParams();
+  const linkedDate = reportLinkedDate(params, definition.projectId);
+  const { from: periodFrom, to: periodTo } = useReportingPeriod();
+  const from = linkedDate ?? periodFrom;
+  const to = linkedDate ?? periodTo;
   const [editing, setEditing] = useState<CustomTrackingEntry | "new" | null>(null);
   const [view, setView] = useState<CustomTrackingEntry | null>(null);
   const [removing, setRemoving] = useState<CustomTrackingEntry | null>(null);
@@ -138,8 +150,14 @@ export function WorkItemRecordsPage({ definition }: { definition: CustomTracking
   return <div className="work-records-page">
     <PageHeading title={definition.name} description="Record and review quantities for this work item."
       action={canEdit ? <Button onClick={() => setEditing("new")}><Plus size={16} />Add entry</Button> : undefined} />
-    <div className="metric-record-toolbar"><Link href="/work-log">Work Sheet</Link><div className="metric-history-filter"><CompactRecordPeriod /></div></div>
-    <Table className="work-records-table" rows={entries} empty="No entries for this period."
+    <div className="metric-record-toolbar"><Link href="/work-log">Work Sheet</Link>
+      {linkedDate ? <div className="report-linked-date" role="status">
+        <span>Daily report · <strong>{displayDate(linkedDate)}</strong></span>
+        <Link href={dashboardReportHref(definition.projectId, linkedDate)}>← Daily report</Link>
+        <Link href={`/custom-tracking/${encodeURIComponent(definition.id)}`}>Use usual filters</Link>
+      </div> : <div className="metric-history-filter"><CompactRecordPeriod /></div>}
+    </div>
+    <Table className="work-records-table" rows={entries} empty={linkedDate ? `No entries for ${displayDate(linkedDate)}.` : "No entries for this period."}
       columns={[{ title: "Date", render: row => displayDate(row.date) },
         { title: "Quantity executed", render: quantity }, { title: "Remarks", render: row => entryParameterValues(row)[WORK_REMARKS] || "—" },
         { title: "Actions", render: actions }]}

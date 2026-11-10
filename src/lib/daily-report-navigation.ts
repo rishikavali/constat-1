@@ -1,0 +1,29 @@
+import { isCalendarDay } from "./dashboard-date-range";
+
+export function reportDateStorageKey(mode: string, actorId: string, siteId: string) {
+  return `constat.daily-report-date.v1.${mode}.${actorId}.${siteId}`;
+}
+
+export function storedReportDate(storage: Pick<Storage, "getItem">, key: string, today: string) {
+  try {
+    const saved = storage.getItem(key);
+    return saved && isCalendarDay(saved) ? saved : today;
+  } catch {
+    return today;
+  }
+}
+
+export function dashboardReportHref(siteId: string, date: string) {
+  const params = new URLSearchParams({ tab: "daily-report", reportSite: siteId, reportDate: date });
+  return `/dashboard?${params}`;
+}
+
+export function datedWorkItemHref(href: string, siteId: string, date: string) {
+  const params = new URLSearchParams({ reportSite: siteId, reportDate: date });
+  return `${href}?${params}`;
+}
+
+export function reportLinkedDate(params: Pick<URLSearchParams, "get">, siteId: string) {
+  const date = params.get("reportDate");
+  return params.get("reportSite") === siteId && date && isCalendarDay(date) ? date : null;
+}

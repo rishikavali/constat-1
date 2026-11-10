@@ -1,7 +1,8 @@
 "use client";
 import { SmartSelect } from "./smart-select";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Area,
   AreaChart,
@@ -55,6 +56,9 @@ import { permittedTrackingItems } from "@/lib/tracking-access";
 import { useDashboardTotalPreference } from "./dashboard-total-preference";
 import { DashboardDailyReport } from "./dashboard-daily-report";
 import { useTabMotion } from "./interaction-motion";
+import { businessDay } from "@/lib/entry-edit-window";
+import { isCalendarDay } from "@/lib/dashboard-date-range";
+import { dashboardReportHref, reportDateStorageKey, reportLinkedDate, storedReportDate } from "@/lib/daily-report-navigation";
 
 type DomainStatus = "loading" | "error" | "ready";
 
@@ -183,18 +187,54 @@ function Inventory({
   );
 }
 export function Dashboard({ projectId }: { projectId: string }) {
-  const [tab, setTab] = useState<"overview" | "daily">("overview");
+  return <Suspense fallback={<div className="panel loading" role="status">Opening Dashboard…</div>}>
+    <DashboardTabs key={projectId} projectId={projectId} />
+  </Suspense>;
+}
+
+function DashboardTabs({ projectId }: { projectId: string }) {
+  const { mode, user, workspace } = useStore();
+  const params = useSearchParams();
+  const actorId = mode === "supabase" ? workspace.authUser?.id ?? "" : user?.id ?? "";
+  const storageKey = reportDateStorageKey(mode, actorId, projectId);
+  const tab = params.get("tab") === "daily-report" ? "daily" : "overview";
+  const urlDate = tab === "daily" ? reportLinkedDate(params, projectId) : null;
+  const [selectedDate, setSelectedDate] = useState(() => {
+    if (urlDate) return urlDate;
+    if (typeof window !== "undefined") {
+      try { return storedReportDate(window.sessionStorage, storageKey, businessDay()); }
+      catch { /* Session storage can be disabled. */ }
+    }
+    return businessDay();
+  });
+  const reportDate = urlDate ?? selectedDate;
+  useEffect(() => {
+    if (tab !== "daily") return;
+    if (!urlDate) window.history.replaceState(null, "", dashboardReportHref(projectId, reportDate));
+    try { window.sessionStorage.setItem(storageKey, reportDate); }
+    catch { /* The selected date remains available in this Dashboard visit. */ }
+  }, [tab, urlDate, projectId, reportDate, storageKey]);
+  const selectTab = (next: "overview" | "daily") => {
+    window.history.replaceState(null, "", next === "daily" ? dashboardReportHref(projectId, reportDate) : "/dashboard");
+  };
+  const selectDate = (next: string) => {
+    if (!isCalendarDay(next)) return;
+    setSelectedDate(next);
+    try { window.sessionStorage.setItem(storageKey, next); }
+    catch { /* The selected date remains available in this Dashboard visit. */ }
+    window.history.replaceState(null, "", dashboardReportHref(projectId, next));
+  };
   const tabsRef = useTabMotion(tab);
   return <div className="dashboard-page">
     <div ref={tabsRef} className="module-tabs" role="tablist" aria-label="Dashboard sections">
       <span className="tab-motion-indicator" aria-hidden="true" />
       <button type="button" role="tab" aria-selected={tab === "overview"} className={tab === "overview" ? "selected" : ""}
-        onClick={() => setTab("overview")}>Overview</button>
+        onClick={() => selectTab("overview")}>Overview</button>
       <button type="button" role="tab" aria-selected={tab === "daily"} className={tab === "daily" ? "selected" : ""}
-        onClick={() => setTab("daily")}>Daily report</button>
+        onClick={() => selectTab("daily")}>Daily report</button>
     </div>
     <div className="tab-motion-body">
-      {tab === "overview" ? <DashboardOverview projectId={projectId} /> : <DashboardDailyReport key={projectId} projectId={projectId} />}
+      {tab === "overview" ? <DashboardOverview projectId={projectId} /> : <DashboardDailyReport projectId={projectId} date={reportDate} onDateChange={selectDate} />}
     </div>
   </div>;
 }

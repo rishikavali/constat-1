@@ -73,6 +73,7 @@ describe("Work Sheet identity and totals", () => {
     repo.save("customTrackingEntries", entry("first", "2026-10-01", "3"));
     repo.save("customTrackingEntries", entry("second", "2026-11-08", "5"));
     expect(workItemTotals(item, repo.getSnapshot().customTrackingEntries)).toEqual([{ unit: "m³", quantity: 8 }]);
+    expect(workItemTotals(item, repo.getSnapshot().customTrackingEntries, "2026-11-08")).toEqual([{ unit: "m³", quantity: 5 }]);
     const renamed = { ...item, name: "Excavation works", updatedAt: "2026-11-09T12:01:00.000Z" };
     repo.saveTrackingMetric(renamed, "Daily Work");
     expect(workspaceTrackingItems(repo.getSnapshot(), site).find(row => row.id === `custom:${item.id}`)?.label).toBe("Excavation works");

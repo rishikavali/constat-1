@@ -1,18 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { businessDay } from "@/lib/entry-edit-window";
 import { dailyReport } from "@/lib/daily-report";
+import { datedWorkItemHref } from "@/lib/daily-report-navigation";
 import { displayDate, number, shiftDay } from "@/lib/format";
 import type { CloudDomain } from "@/lib/supabase/operations";
 import { DiaryPhotoGallery } from "./diary-photo-gallery";
 import { useStore } from "./store";
 import { Button, PageHeading } from "./ui";
 
-export function DashboardDailyReport({ projectId }: { projectId: string }) {
-  const [date, setDate] = useState(businessDay);
+export function DashboardDailyReport({ projectId, date, onDateChange }: { projectId: string; date: string; onDateChange: (date: string) => void }) {
   const { db, mode, selection, cloudDomains, refreshCloudDomain, trackingViewMetricIds, trackingMetricIds } = useStore();
   const viewMetricIds = trackingViewMetricIds ?? trackingMetricIds;
   const report = useMemo(() => dailyReport(db, projectId, date, viewMetricIds), [db, projectId, date, viewMetricIds]);
@@ -38,12 +38,12 @@ export function DashboardDailyReport({ projectId }: { projectId: string }) {
   return <div className="dashboard-daily-report">
     <PageHeading title="Daily report" description="Saved site activity for one day."
       action={<div className="daily-report-date-controls" aria-label="Daily report date">
-        <button type="button" className="btn btn-secondary" aria-label="Previous day" onClick={() => setDate(day => shiftDay(day, -1))}><ChevronLeft size={17} /></button>
-        <label className="daily-report-date-picker"><CalendarDays size={16} aria-hidden="true" /><span className="visually-hidden">Report date</span>
-          <input type="date" aria-label="Report date" value={date} onChange={event => { if (event.target.value) setDate(event.target.value); }} /></label>
-        <button type="button" className="btn btn-secondary" aria-label="Next day" onClick={() => setDate(day => shiftDay(day, 1))}><ChevronRight size={17} /></button>
+        <button type="button" className="btn btn-secondary" aria-label="Previous day" onClick={() => onDateChange(shiftDay(date, -1))}><ChevronLeft size={17} /></button>
+        <label className="daily-report-date-picker"><CalendarDays size={16} aria-hidden="true" /><span>{displayDate(date)}</span>
+          <input type="date" aria-label="Choose report date" value={date} onChange={event => { if (event.target.value) onDateChange(event.target.value); }} /></label>
+        <button type="button" className="btn btn-secondary" aria-label="Next day" onClick={() => onDateChange(shiftDay(date, 1))}><ChevronRight size={17} /></button>
+        <button type="button" className="btn btn-secondary daily-report-today" onClick={() => onDateChange(businessDay())}>Today</button>
       </div>} />
-    <p className="daily-report-day">{displayDate(date)}</p>
 
     {workforceStatus !== "ready" ? domainMessage("workforce", workforceStatus, "Workforce") :
       (report.canViewAttendance || report.canViewLabour) && <section className="panel daily-report-section" aria-labelledby="daily-report-workforce">
@@ -64,7 +64,7 @@ export function DashboardDailyReport({ projectId }: { projectId: string }) {
         <h2 id="daily-report-work">Work executed</h2>
         {workRows.length ? <div className="daily-report-table-scroll"><table className="daily-report-work-table"><thead><tr>
           <th scope="col">Description of work</th><th scope="col">Quantity executed</th>
-        </tr></thead><tbody>{workRows.map(row => <tr key={row.key}><td><Link href={row.href}>{row.label}</Link></td>
+        </tr></thead><tbody>{workRows.map(row => <tr key={row.key}><td><Link href={datedWorkItemHref(row.href, projectId, date)}>{row.label}</Link></td>
           <td>{number(row.quantity)}{row.unit ? ` ${row.unit}` : ""}</td></tr>)}</tbody></table></div>
           : <p className="hint">No work quantities recorded for this day.</p>}
       </section>}
