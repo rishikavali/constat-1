@@ -100,13 +100,15 @@ export function DashboardStandingResults({
     show("workforce:labour") && presence.labour && { key: "labour", name: "Labourers", color: "var(--chart-secondary)" },
     show("workforce:absent") && presence.attendance && { key: "absent", name: "Employees absent", color: "var(--chart-tertiary, var(--chart-secondary))" },
   ].filter((item): item is { key: string; name: string; color: string } => Boolean(item));
+  const workforceRecordedDays = [...new Set([...presence.attendanceDates, ...presence.labourDates])];
+  const dieselRecordedDays = [...presence.dieselDates];
   const chartDieselMode = show("diesel:filled") ? (show("diesel:cost") ? dieselMode : "litres") : "cost";
 
   return <div className="dashboard-standing-results">
     {from && to && from > to && <p className="error-message">{outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}</p>}
 
     {(selectedWorkItems.length > 0 || (workItems.length === 0 && canViewWorkSheet && visibleTotalIds.size > 0)) && <section className="dashboard-standing-section dashboard-work-executed" aria-labelledby="dashboard-work-executed-title">
-      <div className="section-heading"><h2 id="dashboard-work-executed-title">Work executed</h2>
+      <div className="section-heading"><h2 id="dashboard-work-executed-title">Work executed in period</h2>
         {canViewWorkSheet && <Link href="/work-log">Open Work Sheet <ArrowUpRight size={15} /></Link>}</div>
       {customStatus !== "ready" ? <DomainFeedback domain="customTracking" label="Work items" status={customStatus} /> : selectedWorkItems.length ?
         <div className="panel table-scroll"><table><thead><tr><th>Description of work</th><th className="numeric">Quantity executed</th></tr></thead>
@@ -115,17 +117,37 @@ export function DashboardStandingResults({
         </table></div> : <div className="panel dashboard-standing-empty">No work items yet.</div>}
     </section>}
 
-    {(show("workforce:present") || show("workforce:labour")) && <section className="dashboard-standing-section" aria-label="Workforce totals">
-      {workforceStatus !== "ready" ? <DomainFeedback domain="workforce" label="Workforce" status={workforceStatus} /> :
-        <div className="stats-grid dashboard-workforce-stats">
+    {(show("workforce:present") || show("workforce:labour") || show("diesel:filled") || show("diesel:cost")) &&
+      <section className="dashboard-standing-section" aria-label="Workforce and diesel totals">
+        <div className="stats-grid dashboard-core-stats">
+          {workforceStatus !== "ready" && (show("workforce:present") || show("workforce:labour")) &&
+            <DomainFeedback domain="workforce" label="Workforce" status={workforceStatus} />}
+          {workforceStatus === "ready" && <>
           {show("workforce:present") && <Link href="/attendance" className="dashboard-standing-stat-link"><Stat label={label("workforce:present", "Employees present")}
             value={presence.attendance ? <>{number(s.present)}{multi && <em> person-days</em>}</> : "—"}
             detail={presence.attendance ? "Saved attendance" : "Attendance not recorded."} icon={<UserCheck size={17} />} /></Link>}
           {show("workforce:labour") && <Link href="/labour" className="dashboard-standing-stat-link"><Stat label={label("workforce:labour", "Labourers")}
             value={presence.labour ? <>{number(s.labourers)}{multi && <em> person-days</em>}</> : "—"}
             detail={presence.labour ? "Saved labour count" : "Labour count not recorded."} icon={<HardHat size={17} />} /></Link>}
-        </div>}
-    </section>}
+          </>}
+          {costsStatus !== "ready" && (show("diesel:filled") || show("diesel:cost")) &&
+            <DomainFeedback domain="costs" label="Diesel" status={costsStatus} />}
+          {costsStatus === "ready" && <>
+            {show("diesel:filled") && <Link href="/diesel" className="dashboard-standing-stat-link"><Stat
+              label={label("diesel:filled", "Diesel filled")}
+              value={presence.diesel ? <>{number(s.litres)} <em>L</em></> : "—"}
+              detail={presence.diesel ? "Saved diesel entries" : "No diesel entries in this period."}
+              icon={<Fuel size={17} />}
+            /></Link>}
+            {show("diesel:cost") && <Link href="/diesel" className="dashboard-standing-stat-link"><Stat
+              label={label("diesel:cost", "Diesel cost")}
+              value={presence.diesel ? money(s.cost) : "—"}
+              detail={presence.diesel ? "Saved diesel entries" : "No diesel entries in this period."}
+              icon={<IndianRupee size={17} />}
+            /></Link>}
+          </>}
+        </div>
+      </section>}
 
     {show("machinery-usage:standing") && <section className="dashboard-standing-section" aria-labelledby="dashboard-machinery-usage-title">
       <div className="section-heading"><h2 id="dashboard-machinery-usage-title">{machineryLabel}</h2><Link href="/daily-machinery-usage">Open usage sheets <ArrowUpRight size={15} /></Link></div>
@@ -136,30 +158,20 @@ export function DashboardStandingResults({
         <div className="panel dashboard-standing-empty">No machinery usage recorded in this period.</div>}
     </section>}
 
-    {(show("diesel:filled") || show("diesel:cost")) && <section className="dashboard-standing-section" aria-label="Diesel totals">
-      {costsStatus !== "ready" ? <DomainFeedback domain="costs" label="Diesel" status={costsStatus} /> :
-        <div className="stats-grid dashboard-diesel-stats">
-          {show("diesel:filled") && <Link href="/diesel" className="dashboard-standing-stat-link"><Stat
-            label={label("diesel:filled", "Diesel filled")}
-            value={presence.diesel ? <>{number(s.litres)} <em>L</em></> : "—"}
-            detail={presence.diesel ? "Saved diesel entries" : "No diesel entries in this period."}
-            icon={<Fuel size={17} />}
-          /></Link>}
-          {show("diesel:cost") && <Link href="/diesel" className="dashboard-standing-stat-link"><Stat
-            label={label("diesel:cost", "Diesel cost")}
-            value={presence.diesel ? money(s.cost) : "—"}
-            detail={presence.diesel ? "Saved diesel entries" : "No diesel entries in this period."}
-            icon={<IndianRupee size={17} />}
-          /></Link>}
-        </div>}
-    </section>}
-
-    {show("operations:expenses") && <section className="dashboard-standing-section" aria-label="Recorded site expenses">
-      {costsStatus !== "ready" ? <DomainFeedback domain="costs" label="Expenses" status={costsStatus} /> :
-        <div className="stats-grid dashboard-expense-stats"><Link href="/accounts" className="dashboard-standing-stat-link"><Stat label={label("operations:expenses", "Recorded site expenses")}
-          value={presence.expenses ? money(operations.expenses) : "—"}
-          detail={presence.expenses ? "Daily Expenses · selected period" : "No expense entries in this period."} /></Link></div>}
-    </section>}
+    {(show("operations:expenses") || show("operations:issues")) &&
+      <section className="dashboard-standing-section" aria-label="Site expenses and open issues">
+        <div className="stats-grid dashboard-secondary-stats">
+          {show("operations:expenses") && (costsStatus !== "ready" ?
+            <DomainFeedback domain="costs" label="Expenses" status={costsStatus} /> :
+            <Link href="/accounts" className="dashboard-standing-stat-link"><Stat label={label("operations:expenses", "Recorded site expenses")}
+              value={presence.expenses ? money(operations.expenses) : "—"}
+              detail={presence.expenses ? "Daily Expenses · selected period" : "No expense entries in this period."} /></Link>)}
+          {show("operations:issues") && (issuesStatus !== "ready" ?
+            <DomainFeedback domain="issues" label="Reports / Issues" status={issuesStatus} /> :
+            <Link href="/issues" className="dashboard-standing-stat-link"><Stat label={label("operations:issues", "Open issues")}
+              value={number(issueCount)} detail="Open and in progress" /></Link>)}
+        </div>
+      </section>}
 
     {selectedStock.length > 0 && <section className="dashboard-standing-section" aria-labelledby="dashboard-material-inventory-title">
       <div className="section-heading"><h2 id="dashboard-material-inventory-title">Material inventory</h2>
@@ -168,12 +180,6 @@ export function DashboardStandingResults({
         <MaterialInventoryTable projectId={projectId} recordedOnly selectedIds={visibleTotalIds} rows={stock} /> :
         <div className="panel dashboard-standing-empty">No material receipts or consumption entries yet.</div>}
       {materialsStatus === "ready" && <p className="hint">— means no entries of that type. Stock uses all recorded dates.</p>}
-    </section>}
-
-    {show("operations:issues") && <section className="dashboard-standing-section" aria-label="Open issues">
-      {issuesStatus !== "ready" ? <DomainFeedback domain="issues" label="Reports / Issues" status={issuesStatus} /> :
-        <Link href="/issues" className="dashboard-standing-stat-link"><Stat label={label("operations:issues", "Open issues")}
-          value={number(issueCount)} detail="Open and in progress" /></Link>}
     </section>}
 
     {(selectedOtherFixed || additionalSummaries.length > 0) && <section className="dashboard-standing-section dashboard-additional-totals" aria-labelledby="dashboard-additional-totals-title">
@@ -203,23 +209,25 @@ export function DashboardStandingResults({
             {show("diesel:filled") && show("diesel:cost") && <SmartSelect aria-label="Diesel chart metric" value={dieselMode} onChange={event => setDieselMode(event.target.value as "litres" | "cost")}>
               <option value="litres">Filled (L)</option><option value="cost">Cost (₹)</option>
             </SmartSelect>}</div>
+          {dieselRecordedDays.length === 1 ? <p className="dashboard-trend-single">One recorded day in this period: {displayDate(dieselRecordedDays[0])}.</p> :
           <div className="chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={trend} margin={{ top: 15, right: 14, left: -18, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 3" />
             <XAxis dataKey="date" tickFormatter={displayDate} axisLine={false} tickLine={false} fontSize={11} minTickGap={24} />
             <YAxis axisLine={false} tickLine={false} fontSize={11} />
             <Tooltip labelFormatter={value => displayDate(String(value))} formatter={value => chartDieselMode === "cost" ? money(Number(value)) : `${number(Number(value))} L`} />
             <Area isAnimationActive={false} name={chartDieselMode === "cost" ? "Diesel cost" : "Diesel filled"} type="monotone" dataKey={chartDieselMode} stroke="var(--chart-primary)" strokeWidth={2} fill="var(--chart-grid)" dot={{ r: 3, fill: "var(--chart-primary)" }} />
-          </AreaChart></ResponsiveContainer></div>
+          </AreaChart></ResponsiveContainer></div>}
         </div>}
         {workforceSeries.length > 0 && workforceStatus === "ready" && <div className="panel chart-panel">
           <div className="chart-heading"><div><h2>Workforce trend</h2><p>Saved employee and labour records by day</p></div></div>
+          {workforceRecordedDays.length === 1 ? <p className="dashboard-trend-single">One recorded day in this period: {displayDate(workforceRecordedDays[0])}.</p> :
           <div className="chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={trend} margin={{ top: 15, right: 14, left: -18, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 3" />
             <XAxis dataKey="date" tickFormatter={displayDate} axisLine={false} tickLine={false} fontSize={11} minTickGap={24} />
             <YAxis axisLine={false} tickLine={false} fontSize={11} allowDecimals={false} />
             <Tooltip labelFormatter={value => displayDate(String(value))} />
             {workforceSeries.map(series => <Bar key={series.key} isAnimationActive={false} dataKey={series.key} name={series.name} fill={series.color} radius={[3, 3, 0, 0]} maxBarSize={38} />)}
-          </BarChart></ResponsiveContainer></div>
+          </BarChart></ResponsiveContainer></div>}
         </div>}
       </div>
     </section>}

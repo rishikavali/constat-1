@@ -2361,6 +2361,8 @@ td.table-action-column .entry-window-notice {
 .daily-report-date-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
 .daily-report-date-picker:focus-within { outline: 2px solid var(--foreground); outline-offset: 2px; }
 .daily-report-section { min-width: 0; padding: 18px 0; border-top: 1px solid var(--border); }
+.daily-report-middle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; min-width: 0; }
+.daily-report-middle > :only-child { grid-column: 1 / -1; }
 .daily-report-section:last-child { padding-bottom: 0; }
 .daily-report-section h2 { margin: 0 0 14px; font-size: 16px; }
 .daily-report-section .hint { margin: 0; }
@@ -2378,6 +2380,21 @@ td.table-action-column .entry-window-notice {
 .daily-report-remarks strong, .daily-report-photos strong { display: block; margin-bottom: 6px; font-size: 13px; }
 .daily-report-remarks p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .daily-report-photos .diary-photo-grid { margin-top: 8px; }
+.dashboard-standing-date { width: min(100%, 520px); margin-bottom: 12px; }
+.dashboard-standing-date .dashboard-date-filter { justify-content: flex-start; }
+.dashboard-overview > .overview-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.dashboard-overview > .overview-header .page-heading { margin: 0; }
+.dashboard-standing-results { display: grid; gap: 20px; min-width: 0; }
+.dashboard-standing-results .dashboard-standing-section { min-width: 0; }
+.dashboard-standing-section .section-heading { margin: 0 0 12px; }
+.dashboard-standing-section .stats-grid { margin-bottom: 0; }
+.dashboard-core-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+.dashboard-secondary-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.dashboard-standing-stat-link { display: block; min-width: 0; }
+.dashboard-standing-stat-link .stat { height: 100%; }
+.dashboard-standing-trends .charts-grid { margin-top: 0; }
+.dashboard-standing-trends .chart { height: 170px; }
+.dashboard-trend-single { margin: 12px 0 2px; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .report-linked-date { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin-left: auto; font-size: 13px; }
 .report-linked-date > span { color: var(--muted); }
 .report-linked-date strong { color: var(--foreground); }
@@ -2388,6 +2405,10 @@ td.table-action-column .entry-window-notice {
   .daily-report-date-picker { width: 100%; }
   .daily-report-date-picker > span { font-size: 14px; }
   .daily-report-workforce-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .daily-report-middle { grid-template-columns: 1fr; gap: 0; }
+  .dashboard-standing-date { width: 100%; }
+  .dashboard-core-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-core-stats:has(> :only-child) { grid-template-columns: 1fr; }
   .daily-report-section { padding: 16px 0; }
   .report-linked-date { width: 100%; margin-left: 0; }
 }
@@ -2584,6 +2605,11 @@ td.table-action-column .entry-window-notice {
 .metric-parameter { border: 1px solid var(--border); border-radius: 8px; padding: 16px; min-width: 0; }
 .metric-parameter legend { padding: 0 6px; font-size: 13px; font-weight: 600; }
 .metric-parameter-options { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 12px; }
+.dropdown-choice-editor { display: grid; gap: 8px; margin-top: 12px; }
+.dropdown-choice-editor > .btn { justify-self: start; }
+.dropdown-choice-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dropdown-choice-row input { flex: 1 1 auto; min-width: 0; }
+.dropdown-choice-row .btn { flex: 0 0 auto; }
 .metric-parameter-options .tracking-remove { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
 .tracking-item-label { min-width: 0; }
 .tracking-item-label small { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }
@@ -2596,6 +2622,7 @@ td.table-action-column .entry-window-notice {
 .metric-history-filter input { width: 150px; }
 @media (max-width: 650px) {
   .metric-parameter { padding: 12px; }
+  .dropdown-choice-row { flex-wrap: wrap; }
   .metric-parameter .form-grid, .metric-configuration-form > .metric-form-fields > .form-grid { grid-template-columns: 1fr; }
   .metric-history-filter { width: 100%; margin-left: 0; }
   .metric-history-filter .field { flex: 1; min-width: 0; }

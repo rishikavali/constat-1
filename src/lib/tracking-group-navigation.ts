@@ -6,6 +6,19 @@ import {
   workspaceTrackingItems,
 } from "./tracking-workspace";
 
+const registerIds = new Set(["machinery", "employees", "non-technical-employees", "work-log", "stores"]);
+
+export function trackingMetricRole(db: Database, projectId: string, metricId: string) {
+  if (metricId.startsWith("custom:"))
+    return db.customTrackingDefinitions.find(row => row.projectId === projectId && row.id === metricId.slice(7))?.metricRole ?? "activity";
+  return registerIds.has(metricId) ? "register" : "activity";
+}
+
+// Stores combines its Inventory register and Daily usage in one existing page.
+export function hasActivitySummary(db: Database, projectId: string, metricId: string) {
+  return metricId === "stores" || trackingMetricRole(db, projectId, metricId) === "activity";
+}
+
 export function trackingGroupHref(id: string) {
   return id === "Daily Work"
     ? "/work-activities"
@@ -45,7 +58,9 @@ export function visibleTrackingGroups(
     .map((group) => ({
       ...group,
       href: trackingGroupHref(group.id),
-      items: items.filter((item) => item.group === group.id),
+      items: items.filter((item) => item.group === group.id).sort((a, b) =>
+        Number(trackingMetricRole(db, projectId, a.id) === "activity") -
+        Number(trackingMetricRole(db, projectId, b.id) === "activity")),
     }))
     .filter((group) => includeEmpty || group.items.length > 0);
 }

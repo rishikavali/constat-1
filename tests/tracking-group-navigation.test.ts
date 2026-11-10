@@ -52,6 +52,14 @@ beforeEach(() => {
 });
 
 describe("tracking group main pages", () => {
+  it("puts stable register IDs before activity logs without changing routes or same-role order", () => {
+    const machinery = navigation().find(group => group.id === "Machinery")!;
+    expect(machinery.items.map(item => item.id)).toEqual(["machinery", "diesel", "daily-machinery-usage"]);
+    const workforce = navigation().find(group => group.id === "Attendance")!;
+    expect(workforce.items.map(item => item.id)).toEqual(["employees", "non-technical-employees", "attendance", "labour"]);
+    const operations = navigation().find(group => group.id === "Site Operations")!;
+    expect(operations.items.map(item => item.id)).toEqual(["stores", "issues"]);
+  });
   it("gives renamed default groups their stable routes and IDs", () => {
     expect(navigation().map((group) => group.name)).toEqual([
       "Machinery",

@@ -2,7 +2,7 @@ import type { Database } from "./models";
 import { configuredMaterialInventory } from "./versioned-tracking";
 import { customMetricSummaries } from "./custom-tracking";
 import { defaultMetricConfiguration, defaultMetricSummaries, materialMetricIds, type DefaultMetricId } from "./default-tracking";
-import { visibleTrackingGroups } from "./tracking-group-navigation";
+import { hasActivitySummary, visibleTrackingGroups } from "./tracking-group-navigation";
 import { trackingItems } from "./tracking-workspace";
 import { metricParameters } from "./custom-tracking";
 import { isWorkItem, WORK_QUANTITY } from "./work-sheet";
@@ -39,6 +39,7 @@ export function dashboardTotalOptions(
   for (const group of groups) for (const item of group.items) {
     const add = (id: string, label: string, unit = "") => result.push({ id, group: group.name, label, unit });
     const id = item.id;
+    if (!hasActivitySummary(db, projectId, id)) continue;
     const config = id.startsWith("custom:") ? null : defaultMetricConfiguration(db, projectId, id as DefaultMetricId);
     const field = (name: string, type: "number" | "text" = "number") =>
       config?.parameters.find((parameter) => parameter.id === name && parameter.dataType === type);

@@ -59,8 +59,10 @@ export function TrackingGroupPage({
           empty={
             <Empty
               illustration={group.id === "Daily Work" ? "work" : "records"}
-              title="No active metrics in this group"
-              description="No metrics or activities are active in this group yet."
+              title={group.items.length ? "No activity summaries yet" : "No active metrics in this group"}
+              description={group.items.length
+                ? "Open a register from the sidebar to manage site items."
+                : "No metrics or activities are active in this group yet."}
             />
           }
         />

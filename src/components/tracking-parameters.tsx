@@ -9,6 +9,7 @@ import {
 import { newId } from "@/lib/id";
 import { Button, Field } from "./ui";
 import type { Dispatch, SetStateAction } from "react";
+import type { LinkedSource } from "@/lib/linked-metric";
 export const newParameter = (): TrackingParameter => ({
   id: newId(),
   name: "",
@@ -26,6 +27,7 @@ export function MetricParametersEditor({
   maxParameters = 20,
   defaultFields = false,
   reorderable = false,
+  linkSources,
 }: {
   parameters: TrackingParameter[];
   setParameters: Dispatch<SetStateAction<TrackingParameter[]>>;
@@ -35,6 +37,7 @@ export function MetricParametersEditor({
   maxParameters?: number;
   defaultFields?: boolean;
   reorderable?: boolean;
+  linkSources?: LinkedSource[];
 }) {
   const update = (id: string, changes: Partial<TrackingParameter>) =>
     setParameters((rows) =>
@@ -68,10 +71,12 @@ export function MetricParametersEditor({
                     dataType: e.target.value as TrackingParameter["dataType"],
                     unit: "",
                     showOnDashboard: false,
+                    sourceMetricId: undefined,
+                    choices: e.target.value === "dropdown" ? [{ id: newId(), label: "" }] : undefined,
                   })
                 }
               >
-                {customTrackingDataTypes.map((type) => (
+                {customTrackingDataTypes.filter(type => type !== "dropdown" || linkSources !== undefined).map((type) => (
                   <option value={type} key={type}>
                     {customTrackingTypeLabels[type]}
                   </option>
@@ -91,7 +96,49 @@ export function MetricParametersEditor({
                 />
               </Field>
             )}
+            {parameter.dataType === "dropdown" && (
+              <Field label="Choices from" required>
+                <SmartSelect disabled={locked} value={parameter.sourceMetricId ? "metric" : "choices"}
+                  onChange={(event) => update(parameter.id, event.target.value === "metric"
+                    ? { sourceMetricId: "", choices: [] }
+                    : { sourceMetricId: undefined, choices: [{ id: newId(), label: "" }] })}>
+                  <option value="choices">Enter choices</option>
+                  <option value="metric">Use existing list</option>
+                </SmartSelect>
+              </Field>
+            )}
+            {parameter.dataType === "dropdown" && parameter.sourceMetricId !== undefined && (
+              <Field label="Source metric" required>
+                <SmartSelect required disabled={locked} value={parameter.sourceMetricId ?? ""}
+                  onChange={(event) => update(parameter.id, { sourceMetricId: event.target.value })}>
+                  <option value="">Choose a metric on this site</option>
+                  {parameter.sourceMetricId && !linkSources?.some(source => source.id === parameter.sourceMetricId) &&
+                    <option value={parameter.sourceMetricId}>Earlier source (not available for new entries)</option>}
+                  {(linkSources ?? []).map(source => <option key={source.id} value={source.id}>{source.name}</option>)}
+                </SmartSelect>
+              </Field>
+            )}
           </div>
+          {parameter.dataType === "dropdown" && parameter.sourceMetricId === undefined &&
+            <div className="dropdown-choice-editor" aria-label={`${parameter.name || `Field ${index + 1}`} choices`}>
+              {(parameter.choices ?? []).map((choice, choiceIndex) =>
+                <div className="dropdown-choice-row" key={choice.id}>
+                  <input required maxLength={200} aria-label={`Choice ${choiceIndex + 1}`} placeholder={`Choice ${choiceIndex + 1}`}
+                    value={choice.label} onChange={event => update(parameter.id, {
+                      choices: (parameter.choices ?? []).map(item => item.id === choice.id ? { ...item, label: event.target.value } : item),
+                    })} />
+                  <Button type="button" variant="secondary" disabled={locked || (parameter.choices?.length ?? 0) <= 1}
+                    aria-label={`Remove choice ${choiceIndex + 1}`} onClick={() => update(parameter.id, {
+                      choices: (parameter.choices ?? []).filter(item => item.id !== choice.id),
+                    })}>Remove</Button>
+                </div>)}
+              <Button type="button" variant="secondary" disabled={locked || (parameter.choices?.length ?? 0) >= 100}
+                onClick={() => update(parameter.id, { choices: [...(parameter.choices ?? []), { id: newId(), label: "" }] })}>
+                <Plus size={14} /> Add choice
+              </Button>
+            </div>}
+          {parameter.dataType === "dropdown" && parameter.sourceMetricId !== undefined && linkSources?.length === 0 &&
+            <p className="tracking-guidance">No other active lists are available on this site. Add a source metric first.</p>}
           <div className="metric-parameter-options">
             {reorderable && (
               <>

@@ -1408,11 +1408,12 @@ export function StoreProvider({
       throw new Error(
         "These site records are not ready. Retry the page first.",
       );
-    const { data, error } = await supabase.rpc("save_tracking_metric", {
+    const { data, error } = await supabase.rpc("save_tracking_metric_with_role", {
       target_project_id: projectId,
       metric_id: definition.id,
       metric_name: definition.name,
       metric_description: definition.description,
+      metric_role: definition.metricRole ?? "activity",
       metric_parameters: definition.parameters ?? [],
       sidebar_group: group,
       metric_status: definition.status === "Active" ? "active" : "inactive",

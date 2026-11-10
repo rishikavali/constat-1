@@ -14,7 +14,7 @@ import {
   groupMetricStatistics,
   activeGroupMetrics,
 } from "@/lib/tracking-group-statistics";
-import { visibleTrackingGroups } from "@/lib/tracking-group-navigation";
+import { hasActivitySummary, visibleTrackingGroups } from "@/lib/tracking-group-navigation";
 import { siteTrackingWorkspace } from "@/lib/tracking-workspace";
 import { statistics } from "@/lib/statistics";
 import { operationsStatistics } from "@/lib/operations-statistics";
@@ -168,7 +168,7 @@ describe("tracking group summaries", () => {
       expect(html).not.toContain("Selected period");
       expect(html).not.toContain("group-overview-note");
       expect(html).not.toContain(" · Latest ");
-      for (const item of groups().find((group) => group.id === id)!.items)
+      for (const item of groups().find((group) => group.id === id)!.items.filter(item => hasActivitySummary(state.db, site, item.id)))
         expect(html).toContain(`href="${item.href}"`);
     }
     expect(render("Accounts").match(/class="tracking-workspace-group group-stat-card"/g)).toHaveLength(1);
@@ -184,10 +184,7 @@ describe("tracking group summaries", () => {
     state.db.issues.push({ ...state.db.issues[0], id: "new-issue", date: now, status: "Open" });
 
     const machinery = render("Machinery");
-    expect(machinery).toContain("records added in this period");
-    expect(machinery).toContain('aria-label="About Machinery"');
-    expect(card(machinery, "/machinery")).toContain("Records added");
-    expect(card(machinery, "/machinery")).toContain("Active records added");
+    expect(machinery).not.toContain('href="/machinery"');
     expect(card(machinery, "/diesel")).toContain("Diesel filled");
     expect(card(machinery, "/diesel")).toContain("group-stat-values--2");
     expect(card(machinery, "/diesel")).toMatch(/₹[\d,]+/);
@@ -195,7 +192,7 @@ describe("tracking group summaries", () => {
     const workforce = render("Attendance");
     expect(workforce).toContain("missing records are not zero");
     expect(workforce).toContain('aria-label="About Daily Attendance"');
-    expect(card(workforce, "/employees")).toContain("Records added");
+    expect(workforce).not.toContain('href="/employees"');
     expect(card(workforce, "/attendance")).toContain("6 of 6 marked");
     expect(card(workforce, "/attendance")).toContain("4 present · 2 absent · 0 not marked");
     expect(card(workforce, "/labour")).toContain("0 people");

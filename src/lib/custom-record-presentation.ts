@@ -16,7 +16,7 @@ export function recordedFieldLabel(parameter: Pick<TrackingParameter, "name" | "
 }
 
 function fieldKey(parameter: TrackingParameter) {
-  return JSON.stringify([parameter.id, parameter.name, parameter.dataType, parameter.unit]);
+  return JSON.stringify([parameter.id, parameter.name, parameter.dataType, parameter.unit, parameter.sourceMetricId ?? ""]);
 }
 
 export function recordedFields(
@@ -55,12 +55,16 @@ export function recordFieldColumns(
   }));
   const counts = new Map<string, number>();
   for (const column of columns) counts.set(column.heading, (counts.get(column.heading) ?? 0) + 1);
-  return columns.map((column) => ({
-    ...column,
-    heading: counts.get(column.heading)! > 1
-      ? `${column.heading} · ${column.parameter.dataType} ${column.parameter.id}`
-      : column.heading,
-  }));
+  const repeated = new Map<string, number>();
+  return columns.map((column) => {
+    if (counts.get(column.heading)! <= 1) return column;
+    if (column.parameter.dataType === "dropdown" && column.parameter.sourceMetricId) {
+      const listNumber = (repeated.get(column.heading) ?? 0) + 1;
+      repeated.set(column.heading, listNumber);
+      return { ...column, heading: `${column.heading} · list ${listNumber}` };
+    }
+    return { ...column, heading: `${column.heading} · ${column.parameter.dataType} ${column.parameter.id}` };
+  });
 }
 
 export function recordedFieldValue(

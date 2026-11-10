@@ -3,6 +3,7 @@ import { createDemoSeed, createSeed } from "../src/lib/seed";
 import { DEMO_EARTH_WORK_ID } from "../src/lib/demo-sample";
 import { defaultMetricConfiguration } from "../src/lib/default-tracking";
 import { siteTrackingWorkspace } from "../src/lib/tracking-workspace";
+import { visibleTrackingGroups } from "../src/lib/tracking-group-navigation";
 import {
   canonicalDashboardTotalId,
   dashboardTotalOptions,
@@ -18,6 +19,7 @@ describe("personal Dashboard totals", () => {
     const site = db.projects[0].id;
     const all = dashboardTotalOptions(db, site, null);
     expect(all.some((row) => row.id === "diesel:filled")).toBe(true);
+    expect(all.some((row) => row.id.startsWith("summary:default:machinery:") || row.id.startsWith("summary:default:employees:"))).toBe(false);
     expect(all.some((row) => row.id.startsWith("stock:steel:"))).toBe(true);
     expect(visibleDashboardTotalIds(all, null).size).toBe(all.length);
     expect(visibleDashboardTotalIds(all, []).size).toBe(0);
@@ -66,6 +68,27 @@ describe("personal Dashboard totals", () => {
     expect(dashboardTotalOptions(db, site, ["diesel"]).some((row) => row.id === total?.id)).toBe(false);
     db.customTrackingDefinitions.find((row) => row.id === "custom-hours")!.status = "Inactive";
     expect(dashboardTotalOptions(db, site, null).some((row) => row.id === total?.id)).toBe(false);
+  });
+
+  it("offers activity totals but omits a custom register's setup total", () => {
+    const db = seed();
+    const site = db.projects[0].id;
+    const stamp = "2026-11-11T00:00:00.000Z";
+    const base = { projectId: site, description: "", dataType: "number" as const, unit: "m³",
+      showOnDashboard: true, status: "Active" as const, createdAt: stamp, updatedAt: stamp };
+    db.customTrackingDefinitions.push(
+      { ...base, id: "bridge-piers", name: "Bridge piers", metricRole: "register" },
+      { ...base, id: "concrete-pours", name: "Concrete pours", metricRole: "activity" },
+    );
+    db.trackingWorkspaces = [{ ...siteTrackingWorkspace(db, site), customItems: [
+      { definitionId: "concrete-pours", group: "Daily Work" },
+      { definitionId: "bridge-piers", group: "Daily Work" },
+    ] }];
+    const group = visibleTrackingGroups(db, site, null, true).find(row => row.id === "Daily Work")!;
+    expect(group.items.map(row => row.id).slice(0, 3)).toEqual(["work-log", "custom:bridge-piers", "daily-work-notes"]);
+    const options = dashboardTotalOptions(db, site, null);
+    expect(options.some(row => row.id.startsWith("summary:bridge-piers:"))).toBe(false);
+    expect(options.some(row => row.id.startsWith("summary:concrete-pours:"))).toBe(true);
   });
 
   it("uses active configured groups and sources, current labels, and stable IDs", () => {

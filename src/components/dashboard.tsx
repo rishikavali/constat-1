@@ -102,7 +102,7 @@ function DashboardOverview({ projectId, options, visibleTotalIds, preference }: 
   return (
     <div className="dashboard-overview" id="site-standing">
       {reporting.ready && <div className="dashboard-standing-date"><ReportingDateRange compact summary /></div>}
-      <OverviewHeader title="Site standing" description="A clear picture of your site, all in one place." showPeriod={false}
+      <OverviewHeader title="Site standing" description="" showPeriod={false}
         action={<Link href="/dashboard/totals?section=standing" className="btn btn-secondary dashboard-customize-action">Customize</Link>} />
       {preference.error && <div className="info-note" role="alert"><p>{preference.error}</p><Button type="button" variant="secondary" onClick={preference.retry}>Retry</Button></div>}
       {!preference.ready && !preference.error && <p className="hint" role="status">Loading Dashboard totals…</p>}

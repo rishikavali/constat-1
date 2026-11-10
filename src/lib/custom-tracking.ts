@@ -13,7 +13,15 @@ export const customTrackingDataTypes = [
   "text",
   "yes_no",
   "date",
+  "dropdown",
 ] as const;
+const originalMetricDataTypes = ["number", "text", "yes_no", "date"] as const;
+export const dropdownChoiceSchema = z.object({ id: z.string().uuid(), label: z.string().trim().min(1).max(200) });
+export const dropdownValueSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("choice"), choiceId: z.string().uuid(), label: z.string().trim().min(1).max(200) }),
+  z.object({ kind: z.literal("record"), sourceMetricId: z.string().regex(/^(?:custom:[0-9a-f-]{36}|machinery|employees|non-technical-employees)$/),
+    recordId: z.string().uuid(), label: z.string().trim().min(1).max(200) }),
+]);
 export const trackingParameterSchema = z
   .object({
     id: z
@@ -27,6 +35,8 @@ export const trackingParameterSchema = z
     unit: z.string().trim().max(50),
     required: z.boolean(),
     showOnDashboard: z.boolean(),
+    sourceMetricId: z.string().optional(),
+    choices: z.array(dropdownChoiceSchema).max(100).optional(),
   })
   .superRefine((parameter, ctx) => {
     if (
@@ -37,6 +47,15 @@ export const trackingParameterSchema = z
         code: "custom",
         message: "Only number parameters can have units or dashboard totals.",
       });
+    if (parameter.dataType === "dropdown") {
+      if (parameter.sourceMetricId !== undefined) {
+        if (!/^(?:custom:[0-9a-f-]{36}|machinery|employees|non-technical-employees)$/.test(parameter.sourceMetricId) || parameter.choices?.length)
+          ctx.addIssue({ code: "custom", message: "Choose one existing source list." });
+      } else if (!parameter.choices?.length || new Set(parameter.choices.map(choice => choice.id)).size !== parameter.choices.length ||
+        new Set(parameter.choices.map(choice => choice.label.toLowerCase())).size !== parameter.choices.length)
+        ctx.addIssue({ code: "custom", message: "Enter at least one unique dropdown choice." });
+    } else if (parameter.sourceMetricId || parameter.choices?.length)
+      ctx.addIssue({ code: "custom", message: "Only dropdown fields can have choices or a source list." });
   });
 export const customTrackingConfigurationSchema = z
   .object({
@@ -44,7 +63,7 @@ export const customTrackingConfigurationSchema = z
     name: required,
     description: optional,
     // Retained for older definitions and their single-value records.
-    dataType: z.enum(customTrackingDataTypes),
+    dataType: z.enum(originalMetricDataTypes),
     unit: z.string().trim().max(50).default(""),
     showOnDashboard: z.boolean().default(false),
     status: z.enum(activeStatuses),
@@ -85,6 +104,7 @@ export const customTrackingConfigurationSchema = z
 export const customTrackingDefinitionSchema =
   customTrackingConfigurationSchema.safeExtend({
     ...projectBase,
+    metricRole: z.enum(["register", "activity"]).optional(),
     hasRecordedHistory: z.boolean().optional(),
     serverUpdatedAt: z.string().optional(),
     configurationVersions: z
@@ -154,6 +174,7 @@ export const customTrackingEntrySchema = z.object({
   date: daySchema,
   value: z.string().trim().max(2000),
   values: z.record(z.string(), z.string().trim().max(2000)).optional(),
+  archivedAt: z.string().datetime().nullable().optional(),
 });
 export type TrackingParameter = z.infer<typeof trackingParameterSchema>;
 export type CustomTrackingDefinition = z.infer<
@@ -167,6 +188,7 @@ export const customTrackingTypeLabels: Record<CustomTrackingDataType, string> =
     text: "Text",
     yes_no: "Yes / No",
     date: "Date",
+    dropdown: "Dropdown",
   };
 export function metricParameters(
   definition: CustomTrackingConfiguration,
@@ -206,6 +228,10 @@ export function validateCustomTrackingValue(
     throw new Error("Choose Yes or No.");
   if (definition.dataType === "date" && !daySchema.safeParse(trimmed).success)
     throw new Error("Choose a valid date value.");
+  if (definition.dataType === "dropdown") {
+    try { dropdownValueSchema.parse(JSON.parse(trimmed)); }
+    catch { throw new Error("Choose a valid dropdown item."); }
+  }
 }
 export function validateMetricEntry(
   definition: CustomTrackingConfiguration,
@@ -224,7 +250,15 @@ export function validateMetricEntry(
     if (!value) {
       if (requireAll && parameter.required)
         throw new Error(`${parameter.name} is required.`);
-    } else validateCustomTrackingValue(parameter, value);
+    } else {
+      validateCustomTrackingValue(parameter, value);
+      if (parameter.dataType === "dropdown") {
+        const selected = dropdownValueSchema.parse(JSON.parse(value));
+        if (parameter.sourceMetricId ? selected.kind !== "record" || selected.sourceMetricId !== parameter.sourceMetricId
+          : selected.kind !== "choice" || !parameter.choices?.some(choice => choice.id === selected.choiceId))
+          throw new Error(`${parameter.name} must use its configured choices.`);
+      }
+    }
   }
 }
 // Shared with preloaded-template totals: field identity and recorded unit form the boundary.

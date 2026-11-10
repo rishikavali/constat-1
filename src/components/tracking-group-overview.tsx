@@ -15,6 +15,7 @@ import {
 import { useStore } from "./store";
 import { CloudDomainGate } from "./cloud-domain";
 import { useReportingPeriod } from "./reporting-period";
+import { hasActivitySummary } from "@/lib/tracking-group-navigation";
 import { OverviewInfo } from "./overview-info";
 
 const materialMetricIds = new Set([
@@ -237,7 +238,7 @@ export function TrackingGroupOverview({
   const { from, to, period } = useReportingPeriod();
   const multiDay = period.preset === "All time" || from !== to;
   const materials = groupId === "Materials";
-  const active = useMemo(() => activeGroupMetrics(db, items), [db, items]);
+  const active = useMemo(() => activeGroupMetrics(db, items).filter(item => hasActivitySummary(db, projectId, item.id)), [db, items, projectId]);
   const summaries = useMemo(
     () => active.map((item) => {
       const summary = groupMetricStatistics(db, projectId, item, from, to, trackingViewMetricIds ?? trackingMetricIds);

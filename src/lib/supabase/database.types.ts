@@ -417,6 +417,7 @@ export type Database = {
           created_by: string | null
           data_type: Database["public"]["Enums"]["custom_tracking_data_type"]
           description: string | null
+          metric_role?: "register" | "activity"
           has_recorded_history: boolean
           id: string
           name: string
@@ -436,6 +437,7 @@ export type Database = {
           created_by?: string | null
           data_type: Database["public"]["Enums"]["custom_tracking_data_type"]
           description?: string | null
+          metric_role?: "register" | "activity"
           has_recorded_history?: boolean
           id?: string
           name: string
@@ -455,6 +457,7 @@ export type Database = {
           created_by?: string | null
           data_type?: Database["public"]["Enums"]["custom_tracking_data_type"]
           description?: string | null
+          metric_role?: "register" | "activity"
           has_recorded_history?: boolean
           id?: string
           name?: string
@@ -481,6 +484,7 @@ export type Database = {
       }
       custom_tracking_entries: {
         Row: {
+          archived_at?: string | null
           entry_created_at: string | null
           definition_snapshot: Json | null
           boolean_value: boolean | null
@@ -499,6 +503,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          archived_at?: string | null
           entry_created_at?: string | null
           definition_snapshot?: Json | null
           boolean_value?: boolean | null
@@ -517,6 +522,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          archived_at?: string | null
           entry_created_at?: string | null
           definition_snapshot?: Json | null
           boolean_value?: boolean | null
@@ -1851,6 +1857,22 @@ export type Database = {
           metric_id: string
           metric_name: string
           metric_parameters: Json
+          metric_status?: Database["public"]["Enums"]["active_status"]
+          sidebar_group: string
+          target_project_id: string
+        }
+        Returns: Json
+      }
+      save_tracking_metric_with_role: {
+        Args: {
+          expected_updated_at: string | null
+          expected_workspace_updated_at: string | null
+          save_mode: "create" | "edit"
+          metric_description: string
+          metric_id: string
+          metric_name: string
+          metric_parameters: Json
+          metric_role: "register" | "activity"
           metric_status?: Database["public"]["Enums"]["active_status"]
           sidebar_group: string
           target_project_id: string

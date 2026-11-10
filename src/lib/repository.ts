@@ -21,6 +21,7 @@ import { advanceCustomConfiguration, customEntryDefinition, customMetricSnapshot
   type CustomTrackingDefinition,
   type CustomTrackingEntry,
 } from "./custom-tracking";
+import { validateLinkedDropdownRecord } from "./linked-metric";
 
 export interface StorageAdapter {
   read(): string | null;
@@ -390,6 +391,9 @@ export class Repository {
         throw new Error(previous ? "Historical configuration cannot change." : "The configuration changed. Reopen the entry form.");
       const versioned = {...entry, definition: expected};
       validateMetricEntry(expected, versioned);
+      const access = this.access();
+      validateLinkedDropdownRecord(this.db, versioned, previous,
+        access?.role === "Employee" ? access.trackingViewMetricIds?.[entry.projectId] ?? access.trackingMetricIds?.[entry.projectId] ?? [] : null);
       record = versioned as RecordFor<K>;
     }
     if (collection === "employees") {
