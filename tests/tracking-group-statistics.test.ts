@@ -224,6 +224,30 @@ describe("tracking group summaries", () => {
     expect(card(render("Attendance"), "/attendance")).toContain("No employees to mark.");
   });
 
+  it("counts an unmarked configured employee alongside marked standard employees", () => {
+    state.db.employees = state.db.employees.slice(0, 5);
+    state.db.attendance = state.db.employees.map((employee, index) => ({
+      ...state.db.attendance[index], employeeId: employee.id, date: now,
+      status: "Present" as const,
+    }));
+    state.db.defaultTrackingEntries.push({
+      id: "configured-employee", projectId: site, metricId: "non-technical-employees",
+      definition: defaultMetricConfiguration(state.db, site, "non-technical-employees"),
+      date: now, createdAt: stamp, updatedAt: stamp,
+      values: { name: "Site helper", designation: "Helper", status: "Active" },
+    });
+
+    const attendanceCard = card(render("Attendance"), "/attendance");
+    expect(attendanceCard).toContain("5 of 6 marked");
+    expect(attendanceCard).toContain("5 present · 0 absent · 1 not marked");
+
+    state.db.defaultTrackingEntries[0].definition.parameters = state.db.defaultTrackingEntries[0].definition.parameters
+      .filter((field) => field.id !== "status");
+    const incompleteRoster = card(render("Attendance"), "/attendance");
+    expect(incompleteRoster).toContain("5 present · 0 absent");
+    expect(incompleteRoster).not.toContain("marked");
+  });
+
   it("does not infer an older or hidden employee roster from current status", () => {
     const older = shiftDay(now, -1);
     state.db.attendance = [{ ...state.db.attendance[0], date: older, status: "Absent" }];

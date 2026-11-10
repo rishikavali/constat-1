@@ -9,15 +9,22 @@ export function attendanceDayOverview(
   canViewRoster: boolean,
   today = kolkataDay(),
 ) {
+  const configuredPeople = db.defaultTrackingEntries.filter((row) =>
+    row.projectId === projectId &&
+    (row.metricId === "employees" || row.metricId === "non-technical-employees"),
+  );
+  const hasConfiguredAttendance = db.defaultTrackingEntries.some((row) =>
+    row.projectId === projectId && row.metricId === "attendance" && row.date === day,
+  );
+  const projected = hasConfiguredAttendance || (canViewRoster && day === today && configuredPeople.length)
+    ? projectVersionedEntries(db)
+    : db;
   const saved = new Map<string, TechnicalAttendance>();
   const records = new Map<string, TechnicalAttendance>(
     db.attendance.map((row) => [row.id, row]),
   );
-  if (db.defaultTrackingEntries.some(
-    (row) => row.projectId === projectId && row.metricId === "attendance" && row.date === day,
-  )) {
-    for (const row of projectVersionedEntries(db).attendance) records.set(row.id, row);
-  }
+  if (hasConfiguredAttendance)
+    for (const row of projected.attendance) records.set(row.id, row);
   for (const row of records.values()) {
     if (row.projectId !== projectId || row.date !== day) continue;
     const previous = saved.get(row.employeeId);
@@ -34,9 +41,10 @@ export function attendanceDayOverview(
   if (!canViewRoster || day !== today)
     return { present, absent, marked: saved.size, eligible: null, notMarked: null };
 
-  const people = db.employees.filter((row) => row.projectId === projectId);
+  const people = projected.employees.filter((row) => row.projectId === projectId);
   const knownIds = new Set(people.map((row) => row.id));
-  if (entries.some((row) => !knownIds.has(row.employeeId)))
+  if (entries.some((row) => !knownIds.has(row.employeeId)) ||
+    configuredPeople.some((row) => !knownIds.has(row.id)))
     return { present, absent, marked: saved.size, eligible: null, notMarked: null };
 
   // A person marked earlier today remains part of the day's roster even if
