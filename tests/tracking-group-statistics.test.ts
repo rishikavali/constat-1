@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSeed } from "@/lib/seed";
 import { kolkataDay } from "@/lib/dashboard-date-range";
-import { attendanceDayOverview } from "@/lib/attendance-overview";
+import { attendanceDayOverview, attendancePeriodOverview } from "@/lib/attendance-overview";
 import { shiftDay } from "@/lib/format";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
 import {
@@ -55,6 +55,7 @@ vi.mock("@/components/site-date-boundary", () => ({
 }));
 import { TrackingGroupPage } from "@/components/tracking-group-page";
 import { ReportingPeriodProvider } from "@/components/reporting-period";
+import type { ReportingPeriod } from "@/lib/reporting-period";
 const groups = () =>
   visibleTrackingGroups(
     state.db,
@@ -77,6 +78,11 @@ const render = (groupId: string) =>
       mode: state.mode,
     }, createElement(TrackingGroupPage, { projectId: site, groupId })),
   );
+const renderWithPeriod = (groupId: string, period: ReportingPeriod) => {
+  vi.stubGlobal("window", { localStorage: { getItem: () => JSON.stringify(period) } });
+  try { return render(groupId); }
+  finally { vi.unstubAllGlobals(); }
+};
 const card = (html: string, href: string) =>
   html.match(new RegExp(`<a[^>]*href="${href}"[^>]*>(.*?)<\\/a>`))?.[1] ?? "";
 const custom = (id: string, unit = "m³"): CustomTrackingDefinition => ({
@@ -292,6 +298,48 @@ describe("tracking group summaries", () => {
     expect(attendanceDayOverview(state.db, site, older, false, now)).toMatchObject({
       present: 0, absent: 1, eligible: null,
     });
+  });
+
+  it("uses the same viewable, latest saved marks for two-day and all-time person-days", () => {
+    const monday = "2026-11-02";
+    const tuesday = "2026-11-03";
+    const definition = defaultMetricConfiguration(state.db, site, "attendance");
+    state.db.employees = [];
+    state.db.attendance = [];
+    state.db.defaultTrackingEntries = [
+      {
+        id: "monday-old", projectId: site, metricId: "attendance", definition,
+        date: monday, createdAt: `${monday}T06:00:00Z`, updatedAt: `${monday}T06:00:00Z`,
+        values: { date: monday, employeeId: "hidden-employee", status: "Absent" },
+      },
+      {
+        id: "monday-updated", projectId: site, metricId: "attendance", definition,
+        date: monday, createdAt: `${monday}T06:00:00Z`, updatedAt: `${monday}T07:00:00Z`,
+        values: { date: monday, employeeId: "hidden-employee", status: "Present" },
+      },
+      {
+        id: "tuesday", projectId: site, metricId: "attendance", definition,
+        date: tuesday, createdAt: `${tuesday}T06:00:00Z`, updatedAt: `${tuesday}T06:00:00Z`,
+        values: { date: tuesday, employeeId: "hidden-employee", status: "Absent" },
+      },
+    ];
+    state.role = "Employee";
+    state.trackingMetricIds = [];
+    state.trackingViewMetricIds = ["attendance"];
+
+    expect(attendanceDayOverview(state.db, site, monday, false, now)).toMatchObject({ present: 1, absent: 0, eligible: null });
+    expect(attendanceDayOverview(state.db, site, tuesday, false, now)).toMatchObject({ present: 0, absent: 1, eligible: null });
+    for (const [period, from, to] of [
+      [{ preset: "Custom", from: monday, to: tuesday }, monday, tuesday],
+      [{ preset: "All time" }, "", ""],
+    ] as const) {
+      expect(attendancePeriodOverview(state.db, site, from, to)).toMatchObject({ present: 1, absent: 1, marked: 2 });
+      const attendanceCard = card(renderWithPeriod("Attendance", period), "/attendance");
+      expect(attendanceCard).toContain("1 person-day");
+      expect(attendanceCard).toContain("Employees present");
+      expect(attendanceCard).toContain("Employees absent");
+      expect(attendanceCard).not.toContain("of 6 marked");
+    }
   });
 
   it("shows one custom card without inventing numerical values and keeps the empty-group path", () => {

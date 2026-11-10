@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { number } from "@/lib/format";
-import { attendanceDayOverview } from "@/lib/attendance-overview";
+import { attendanceDayOverview, attendancePeriodOverview } from "@/lib/attendance-overview";
 import { recordedFieldLabel } from "@/lib/custom-record-presentation";
 import {
   activeGroupMetrics,
@@ -239,8 +239,28 @@ export function TrackingGroupOverview({
   const materials = groupId === "Materials";
   const active = useMemo(() => activeGroupMetrics(db, items), [db, items]);
   const summaries = useMemo(
-    () => active.map((item) => ({ item, summary: groupMetricStatistics(db, projectId, item, from, to, trackingViewMetricIds ?? trackingMetricIds) })),
-    [active, db, projectId, from, to, trackingViewMetricIds, trackingMetricIds],
+    () => active.map((item) => {
+      const summary = groupMetricStatistics(db, projectId, item, from, to, trackingViewMetricIds ?? trackingMetricIds);
+      if (item.id !== "attendance" || !multiDay) return { item, summary };
+      const attendance = attendancePeriodOverview(db, projectId, from, to);
+      const standard: MetricStatistic[] = attendance.marked ? [
+        { key: "present", label: "Present", unit: "", value: attendance.present },
+        { key: "absent", label: "Absent", unit: "", value: attendance.absent },
+        { key: "percentage", label: "Attendance", unit: "%", value: attendance.present / attendance.marked * 100 },
+      ] : [];
+      return {
+        item,
+        summary: {
+          ...summary,
+          count: attendance.marked,
+          values: [
+            ...standard,
+            ...summary.values.filter((value) => !["present", "absent", "percentage"].includes(value.key)),
+          ],
+        },
+      };
+    }),
+    [active, db, projectId, from, to, multiDay, trackingViewMetricIds, trackingMetricIds],
   );
   const content = (
     <>

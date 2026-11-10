@@ -1,6 +1,46 @@
 import { kolkataDay } from "./dashboard-date-range";
+import { inRange } from "./format";
 import type { Database, TechnicalAttendance } from "./models";
 import { projectVersionedEntries } from "./versioned-tracking";
+
+function savedAttendanceMarks(
+  db: Database,
+  projectId: string,
+  from: string,
+  to: string,
+  includeConfiguredPeople = false,
+) {
+  const needsProjection = db.defaultTrackingEntries.some((row) =>
+    row.projectId === projectId && (
+      (row.metricId === "attendance" && inRange(row.date, from, to)) ||
+      (includeConfiguredPeople && (row.metricId === "employees" || row.metricId === "non-technical-employees"))
+    ),
+  );
+  const projected = needsProjection
+    ? projectVersionedEntries(db, { retainAttendanceWithoutRoster: true })
+    : db;
+  const records = new Map<string, TechnicalAttendance>(db.attendance.map((row) => [row.id, row]));
+  if (needsProjection)
+    for (const row of projected.attendance) records.set(row.id, row);
+
+  const saved = new Map<string, TechnicalAttendance>();
+  for (const row of records.values()) {
+    if (row.projectId !== projectId || !inRange(row.date, from, to)) continue;
+    const key = `${row.date}:${row.employeeId}`;
+    const previous = saved.get(key);
+    if (!previous || row.updatedAt > previous.updatedAt ||
+      (row.updatedAt === previous.updatedAt && row.id > previous.id))
+      saved.set(key, row);
+  }
+  return { entries: [...saved.values()], projected };
+}
+
+export function attendancePeriodOverview(db: Database, projectId: string, from: string, to: string) {
+  const { entries } = savedAttendanceMarks(db, projectId, from, to);
+  const present = entries.filter((row) => row.status === "Present").length;
+  const absent = entries.filter((row) => row.status === "Absent").length;
+  return { present, absent, marked: entries.length };
+}
 
 export function attendanceDayOverview(
   db: Database,
@@ -13,26 +53,8 @@ export function attendanceDayOverview(
     row.projectId === projectId &&
     (row.metricId === "employees" || row.metricId === "non-technical-employees"),
   );
-  const hasConfiguredAttendance = db.defaultTrackingEntries.some((row) =>
-    row.projectId === projectId && row.metricId === "attendance" && row.date === day,
-  );
-  const projected = hasConfiguredAttendance || (canViewRoster && day === today && configuredPeople.length)
-    ? projectVersionedEntries(db, { retainAttendanceWithoutRoster: true })
-    : db;
-  const saved = new Map<string, TechnicalAttendance>();
-  const records = new Map<string, TechnicalAttendance>(
-    db.attendance.map((row) => [row.id, row]),
-  );
-  if (hasConfiguredAttendance)
-    for (const row of projected.attendance) records.set(row.id, row);
-  for (const row of records.values()) {
-    if (row.projectId !== projectId || row.date !== day) continue;
-    const previous = saved.get(row.employeeId);
-    if (!previous || row.updatedAt > previous.updatedAt ||
-      (row.updatedAt === previous.updatedAt && row.id > previous.id))
-      saved.set(row.employeeId, row);
-  }
-  const entries = [...saved.values()];
+  const { entries, projected } = savedAttendanceMarks(db, projectId, day, day, canViewRoster && day === today);
+  const saved = new Map(entries.map((row) => [row.employeeId, row]));
   const present = entries.filter((row) => row.status === "Present").length;
   const absent = entries.filter((row) => row.status === "Absent").length;
 
