@@ -4,7 +4,7 @@ async function enterDemo(page: import("@playwright/test").Page) {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("heading", { name: "Site overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Site standing" })).toBeVisible();
 }
 
 async function openMenu(page: import("@playwright/test").Page) {
@@ -57,7 +57,7 @@ test("account menu keyboard, outside click, logout and sign-in remain usable", a
   await expect(page.getByRole("button", { name: "Open account menu" })).toBeFocused();
 
   await openMenu(page);
-  await page.getByRole("heading", { name: "Site overview" }).click();
+  await page.getByRole("heading", { name: "Site standing" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await openMenu(page);

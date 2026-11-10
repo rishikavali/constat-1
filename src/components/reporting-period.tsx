@@ -2,8 +2,8 @@
 
 import { createContext, useContext, useEffect, useId, useState } from "react";
 import { CalendarDays, Check, ChevronDown } from "lucide-react";
-import { dashboardPresetRange, dateInputError } from "@/lib/dashboard-date-range";
-import { defaultReportingPeriod, mobileReportingLabel, parseReportingPeriod, reportingRange, selectedReportingRange, type ReportingPeriod, type ReportingPreset } from "@/lib/reporting-period";
+import { dashboardPresetRange, dateInputError, isCalendarDay } from "@/lib/dashboard-date-range";
+import { defaultDashboardStandingPeriod, defaultReportingPeriod, mobileReportingLabel, parseDashboardStandingPeriod, parseReportingPeriod, reportingRange, selectedReportingRange, type ReportingPeriod, type ReportingPreset } from "@/lib/reporting-period";
 import { useKolkataToday, useSiteDateBoundary } from "./site-date-boundary";
 import { DateRange } from "./filters";
 import { Button, Modal } from "./ui";
@@ -20,6 +20,7 @@ type ReportingContextValue = {
   error: string | null;
   retry: () => void;
   setPeriod: (next: ReportingPeriod) => void;
+  allowSiteStart: boolean;
 };
 
 const ReportingContext = createContext<ReportingContextValue | null>(null);
@@ -50,10 +51,42 @@ export function ReportingPeriodProvider({ actorId, companyId, projectId, mode, a
     <ReportingContext.Provider value={{
       period, from, to, now, ready: boundary.ready, minimumDate: boundary.minimumDate, outsideBoundary,
       loading: boundary.showLoading, error: boundary.error, retry: boundary.retry, setPeriod,
+      allowSiteStart: false,
     }}>
       {children}
     </ReportingContext.Provider>
   );
+}
+
+export function DashboardStandingPeriodProvider({ actorId, projectId, mode, demoStartDate, children }: {
+  actorId: string;
+  projectId: string;
+  mode: string;
+  demoStartDate?: string;
+  children: React.ReactNode;
+}) {
+  const outer = useReportingPeriod();
+  const storageKey = `constat.dashboard-standing-period.v1.${mode}.${actorId}.${projectId}`;
+  const [period, setPeriod] = useState<ReportingPeriod>(() => {
+    if (typeof window === "undefined") return defaultDashboardStandingPeriod;
+    try { return parseDashboardStandingPeriod(window.localStorage.getItem(storageKey)); }
+    catch { return defaultDashboardStandingPeriod; }
+  });
+  const start = mode === "demo"
+    ? demoStartDate && isCalendarDay(demoStartDate) && demoStartDate <= outer.now ? demoStartDate : null
+    : outer.minimumDate;
+  const ready = outer.ready && !!start;
+  const error = outer.error ?? (outer.ready && !start ? "The site's reporting start date is unavailable." : null);
+  const { from, to } = reportingRange(period, outer.now, start);
+  useEffect(() => {
+    try { window.localStorage.setItem(storageKey, JSON.stringify(period)); }
+    catch { /* The selection remains available during this Dashboard visit. */ }
+  }, [period, storageKey]);
+  return <ReportingContext.Provider value={{
+    ...outer, period, from, to, ready, minimumDate: start,
+    outsideBoundary: period.preset === "Custom" && !!start && !!period.to && period.to < start,
+    loading: !ready && !error, error, setPeriod, allowSiteStart: true,
+  }}>{children}</ReportingContext.Provider>;
 }
 
 export function useReportingPeriod() {
@@ -102,6 +135,7 @@ export function ReportingDateRange({ compact = false, summary = false }: { compa
     from={selected.from}
     to={selected.to}
     reportingPeriod={period.period}
+    includeSiteStart={period.allowSiteStart}
     onReportingPeriodChange={period.setPeriod}
     onChange={() => {}}
   /><MobileReportingDateRange period={period} selected={selected} /></>;
@@ -154,7 +188,7 @@ function MobileReportingDateRange({ period, selected }: {
     </button>
     <Modal open={open} onClose={() => setOpen(false)} title="Date range" description="Choose a reporting period." className="reporting-date-sheet">
       <div className="reporting-date-presets" role="radiogroup" aria-label="Reporting period">
-        {mobilePresets.map((preset) => <label key={preset} className="reporting-date-option">
+        {(period.allowSiteStart ? ["Since site start" as const, ...mobilePresets] : mobilePresets).map((preset) => <label key={preset} className="reporting-date-option">
           <input type="radio" name={radioName} checked={draft.preset === preset}
             onChange={() => { setDraft((current) => ({ ...current, preset })); setErrors({}); }} />
           <span>{preset}</span>

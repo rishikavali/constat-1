@@ -54,9 +54,7 @@ test("landing navigation, mobile branding, reduced motion and login/logout", asy
   await expect(page.locator(".mobile-header-brand small")).toBeVisible();
   await expect(page.getByLabel("Testing role")).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    "Site overview",
-  );
+  await expect(page.getByRole("heading", { name: "Site standing" })).toBeVisible();
   await page.getByRole("button", { name: "Open account menu" }).click();
   await page.getByRole("button", { name: "Logout", exact: true }).click();
   await expect(page).toHaveURL(/login$/);

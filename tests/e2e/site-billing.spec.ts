@@ -86,7 +86,7 @@ test("Add Site stays locked until exact server settlement, survives checkout can
   await page.reload();
   await expect(panel).toContainText("Payment verified");
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "Site overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Site standing" })).toBeVisible();
   await page.goto("/my-sites");
   let cancellations = 0, recoveries = 0;
   await page.route("**/api/razorpay/test-site-management", async route => {

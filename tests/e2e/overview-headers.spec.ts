@@ -10,23 +10,22 @@ test("compact overview headers keep the shared period, guidance and group action
   await demo(page);
   await page.goto("/dashboard");
   const dashboardHeader = page.locator(".overview-header");
-  await expect(dashboardHeader).toContainText("Site overview");
+  await expect(dashboardHeader).toContainText("Site standing");
   await expect(dashboardHeader.getByRole("button", { name: /Actions for/ })).toHaveCount(0);
   const dashboardGeometry = await page.evaluate(() => {
+    const daily = document.querySelector(".dashboard-daily-report")!.getBoundingClientRect();
+    const toolbar = document.querySelector(".dashboard-standing-date")!.getBoundingClientRect();
     const header = document.querySelector(".overview-header")!.getBoundingClientRect();
-    const period = document.querySelector(".overview-header-period")!.getBoundingClientRect();
     const cards = document.querySelector(".dashboard-workforce-stats")!.getBoundingClientRect();
-    return { sameRow: period.top < header.top + 20, gap: cards.top - header.bottom };
+    return { inOrder: daily.bottom < toolbar.top && toolbar.bottom < header.top && header.bottom < cards.top };
   });
-  expect(dashboardGeometry.sameRow).toBe(true);
-  expect(dashboardGeometry.gap).toBeGreaterThanOrEqual(19);
-  expect(dashboardGeometry.gap).toBeLessThanOrEqual(25);
+  expect(dashboardGeometry.inOrder).toBe(true);
   await page.getByRole("combobox", { name: "Date range" }).selectOption("30 days");
   await page.goto("/tracking-groups/Materials");
   const header = page.locator(".overview-header");
   await expect(header).toContainText("Materials");
   await expect(header).not.toContainText("Selected period");
-  await expect(page.getByRole("combobox", { name: "Date range" })).toHaveValue("30 days");
+  await expect(page.getByRole("combobox", { name: "Date range" })).toHaveValue("Today");
   const geometry = await page.evaluate(() => {
     const heading = document.querySelector(".overview-header .page-heading")!.getBoundingClientRect();
     const period = document.querySelector(".overview-header-period")!.getBoundingClientRect();
@@ -63,15 +62,15 @@ test("Daily Work and custom groups expose the same small menu at mobile widths",
   await page.setViewportSize({ width: 390, height: 844 });
   await demo(page);
   const dashboardMobile = await page.evaluate(() => {
+    const daily = document.querySelector(".dashboard-daily-report")!.getBoundingClientRect();
+    const toolbar = document.querySelector(".dashboard-standing-date")!.getBoundingClientRect();
     const header = document.querySelector(".overview-header")!.getBoundingClientRect();
     const cards = document.querySelector(".dashboard-workforce-stats")!.getBoundingClientRect();
-    const range = document.querySelector(".overview-header .date-filter-details")!.getBoundingClientRect();
-    const preset = document.querySelector(".overview-header select[aria-label='Date range']")!.getBoundingClientRect();
-    return { gap: cards.top - header.bottom, sameRow: Math.abs(range.top - preset.top) < 5 };
+    return { inOrder: daily.bottom < toolbar.top && toolbar.bottom < header.top && header.bottom < cards.top,
+      toolbarWidth: toolbar.width, viewportWidth: document.documentElement.clientWidth };
   });
-  expect(dashboardMobile.gap).toBeGreaterThanOrEqual(19);
-  expect(dashboardMobile.gap).toBeLessThanOrEqual(25);
-  expect(dashboardMobile.sameRow).toBe(true);
+  expect(dashboardMobile.inOrder).toBe(true);
+  expect(dashboardMobile.toolbarWidth).toBeLessThanOrEqual(dashboardMobile.viewportWidth);
   await page.evaluate(() => {
     const key = "constat.database.v1";
     const db = JSON.parse(localStorage.getItem(key)!);

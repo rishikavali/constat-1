@@ -40,7 +40,8 @@ const store = vi.hoisted(() => ({
 vi.mock("../src/components/store", () => ({ useStore: () => store }));
 const boundary = vi.hoisted(() => ({ ready: true, minimumDate: null as string | null, loading: false, showLoading: false, error: null as string | null, retry: vi.fn() }));
 vi.mock("../src/components/site-date-boundary", () => ({ useSiteDateBoundary: () => boundary, useKolkataToday: () => today() }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+const location = vi.hoisted(() => ({ query: "" }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(location.query) }));
 vi.mock("../src/components/dashboard-total-preference", () => ({
   useDashboardTotalPreference: () => ({ ready: true, selected: null, error: "", saveError: "", saving: false, save: vi.fn(), retry: vi.fn(), clearSaveError: vi.fn() }),
 }));
@@ -50,10 +51,17 @@ import { ReportingPeriodProvider } from "../src/components/reporting-period";
 const site = "project-demo";
 const photo = "data:image/png;base64,test";
 const emptyActivity = "No activity recorded for this period.";
+let standingSelection: string | null = '{"preset":"Today"}';
 function render() {
-  return renderToStaticMarkup(createElement(ReportingPeriodProvider, {
-    actorId: "admin", companyId: store.selection.companyId, projectId: site, mode: store.mode,
-  }, createElement(Dashboard, { projectId: site })));
+  vi.stubGlobal("window", {
+    localStorage: { getItem: (key: string) => key.includes("dashboard-standing-period") ? standingSelection : null },
+    sessionStorage: { getItem: () => null },
+  });
+  try {
+    return renderToStaticMarkup(createElement(ReportingPeriodProvider, {
+      actorId: "admin", companyId: store.selection.companyId, projectId: site, mode: store.mode,
+    }, createElement(Dashboard, { projectId: site })));
+  } finally { vi.unstubAllGlobals(); }
 }
 function text(html: string) {
   return html.replace(/<[^>]+>/g, "");
@@ -61,6 +69,9 @@ function text(html: string) {
 beforeEach(() => {
   boundary.ready = true; boundary.minimumDate = null; boundary.loading = false; boundary.showLoading = false; boundary.error = null;
   const seed = createSeed(photo);
+  boundary.minimumDate = seed.projects[0].startDate;
+  standingSelection = '{"preset":"Today"}';
+  location.query = "";
   store.db = {
     ...emptyDatabase(),
     companies: seed.companies,
@@ -85,6 +96,33 @@ beforeEach(() => {
 });
 
 describe("dashboard record-aware empty states", () => {
+  it("shows the daily panel before Site standing and defaults its range to the verified site start", () => {
+    standingSelection = null;
+    const html = render();
+    expect(html).not.toContain('role="tablist"');
+    expect(html.indexOf('id="today-on-site-title"')).toBeLessThan(html.indexOf("Site standing"));
+    expect(html).toContain('class="panel dashboard-daily-report"');
+    expect(html).toContain('<option selected="">Since site start</option>');
+    expect(text(html)).toContain(displayDate(store.db.projects[0].startDate));
+    expect(text(html)).toContain(displayDate(today()));
+  });
+  it("keeps a linked daily date independent of a saved Site standing preset", () => {
+    location.query = "tab=daily-report&reportSite=project-demo&reportDate=2026-11-09";
+    standingSelection = '{"preset":"30 days"}';
+    const html = render();
+    expect(html).toContain("On site · 9 Nov 2026");
+    expect(html).toContain('<option selected="">30 days</option>');
+    expect(html).not.toContain('role="tablist"');
+    expect(text(html)).toContain("Site standing");
+  });
+  it("does not guess a Site standing range when the selected site's start date is missing", () => {
+    standingSelection = null;
+    store.db.projects[0].startDate = "";
+    const html = render();
+    expect(text(html)).toContain("The site&#x27;s reporting start date is unavailable.");
+    expect(html).not.toContain('class="dashboard-standing-date"');
+    expect(text(html)).not.toContain(emptyActivity);
+  });
   it("shows compact missing sections and distinguishes missing workforce from zero", () => {
     const html = render();
     expect(text(html)).toContain(emptyActivity);
@@ -359,8 +397,8 @@ describe("dashboard record-aware empty states", () => {
     store.mode = "supabase";
     boundary.ready = false; boundary.loading = true;
     expect(text(render())).toContain("Loading reporting dates…");
-    expect(text(render())).toContain("Site overview");
-    expect(render()).toContain('aria-label="Date range"');
+    expect(text(render())).toContain("Site standing");
+    expect(render()).not.toContain('aria-label="Date range"');
     expect(text(render())).not.toContain(emptyActivity);
     store.db.labour = [{ ...createSeed(photo).labour[0], id: "today-record", projectId: site, date: today(), count: 7 }];
     expect(text(render())).not.toContain("Labourers present7");

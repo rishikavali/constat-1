@@ -3,12 +3,12 @@
 import { ReportingDateRange } from "./reporting-period";
 import { PageHeading } from "./ui";
 
-export function OverviewHeader({ title, description, action }: { title: string; description: string; action?: React.ReactNode }) {
+export function OverviewHeader({ title, description, action, showPeriod = true }: { title: string; description: string; action?: React.ReactNode; showPeriod?: boolean }) {
   return (
     <header className="overview-header">
       <PageHeading title={title} description={description} />
       <div className="overview-header-period">
-        <ReportingDateRange compact summary />
+        {showPeriod && <ReportingDateRange compact summary />}
         {action}
       </div>
     </header>

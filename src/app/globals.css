@@ -2348,7 +2348,9 @@ td.table-action-column .entry-window-notice {
   border-bottom-color: var(--foreground);
   font-weight: 600;
 }
-.dashboard-daily-report .page-heading { align-items: center; gap: 16px; }
+.dashboard-page .dashboard-daily-report { min-width: 0; padding: 20px 22px; margin-bottom: 22px; border-radius: 11px; }
+.daily-report-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; padding-bottom: 16px; }
+.daily-report-header h1 { min-width: 0; margin: 0; font-size: clamp(21px, 2.1vw, 27px); line-height: 1.2; overflow-wrap: anywhere; }
 .daily-report-date-controls { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .daily-report-date-controls > button { width: 40px; min-width: 40px; height: 40px; padding: 0; justify-content: center; }
 .daily-report-date-controls > .daily-report-today { width: auto; min-width: 58px; padding: 0 10px; }
@@ -2356,7 +2358,8 @@ td.table-action-column .entry-window-notice {
 .daily-report-date-picker > span { white-space: nowrap; font-size: 14px; }
 .daily-report-date-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
 .daily-report-date-picker:focus-within { outline: 2px solid var(--foreground); outline-offset: 2px; }
-.daily-report-section { padding: 18px 20px; margin-bottom: 14px; }
+.daily-report-section { min-width: 0; padding: 18px 0; border-top: 1px solid var(--border); }
+.daily-report-section:last-child { padding-bottom: 0; }
 .daily-report-section h2 { margin: 0 0 14px; font-size: 16px; }
 .daily-report-section .hint { margin: 0; }
 .daily-report-workforce-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -2377,12 +2380,12 @@ td.table-action-column .entry-window-notice {
 .report-linked-date > span { color: var(--muted); }
 .report-linked-date strong { color: var(--foreground); }
 @media (max-width: 680px) {
-  .dashboard-daily-report .page-heading { flex-wrap: wrap; align-items: flex-start; }
+  .dashboard-page .dashboard-daily-report { padding: 16px; margin-bottom: 20px; }
   .daily-report-date-controls { width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px auto; }
   .daily-report-date-picker { width: 100%; }
   .daily-report-date-picker > span { font-size: 14px; }
   .daily-report-workforce-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .daily-report-section { padding: 16px; }
+  .daily-report-section { padding: 16px 0; }
   .report-linked-date { width: 100%; margin-left: 0; }
 }
 .role-switcher {

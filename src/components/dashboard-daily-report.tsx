@@ -10,7 +10,7 @@ import { displayDate, number, shiftDay } from "@/lib/format";
 import type { CloudDomain } from "@/lib/supabase/operations";
 import { DiaryPhotoGallery } from "./diary-photo-gallery";
 import { useStore } from "./store";
-import { Button, PageHeading } from "./ui";
+import { Button } from "./ui";
 
 export function DashboardDailyReport({ projectId, date, onDateChange }: { projectId: string; date: string; onDateChange: (date: string) => void }) {
   const { db, mode, selection, cloudDomains, refreshCloudDomain, trackingViewMetricIds, trackingMetricIds } = useStore();
@@ -35,18 +35,20 @@ export function DashboardDailyReport({ projectId, date, onDateChange }: { projec
   })));
   const workLines = (report.diary?.values.works ?? "").split("\n").map(line => line.trim()).filter(Boolean);
 
-  return <div className="dashboard-daily-report">
-    <PageHeading title="Daily report" description="Saved site activity for one day."
-      action={<div className="daily-report-date-controls" aria-label="Daily report date">
+  return <section className="panel dashboard-daily-report" aria-labelledby="today-on-site-title">
+    <header className="daily-report-header">
+      <h1 id="today-on-site-title">{date === businessDay() ? "Today on site" : `On site · ${displayDate(date)}`}</h1>
+      <div className="daily-report-date-controls" aria-label="Daily report date">
         <button type="button" className="btn btn-secondary" aria-label="Previous day" onClick={() => onDateChange(shiftDay(date, -1))}><ChevronLeft size={17} /></button>
         <label className="daily-report-date-picker"><CalendarDays size={16} aria-hidden="true" /><span>{displayDate(date)}</span>
           <input type="date" aria-label="Choose report date" value={date} onChange={event => { if (event.target.value) onDateChange(event.target.value); }} /></label>
         <button type="button" className="btn btn-secondary" aria-label="Next day" onClick={() => onDateChange(shiftDay(date, 1))}><ChevronRight size={17} /></button>
         <button type="button" className="btn btn-secondary daily-report-today" onClick={() => onDateChange(businessDay())}>Today</button>
-      </div>} />
+      </div>
+    </header>
 
     {workforceStatus !== "ready" ? domainMessage("workforce", workforceStatus, "Workforce") :
-      (report.canViewAttendance || report.canViewLabour) && <section className="panel daily-report-section" aria-labelledby="daily-report-workforce">
+      (report.canViewAttendance || report.canViewLabour) && <section className="daily-report-section" aria-labelledby="daily-report-workforce">
         <h2 id="daily-report-workforce">Workforce</h2>
         <div className="daily-report-workforce-grid">
           {report.canViewAttendance && <div><span>Employees present</span><strong>{report.attendance ? number(report.attendance.present) : "—"}</strong>
@@ -60,7 +62,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange }: { projec
       </section>}
 
     {workStatus !== "ready" ? domainMessage("customTracking", workStatus, "Work and diary") : <>
-      {report.canViewWork && <section className="panel daily-report-section" aria-labelledby="daily-report-work">
+      {report.canViewWork && <section className="daily-report-section" aria-labelledby="daily-report-work">
         <h2 id="daily-report-work">Work executed</h2>
         {workRows.length ? <div className="daily-report-table-scroll"><table className="daily-report-work-table"><thead><tr>
           <th scope="col">Description of work</th><th scope="col">Quantity executed</th>
@@ -68,7 +70,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange }: { projec
           <td>{number(row.quantity)}{row.unit ? ` ${row.unit}` : ""}</td></tr>)}</tbody></table></div>
           : <p className="hint">No work quantities recorded for this day.</p>}
       </section>}
-      {report.canViewDiary && <section className="panel daily-report-section" aria-labelledby="daily-report-diary">
+      {report.canViewDiary && <section className="daily-report-section" aria-labelledby="daily-report-diary">
         <h2 id="daily-report-diary">Work Diary</h2>
         {report.diary ? <>
           {workLines.length > 0 ? <ol className="work-note-lines">{workLines.map((line, index) => <li key={index}>{line}</li>)}</ol>
@@ -80,6 +82,6 @@ export function DashboardDailyReport({ projectId, date, onDateChange }: { projec
       </section>}
     </>}
     {workforceStatus === "ready" && workStatus === "ready" && !report.canViewAttendance && !report.canViewLabour && !report.canViewWork && !report.canViewDiary &&
-      <div className="panel daily-report-section"><p className="hint">No report sections are available for this site.</p></div>}
-  </div>;
+      <div className="daily-report-section"><p className="hint">No report sections are available for this site.</p></div>}
+  </section>;
 }

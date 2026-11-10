@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { mobileReportingLabel, parseReportingPeriod, reportingRange, selectedReportingRange } from "../src/lib/reporting-period";
+import { mobileReportingLabel, parseDashboardStandingPeriod, parseReportingPeriod, reportingRange, selectedReportingRange } from "../src/lib/reporting-period";
 
 describe("shared reporting period", () => {
+  it("keeps the Dashboard-only site-start default inclusive with an explicit today end", () => {
+    expect(parseDashboardStandingPeriod(null)).toEqual({ preset: "Since site start" });
+    expect(parseDashboardStandingPeriod('{"preset":"30 days"}')).toEqual({ preset: "30 days" });
+    expect(parseDashboardStandingPeriod("invalid")).toEqual({ preset: "Since site start" });
+    expect(parseReportingPeriod('{"preset":"Since site start"}')).toEqual({ preset: "Today" });
+    expect(reportingRange({ preset: "Since site start" }, "2026-11-10", "2026-07-13"))
+      .toEqual({ from: "2026-07-13", to: "2026-11-10" });
+    expect(mobileReportingLabel({ preset: "Since site start" }, { from: "2026-07-13", to: "2026-11-10" }))
+      .toBe("Since site start · 13 Jul – 10 Nov 2026");
+  });
   it("restores only valid saved selections", () => {
     expect(parseReportingPeriod('{"preset":"Custom","from":"2026-10-05","to":"2026-10-05"}'))
       .toEqual({ preset: "Custom", from: "2026-10-05", to: "2026-10-05" });

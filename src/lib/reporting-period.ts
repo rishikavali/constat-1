@@ -1,10 +1,24 @@
 import { dashboardPresetRange, isCalendarDay } from "./dashboard-date-range";
 import { displayDate, shortDate } from "./format";
 
-export type ReportingPreset = "Today" | "7 days" | "30 days" | "All time" | "Custom";
+export type ReportingPreset = "Today" | "7 days" | "30 days" | "All time" | "Custom" | "Since site start";
 export type ReportingPeriod = { preset: ReportingPreset; from?: string; to?: string };
 
 export const defaultReportingPeriod: ReportingPeriod = { preset: "Today" };
+export const defaultDashboardStandingPeriod: ReportingPeriod = { preset: "Since site start" };
+
+export function parseDashboardStandingPeriod(value: string | null): ReportingPeriod {
+  if (!value) return defaultDashboardStandingPeriod;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (parsed && typeof parsed === "object" && "preset" in parsed) {
+      if (parsed.preset === "Since site start") return defaultDashboardStandingPeriod;
+      if (["Today", "7 days", "30 days", "All time", "Custom"].includes(String(parsed.preset)))
+        return parseReportingPeriod(value);
+    }
+  } catch { /* An invalid stored selection uses the site start. */ }
+  return defaultDashboardStandingPeriod;
+}
 
 export function parseReportingPeriod(value: string | null): ReportingPeriod {
   if (!value) return defaultReportingPeriod;
@@ -25,6 +39,7 @@ export function parseReportingPeriod(value: string | null): ReportingPeriod {
 }
 
 export function reportingRange(period: ReportingPeriod, now: string, minimum: string | null) {
+  if (period.preset === "Since site start") return { from: minimum ?? "", to: now };
   if (period.preset === "All time") return { from: minimum ?? "", to: "" };
   if (period.preset === "Custom") {
     const from = period.from ?? now;

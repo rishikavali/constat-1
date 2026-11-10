@@ -21,7 +21,7 @@ test("three tracking levels control record navigation and actions after refresh"
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Employee" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("heading", { name: "Site overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Site standing" })).toBeVisible();
   await expect(page.getByText(/0 employees/)).toHaveCount(0);
   await page.goto("/attendance");
   await expect(page.getByRole("heading", { name: "Daily Attendance" })).toBeVisible();

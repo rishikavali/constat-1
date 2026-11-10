@@ -1314,6 +1314,9 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 }
 .dashboard-page .page-heading { margin-bottom: 10px; }
 .dashboard-page .page-heading-main > .icon-tile { display: none !important; }
+.dashboard-standing-date { display: flex; justify-content: flex-end; min-width: 0; margin-bottom: 14px; }
+.dashboard-standing-date > .dashboard-date-filter { min-width: 0; max-width: 100%; }
+.dashboard-overview .overview-header { margin-bottom: 20px; }
 .dashboard-page .dashboard-toolbar { margin-bottom: 12px; }
 .dashboard-page .dashboard-workforce-stats {
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1390,6 +1393,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .dashboard-page .dashboard-primary-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
+  .dashboard-standing-date > .mobile-reporting-period { width: 100%; }
   .dashboard-page .overview-header-period { flex-wrap: wrap; }
   .dashboard-page .overview-header-period > .mobile-reporting-period { flex-basis: 100%; }
   .dashboard-page .dashboard-customize-action { margin-left: auto; }

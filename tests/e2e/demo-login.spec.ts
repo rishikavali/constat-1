@@ -35,7 +35,7 @@ test("demo login copies each value, signs in both roles, and leaves normal login
     await page.locator('input[name="password"]').fill(account.password);
     await page.getByRole("button", { name: "Login", exact: true }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { name: "Site overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Site standing" })).toBeVisible();
     const billingResponse = await page.request.post("/api/razorpay/live-subscription", { data: {} });
     expect(billingResponse.status()).toBe(403);
     await page.getByRole("button", { name: "Open account menu" }).click();

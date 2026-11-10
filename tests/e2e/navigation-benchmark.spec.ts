@@ -95,7 +95,7 @@ test("measure sidebar navigation", async ({ page }) => {
   const metricHeading = (await metricLink.innerText()).trim();
   if (!metricHref) throw new Error("No metric in the existing demo fixture");
   const routes = [
-    ["/dashboard", "Site overview"],
+    ["/dashboard", "Site standing"],
     ["/my-sites", "My Sites"],
     [groupHref, groupHeading],
     [metricHref, metricHeading],
@@ -123,7 +123,7 @@ test("mobile sidebar and browser history keep the workspace usable", async ({ pa
   await page.getByLabel("Email Address").fill(admin.email);
   await page.locator('input[name="password"]').fill(admin.password);
   await page.getByRole("button", { name: "Login", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Site overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Site standing" })).toBeVisible();
 
   const sidebar = await page.locator("aside.sidebar").elementHandle();
   await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
@@ -134,7 +134,7 @@ test("mobile sidebar and browser history keep the workspace usable", async ({ pa
   expect(await sidebar?.evaluate((element) => element.isConnected)).toBe(true);
 
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "Site overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Site standing" })).toBeVisible();
   await page.goForward();
   await expect(page).toHaveURL(/\/tracking-groups\//);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

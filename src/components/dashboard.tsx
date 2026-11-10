@@ -30,7 +30,7 @@ import { useStore } from "./store";
 import { configuredMaterialInventory } from "@/lib/versioned-tracking";
 import { statistics } from "@/lib/statistics";
 import { displayDate, money, number } from "@/lib/format";
-import { ReportingPeriodGate, useReportingPeriod } from "./reporting-period";
+import { DashboardStandingPeriodProvider, ReportingDateRange, ReportingPeriodGate, useReportingPeriod } from "./reporting-period";
 import { OverviewHeader } from "./overview-header";
 import { Button, PageHeading, Stat } from "./ui";
 import {
@@ -55,7 +55,6 @@ import { canonicalDashboardTotalId, dashboardTotalOptions, visibleDashboardTotal
 import { permittedTrackingItems } from "@/lib/tracking-access";
 import { useDashboardTotalPreference } from "./dashboard-total-preference";
 import { DashboardDailyReport } from "./dashboard-daily-report";
-import { useTabMotion } from "./interaction-motion";
 import { businessDay } from "@/lib/entry-edit-window";
 import { isCalendarDay } from "@/lib/dashboard-date-range";
 import { dashboardReportHref, reportDateStorageKey, reportLinkedDate, storedReportDate } from "@/lib/daily-report-navigation";
@@ -188,17 +187,16 @@ function Inventory({
 }
 export function Dashboard({ projectId }: { projectId: string }) {
   return <Suspense fallback={<div className="panel loading" role="status">Opening Dashboard…</div>}>
-    <DashboardTabs key={projectId} projectId={projectId} />
+    <DashboardSections key={projectId} projectId={projectId} />
   </Suspense>;
 }
 
-function DashboardTabs({ projectId }: { projectId: string }) {
-  const { mode, user, workspace } = useStore();
+function DashboardSections({ projectId }: { projectId: string }) {
+  const { db, mode, user, workspace } = useStore();
   const params = useSearchParams();
   const actorId = mode === "supabase" ? workspace.authUser?.id ?? "" : user?.id ?? "";
   const storageKey = reportDateStorageKey(mode, actorId, projectId);
-  const tab = params.get("tab") === "daily-report" ? "daily" : "overview";
-  const urlDate = tab === "daily" ? reportLinkedDate(params, projectId) : null;
+  const urlDate = reportLinkedDate(params, projectId);
   const [selectedDate, setSelectedDate] = useState(() => {
     if (urlDate) return urlDate;
     if (typeof window !== "undefined") {
@@ -209,14 +207,11 @@ function DashboardTabs({ projectId }: { projectId: string }) {
   });
   const reportDate = urlDate ?? selectedDate;
   useEffect(() => {
-    if (tab !== "daily") return;
-    if (!urlDate) window.history.replaceState(null, "", dashboardReportHref(projectId, reportDate));
+    if (params.get("tab") === "daily-report" && !urlDate)
+      window.history.replaceState(null, "", dashboardReportHref(projectId, reportDate));
     try { window.sessionStorage.setItem(storageKey, reportDate); }
     catch { /* The selected date remains available in this Dashboard visit. */ }
-  }, [tab, urlDate, projectId, reportDate, storageKey]);
-  const selectTab = (next: "overview" | "daily") => {
-    window.history.replaceState(null, "", next === "daily" ? dashboardReportHref(projectId, reportDate) : "/dashboard");
-  };
+  }, [params, urlDate, projectId, reportDate, storageKey]);
   const selectDate = (next: string) => {
     if (!isCalendarDay(next)) return;
     setSelectedDate(next);
@@ -224,29 +219,25 @@ function DashboardTabs({ projectId }: { projectId: string }) {
     catch { /* The selected date remains available in this Dashboard visit. */ }
     window.history.replaceState(null, "", dashboardReportHref(projectId, next));
   };
-  const tabsRef = useTabMotion(tab);
+  const demoStartDate = db.projects.find((project) => project.id === projectId)?.startDate;
   return <div className="dashboard-page">
-    <div ref={tabsRef} className="module-tabs" role="tablist" aria-label="Dashboard sections">
-      <span className="tab-motion-indicator" aria-hidden="true" />
-      <button type="button" role="tab" aria-selected={tab === "overview"} className={tab === "overview" ? "selected" : ""}
-        onClick={() => selectTab("overview")}>Overview</button>
-      <button type="button" role="tab" aria-selected={tab === "daily"} className={tab === "daily" ? "selected" : ""}
-        onClick={() => selectTab("daily")}>Daily report</button>
-    </div>
-    <div className="tab-motion-body">
-      {tab === "overview" ? <DashboardOverview projectId={projectId} /> : <DashboardDailyReport projectId={projectId} date={reportDate} onDateChange={selectDate} />}
-    </div>
+    <DashboardDailyReport projectId={projectId} date={reportDate} onDateChange={selectDate} />
+    <DashboardStandingPeriodProvider key={`${mode}:${actorId}:${projectId}`} actorId={actorId} projectId={projectId} mode={mode} demoStartDate={demoStartDate}>
+      <DashboardOverview projectId={projectId} />
+    </DashboardStandingPeriodProvider>
   </div>;
 }
 
 function DashboardOverview({ projectId }: { projectId: string }) {
   const { db, trackingViewMetricIds, trackingMetricIds } = useStore();
+  const reporting = useReportingPeriod();
   const preference = useDashboardTotalPreference(projectId);
   const options = useMemo(() => dashboardTotalOptions(db, projectId, trackingViewMetricIds ?? trackingMetricIds), [db, projectId, trackingViewMetricIds, trackingMetricIds]);
   const visibleTotalIds = useMemo(() => visibleDashboardTotalIds(options, preference.selected), [options, preference.selected]);
   return (
     <div className="dashboard-overview">
-      <OverviewHeader title="Site overview" description="A clear picture of your site, all in one place."
+      {reporting.ready && <div className="dashboard-standing-date"><ReportingDateRange compact summary /></div>}
+      <OverviewHeader title="Site standing" description="A clear picture of your site, all in one place." showPeriod={false}
         action={<Link href="/dashboard/totals" className="btn btn-secondary dashboard-customize-action">
           {preference.ready && visibleTotalIds.size === 0 ? "Choose dashboard totals" : "Customize dashboard"}
         </Link>} />

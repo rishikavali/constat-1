@@ -72,7 +72,9 @@ export function dashboardPresetRange(
   now: string,
 ) {
   const start =
-    preset === "7 days"
+    preset === "Since site start"
+      ? minimum || now
+      : preset === "7 days"
       ? shiftDay(now, -6)
       : preset === "30 days"
         ? shiftDay(now, -29)

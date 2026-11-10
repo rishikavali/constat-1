@@ -86,9 +86,9 @@ test("a company Admin can save independent pending sites without payment or acti
   });
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Site access could not be checked" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Site overview" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Site standing" })).toHaveCount(0);
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("heading", { name: "This site is pending payment" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Site overview" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Site standing" })).toHaveCount(0);
   expect(injected).toBe(true);
 });

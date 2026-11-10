@@ -158,6 +158,7 @@ export function DateRange({
   disabled = false,
   loading = false,
   reportingPeriod,
+  includeSiteStart = false,
   onReportingPeriodChange,
   className = "",
 }: {
@@ -172,6 +173,7 @@ export function DateRange({
   disabled?: boolean;
   loading?: boolean;
   reportingPeriod?: ReportingPeriod;
+  includeSiteStart?: boolean;
   onReportingPeriodChange?: (period: ReportingPeriod) => void;
   className?: string;
 }) {
@@ -302,6 +304,7 @@ export function DateRange({
       }}
     >
       {[
+        ...(includeSiteStart ? ["Since site start"] : []),
         "Today",
         "7 days",
         "30 days",
