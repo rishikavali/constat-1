@@ -1381,7 +1381,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .dashboard-standing-section .section-heading { margin: 0 0 10px; }
 .dashboard-standing-section .stats-grid { margin-bottom: 0; }
 .dashboard-standing-results .dashboard-workforce-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.dashboard-standing-results .dashboard-diesel-stats,
+.dashboard-standing-results .dashboard-diesel-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .dashboard-standing-results .dashboard-expense-stats { grid-template-columns: minmax(0, 1fr); }
 .dashboard-standing-results .dashboard-additional-totals .stats-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
 .dashboard-work-executed .numeric { text-align: right; }

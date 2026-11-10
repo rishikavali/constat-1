@@ -12,10 +12,23 @@ import { DiaryPhotoGallery } from "./diary-photo-gallery";
 import { useStore } from "./store";
 import { Button } from "./ui";
 
-export function DashboardDailyReport({ projectId, date, onDateChange }: { projectId: string; date: string; onDateChange: (date: string) => void }) {
+export function DashboardDailyReport({ projectId, date, onDateChange, visibleTotalIds, totalsReady, totalsError }: {
+  projectId: string;
+  date: string;
+  onDateChange: (date: string) => void;
+  visibleTotalIds: ReadonlySet<string>;
+  totalsReady: boolean;
+  totalsError: string;
+}) {
   const { db, mode, selection, cloudDomains, refreshCloudDomain, trackingViewMetricIds, trackingMetricIds } = useStore();
   const viewMetricIds = trackingViewMetricIds ?? trackingMetricIds;
   const report = useMemo(() => dailyReport(db, projectId, date, viewMetricIds), [db, projectId, date, viewMetricIds]);
+  const show = (id: string) => totalsReady && visibleTotalIds.has(id);
+  const showPresent = report.canViewAttendance && show("workforce:present");
+  const showAbsent = report.canViewAttendance && show("workforce:absent");
+  const showLabour = report.canViewLabour && show("workforce:labour");
+  const showWork = report.canViewWork && [...visibleTotalIds].some(id => id.startsWith("work-item:"));
+  const showDiary = report.canViewDiary && show("daily:daily-work-notes");
   const domainStatus = (domain: CloudDomain) => {
     if (mode !== "supabase") return "ready";
     const state = cloudDomains[domain];
@@ -30,7 +43,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange }: { projec
       ? <div className="info-note" role="alert"><p>{name} could not be loaded. {cloudDomains[domain].error}</p>
           <Button type="button" variant="secondary" onClick={() => refreshCloudDomain(domain)}>Retry</Button></div>
       : null;
-  const workRows = report.workItems.flatMap(item => item.totals.map(total => ({
+  const workRows = report.workItems.filter(item => show(`work-item:${item.id.slice(7)}`)).flatMap(item => item.totals.map(total => ({
     key: `${item.id}:${total.unit}`, label: item.label, href: item.href, quantity: total.quantity, unit: total.unit,
   })));
   const workLines = (report.diary?.values.works ?? "").split("\n").map(line => line.trim()).filter(Boolean);
@@ -47,22 +60,24 @@ export function DashboardDailyReport({ projectId, date, onDateChange }: { projec
       </div>
     </header>
 
-    {workforceStatus !== "ready" ? domainMessage("workforce", workforceStatus, "Workforce") :
-      (report.canViewAttendance || report.canViewLabour) && <section className="daily-report-section" aria-labelledby="daily-report-workforce">
+    {!totalsReady ? <div className="daily-report-section"><p className="hint" role={totalsError ? "alert" : "status"}>
+      {totalsError ? "Dashboard totals could not be loaded. Use Retry below." : "Loading Dashboard totals…"}</p></div> : <>
+    {(showPresent || showAbsent || showLabour) && (workforceStatus !== "ready" ? domainMessage("workforce", workforceStatus, "Workforce") :
+      <section className="daily-report-section" aria-labelledby="daily-report-workforce">
         <h2 id="daily-report-workforce">Workforce</h2>
         <div className="daily-report-workforce-grid">
-          {report.canViewAttendance && <div><span>Employees present</span><strong>{report.attendance ? number(report.attendance.present) : "—"}</strong>
+          {showPresent && <div><span>Employees present</span><strong>{report.attendance ? number(report.attendance.present) : "—"}</strong>
             <small>{report.attendance ? "Saved attendance" : "No attendance recorded"}</small></div>}
-          {report.canViewAttendance && <div><span>Employees absent</span><strong>{report.attendance ? number(report.attendance.absent) : "—"}</strong>
+          {showAbsent && <div><span>Employees absent</span><strong>{report.attendance ? number(report.attendance.absent) : "—"}</strong>
             <small>{report.attendance ? "Saved attendance" : "No attendance recorded"}</small></div>}
-          {report.canViewLabour && <div><span>Labour count</span><strong>{report.labour === null ? "—" : number(report.labour)}</strong>
+          {showLabour && <div><span>Labour count</span><strong>{report.labour === null ? "—" : number(report.labour)}</strong>
             <small>{report.labour === null ? "No labour count recorded" : "Saved labour count"}</small></div>}
         </div>
-        {report.attendance && <Link className="daily-report-text-link" href={`/attendance?viewDate=${date}`}>View attendance →</Link>}
-      </section>}
+        {(showPresent || showAbsent) && report.attendance && <Link className="daily-report-text-link" href={`/attendance?viewDate=${date}`}>View attendance →</Link>}
+      </section>)}
 
-    {workStatus !== "ready" ? domainMessage("customTracking", workStatus, "Work and diary") : <>
-      {report.canViewWork && <section className="daily-report-section" aria-labelledby="daily-report-work">
+    {(showWork || showDiary) && (workStatus !== "ready" ? domainMessage("customTracking", workStatus, "Work and diary") : <>
+      {showWork && <section className="daily-report-section" aria-labelledby="daily-report-work">
         <h2 id="daily-report-work">Work executed</h2>
         {workRows.length ? <div className="daily-report-table-scroll"><table className="daily-report-work-table"><thead><tr>
           <th scope="col">Description of work</th><th scope="col">Quantity executed</th>
@@ -70,7 +85,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange }: { projec
           <td>{number(row.quantity)}{row.unit ? ` ${row.unit}` : ""}</td></tr>)}</tbody></table></div>
           : <p className="hint">No work quantities recorded for this day.</p>}
       </section>}
-      {report.canViewDiary && <section className="daily-report-section" aria-labelledby="daily-report-diary">
+      {showDiary && <section className="daily-report-section" aria-labelledby="daily-report-diary">
         <h2 id="daily-report-diary">Work Diary</h2>
         {report.diary ? <>
           {workLines.length > 0 ? <ol className="work-note-lines">{workLines.map((line, index) => <li key={index}>{line}</li>)}</ol>
@@ -80,8 +95,11 @@ export function DashboardDailyReport({ projectId, date, onDateChange }: { projec
             <DiaryPhotoGallery photos={report.diary.diaryPhotos} /></div>}
         </> : <p className="hint">No diary entry for this day.</p>}
       </section>}
+    </>)}
+    {!showPresent && !showAbsent && !showLabour && !showWork && !showDiary &&
+      <div className="daily-report-section"><p className="hint">{!report.canViewAttendance && !report.canViewLabour && !report.canViewWork && !report.canViewDiary
+        ? "No report sections are available for this site." : "No daily report items selected."}</p>
+        <Link className="daily-report-text-link" href="/dashboard/totals">Customize dashboard →</Link></div>}
     </>}
-    {workforceStatus === "ready" && workStatus === "ready" && !report.canViewAttendance && !report.canViewLabour && !report.canViewWork && !report.canViewDiary &&
-      <div className="daily-report-section"><p className="hint">No report sections are available for this site.</p></div>}
   </section>;
 }

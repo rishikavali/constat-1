@@ -172,7 +172,7 @@ describe("dashboard record-aware empty states", () => {
     expect(text(html)).toContain("Employees present—");
     expect(text(html)).toContain("Labourers0Saved labour count");
     expect(html).not.toContain('class="chart"');
-    expect(html.indexOf('aria-label="Workforce totals"')).toBeLessThan(html.indexOf('aria-label="Diesel total"'));
+    expect(html.indexOf('aria-label="Workforce totals"')).toBeLessThan(html.indexOf('aria-label="Diesel totals"'));
     expect(html).not.toContain("Custom site metrics");
   });
   it("explains missing labour while keeping a saved zero attendance value", () => {
@@ -349,7 +349,7 @@ describe("dashboard record-aware empty states", () => {
     ];
     expect(text(render())).toContain("Equipment usage0Items marked used");
   });
-  it("excludes issues outside the selected period and keeps populated calculations", () => {
+  it("keeps current open issues independent of the selected period and keeps populated calculations", () => {
     const seed = createSeed(photo);
     store.db = seed;
     store.db.issues = [
@@ -357,9 +357,9 @@ describe("dashboard record-aware empty states", () => {
     ];
     const calculated = statistics(store.db, site, today(), today());
     const html = render();
-    expect(text(html)).toContain(`Diesel cost: ${money(calculated.cost)}`);
+    expect(text(html)).toContain(`Diesel cost${money(calculated.cost)}`);
     expect(text(html)).toContain(`Recorded workforce${calculated.workforce}`);
-    expect(text(html)).toContain("Open issues0Open and in progress");
+    expect(text(html)).toContain("Open issues1Open and in progress");
     expect(html).not.toContain('class="chart"');
     expect(html).not.toContain('class="operations-overview"');
   });

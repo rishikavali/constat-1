@@ -12,7 +12,7 @@ import { useStore } from "./store";
 import { Stat, Button } from "./ui";
 import { MaterialInventoryTable } from "./dashboard-inventory";
 import { useReportingPeriod } from "./reporting-period";
-import { configuredMaterialInventory, hasRecordedDate, projectVersionedEntries } from "@/lib/versioned-tracking";
+import { configuredMaterialInventory } from "@/lib/versioned-tracking";
 import { customMetricSummaries } from "@/lib/custom-tracking";
 import { defaultMetricSummaries, materialMetricIds } from "@/lib/default-tracking";
 import { dashboardPresence, dashboardTrend } from "@/lib/dashboard-presence";
@@ -21,7 +21,7 @@ import { visibleWorkItems } from "@/lib/work-item-selection";
 import { workItemTotalsForRange } from "@/lib/work-sheet";
 import { operationsStatistics } from "@/lib/operations-statistics";
 import { statistics } from "@/lib/statistics";
-import { displayDate, inRange, money, number } from "@/lib/format";
+import { displayDate, money, number } from "@/lib/format";
 import type { CloudDomain } from "@/lib/supabase/operations";
 
 type DomainStatus = "loading" | "error" | "ready";
@@ -82,10 +82,7 @@ export function DashboardStandingResults({
   const materialsStatus = statusFor("materials");
   const issuesStatus = statusFor("issues");
   const customStatus = statusFor("customTracking");
-  const issueCount = useMemo(() => projectVersionedEntries(db).issues.filter(row =>
-    row.projectId === projectId && hasRecordedDate(row) && inRange(row.date, from, to) &&
-    (row.status === "Open" || row.status === "In Progress"),
-  ).length, [db, projectId, from, to]);
+  const issueCount = operations.open + operations.inProgress;
   const numericSummaries = useMemo(() => [
     ...customMetricSummaries(db, projectId, from, to),
     ...defaultMetricSummaries(db, projectId, from, to),
@@ -127,14 +124,22 @@ export function DashboardStandingResults({
         </div>}
     </section>}
 
-    {(show("diesel:filled") || show("diesel:cost")) && <section className="dashboard-standing-section" aria-label="Diesel total">
+    {(show("diesel:filled") || show("diesel:cost")) && <section className="dashboard-standing-section" aria-label="Diesel totals">
       {costsStatus !== "ready" ? <DomainFeedback domain="costs" label="Diesel" status={costsStatus} /> :
-        <div className="stats-grid dashboard-diesel-stats"><Link href="/diesel" className="dashboard-standing-stat-link"><Stat
-          label={show("diesel:filled") ? label("diesel:filled", "Diesel filled") : label("diesel:cost", "Diesel cost")}
-          value={!presence.diesel ? "—" : show("diesel:filled") ? <>{number(s.litres)} <em>L</em></> : money(s.cost)}
-          detail={!presence.diesel ? "No diesel entries in this period." : show("diesel:filled") && show("diesel:cost") ? `${label("diesel:cost", "Diesel cost")}: ${money(s.cost)}` : undefined}
-          icon={show("diesel:filled") ? <Fuel size={17} /> : <IndianRupee size={17} />}
-        /></Link></div>}
+        <div className="stats-grid dashboard-diesel-stats">
+          {show("diesel:filled") && <Link href="/diesel" className="dashboard-standing-stat-link"><Stat
+            label={label("diesel:filled", "Diesel filled")}
+            value={presence.diesel ? <>{number(s.litres)} <em>L</em></> : "—"}
+            detail={presence.diesel ? "Saved diesel entries" : "No diesel entries in this period."}
+            icon={<Fuel size={17} />}
+          /></Link>}
+          {show("diesel:cost") && <Link href="/diesel" className="dashboard-standing-stat-link"><Stat
+            label={label("diesel:cost", "Diesel cost")}
+            value={presence.diesel ? money(s.cost) : "—"}
+            detail={presence.diesel ? "Saved diesel entries" : "No diesel entries in this period."}
+            icon={<IndianRupee size={17} />}
+          /></Link>}
+        </div>}
     </section>}
 
     {show("operations:expenses") && <section className="dashboard-standing-section" aria-label="Recorded site expenses">

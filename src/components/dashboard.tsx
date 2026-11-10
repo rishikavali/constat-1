@@ -7,7 +7,7 @@ import { useStore } from "./store";
 import { DashboardStandingPeriodProvider, ReportingDateRange, ReportingPeriodGate, useReportingPeriod } from "./reporting-period";
 import { OverviewHeader } from "./overview-header";
 import { Button, PageHeading } from "./ui";
-import { dashboardTotalOptions, visibleDashboardTotalIds } from "@/lib/dashboard-totals";
+import { dashboardTotalOptions, visibleDashboardTotalIds, type DashboardTotalOption } from "@/lib/dashboard-totals";
 import { useDashboardTotalPreference } from "./dashboard-total-preference";
 import { DashboardDailyReport } from "./dashboard-daily-report";
 import { DashboardStandingResults } from "./dashboard-standing-results";
@@ -51,7 +51,10 @@ export function Dashboard({ projectId }: { projectId: string }) {
   </Suspense>;
 }
 function DashboardSections({ projectId }: { projectId: string }) {
-  const { db, mode, user, workspace } = useStore();
+  const { db, mode, user, workspace, trackingViewMetricIds, trackingMetricIds } = useStore();
+  const preference = useDashboardTotalPreference(projectId);
+  const options = useMemo(() => dashboardTotalOptions(db, projectId, trackingViewMetricIds ?? trackingMetricIds), [db, projectId, trackingViewMetricIds, trackingMetricIds]);
+  const visibleTotalIds = useMemo(() => visibleDashboardTotalIds(options, preference.selected), [options, preference.selected]);
   const params = useSearchParams();
   const actorId = mode === "supabase" ? workspace.authUser?.id ?? "" : user?.id ?? "";
   const storageKey = reportDateStorageKey(mode, actorId, projectId);
@@ -80,18 +83,20 @@ function DashboardSections({ projectId }: { projectId: string }) {
   };
   const demoStartDate = db.projects.find((project) => project.id === projectId)?.startDate;
   return <div className="dashboard-page">
-    <DashboardDailyReport projectId={projectId} date={reportDate} onDateChange={selectDate} />
+    <DashboardDailyReport projectId={projectId} date={reportDate} onDateChange={selectDate}
+      visibleTotalIds={visibleTotalIds} totalsReady={preference.ready} totalsError={preference.error} />
     <DashboardStandingPeriodProvider key={`${mode}:${actorId}:${projectId}`} actorId={actorId} projectId={projectId} mode={mode} demoStartDate={demoStartDate}>
-      <DashboardOverview projectId={projectId} />
+      <DashboardOverview projectId={projectId} options={options} visibleTotalIds={visibleTotalIds} preference={preference} />
     </DashboardStandingPeriodProvider>
   </div>;
 }
-function DashboardOverview({ projectId }: { projectId: string }) {
-  const { db, trackingViewMetricIds, trackingMetricIds } = useStore();
+function DashboardOverview({ projectId, options, visibleTotalIds, preference }: {
+  projectId: string;
+  options: DashboardTotalOption[];
+  visibleTotalIds: Set<string>;
+  preference: ReturnType<typeof useDashboardTotalPreference>;
+}) {
   const reporting = useReportingPeriod();
-  const preference = useDashboardTotalPreference(projectId);
-  const options = useMemo(() => dashboardTotalOptions(db, projectId, trackingViewMetricIds ?? trackingMetricIds), [db, projectId, trackingViewMetricIds, trackingMetricIds]);
-  const visibleTotalIds = useMemo(() => visibleDashboardTotalIds(options, preference.selected), [options, preference.selected]);
   return (
     <div className="dashboard-overview">
       {reporting.ready && <div className="dashboard-standing-date"><ReportingDateRange compact summary /></div>}
