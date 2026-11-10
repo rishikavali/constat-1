@@ -28,6 +28,7 @@ export function machineFromRow(row: MachineRow): Machine {
     name: row.name,
     type: row.type,
     identification: row.identification ?? "",
+    meterUnit: row.meter_unit === "Hours" || row.meter_unit === "Kilometres" ? row.meter_unit : "",
     status: machineStatuses[row.status],
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
@@ -46,6 +47,7 @@ export function machineToInsert(
     name: machine.name.trim(),
     type: machine.type.trim(),
     identification: machine.identification.trim() || null,
+    meter_unit: machine.meterUnit || null,
     status: databaseMachineStatuses[machine.status],
   };
 }
@@ -56,6 +58,7 @@ export function machineToUpdate(machine: Machine): MachineUpdate {
     name: machine.name.trim(),
     type: machine.type.trim(),
     identification: machine.identification.trim() || null,
+    meter_unit: machine.meterUnit || null,
     status: databaseMachineStatuses[machine.status],
   };
 }

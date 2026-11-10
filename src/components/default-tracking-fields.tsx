@@ -14,6 +14,7 @@ import {
 import { useStore } from "./store";
 import { projectVersionedEntries } from "@/lib/versioned-tracking";
 import { Field } from "./ui";
+import type { ReactNode } from "react";
 export function DefaultTrackingFields({
   config,
   values,
@@ -23,6 +24,7 @@ export function DefaultTrackingFields({
   all = false,
   workDateProps,
   onBusyChange = () => {},
+  afterField,
 }: {
   config: DefaultMetricOverride;
   values: TrackingValues;
@@ -32,6 +34,7 @@ export function DefaultTrackingFields({
   all?: boolean;
   workDateProps?: { min?: string; max?: string; readOnly?: boolean };
   onBusyChange?: (busy: boolean) => void;
+  afterField?: (id: string) => ReactNode;
 }) {
   const store = useStore();
   const db = projectVersionedEntries(store.db);
@@ -137,6 +140,7 @@ export function DefaultTrackingFields({
               onChange={(e) => onChange({ ...values, [p.id]: e.target.value })}
             />
           )}
+          {afterField?.(p.id)}
         </Field>
       ))}
     </>

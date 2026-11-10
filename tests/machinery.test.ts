@@ -31,6 +31,7 @@ describe("Supabase machinery mapping", () => {
       name: "Excavator 01",
       type: "Telescopic Handler",
       identification: "MH-01-AB-1234",
+      meter_unit: null,
       status: "maintenance",
     });
   });
@@ -40,6 +41,7 @@ describe("Supabase machinery mapping", () => {
       name: "Excavator 01",
       type: "Tunnel Boring Machine",
       identification: null,
+      meter_unit: null,
       status: "maintenance",
     });
   });
@@ -53,6 +55,7 @@ describe("Supabase machinery mapping", () => {
         name: "Excavator 01",
         type: "Telescopic Handler",
         identification: null,
+        meter_unit: null,
         status: "inactive",
         created_at: "2026-09-24T13:30:00+05:30",
         updated_at: "2026-09-24T14:30:00+05:30",
@@ -64,6 +67,7 @@ describe("Supabase machinery mapping", () => {
       name: "Excavator 01",
       type: "Telescopic Handler",
       identification: "",
+      meterUnit: "",
       status: "Inactive",
     });
   });

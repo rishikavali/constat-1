@@ -58,6 +58,7 @@ export const fields: Partial<Record<Collection, Config[]>> = {
       label: "Registration / identification",
       optional: true,
     },
+    { key: "meterUnit", label: "Meter unit", type: "select", options: ["Hours", "Kilometres"], optional: true },
     {
       key: "status",
       label: "Status",

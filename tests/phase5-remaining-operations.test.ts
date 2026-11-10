@@ -161,6 +161,7 @@ describe("remaining Phase 5 Supabase mappings", () => {
         litres: 25,
         cost_per_litre: 92,
         meter_reading: 1250,
+        meter_unit: null,
         meter_photo: `${organizationId}/${projectId}/diesel/${id}/meter.jpg`,
         bill_photo: null,
         legacy_missing_bill: true,

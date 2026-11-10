@@ -38,6 +38,7 @@ export const versionedTrackingEntrySchema = z.object({
     path: z.string().max(450000),
     caption: z.string().max(160),
   })).max(8).optional(),
+  meterUnit: z.string().trim().min(1).max(50).optional(),
   values: z.record(z.string(), z.string().max(450000)),
 });
 export type VersionedTrackingEntry = z.infer<

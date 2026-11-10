@@ -36,7 +36,7 @@ import {
 
 type MachineFormValues = Pick<
   Machine,
-  "name" | "type" | "identification" | "status"
+  "name" | "type" | "identification" | "meterUnit" | "status"
 >;
 
 const statuses = ["Active", "Maintenance", "Inactive"] as const;
@@ -69,6 +69,10 @@ function MachineDetails({
           <dt><TrackingFieldLabel label="Identification"/></dt>
           <dd>{machine.identification || "—"}</dd>
         </div>
+        {machine.meterUnit && <div>
+          <dt>Meter unit</dt>
+          <dd>{machine.meterUnit}</dd>
+        </div>}
         <div>
           <dt><TrackingFieldLabel label="Status"/></dt>
           <dd>{machine.status}</dd>
@@ -114,6 +118,7 @@ function MachineForm({
       name: machine?.name ?? "",
       type: machine?.type ?? "",
       identification: machine?.identification ?? "",
+      meterUnit: machine?.meterUnit ?? "",
       status: machine?.status ?? "Active",
     },
   });
@@ -222,6 +227,13 @@ function MachineForm({
               {statuses.map((status) => (
                 <option key={status}>{status}</option>
               ))}
+            </SmartSelect>
+          </Field>
+          <Field label="Meter unit" error={errors.meterUnit?.message}>
+            <SmartSelect {...register("meterUnit")}>
+              <option value="">Not set</option>
+              <option value="Hours">Hours</option>
+              <option value="Kilometres">Kilometres</option>
             </SmartSelect>
           </Field>
           <DefaultTrackingFields config={config} values={trackingValues} onChange={setTrackingValues} isNew={!machine}/>

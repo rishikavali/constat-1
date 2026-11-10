@@ -35,6 +35,8 @@ import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-per
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { CloudMediaImage } from "./cloud-media";
 import { DefaultTrackingFields } from "./default-tracking-fields";
+import { dieselMeterHistory, explicitDieselMeterUnit, lowerMeterReadingWarning, meterUnitPhrase, previousDieselMeterReading } from "@/lib/diesel-meter";
+import { number } from "@/lib/format";
 import {
   defaultTrackingValue,
   LegacyHistoryProvider,
@@ -303,6 +305,18 @@ function VersionedEntryForm({
     [busyCount, setBusyCount] = useState(0),
     [entryId] = useState(() => record?.id ?? newId());
   const workDate = definition.parameters.some(p => p.id === "date" && p.dataType === "date") && values.date ? values.date : record?.date ?? businessDay();
+  const machineId = values.machineId ?? "";
+  const machine = id === "diesel" ? db.machines.find((row) => row.projectId === projectId && row.id === machineId) : undefined;
+  const configuredMeterUnit = explicitDieselMeterUnit(definition.parameters.find((field) => field.id === "meterReading")?.unit);
+  const meterUnit = record && record.values.machineId === machineId
+    ? record.meterUnit ?? explicitDieselMeterUnit(record.definition.parameters.find((field) => field.id === "meterReading")?.unit)
+    : machine?.meterUnit || configuredMeterUnit;
+  const previousMeter = id === "diesel"
+    ? previousDieselMeterReading(dieselMeterHistory(db), projectId, machineId, workDate, record?.id)
+    : undefined;
+  const enteredReading = values.meterReading?.trim() ?? "";
+  const validReading = /^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$/.test(enteredReading);
+  const meterWarning = lowerMeterReadingWarning(validReading ? Number(enteredReading) : NaN, meterUnit, previousMeter);
   const compactTarget = compactTrackingIds.has(id);
   const materialLayout = materialTrackingIds.has(id);
   async function save(event: React.FormEvent) {
@@ -318,6 +332,7 @@ function VersionedEntryForm({
         id: entryId,
         projectId,
         metricId: id,
+        meterUnit: id === "diesel" ? meterUnit || undefined : undefined,
         definition,
         values: versionedEntryPayload(definition, values, !record),
         date:
@@ -359,6 +374,10 @@ function VersionedEntryForm({
             values={values}
             onChange={setValues}
             isNew
+            afterField={id === "diesel" ? (fieldId) => fieldId === "meterReading" && previousMeter ? <>
+              <small className="meter-previous">Previous: {number(previousMeter.meterReading)}{previousMeter.meterUnit ? ` ${meterUnitPhrase(previousMeter.meterUnit)}` : ""} on {displayDate(previousMeter.date)}.</small>
+              {meterWarning && <small className="meter-warning" role="status">Lower than the previous reading. Check the number or save if the meter was replaced.</small>}
+            </> : null : undefined}
           />
         </fieldset>
         {error && (

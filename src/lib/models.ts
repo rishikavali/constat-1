@@ -58,6 +58,7 @@ export const machineSchema = z.object({
   name: required,
   type: required,
   identification: optional,
+  meterUnit: z.enum(["", "Hours", "Kilometres"]).optional(),
   status: z.enum(["Active", "Maintenance", "Inactive"]),
 });
 export const dieselSchema = z
@@ -68,6 +69,7 @@ export const dieselSchema = z
     litres: positive,
     costPerLitre: positive,
     meterReading: z.number().finite().min(0).max(1e12),
+    meterUnit: z.string().trim().max(50).optional(),
     photo: photoSchema,
     billPhoto: optionalPhoto,
     legacyMissingBill: z.boolean().default(false),

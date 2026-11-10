@@ -20,6 +20,9 @@ import { materialEntryPayload } from "@/lib/material-entry";
 import { defaultMetricConfiguration, defaultMetricForRecord, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { today, money, number } from "@/lib/format";
+import { displayDate } from "@/lib/format";
+import { dieselEntryMeterUnit, dieselMeterHistory, lowerMeterReadingWarning, meterUnitPhrase, previousDieselMeterReading } from "@/lib/diesel-meter";
+import type { DieselLog } from "@/lib/models";
 import { newId } from "@/lib/id";
 import { inventory } from "@/lib/statistics";
 import { useStore } from "./store";
@@ -57,6 +60,9 @@ export function RecordForm<K extends Collection>({
   const [saveError, setSaveError] = useState("");
   const [trackingValues,setTrackingValues]=useState<TrackingValues>(record && "trackingValues" in record ? record.trackingValues ?? {} : {});
   const config = fields[collection] ?? [];
+  const configuredMeterUnit = collection === "diesel"
+    ? defaultMetricConfiguration(db, projectId, "diesel").parameters.find((field) => field.id === "meterReading")?.unit ?? ""
+    : "";
   const compactEntry = ["diesel", "machines", "employees", "labour", "transactions"].includes(collection) || (collection === "accounts" && compactLayout);
   const initial: FormValues = {};
   for (const f of config)
@@ -86,7 +92,12 @@ export function RecordForm<K extends Collection>({
     };
     if (collection === "projects")
       Object.assign(data, projectEntryPayload(data, record as Project | undefined));
-    if (collection === "diesel") data.legacyMissingBill = false;
+    if (collection === "diesel") {
+      data.legacyMissingBill = false;
+      const machineId = String(values.machineId ?? "");
+      const machine = db.machines.find((row) => row.projectId === projectId && row.id === machineId);
+      data.meterUnit = dieselEntryMeterUnit(machine, configuredMeterUnit, machineId, record as DieselLog | undefined);
+    }
     if (collection === "transactions") {
       Object.assign(
         data,
@@ -127,6 +138,16 @@ export function RecordForm<K extends Collection>({
     },
   });
   const values = useWatch({ control });
+  const dieselRecord = collection === "diesel" ? record as DieselLog | undefined : undefined;
+  const selectedMachineId = String(values.machineId ?? "");
+  const selectedMachine = collection === "diesel"
+    ? db.machines.find((row) => row.projectId === projectId && row.id === selectedMachineId)
+    : undefined;
+  const meterUnit = dieselEntryMeterUnit(selectedMachine, configuredMeterUnit, selectedMachineId, dieselRecord);
+  const previousMeter = collection === "diesel"
+    ? previousDieselMeterReading(dieselMeterHistory(db), projectId, selectedMachineId, String(values.date ?? ""), dieselRecord?.id)
+    : undefined;
+  const meterWarning = lowerMeterReadingWarning(values.meterReading, meterUnit, previousMeter);
   const material = values.material as MaterialType;
   const metricId=defaultMetricForRecord(collection,values);
   const metricConfig=metricId?recordDefinition(record??{},defaultMetricConfiguration(db,projectId,metricId)):undefined;
@@ -291,6 +312,14 @@ export function RecordForm<K extends Collection>({
                     {...register(f.key, { valueAsNumber: f.type === "number" })}
                   />
                 )}
+                {collection === "diesel" && f.key === "meterReading" && previousMeter && <>
+                  <small className="meter-previous">
+                    Previous: {number(previousMeter.meterReading)}{previousMeter.meterUnit ? ` ${meterUnitPhrase(previousMeter.meterUnit)}` : ""} on {displayDate(previousMeter.date)}.
+                  </small>
+                  {meterWarning && <small className="meter-warning" role="status">
+                    Lower than the previous reading. Check the number or save if the meter was replaced.
+                  </small>}
+                </>}
               </Field>
             ))}
           {metricConfig && <DefaultTrackingFields config={metricConfig} values={trackingValues} onChange={setTrackingValues} isNew={!record}/>}
