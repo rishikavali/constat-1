@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSeed } from "@/lib/seed";
 import { kolkataDay } from "@/lib/dashboard-date-range";
+import { attendanceDayOverview } from "@/lib/attendance-overview";
 import { shiftDay } from "@/lib/format";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
 import {
@@ -28,6 +29,7 @@ const state = vi.hoisted(() => ({
   role: "Super Admin",
   readOnly: false,
   trackingMetricIds: null as string[] | null,
+  trackingViewMetricIds: null as string[] | null,
   mode: "demo",
   user: { id: "admin" },
   selection: { companyId: "company-demo", projectId: "project-demo" },
@@ -129,6 +131,7 @@ beforeEach(() => {
   state.db = createSeed("data:image/png;base64,test");
   state.role = "Super Admin";
   state.trackingMetricIds = null;
+  state.trackingViewMetricIds = null;
   state.readOnly = false;
   state.mode = "demo";
   state.cloudDomains = Object.fromEntries(
@@ -187,9 +190,8 @@ describe("tracking group summaries", () => {
     expect(workforce).toContain("missing records are not zero");
     expect(workforce).toContain('aria-label="About Daily Attendance"');
     expect(card(workforce, "/employees")).toContain("Records added");
-    expect(card(workforce, "/attendance")).toContain("Attendance of marked employees");
-    expect(card(workforce, "/attendance")).toContain("group-stat-values--3");
-    expect(card(workforce, "/attendance")).toContain("people");
+    expect(card(workforce, "/attendance")).toContain("6 of 6 marked");
+    expect(card(workforce, "/attendance")).toContain("4 present · 2 absent · 0 not marked");
     expect(card(workforce, "/labour")).toContain("0 people");
     expect(card(workforce, "/labour")).not.toContain("No records for this period.");
 
@@ -199,6 +201,48 @@ describe("tracking group summaries", () => {
     expect(operations).toContain("unresolved means those reports remain open");
     expect(operations).toContain('aria-label="About Reports / Issues"');
     expect(card(operations, "/issues")).toContain("Still unresolved");
+  });
+
+  it("shows single-day completion only with a known, permitted roster", () => {
+    state.db.attendance = state.db.employees.slice(0, 5).map((employee, index) => ({
+      ...state.db.attendance[index], employeeId: employee.id, date: now,
+      status: "Present" as const,
+    }));
+    const cardToday = card(render("Attendance"), "/attendance");
+    expect(cardToday).toContain("5 of 6 marked");
+    expect(cardToday).toContain("5 present · 0 absent · 1 not marked");
+
+    state.db.attendance[0].status = "Absent";
+    state.db.attendance.push({ ...state.db.attendance[0], id: "duplicate", updatedAt: stamp });
+    expect(attendanceDayOverview(state.db, site, now, true, now)).toMatchObject({
+      marked: 5, present: 4, absent: 1, eligible: 6, notMarked: 1,
+    });
+    expect(card(render("Attendance"), "/attendance")).toContain("4 present · 1 absent · 1 not marked");
+    state.db.attendance = [];
+    expect(card(render("Attendance"), "/attendance")).toContain("0 of 6 marked");
+    state.db.employees = [];
+    expect(card(render("Attendance"), "/attendance")).toContain("No employees to mark.");
+  });
+
+  it("does not infer an older or hidden employee roster from current status", () => {
+    const older = shiftDay(now, -1);
+    state.db.attendance = [{ ...state.db.attendance[0], date: older, status: "Absent" }];
+    expect(attendanceDayOverview(state.db, site, older, true, now)).toMatchObject({
+      present: 0, absent: 1, eligible: null, notMarked: null,
+    });
+    expect(attendanceDayOverview(state.db, site, older, false, now).eligible).toBeNull();
+    expect(attendanceDayOverview(state.db, site, now, false, now).eligible).toBeNull();
+    state.db.attendance = [{ ...state.db.attendance[0], date: now, employeeId: "removed-employee" }];
+    expect(attendanceDayOverview(state.db, site, now, true, now)).toMatchObject({
+      present: 0, absent: 1, eligible: null,
+    });
+    state.db.attendance = [{ ...state.db.attendance[0], date: now, employeeId: state.db.employees[0].id }];
+    state.role = "Employee";
+    state.trackingMetricIds = ["attendance"];
+    state.trackingViewMetricIds = ["attendance"];
+    const limitedCard = card(render("Attendance"), "/attendance");
+    expect(limitedCard).toContain("0 present · 1 absent");
+    expect(limitedCard).not.toContain("of 6 marked");
   });
 
   it("shows one custom card without inventing numerical values and keeps the empty-group path", () => {

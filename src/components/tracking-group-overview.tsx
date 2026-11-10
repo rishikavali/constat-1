@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { number } from "@/lib/format";
+import { attendanceDayOverview } from "@/lib/attendance-overview";
 import { recordedFieldLabel } from "@/lib/custom-record-presentation";
 import {
   activeGroupMetrics,
@@ -133,11 +134,13 @@ function MetricCard({
   summary,
   materials,
   multiDay,
+  attendanceDay,
 }: {
   item: GroupMetric;
   summary: Summary;
   materials: boolean;
   multiDay: boolean;
+  attendanceDay?: ReturnType<typeof attendanceDayOverview>;
 }) {
   const materialCard = materials || materialMetricIds.has(item.id);
   const listMetric = ["machinery", "employees", "non-technical-employees"].includes(item.id);
@@ -179,6 +182,19 @@ function MetricCard({
             )}
           </>
         )
+      ) : attendanceDay ? (
+        <div className="attendance-day-summary">
+          {attendanceDay.eligible === 0 ? (
+            <p>No employees to mark.</p>
+          ) : attendanceDay.eligible !== null ? (
+            <>
+              <strong>{number(attendanceDay.marked, 0)} of {number(attendanceDay.eligible, 0)} marked</strong>
+              <p>{number(attendanceDay.present, 0)} present · {number(attendanceDay.absent, 0)} absent · {number(attendanceDay.notMarked ?? 0, 0)} not marked</p>
+            </>
+          ) : (
+            <p>{number(attendanceDay.present, 0)} present · {number(attendanceDay.absent, 0)} absent</p>
+          )}
+        </div>
       ) : item.id === "work-log" ? (
         <StatisticValues values={summary.values} inlineUnits />
       ) : !summary.count ? (
@@ -217,7 +233,7 @@ export function TrackingGroupOverview({
   empty: React.ReactNode;
   groupId: string;
 }) {
-  const { db, trackingViewMetricIds, trackingMetricIds } = useStore();
+  const { db, role, trackingViewMetricIds, trackingMetricIds } = useStore();
   const { from, to, period } = useReportingPeriod();
   const multiDay = period.preset === "All time" || from !== to;
   const materials = groupId === "Materials";
@@ -237,6 +253,17 @@ export function TrackingGroupOverview({
                 summary={summary}
                 materials={materials}
                 multiDay={multiDay}
+                attendanceDay={item.id === "attendance" && !multiDay
+                  ? attendanceDayOverview(
+                      db,
+                      projectId,
+                      from,
+                      role === "Super Admin" || Boolean(
+                        trackingViewMetricIds?.includes("employees") &&
+                        trackingViewMetricIds.includes("non-technical-employees"),
+                      ),
+                    )
+                  : undefined}
               />
             </CloudDomainGate>
           ))}
