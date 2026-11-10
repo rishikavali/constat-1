@@ -12,10 +12,10 @@ export function isWorkItem(definition: CustomTrackingDefinition) {
     fields.some(field => field.id === WORK_REMOVED && field.dataType === "yes_no");
 }
 
-export function workItemTotals(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[]) {
+export function workItemTotals(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[], date?: string) {
   const totals = new Map<string, number>();
   for (const entry of entries) {
-    if (entry.projectId !== definition.projectId || entry.definitionId !== definition.id) continue;
+    if (entry.projectId !== definition.projectId || entry.definitionId !== definition.id || (date && entry.date !== date)) continue;
     const values = entryParameterValues(entry);
     if (values[WORK_REMOVED] === "Yes") continue;
     const quantity = values[WORK_QUANTITY];

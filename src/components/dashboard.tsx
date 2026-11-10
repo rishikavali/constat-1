@@ -53,6 +53,8 @@ import { projectVersionedEntries } from "@/lib/versioned-tracking";
 import { canonicalDashboardTotalId, dashboardTotalOptions, visibleDashboardTotalIds, type DashboardTotalOption } from "@/lib/dashboard-totals";
 import { permittedTrackingItems } from "@/lib/tracking-access";
 import { useDashboardTotalPreference } from "./dashboard-total-preference";
+import { DashboardDailyReport } from "./dashboard-daily-report";
+import { useTabMotion } from "./interaction-motion";
 
 type DomainStatus = "loading" | "error" | "ready";
 
@@ -181,12 +183,29 @@ function Inventory({
   );
 }
 export function Dashboard({ projectId }: { projectId: string }) {
+  const [tab, setTab] = useState<"overview" | "daily">("overview");
+  const tabsRef = useTabMotion(tab);
+  return <div className="dashboard-page">
+    <div ref={tabsRef} className="module-tabs" role="tablist" aria-label="Dashboard sections">
+      <span className="tab-motion-indicator" aria-hidden="true" />
+      <button type="button" role="tab" aria-selected={tab === "overview"} className={tab === "overview" ? "selected" : ""}
+        onClick={() => setTab("overview")}>Overview</button>
+      <button type="button" role="tab" aria-selected={tab === "daily"} className={tab === "daily" ? "selected" : ""}
+        onClick={() => setTab("daily")}>Daily report</button>
+    </div>
+    <div className="tab-motion-body">
+      {tab === "overview" ? <DashboardOverview projectId={projectId} /> : <DashboardDailyReport key={projectId} projectId={projectId} />}
+    </div>
+  </div>;
+}
+
+function DashboardOverview({ projectId }: { projectId: string }) {
   const { db, trackingViewMetricIds, trackingMetricIds } = useStore();
   const preference = useDashboardTotalPreference(projectId);
   const options = useMemo(() => dashboardTotalOptions(db, projectId, trackingViewMetricIds ?? trackingMetricIds), [db, projectId, trackingViewMetricIds, trackingMetricIds]);
   const visibleTotalIds = useMemo(() => visibleDashboardTotalIds(options, preference.selected), [options, preference.selected]);
   return (
-    <div className="dashboard-page">
+    <div className="dashboard-overview">
       <OverviewHeader title="Site overview" description="A clear picture of your site, all in one place."
         action={<Link href="/dashboard/totals" className="btn btn-secondary dashboard-customize-action">
           {preference.ready && visibleTotalIds.size === 0 ? "Choose dashboard totals" : "Customize dashboard"}

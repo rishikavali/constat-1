@@ -19,6 +19,7 @@ import { CompactRecordActions } from "./compact-record-actions";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { useWorkLogTypes, type WorkLogType } from "./work-log-types";
 import { WorkSheetPage } from "./work-sheet";
+import { DiaryPhotoGallery } from "./diary-photo-gallery";
 import { CloudMediaImage } from "./cloud-media";
 
 type Kind = "work-log" | "daily-work-notes";
@@ -204,7 +205,6 @@ function WorkDiaryPage({ projectId }: { projectId: string }) {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<VersionedTrackingEntry | "new" | null>(null);
   const [view, setView] = useState<VersionedTrackingEntry | null>(null);
-  const [viewPhoto, setViewPhoto] = useState<{ path: string; caption: string } | null>(null);
   const writable = !readOnly && canWrite(role, "workLogs") &&
     (trackingMetricIds === null || trackingMetricIds.includes("daily-work-notes"));
   const entries = useMemo(() => db.defaultTrackingEntries.filter(row => row.projectId === projectId && row.metricId === "daily-work-notes"),
@@ -234,19 +234,9 @@ function WorkDiaryPage({ projectId }: { projectId: string }) {
       <dl className="details"><div><dt>Date</dt><dd>{displayDate(view.date)}</dd></div>
         <div><dt>Works executed</dt><dd><ol className="work-note-lines">{workLines(view).map((line, i) => <li key={i}>{line}</li>)}</ol></dd></div>
         <div><dt>General remarks</dt><dd>{view.values.remarks || "—"}</dd></div>
-        {!!view.diaryPhotos?.length && <div><dt>Photos of work done</dt><dd><div className="diary-photo-grid">
-          {view.diaryPhotos.map((photo, index) => <button key={photo.id} type="button" className="diary-photo-thumb"
-            aria-label={`Open work photo ${index + 1}${photo.caption ? `: ${photo.caption}` : ""}`}
-            onClick={() => setViewPhoto(photo)}><CloudMediaImage path={photo.path} alt={photo.caption || `Work photo ${index + 1}`} />
-            {photo.caption && <span>{photo.caption}</span>}</button>)}
-        </div></dd></div>}
+        {!!view.diaryPhotos?.length && <div><dt>Photos of work done</dt><dd><DiaryPhotoGallery photos={view.diaryPhotos} /></dd></div>}
         {defaultExtraParameters(view.definition).map(field => <div key={field.id}><dt>{field.name}{field.unit ? ` (${field.unit})` : ""}</dt><dd>{view.values[field.id] || "—"}</dd></div>)}
       </dl><div className="form-actions"><Button variant="secondary" onClick={() => setView(null)}>Close</Button></div>
-    </Modal>}
-    {viewPhoto && <Modal open title="Photo of work done" description="Saved work photo." onClose={() => setViewPhoto(null)} className="diary-photo-dialog">
-      <CloudMediaImage path={viewPhoto.path} alt={viewPhoto.caption || "Work photo"} className="diary-photo-large" />
-      {viewPhoto.caption && <p>{viewPhoto.caption}</p>}
-      <div className="form-actions"><Button variant="secondary" onClick={() => setViewPhoto(null)}>Close</Button></div>
     </Modal>}
     {editing && <WorkDiaryForm key={editing === "new" ? `new:${projectId}` : editing.id}
       projectId={projectId} entries={entries} record={editing === "new" ? undefined : editing}

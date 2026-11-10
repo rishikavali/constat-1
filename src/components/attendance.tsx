@@ -24,6 +24,15 @@ type AttendancePerson = Pick<TechnicalEmployee, "id" | "name" | "designation" | 
 export function AttendancePage({ projectId }: { projectId: string }) {
   const [date, setDate] = useState(businessDay());
   const [mode, setMode] = useState<"list" | "view" | "mark">("list");
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("viewDate");
+    if (requested && /^\d{4}-\d{2}-\d{2}$/.test(requested)) {
+      queueMicrotask(() => {
+        setDate(requested);
+        setMode("view");
+      });
+    }
+  }, []);
   useEffect(() => { window.scrollTo(0, 0); }, [mode]);
   const { db, readOnly, role, mode: storeMode, repo, workspace, trackingViewMetricIds } = useStore();
   const needsRoster = role === "Employee" &&
