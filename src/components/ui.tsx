@@ -429,6 +429,7 @@ export function Table<T extends { id: string }>({
   illustration,
   pageSize = 15,
   mobileCard,
+  preserveDesktopTable = false,
 }: {
   rows: T[];
   columns: { id?: string; title: string; className?: string; render: (row: T) => React.ReactNode }[];
@@ -439,6 +440,7 @@ export function Table<T extends { id: string }>({
   illustration?: EmptyIllustrationKind;
   pageSize?: number;
   mobileCard?: (row: T) => React.ReactNode;
+  preserveDesktopTable?: boolean;
 }) {
   const [page, setPage] = useState(0);
   const display=useTrackingDisplay();
@@ -454,7 +456,7 @@ export function Table<T extends { id: string }>({
       </div>
     );
   return (
-    <div className={clsx("panel table-panel", mobileCard && "compact-record-table", className)}>
+    <div className={clsx("panel table-panel", mobileCard && !preserveDesktopTable && "compact-record-table", className)}>
       <div className="table-scroll">
         <table>
           <thead>

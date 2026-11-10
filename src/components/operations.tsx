@@ -441,7 +441,8 @@ function OperationsPage({
         key={`${search}-${from}-${to}-${JSON.stringify(filter)}`}
         rows={rows}
         columns={columns}
-        className={expensesOnly ? "expenses-record-table" : kind === "workLogs" ? "daily-work-record-table" : undefined}
+        className={expensesOnly ? "expenses-record-table" : kind === "workLogs" ? "daily-work-record-table" : kind === "issues" || kind === "storeUsage" ? "operation-mobile-record-list" : undefined}
+        preserveDesktopTable={kind === "issues" || kind === "storeUsage"}
         mobileCard={expensesOnly ? (row) => {
           if (!("entryNumber" in row)) return null;
           return <div className="expense-mobile-card">
@@ -452,6 +453,27 @@ function OperationsPage({
             </button>
             <CompactRecordActions hideView name={`${row.type.toLowerCase()} ${row.entryNumber}`} record={row} onView={() => setView(row)} onEdit={writable ? () => setEditing(row) : undefined} onDelete={writable ? () => setDeleting(row) : undefined} />
           </div>;
+        } : kind === "issues" || kind === "storeUsage" ? (row) => {
+          if (kind === "issues" && "title" in row) return <div className="operation-mobile-row">
+            <div className="operation-mobile-row-main">
+              <strong>{row.title}</strong>
+              <span>{displayDate(row.date)} · {row.severity} · {row.status}</span>
+            </div>
+            <CompactRecordActions name={`issue ${row.title}`} record={row} onView={() => setView(row)}
+              onEdit={writable ? () => setEditing(row) : undefined}
+              onDelete={writable ? () => setDeleting(row) : undefined} />
+          </div>;
+          if (kind === "storeUsage" && "used" in row) return <div className="operation-mobile-row">
+            <div className="operation-mobile-row-main">
+              <strong>{relationName(db, "storeItemId", row.storeItemId)}</strong>
+              <span>{displayDate(row.date)} · Used: {row.used} · Quantity: {storeUsageQuantity(db, String(row.quantity ?? ""), row.storeItemId)}</span>
+            </div>
+            <CompactRecordActions name={`store usage for ${relationName(db, "storeItemId", row.storeItemId)} on ${displayDate(row.date)}`}
+              record={row} onView={() => setView(row)}
+              onEdit={writable ? () => setEditing(row) : undefined}
+              onDelete={writable ? () => setDeleting(row) : undefined} />
+          </div>;
+          return null;
         } : undefined}
         empty={expensesModule && kind === "accountCategories" && !all.length ? "No categories yet" : `No ${title.toLowerCase()} records found.`}
         emptyDescription={expensesModule && kind === "accountCategories" && !all.length ? "Create categories that suit your site." : undefined}
