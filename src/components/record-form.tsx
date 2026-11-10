@@ -28,6 +28,7 @@ import { inventory } from "@/lib/statistics";
 import { useStore } from "./store";
 import { Button, Field, Modal, ModalDismiss } from "./ui";
 import { PhotoUpload } from "./photo-upload";
+import { MaterialStockPreview } from "./material-stock-preview";
 import { fields, FormValues } from "./form-fields";
 import { toast } from "sonner";
 export function RecordForm<K extends Collection>({
@@ -149,6 +150,13 @@ export function RecordForm<K extends Collection>({
     : undefined;
   const meterWarning = lowerMeterReadingWarning(values.meterReading, meterUnit, previousMeter);
   const material = values.material as MaterialType;
+  const materialBalance = collection === "transactions" && material
+    ? inventory(db, projectId).find((row) => row.material === material)?.available ?? 0
+    : 0;
+  const savedMaterial = collection === "transactions" ? record as MaterialTransaction | undefined : undefined;
+  const savedMaterialContribution = savedMaterial?.projectId === projectId && savedMaterial.material === material
+    ? (savedMaterial.type === "Received" ? 1 : -1) * savedMaterial.quantity
+    : 0;
   const metricId=defaultMetricForRecord(collection,values);
   const metricConfig=metricId?recordDefinition(record??{},defaultMetricConfiguration(db,projectId,metricId)):undefined;
   const choices = (key: string) => {
@@ -314,6 +322,14 @@ export function RecordForm<K extends Collection>({
                     {...register(f.key, { valueAsNumber: f.type === "number" })}
                   />
                 )}
+                {collection === "transactions" && f.key === "quantity" && values.type === "Consumed" && material && units[material] && (
+                  <MaterialStockPreview
+                    available={materialBalance}
+                    draft={values.quantity}
+                    savedContribution={savedMaterialContribution}
+                    unit={units[material]}
+                  />
+                )}
                 {collection === "diesel" && f.key === "meterReading" && previousMeter && <>
                   <small className="meter-previous">
                     Previous: {number(previousMeter.meterReading)}{previousMeter.meterUnit ? ` ${meterUnitPhrase(previousMeter.meterUnit)}` : ""} on {displayDate(previousMeter.date)}.
@@ -340,7 +356,7 @@ export function RecordForm<K extends Collection>({
               <small>Total diesel cost · calculated automatically</small>
             </div>
           )}
-          {collection === "transactions" && material && (
+          {collection === "transactions" && material && values.type !== "Consumed" && (
             <p className="hint">
               Available stock:{" "}
               {number(

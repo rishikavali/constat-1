@@ -35,6 +35,7 @@ import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-per
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { CloudMediaImage } from "./cloud-media";
 import { DefaultTrackingFields } from "./default-tracking-fields";
+import { MaterialStockPreview } from "./material-stock-preview";
 import { dieselMeterHistory, dieselMeterReadingLabel, explicitDieselMeterUnit, lowerMeterReadingWarning, meterUnitPhrase, previousDieselMeterReading } from "@/lib/diesel-meter";
 import { number } from "@/lib/format";
 import {
@@ -320,6 +321,33 @@ function VersionedEntryForm({
   const meterWarning = lowerMeterReadingWarning(validReading ? Number(enteredReading) : NaN, meterUnit, previousMeter);
   const compactTarget = compactTrackingIds.has(id);
   const materialLayout = materialTrackingIds.has(id);
+  const quantityField = materialLayout ? definition.parameters.find((field) => field.id === "quantity" && field.dataType === "number") : undefined;
+  const supportsStock = Boolean(quantityField && definition.parameters.some((field) => field.id === "type" && field.dataType === "text"));
+  const materialBalance = supportsStock
+    ? recordedMaterialStock(db, projectId, id).find((row) => row.unit === quantityField?.unit)?.available ?? 0
+    : 0;
+  const savedQuantityField = record?.definition.parameters.find((field) => field.id === "quantity" && field.dataType === "number");
+  const savedQuantity = Number(record?.values.quantity);
+  const savedMaterialContribution = record && savedQuantityField?.unit === quantityField?.unit &&
+    record.values.quantity?.trim() && Number.isFinite(savedQuantity) && ["Received", "Consumed"].includes(record.values.type)
+    ? (record.values.type === "Received" ? 1 : -1) * savedQuantity
+    : 0;
+  const afterField = (fieldId: string) => {
+    if (fieldId === "quantity" && supportsStock && values.type === "Consumed")
+      return <MaterialStockPreview
+        available={materialBalance}
+        draft={values.quantity}
+        savedContribution={savedMaterialContribution}
+        unit={quantityField?.unit ?? ""}
+        maximum={1e12}
+      />;
+    if (id === "diesel" && fieldId === "meterReading" && previousMeter)
+      return <>
+        <small className="meter-previous">Previous: {number(previousMeter.meterReading)}{previousMeter.meterUnit ? ` ${meterUnitPhrase(previousMeter.meterUnit)}` : ""} on {displayDate(previousMeter.date)}.</small>
+        {meterWarning && <small className="meter-warning" role="status">Lower than the previous reading. Check the number or save if the meter was replaced.</small>}
+      </>;
+    return null;
+  };
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (saving) return;
@@ -376,10 +404,7 @@ function VersionedEntryForm({
             onChange={setValues}
             isNew
             labelOverrides={id === "diesel" && meterReadingField ? { meterReading: dieselMeterReadingLabel(meterReadingField.name, meterUnit) } : undefined}
-            afterField={id === "diesel" ? (fieldId) => fieldId === "meterReading" && previousMeter ? <>
-              <small className="meter-previous">Previous: {number(previousMeter.meterReading)}{previousMeter.meterUnit ? ` ${meterUnitPhrase(previousMeter.meterUnit)}` : ""} on {displayDate(previousMeter.date)}.</small>
-              {meterWarning && <small className="meter-warning" role="status">Lower than the previous reading. Check the number or save if the meter was replaced.</small>}
-            </> : null : undefined}
+            afterField={afterField}
           />
         </fieldset>
         {error && (

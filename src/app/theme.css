@@ -1459,6 +1459,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .record-form .entry-field-meterReading :is(.meter-previous, .meter-warning) { display: block; font-size: 12px; line-height: 1.4; }
 .record-form .entry-field-meterReading .meter-previous { color: var(--muted); }
 .record-form .entry-field-meterReading .meter-warning { color: var(--foreground); font-weight: 500; }
+.record-form .material-stock-preview { color: var(--muted); font-size: 11px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
 .compact-entry-form .field :is(input, textarea, select) { min-height: 38px; }
 .compact-entry-form .field textarea { min-height: 60px; resize: vertical; }
 .compact-entry-form .compact-entry-fields .entry-field-description,
