@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   dieselEntryMeterUnit,
   dieselMeterHistory,
+  dieselMeterReadingLabel,
   explicitDieselMeterUnit,
   lowerMeterReadingWarning,
   previousDieselMeterReading,
@@ -48,6 +49,12 @@ describe("Diesel previous meter reading", () => {
     expect(dieselEntryMeterUnit(selected, "Kilometres", machine)).toBe("Hours");
     expect(dieselEntryMeterUnit({ id: machine, meterUnit: "" }, "hours", machine)).toBe("hours");
     expect(dieselEntryMeterUnit(selected, "Kilometres", machine, { machineId: machine, meterUnit: "" })).toBe("");
+  });
+
+  it("shows the resolved unit without replacing a configured field name", () => {
+    expect(dieselMeterReadingLabel("Meter reading", "Hours")).toBe("Meter reading (hours)");
+    expect(dieselMeterReadingLabel("Odometer", "Kilometres")).toBe("Odometer (kilometres)");
+    expect(dieselMeterReadingLabel("Meter reading", "")).toBe("Meter reading");
   });
 
   it("includes authorized versioned Diesel readings with their saved unit, without treating blanks as zero", () => {

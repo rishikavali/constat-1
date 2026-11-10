@@ -25,6 +25,7 @@ export function DefaultTrackingFields({
   workDateProps,
   onBusyChange = () => {},
   afterField,
+  labelOverrides,
 }: {
   config: DefaultMetricOverride;
   values: TrackingValues;
@@ -35,6 +36,7 @@ export function DefaultTrackingFields({
   workDateProps?: { min?: string; max?: string; readOnly?: boolean };
   onBusyChange?: (busy: boolean) => void;
   afterField?: (id: string) => ReactNode;
+  labelOverrides?: Record<string, string>;
 }) {
   const store = useStore();
   const db = projectVersionedEntries(store.db);
@@ -67,7 +69,7 @@ export function DefaultTrackingFields({
           literalLabel
           key={p.id}
           className={all ? `entry-field-${p.id}` : undefined}
-          label={`${prefix}${p.name}${p.unit ? ` (${p.unit})` : ""}`}
+          label={`${prefix}${labelOverrides?.[p.id] ?? `${p.name}${p.unit ? ` (${p.unit})` : ""}`}`}
           required={isNew && p.required}
         >
           {all &&

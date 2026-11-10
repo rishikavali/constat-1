@@ -21,7 +21,7 @@ import { defaultMetricConfiguration, defaultMetricForRecord, validateDefaultValu
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { today, money, number } from "@/lib/format";
 import { displayDate } from "@/lib/format";
-import { dieselEntryMeterUnit, dieselMeterHistory, lowerMeterReadingWarning, meterUnitPhrase, previousDieselMeterReading } from "@/lib/diesel-meter";
+import { dieselEntryMeterUnit, dieselMeterHistory, dieselMeterReadingLabel, lowerMeterReadingWarning, meterUnitPhrase, previousDieselMeterReading } from "@/lib/diesel-meter";
 import type { DieselLog } from "@/lib/models";
 import { newId } from "@/lib/id";
 import { inventory } from "@/lib/statistics";
@@ -249,7 +249,9 @@ export function RecordForm<K extends Collection>({
                 label={
                   f.key === "quantity" && material
                     ? `Quantity (${units[material]})`
-                    : f.label
+                    : collection === "diesel" && f.key === "meterReading"
+                      ? dieselMeterReadingLabel(f.label, meterUnit)
+                      : f.label
                 }
                 required={!f.optional}
                 error={errors[f.key]?.message as string | undefined}

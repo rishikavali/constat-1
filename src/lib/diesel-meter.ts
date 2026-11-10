@@ -43,6 +43,10 @@ export function meterUnitPhrase(unit: string): string {
   return unit;
 }
 
+export function dieselMeterReadingLabel(name: string, unit: string): string {
+  return unit ? `${name} (${meterUnitPhrase(unit)})` : name;
+}
+
 export function dieselEntryMeterUnit(
   machine: Pick<Machine, "id" | "meterUnit"> | undefined,
   configuredUnit: string,

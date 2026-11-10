@@ -35,7 +35,7 @@ import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-per
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { CloudMediaImage } from "./cloud-media";
 import { DefaultTrackingFields } from "./default-tracking-fields";
-import { dieselMeterHistory, explicitDieselMeterUnit, lowerMeterReadingWarning, meterUnitPhrase, previousDieselMeterReading } from "@/lib/diesel-meter";
+import { dieselMeterHistory, dieselMeterReadingLabel, explicitDieselMeterUnit, lowerMeterReadingWarning, meterUnitPhrase, previousDieselMeterReading } from "@/lib/diesel-meter";
 import { number } from "@/lib/format";
 import {
   defaultTrackingValue,
@@ -307,7 +307,8 @@ function VersionedEntryForm({
   const workDate = definition.parameters.some(p => p.id === "date" && p.dataType === "date") && values.date ? values.date : record?.date ?? businessDay();
   const machineId = values.machineId ?? "";
   const machine = id === "diesel" ? db.machines.find((row) => row.projectId === projectId && row.id === machineId) : undefined;
-  const configuredMeterUnit = explicitDieselMeterUnit(definition.parameters.find((field) => field.id === "meterReading")?.unit);
+  const meterReadingField = definition.parameters.find((field) => field.id === "meterReading");
+  const configuredMeterUnit = explicitDieselMeterUnit(meterReadingField?.unit);
   const meterUnit = record && record.values.machineId === machineId
     ? record.meterUnit ?? explicitDieselMeterUnit(record.definition.parameters.find((field) => field.id === "meterReading")?.unit)
     : machine?.meterUnit || configuredMeterUnit;
@@ -374,6 +375,7 @@ function VersionedEntryForm({
             values={values}
             onChange={setValues}
             isNew
+            labelOverrides={id === "diesel" && meterReadingField ? { meterReading: dieselMeterReadingLabel(meterReadingField.name, meterUnit) } : undefined}
             afterField={id === "diesel" ? (fieldId) => fieldId === "meterReading" && previousMeter ? <>
               <small className="meter-previous">Previous: {number(previousMeter.meterReading)}{previousMeter.meterUnit ? ` ${meterUnitPhrase(previousMeter.meterUnit)}` : ""} on {displayDate(previousMeter.date)}.</small>
               {meterWarning && <small className="meter-warning" role="status">Lower than the previous reading. Check the number or save if the meter was replaced.</small>}
