@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentTrackingAccess } from "@/lib/tracking-access-summary";
+import { currentSiteAccess, currentTrackingAccess } from "@/lib/tracking-access-summary";
 import { trackingAccessGroups } from "@/lib/tracking-group-navigation";
 import { createSeed } from "@/lib/seed";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
@@ -16,6 +16,20 @@ const groups = [
 ];
 
 describe("saved tracking access summary", () => {
+  it("shows saved edit permission as view-only for an active history-only site", () => {
+    const siteAccess = currentSiteAccess({
+      projectId: "site-a", completed: false, reopened: false, hasCompletion: false,
+      periodEnd: null, requiresPayment: true, canTrack: false,
+      renewalNeeded: true, access: "history",
+    }, "site-a");
+    expect(siteAccess).toBe("readOnly");
+    const summary = currentTrackingAccess(groups, {
+      viewIds: ["attendance"], editIds: ["attendance"],
+    }, siteAccess === "readOnly");
+    expect(summary.counts).toEqual({ edit: 0, view: 1, none: 2 });
+    expect(summary.groups[0].items[0]).toMatchObject({ label: "Daily Attendance", level: "view" });
+  });
+
   it("uses the saved view grant before edit and applies site read-only restrictions", () => {
     const saved = {
       viewIds: ["attendance", "custom:moisture"],

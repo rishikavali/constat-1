@@ -12,7 +12,9 @@ import {
   trackingAccessGroups,
 } from "@/lib/tracking-group-navigation";
 import { pathTrackingMetric } from "@/lib/tracking-access";
-import { currentTrackingAccess, type CurrentAccessLevel } from "@/lib/tracking-access-summary";
+import { currentSiteAccess, currentTrackingAccess, type CurrentAccessLevel, type CurrentSiteAccess } from "@/lib/tracking-access-summary";
+import { nextAccessCheck, renewalState } from "@/lib/site-renewal";
+import { onSiteAccessChanged } from "@/lib/site-access-refresh";
 import { sameAccessIds } from "@/lib/unsaved-changes";
 import { useStore } from "./store";
 import { Button, Empty, Field, Modal, UnsavedChangesPrompt } from "./ui";
@@ -23,6 +25,7 @@ type Group = {
   name: string;
   items: { id: string; label: string }[];
 };
+type SummarySiteAccess = CurrentSiteAccess | "loading" | "error";
 const accessLabels: Record<CurrentAccessLevel, string> = {
   edit: "View and edit",
   view: "View only",
@@ -31,21 +34,28 @@ const accessLabels: Record<CurrentAccessLevel, string> = {
 function CurrentAccessSummary({
   groups,
   saved,
-  readOnly,
+  siteAccess,
   error,
 }: {
   groups: Group[];
   saved: { viewIds: string[]; editIds: string[] } | null;
-  readOnly: boolean;
+  siteAccess: SummarySiteAccess;
   error: string;
 }) {
+  if (siteAccess === "loading")
+    return <div className="tracking-current-access" role="status"><strong>Current access</strong><span>Checking site access…</span></div>;
+  if (siteAccess === "unavailable" || siteAccess === "error")
+    return <div className="tracking-current-access" role={siteAccess === "error" ? "alert" : "status"}>
+      <strong>Current access</strong>
+      <span>{siteAccess === "error" ? "Site access could not be checked. Reopen this dialog to retry." : "This site cannot currently be opened. Review its status in My Sites."}</span>
+    </div>;
   if (!saved)
     return <div className="tracking-current-access" role={error ? "alert" : "status"}>
       <strong>Current access</strong>
       <span>{error ? "Current access unavailable. Retry below." : "Loading current access…"}</span>
     </div>;
 
-  const access = currentTrackingAccess(groups, saved, readOnly);
+  const access = currentTrackingAccess(groups, saved, siteAccess === "readOnly");
   return <div className="tracking-current-access">
     <details>
       <summary>
@@ -62,7 +72,7 @@ function CurrentAccessSummary({
         </section>) : <p>No active tracking metrics at this site.</p>}
       </div>
     </details>
-    {readOnly && <p className="hint">This site is read-only. Saved edit grants are view-only where viewing is permitted; tracking access cannot be changed.</p>}
+    {siteAccess === "readOnly" && <p className="hint">This site is read-only. Saved edit grants are view-only where viewing is permitted; tracking access cannot be changed.</p>}
   </div>;
 }
 function TrackingAccessGroup({
@@ -272,6 +282,51 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
   const savingRef = useRef(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [siteAccess, setSiteAccess] = useState<{ projectId: string; access: SummarySiteAccess }>({
+    projectId: "", access: "loading",
+  });
+  useEffect(() => {
+    if (mode !== "supabase") return;
+    let active = true;
+    let request = 0;
+    let boundaryTimer: number | undefined;
+    async function check() {
+      const current = ++request;
+      window.clearTimeout(boundaryTimer);
+      setSiteAccess({ projectId, access: "loading" });
+      try {
+        const { data, error: accessError } = await supabase.rpc("project_renewal_status", { target_project_id: projectId });
+        if (!active || current !== request) return;
+        if (accessError?.code === "42501") {
+          setSiteAccess({ projectId, access: "unavailable" });
+          return;
+        }
+        if (accessError) throw new Error("Site access could not be checked.");
+        const renewal = renewalState(data, projectId);
+        setSiteAccess({ projectId, access: currentSiteAccess(renewal, projectId) });
+        const delay = nextAccessCheck(renewal);
+        if (delay !== null) boundaryTimer = window.setTimeout(() => void check(), delay);
+      } catch {
+        if (active && current === request) setSiteAccess({ projectId, access: "error" });
+      }
+    }
+    void check();
+    const unsubscribe = onSiteAccessChanged(id => { if (id === projectId) void check(); });
+    const onFocus = () => void check();
+    window.addEventListener("focus", onFocus);
+    const interval = window.setInterval(() => void check(), 60_000);
+    return () => {
+      active = false;
+      request++;
+      window.clearTimeout(boundaryTimer);
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+      unsubscribe();
+    };
+  }, [mode, projectId, supabase]);
+  const summarySiteAccess: SummarySiteAccess = mode === "supabase"
+    ? siteAccess.projectId === projectId ? siteAccess.access : "loading"
+    : readOnly ? "readOnly" : "writable";
   useEffect(() => {
     let current = true;
     async function load() {
@@ -398,7 +453,7 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
   useImperativeHandle(ref, () => ({ isDirty, save }));
   return (
     <>
-      <CurrentAccessSummary groups={groups} saved={assignmentId ? opened : null} readOnly={readOnly} error={error} />
+      <CurrentAccessSummary groups={groups} saved={assignmentId ? opened : null} siteAccess={summarySiteAccess} error={error} />
       <p className="hint tracking-access-site-hint">Your workspace site stays unchanged.</p>
       <div className="tracking-access-body">
         <p className="hint">

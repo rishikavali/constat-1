@@ -1,3 +1,5 @@
+import { expireCachedSiteAccess, renewalState } from "./site-renewal";
+
 type AccessGroup = {
   id: string;
   name: string;
@@ -5,6 +7,17 @@ type AccessGroup = {
 };
 
 export type CurrentAccessLevel = "edit" | "view" | "none";
+
+export type CurrentSiteAccess = "writable" | "readOnly" | "unavailable";
+
+// Match the authenticated site gate's access result for the selected site.
+export function currentSiteAccess(value: unknown, projectId: string): CurrentSiteAccess {
+  const access = expireCachedSiteAccess(renewalState(value, projectId)).access;
+  if (access === "covered" || access === "legacy") return "writable";
+  if (access === "completed" || access === "history") return "readOnly";
+  if (access === "uncovered" || access === "expired") return "unavailable";
+  throw new Error("Site access could not be checked.");
+}
 
 export function currentTrackingAccess(
   groups: AccessGroup[],
