@@ -8,14 +8,16 @@ import { siteTrackingWorkspace, workspaceTrackingGroups } from "@/lib/tracking-w
 import { MetricForm } from "./custom-tracking";
 import { OverviewHeader } from "./overview-header";
 import { useStore } from "./store";
+import { AddWorkItem } from "./work-sheet";
 
 export function TrackingOverviewHeader({
   projectId, groupId, title, description,
 }: { projectId: string; groupId: string; title: string; description: string }) {
   const { db, role, readOnly } = useStore();
-  const [adding, setAdding] = useState(false);
+  const [addingMetric, setAddingMetric] = useState(false);
+  const [addingWorkItem, setAddingWorkItem] = useState(false);
   const canManage = role === "Super Admin" && !readOnly && workspaceTrackingGroups(siteTrackingWorkspace(db, projectId)).some((group) => group.id === groupId && !group.hidden);
-  const addLabel = groupId === "Daily Work" ? "Add tracking metric" : "Add metric";
+  const isWorkLog = groupId === "Daily Work";
   return <>
     <OverviewHeader title={title} description={description} action={canManage && (
       <DropdownMenu.Root modal={false}>
@@ -24,12 +26,14 @@ export function TrackingOverviewHeader({
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content className="compact-record-menu" align="end" sideOffset={5} collisionPadding={8} aria-label={`${title} group actions`}>
-            <DropdownMenu.Item onSelect={() => setAdding(true)}><Plus size={15} aria-hidden="true" />{addLabel}</DropdownMenu.Item>
+            {isWorkLog && <DropdownMenu.Item onSelect={() => setAddingWorkItem(true)}><Plus size={15} aria-hidden="true" />Add work item</DropdownMenu.Item>}
+            <DropdownMenu.Item onSelect={() => setAddingMetric(true)}><Plus size={15} aria-hidden="true" />{isWorkLog ? "Add custom metric" : "Add metric"}</DropdownMenu.Item>
             <DropdownMenu.Item asChild><Link href={`/custom-tracking?group=${encodeURIComponent(groupId)}`}><Settings2 size={15} aria-hidden="true" />Manage group</Link></DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
     )} />
-    {adding && <MetricForm projectId={projectId} initialGroup={groupId} onClose={() => setAdding(false)} />}
+    {addingMetric && <MetricForm projectId={projectId} initialGroup={groupId} onClose={() => setAddingMetric(false)} />}
+    {addingWorkItem && <AddWorkItem projectId={projectId} onClose={() => setAddingWorkItem(false)} />}
   </>;
 }

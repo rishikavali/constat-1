@@ -11,14 +11,16 @@ test("Work Log count, Work Sheet rows and sidebar share active work items", asyn
   await expect(sheetCard).toContainText("0");
   await expect(sheetCard).toContainText("Open Work Sheet");
 
-  await page.goto("/work-log");
-  await expect(page.getByText("No work items yet")).toBeVisible();
-  await page.getByRole("button", { name: "Add work item" }).click();
+  await page.getByRole("button", { name: "Actions for Work Log group" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Add work item", "Add custom metric", "Manage group"]);
+  await page.getByRole("menuitem", { name: "Add work item" }).click();
   const form = page.getByRole("dialog", { name: "Add work item" });
   await form.getByRole("textbox", { name: "Description of work *" }).fill("Earth Work");
   await form.getByRole("combobox", { name: "Unit *" }).fill("m³");
   await form.getByRole("button", { name: "Save work item" }).click();
 
+  await expect(sheetCard).toContainText("1");
+  await page.goto("/work-log");
   const rowLink = page.locator(".work-sheet-table").getByRole("link", { name: "Earth Work" });
   await expect(rowLink).toHaveCount(1);
   const href = await rowLink.getAttribute("href");

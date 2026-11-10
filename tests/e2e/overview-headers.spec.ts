@@ -89,7 +89,7 @@ test("Daily Work and custom groups expose the same small menu at mobile widths",
     ["/tracking-groups/Attendance", "Workforce", "Add metric"],
     ["/tracking-groups/Materials", "Materials", "Add metric"],
     ["/tracking-groups/Accounts", "Accounts", "Add metric"],
-    ["/work-activities", "Work Log", "Add tracking metric"],
+    ["/work-activities", "Work Log", "Add work item"],
     ["/tracking-groups/Site%20Operations", "Site Operations", "Add metric"],
     ["/tracking-groups/mess", "Mess", "Add metric"],
   ];
@@ -108,6 +108,10 @@ test("Daily Work and custom groups expose the same small menu at mobile widths",
     expect(positions.width).toBeLessThanOrEqual(positions.viewport);
     await page.getByRole("button", { name: `Actions for ${title} group` }).click();
     await expect(page.getByRole("menuitem", { name: add })).toBeVisible();
+    if (title === "Work Log") {
+      await expect(page.getByRole("menuitem", { name: "Add custom metric" })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "Manage group" })).toBeVisible();
+    }
     await page.getByRole("menuitem", { name: add }).click();
     await expect(page.getByRole("dialog", { name: add })).toBeVisible();
     await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();

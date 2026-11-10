@@ -63,7 +63,7 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
   </div>;
 }
 
-function AddWorkItem({ projectId, onClose }: { projectId: string; onClose: () => void }) {
+export function AddWorkItem({ projectId, onClose }: { projectId: string; onClose: () => void }) {
   const { db, saveTrackingMetric } = useStore();
   const [id] = useState(newId);
   const [description, setDescription] = useState("");

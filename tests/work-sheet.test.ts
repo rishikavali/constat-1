@@ -81,6 +81,22 @@ describe("Work Sheet identity and totals", () => {
     expect(siteTrackingWorkspace(repo.getSnapshot(), site).customItems).toHaveLength(1);
   });
 
+  it("does not classify a generic numeric custom metric as a work item", () => {
+    const repo = new Repository({ read: () => null, write: () => {} });
+    repo.setAccessProvider(() => ({ role: "Super Admin", projectIds: [] }));
+    repo.replace(createSeed("data:image/png;base64,test"));
+    const generic = {
+      ...item, id: "generic-numeric", name: "Concrete poured",
+      parameters: [{ id: "quantity", name: "Quantity", dataType: "number" as const,
+        unit: "m³", required: true, showOnDashboard: false }],
+    };
+    repo.saveTrackingMetric(generic, "Daily Work");
+    expect(visibleTrackingGroups(repo.getSnapshot(), site, null, true)
+      .find(group => group.id === "Daily Work")?.items.some(row => row.id === `custom:${generic.id}`)).toBe(true);
+    expect(isWorkItem(generic)).toBe(false);
+    expect(visibleWorkItems(repo.getSnapshot(), site, null)).toHaveLength(0);
+  });
+
   it("keeps historical units separate and excludes removed entries without deleting history", () => {
     const tonnes = { ...item, parameters: item.parameters!.map(field => field.id === WORK_QUANTITY ? { ...field, unit: "tonnes" } : field) };
     const a = entry("a", "2026-10-01", "3");
