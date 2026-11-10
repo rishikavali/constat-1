@@ -156,10 +156,15 @@ export function AppShell() {
   const mainContent = useRef<HTMLElement>(null);
   const focusDestination = useRef(false);
   const previousPathname = useRef(pathname);
-  const navigateWorkspace = (event: MouseEvent<HTMLAnchorElement>, to: string) => {
+  const navigateWorkspace = (event: MouseEvent<HTMLAnchorElement>, to: string, groupId?: string) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     setMobileOpen(false);
+    // A selected destination owns the sole expanded group. Dashboard always
+    // clears it, including a second click while already on Dashboard.
+    if (to === "/dashboard" || groupId) {
+      setExpansion({ projectId, groupId: to === "/dashboard" ? null : groupId ?? null });
+    }
     // Every sidebar destination is rendered by this persistent client layout.
     // Next syncs pushState with usePathname and browser Back/Forward, so these
     // routes do not need an empty catch-all page fetched before they can render.
@@ -672,7 +677,7 @@ export function AppShell() {
                 href={"href" in g ? g.href : undefined}
                 active={"href" in g && g.href === activePath}
                 onNavigate={(event) => {
-                  if ("href" in g) navigateWorkspace(event, g.href);
+                  if ("href" in g) navigateWorkspace(event, g.href, g.id);
                 }}
                 expanded={expandedGroupId === g.id && (!sidebarCollapsed || mobileViewport)}
                 onToggle={() => { if (sidebarCollapsed && !mobileViewport) setSidebarCollapsed(false); toggleGroup(g.id); }}
@@ -690,7 +695,7 @@ export function AppShell() {
                     key={item.href}
                     href={item.href}
                     prefetch={false}
-                    onClick={(event) => navigateWorkspace(event, item.href)}
+                    onClick={(event) => navigateWorkspace(event, item.href, g.id)}
                     className={
                       activePath === item.href ? "nav-link active" : "nav-link"
                     }
