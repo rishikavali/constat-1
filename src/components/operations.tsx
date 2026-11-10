@@ -21,7 +21,7 @@ import {
   Stat,
   Table,
 } from "./ui";
-import { ReportingDateRange, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, ReportingDateRange, useReportingPeriod } from "./reporting-period";
 import { RecordForm } from "./record-form";
 import { RecordDefinitionBoundary, useLegacyHistory, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import { RowActions } from "./records";
@@ -189,9 +189,9 @@ function OperationsPage({
   const displayedView = view ?? linkedIssue;
   const value = (row: OperationRecord, key: string) =>
     String((row as unknown as Record<string, unknown>)[key] ?? "");
-  const rows = all
-    .filter((r) => !expensesOnly || ("type" in r && r.type === "Expense"))
-    .filter((r) => !("date" in r) || inRange(r.date, from, to))
+  const scopedRows = all.filter((r) => !expensesOnly || ("type" in r && r.type === "Expense"));
+  const periodRows = scopedRows.filter((r) => !("date" in r) || inRange(r.date, from, to));
+  const rows = periodRows
     .filter((r) =>
       Object.entries(filter).every(([k, v]) => !v || value(r, k) === v),
     )
@@ -440,6 +440,12 @@ function OperationsPage({
       <Table
         key={`${search}-${from}-${to}-${JSON.stringify(filter)}`}
         rows={rows}
+        recordList={kind === "accountCategories" ? undefined : {
+          totalCount: scopedRows.length,
+          periodCount: periodRows.length,
+          onClear: () => { setSearch(""); setFilter({}); },
+          onChangePeriod: master ? undefined : openReportingPeriodSelector,
+        }}
         columns={columns}
         className={expensesOnly ? "expenses-record-table" : kind === "workLogs" ? "daily-work-record-table" : kind === "issues" || kind === "storeUsage" ? "operation-mobile-record-list" : undefined}
         preserveDesktopTable={kind === "issues" || kind === "storeUsage"}
@@ -479,6 +485,7 @@ function OperationsPage({
         emptyDescription={expensesModule && kind === "accountCategories" && !all.length ? "Create categories that suit your site." : undefined}
         action={
           expensesModule && kind === "accountCategories" && !all.length && writable ? <Button onClick={() => setEditing("new")}>Add category</Button> :
+          expensesOnly && writable && !legacyOnly ? <Button onClick={addExpense}>Add Expense</Button> :
           writable && !expensesModule && <Button disabled={legacyOnly && !master} onClick={() => setEditing("new")}>Add {singular}</Button>
         }
       />

@@ -322,13 +322,13 @@ function SupabaseMachineryPage({
       <PageHeading
         title="Machinery"
         description="Manage the machines working on this site."
-        action={
+        action={writable ?
           <Button
             onClick={() => setEditing("new")} disabled={legacyOnly || (!writable || loading || !!loadError)}
           >
             <Plus size={16} />
             Add Machine
-          </Button>
+          </Button> : undefined
         }
       />
       {!writable && (
@@ -371,6 +371,8 @@ function SupabaseMachineryPage({
           key={`${projectId}-${search}-${selectedType}`}
           className="machinery-records-table"
           rows={rows}
+          recordList={{ totalCount: machines.length, periodCount: machines.length,
+            onClear: () => { setSearch(""); setTypeFilter({ projectId, type: "" }); } }}
           empty={search || selectedType ? "No matching machinery" : "No machinery yet"}
           emptyDescription={search || selectedType ? "Try a different search or filter." : "Add equipment used on this site."}
           illustration={!search && !selectedType && !machines.length ? "machinery" : undefined}

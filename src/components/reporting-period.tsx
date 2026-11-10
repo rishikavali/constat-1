@@ -62,6 +62,20 @@ export function useReportingPeriod() {
   return value;
 }
 
+export function openReportingPeriodSelector() {
+  const visible = (element: HTMLElement) => element.getClientRects().length > 0;
+  const mobile = [...document.querySelectorAll<HTMLButtonElement>(".mobile-reporting-trigger")]
+    .find((element) => visible(element) && !element.disabled);
+  if (mobile) {
+    mobile.click();
+    return;
+  }
+  const desktop = [...document.querySelectorAll<HTMLSelectElement>(".reporting-period-desktop select")]
+    .find((element) => visible(element) && !element.disabled);
+  desktop?.focus();
+  try { desktop?.showPicker(); } catch { /* Focus still exposes the native keyboard control. */ }
+}
+
 export function ReportingPeriodGate({ children }: { children: React.ReactNode }) {
   const period = useReportingPeriod();
   if (period.ready) return children;

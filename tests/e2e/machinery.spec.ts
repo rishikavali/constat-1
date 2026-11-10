@@ -45,7 +45,7 @@ test("Supabase owner manages isolated machinery across projects and sessions", a
 
   await createProject(page, `North Bridge ${suffix}`, "North bank");
   await page.goto("/machinery");
-  await expect(page.getByText("No machinery records found.")).toBeVisible();
+  await expect(page.getByText("No entries yet.")).toBeVisible();
   await page.getByRole("button", { name: "Add Machine" }).first().click();
   const createDialog = page.getByRole("dialog");
   await createDialog.getByRole("button", { name: "Save record" }).click();
@@ -115,7 +115,7 @@ test("Supabase owner manages isolated machinery across projects and sessions", a
 
   await createProject(page, `South Road ${suffix}`, "South section");
   await page.goto("/machinery");
-  await expect(page.getByText("No machinery records found.")).toBeVisible();
+  await expect(page.getByText("No entries yet.")).toBeVisible();
   await page.getByRole("button", { name: "Add Machine" }).first().click();
   const southDialog = page.getByRole("dialog");
   await southDialog.getByLabel("Machine name").fill("South Tractor");
@@ -153,9 +153,9 @@ test("Supabase owner manages isolated machinery across projects and sessions", a
 
   await page.getByRole("button", { name: "Delete record" }).click();
   await page.getByRole("button", { name: "Confirm" }).click();
-  await expect(page.getByText("No machinery records found.")).toBeVisible();
+  await expect(page.getByText("No entries yet.")).toBeVisible();
   await page.reload();
-  await expect(page.getByText("No machinery records found.")).toBeVisible();
+  await expect(page.getByText("No entries yet.")).toBeVisible();
 
   expect(pageErrors).toEqual([]);
   expect(unexpectedServerErrors).toEqual([]);

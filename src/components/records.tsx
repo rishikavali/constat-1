@@ -33,7 +33,7 @@ import { RecordForm } from "./record-form";
 import { useLegacyHistory, useTrackingDisplay, trackingFieldLabel, renameTrackingText, RecordDefinitionBoundary, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import { canWrite } from "@/lib/permissions";
 import { ConsumptionSummary } from "./consumption-summary";
-import { useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { CloudMediaImage } from "./cloud-media";
 import { useEntryWindow } from "./entry-edit-window";
 import { machineTypesForSite } from "@/lib/machine-types";
@@ -280,7 +280,7 @@ export function RecordsPage({
         : titles[kind];
   const add = () => setEditing("new");
   const machineFor = (id: string) => db.machines.find((m) => m.id === id);
-  const rows = (db[kind] as Row[])
+  const scopedRows = (db[kind] as Row[])
     .filter((r) => r.projectId === projectId)
     .filter(
       (r) => !materialType || ("material" in r && r.material === materialType),
@@ -294,9 +294,10 @@ export function RecordsPage({
       (r) =>
         !steelOnly ||
         ("material" in r && r.material === "Steel" && r.type === "Consumed"),
-    )
+    );
+  const periodRows = scopedRows.filter((r) => !("date" in r) || inRange(r.date, from, to));
+  const rows = periodRows
     .filter((r) => !area || ("area" in r && r.area === area))
-    .filter((r) => !("date" in r) || inRange(r.date, from, to))
     .filter(
       (r) =>
         !search ||
@@ -542,7 +543,7 @@ export function RecordsPage({
         title={title}
         description={description}
         action={
-          <Button onClick={add} disabled={legacyOnly || !writable}>
+          !legacyOnly && writable && <Button onClick={add}>
             <Plus size={16} />
             Add {singular}
           </Button>
@@ -649,6 +650,12 @@ export function RecordsPage({
         key={`${search}-${from}-${to}-${machine}-${selectedType}-${material}`}
         className={kind === "machines" ? "machinery-records-table" : kind === "diesel" ? "diesel-record-table" : "tracking-record-table"}
         rows={rows}
+        recordList={{
+          totalCount: scopedRows.length,
+          periodCount: periodRows.length,
+          onClear: () => { setSearch(""); setArea(""); setMachine(""); setTypeFilter({ projectId, type: "" }); setMaterial(""); },
+          onChangePeriod: ["diesel", "labour", "transactions"].includes(kind) ? openReportingPeriodSelector : undefined,
+        }}
         columns={columns}
         mobileCard={kind === "diesel" ? (row) => {
           const entry = row as DieselLog;

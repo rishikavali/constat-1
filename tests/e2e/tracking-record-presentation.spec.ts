@@ -28,7 +28,7 @@ test("mobile tracking directories expose records and actions without clipping", 
   }
 
   await page.goto("/non-technical-employees");
-  await expect(page.getByRole("heading", { name: "No non-technical employees records yet" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No entries yet." })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto("/fine-aggregate");
 
@@ -36,7 +36,7 @@ test("mobile tracking directories expose records and actions without clipping", 
   await page.getByRole("combobox", { name: "Date range" }).selectOption({ label: "All time" });
   await expect(page.locator(".compact-record-card")).toHaveCount(2);
   await page.getByRole("textbox", { name: "Search fine aggregate…" }).fill("no-such-record");
-  await expect(page.getByRole("heading", { name: /No matching fine aggregate records/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No matching records" })).toBeVisible();
   await page.getByRole("textbox", { name: "Search fine aggregate…" }).fill("");
   await page.getByRole("combobox", { name: "Filter type" }).selectOption({ label: "Received" });
   await expect(page.locator(".compact-record-card")).toHaveCount(1);

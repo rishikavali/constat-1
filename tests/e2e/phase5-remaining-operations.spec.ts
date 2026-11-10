@@ -269,7 +269,7 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await expect(page.getByText("Loading machinery…")).toBeVisible();
   await expect(page.getByText(`Excavator ${suffix}`)).toHaveCount(0);
   releaseMachinerySwitch?.();
-  await expect(page.getByText("No machinery records found.")).toBeVisible();
+  await expect(page.getByText("No entries yet.")).toBeVisible();
   await page.unroute("**/rest/v1/machines*");
   await page.getByLabel("Current project").selectOption(northProjectId);
   await page.goto("/employees");
@@ -286,7 +286,7 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await expect(page.getByText("Loading workforce…")).toBeVisible();
   await expect(page.getByText(uniqueEmployee)).toHaveCount(0);
   releaseSwitch?.();
-  await expect(page.getByText("No technical employees records found.")).toBeVisible();
+  await expect(page.getByText("No entries yet.")).toBeVisible();
   await page.unroute("**/rest/v1/technical_employees*");
   await page.getByLabel("Current project").selectOption(northProjectId);
   await expect(page.locator("tbody")).toContainText(uniqueEmployee);

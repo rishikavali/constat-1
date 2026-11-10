@@ -30,7 +30,7 @@ import { recordFieldColumns, recordedFieldLabel, recordedFields, recordedFieldVa
 import { newId } from "@/lib/id";
 import { trackingLayout } from "@/lib/tracking-removal";
 import { useStore } from "./store";
-import { ReportingDateRange, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, ReportingDateRange, useReportingPeriod } from "./reporting-period";
 import { Badge, Button, Field, Modal, ModalDismiss, PageHeading, Table } from "./ui";
 import { TrackingWorkspaceSettings } from "./tracking-workspace";
 import { MetricParametersEditor, newParameter } from "./tracking-parameters";
@@ -386,14 +386,14 @@ export function CustomTrackingPage({
   const trackingConfigured = !metricId && trackingLayout(db, projectId).active.some(
     (group) => group.items.some((item) => !item.hidden && item.id !== "work"),
   );
-  const entries = db.customTrackingEntries
+  const scopedEntries = db.customTrackingEntries
     .filter(
       (row) =>
         row.projectId === projectId &&
-        row.definitionId === metricId &&
-        (!from || row.date >= from) &&
-        (!to || row.date <= to),
-    )
+        row.definitionId === metricId,
+    );
+  const entries = scopedEntries
+    .filter((row) => (!from || row.date >= from) && (!to || row.date <= to))
     .sort(
       (a, b) =>
         b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
@@ -420,9 +420,8 @@ export function CustomTrackingPage({
               : "Add a tracking group or load defaults to set up what your site tracks."
         }
         action={
-          definition ? (
+          definition && !readOnly && definition.status === "Active" ? (
             <Button
-              disabled={readOnly || definition.status !== "Active"}
               onClick={() => setEntryEditor("new")}
             >
               <Plus size={16} /> Add record
@@ -464,6 +463,13 @@ export function CustomTrackingPage({
             <Table
               className={`custom-record-table${columns.length <= 2 ? " custom-record-table-compact" : ""}`}
               rows={entries}
+              recordList={{
+                totalCount: scopedEntries.length,
+                periodCount: entries.length,
+                onClear: () => {},
+                onChangePeriod: openReportingPeriodSelector,
+              }}
+              action={!readOnly && definition.status === "Active" ? <Button onClick={() => setEntryEditor("new")}>Add record</Button> : undefined}
               columns={[
                 {
                   id: "record-date",

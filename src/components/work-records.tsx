@@ -11,7 +11,7 @@ import { canWrite } from "@/lib/permissions";
 import { defaultExtraParameters, defaultMetricConfiguration, type TrackingValues } from "@/lib/default-tracking";
 import { validateVersionedValues, type VersionedTrackingEntry } from "@/lib/versioned-tracking";
 import { useStore } from "./store";
-import { useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { Button, Field, Modal, PageHeading, SearchInput, Table, UnsavedChangesPrompt } from "./ui";
 import { CompactRecordPeriod } from "./compact-record-period";
@@ -210,7 +210,8 @@ function WorkDiaryPage({ projectId }: { projectId: string }) {
     (trackingMetricIds === null || trackingMetricIds.includes("daily-work-notes"));
   const entries = useMemo(() => db.defaultTrackingEntries.filter(row => row.projectId === projectId && row.metricId === "daily-work-notes"),
     [db.defaultTrackingEntries, projectId]);
-  const visible = entries.filter(row => inRange(row.date, from, to) &&
+  const periodEntries = entries.filter(row => inRange(row.date, from, to));
+  const visible = periodEntries.filter(row => !query ||
     [row.values.works, row.values.remarks].some(value => (value ?? "").toLocaleLowerCase().includes(query.toLocaleLowerCase())))
     .toSorted((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   const actions = (row: VersionedTrackingEntry) => <CompactRecordActions
@@ -221,6 +222,9 @@ function WorkDiaryPage({ projectId }: { projectId: string }) {
       action={writable ? <Button onClick={() => setEditing("new")}><Plus size={16} />Add daily note</Button> : undefined} />
     <div className="work-record-filters"><SearchInput value={query} onChange={setQuery} placeholder="Search daily notes" /><CompactRecordPeriod /></div>
     <Table className="work-records-table" rows={visible} empty="No daily notes for this period."
+      recordList={{ totalCount: entries.length, periodCount: periodEntries.length,
+        onClear: () => setQuery(""), onChangePeriod: openReportingPeriodSelector }}
+      action={writable ? <Button onClick={() => setEditing("new")}>Add daily note</Button> : undefined}
       columns={[
         { title: "Date", render: row => displayDate(row.date) },
         { title: "Works executed", render: row => <span className="work-preview">{workLines(row).slice(0, 2).join(" · ") || "—"}</span> },

@@ -31,7 +31,7 @@ import { Button, Modal, ModalDismiss, PageHeading, Table } from "./ui";
 import { CompactRecordActions } from "./compact-record-actions";
 import { CompactRecordCard } from "./compact-record-card";
 import { CompactRecordPeriod } from "./compact-record-period";
-import { useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { CloudMediaImage } from "./cloud-media";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import {
@@ -149,6 +149,9 @@ export function VersionedTrackingPage({
           key={`${id}-${from}-${to}`}
           className="tracking-record-table"
           rows={visibleEntries}
+          recordList={{ totalCount: entries.length, periodCount: visibleEntries.length,
+            onClear: () => {}, onChangePeriod: dated ? openReportingPeriodSelector : undefined }}
+          action={writable ? <Button onClick={() => setEditing("new")}>Add entry</Button> : undefined}
           empty={dated ? "No entries in this period." : "No entries in this configuration yet."}
           columns={[
             { title: "Date", render: (entry) => displayDate(entry.date) },

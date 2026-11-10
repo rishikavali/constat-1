@@ -33,7 +33,7 @@ import { useEntryWindow } from "./entry-edit-window";
 import { businessDay } from "@/lib/entry-edit-window";
 import { RowActions } from "./records";
 import { CompactRecordActions } from "./compact-record-actions";
-import { ReportingDateRange, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, ReportingDateRange, useReportingPeriod } from "./reporting-period";
 import { useStore } from "./store";
 import {
   Badge,
@@ -656,7 +656,7 @@ function SupabaseDailyWorkPage({
             : "Configure the kinds of work recorded on this site."
         }
         action={
-          tab === "logs" ? (
+          tab === "logs" && !readOnly ? (
             <Button
               onClick={() => setEditingLog("new")} disabled={readOnly || legacyOnly || (loading || !!error || !visibleActivities.some((row) => row.status === "Active"))}
             >
@@ -733,6 +733,9 @@ function SupabaseDailyWorkPage({
           key={`${projectId}-logs-${search}-${from}-${to}`}
           className="daily-work-record-table"
           rows={filteredLogs}
+          recordList={{ totalCount: visibleLogs.length,
+            periodCount: visibleLogs.filter((log) => inRange(log.date, from, to)).length,
+            onClear: () => setSearch(""), onChangePeriod: openReportingPeriodSelector }}
           empty={search ? "No matching work entries" : "No work entries yet"}
           emptyDescription={search ? "Try a different search." : "Record the first work entry for this site."}
           illustration={!search && !visibleLogs.length ? "work" : undefined}

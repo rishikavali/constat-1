@@ -11,6 +11,7 @@ import { useTrackingDisplay, trackingFieldLabel, defaultRecordSupports, Tracking
 import { defaultExtraParameters } from "@/lib/default-tracking";
 import { EmptyIllustration, type EmptyIllustrationKind } from "./empty-illustration";
 import { interactionEase, useReducedMotion } from "./interaction-motion";
+import { recordListEmptyKind, type RecordListState } from "@/lib/record-list-state";
 
 gsap.registerPlugin(useGSAP);
 const ExternalDialogContext = createContext<null | (() => () => void)>(null);
@@ -430,6 +431,7 @@ export function Table<T extends { id: string }>({
   pageSize = 15,
   mobileCard,
   preserveDesktopTable = false,
+  recordList,
 }: {
   rows: T[];
   columns: { id?: string; title: string; className?: string; render: (row: T) => React.ReactNode }[];
@@ -441,6 +443,7 @@ export function Table<T extends { id: string }>({
   pageSize?: number;
   mobileCard?: (row: T) => React.ReactNode;
   preserveDesktopTable?: boolean;
+  recordList?: RecordListState;
 }) {
   const [page, setPage] = useState(0);
   const display=useTrackingDisplay();
@@ -449,10 +452,19 @@ export function Table<T extends { id: string }>({
     : columns;
   const count = Math.ceil(rows.length / pageSize);
   const current = Math.min(page, Math.max(0, count - 1));
+  const emptyKind = recordList ? recordListEmptyKind(rows.length, recordList) : null;
+  const recordEmpty = emptyKind === "matching"
+    ? { title: "No matching records", description: "Clear the search or filters to see records.", action: <Button variant="secondary" onClick={recordList!.onClear}>Clear search and filters</Button> }
+    : emptyKind === "period"
+      ? { title: "No records in this period", description: "Choose another reporting period to see records.", action: <Button variant="secondary" onClick={recordList!.onChangePeriod}>Change period</Button> }
+      : emptyKind === "entries"
+        ? { title: "No entries yet.", description: "Records will appear here when they are added.", action }
+        : null;
   if (!rows.length)
     return (
       <div className={clsx("panel", className)}>
-        <Empty title={empty} description={emptyDescription} action={action} illustration={illustration} />
+        <Empty title={recordEmpty?.title ?? empty} description={recordEmpty?.description ?? emptyDescription}
+          action={recordEmpty?.action ?? action} illustration={emptyKind && emptyKind !== "entries" ? undefined : illustration} />
       </div>
     );
   return (
@@ -487,7 +499,7 @@ export function Table<T extends { id: string }>({
           {current * pageSize + 1}–{Math.min(rows.length, (current + 1) * pageSize)} of{" "}
           {rows.length} records
         </span>
-        <div>
+        {(!recordList || count > 1) && <div>
           <Button
             variant="secondary"
             aria-label="Previous page"
@@ -507,7 +519,7 @@ export function Table<T extends { id: string }>({
           >
             <ChevronRight size={16} />
           </Button>
-        </div>
+        </div>}
       </div>
     </div>
   );

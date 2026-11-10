@@ -114,7 +114,7 @@ test("authenticated Daily Work is cloud-backed, project-scoped and visible on th
     "North bank",
   );
   await page.goto("/work");
-  await expect(page.getByText("No work entries found.")).toBeVisible();
+  await expect(page.getByText("No entries yet.")).toBeVisible();
 
   let releaseInitialLoad: (() => void) | undefined;
   const initialLoad = new Promise<void>((resolve) => {
@@ -127,7 +127,7 @@ test("authenticated Daily Work is cloud-backed, project-scoped and visible on th
   await page.reload();
   await expect(page.getByText("Loading Daily Work…")).toBeVisible();
   releaseInitialLoad?.();
-  await expect(page.getByText("No work entries found.")).toBeVisible();
+  await expect(page.getByText("No entries yet.")).toBeVisible();
   await page.unroute(/\/rest\/v1\/(work_activities|work_logs)/);
   await page.getByRole("button", { name: "Load default work activities" }).click();
   await expect(page.getByRole("button", { name: "Add Work Entry" })).toBeEnabled();

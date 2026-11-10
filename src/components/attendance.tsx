@@ -20,7 +20,7 @@ import { Button, Confirm, Empty, Modal, PageHeading, Stat, Table, UnsavedChanges
 import { RowActions } from "./records";
 import { CompactRecordActions } from "./compact-record-actions";
 import { CompactRecordPeriod } from "./compact-record-period";
-import { useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 type AttendancePerson = Pick<TechnicalEmployee, "id" | "name" | "designation" | "employeeType" | "status">;
 export function AttendancePage({ projectId }: { projectId: string }) {
   const [date, setDate] = useState(businessDay());
@@ -75,6 +75,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
     ? storeMode === "supabase" ? cloudRoster?.scope === rosterScope ? cloudRoster.people : [] : repo.attendanceRoster(projectId)
     : db.employees.filter(employee => employee.projectId === projectId);
   const { from, to, outsideBoundary } = useReportingPeriod();
+  const allDays = attendanceDays(db.attendance, projectId, "", "");
   const days = attendanceDays(db.attendance, projectId, from, to, outsideBoundary);
   const selected = db.attendance.filter((row) => row.projectId === projectId && row.date === date);
   const openMark = (nextDate: string) => {
@@ -115,6 +116,9 @@ export function AttendancePage({ projectId }: { projectId: string }) {
         <Table
           className="attendance-days-table"
           rows={days}
+          recordList={{ totalCount: allDays.length, periodCount: days.length,
+            onClear: () => {}, onChangePeriod: openReportingPeriodSelector }}
+          action={!readOnly ? <Button onClick={() => openMark(businessDay())}>Mark attendance</Button> : undefined}
           empty="No attendance recorded for this period."
           emptyDescription="Choose another period or mark attendance for a day."
           columns={[

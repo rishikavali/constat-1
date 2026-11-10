@@ -19,7 +19,7 @@ import { dashboardReportHref, reportLinkedDate } from "@/lib/daily-report-naviga
 import { CompactRecordActions } from "./compact-record-actions";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { CompactRecordPeriod } from "./compact-record-period";
-import { useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { useStore } from "./store";
 import { Button, Field, Modal, PageHeading, Table } from "./ui";
 
@@ -125,7 +125,8 @@ function WorkItemRecordsContent({ definition }: { definition: CustomTrackingDefi
     (trackingMetricIds === null || trackingMetricIds.includes(metricKey));
   const allEntries = useMemo(() => db.customTrackingEntries.filter(row => row.projectId === definition.projectId && row.definitionId === definition.id),
     [db.customTrackingEntries, definition.id, definition.projectId]);
-  const entries = allEntries.filter(row => entryParameterValues(row)[WORK_REMOVED] !== "Yes" && (!from || row.date >= from) && (!to || row.date <= to))
+  const activeEntries = allEntries.filter(row => entryParameterValues(row)[WORK_REMOVED] !== "Yes");
+  const entries = activeEntries.filter(row => (!from || row.date >= from) && (!to || row.date <= to))
     .toSorted((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   if (!canView) return <PageHeading title="Tracking metric unavailable" description="You do not have access to this work item." />;
   const quantity = (row: CustomTrackingEntry) => {
@@ -158,6 +159,9 @@ function WorkItemRecordsContent({ definition }: { definition: CustomTrackingDefi
       </div> : <div className="metric-history-filter"><CompactRecordPeriod /></div>}
     </div>
     <Table className="work-records-table" rows={entries} empty={linkedDate ? `No entries for ${displayDate(linkedDate)}.` : "No entries for this period."}
+      recordList={linkedDate ? undefined : { totalCount: activeEntries.length, periodCount: entries.length,
+        onClear: () => {}, onChangePeriod: openReportingPeriodSelector }}
+      action={!linkedDate && canEdit ? <Button onClick={() => setEditing("new")}>Add entry</Button> : undefined}
       columns={[{ title: "Date", render: row => displayDate(row.date) },
         { title: "Quantity executed", render: quantity }, { title: "Remarks", render: row => entryParameterValues(row)[WORK_REMARKS] || "—" },
         { title: "Actions", render: actions }]}
