@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createSeed } from "../src/lib/seed";
 import { defaultMetricConfiguration } from "../src/lib/default-tracking";
 import { dashboardTotalOptions, visibleDashboardTotalIds } from "../src/lib/dashboard-totals";
+import { siteTrackingWorkspace, workspaceTrackingItems } from "../src/lib/tracking-workspace";
 import { acknowledgeMachineryUsageEntry, machineryUsageDrafts, machineryUsageForDate, machineryUsageTotals, machineryUsageUnitIsLocked, machineryUsageValues, pendingMachineryUsageDrafts } from "../src/lib/machinery-usage";
 
 const setup = () => {
@@ -12,7 +13,7 @@ const setup = () => {
   return { db, site, excavator };
 };
 
-describe("Daily Machinery Usage", () => {
+describe("Machinery Usage", () => {
   it("starts active machines unmarked and never treats a blank row as Not used", () => {
     const { db, site, excavator } = setup();
     const drafts = machineryUsageDrafts(db, site, "2026-11-09");
@@ -93,8 +94,18 @@ describe("Daily Machinery Usage", () => {
     const all = dashboardTotalOptions(db, site, null);
     const ids = all.filter(row => row.id.startsWith("machinery-usage:")).map(row => row.id);
     expect(ids).toEqual(["machinery-usage:daily", "machinery-usage:standing"]);
+    expect(all.filter(row => ids.includes(row.id)).map(row => row.label)).toEqual([
+      "Machinery Usage · Today on site", "Machinery Usage · Site standing",
+    ]);
     expect(visibleDashboardTotalIds(all, null).has(ids[0])).toBe(true);
     expect(visibleDashboardTotalIds(all, [ids[1]]).has(ids[0])).toBe(false);
     expect(dashboardTotalOptions(db, site, ["diesel"]).some(row => row.id.startsWith("machinery-usage:"))).toBe(false);
+    expect(workspaceTrackingItems(db, site).find(row => row.id === "daily-machinery-usage")?.label).toBe("Machinery Usage");
+    const config = defaultMetricConfiguration(db, site, "daily-machinery-usage");
+    db.trackingWorkspaces = [{ ...siteTrackingWorkspace(db, site), defaultMetricOverrides: [{ ...config, name: "Fleet time" }] }];
+    expect(workspaceTrackingItems(db, site).find(row => row.id === "daily-machinery-usage")?.label).toBe("Fleet time");
+    expect(dashboardTotalOptions(db, site, null).filter(row => ids.includes(row.id)).map(row => row.label)).toEqual([
+      "Fleet time · Today on site", "Fleet time · Site standing",
+    ]);
   });
 });

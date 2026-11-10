@@ -66,8 +66,8 @@ export function dashboardTotalOptions(
       if (field("costPerLitre")) add("diesel:cost", named("Diesel cost", "fuel cost"), "₹");
     }
     if (id === "daily-machinery-usage") {
-      add("machinery-usage:daily", named("Machines used today", "daily use"), "machines");
-      add("machinery-usage:standing", named("Machinery usage", "usage over period"), "hours / kilometres");
+      add("machinery-usage:daily", `${item.label} · Today on site`, "machines");
+      add("machinery-usage:standing", `${item.label} · Site standing`, "hours / kilometres");
     }
     if (id === "stores" && field("used", "text"))
       add("operations:equipment", named("Equipment usage", "equipment usage"), "items / equipment-days");

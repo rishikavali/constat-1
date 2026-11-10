@@ -38,7 +38,7 @@ export const trackingItems = [
     group: "Machinery",
     href: "/machinery",
   },
-  { id: "daily-machinery-usage", label: "Daily Machinery Usage", group: "Machinery", href: "/daily-machinery-usage" },
+  { id: "daily-machinery-usage", label: "Machinery Usage", group: "Machinery", href: "/daily-machinery-usage" },
   {
     id: "employees",
     label: "Technical Employees",

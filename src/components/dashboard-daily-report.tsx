@@ -7,7 +7,8 @@ import { businessDay } from "@/lib/entry-edit-window";
 import { dailyReport } from "@/lib/daily-report";
 import { datedWorkItemHref } from "@/lib/daily-report-navigation";
 import { displayDate, number, shiftDay } from "@/lib/format";
-import { machineryUsageForDate } from "@/lib/machinery-usage";
+import { machineryUsageEntries, machineryUsageForDate } from "@/lib/machinery-usage";
+import { defaultMetricLabel } from "@/lib/default-tracking";
 import type { CloudDomain } from "@/lib/supabase/operations";
 import { DiaryPhotoGallery } from "./diary-photo-gallery";
 import { useStore } from "./store";
@@ -50,7 +51,11 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   })));
   const workLines = (report.diary?.values.works ?? "").split("\n").map(line => line.trim()).filter(Boolean);
   const machineryRows = useMemo(() => machineryUsageForDate(db, projectId, date), [db, projectId, date]);
+  const machineryLabel = defaultMetricLabel(db, projectId, "daily-machinery-usage");
+  const usedMachineCount = new Set(machineryRows.map(row => row.values.machineId)).size;
+  const hasMachinerySheet = useMemo(() => machineryUsageEntries(db, projectId).some(row => row.date === date), [db, projectId, date]);
   const machineryEntryStatus = domainStatus("customTracking");
+  const machinerySheetHref = `/daily-machinery-usage?viewDate=${date}`;
 
   return <section className="panel dashboard-daily-report" aria-labelledby="today-on-site-title">
     <header className="daily-report-header">
@@ -80,15 +85,16 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
         {(showPresent || showAbsent) && report.attendance && <Link className="daily-report-text-link" href={`/attendance?viewDate=${date}`}>View attendance →</Link>}
       </section>)}
 
-    {showMachinery && (machineryEntryStatus !== "ready" ? domainMessage("customTracking", machineryEntryStatus, "Machinery usage") :
+    {showMachinery && (machineryEntryStatus !== "ready" ? domainMessage("customTracking", machineryEntryStatus, machineryLabel) :
       <section className="daily-report-section" aria-labelledby="daily-report-machinery">
-        <h2 id="daily-report-machinery">Machinery usage</h2>
-        <p><strong>{new Set(machineryRows.map(row => row.values.machineId)).size}</strong> machines marked Used</p>
-        {machineryRows.length ? <div className="daily-report-table-scroll"><table className="daily-report-work-table"><thead><tr>
+        <h2 id="daily-report-machinery">{machineryLabel}</h2>
+        {!hasMachinerySheet ? <p className="hint">No machinery usage recorded for this day.</p> : <>
+        <p><strong>{usedMachineCount}</strong> {usedMachineCount === 1 ? "machine" : "machines"} marked used.</p>
+        {machineryRows.length > 0 && <div className="daily-report-table-scroll"><table className="daily-report-work-table"><thead><tr>
           <th scope="col">Machine</th><th scope="col">Quantity used</th>
-        </tr></thead><tbody>{machineryRows.map(row => <tr key={row.id}><td><Link href="/daily-machinery-usage">{row.values.machineName}</Link></td>
-          <td>{number(Number(row.values.quantity))} {row.values.unit === "Hours" ? "h" : "km"}</td></tr>)}</tbody></table></div>
-          : <p className="hint">No machines marked Used for this day.</p>}
+        </tr></thead><tbody>{machineryRows.map(row => <tr key={row.id}><td><Link href={machinerySheetHref}>{row.values.machineName}</Link></td>
+          <td>{number(Number(row.values.quantity))} {row.values.unit === "Hours" ? "h" : "km"}</td></tr>)}</tbody></table></div>}
+        <Link className="daily-report-text-link" href={machinerySheetHref}>View usage sheet →</Link></>}
       </section>)}
 
     {(showWork || showDiary) && (workStatus !== "ready" ? domainMessage("customTracking", workStatus, "Work and diary") : <>
@@ -111,7 +117,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
         </> : <p className="hint">No diary entry for this day.</p>}
       </section>}
     </>)}
-    {!showPresent && !showAbsent && !showLabour && !showWork && !showDiary &&
+    {!showPresent && !showAbsent && !showLabour && !showMachinery && !showWork && !showDiary &&
       <div className="daily-report-section"><p className="hint">{!report.canViewAttendance && !report.canViewLabour && !report.canViewWork && !report.canViewDiary
         ? "No report sections are available for this site." : "No daily report items selected."}</p>
         <Link className="daily-report-text-link" href="/dashboard/totals">Customize dashboard →</Link></div>}

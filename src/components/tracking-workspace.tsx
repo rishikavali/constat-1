@@ -26,7 +26,7 @@ import { Button, Confirm, Field, Modal, ModalDismiss } from "./ui";
 import { DefaultMetricEditor } from "./default-metric-editor";
 import { TrackingAccordion } from "./tracking-accordion";
 import { TrackingActionMenu } from "./tracking-action-menu";
-import { validateDefaultConfiguration, type DefaultMetricId } from "@/lib/default-tracking";
+import { defaultMetricLabel, validateDefaultConfiguration, type DefaultMetricId } from "@/lib/default-tracking";
 
 type Pending = {
   title: string;
@@ -172,8 +172,10 @@ export function TrackingWorkspaceSettings({
         projectId,
         target,
       );
+      const label = target.kind === "metric" && target.id === "daily-machinery-usage"
+        ? defaultMetricLabel(db, projectId, "daily-machinery-usage") : plan.label;
       setPending({
-        title: `Permanently delete ${plan.label}?`,
+        title: `Permanently delete ${label}?`,
         label: "Permanently delete",
         destructive: true,
         description: `${plan.recordCount ? `${plan.recordCount} associated records or setup items will be erased.` : "No recorded data will be erased."} ${plan.details} Attached private photos will also be removed.`,
@@ -186,7 +188,7 @@ export function TrackingWorkspaceSettings({
               plan.signature,
             );
             setNotice(
-              `${plan.label} permanently deleted.${cleaned ? "" : " Records were erased; photo cleanup is queued for retry."}`,
+              `${label} permanently deleted.${cleaned ? "" : " Records were erased; photo cleanup is queued for retry."}`,
             );
             return true;
           } catch (error) {

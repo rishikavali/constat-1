@@ -90,7 +90,7 @@ const groups = [
     items: [
       { href: "/diesel", label: "Diesel Log", icon: Fuel },
       { href: "/machinery", label: "Machinery", icon: Truck },
-      { href: "/daily-machinery-usage", label: "Daily Machinery Usage", icon: Gauge },
+      { href: "/daily-machinery-usage", label: "Machinery Usage", icon: Gauge },
     ],
   },
   {

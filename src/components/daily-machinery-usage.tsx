@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
 import { displayDate, inRange, number } from "@/lib/format";
@@ -35,6 +35,7 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   const { from, to } = useReportingPeriod();
   const [view, setView] = useState<DaySheet | null>(null);
   const [editing, setEditing] = useState<DaySheet | "new" | null>(null);
+  const linkedDateHandled = useRef(false);
   const viewWindow = useEntryWindow(view?.rows[0]);
   const allowedToEdit = !readOnly && canWrite(role, "defaultTrackingEntries") &&
     (trackingMetricIds === null || trackingMetricIds.includes(MACHINERY_USAGE_METRIC));
@@ -47,6 +48,14 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
     return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
   }, [db, projectId]);
   const visible = sheets.filter(sheet => inRange(sheet.date, from, to));
+  useEffect(() => {
+    if (linkedDateHandled.current) return;
+    const requested = new URLSearchParams(window.location.search).get("viewDate");
+    if (!requested || !/^\d{4}-\d{2}-\d{2}$/.test(requested) || fleet.loading || fleet.error) return;
+    linkedDateHandled.current = true;
+    const sheet = sheets.find(row => row.date === requested);
+    if (sheet) queueMicrotask(() => setView(sheet));
+  }, [fleet.loading, fleet.error, sheets]);
   const actions = (sheet: DaySheet) => <CompactRecordActions name={`machinery usage for ${displayDate(sheet.date)}`}
     record={sheet.rows[0]} onView={() => setView(sheet)} onEdit={allowedToEdit ? () => setEditing(sheet) : undefined} />;
   if (fleet.loading || fleet.error) return <div className="daily-machinery-page">
@@ -66,7 +75,7 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
       { title: "Actions", render: actions },
     ]} mobileCard={sheet => <div className="machinery-day-card"><strong>{displayDate(sheet.date)}</strong>
       <span>{sheet.rows.filter(row => row.values.status === "Used").length} used · {sheet.rows.filter(row => row.values.status === "Not used").length} not used</span>{actions(sheet)}</div>}
-      empty={sheets.length ? "No machinery usage in this period." : "No daily machinery usage yet."} />
+      empty={sheets.length ? "No machinery usage in this period." : "No machinery usage yet."} />
     {view && <Modal open title={`${config.name} · ${displayDate(view.date)}`} onClose={() => setView(null)} className="machinery-usage-modal">
       <MachineUsageReadOnly projectId={projectId} date={view.date} fleet={fleet.machines} />
       <div className="form-actions"><Button variant="secondary" onClick={() => setView(null)}>Close</Button>
@@ -161,13 +170,13 @@ function MachineUsageForm({ projectId, sheet, sheets, fleet, onClose, onOpenExis
         setOwnedDate(date);
         completed++;
       }
-      toast.success("Daily machinery usage saved.");
+      toast.success("Machinery usage saved.");
       close(true);
     } catch (cause) {
       setError(`${completed ? `${completed} machine ${completed === 1 ? "entry was" : "entries were"} saved. ` : ""}${cause instanceof Error ? cause.message : "Could not save the sheet."}`);
     } finally { setSaving(false); }
   }
-  return <Modal open title={sheet ? `Edit usage · ${displayDate(date)}` : "Add daily machinery usage"} onClose={() => close()}
+  return <Modal open title={sheet ? `Edit usage · ${displayDate(date)}` : "Add machinery usage"} onClose={() => close()}
     onBeforeClose={() => !saving} className="machinery-usage-modal"
     description="Mark only the machines with a known status. Other machines stay Not recorded.">
     <form onSubmit={save} className="record-form machinery-usage-form">

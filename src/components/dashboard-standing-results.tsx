@@ -14,7 +14,7 @@ import { MaterialInventoryTable } from "./dashboard-inventory";
 import { useReportingPeriod } from "./reporting-period";
 import { configuredMaterialInventory } from "@/lib/versioned-tracking";
 import { customMetricSummaries } from "@/lib/custom-tracking";
-import { defaultMetricSummaries, materialMetricIds } from "@/lib/default-tracking";
+import { defaultMetricLabel, defaultMetricSummaries, materialMetricIds } from "@/lib/default-tracking";
 import { dashboardPresence, dashboardTrend } from "@/lib/dashboard-presence";
 import { canonicalDashboardTotalId, type DashboardTotalOption } from "@/lib/dashboard-totals";
 import { visibleWorkItems } from "@/lib/work-item-selection";
@@ -84,6 +84,7 @@ export function DashboardStandingResults({
   const issuesStatus = statusFor("issues");
   const customStatus = statusFor("customTracking");
   const machineryTotals = useMemo(() => machineryUsageTotals(db, projectId, from, to), [db, projectId, from, to]);
+  const machineryLabel = defaultMetricLabel(db, projectId, "daily-machinery-usage");
   const issueCount = operations.open + operations.inProgress;
   const numericSummaries = useMemo(() => [
     ...customMetricSummaries(db, projectId, from, to),
@@ -127,8 +128,8 @@ export function DashboardStandingResults({
     </section>}
 
     {show("machinery-usage:standing") && <section className="dashboard-standing-section" aria-labelledby="dashboard-machinery-usage-title">
-      <div className="section-heading"><h2 id="dashboard-machinery-usage-title">Machinery usage</h2><Link href="/daily-machinery-usage">Open daily usage <ArrowUpRight size={15} /></Link></div>
-      {customStatus !== "ready" ? <DomainFeedback domain="customTracking" label="Machinery usage" status={customStatus} /> :
+      <div className="section-heading"><h2 id="dashboard-machinery-usage-title">{machineryLabel}</h2><Link href="/daily-machinery-usage">Open usage sheets <ArrowUpRight size={15} /></Link></div>
+      {customStatus !== "ready" ? <DomainFeedback domain="customTracking" label={machineryLabel} status={customStatus} /> :
         machineryTotals.length ? <div className="panel table-scroll"><table><thead><tr><th>Machine</th><th className="numeric">Usage in period</th></tr></thead>
           <tbody>{machineryTotals.map(row => <tr key={`${row.machineId}:${row.unit}`}><td><Link href="/daily-machinery-usage">{row.machineName}</Link></td>
             <td className="numeric">{number(row.quantity)} {row.unit === "Hours" ? "h" : "km"}</td></tr>)}</tbody></table></div> :
