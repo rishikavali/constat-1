@@ -31,6 +31,7 @@ import { newId } from "@/lib/id";
 import { trackingLayout } from "@/lib/tracking-removal";
 import { useStore } from "./store";
 import { openReportingPeriodSelector, ReportingDateRange, useReportingPeriod } from "./reporting-period";
+import { viewableRecordCount } from "@/lib/record-list-state";
 import { Badge, Button, Field, Modal, ModalDismiss, PageHeading, Table } from "./ui";
 import { TrackingWorkspaceSettings } from "./tracking-workspace";
 import { MetricParametersEditor, newParameter } from "./tracking-parameters";
@@ -379,7 +380,7 @@ export function CustomTrackingPage({
     CustomTrackingEntry | "new" | null
   >(null);
   const [view, setView] = useState<CustomTrackingEntry | null>(null);
-  const { from, to } = useReportingPeriod();
+  const { from, to, minimumDate } = useReportingPeriod();
   const definition = db.customTrackingDefinitions.find(
     (row) => row.projectId === projectId && row.id === metricId,
   );
@@ -464,7 +465,7 @@ export function CustomTrackingPage({
               className={`custom-record-table${columns.length <= 2 ? " custom-record-table-compact" : ""}`}
               rows={entries}
               recordList={{
-                totalCount: scopedEntries.length,
+                totalCount: viewableRecordCount(scopedEntries, minimumDate),
                 periodCount: entries.length,
                 onClear: () => {},
                 onChangePeriod: openReportingPeriodSelector,

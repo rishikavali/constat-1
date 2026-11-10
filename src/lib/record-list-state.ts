@@ -7,6 +7,16 @@ export type RecordListState = {
 
 export type RecordListEmptyKind = "matching" | "period" | "entries";
 
+export function viewableRecordCount<T>(
+  rows: T[],
+  minimumDate: string | null,
+): number {
+  return rows.filter((row) => {
+    const date = row && typeof row === "object" && "date" in row ? row.date : undefined;
+    return !minimumDate || typeof date !== "string" || date >= minimumDate;
+  }).length;
+}
+
 export function recordListEmptyKind(
   visibleCount: number,
   { totalCount, periodCount, onChangePeriod }: RecordListState,

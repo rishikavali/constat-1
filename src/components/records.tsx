@@ -34,6 +34,7 @@ import { useLegacyHistory, useTrackingDisplay, trackingFieldLabel, renameTrackin
 import { canWrite } from "@/lib/permissions";
 import { ConsumptionSummary } from "./consumption-summary";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
+import { viewableRecordCount } from "@/lib/record-list-state";
 import { CloudMediaImage } from "./cloud-media";
 import { useEntryWindow } from "./entry-edit-window";
 import { machineTypesForSite } from "@/lib/machine-types";
@@ -244,7 +245,7 @@ export function RecordsPage({
   const legacyOnly=useLegacyHistory();
   const [area, setArea] = useState("");
   const [search, setSearch] = useState("");
-  const { from, to, outsideBoundary } = useReportingPeriod();
+  const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
   const [machine, setMachine] = useState("");
   const [typeFilter, setTypeFilter] = useState({ projectId, type: "" });
   const type = typeFilter.projectId === projectId ? typeFilter.type : "";
@@ -651,7 +652,7 @@ export function RecordsPage({
         className={kind === "machines" ? "machinery-records-table" : kind === "diesel" ? "diesel-record-table" : "tracking-record-table"}
         rows={rows}
         recordList={{
-          totalCount: scopedRows.length,
+          totalCount: viewableRecordCount(scopedRows, minimumDate),
           periodCount: periodRows.length,
           onClear: () => { setSearch(""); setArea(""); setMachine(""); setTypeFilter({ projectId, type: "" }); setMaterial(""); },
           onChangePeriod: ["diesel", "labour", "transactions"].includes(kind) ? openReportingPeriodSelector : undefined,

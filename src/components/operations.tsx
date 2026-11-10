@@ -22,6 +22,7 @@ import {
   Table,
 } from "./ui";
 import { openReportingPeriodSelector, ReportingDateRange, useReportingPeriod } from "./reporting-period";
+import { viewableRecordCount } from "@/lib/record-list-state";
 import { RecordForm } from "./record-form";
 import { RecordDefinitionBoundary, useLegacyHistory, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import { RowActions } from "./records";
@@ -145,7 +146,7 @@ function OperationsPage({
   const legacyOnly=useLegacyHistory();
   const [search, setSearch] = useState("");
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
-  const { from, to, period, outsideBoundary } = useReportingPeriod();
+  const { from, to, period, outsideBoundary, minimumDate } = useReportingPeriod();
   const [filter, setFilter] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<OperationRecord | "new" | null>(openNew ? "new" : null),
     [view, setView] = useState<OperationRecord | null>(null),
@@ -441,7 +442,7 @@ function OperationsPage({
         key={`${search}-${from}-${to}-${JSON.stringify(filter)}`}
         rows={rows}
         recordList={kind === "accountCategories" ? undefined : {
-          totalCount: scopedRows.length,
+          totalCount: viewableRecordCount(scopedRows, minimumDate),
           periodCount: periodRows.length,
           onClear: () => { setSearch(""); setFilter({}); },
           onChangePeriod: master ? undefined : openReportingPeriodSelector,

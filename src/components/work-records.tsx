@@ -12,6 +12,7 @@ import { defaultExtraParameters, defaultMetricConfiguration, type TrackingValues
 import { validateVersionedValues, type VersionedTrackingEntry } from "@/lib/versioned-tracking";
 import { useStore } from "./store";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
+import { viewableRecordCount } from "@/lib/record-list-state";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { Button, Field, Modal, PageHeading, SearchInput, Table, UnsavedChangesPrompt } from "./ui";
 import { CompactRecordPeriod } from "./compact-record-period";
@@ -202,7 +203,7 @@ function WorkLogForm({ projectId, entries, types, sheet, onClose, onViewExisting
 function WorkDiaryPage({ projectId }: { projectId: string }) {
   const { db, role, readOnly, trackingMetricIds } = useStore();
   const config = defaultMetricConfiguration(db, projectId, "daily-work-notes");
-  const { from, to } = useReportingPeriod();
+  const { from, to, minimumDate } = useReportingPeriod();
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<VersionedTrackingEntry | "new" | null>(null);
   const [view, setView] = useState<VersionedTrackingEntry | null>(null);
@@ -222,7 +223,7 @@ function WorkDiaryPage({ projectId }: { projectId: string }) {
       action={writable ? <Button onClick={() => setEditing("new")}><Plus size={16} />Add daily note</Button> : undefined} />
     <div className="work-record-filters"><SearchInput value={query} onChange={setQuery} placeholder="Search daily notes" /><CompactRecordPeriod /></div>
     <Table className="work-records-table" rows={visible} empty="No daily notes for this period."
-      recordList={{ totalCount: entries.length, periodCount: periodEntries.length,
+      recordList={{ totalCount: viewableRecordCount(entries, minimumDate), periodCount: periodEntries.length,
         onClear: () => setQuery(""), onChangePeriod: openReportingPeriodSelector }}
       action={writable ? <Button onClick={() => setEditing("new")}>Add daily note</Button> : undefined}
       columns={[

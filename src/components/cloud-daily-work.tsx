@@ -34,6 +34,7 @@ import { businessDay } from "@/lib/entry-edit-window";
 import { RowActions } from "./records";
 import { CompactRecordActions } from "./compact-record-actions";
 import { openReportingPeriodSelector, ReportingDateRange, useReportingPeriod } from "./reporting-period";
+import { viewableRecordCount } from "@/lib/record-list-state";
 import { useStore } from "./store";
 import {
   Badge,
@@ -544,7 +545,7 @@ function SupabaseDailyWorkPage({
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [initializing, setInitializing] = useState(false);
   const readOnly = useStore().readOnly;
-  const { from, to } = useReportingPeriod();
+  const { from, to, minimumDate } = useReportingPeriod();
   const isAdmin = !readOnly && role === "Super Admin";
   const { activities, logs, loading, error } = cloudDailyWork;
   const scoped =
@@ -733,7 +734,7 @@ function SupabaseDailyWorkPage({
           key={`${projectId}-logs-${search}-${from}-${to}`}
           className="daily-work-record-table"
           rows={filteredLogs}
-          recordList={{ totalCount: visibleLogs.length,
+          recordList={{ totalCount: viewableRecordCount(visibleLogs, minimumDate),
             periodCount: visibleLogs.filter((log) => inRange(log.date, from, to)).length,
             onClear: () => setSearch(""), onChangePeriod: openReportingPeriodSelector }}
           empty={search ? "No matching work entries" : "No work entries yet"}

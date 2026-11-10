@@ -32,6 +32,7 @@ import { CompactRecordActions } from "./compact-record-actions";
 import { CompactRecordCard } from "./compact-record-card";
 import { CompactRecordPeriod } from "./compact-record-period";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
+import { viewableRecordCount } from "@/lib/record-list-state";
 import { CloudMediaImage } from "./cloud-media";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import {
@@ -77,7 +78,7 @@ export function VersionedTrackingPage({
       null,
     ),
     [view, setView] = useState<VersionedTrackingEntry | null>(null);
-  const { from, to, outsideBoundary } = useReportingPeriod();
+  const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
   const compactTarget = compactTrackingIds.has(id);
   const dated = datedTrackingIds.has(id);
   const visibleEntries = entries.filter((entry) => !dated || inRange(entry.date, from, to)).toSorted((a, b) => b.date.localeCompare(a.date));
@@ -149,7 +150,7 @@ export function VersionedTrackingPage({
           key={`${id}-${from}-${to}`}
           className="tracking-record-table"
           rows={visibleEntries}
-          recordList={{ totalCount: entries.length, periodCount: visibleEntries.length,
+          recordList={{ totalCount: viewableRecordCount(entries, minimumDate), periodCount: visibleEntries.length,
             onClear: () => {}, onChangePeriod: dated ? openReportingPeriodSelector : undefined }}
           action={writable ? <Button onClick={() => setEditing("new")}>Add entry</Button> : undefined}
           empty={dated ? "No entries in this period." : "No entries in this configuration yet."}

@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Table } from "@/components/ui";
-import { recordListEmptyKind } from "@/lib/record-list-state";
+import { recordListEmptyKind, viewableRecordCount } from "@/lib/record-list-state";
 
 const noop = () => {};
 const changePeriod = () => {};
@@ -31,6 +31,13 @@ describe("shared record-list states", () => {
     expect(renderList(0, 0)).toContain("No entries yet.");
     expect(renderList(0, 0)).toContain("Add entry");
     expect(renderList(0, 0, [], false)).not.toContain("Add entry");
+  });
+
+  it("does not offer another period for records before the site's reporting start", () => {
+    const records = [{ date: "2026-10-01" }, { date: "2026-11-05" }];
+    expect(viewableRecordCount(records, "2026-11-01")).toBe(1);
+    expect(viewableRecordCount(records.slice(0, 1), "2026-11-01")).toBe(0);
+    expect(recordListEmptyKind(0, { totalCount: 0, periodCount: 0, onClear: noop, onChangePeriod: changePeriod })).toBe("entries");
   });
 
   it("keeps the count but hides inactive arrows for a single-page list", () => {

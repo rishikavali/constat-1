@@ -20,6 +20,7 @@ import { CompactRecordActions } from "./compact-record-actions";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { CompactRecordPeriod } from "./compact-record-period";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
+import { viewableRecordCount } from "@/lib/record-list-state";
 import { useStore } from "./store";
 import { Button, Field, Modal, PageHeading, Table } from "./ui";
 
@@ -111,7 +112,7 @@ function WorkItemRecordsContent({ definition }: { definition: CustomTrackingDefi
   const { db, role, readOnly, trackingMetricIds, trackingViewMetricIds, saveOperationalRecord } = useStore();
   const params = useSearchParams();
   const linkedDate = reportLinkedDate(params, definition.projectId);
-  const { from: periodFrom, to: periodTo } = useReportingPeriod();
+  const { from: periodFrom, to: periodTo, minimumDate } = useReportingPeriod();
   const from = linkedDate ?? periodFrom;
   const to = linkedDate ?? periodTo;
   const [editing, setEditing] = useState<CustomTrackingEntry | "new" | null>(null);
@@ -159,7 +160,7 @@ function WorkItemRecordsContent({ definition }: { definition: CustomTrackingDefi
       </div> : <div className="metric-history-filter"><CompactRecordPeriod /></div>}
     </div>
     <Table className="work-records-table" rows={entries} empty={linkedDate ? `No entries for ${displayDate(linkedDate)}.` : "No entries for this period."}
-      recordList={linkedDate ? undefined : { totalCount: activeEntries.length, periodCount: entries.length,
+      recordList={linkedDate ? undefined : { totalCount: viewableRecordCount(activeEntries, minimumDate), periodCount: entries.length,
         onClear: () => {}, onChangePeriod: openReportingPeriodSelector }}
       action={!linkedDate && canEdit ? <Button onClick={() => setEditing("new")}>Add entry</Button> : undefined}
       columns={[{ title: "Date", render: row => displayDate(row.date) },
