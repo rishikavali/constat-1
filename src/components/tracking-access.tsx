@@ -12,6 +12,7 @@ import {
   trackingAccessGroups,
 } from "@/lib/tracking-group-navigation";
 import { pathTrackingMetric } from "@/lib/tracking-access";
+import { currentTrackingAccess, type CurrentAccessLevel } from "@/lib/tracking-access-summary";
 import { sameAccessIds } from "@/lib/unsaved-changes";
 import { useStore } from "./store";
 import { Button, Empty, Field, Modal, UnsavedChangesPrompt } from "./ui";
@@ -22,6 +23,48 @@ type Group = {
   name: string;
   items: { id: string; label: string }[];
 };
+const accessLabels: Record<CurrentAccessLevel, string> = {
+  edit: "View and edit",
+  view: "View only",
+  none: "No access",
+};
+function CurrentAccessSummary({
+  groups,
+  saved,
+  readOnly,
+  error,
+}: {
+  groups: Group[];
+  saved: { viewIds: string[]; editIds: string[] } | null;
+  readOnly: boolean;
+  error: string;
+}) {
+  if (!saved)
+    return <div className="tracking-current-access" role={error ? "alert" : "status"}>
+      <strong>Current access</strong>
+      <span>{error ? "Current access unavailable. Retry below." : "Loading current access…"}</span>
+    </div>;
+
+  const access = currentTrackingAccess(groups, saved, readOnly);
+  return <div className="tracking-current-access">
+    <details>
+      <summary>
+        <strong>Current access</strong>
+        <span>{access.counts.edit} can edit · {access.counts.view} view only · {access.counts.none} no access</span>
+        <ChevronDown size={15} aria-hidden="true" />
+      </summary>
+      <div className="tracking-current-access-details">
+        {access.groups.length ? access.groups.map(group => <section key={group.id}>
+          <h3>{group.name}</h3>
+          {group.items.map(item => <div className="tracking-current-access-item" key={item.id}>
+            <span>{item.label}</span><span>{accessLabels[item.level]}</span>
+          </div>)}
+        </section>) : <p>No active tracking metrics at this site.</p>}
+      </div>
+    </details>
+    {readOnly && <p className="hint">This site is read-only. Saved edit grants are view-only where viewing is permitted; tracking access cannot be changed.</p>}
+  </div>;
+}
 function TrackingAccessGroup({
   group,
   viewIds,
@@ -148,7 +191,7 @@ export function TrackingAccessEditor({
             ))}
           </SmartSelect>
         </Field>
-        <p className="hint">Your workspace site stays unchanged.</p>
+        {!project && <p className="hint">Your workspace site stays unchanged.</p>}
       </div>
       {project ? (
         <SiteTrackingAccessForm
@@ -355,16 +398,12 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
   useImperativeHandle(ref, () => ({ isDirty, save }));
   return (
     <>
+      <CurrentAccessSummary groups={groups} saved={assignmentId ? opened : null} readOnly={readOnly} error={error} />
+      <p className="hint tracking-access-site-hint">Your workspace site stays unchanged.</p>
       <div className="tracking-access-body">
         <p className="hint">
           Choose what this Employee can view or edit on this site. Site access is managed separately.
         </p>
-        {readOnly && (
-          <p className="info-note">
-            This site is completed. Historical viewing remains available;
-            tracking entry permissions cannot be changed while it is read-only.
-          </p>
-        )}
         {!assignmentId && !error && (
           <p role="status">Loading tracking access…</p>
         )}

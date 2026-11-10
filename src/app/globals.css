@@ -2760,7 +2760,25 @@ td.table-action-column .entry-window-notice {
 .tracking-access-modal .modal-heading { flex-shrink: 0; margin-bottom: 14px; }
 .tracking-access-site { flex-shrink: 0; min-width: 0; }
 .tracking-access-site select { width: 100%; min-width: 0; }
+.tracking-current-access { flex-shrink: 0; min-width: 0; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; }
+.tracking-current-access > strong { display: block; font-size: 12px; }
+.tracking-current-access > span { display: block; margin-top: 2px; color: var(--muted); }
+.tracking-current-access summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; cursor: pointer; list-style: none; }
+.tracking-current-access summary::-webkit-details-marker { display: none; }
+.tracking-current-access summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; border-radius: 2px; }
+.tracking-current-access summary strong { grid-column: 1; font-size: 12px; }
+.tracking-current-access summary span { grid-column: 1; min-width: 0; color: var(--muted); line-height: 1.4; }
+.tracking-current-access summary svg { grid-column: 2; grid-row: 1 / 3; transition: transform 200ms ease; }
+.tracking-current-access details[open] summary svg { transform: rotate(180deg); }
+.tracking-current-access-details { max-height: min(190px, 26dvh); overflow-y: auto; overscroll-behavior: contain; margin-top: 8px; padding-top: 4px; border-top: 1px solid var(--border); }
+.tracking-current-access-details section + section { margin-top: 8px; }
+.tracking-current-access-details h3 { margin: 5px 0 3px; font-size: 12px; font-weight: 650; }
+.tracking-current-access-item { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; line-height: 1.4; }
+.tracking-current-access-item span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.tracking-current-access-item span:last-child { flex-shrink: 0; color: var(--muted); }
+.tracking-access-site-hint { flex-shrink: 0; }
 .tracking-access-modal .hint { margin: 8px 0; font-size: 12px; line-height: 1.5; }
+.tracking-access-modal .tracking-current-access .hint { margin-bottom: 0; }
 .tracking-access-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; scrollbar-gutter: stable; padding-right: 3px; }
 .tracking-access-modal .form-actions { flex-shrink: 0; margin-top: 12px; padding-top: 12px; }
 .tracking-access-groups { display: grid; gap: 6px; margin-block: 10px; }
