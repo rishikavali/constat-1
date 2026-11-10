@@ -269,6 +269,31 @@ describe("tracking group summaries", () => {
     expect(limitedCard).not.toContain("of 6 marked");
   });
 
+  it("counts viewable configured attendance without exposing a hidden employee roster", () => {
+    const older = shiftDay(now, -1);
+    state.db.employees = [];
+    state.db.attendance = [];
+    state.db.defaultTrackingEntries.push({
+      id: "configured-attendance-today", projectId: site, metricId: "attendance",
+      definition: defaultMetricConfiguration(state.db, site, "attendance"),
+      date: now, createdAt: stamp, updatedAt: stamp,
+      values: { date: now, employeeId: "employee-hidden", status: "Present" },
+    }, {
+      id: "configured-attendance-older", projectId: site, metricId: "attendance",
+      definition: defaultMetricConfiguration(state.db, site, "attendance"),
+      date: older, createdAt: stamp, updatedAt: stamp,
+      values: { date: older, employeeId: "employee-hidden", status: "Absent" },
+    });
+    state.role = "Employee";
+    state.trackingMetricIds = [];
+    state.trackingViewMetricIds = ["attendance"];
+    expect(card(render("Attendance"), "/attendance")).toContain("1 present · 0 absent");
+    expect(card(render("Attendance"), "/attendance")).not.toContain("marked");
+    expect(attendanceDayOverview(state.db, site, older, false, now)).toMatchObject({
+      present: 0, absent: 1, eligible: null,
+    });
+  });
+
   it("shows one custom card without inventing numerical values and keeps the empty-group path", () => {
     const definition: CustomTrackingDefinition = {
       ...custom("note"),

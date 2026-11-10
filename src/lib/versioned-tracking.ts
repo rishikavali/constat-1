@@ -277,7 +277,10 @@ export function legacyFieldValues(
 }
 // Projections are read-only inputs to the existing calculations; JSONB is the source of truth.
 // Only compatible fields feed the original calculations; unrelated editable fields do not disable them.
-export function projectVersionedEntries(db: Database): Database {
+export function projectVersionedEntries(
+  db: Database,
+  options: { retainAttendanceWithoutRoster?: boolean } = {},
+): Database {
   const next = { ...db };
   for (const entry of db.defaultTrackingEntries ?? []) {
     const id = entry.metricId,
@@ -396,15 +399,16 @@ export function projectVersionedEntries(db: Database): Database {
     if (!rows.some((r) => r.id === entry.id))
       next[collection] = [...rows, values] as never;
   }
-  next.attendance = next.attendance.filter(
-    (row) =>
-      !row.versionedEntryId ||
-      next.employees.some(
-        (employee) =>
-          employee.id === row.employeeId &&
-          employee.projectId === row.projectId,
-      ),
-  );
+  if (!options.retainAttendanceWithoutRoster)
+    next.attendance = next.attendance.filter(
+      (row) =>
+        !row.versionedEntryId ||
+        next.employees.some(
+          (employee) =>
+            employee.id === row.employeeId &&
+            employee.projectId === row.projectId,
+        ),
+    );
   return next;
 }
 export function versionedNumericSummaries(

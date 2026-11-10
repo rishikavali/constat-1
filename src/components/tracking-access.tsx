@@ -36,11 +36,15 @@ function CurrentAccessSummary({
   saved,
   siteAccess,
   error,
+  expanded,
+  onExpandedChange,
 }: {
   groups: Group[];
   saved: { viewIds: string[]; editIds: string[] } | null;
   siteAccess: SummarySiteAccess;
   error: string;
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
 }) {
   if (siteAccess === "loading")
     return <div className="tracking-current-access" role="status"><strong>Current access</strong><span>Checking site access…</span></div>;
@@ -57,7 +61,7 @@ function CurrentAccessSummary({
 
   const access = currentTrackingAccess(groups, saved, siteAccess === "readOnly");
   return <div className="tracking-current-access">
-    <details>
+    <details open={expanded} onToggle={event => onExpandedChange(event.currentTarget.open)}>
       <summary>
         <strong>Current access</strong>
         <span>{access.counts.edit} can edit · {access.counts.view} view only · {access.counts.none} no access</span>
@@ -279,6 +283,7 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
   const [editIds, setEditIds] = useState<string[]>([]);
   const [assignmentId, setAssignmentId] = useState("");
   const [opened, setOpened] = useState<{ viewIds: string[]; editIds: string[] } | null>(null);
+  const [summaryExpanded, setSummaryExpanded] = useState(false);
   const savingRef = useRef(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -453,7 +458,8 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
   useImperativeHandle(ref, () => ({ isDirty, save }));
   return (
     <>
-      <CurrentAccessSummary groups={groups} saved={assignmentId ? opened : null} siteAccess={summarySiteAccess} error={error} />
+      <CurrentAccessSummary groups={groups} saved={assignmentId ? opened : null} siteAccess={summarySiteAccess} error={error}
+        expanded={summaryExpanded} onExpandedChange={setSummaryExpanded} />
       <p className="hint tracking-access-site-hint">Your workspace site stays unchanged.</p>
       <div className="tracking-access-body">
         <p className="hint">

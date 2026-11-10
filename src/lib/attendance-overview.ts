@@ -17,7 +17,7 @@ export function attendanceDayOverview(
     row.projectId === projectId && row.metricId === "attendance" && row.date === day,
   );
   const projected = hasConfiguredAttendance || (canViewRoster && day === today && configuredPeople.length)
-    ? projectVersionedEntries(db)
+    ? projectVersionedEntries(db, { retainAttendanceWithoutRoster: true })
     : db;
   const saved = new Map<string, TechnicalAttendance>();
   const records = new Map<string, TechnicalAttendance>(
