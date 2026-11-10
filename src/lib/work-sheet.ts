@@ -12,10 +12,11 @@ export function isWorkItem(definition: CustomTrackingDefinition) {
     fields.some(field => field.id === WORK_REMOVED && field.dataType === "yes_no");
 }
 
-export function workItemTotals(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[], date?: string) {
+function totalsForDates(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[], from: string, to: string) {
   const totals = new Map<string, number>();
   for (const entry of entries) {
-    if (entry.projectId !== definition.projectId || entry.definitionId !== definition.id || (date && entry.date !== date)) continue;
+    if (entry.projectId !== definition.projectId || entry.definitionId !== definition.id ||
+      (from && entry.date < from) || (to && entry.date > to)) continue;
     const values = entryParameterValues(entry);
     if (values[WORK_REMOVED] === "Yes") continue;
     const quantity = values[WORK_QUANTITY];
@@ -25,6 +26,14 @@ export function workItemTotals(definition: CustomTrackingDefinition, entries: Cu
     totals.set(field.unit, (totals.get(field.unit) ?? 0) + Number(quantity));
   }
   return [...totals].map(([unit, quantity]) => ({ unit, quantity }));
+}
+
+export function workItemTotals(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[], date?: string) {
+  return totalsForDates(definition, entries, date ?? "", date ?? "");
+}
+
+export function workItemTotalsForRange(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[], from: string, to: string) {
+  return totalsForDates(definition, entries, from, to);
 }
 
 export function legacyWorkTotals(entries: VersionedTrackingEntry[]) {

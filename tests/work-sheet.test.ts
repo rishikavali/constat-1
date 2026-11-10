@@ -3,7 +3,7 @@ import { createSeed } from "@/lib/seed";
 import { Repository } from "@/lib/repository";
 import { siteTrackingWorkspace, workspaceTrackingItems } from "@/lib/tracking-workspace";
 import { customMetricSnapshot, type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/custom-tracking";
-import { isWorkItem, legacyWorkTotals, workItemTotals, WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
+import { isWorkItem, legacyWorkTotals, workItemTotals, workItemTotalsForRange, WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
 import { visibleWorkItems } from "@/lib/work-item-selection";
 import { visibleTrackingGroups } from "@/lib/tracking-group-navigation";
@@ -105,6 +105,12 @@ describe("Work Sheet identity and totals", () => {
     expect(workItemTotals(tonnes, [a, b, c])).toEqual([{ unit: "m³", quantity: 8 }, { unit: "tonnes", quantity: 2 }]);
     expect(workItemTotals(tonnes, [a, { ...b, values: { ...b.values!, [WORK_REMOVED]: "Yes" } }, c]))
       .toEqual([{ unit: "m³", quantity: 3 }, { unit: "tonnes", quantity: 2 }]);
+    expect(workItemTotalsForRange(tonnes, [a, b, c], "2026-11-01", "2026-11-09"))
+      .toEqual([{ unit: "m³", quantity: 5 }, { unit: "tonnes", quantity: 2 }]);
+    expect(workItemTotalsForRange(tonnes, [a, { ...b, values: { ...b.values!, [WORK_REMOVED]: "Yes" } }, c], "2026-11-01", "2026-11-09"))
+      .toEqual([{ unit: "tonnes", quantity: 2 }]);
+    expect(workItemTotalsForRange(tonnes, [{ ...a, projectId: "other-site" }, b, c], "2026-10-01", "2026-11-09"))
+      .toEqual([{ unit: "m³", quantity: 5 }, { unit: "tonnes", quantity: 2 }]);
   });
 
   it("counts legacy rows once by stable work type, and leaves unmatched rows for history", () => {

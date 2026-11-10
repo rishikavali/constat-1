@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createSeed } from "../src/lib/seed";
+import { createDemoSeed, createSeed } from "../src/lib/seed";
+import { DEMO_EARTH_WORK_ID } from "../src/lib/demo-sample";
 import { defaultMetricConfiguration } from "../src/lib/default-tracking";
 import { siteTrackingWorkspace } from "../src/lib/tracking-workspace";
 import {
@@ -61,7 +62,7 @@ describe("personal Dashboard totals", () => {
       customItems: [{ definitionId: "custom-hours", group: "Daily Work" }],
     }];
     const total = dashboardTotalOptions(db, site, null).find((row) => row.id === "summary:custom-hours:value:hours");
-    expect(total).toMatchObject({ group: "Daily Work", label: "Pump hours", unit: "hours" });
+    expect(total).toMatchObject({ group: "Work Log", label: "Pump hours", unit: "hours" });
     expect(dashboardTotalOptions(db, site, ["diesel"]).some((row) => row.id === total?.id)).toBe(false);
     db.customTrackingDefinitions.find((row) => row.id === "custom-hours")!.status = "Inactive";
     expect(dashboardTotalOptions(db, site, null).some((row) => row.id === total?.id)).toBe(false);
@@ -105,5 +106,20 @@ describe("personal Dashboard totals", () => {
     const options = dashboardTotalOptions(db, site, null);
     expect(options.filter((row) => row.id === "diesel:filled")).toHaveLength(1);
     expect(options.some((row) => row.id === "summary:default:diesel:litres:L")).toBe(false);
+  });
+
+  it("offers active permitted Work Sheet items even when their quantity field is not a generic dashboard total", () => {
+    const db = createDemoSeed("data:image/png;base64,test");
+    const site = db.projects[0].id;
+    const id = `work-item:${DEMO_EARTH_WORK_ID}`;
+    const all = dashboardTotalOptions(db, site, null);
+    expect(all.find(row => row.id === id)).toMatchObject({ group: "Work Log", label: "Earth Work · quantity executed", unit: "m³" });
+    expect(all.some(row => row.id.includes(`${DEMO_EARTH_WORK_ID}:${"work_sheet_quantity"}`))).toBe(false);
+    expect(visibleDashboardTotalIds(all, null).has(id)).toBe(true);
+    expect(visibleDashboardTotalIds(all, []).has(id)).toBe(false);
+    expect(dashboardTotalOptions(db, site, ["work-log"]).some(row => row.id === id)).toBe(false);
+    expect(dashboardTotalOptions(db, site, [`custom:${DEMO_EARTH_WORK_ID}`]).some(row => row.id === id)).toBe(true);
+    db.customTrackingDefinitions.find(row => row.id === DEMO_EARTH_WORK_ID)!.status = "Inactive";
+    expect(dashboardTotalOptions(db, site, null).some(row => row.id === id)).toBe(false);
   });
 });

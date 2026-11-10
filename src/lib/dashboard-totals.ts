@@ -4,6 +4,8 @@ import { customMetricSummaries } from "./custom-tracking";
 import { defaultMetricConfiguration, defaultMetricSummaries, materialMetricIds, type DefaultMetricId } from "./default-tracking";
 import { visibleTrackingGroups } from "./tracking-group-navigation";
 import { trackingItems } from "./tracking-workspace";
+import { metricParameters } from "./custom-tracking";
+import { isWorkItem, WORK_QUANTITY } from "./work-sheet";
 
 export type DashboardTotalOption = {
   id: string;
@@ -58,7 +60,7 @@ export function dashboardTotalOptions(
         add("workforce:combined", named("Recorded workforce", "recorded workforce"), "people / person-days");
     }
     if (id === "labour" && field("count"))
-      add("workforce:labour", named(fieldName("count"), fieldName("count")), "people / person-days");
+      add("workforce:labour", named("Labourers", fieldName("count")), "people / person-days");
     if (id === "diesel" && field("litres")) {
       add("diesel:filled", named(fieldName("litres"), fieldName("litres")), field("litres")?.unit ?? "L");
       if (field("costPerLitre")) add("diesel:cost", named("Diesel cost", "fuel cost"), "₹");
@@ -66,9 +68,9 @@ export function dashboardTotalOptions(
     if (id === "stores" && field("used", "text"))
       add("operations:equipment", named("Equipment usage", "equipment usage"), "items / equipment-days");
     if (id === "accounts" && field("amount"))
-      add("operations:expenses", named("Site expenses", "expenses"), field("amount")?.unit ?? "₹");
+      add("operations:expenses", named("Recorded site expenses", "expenses"), field("amount")?.unit ?? "₹");
     if (id === "issues" && field("status", "text"))
-      add("operations:issues", named("Open site issues", "open issues"));
+      add("operations:issues", named("Open issues", "open issues"));
     if (id === "steel" && field("quantity") && field("type", "text"))
       add("operations:steel", named("Steel consumed", "consumed"), field("quantity")?.unit ?? "tonnes");
 
@@ -82,9 +84,17 @@ export function dashboardTotalOptions(
       if (canonicalDashboardTotalId(totalId) !== totalId) continue;
       add(totalId, summary.label, summary.unit);
     }
-    if (id.startsWith("custom:")) for (const summary of customSummaries) {
-      if (summary.definition.id !== id.slice(7)) continue;
-      add(`summary:${summary.key}`, summary.label, summary.unit);
+    if (id.startsWith("custom:")) {
+      const definition = db.customTrackingDefinitions.find(row => row.projectId === projectId && row.id === id.slice(7));
+      if (group.id === "Daily Work" && definition && definition.status === "Active" && isWorkItem(definition)) {
+        const quantity = metricParameters(definition).find(parameter => parameter.id === WORK_QUANTITY);
+        add(`work-item:${definition.id}`, `${item.label} · quantity executed`, quantity?.unit ?? "");
+      }
+      for (const summary of customSummaries) {
+        if (summary.definition.id !== id.slice(7) ||
+          (definition && isWorkItem(definition) && summary.key.includes(`:${WORK_QUANTITY}:`))) continue;
+        add(`summary:${summary.key}`, summary.label, summary.unit);
+      }
     }
   }
   return result;

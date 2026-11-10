@@ -1376,6 +1376,20 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .dashboard-page .dashboard-section-empty p { margin: 0; }
 .dashboard-page .dashboard-section-empty a { margin-top: 6px; }
 .dashboard-page .dashboard-missing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.dashboard-standing-results { display: grid; gap: 18px; min-width: 0; }
+.dashboard-standing-section { min-width: 0; }
+.dashboard-standing-section .section-heading { margin: 0 0 10px; }
+.dashboard-standing-section .stats-grid { margin-bottom: 0; }
+.dashboard-standing-results .dashboard-workforce-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dashboard-standing-results .dashboard-diesel-stats,
+.dashboard-standing-results .dashboard-expense-stats { grid-template-columns: minmax(0, 1fr); }
+.dashboard-standing-results .dashboard-additional-totals .stats-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+.dashboard-work-executed .numeric { text-align: right; }
+.dashboard-work-executed td { overflow-wrap: anywhere; }
+.dashboard-standing-empty { padding: 16px; color: var(--muted); font-size: 13px; }
+.dashboard-standing-stat-link { display: block; color: inherit; text-decoration: none; }
+.dashboard-standing-stat-link:hover .stat { border-color: var(--border-strong); }
+.dashboard-standing-stat-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; border-radius: 7px; }
 :root[data-theme="dark"] .dashboard-page .stat,
 :root[data-theme="dark"] .dashboard-page .panel,
 :root[data-theme="dark"] .dashboard-page .dashboard-section-empty {
