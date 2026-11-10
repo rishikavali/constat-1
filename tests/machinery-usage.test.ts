@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createSeed } from "../src/lib/seed";
 import { defaultMetricConfiguration } from "../src/lib/default-tracking";
 import { dashboardTotalOptions, visibleDashboardTotalIds } from "../src/lib/dashboard-totals";
-import { machineryUsageDrafts, machineryUsageForDate, machineryUsageTotals, machineryUsageValues } from "../src/lib/machinery-usage";
+import { acknowledgeMachineryUsageEntry, machineryUsageDrafts, machineryUsageForDate, machineryUsageTotals, machineryUsageUnitIsLocked, machineryUsageValues, pendingMachineryUsageDrafts } from "../src/lib/machinery-usage";
 
 const setup = () => {
   const db = createSeed("data:image/png;base64,test");
@@ -30,6 +30,40 @@ describe("Daily Machinery Usage", () => {
     expect(machineryUsageValues({ ...draft, status: "Used", method: "Direct entry", unit: "Kilometres", quantity: "0" }, "2026-11-09").quantity).toBe("0");
     expect(() => machineryUsageValues({ ...draft, status: "Used", unit: "Hours", opening: "1254", closing: "1248" }, "2026-11-09")).toThrow(/Closing reading is below opening/);
     expect(() => machineryUsageValues({ ...draft, status: "Used", method: "Direct entry", unit: "Hours", quantity: "-1" }, "2026-11-09")).toThrow(/zero or greater/);
+  });
+
+  it("lets a saved unmetered row become Used while retaining a historical unit when present", () => {
+    const { db, site, excavator } = setup();
+    excavator.meterUnit = "";
+    const definition = defaultMetricConfiguration(db, site, "daily-machinery-usage");
+    const saved = { id: "saved-unused", projectId: site, metricId: "daily-machinery-usage" as const, definition,
+      date: "2026-11-09", values: { date: "2026-11-09", machineId: excavator.id, machineName: excavator.name,
+        status: "Not used", method: "", unit: "", opening: "", closing: "", quantity: "", remarks: "" },
+      createdAt: "2026-11-09T12:00:00.000Z", updatedAt: "2026-11-09T12:00:00.000Z" };
+    db.defaultTrackingEntries.push(saved);
+    const draft = machineryUsageDrafts(db, site, saved.date).find(row => row.machineId === excavator.id)!;
+    expect(machineryUsageUnitIsLocked(draft)).toBe(false);
+    expect(machineryUsageValues({ ...draft, status: "Used", method: "Direct entry", unit: "Hours", quantity: "3" }, saved.date).unit).toBe("Hours");
+    saved.values.status = "Not recorded";
+    expect(machineryUsageUnitIsLocked(machineryUsageDrafts(db, site, saved.date).find(row => row.machineId === excavator.id)!)).toBe(false);
+    saved.values.status = "Used";
+    saved.values.unit = "Kilometres";
+    const historical = machineryUsageDrafts(db, site, saved.date).find(row => row.machineId === excavator.id)!;
+    expect(machineryUsageUnitIsLocked(historical)).toBe(true);
+    expect(() => machineryUsageValues({ ...historical, unit: "Hours", method: "Direct entry", quantity: "3" }, saved.date)).toThrow(/Preserve the saved Kilometres unit/);
+  });
+
+  it("keeps successful rows acknowledged when a later row fails, so retry includes only the unsaved row", () => {
+    const { db, site } = setup();
+    const date = "2026-11-09";
+    const drafts = machineryUsageDrafts(db, site, date);
+    const marked = drafts.slice(0, 2).map((row, index) => ({ ...row, status: "Not used" as const, remarks: `Row ${index + 1}` }));
+    expect(pendingMachineryUsageDrafts(marked, date)).toHaveLength(2);
+    const saved = { id: "first-saved", projectId: site, metricId: "daily-machinery-usage" as const,
+      definition: defaultMetricConfiguration(db, site, "daily-machinery-usage"), date,
+      values: machineryUsageValues(marked[0], date), createdAt: "2026-11-09T12:00:00.000Z", updatedAt: "2026-11-09T12:00:00.000Z" };
+    const retryDrafts = acknowledgeMachineryUsageEntry(marked, saved);
+    expect(pendingMachineryUsageDrafts(retryDrafts, date).map(row => row.machineId)).toEqual([marked[1].machineId]);
   });
 
   it("keeps inactive historical machines, replaces a same-day contribution, and separates units", () => {

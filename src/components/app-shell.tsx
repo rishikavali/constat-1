@@ -502,7 +502,7 @@ export function AppShell() {
         <WorkRecordsPage key={`${projectId}:${pathname}`} projectId={projectId} kind={pathname === "/work-log" ? "work-log" : "daily-work-notes"} />
       </CloudDomainGate>
     ) : pathname === "/daily-machinery-usage" ? (
-      <CloudDomainGate domains={["machinery", "customTracking"]}>
+      <CloudDomainGate domains={["customTracking"]}>
         <DailyMachineryUsagePage key={projectId} projectId={projectId} />
       </CloudDomainGate>
     ) : pathname === "/custom-tracking" ||

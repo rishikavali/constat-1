@@ -50,7 +50,6 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   })));
   const workLines = (report.diary?.values.works ?? "").split("\n").map(line => line.trim()).filter(Boolean);
   const machineryRows = useMemo(() => machineryUsageForDate(db, projectId, date), [db, projectId, date]);
-  const machineryStatus = domainStatus("machinery");
   const machineryEntryStatus = domainStatus("customTracking");
 
   return <section className="panel dashboard-daily-report" aria-labelledby="today-on-site-title">
@@ -81,8 +80,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
         {(showPresent || showAbsent) && report.attendance && <Link className="daily-report-text-link" href={`/attendance?viewDate=${date}`}>View attendance →</Link>}
       </section>)}
 
-    {showMachinery && (machineryStatus !== "ready" ? domainMessage("machinery", machineryStatus, "Machinery") :
-      machineryEntryStatus !== "ready" ? domainMessage("customTracking", machineryEntryStatus, "Machinery usage") :
+    {showMachinery && (machineryEntryStatus !== "ready" ? domainMessage("customTracking", machineryEntryStatus, "Machinery usage") :
       <section className="daily-report-section" aria-labelledby="daily-report-machinery">
         <h2 id="daily-report-machinery">Machinery usage</h2>
         <p><strong>{new Set(machineryRows.map(row => row.values.machineId)).size}</strong> machines marked Used</p>

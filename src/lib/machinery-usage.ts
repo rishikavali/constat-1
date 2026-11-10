@@ -40,10 +40,10 @@ export function machineryUsageMachines(db: Database, projectId: string): Machine
   }).map(row => ({ id: row.id, name: row.name, meterUnit: row.meterUnit === "Hours" || row.meterUnit === "Kilometres" ? row.meterUnit : "", status: row.status }));
 }
 
-export function machineryUsageDrafts(db: Database, projectId: string, date: string): MachineryUsageDraft[] {
+export function machineryUsageDrafts(db: Database, projectId: string, date: string, fleet?: MachineryUsageMachine[]): MachineryUsageDraft[] {
   const saved = machineryUsageEntries(db, projectId).filter(row => row.date === date);
   const byMachine = new Map(saved.map(row => [row.values.machineId, row]));
-  const machines = machineryUsageMachines(db, projectId);
+  const machines = fleet ?? machineryUsageMachines(db, projectId);
   const active = machines.filter(machine => machine.status === "Active");
   const inactiveWithHistory = machines.filter(machine => machine.status !== "Active" && byMachine.has(machine.id));
   const known = new Set(machines.map(machine => machine.id));
@@ -73,7 +73,10 @@ export function machineryUsageValues(draft: MachineryUsageDraft, date: string): 
   const common = { date, machineId: draft.machineId, machineName: draft.machineName.trim(), status: draft.status, remarks: draft.remarks.trim() };
   if (draft.status !== "Used") return { ...common, method: "", unit: "", opening: "", closing: "", quantity: "" };
   if (!draft.unit) throw new Error(`Choose Hours or Kilometres for ${draft.machineName}.`);
-  if (!draft.saved && draft.configuredUnit && draft.unit !== draft.configuredUnit)
+  const savedUnit = draft.saved?.values.unit;
+  if ((savedUnit === "Hours" || savedUnit === "Kilometres") && draft.unit !== savedUnit)
+    throw new Error(`Preserve the saved ${savedUnit} unit for ${draft.machineName}.`);
+  if (savedUnit !== "Hours" && savedUnit !== "Kilometres" && draft.configuredUnit && draft.unit !== draft.configuredUnit)
     throw new Error(`Use ${draft.configuredUnit} for ${draft.machineName}.`);
   const numeric = (value: string, label: string) => {
     if (!value.trim()) throw new Error(`${label} is required for ${draft.machineName}.`);
@@ -90,6 +93,23 @@ export function machineryUsageValues(draft: MachineryUsageDraft, date: string): 
   }
   const quantity = numeric(draft.quantity, "Usage");
   return { ...common, method: "Direct entry", unit: draft.unit, opening: "", closing: "", quantity: String(quantity) };
+}
+
+export function machineryUsageUnitIsLocked(draft: MachineryUsageDraft) {
+  const savedUnit = draft.saved?.values.unit;
+  return !!draft.configuredUnit || savedUnit === "Hours" || savedUnit === "Kilometres";
+}
+
+export function pendingMachineryUsageDrafts(drafts: MachineryUsageDraft[], date: string) {
+  return drafts.filter(row => {
+    if (!row.saved) return row.status !== "Not recorded";
+    const values = machineryUsageValues(row, date);
+    return Object.entries(values).some(([key, value]) => row.saved?.values[key] !== value);
+  });
+}
+
+export function acknowledgeMachineryUsageEntry(drafts: MachineryUsageDraft[], saved: VersionedTrackingEntry) {
+  return drafts.map(row => row.machineId === saved.values.machineId ? { ...row, saved } : row);
 }
 
 export function machineryUsageForDate(db: Database, projectId: string, date: string) {

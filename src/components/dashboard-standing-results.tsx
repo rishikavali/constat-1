@@ -83,7 +83,6 @@ export function DashboardStandingResults({
   const materialsStatus = statusFor("materials");
   const issuesStatus = statusFor("issues");
   const customStatus = statusFor("customTracking");
-  const machineryStatus = statusFor("machinery");
   const machineryTotals = useMemo(() => machineryUsageTotals(db, projectId, from, to), [db, projectId, from, to]);
   const issueCount = operations.open + operations.inProgress;
   const numericSummaries = useMemo(() => [
@@ -129,8 +128,7 @@ export function DashboardStandingResults({
 
     {show("machinery-usage:standing") && <section className="dashboard-standing-section" aria-labelledby="dashboard-machinery-usage-title">
       <div className="section-heading"><h2 id="dashboard-machinery-usage-title">Machinery usage</h2><Link href="/daily-machinery-usage">Open daily usage <ArrowUpRight size={15} /></Link></div>
-      {machineryStatus !== "ready" ? <DomainFeedback domain="machinery" label="Machinery" status={machineryStatus} /> :
-        customStatus !== "ready" ? <DomainFeedback domain="customTracking" label="Machinery usage" status={customStatus} /> :
+      {customStatus !== "ready" ? <DomainFeedback domain="customTracking" label="Machinery usage" status={customStatus} /> :
         machineryTotals.length ? <div className="panel table-scroll"><table><thead><tr><th>Machine</th><th className="numeric">Usage in period</th></tr></thead>
           <tbody>{machineryTotals.map(row => <tr key={`${row.machineId}:${row.unit}`}><td><Link href="/daily-machinery-usage">{row.machineName}</Link></td>
             <td className="numeric">{number(row.quantity)} {row.unit === "Hours" ? "h" : "km"}</td></tr>)}</tbody></table></div> :
