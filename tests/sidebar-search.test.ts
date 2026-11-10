@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createSeed } from "@/lib/seed";
-import { searchSidebarGroups } from "@/lib/sidebar-search";
+import { searchSidebarGroups, trackingSearchEmptyMessage } from "@/lib/sidebar-search";
 import {
   siteTrackingWorkspace,
   workspaceTrackingGroups,
@@ -39,6 +39,13 @@ const visibleTracking = (groups: ReturnType<typeof searchSidebarGroups>) =>
   groups.filter((g) => !g.hidden && !["dashboard", "settings"].includes(g.id));
 
 describe("sidebar group and metric search", () => {
+  it("distinguishes an unassigned site from a search with no matches", () => {
+    expect(trackingSearchEmptyMessage("", true, [])).toBe(
+      "No tracking access assigned for this site. Ask your site administrator for access.",
+    );
+    expect(trackingSearchEmptyMessage("steel", true, [])).toBe("No matching groups or metrics");
+    expect(trackingSearchEmptyMessage("", true, ["attendance"])).toBe("No active tracking groups or metrics for this site.");
+  });
   it("matches a group case-insensitively with surrounding spaces and keeps all visible metrics", () => {
     const { navigation } = fixture();
     const result = visibleTracking(

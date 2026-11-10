@@ -1,6 +1,11 @@
 import { initialAccountCategories } from "./operations-models";
 import { Database, emptyDatabase } from "./models";
 import { shiftDay, today } from "./format";
+import { customMetricSnapshot, type CustomTrackingDefinition } from "./custom-tracking";
+import { defaultMetricConfiguration } from "./default-tracking";
+import { DEMO_EARTH_WORK_ID, DEMO_PROJECT_ID } from "./demo-sample";
+import { siteTrackingWorkspace } from "./tracking-workspace";
+import { WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED } from "./work-sheet";
 export function samplePhoto(kind: "meter" | "bill" = "meter") {
   const c = document.createElement("canvas");
   c.width = 640;
@@ -35,7 +40,8 @@ export function createSeed(photo: string, billPhoto: string = photo): Database {
   const db = emptyDatabase(),
     stamp = new Date().toISOString(),
     base = (id: string) => ({ id, createdAt: stamp, updatedAt: stamp }),
-    projectId = "project-demo";
+    projectId = DEMO_PROJECT_ID,
+    sampleDay = today();
   db.companies = [{ ...base("company-demo"), name: "ABC Constructions" }];
   db.projects = [
     {
@@ -46,7 +52,7 @@ export function createSeed(photo: string, billPhoto: string = photo): Database {
       siteName: "Block A · Hyderabad",
       location: "Hyderabad, Telangana",
       description: "A 12-storey residential development.",
-      startDate: shiftDay(today(), -120),
+      startDate: shiftDay(sampleDay, -120),
       status: "Active",
     },
   ];
@@ -99,7 +105,7 @@ export function createSeed(photo: string, billPhoto: string = photo): Database {
     status: "Active",
   }));
   for (let day = 6; day >= 0; day--) {
-    const date = shiftDay(today(), -day);
+    const date = shiftDay(sampleDay, -day);
     db.labour.push({
       ...base(`labour-${day}`),
       projectId,
@@ -155,7 +161,7 @@ export function createSeed(photo: string, billPhoto: string = photo): Database {
         area: "",
         legacyAreaMissing: false,
         quantity: [42, 1000, 80, 65][i],
-        date: shiftDay(today(), -6),
+        date: shiftDay(sampleDay, -6),
         supplier: [
           "Deccan Steel",
           "UltraTech Distributor",
@@ -174,7 +180,7 @@ export function createSeed(photo: string, billPhoto: string = photo): Database {
         area: material === "Steel" ? "Foundation" : "",
         legacyAreaMissing: false,
         quantity: [17, 430, 45, 20][i],
-        date: today(),
+        date: sampleDay,
         supplier: "",
         reference: "",
         vehicle: "",
@@ -229,7 +235,7 @@ export function createSeed(photo: string, billPhoto: string = photo): Database {
     status: "Active",
   }));
   for (let day = 2; day >= 0; day--) {
-    const date = shiftDay(today(), -day);
+    const date = shiftDay(sampleDay, -day);
     db.storeUsage.push({
       ...base(`usage-${day}`),
       projectId,
@@ -268,7 +274,7 @@ export function createSeed(photo: string, billPhoto: string = photo): Database {
     ...base("usage-vibrator"),
     projectId,
     storeItemId: "store-vibrator",
-    date: today(),
+    date: sampleDay,
     used: "No",
     quantity: null,
     team: "",
@@ -280,7 +286,7 @@ export function createSeed(photo: string, billPhoto: string = photo): Database {
       ...base("account-receipt"),
       projectId,
       entryNumber: "SITE-0001",
-      date: shiftDay(today(), -2),
+      date: shiftDay(sampleDay, -2),
       type: "Receipt",
       categoryId: "category-7",
       description: "Site cash advance",
@@ -295,7 +301,7 @@ export function createSeed(photo: string, billPhoto: string = photo): Database {
       ...base("account-expense"),
       projectId,
       entryNumber: "SITE-0002",
-      date: today(),
+      date: sampleDay,
       type: "Expense",
       categoryId: "category-0",
       description: "Diesel purchase",
@@ -311,7 +317,7 @@ export function createSeed(photo: string, billPhoto: string = photo): Database {
     {
       ...base("issue-machine"),
       projectId,
-      date: today(),
+      date: sampleDay,
       time: "09:15",
       type: "Machinery Breakdown",
       title: "Hydraulic pressure dropped",
@@ -327,5 +333,43 @@ export function createSeed(photo: string, billPhoto: string = photo): Database {
       resolvedDate: "",
     },
   ];
+  return db;
+}
+
+export function createDemoSeed(photo: string, billPhoto: string = photo): Database {
+  const db = createSeed(photo, billPhoto);
+  const projectId = DEMO_PROJECT_ID;
+  const sampleDay = db.labour.find(row => row.id === "labour-0")?.date ?? today();
+  const stamp = new Date().toISOString();
+  const base = (id: string) => ({ id, createdAt: stamp, updatedAt: stamp });
+  const earthWork: CustomTrackingDefinition = {
+    ...base(DEMO_EARTH_WORK_ID), projectId, name: "Earth Work", description: "",
+    status: "Active", dataType: "text", unit: "", showOnDashboard: false,
+    parameters: [
+      { id: WORK_QUANTITY, name: "Quantity executed", dataType: "number", unit: "m³", required: true, showOnDashboard: false },
+      { id: WORK_REMARKS, name: "Remarks", dataType: "text", unit: "", required: false, showOnDashboard: false },
+      { id: WORK_REMOVED, name: "Removed", dataType: "yes_no", unit: "", required: false, showOnDashboard: false },
+    ],
+  };
+  db.customTrackingDefinitions.push(earthWork);
+  db.trackingWorkspaces.push({
+    ...siteTrackingWorkspace(db, projectId),
+    customItems: [{ definitionId: earthWork.id, group: "Daily Work" }],
+  });
+  db.customTrackingEntries.push({
+    ...base("demo-earth-work-entry"), projectId, definitionId: earthWork.id,
+    definition: customMetricSnapshot(earthWork), date: sampleDay, value: "",
+    values: { [WORK_QUANTITY]: "12", [WORK_REMARKS]: "Pier footing excavation.", [WORK_REMOVED]: "No" },
+  });
+  db.defaultTrackingEntries.push({
+    ...base("demo-work-diary-entry"), projectId, metricId: "daily-work-notes",
+    definition: defaultMetricConfiguration(db, projectId, "daily-work-notes"), date: sampleDay,
+    values: { works: "Completed excavation for the pier footing.", remarks: "Illustrative demo entry." },
+    diaryPhotos: [{
+      id: "8a51be9e-219e-4483-9766-b39d6a9ea718",
+      path: "/images/demo-earth-work.jpg",
+      caption: "Pier footing excavation · illustrative demo photo",
+    }],
+  });
   return db;
 }

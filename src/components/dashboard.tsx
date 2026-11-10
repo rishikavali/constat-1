@@ -262,6 +262,7 @@ function DashboardResults({ projectId, options, visibleTotalIds, totalsReady }: 
   const totalLabel = (id: string) => options.find((option) => option.id === id)?.label ?? "";
   const {
     db,
+    role,
     readOnly,
     mode,
     selection,
@@ -352,6 +353,7 @@ function DashboardResults({ projectId, options, visibleTotalIds, totalsReady }: 
   const customStatus = statusFor("customTracking");
   const visibleItems = permittedTrackingItems(workspaceTrackingItems(db, projectId), viewMetricIds ?? trackingMetricIds);
   const allowedItems = new Set(visibleItems.map((item) => item.id));
+  const canOpenMetric = (id: string) => role === "Super Admin" || allowedItems.has(id);
   const workActivityIds = new Set(visibleItems
     .filter((item) => item.group === "Daily Work" && item.id.startsWith("custom:") &&
       db.customTrackingDefinitions.some((definition) => definition.projectId === projectId && definition.id === item.id.slice(7) && definition.status === "Active"))
@@ -406,7 +408,7 @@ function DashboardResults({ projectId, options, visibleTotalIds, totalsReady }: 
       href: "/accounts",
       detail: presence.expenses && showTotal("operations:expenses") ? `${number(accountEntries)} entries · ${money(operations.expenses)} expenses` : `${number(accountEntries)} account entries`,
     },
-    materialsStatus === "ready" && materialEntries > 0 && ["steel", "cement", "fine-aggregate", "coarse-aggregate"].some((id) => allowedItems.has(id)) && {
+    materialsStatus === "ready" && materialEntries > 0 && canOpenMetric("materials") && ["steel", "cement", "fine-aggregate", "coarse-aggregate"].some((id) => allowedItems.has(id)) && {
       id: "materials",
       label: groupText("Materials", "Materials"),
       href: "/materials",
@@ -475,9 +477,9 @@ function DashboardResults({ projectId, options, visibleTotalIds, totalsReady }: 
             </div>
           ) : <div className="dashboard-quiet-empty">
             <p>{workforceStatus === "ready" ? "No workforce records for this day." : "Workforce records are unavailable."}</p>
-            {workforceStatus === "ready" && <nav className="dashboard-workforce-links" aria-label="Workforce records">
-              <Link href="/attendance">View attendance</Link>
-              <Link href="/labour">View labour count</Link>
+            {workforceStatus === "ready" && (canOpenMetric("attendance") || canOpenMetric("labour")) && <nav className="dashboard-workforce-links" aria-label="Workforce records">
+              {canOpenMetric("attendance") && <Link href="/attendance">View attendance</Link>}
+              {canOpenMetric("labour") && <Link href="/labour">View labour count</Link>}
             </nav>}
           </div>}
         </section>}
@@ -739,9 +741,9 @@ function DashboardResults({ projectId, options, visibleTotalIds, totalsReady }: 
           <OperationsOverview projectId={projectId} from={from} to={to} options={options} visibleTotalIds={totalsReady ? visibleTotalIds : new Set()} />
           {materialsStatus === "ready" && stock.some((row) => presence.materials.has(row.material) && showTotal(`stock:${materialMetricIds[row.material]}:${row.unit}`)) && <div className="section-heading">
             <h2>{groupText("Materials", "Materials")} at a glance</h2>
-            <Link href="/inventory">
+            {canOpenMetric("inventory") && <Link href="/inventory">
               View inventory <ArrowUpRight size={15} />
-            </Link>
+            </Link>}
           </div>}
           {materialsStatus !== "ready" ? (
             <DomainFeedback
@@ -753,8 +755,8 @@ function DashboardResults({ projectId, options, visibleTotalIds, totalsReady }: 
             <DashboardEmptySection
               title="Material records"
               message="No material receipts or consumption entries yet."
-              href={readOnly ? undefined : "/materials"}
-              action={readOnly ? undefined : "View material records"}
+              href={readOnly || !canOpenMetric("materials") ? undefined : "/materials"}
+              action={readOnly || !canOpenMetric("materials") ? undefined : "View material records"}
             />
           ) : !stock.some((row) => presence.materials.has(row.material)) ? (
             <DashboardEmptySection
@@ -785,9 +787,9 @@ function DashboardResults({ projectId, options, visibleTotalIds, totalsReady }: 
               <>
                 <div className="section-heading">
                   <h2>Material inventory</h2>
-                  <Link href="/materials">
+                  {canOpenMetric("materials") && <Link href="/materials">
                     Open material log <ArrowUpRight size={15} />
-                  </Link>
+                  </Link>}
                 </div>
                 <Inventory projectId={projectId} recordedOnly />
                 <p className="hint">
@@ -796,10 +798,10 @@ function DashboardResults({ projectId, options, visibleTotalIds, totalsReady }: 
                 </p>
               </>
             )}
-          {(costsStatus === "ready" && !presence.diesel ||
+          {(costsStatus === "ready" && !presence.diesel && canOpenMetric("diesel") ||
             workStatus === "ready" && customStatus === "ready" && hasOtherOperations && !presence.work && configuredWorkCount === 0 && workActivityIds.size > 0) && (
             <div className="dashboard-missing-grid">
-              {costsStatus === "ready" && !presence.diesel && (
+              {costsStatus === "ready" && !presence.diesel && canOpenMetric("diesel") && (
                 <DashboardEmptySection title="Diesel" message="No entries for this period."
                   href="/diesel" action="View diesel log" />
               )}

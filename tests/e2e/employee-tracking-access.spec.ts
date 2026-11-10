@@ -14,6 +14,7 @@ test("three tracking levels control record navigation and actions after refresh"
   await access.getByRole("combobox", { name: "Daily Attendance access" }).selectOption("view");
   await access.getByRole("button", { name: /Work Log/ }).click();
   await access.getByRole("combobox", { name: "Work Sheet access" }).selectOption("edit");
+  await access.getByRole("combobox", { name: "Work Diary access" }).selectOption("none");
   await access.getByRole("button", { name: "Save tracking access" }).click();
   await page.getByRole("button", { name: "Open account menu" }).click();
   await page.getByRole("button", { name: "Logout" }).click();

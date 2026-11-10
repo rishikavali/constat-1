@@ -10,6 +10,7 @@ import { StorageAdapter } from "./repository";
 import { seedAccounts } from "./auth-seed";
 import { hashPassword, verifyPassword } from "./passwords";
 import { newId } from "./id";
+import { DEMO_PROJECT_ID, withDemoEmployeeTrackingAccess } from "./demo-sample";
 export const AUTH_KEY = "constat.accounts.v1";
 export const SESSION_KEY = "constat.session.v1";
 type Snapshot = {
@@ -75,11 +76,12 @@ export class AuthRepository {
     };
     this.listeners.forEach((f) => f());
   }
-  async hydrate(projectId: string) {
+  async hydrate(projectId: string, freshDemoSample = false) {
     const raw = this.storage.read();
     if (raw) this.db = authDatabaseSchema.parse(JSON.parse(raw));
     else {
-      const seed = await seedAccounts(projectId);
+      const accounts = await seedAccounts(projectId);
+      const seed = freshDemoSample ? withDemoEmployeeTrackingAccess(accounts, projectId) : accounts;
       const latest = this.storage.read();
       this.db = latest ? authDatabaseSchema.parse(JSON.parse(latest)) : seed;
       if (!latest) this.storage.write(JSON.stringify(seed));
@@ -160,6 +162,12 @@ export class AuthRepository {
     this.sessionId = id;
     this.emit();
     return this.snapshot.user!;
+  }
+  restoreDemoSampleAccess(projectId: string) {
+    const admin = this.admin();
+    if (admin.id !== "user-demo-admin" || projectId !== DEMO_PROJECT_ID)
+      throw new Error("Sample access can only be reloaded in the browser-local demo.");
+    this.commit(withDemoEmployeeTrackingAccess(this.db, projectId));
   }
   logout() {
     this.session.write("");

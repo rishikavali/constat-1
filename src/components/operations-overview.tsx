@@ -10,6 +10,7 @@ import { useStore } from "./store";
 import { Stat, Badge, Button } from "./ui";
 import { OperationChart } from "./operation-charts";
 import type { DashboardTotalOption } from "@/lib/dashboard-totals";
+import { visibleTrackingGroups } from "@/lib/tracking-group-navigation";
 export function OperationsOverview({
   projectId,
   from,
@@ -25,6 +26,7 @@ export function OperationsOverview({
 }) {
   const {
     db,
+    role,
     readOnly,
     mode,
     selection,
@@ -32,7 +34,13 @@ export function OperationsOverview({
     refreshDailyWork,
     cloudDomains,
     refreshCloudDomain,
+    trackingViewMetricIds,
+    trackingMetricIds,
   } = useStore();
+  const viewMetricIds = trackingViewMetricIds ?? trackingMetricIds ?? null;
+  const canOpenMetric = (id: string) => role === "Super Admin" || viewMetricIds?.includes(id) === true;
+  const canOpenWorkGroup = (role === "Super Admin" || viewMetricIds !== null) &&
+    visibleTrackingGroups(db, projectId, viewMetricIds, false).some(group => group.id === "Daily Work");
   const s = operationsStatistics(db, projectId, from, to);
   const presence = dashboardPresence(db, projectId, from, to);
   const [expanded, setExpanded] = useState(false);
@@ -88,8 +96,8 @@ export function OperationsOverview({
         <DashboardEmptySection
           title="Site operations"
           message="No work, equipment use, expenses or consumption entries in this period, and no site issues yet."
-          href={readOnly ? undefined : "/work-activities"}
-          action={readOnly ? undefined : "View daily work"}
+          href={readOnly || !canOpenWorkGroup ? undefined : "/work-activities"}
+          action={readOnly || !canOpenWorkGroup ? undefined : "View daily work"}
         />
       </section>
     );
@@ -254,7 +262,7 @@ export function OperationsOverview({
               ) : s.recentWork.length ? (
                 s.recentWork.map((r) => (
                   <p key={r.id}>
-                    <Link href="/work">{r.description}</Link>
+                    {canOpenMetric("work") ? <Link href="/work">{r.description}</Link> : r.description}
                     <Badge>{r.status}</Badge>
                   </p>
                 ))
@@ -286,7 +294,7 @@ export function OperationsOverview({
                   {s.recentIssues.length ? (
                     s.recentIssues.map((r) => (
                       <p key={r.id}>
-                        <Link href="/issues">{r.title}</Link>
+                        {canOpenMetric("issues") ? <Link href="/issues">{r.title}</Link> : r.title}
                         <Badge>{r.status}</Badge>
                       </p>
                     ))

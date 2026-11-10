@@ -23,7 +23,7 @@ import {
 } from "@/lib/purchase-repository";
 import { BrowserStorage, Repository, STORAGE_KEY } from "@/lib/repository";
 import type { Collection, Database, RecordFor } from "@/lib/models";
-import { createSeed, samplePhoto } from "@/lib/seed";
+import { createDemoSeed, createSeed, samplePhoto } from "@/lib/seed";
 import { createClient } from "@/lib/supabase/client";
 import { readAllRows } from "@/lib/supabase/read-all";
 import {
@@ -284,6 +284,7 @@ export function StoreProvider({
   const workspaceRef = useRef(workspace);
   const selectionRef = useRef(selection);
   const repositoryKeyRef = useRef(STORAGE_KEY);
+  const freshDemoSeedRef = useRef(false);
   const explicitAuthOperationRef = useRef(false);
   const workspaceReadGateRef = useRef(new WorkspaceReadGate());
   const dailyWorkRequestRef = useRef(0);
@@ -298,7 +299,8 @@ export function StoreProvider({
     (key: string, seed?: () => ReturnType<typeof createSeed>) => {
       if (repositoryKeyRef.current === key) return;
       repositoryKeyRef.current = key;
-      repo.useStorage(new BrowserStorage(key), seed);
+      const hadSavedData = repo.useStorage(new BrowserStorage(key), seed);
+      if (key === STORAGE_KEY && !hadSavedData) freshDemoSeedRef.current = true;
     },
     [repo],
   );
@@ -327,7 +329,7 @@ export function StoreProvider({
     setCloudDailyWork(emptyCloudDailyWork());
     setCloudDomains(emptyCloudDomains());
     switchRepositoryStorage(STORAGE_KEY, () =>
-      createSeed(samplePhoto(), samplePhoto("bill")),
+      createDemoSeed(samplePhoto(), samplePhoto("bill")),
     );
     updateMode("supabase");
     repo.refreshAccess();
@@ -670,9 +672,9 @@ export function StoreProvider({
     try {
       transitionIdentity(null, false);
       switchRepositoryStorage(STORAGE_KEY, () =>
-        createSeed(samplePhoto(), samplePhoto("bill")),
+        createDemoSeed(samplePhoto(), samplePhoto("bill")),
       );
-      await auth.hydrate(repo.initialDemoProjectId());
+      await auth.hydrate(repo.initialDemoProjectId(), freshDemoSeedRef.current);
       auth.enterDemo(role);
       const localProject = repo.getSnapshot().projects[0];
       updateMode("demo");
@@ -839,7 +841,7 @@ export function StoreProvider({
     const unsubscribeLocal = auth.subscribe(() => repo.refreshAccess());
     const initialize = async () => {
       try {
-        repo.hydrate(() => createSeed(samplePhoto(), samplePhoto("bill")));
+        freshDemoSeedRef.current = !repo.hydrate(() => createDemoSeed(samplePhoto(), samplePhoto("bill")));
       } catch (caught) {
         if (active)
           setError(
@@ -853,7 +855,7 @@ export function StoreProvider({
       }
       try {
         if (initialDemoMode) {
-          await auth.hydrate(repo.initialDemoProjectId());
+          await auth.hydrate(repo.initialDemoProjectId(), freshDemoSeedRef.current);
           const account = auth.getSnapshot().user;
           if (account) {
             updateMode("demo");

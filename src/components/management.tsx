@@ -19,7 +19,8 @@ import {
   Database,
 } from "@/lib/models";
 import { validateDatabase } from "@/lib/repository";
-import { createSeed, samplePhoto } from "@/lib/seed";
+import { createDemoSeed, samplePhoto } from "@/lib/seed";
+import { DEMO_PROJECT_ID } from "@/lib/demo-sample";
 import { useStore } from "./store";
 import { Badge, Button, Confirm, PageHeading, Table } from "./ui";
 import { RowActions } from "./records";
@@ -211,7 +212,7 @@ export function LocalSiteManagement({
   );
 }
 export function DataManagement() {
-  const { db, repo, clearError, role } = useStore();
+  const { db, repo, auth, mode, clearError, role } = useStore();
   const [action, setAction] = useState<"sample" | "reset" | "import" | null>(
     null,
   );
@@ -368,9 +369,10 @@ export function DataManagement() {
               action === "reset"
                 ? emptyDatabase()
                 : action === "sample"
-                  ? createSeed(samplePhoto(), samplePhoto("bill"))
+                  ? createDemoSeed(samplePhoto(), samplePhoto("bill"))
                   : pending,
             );
+            if (action === "sample" && mode === "demo") auth.restoreDemoSampleAccess(DEMO_PROJECT_ID);
             clearError();
             setAction(null);
             setPending(null);

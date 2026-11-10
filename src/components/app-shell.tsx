@@ -54,7 +54,7 @@ import { CloudBillingGate } from "./cloud-billing-gate";
 import { SidebarGroup } from "./sidebar-group";
 import { TrackingEntryGate } from "./tracking-access";
 import { trackingGroupIdFromPath, visibleTrackingGroups } from "@/lib/tracking-group-navigation";
-import { searchSidebarGroups } from "@/lib/sidebar-search";
+import { searchSidebarGroups, trackingSearchEmptyMessage } from "@/lib/sidebar-search";
 import {
   resolveProjectSelection,
   selectableProjects,
@@ -737,7 +737,10 @@ export function AppShell() {
                   </div>
                   {!hasMatchingGroups && (
                     <p className="sidebar-group-search-empty" role="status">
-                      No matching groups or metrics
+                      {trackingSearchEmptyMessage(
+                        searchValue, role === "Employee" && !!projectId,
+                        trackingViewMetricIds ?? trackingMetricIds,
+                      )}
                     </p>
                   )}
                 </>

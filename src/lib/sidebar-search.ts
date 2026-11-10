@@ -19,3 +19,14 @@ export function searchSidebarGroups<
     return { ...group, items, hidden: items.length === 0 };
   });
 }
+
+export function trackingSearchEmptyMessage(
+  query: string,
+  employeeHasSiteAccess: boolean,
+  assignedMetricIds: readonly string[] | null,
+) {
+  if (query.trim()) return "No matching groups or metrics";
+  if (employeeHasSiteAccess && assignedMetricIds?.length === 0)
+    return "No tracking access assigned for this site. Ask your site administrator for access.";
+  return "No active tracking groups or metrics for this site.";
+}

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { shiftDay, today } from "../../src/lib/format";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/demo-login");
@@ -25,7 +26,7 @@ test("Dashboard totals use a saved settings page and Cancel discards a draft", a
 
 test("Work Sheet creates one metric and totals dated entries without a period limit", async ({ page }) => {
   await page.goto("/work-log");
-  await expect(page.getByText("No work items yet")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Earth Work" }).first()).toBeVisible();
   await page.getByRole("button", { name: "Add work item" }).click();
   const itemForm = page.getByRole("dialog", { name: "Add work item" });
   await itemForm.getByRole("textbox", { name: "Description of work *" }).fill("Cast pier cap");
@@ -66,7 +67,8 @@ test("Work Sheet creates one metric and totals dated entries without a period li
 test("Daily Work Notes shows an existing day instead of saving a duplicate", async ({ page }) => {
   await page.goto("/daily-work-notes");
   await page.getByRole("button", { name: "Add daily note" }).click();
-  const form = page.getByRole("dialog", { name: "Add Daily Work Notes" });
+  const form = page.getByRole("dialog", { name: "Add Work Diary" });
+  await form.locator('input[type="date"]').fill(shiftDay(today(), -1));
   await form.getByRole("textbox", { name: "Work 1 *" }).fill("Completed shuttering");
   await form.getByRole("button", { name: "Add work line" }).click();
   await form.getByRole("textbox", { name: "Work 2 *" }).fill("Continued reinforcement fixing");
@@ -74,6 +76,7 @@ test("Daily Work Notes shows an existing day instead of saving a duplicate", asy
   await expect(form).toHaveCount(0);
   await page.reload();
   await page.getByRole("button", { name: "Add daily note" }).click();
+  await page.getByRole("dialog", { name: "Add Work Diary" }).locator('input[type="date"]').fill(shiftDay(today(), -1));
   await expect(page.getByText(/daily note already exists/i)).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("button", { name: "Save record" })).toBeDisabled();
   await page.getByRole("button", { name: "View existing entry" }).click();
