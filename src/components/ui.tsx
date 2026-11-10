@@ -203,6 +203,7 @@ export function Confirm({
   onConfirm,
   title,
   description,
+  details,
   busy = false,
   confirmLabel = "Confirm",
   busyLabel = "Deleting…",
@@ -213,6 +214,7 @@ export function Confirm({
   onConfirm: () => void;
   title: string;
   description: string;
+  details?: React.ReactNode;
   busy?: boolean;
   confirmLabel?: string;
   busyLabel?: string;
@@ -240,6 +242,7 @@ export function Confirm({
         }}>
           <AlertDialog.Title>{title}</AlertDialog.Title>
           <AlertDialog.Description>{description}</AlertDialog.Description>
+          {details}
           <div className="form-actions">
             <AlertDialog.Cancel asChild>
               <Button variant="secondary" disabled={busy}>

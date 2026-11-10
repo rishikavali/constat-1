@@ -1,13 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Plus, RotateCcw, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import {
-  addMissingTrackingDefaults,
-  configuredDefaultItems,
-  missingTrackingDefaults,
-  trackingGroupName,
+  resetTrackingMetricsToDefaults,
+  trackingDefaultsResetPlan,
   trackingWorkspaceSchema,
   trackingGroups,
   type SiteTrackingGroup,
@@ -33,6 +31,7 @@ import { validateDefaultConfiguration, type DefaultMetricId } from "@/lib/defaul
 type Pending = {
   title: string;
   description: string;
+  details?: ReactNode;
   run: () => Promise<boolean>;
   destructive?: boolean;
   label: string;
@@ -56,6 +55,8 @@ export function TrackingWorkspaceSettings({
   } = useStore();
   const layout = trackingLayout(db, projectId),
     settings = layout.settings;
+  const resetPlan = trackingDefaultsResetPlan(db, projectId);
+  const alreadyDefault = !resetPlan.remove.length && !resetPlan.restoreOrAdd.length;
   const isAdmin = !useStore().readOnly && role === "Super Admin";
   const [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
@@ -133,32 +134,33 @@ export function TrackingWorkspaceSettings({
     });
   }
   function defaults() {
-    const missing = missingTrackingDefaults(settings);
-    if (!missing.groups.length && !missing.items.length &&
-        !missing.restoredGroups.length && !missing.restoredItems.length) {
+    const plan = trackingDefaultsResetPlan(db, projectId);
+    if (!plan.remove.length && !plan.restoreOrAdd.length) {
       setErrorNotice("");
-      setNotice("All default tracking groups and metrics are already active.");
+      setNotice("");
       return;
     }
-    const defaultItems = configuredDefaultItems(settings);
-    const groupName = (id: string) => layout.groups.find(group => group.id === id)?.name ?? trackingGroupName(id);
-    const itemName = (id: string) => defaultItems.find(item => item.id === id)?.label ?? id;
-    const added = [
-      ...missing.groups.map((id) => `${groupName(id)} group`),
-      ...missing.items.map(itemName),
-    ];
-    const restored = [
-      ...missing.restoredGroups.map((id) => `${groupName(id)} group`),
-      ...missing.restoredItems.map(itemName),
-    ];
+    const metrics = plan.restoreOrAdd.filter(item => item.kind === "metric");
+    const groups = plan.restoreOrAdd.filter(item => item.kind === "group");
+    const count = (value: number, noun: string) => `${value} ${noun}${value === 1 ? "" : "s"}`;
     setPending({
-      title: "Load defaults?",
-      label: "Load defaults",
-      description: `${added.length ? `Add: ${added.join(", ")}. ` : ""}${restored.length ? `Restore: ${restored.join(", ")}. ` : ""}Existing default names, fields and records are kept. Removed custom groups, metrics and activities stay removed. Permanently deleted records cannot be recovered. Expense categories are not changed.`,
+      title: "Reset tracking metrics to defaults?",
+      label: "Reset to defaults",
+      description: "Removed custom metrics and their entries remain in Removed items. Active built-ins keep their configuration and records. Permanently erased records cannot be recovered. Expense categories are unchanged.",
+      details: <div className="tracking-defaults-reset-details">
+        <section aria-label="Remove from active tracking">
+          <h3>Remove from active tracking</h3>
+          {plan.remove.length ? <ul>{plan.remove.map(item => <li key={item.id}>Remove {item.name}</li>)}</ul> : <p>None</p>}
+        </section>
+        <section aria-label="Restore or add">
+          <h3>Restore or add</h3>
+          {plan.restoreOrAdd.length ? <ul>{plan.restoreOrAdd.map(item => <li key={`${item.kind}:${item.id}`}>{item.action} {item.name}{item.kind === "group" ? " group" : ""}</li>)}</ul> : <p>None</p>}
+        </section>
+      </div>,
       run: () =>
         save(
-          addMissingTrackingDefaults(settings),
-          `${added.length ? `Defaults added: ${added.join(", ")}.` : ""}${added.length && restored.length ? " " : ""}${restored.length ? `Defaults restored: ${restored.join(", ")}.` : ""}`,
+          resetTrackingMetricsToDefaults(db, projectId),
+          `${count(plan.remove.length, "custom metric")} removed from active tracking. ${count(metrics.filter(item => item.action === "Restore").length, "default metric")} restored; ${count(metrics.filter(item => item.action === "Add").length, "default metric")} added.${groups.length ? ` ${count(groups.length, "default group")} restored or added.` : ""}`,
         ),
     });
   }
@@ -284,7 +286,8 @@ export function TrackingWorkspaceSettings({
           {query && <button type="button" aria-label="Clear search" onClick={() => { setQuery(""); setSearchExpansion({}); }}><X size={15} /></button>}
         </label>
         {isAdmin && <div className="tracking-workspace-actions">
-          <Button variant="secondary" disabled={busy} onClick={defaults}><RotateCcw size={16} /> {busy && pending?.title === "Load defaults?" ? "Loading defaults…" : "Load defaults"}</Button>
+          <Button variant="secondary" disabled={busy} onClick={defaults}><RotateCcw size={16} /> {busy && pending?.title === "Reset tracking metrics to defaults?" ? "Resetting…" : "Load defaults"}</Button>
+          {alreadyDefault && <span className="tracking-defaults-current" role="status">This site already uses the default metrics</span>}
           <Button variant="secondary" disabled={busy} onClick={() => setGroupEditor({ group: "new", settings })}><Plus size={16} /> Add tracking group</Button>
         </div>}
       </div>
@@ -338,9 +341,10 @@ export function TrackingWorkspaceSettings({
           }}
           title={pending.title}
           description={pending.description}
+          details={pending.details}
           busy={busy}
           confirmLabel={pending.label}
-          busyLabel={pending.title === "Load defaults?" ? "Loading defaults…" : "Working…"}
+          busyLabel={pending.title === "Reset tracking metrics to defaults?" ? "Resetting…" : "Working…"}
           variant={pending.destructive ? "danger" : "primary"}
           onConfirm={() =>
             void pending.run().then((done) => {

@@ -464,3 +464,55 @@ export function addMissingTrackingDefaults(settings: TrackingWorkspace): Trackin
     ),
   };
 }
+
+export type TrackingDefaultsResetAction = {
+  id: string;
+  name: string;
+  action: "Add" | "Restore";
+  kind: "group" | "metric";
+};
+
+export function trackingDefaultsResetPlan(db: Database, projectId: string) {
+  const settings = siteTrackingWorkspace(db, projectId);
+  const restored = addMissingTrackingDefaults(settings);
+  const currentGroups = workspaceTrackingGroups(settings);
+  const nextGroups = workspaceTrackingGroups(restored);
+  const activeGroup = (groups: typeof currentGroups, id: string) =>
+    groups.some(group => group.id === id && !group.hidden);
+  const activeBuiltin = (workspace: TrackingWorkspace, groups: typeof currentGroups, id: string) => {
+    const item = configuredDefaultItems(workspace).find(row => row.id === id);
+    return !!item && !workspace.hiddenItems.includes(item.id) && activeGroup(groups, item.group);
+  };
+  const restoreOrAdd: TrackingDefaultsResetAction[] = [
+    ...defaultTrackingGroups.filter(id => !activeGroup(currentGroups, id) && activeGroup(nextGroups, id)).map(id => ({
+      id,
+      name: currentGroups.find(group => group.id === id)?.name ?? trackingGroupName(id),
+      action: (settings.deletedGroups ?? []).includes(id) ? "Add" as const : "Restore" as const,
+      kind: "group" as const,
+    })),
+    ...configuredDefaultItems(settings)
+      .filter(item => !("retired" in item) && !("legacyOnly" in item))
+      .filter(item => !activeBuiltin(settings, currentGroups, item.id) && activeBuiltin(restored, nextGroups, item.id))
+      .map(item => ({
+        id: item.id,
+        name: item.label,
+        action: (settings.deletedItems ?? []).includes(item.id) ? "Add" as const : "Restore" as const,
+        kind: "metric" as const,
+      })),
+  ];
+  const remove = workspaceTrackingItems(db, projectId)
+    .filter(item => item.id.startsWith("custom:"))
+    .map(item => ({ id: item.id.slice("custom:".length), name: item.label }));
+  return { remove, restoreOrAdd };
+}
+
+export function resetTrackingMetricsToDefaults(db: Database, projectId: string): TrackingWorkspace {
+  const settings = siteTrackingWorkspace(db, projectId);
+  const remove = new Set(trackingDefaultsResetPlan(db, projectId).remove.map(item => item.id));
+  const restored = addMissingTrackingDefaults(settings);
+  return {
+    ...restored,
+    customItems: restored.customItems.map(item =>
+      remove.has(item.definitionId) ? { ...item, hidden: true } : item),
+  };
+}

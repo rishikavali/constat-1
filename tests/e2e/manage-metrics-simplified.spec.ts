@@ -45,8 +45,9 @@ test("Manage Metrics keeps search, editing, defaults and recovery behind compact
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("button", { name: "Load defaults" }).click();
-  await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  await expect(page.locator(".tracking-workspace-notice")).toHaveText("All default tracking groups and metrics are already active.");
+  await expect(page.getByRole("alertdialog", { name: "Reset tracking metrics to defaults?" })).toBeVisible();
+  await expect(page.getByRole("alertdialog").getByText("Remove Earth Work")).toBeVisible();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: /Site Operations 2 metrics/ }).click();
   await page.getByRole("button", { name: "Actions for Stores" }).click();
   await page.getByRole("menuitem", { name: "Remove" }).click();
@@ -82,17 +83,18 @@ test("Load defaults adds deleted templates, restores removed defaults and leaves
   });
   await page.goto("/custom-tracking");
   await page.getByRole("button", { name: "Load defaults" }).click();
-  await expect(page.getByRole("alertdialog")).toContainText("Add: Steel.");
-  await expect(page.getByRole("alertdialog")).toContainText("Restore: Labour Count / Day.");
-  await page.getByRole("alertdialog").getByRole("button", { name: "Load defaults" }).click();
-  await expect(page.locator(".tracking-workspace-notice")).toContainText("Defaults added: Steel. Defaults restored: Labour Count / Day.");
+  await expect(page.getByRole("alertdialog").getByText("Add Steel")).toBeVisible();
+  await expect(page.getByRole("alertdialog").getByText("Restore Labour Count / Day")).toBeVisible();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Reset to defaults" }).click();
+  await expect(page.locator(".tracking-workspace-notice")).toContainText("default metric");
   await page.getByRole("button", { name: "Materials 4 metrics" }).click();
   await expect(page.getByRole("link", { name: "Steel" })).toBeVisible();
   await page.getByRole("button", { name: "Workforce 4 metrics" }).click();
   await expect(page.getByRole("link", { name: "Labour Count / Day" })).toBeVisible();
   const categories = await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!).accountCategories);
   await page.getByRole("button", { name: "Load defaults" }).click();
-  await expect(page.locator(".tracking-workspace-notice")).toHaveText("All default tracking groups and metrics are already active.");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.getByText("This site already uses the default metrics")).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!).accountCategories)).toEqual(categories);
 });
 
@@ -107,13 +109,14 @@ test("Load defaults restores a metric removed through its action menu after refr
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove metric" }).click();
   await expect(page.getByRole("button", { name: "Removed items (1)" })).toBeVisible();
   await page.getByRole("button", { name: "Load defaults" }).click();
-  await expect(page.getByRole("alertdialog")).toContainText("Restore: Reports / Issues.");
-  await page.getByRole("alertdialog").getByRole("button", { name: "Load defaults" }).click();
-  await expect(page.locator(".tracking-workspace-notice")).toContainText("Defaults restored: Reports / Issues.");
+  await expect(page.getByRole("alertdialog").getByText("Restore Reports / Issues")).toBeVisible();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Reset to defaults" }).click();
+  await expect(page.locator(".tracking-workspace-notice")).toContainText("default metric");
   await page.reload();
   await page.getByRole("button", { name: /Site Operations .* metrics/ }).click();
   await expect(page.getByRole("link", { name: "Reports / Issues" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Removed items (0)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Removed items (1)" })).toBeVisible();
   await page.getByRole("button", { name: "Load defaults" }).click();
-  await expect(page.locator(".tracking-workspace-notice")).toHaveText("All default tracking groups and metrics are already active.");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.getByText("This site already uses the default metrics")).toBeVisible();
 });
