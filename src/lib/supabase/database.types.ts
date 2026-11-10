@@ -45,9 +45,15 @@ export type Database = {
   public: {
     Tables: PaymentMethodTables & RegistrationTables & RazorpayTestTables & RazorpayLiveTables & {
       dashboard_total_preferences: {
-        Row: { profile_id: string; project_id: string; selected_ids: string[]; updated_at: string };
-        Insert: { profile_id: string; project_id: string; selected_ids: string[]; updated_at?: string };
-        Update: { selected_ids?: string[]; updated_at?: string };
+        Row: { profile_id: string; project_id: string; selected_ids: string[]; updated_at: string;
+          daily_selected_ids: string[] | null; daily_offered_ids: string[] | null;
+          standing_selected_ids: string[] | null; standing_offered_ids: string[] | null };
+        Insert: { profile_id: string; project_id: string; selected_ids: string[]; updated_at?: string;
+          daily_selected_ids?: string[] | null; daily_offered_ids?: string[] | null;
+          standing_selected_ids?: string[] | null; standing_offered_ids?: string[] | null };
+        Update: { selected_ids?: string[]; updated_at?: string;
+          daily_selected_ids?: string[] | null; daily_offered_ids?: string[] | null;
+          standing_selected_ids?: string[] | null; standing_offered_ids?: string[] | null };
         Relationships: [];
       };
       feedback_submissions: {

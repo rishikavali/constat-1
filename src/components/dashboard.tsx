@@ -7,7 +7,8 @@ import { useStore } from "./store";
 import { DashboardStandingPeriodProvider, ReportingDateRange, ReportingPeriodGate, useReportingPeriod } from "./reporting-period";
 import { OverviewHeader } from "./overview-header";
 import { Button, PageHeading } from "./ui";
-import { dashboardTotalOptions, visibleDashboardTotalIds, type DashboardTotalOption } from "@/lib/dashboard-totals";
+import { dashboardTotalOptions, type DashboardTotalOption } from "@/lib/dashboard-totals";
+import { visibleDashboardSectionIds } from "@/lib/dashboard-section-preferences";
 import { useDashboardTotalPreference } from "./dashboard-total-preference";
 import { DashboardDailyReport } from "./dashboard-daily-report";
 import { DashboardStandingResults } from "./dashboard-standing-results";
@@ -54,7 +55,8 @@ function DashboardSections({ projectId }: { projectId: string }) {
   const { db, mode, user, workspace, trackingViewMetricIds, trackingMetricIds } = useStore();
   const preference = useDashboardTotalPreference(projectId);
   const options = useMemo(() => dashboardTotalOptions(db, projectId, trackingViewMetricIds ?? trackingMetricIds), [db, projectId, trackingViewMetricIds, trackingMetricIds]);
-  const visibleTotalIds = useMemo(() => visibleDashboardTotalIds(options, preference.selected), [options, preference.selected]);
+  const dailyTotalIds = useMemo(() => visibleDashboardSectionIds(options, preference.record, "daily"), [options, preference.record]);
+  const standingTotalIds = useMemo(() => visibleDashboardSectionIds(options, preference.record, "standing"), [options, preference.record]);
   const params = useSearchParams();
   const actorId = mode === "supabase" ? workspace.authUser?.id ?? "" : user?.id ?? "";
   const storageKey = reportDateStorageKey(mode, actorId, projectId);
@@ -84,9 +86,9 @@ function DashboardSections({ projectId }: { projectId: string }) {
   const demoStartDate = db.projects.find((project) => project.id === projectId)?.startDate;
   return <div className="dashboard-page">
     <DashboardDailyReport projectId={projectId} date={reportDate} onDateChange={selectDate}
-      visibleTotalIds={visibleTotalIds} totalsReady={preference.ready} totalsError={preference.error} />
+      visibleTotalIds={dailyTotalIds} totalsReady={preference.ready} totalsError={preference.error} />
     <DashboardStandingPeriodProvider key={`${mode}:${actorId}:${projectId}`} actorId={actorId} projectId={projectId} mode={mode} demoStartDate={demoStartDate}>
-      <DashboardOverview projectId={projectId} options={options} visibleTotalIds={visibleTotalIds} preference={preference} />
+      <DashboardOverview projectId={projectId} options={options} visibleTotalIds={standingTotalIds} preference={preference} />
     </DashboardStandingPeriodProvider>
   </div>;
 }
@@ -98,12 +100,10 @@ function DashboardOverview({ projectId, options, visibleTotalIds, preference }: 
 }) {
   const reporting = useReportingPeriod();
   return (
-    <div className="dashboard-overview">
+    <div className="dashboard-overview" id="site-standing">
       {reporting.ready && <div className="dashboard-standing-date"><ReportingDateRange compact summary /></div>}
       <OverviewHeader title="Site standing" description="A clear picture of your site, all in one place." showPeriod={false}
-        action={<Link href="/dashboard/totals" className="btn btn-secondary dashboard-customize-action">
-          {preference.ready && visibleTotalIds.size === 0 ? "Choose dashboard totals" : "Customize dashboard"}
-        </Link>} />
+        action={<Link href="/dashboard/totals?section=standing" className="btn btn-secondary dashboard-customize-action">Customize</Link>} />
       {preference.error && <div className="info-note" role="alert"><p>{preference.error}</p><Button type="button" variant="secondary" onClick={preference.retry}>Retry</Button></div>}
       {!preference.ready && !preference.error && <p className="hint" role="status">Loading Dashboard totals…</p>}
       <ReportingPeriodGate><DashboardStandingResults projectId={projectId} options={options} visibleTotalIds={preference.ready ? visibleTotalIds : new Set()} totalsReady={preference.ready} /></ReportingPeriodGate>

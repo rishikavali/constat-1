@@ -45,7 +45,10 @@ const location = vi.hoisted(() => ({ query: "" }));
 const preference = vi.hoisted(() => ({ selected: null as string[] | null }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(location.query) }));
 vi.mock("../src/components/dashboard-total-preference", () => ({
-  useDashboardTotalPreference: () => ({ ready: true, selected: preference.selected, error: "", saveError: "", saving: false, save: vi.fn(), retry: vi.fn(), clearSaveError: vi.fn() }),
+  useDashboardTotalPreference: () => ({ ready: true,
+    record: preference.selected === null ? null : { legacySelected: preference.selected, updatedAt: null,
+      dailySelected: null, dailyOffered: null, standingSelected: null, standingOffered: null },
+    error: "", saveError: "", saving: false, save: vi.fn(), retry: vi.fn(), clearSaveError: vi.fn() }),
 }));
 import { Dashboard } from "../src/components/dashboard";
 import { ReportingPeriodProvider } from "../src/components/reporting-period";
@@ -378,12 +381,23 @@ describe("dashboard record-aware empty states", () => {
     expect(html).not.toContain("Critical unresolved");
     preference.selected = [];
     html = render();
-    expect(html).toContain("Choose dashboard totals");
+    expect(html).toContain('href="/dashboard/totals?section=daily">Customize</a>');
+    expect(html).toContain('href="/dashboard/totals?section=standing"');
     expect(html).not.toContain('aria-label="Open issues"');
     expect(html).not.toContain('aria-label="Workforce totals"');
     expect(html).not.toContain("Material inventory");
     expect(html).not.toContain("Other selected totals");
     expect(html).not.toContain("Diesel trend");
+  });
+  it("keeps empty permitted daily sections visible in Workforce, Machinery Usage, Work executed, Work Diary order", () => {
+    store.db = createDemoSeed(photo);
+    const html = render();
+    const headings = ["daily-report-workforce", "daily-report-machinery", "daily-report-work", "daily-report-diary"];
+    const positions = headings.map(id => html.indexOf(`id="${id}"`));
+    expect(positions.every(position => position >= 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(html).toContain('href="/dashboard/totals?section=daily">Customize</a>');
+    expect(html).toContain('href="/dashboard/totals?section=standing"');
   });
   it("places permitted Work Sheet item quantities first and labels workforce range totals as person-days", () => {
     store.db = createDemoSeed(photo);

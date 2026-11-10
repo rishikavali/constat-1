@@ -2351,6 +2351,8 @@ td.table-action-column .entry-window-notice {
 .dashboard-page .dashboard-daily-report { min-width: 0; padding: 20px 22px; margin-bottom: 22px; border-radius: 11px; }
 .daily-report-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; padding-bottom: 16px; }
 .daily-report-header h1 { min-width: 0; margin: 0; font-size: clamp(21px, 2.1vw, 27px); line-height: 1.2; overflow-wrap: anywhere; }
+.daily-report-header-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.daily-report-customize { min-height: 40px; white-space: nowrap; }
 .daily-report-date-controls { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .daily-report-date-controls > button { width: 40px; min-width: 40px; height: 40px; padding: 0; justify-content: center; }
 .daily-report-date-controls > .daily-report-today { width: auto; min-width: 58px; padding: 0 10px; }
@@ -2381,6 +2383,7 @@ td.table-action-column .entry-window-notice {
 .report-linked-date strong { color: var(--foreground); }
 @media (max-width: 680px) {
   .dashboard-page .dashboard-daily-report { padding: 16px; margin-bottom: 20px; }
+  .daily-report-header-actions { width: 100%; }
   .daily-report-date-controls { width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px auto; }
   .daily-report-date-picker { width: 100%; }
   .daily-report-date-picker > span { font-size: 14px; }
