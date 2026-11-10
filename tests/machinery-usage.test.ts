@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { createSeed } from "../src/lib/seed";
+import { defaultMetricConfiguration } from "../src/lib/default-tracking";
+import { dashboardTotalOptions, visibleDashboardTotalIds } from "../src/lib/dashboard-totals";
+import { machineryUsageDrafts, machineryUsageForDate, machineryUsageTotals, machineryUsageValues } from "../src/lib/machinery-usage";
+
+const setup = () => {
+  const db = createSeed("data:image/png;base64,test");
+  const site = db.projects[0].id;
+  const excavator = db.machines.find(row => row.status === "Active")!;
+  excavator.meterUnit = "Hours";
+  return { db, site, excavator };
+};
+
+describe("Daily Machinery Usage", () => {
+  it("starts active machines unmarked and never treats a blank row as Not used", () => {
+    const { db, site, excavator } = setup();
+    const drafts = machineryUsageDrafts(db, site, "2026-11-09");
+    expect(drafts.find(row => row.machineId === excavator.id)).toMatchObject({ status: "Not recorded", unit: "Hours" });
+    expect(drafts.some(row => row.status === "Not used")).toBe(false);
+    const used = { ...drafts[0], status: "Used" as const, opening: "1248", closing: "1254" };
+    expect(machineryUsageValues(used, "2026-11-09")).toMatchObject({ quantity: "6", unit: "Hours", method: "Meter readings" });
+    expect(machineryUsageValues({ ...drafts[1], status: "Not used" }, "2026-11-09").quantity).toBe("");
+  });
+
+  it("requires an explicit unit when unknown, rejects negative use, and permits saved zero", () => {
+    const { db, site } = setup();
+    const draft = machineryUsageDrafts(db, site, "2026-11-09")[1];
+    expect(() => machineryUsageValues({ ...draft, status: "Used", method: "Direct entry", quantity: "0" }, "2026-11-09")).toThrow(/Choose Hours or Kilometres/);
+    expect(machineryUsageValues({ ...draft, status: "Used", method: "Direct entry", unit: "Kilometres", quantity: "0" }, "2026-11-09").quantity).toBe("0");
+    expect(() => machineryUsageValues({ ...draft, status: "Used", unit: "Hours", opening: "1254", closing: "1248" }, "2026-11-09")).toThrow(/Closing reading is below opening/);
+    expect(() => machineryUsageValues({ ...draft, status: "Used", method: "Direct entry", unit: "Hours", quantity: "-1" }, "2026-11-09")).toThrow(/zero or greater/);
+  });
+
+  it("keeps inactive historical machines, replaces a same-day contribution, and separates units", () => {
+    const { db, site, excavator } = setup();
+    const definition = defaultMetricConfiguration(db, site, "daily-machinery-usage");
+    const now = "2026-11-09T12:00:00.000Z";
+    db.defaultTrackingEntries.push({ id: "usage-1", projectId: site, metricId: "daily-machinery-usage", definition,
+      date: "2026-11-08", values: { date: "2026-11-08", machineId: excavator.id, machineName: excavator.name,
+        status: "Used", method: "Direct entry", unit: "Hours", opening: "", closing: "", quantity: "3", remarks: "" }, createdAt: now, updatedAt: now });
+    db.defaultTrackingEntries.push({ id: "usage-2", projectId: site, metricId: "daily-machinery-usage", definition,
+      date: "2026-11-09", values: { date: "2026-11-09", machineId: excavator.id, machineName: excavator.name,
+        status: "Used", method: "Direct entry", unit: "Hours", opening: "", closing: "", quantity: "5", remarks: "" }, createdAt: now, updatedAt: now });
+    db.machines.find(row => row.id === excavator.id)!.status = "Inactive";
+    expect(machineryUsageDrafts(db, site, "2026-11-09").find(row => row.machineId === excavator.id)?.saved?.id).toBe("usage-2");
+    expect(machineryUsageForDate(db, site, "2026-11-09")).toHaveLength(1);
+    expect(machineryUsageTotals(db, site, "2026-11-08", "2026-11-09")).toMatchObject([{ machineId: excavator.id, unit: "Hours", quantity: 8 }]);
+    db.defaultTrackingEntries[db.defaultTrackingEntries.length - 1].values.quantity = "4";
+    expect(machineryUsageTotals(db, site, "2026-11-08", "2026-11-09")[0].quantity).toBe(7);
+    db.defaultTrackingEntries.push({ id: "usage-3", projectId: site, metricId: "daily-machinery-usage", definition,
+      date: "2026-11-10", values: { date: "2026-11-10", machineId: excavator.id, machineName: excavator.name,
+        status: "Used", method: "Direct entry", unit: "Kilometres", opening: "", closing: "", quantity: "2", remarks: "" }, createdAt: now, updatedAt: now });
+    expect(machineryUsageTotals(db, site, "", "").map(row => [row.unit, row.quantity])).toEqual([["Hours", 7], ["Kilometres", 2]]);
+  });
+
+  it("offers two independent dashboard choices only to viewers of this metric", () => {
+    const { db, site } = setup();
+    const all = dashboardTotalOptions(db, site, null);
+    const ids = all.filter(row => row.id.startsWith("machinery-usage:")).map(row => row.id);
+    expect(ids).toEqual(["machinery-usage:daily", "machinery-usage:standing"]);
+    expect(visibleDashboardTotalIds(all, null).has(ids[0])).toBe(true);
+    expect(visibleDashboardTotalIds(all, [ids[1]]).has(ids[0])).toBe(false);
+    expect(dashboardTotalOptions(db, site, ["diesel"]).some(row => row.id.startsWith("machinery-usage:"))).toBe(false);
+  });
+});

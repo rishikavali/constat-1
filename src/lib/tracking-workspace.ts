@@ -38,6 +38,7 @@ export const trackingItems = [
     group: "Machinery",
     href: "/machinery",
   },
+  { id: "daily-machinery-usage", label: "Daily Machinery Usage", group: "Machinery", href: "/daily-machinery-usage" },
   {
     id: "employees",
     label: "Technical Employees",
@@ -140,7 +141,7 @@ export const trackingWorkspaceSchema = z
     serverUpdatedAt: z.string().optional(),
     defaultsVersion: z.literal(2).optional(),
     defaultGroupOverrides: z.array(trackingGroupSchema.extend({id:z.enum(trackingGroups)})).max(7).optional(),
-    defaultMetricOverrides: z.array(defaultMetricOverrideSchema).max(16).optional(),
+    defaultMetricOverrides: z.array(defaultMetricOverrideSchema).max(17).optional(),
     defaultMetricVersions: z.array(defaultMetricOverrideSchema).optional(),
     hiddenItems: z
       .array(z.enum(trackingItems.map((item) => item.id)))

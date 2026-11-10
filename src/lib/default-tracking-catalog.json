@@ -109,6 +109,23 @@
       }
     ]
   },
+  "daily-machinery-usage": {
+    "collection": "defaultTrackingEntries",
+    "table": "default_tracking_entries",
+    "description": "Record each machine’s daily use in one fleet sheet.",
+    "parameters": [
+      { "id": "date", "name": "Date", "dataType": "date", "unit": "", "required": true, "showOnDashboard": false },
+      { "id": "machineId", "name": "Machine", "dataType": "text", "unit": "", "required": true, "showOnDashboard": false },
+      { "id": "machineName", "name": "Machine name", "dataType": "text", "unit": "", "required": true, "showOnDashboard": false },
+      { "id": "status", "name": "Usage status", "dataType": "text", "unit": "", "required": true, "showOnDashboard": false },
+      { "id": "method", "name": "Entry method", "dataType": "text", "unit": "", "required": false, "showOnDashboard": false },
+      { "id": "unit", "name": "Meter unit", "dataType": "text", "unit": "", "required": false, "showOnDashboard": false },
+      { "id": "opening", "name": "Opening reading", "dataType": "number", "unit": "", "required": false, "showOnDashboard": false },
+      { "id": "closing", "name": "Closing reading", "dataType": "number", "unit": "", "required": false, "showOnDashboard": false },
+      { "id": "quantity", "name": "Usage", "dataType": "number", "unit": "", "required": false, "showOnDashboard": false },
+      { "id": "remarks", "name": "Remarks", "dataType": "text", "unit": "", "required": false, "showOnDashboard": false }
+    ]
+  },
   "employees": {
     "collection": "employees",
     "table": "technical_employees",

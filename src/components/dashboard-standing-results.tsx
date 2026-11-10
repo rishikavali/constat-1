@@ -22,6 +22,7 @@ import { workItemTotalsForRange } from "@/lib/work-sheet";
 import { operationsStatistics } from "@/lib/operations-statistics";
 import { statistics } from "@/lib/statistics";
 import { displayDate, money, number } from "@/lib/format";
+import { machineryUsageTotals } from "@/lib/machinery-usage";
 import type { CloudDomain } from "@/lib/supabase/operations";
 
 type DomainStatus = "loading" | "error" | "ready";
@@ -82,6 +83,8 @@ export function DashboardStandingResults({
   const materialsStatus = statusFor("materials");
   const issuesStatus = statusFor("issues");
   const customStatus = statusFor("customTracking");
+  const machineryStatus = statusFor("machinery");
+  const machineryTotals = useMemo(() => machineryUsageTotals(db, projectId, from, to), [db, projectId, from, to]);
   const issueCount = operations.open + operations.inProgress;
   const numericSummaries = useMemo(() => [
     ...customMetricSummaries(db, projectId, from, to),
@@ -122,6 +125,16 @@ export function DashboardStandingResults({
             value={presence.labour ? <>{number(s.labourers)}{multi && <em> person-days</em>}</> : "—"}
             detail={presence.labour ? "Saved labour count" : "Labour count not recorded."} icon={<HardHat size={17} />} /></Link>}
         </div>}
+    </section>}
+
+    {show("machinery-usage:standing") && <section className="dashboard-standing-section" aria-labelledby="dashboard-machinery-usage-title">
+      <div className="section-heading"><h2 id="dashboard-machinery-usage-title">Machinery usage</h2><Link href="/daily-machinery-usage">Open daily usage <ArrowUpRight size={15} /></Link></div>
+      {machineryStatus !== "ready" ? <DomainFeedback domain="machinery" label="Machinery" status={machineryStatus} /> :
+        customStatus !== "ready" ? <DomainFeedback domain="customTracking" label="Machinery usage" status={customStatus} /> :
+        machineryTotals.length ? <div className="panel table-scroll"><table><thead><tr><th>Machine</th><th className="numeric">Usage in period</th></tr></thead>
+          <tbody>{machineryTotals.map(row => <tr key={`${row.machineId}:${row.unit}`}><td><Link href="/daily-machinery-usage">{row.machineName}</Link></td>
+            <td className="numeric">{number(row.quantity)} {row.unit === "Hours" ? "h" : "km"}</td></tr>)}</tbody></table></div> :
+        <div className="panel dashboard-standing-empty">No machinery usage recorded in this period.</div>}
     </section>}
 
     {(show("diesel:filled") || show("diesel:cost")) && <section className="dashboard-standing-section" aria-label="Diesel totals">

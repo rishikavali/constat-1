@@ -8,7 +8,7 @@ import { TrackingGroupOverview } from "./tracking-group-overview";
 import { ReportingPeriodGate } from "./reporting-period";
 
 const defaultDescriptions: Record<string, string> = {
-  Machinery: "Review machinery and diesel activity for your site.",
+  Machinery: "Review machinery, diesel and daily usage for your site.",
   Attendance: "Review people, attendance and labour records for your site.",
   Materials: "Review material movement for your site.",
   Accounts: "Review recorded expenses for your site.",

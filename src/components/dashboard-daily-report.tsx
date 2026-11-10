@@ -7,6 +7,7 @@ import { businessDay } from "@/lib/entry-edit-window";
 import { dailyReport } from "@/lib/daily-report";
 import { datedWorkItemHref } from "@/lib/daily-report-navigation";
 import { displayDate, number, shiftDay } from "@/lib/format";
+import { machineryUsageForDate } from "@/lib/machinery-usage";
 import type { CloudDomain } from "@/lib/supabase/operations";
 import { DiaryPhotoGallery } from "./diary-photo-gallery";
 import { useStore } from "./store";
@@ -29,6 +30,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   const showLabour = report.canViewLabour && show("workforce:labour");
   const showWork = report.canViewWork && [...visibleTotalIds].some(id => id.startsWith("work-item:"));
   const showDiary = report.canViewDiary && show("daily:daily-work-notes");
+  const showMachinery = show("machinery-usage:daily");
   const domainStatus = (domain: CloudDomain) => {
     if (mode !== "supabase") return "ready";
     const state = cloudDomains[domain];
@@ -47,6 +49,9 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
     key: `${item.id}:${total.unit}`, label: item.label, href: item.href, quantity: total.quantity, unit: total.unit,
   })));
   const workLines = (report.diary?.values.works ?? "").split("\n").map(line => line.trim()).filter(Boolean);
+  const machineryRows = useMemo(() => machineryUsageForDate(db, projectId, date), [db, projectId, date]);
+  const machineryStatus = domainStatus("machinery");
+  const machineryEntryStatus = domainStatus("customTracking");
 
   return <section className="panel dashboard-daily-report" aria-labelledby="today-on-site-title">
     <header className="daily-report-header">
@@ -74,6 +79,18 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
             <small>{report.labour === null ? "No labour count recorded" : "Saved labour count"}</small></div>}
         </div>
         {(showPresent || showAbsent) && report.attendance && <Link className="daily-report-text-link" href={`/attendance?viewDate=${date}`}>View attendance →</Link>}
+      </section>)}
+
+    {showMachinery && (machineryStatus !== "ready" ? domainMessage("machinery", machineryStatus, "Machinery") :
+      machineryEntryStatus !== "ready" ? domainMessage("customTracking", machineryEntryStatus, "Machinery usage") :
+      <section className="daily-report-section" aria-labelledby="daily-report-machinery">
+        <h2 id="daily-report-machinery">Machinery usage</h2>
+        <p><strong>{new Set(machineryRows.map(row => row.values.machineId)).size}</strong> machines marked Used</p>
+        {machineryRows.length ? <div className="daily-report-table-scroll"><table className="daily-report-work-table"><thead><tr>
+          <th scope="col">Machine</th><th scope="col">Quantity used</th>
+        </tr></thead><tbody>{machineryRows.map(row => <tr key={row.id}><td><Link href="/daily-machinery-usage">{row.values.machineName}</Link></td>
+          <td>{number(Number(row.values.quantity))} {row.values.unit === "Hours" ? "h" : "km"}</td></tr>)}</tbody></table></div>
+          : <p className="hint">No machines marked Used for this day.</p>}
       </section>)}
 
     {(showWork || showDiary) && (workStatus !== "ready" ? domainMessage("customTracking", workStatus, "Work and diary") : <>

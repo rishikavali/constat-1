@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   Fuel,
   Truck,
+  Gauge,
   Users,
   HardHat,
   Package,
@@ -48,6 +49,7 @@ import { MachineryPage } from "./cloud-machinery";
 import { DailyWorkPage } from "./cloud-daily-work";
 import { WorkActivitiesPage } from "./work-activities";
 import { WorkRecordsPage } from "./work-records";
+import { DailyMachineryUsagePage } from "./daily-machinery-usage";
 import { TrackingGroupPage } from "./tracking-group-page";
 import { CloudDomainGate } from "./cloud-domain";
 import { CloudBillingGate } from "./cloud-billing-gate";
@@ -88,6 +90,7 @@ const groups = [
     items: [
       { href: "/diesel", label: "Diesel Log", icon: Fuel },
       { href: "/machinery", label: "Machinery", icon: Truck },
+      { href: "/daily-machinery-usage", label: "Daily Machinery Usage", icon: Gauge },
     ],
   },
   {
@@ -498,6 +501,10 @@ export function AppShell() {
       <CloudDomainGate domains={["customTracking"]}>
         <WorkRecordsPage key={`${projectId}:${pathname}`} projectId={projectId} kind={pathname === "/work-log" ? "work-log" : "daily-work-notes"} />
       </CloudDomainGate>
+    ) : pathname === "/daily-machinery-usage" ? (
+      <CloudDomainGate domains={["machinery", "customTracking"]}>
+        <DailyMachineryUsagePage key={projectId} projectId={projectId} />
+      </CloudDomainGate>
     ) : pathname === "/custom-tracking" ||
       pathname.startsWith("/custom-tracking/") ? (
       pathname === "/custom-tracking" && role !== "Super Admin" ? <Empty title="Settings unavailable" description="Only a company Super Admin can manage tracking configuration." /> : <CloudDomainGate domains={["customTracking"]}>
@@ -600,7 +607,7 @@ export function AppShell() {
         action={<Link href="/dashboard">Go to dashboard</Link>}
       />
     );
-  const selectedTemplate = trackingItems.find(item=>item.href===pathname&&!("retired" in item)&&!["work-log","daily-work-notes"].includes(item.id));
+  const selectedTemplate = trackingItems.find(item=>item.href===pathname&&!("retired" in item)&&!["work-log","daily-work-notes","daily-machinery-usage"].includes(item.id));
   const content = selectedTemplate && projectId ? <CloudDomainGate domains={["customTracking"]}>
     {selectedTemplate.id === "work" && <div className="metric-record-toolbar"><Link href="/work-activities">Work activities</Link><span>Earlier Daily Work records · original history and fields</span></div>}
     <VersionedTrackingPage key={`${projectId}:${selectedTemplate.id}`} id={selectedTemplate.id as import("@/lib/default-tracking").DefaultMetricId} projectId={projectId} legacy={baseContent}/></CloudDomainGate> : baseContent;
@@ -608,7 +615,7 @@ export function AppShell() {
     pathname.startsWith("/custom-tracking/") ||
     pathname.startsWith("/work-activities") ||
     [
-      "/machinery", "/diesel", "/employees", "/non-technical-employees",
+      "/machinery", "/diesel", "/daily-machinery-usage", "/employees", "/non-technical-employees",
       "/labour", "/materials", "/inventory", "/steel", "/cement",
       "/fine-aggregate", "/coarse-aggregate", "/stores", "/work", "/work-log", "/daily-work-notes",
       "/accounts", "/accounts/history", "/issues", "/concrete",
@@ -616,7 +623,7 @@ export function AppShell() {
   const reportingPage = !!projectId && (pathname === "/dashboard" ||
     pathname.startsWith("/tracking-groups/") ||
     pathname.startsWith("/custom-tracking/") ||
-    ["/work-activities", "/attendance", "/daily-work-notes", "/diesel", "/labour", "/materials", "/steel",
+    ["/work-activities", "/attendance", "/daily-work-notes", "/diesel", "/daily-machinery-usage", "/labour", "/materials", "/steel",
       "/cement", "/fine-aggregate", "/coarse-aggregate", "/stores",
       "/accounts", "/accounts/history", "/issues", "/concrete"].includes(pathname) ||
     (pathname === "/work" && mode === "demo"));

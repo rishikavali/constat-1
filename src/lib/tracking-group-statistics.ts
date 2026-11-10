@@ -44,6 +44,7 @@ export function activeGroupMetrics(db: Database, items: GroupMetric[]) {
 
 export function metricSummaryDomains(item: GroupMetric): CloudDomain[] {
   if (item.id.startsWith("custom:")) return ["customTracking"];
+  if (item.id === "daily-machinery-usage") return ["customTracking"];
   const collection =
     defaultTrackingCatalog[item.id as DefaultMetricId].collection;
   const domain =
@@ -123,6 +124,11 @@ export function groupMetricStatistics(
     if (id === "diesel") {
       add("litres", "Diesel filled", stats.litres, "L");
       add("cost", "Fuel cost", stats.cost, "₹");
+    } else if (id === "daily-machinery-usage") {
+      if (entries.length) {
+        values.push({ key: "used", label: "Machines used", unit: "", value: entries.filter(row => row.values.status === "Used").length });
+        values.push({ key: "not-used", label: "Not used", unit: "", value: entries.filter(row => row.values.status === "Not used").length });
+      }
     } else if (id === "attendance") {
       add("present", "Present", stats.present);
       add("absent", "Absent", stats.absent);
@@ -191,7 +197,7 @@ export function groupMetricStatistics(
     for (const row of versionedNumericSummaries(db, site, from, to).filter(
       (r) => r.key.startsWith(`default:${id}:`),
     )) {
-      if (id === "work-log" || id === "daily-work-notes") continue;
+      if (id === "work-log" || id === "daily-work-notes" || id === "daily-machinery-usage") continue;
       const fieldId = row.key.slice(`default:${id}:`.length).split(":")[0];
       // Avoid displaying the same native total twice, but retain historical units.
       if (
@@ -211,6 +217,7 @@ export function groupMetricStatistics(
       });
     }
   }
+  if (item.id === "daily-machinery-usage") dates = [...new Set(dates)];
   return {
     values,
     count: dates.length,

@@ -1,0 +1,112 @@
+import type { Database } from "./models";
+import type { VersionedTrackingEntry } from "./versioned-tracking";
+import { projectVersionedEntries } from "./versioned-tracking";
+
+export const MACHINERY_USAGE_METRIC = "daily-machinery-usage";
+export type MachineryUsageUnit = "Hours" | "Kilometres";
+export type MachineryUsageStatus = "Used" | "Not used" | "Not recorded";
+export type MachineryUsageMethod = "Meter readings" | "Direct entry";
+export type MachineryUsageMachine = {
+  id: string;
+  name: string;
+  meterUnit: MachineryUsageUnit | "";
+  status: string;
+};
+export type MachineryUsageDraft = {
+  machineId: string;
+  machineName: string;
+  status: MachineryUsageStatus;
+  method: MachineryUsageMethod;
+  unit: MachineryUsageUnit | "";
+  configuredUnit: MachineryUsageUnit | "";
+  opening: string;
+  closing: string;
+  quantity: string;
+  remarks: string;
+  saved?: VersionedTrackingEntry;
+};
+
+export function machineryUsageEntries(db: Database, projectId: string) {
+  return db.defaultTrackingEntries.filter(row => row.projectId === projectId && row.metricId === MACHINERY_USAGE_METRIC);
+}
+
+export function machineryUsageMachines(db: Database, projectId: string): MachineryUsageMachine[] {
+  const projected = projectVersionedEntries(db);
+  const seen = new Set<string>();
+  return projected.machines.filter(row => row.projectId === projectId).filter(row => {
+    if (seen.has(row.id)) return false;
+    seen.add(row.id);
+    return true;
+  }).map(row => ({ id: row.id, name: row.name, meterUnit: row.meterUnit === "Hours" || row.meterUnit === "Kilometres" ? row.meterUnit : "", status: row.status }));
+}
+
+export function machineryUsageDrafts(db: Database, projectId: string, date: string): MachineryUsageDraft[] {
+  const saved = machineryUsageEntries(db, projectId).filter(row => row.date === date);
+  const byMachine = new Map(saved.map(row => [row.values.machineId, row]));
+  const machines = machineryUsageMachines(db, projectId);
+  const active = machines.filter(machine => machine.status === "Active");
+  const inactiveWithHistory = machines.filter(machine => machine.status !== "Active" && byMachine.has(machine.id));
+  const known = new Set(machines.map(machine => machine.id));
+  const historicalOnly = saved.filter(row => !known.has(row.values.machineId)).map(row => ({
+    id: row.values.machineId, name: row.values.machineName || "Historical machine", meterUnit: "" as const, status: "Inactive",
+  }));
+  return [...active, ...inactiveWithHistory, ...historicalOnly].map(machine => {
+    const row = byMachine.get(machine.id);
+    const value = row?.values;
+    return {
+      machineId: machine.id,
+      machineName: value?.machineName || machine.name,
+      status: value?.status === "Used" || value?.status === "Not used" ? value.status : "Not recorded",
+      method: value?.method === "Direct entry" ? "Direct entry" : "Meter readings",
+      unit: value?.unit === "Hours" || value?.unit === "Kilometres" ? value.unit : machine.meterUnit,
+      configuredUnit: machine.meterUnit,
+      opening: value?.opening ?? "",
+      closing: value?.closing ?? "",
+      quantity: value?.quantity ?? "",
+      remarks: value?.remarks ?? "",
+      saved: row,
+    };
+  });
+}
+
+export function machineryUsageValues(draft: MachineryUsageDraft, date: string): Record<string, string> {
+  const common = { date, machineId: draft.machineId, machineName: draft.machineName.trim(), status: draft.status, remarks: draft.remarks.trim() };
+  if (draft.status !== "Used") return { ...common, method: "", unit: "", opening: "", closing: "", quantity: "" };
+  if (!draft.unit) throw new Error(`Choose Hours or Kilometres for ${draft.machineName}.`);
+  if (!draft.saved && draft.configuredUnit && draft.unit !== draft.configuredUnit)
+    throw new Error(`Use ${draft.configuredUnit} for ${draft.machineName}.`);
+  const numeric = (value: string, label: string) => {
+    if (!value.trim()) throw new Error(`${label} is required for ${draft.machineName}.`);
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || parsed < 0) throw new Error(`${label} must be zero or greater for ${draft.machineName}.`);
+    return parsed;
+  };
+  if (draft.method === "Meter readings") {
+    const opening = numeric(draft.opening, "Opening reading");
+    const closing = numeric(draft.closing, "Closing reading");
+    if (closing < opening) throw new Error(`Closing reading is below opening for ${draft.machineName}. Check the meter or choose Direct entry if it was replaced.`);
+    const quantity = Math.round((closing - opening) * 1_000_000) / 1_000_000;
+    return { ...common, method: draft.method, unit: draft.unit, opening: String(opening), closing: String(closing), quantity: String(quantity) };
+  }
+  const quantity = numeric(draft.quantity, "Usage");
+  return { ...common, method: "Direct entry", unit: draft.unit, opening: "", closing: "", quantity: String(quantity) };
+}
+
+export function machineryUsageForDate(db: Database, projectId: string, date: string) {
+  return machineryUsageEntries(db, projectId).filter(row => row.date === date && row.values.status === "Used" &&
+    (row.values.unit === "Hours" || row.values.unit === "Kilometres") && row.values.quantity !== "" &&
+    Number.isFinite(Number(row.values.quantity)) && Number(row.values.quantity) >= 0);
+}
+
+export function machineryUsageTotals(db: Database, projectId: string, from: string, to: string) {
+  const totals = new Map<string, { machineId: string; machineName: string; unit: MachineryUsageUnit; quantity: number }>();
+  for (const row of machineryUsageEntries(db, projectId)) {
+    if (from && row.date < from || to && row.date > to || row.values.status !== "Used") continue;
+    const { machineId, machineName, unit, quantity } = row.values;
+    if (unit !== "Hours" && unit !== "Kilometres" || quantity === "" || !Number.isFinite(Number(quantity)) || Number(quantity) < 0) continue;
+    const key = `${machineId}:${unit}`;
+    const current = totals.get(key);
+    totals.set(key, { machineId, machineName: machineName || current?.machineName || "Historical machine", unit, quantity: (current?.quantity ?? 0) + Number(quantity) });
+  }
+  return [...totals.values()].sort((a, b) => a.machineName.localeCompare(b.machineName) || a.unit.localeCompare(b.unit));
+}

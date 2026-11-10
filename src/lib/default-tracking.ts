@@ -75,6 +75,7 @@ export function defaultMetricForRecord(
   collection: Collection,
   record: Record<string, unknown>,
 ): DefaultMetricId | undefined {
+  if (collection === "defaultTrackingEntries") return undefined;
   if (collection === "transactions")
     return materialMetricIds[String(record.material)];
   if (collection === "employees")
@@ -92,7 +93,7 @@ export function defaultMetricRecords(
   projectId: string,
   id: DefaultMetricId,
 ) {
-  if (id === "work-log" || id === "daily-work-notes")
+  if (id === "work-log" || id === "daily-work-notes" || id === "daily-machinery-usage")
     return db.defaultTrackingEntries.filter(row => row.projectId === projectId && row.metricId === id)
       .map(row => ({ id: row.id, projectId: row.projectId, createdAt: row.createdAt, trackingValues: row.values, trackingDefinition: row.definition }));
   return (

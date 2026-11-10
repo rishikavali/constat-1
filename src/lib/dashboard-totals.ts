@@ -65,6 +65,10 @@ export function dashboardTotalOptions(
       add("diesel:filled", named(fieldName("litres"), fieldName("litres")), field("litres")?.unit ?? "L");
       if (field("costPerLitre")) add("diesel:cost", named("Diesel cost", "fuel cost"), "₹");
     }
+    if (id === "daily-machinery-usage") {
+      add("machinery-usage:daily", named("Machines used today", "daily use"), "machines");
+      add("machinery-usage:standing", named("Machinery usage", "usage over period"), "hours / kilometres");
+    }
     if (id === "stores" && field("used", "text"))
       add("operations:equipment", named("Equipment usage", "equipment usage"), "items / equipment-days");
     if (id === "accounts" && field("amount"))
@@ -81,6 +85,7 @@ export function dashboardTotalOptions(
       add(`stock:${id}:${stock.unit}`, `${item.label} available${/\bstock$/i.test(item.label) ? "" : " stock"}`, stock.unit);
     }
     for (const summary of defaultSummaries) {
+      if (id === "daily-machinery-usage") continue;
       if (!summary.key.startsWith(`default:${id}:`)) continue;
       const totalId = `summary:${summary.key}`;
       if (canonicalDashboardTotalId(totalId) !== totalId) continue;
