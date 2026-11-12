@@ -4,7 +4,7 @@ import { MoreHorizontal } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-export function TrackingActionMenu({ name, disabled, onEdit, onRemove, actionLabel = "Remove", destructive = false }: { name: string; disabled?: boolean; onEdit?: () => void; onRemove: () => void; actionLabel?: string; destructive?: boolean }) {
+export function TrackingActionMenu({ name, disabled, onEdit, onOpen, onRemove, actionLabel = "Remove", destructive = false }: { name: string; disabled?: boolean; onEdit?: () => void; onOpen?: () => void; onRemove: () => void; actionLabel?: string; destructive?: boolean }) {
   const id = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -52,7 +52,7 @@ export function TrackingActionMenu({ name, disabled, onEdit, onRemove, actionLab
           const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : event.key === "ArrowDown" ? (current + 1) % items.length : (current - 1 + items.length) % items.length;
           items[next]?.focus();
         }
-      }}>{onEdit && <button type="button" role="menuitem" onClick={() => { setOpen(false); triggerRef.current?.focus(); onEdit(); }}>Edit group</button>}<button type="button" role="menuitem" className={`tracking-action-remove${destructive ? " tracking-action-destructive" : ""}`} onClick={() => { setOpen(false); triggerRef.current?.focus(); onRemove(); }}>{actionLabel}</button></div>,
+      }}>{onEdit && <button type="button" role="menuitem" onClick={() => { setOpen(false); triggerRef.current?.focus(); onEdit(); }}>Edit group</button>}{onOpen && <button type="button" role="menuitem" onClick={() => { setOpen(false); onOpen(); }}>Open records</button>}<button type="button" role="menuitem" className={`tracking-action-remove${destructive ? " tracking-action-destructive" : ""}`} onClick={() => { setOpen(false); triggerRef.current?.focus(); onRemove(); }}>{actionLabel}</button></div>,
       document.body,
     )}
   </>;

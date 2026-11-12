@@ -2781,8 +2781,7 @@ main:has(.dashboard-page) { background: #f6f6f4; }
 }
 
 /* Tracking setup keeps group controls and the quick creation form together. */
-main > .page-heading:has(+ .tracking-section[aria-labelledby="workspace-tracking-title"]),
-main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 100%; max-width: 960px; }
+main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 100%; }
 .tracking-section .tracking-workspace-toolbar { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
 .tracking-section .tracking-workspace-search { display: flex; align-items: center; gap: 8px; flex: 1 1 300px; min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px; color: var(--muted); background: var(--background); }
 .tracking-section .tracking-workspace-search:focus-within { outline: 2px solid var(--foreground); outline-offset: 2px; }
@@ -2913,6 +2912,59 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
   .tracking-section .tracking-workspace-groups .tracking-item-label { grid-column: 1 / -1; }
   .tracking-setup-role { grid-column: 1; margin-left: 0; }
   .tracking-section .tracking-workspace-groups .tracking-item-actions { grid-column: 2; width: auto; justify-content: flex-end; }
+}
+
+/* Tracking setup directory: configured tracker names stay visible in site group order. */
+.tracking-directory .tracking-directory-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin: 0 0 24px; }
+.tracking-directory-heading h1 { margin: 0; font-size: clamp(26px, 2.1vw, 32px); font-weight: 600; line-height: 1.2; }
+.tracking-directory-heading p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.tracking-directory-heading-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.tracking-directory-heading-actions .btn { min-height: 40px; white-space: nowrap; }
+.tracking-directory .tracking-workspace-toolbar { justify-content: flex-start; gap: 16px; margin-bottom: 30px; }
+.tracking-directory .tracking-workspace-search { flex: 0 1 415px; min-width: 0; }
+.tracking-directory .tracking-directory-filter { width: 160px; min-height: 40px; flex: 0 0 160px; }
+.tracking-directory .tracking-directory-filter select { width: 100%; min-height: 40px; }
+.tracking-directory .tracking-workspace-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 48px; border: 0; align-items: start; }
+.tracking-directory-group { min-width: 0; }
+.tracking-directory-group-heading { display: flex; align-items: center; justify-content: space-between; min-height: 42px; gap: 8px; border-bottom: 1px solid var(--border); }
+.tracking-directory-group-heading h2 { min-width: 0; margin: 0; font-size: 17px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+.tracking-directory-group-actions { display: flex; align-items: center; flex: 0 0 auto; gap: 4px; }
+.tracking-directory-group .tracking-setup-add-work { min-height: 40px; }
+.tracking-directory-group .tracking-action-trigger { display: grid; place-items: center; width: 40px; min-height: 40px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); }
+.tracking-directory-group .tracking-action-trigger:hover, .tracking-directory-group .tracking-action-trigger:focus-visible { color: var(--foreground); background: var(--surface-hover); }
+.tracking-directory-items { list-style: none; margin: 5px 0 0; padding: 0; }
+.tracking-directory-item { display: flex; align-items: stretch; min-width: 0; border-radius: 6px; }
+.tracking-directory-item:hover, .tracking-directory-item:focus-within { background: var(--surface-hover); }
+.tracking-directory-open { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); text-align: left; text-decoration: none; cursor: pointer; font: inherit; }
+.tracking-directory-open:focus-visible, .tracking-directory-group .tracking-action-trigger:focus-visible, .tracking-directory-removed-link:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+.tracking-directory-name { min-width: 0; font-size: 14px; font-weight: 400; line-height: 1.4; overflow-wrap: anywhere; }
+.tracking-directory-name small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+.tracking-directory-role { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.tracking-directory-item > .tracking-action-trigger { flex: 0 0 40px; align-self: center; }
+.tracking-directory .tracking-workspace-empty { margin: 10px 8px; }
+.tracking-directory .tracking-search-empty { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0; }
+.tracking-directory .tracking-search-empty button { border: 0; background: transparent; color: var(--foreground); text-decoration: underline; cursor: pointer; }
+.tracking-directory .tracking-archive { margin-top: 36px; padding-top: 12px; }
+.tracking-directory-removed-link { min-height: 40px; padding: 4px 0; border: 0; background: transparent; color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.tracking-directory-removed-link:hover { color: var(--foreground); }
+.tracking-directory .tracking-removed-content { margin-top: 8px; }
+.tracking-directory .tracking-removed-content > ul { list-style: none; margin: 0; padding: 0; }
+@media (max-width: 760px) {
+  .tracking-directory .tracking-workspace-groups { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+}
+@media (max-width: 550px) {
+  .tracking-directory .tracking-directory-heading { align-items: flex-start; gap: 12px; }
+  .tracking-directory-heading h1 { font-size: 24px; }
+  .tracking-directory-heading-actions .btn { min-height: 40px; padding-inline: 10px; font-size: 12px; }
+  .tracking-directory .tracking-workspace-toolbar { flex-wrap: nowrap; gap: 8px; }
+  .tracking-directory .tracking-workspace-search { flex: 1 1 auto; }
+  .tracking-directory .tracking-directory-filter { flex: 0 1 126px; width: 126px; }
+  .tracking-directory-group-heading h2 { font-size: 16px; }
+}
+@media (max-width: 360px) {
+  .tracking-directory .tracking-directory-heading { flex-wrap: wrap; }
+  .tracking-directory .tracking-workspace-toolbar { flex-wrap: wrap; }
+  .tracking-directory .tracking-workspace-search, .tracking-directory .tracking-directory-filter { flex: 1 1 100%; width: 100%; }
 }
 
 .attendance-additional-fields:not(:empty) { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px; width: 100%; }

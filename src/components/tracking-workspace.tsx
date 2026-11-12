@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ClipboardList, Layers3, MoreHorizontal, Package, Plus, RotateCcw, Search, Truck, Users, Wallet, Warehouse, X } from "lucide-react";
+import { MoreHorizontal, Plus, RotateCcw, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   resetTrackingMetricsToDefaults,
@@ -20,15 +21,15 @@ import {
   type TrackingTarget,
   type TrackingDeletionPlan,
 } from "@/lib/tracking-removal";
-import { metricParameters, type CustomTrackingDefinition } from "@/lib/custom-tracking";
+import { type CustomTrackingDefinition } from "@/lib/custom-tracking";
 import { trackingMetricRole } from "@/lib/tracking-group-navigation";
 import { newId } from "@/lib/id";
 import { useStore } from "./store";
 import { Button, Confirm, Field, Modal, ModalDismiss } from "./ui";
+import { SmartSelect } from "./smart-select";
 import { DefaultMetricEditor } from "./default-metric-editor";
-import { TrackingAccordion } from "./tracking-accordion";
 import { TrackingActionMenu } from "./tracking-action-menu";
-import { defaultMetricConfiguration, defaultMetricLabel, validateDefaultConfiguration, type DefaultMetricId } from "@/lib/default-tracking";
+import { defaultMetricLabel, validateDefaultConfiguration, type DefaultMetricId } from "@/lib/default-tracking";
 import { AddWorkItem } from "./work-sheet";
 import { QuickTrackerForm } from "./quick-tracker-form";
 
@@ -39,14 +40,6 @@ type Pending = {
   run: () => Promise<boolean>;
   destructive?: boolean;
   label: string;
-};
-const groupIcons: Record<string, ReactNode> = {
-  Machinery: <Truck size={18} />,
-  Attendance: <Users size={18} />,
-  Materials: <Package size={18} />,
-  Accounts: <Wallet size={18} />,
-  "Daily Work": <ClipboardList size={18} />,
-  "Site Operations": <Warehouse size={18} />,
 };
 export function TrackingWorkspaceSettings({
   projectId,
@@ -65,10 +58,9 @@ export function TrackingWorkspaceSettings({
     previewTrackingDeletion,
     permanentlyDeleteTracking,
   } = useStore();
+  const router = useRouter();
   const layout = trackingLayout(db, projectId),
     settings = layout.settings;
-  const resetPlan = trackingDefaultsResetPlan(db, projectId);
-  const alreadyDefault = !resetPlan.removeGroups.length && !resetPlan.remove.length && !resetPlan.restoreOrAdd.length;
   const isAdmin = !useStore().readOnly && role === "Super Admin";
   const [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
@@ -79,29 +71,20 @@ export function TrackingWorkspaceSettings({
     { group: SiteTrackingGroup | "new"; settings: TrackingWorkspace } | null
   >(null);
   const [query, setQuery] = useState("");
-  const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
-  const [searchExpansion, setSearchExpansion] = useState<Record<string, boolean>>({});
+  const [groupFilter, setGroupFilter] = useState("");
   const [removedOpen, setRemovedOpen] = useState(false);
-  const [mobile, setMobile] = useState(false);
-  const [setupForm, setSetupForm] = useState<null | { kind: "work" } | { kind: "custom"; group: string; groupName: string }>(null);
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 850px)");
-    const update = () => setMobile(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
+  const [setupForm, setSetupForm] = useState<null | { kind: "work" } | { kind: "custom"; group?: string; groupName?: string }>(null);
   useEffect(() => {
     const group = new URLSearchParams(window.location.search).get("group");
     if (!group) return;
-    const frame = requestAnimationFrame(() => setExpandedGroup(group));
+    const frame = requestAnimationFrame(() => setGroupFilter(group));
     return () => cancelAnimationFrame(frame);
   }, [projectId]);
   useEffect(() => {
-    if (!expandedGroup || new URLSearchParams(window.location.search).get("group") !== expandedGroup) return;
-    const frame = requestAnimationFrame(() => document.getElementById(`manage-group-${encodeURIComponent(expandedGroup)}`)?.scrollIntoView({ block: "start" }));
+    if (!groupFilter || new URLSearchParams(window.location.search).get("group") !== groupFilter) return;
+    const frame = requestAnimationFrame(() => document.getElementById(`manage-group-${encodeURIComponent(groupFilter)}`)?.scrollIntoView({ block: "start" }));
     return () => cancelAnimationFrame(frame);
-  }, [expandedGroup]);
+  }, [groupFilter]);
   async function save(next: TrackingWorkspace, message: string) {
     if (busy) return false;
     setBusy(true);
@@ -158,7 +141,7 @@ export function TrackingWorkspaceSettings({
     const plan = trackingDefaultsResetPlan(db, projectId);
     if (!plan.removeGroups.length && !plan.remove.length && !plan.restoreOrAdd.length) {
       setErrorNotice("");
-      setNotice("");
+      setNotice("This site already uses the default metrics");
       return;
     }
     const metrics = plan.restoreOrAdd.filter(item => item.kind === "metric");
@@ -289,42 +272,30 @@ export function TrackingWorkspaceSettings({
   const term = query.trim().toLocaleLowerCase();
   const matches = (value: string) => value.toLocaleLowerCase().includes(term);
   const displayedGroups = layout.active.flatMap((group) => {
+    if (groupFilter && group.id !== groupFilter) return [];
     const items = group.items.filter((item) => !item.hidden && item.id !== "work");
     const groupMatches = !term || matches(group.name);
     const visibleItems = groupMatches ? items : items.filter((item) => matches(item.label));
-    return groupMatches || visibleItems.length ? [{ group, items: visibleItems, total: items.length }] : [];
+    return groupMatches || visibleItems.length ? [{ group, items: visibleItems }] : [];
   });
-  const removedGroups = layout.removedGroups.filter((group) => !term || matches(group.name) || group.items.some((item) => matches(item.label)));
-  const removedMetrics = layout.removedMetrics.filter((item) => !term || matches(item.label) || matches(layout.groups.find((group) => group.id === item.group)?.name ?? ""));
-  const hasResults = displayedGroups.length > 0 || removedGroups.length > 0 || removedMetrics.length > 0;
-  const removedMatches = term && (removedGroups.length > 0 || removedMetrics.length > 0);
-  const removedExpanded = removedMatches || removedOpen;
+  const removedGroups = layout.removedGroups;
+  const removedMetrics = layout.removedMetrics;
   const form = isAdmin && setupForm && (setupForm.kind === "work"
-    ? <AddWorkItem key={`${projectId}:work`} projectId={projectId} inline={!mobile} onClose={() => setSetupForm(null)} />
-    : <QuickTrackerForm key={`${projectId}:${setupForm.group}`} projectId={projectId} group={setupForm.group}
-      groupName={setupForm.groupName} inline={!mobile} onClose={() => setSetupForm(null)} />);
-  const fieldPreview = (item: ManagedMetric) => {
-    const fields = item.definition ? metricParameters(item.definition)
-      : defaultMetricConfiguration(db, projectId, item.id as DefaultMetricId).parameters;
-    const names = fields.filter(field => field.id !== "removed").slice(0, 3).map(field => field.name);
-    if (trackingMetricRole(db, projectId, item.id) === "activity" && !fields.some(field => field.id === "date")) names.unshift("Date");
-    return names.slice(0, 3).join(" · ");
-  };
+    ? <AddWorkItem key={`${projectId}:work`} projectId={projectId} onClose={() => setSetupForm(null)} />
+    : <QuickTrackerForm key={`${projectId}:${setupForm.group ?? "all"}`} projectId={projectId} group={setupForm.group}
+      groupName={setupForm.groupName} groups={layout.active.map(group => ({ id: group.id, name: group.name }))}
+      onClose={() => setSetupForm(null)} />);
   return (
     <section
-      className="tracking-section"
+      className="tracking-section tracking-directory"
       aria-labelledby="workspace-tracking-title"
     >
-      <h2 id="workspace-tracking-title" className="sr-only">Tracking groups</h2>
-      <div className="tracking-workspace-toolbar">
-        <label className="tracking-workspace-search">
-          <Search size={17} aria-hidden="true" />
-          <span className="sr-only">Search groups and metrics</span>
-          <input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setSearchExpansion({}); }} placeholder="Search groups and metrics…" />
-          {query && <button type="button" aria-label="Clear search" onClick={() => { setQuery(""); setSearchExpansion({}); }}><X size={15} /></button>}
-        </label>
-        {isAdmin && <div className="tracking-workspace-actions">
-          {alreadyDefault && <span className="tracking-defaults-current" role="status">This site already uses the default metrics</span>}
+      <div className="tracking-directory-heading">
+        <div><h1 id="workspace-tracking-title">Tracking setup</h1><p>Choose what your site team records.</p></div>
+        {isAdmin && <div className="tracking-directory-heading-actions">
+          <Button type="button" disabled={busy || !layout.active.length} onClick={() => setSetupForm({ kind: "custom", group: groupFilter || undefined, groupName: layout.active.find(group => group.id === groupFilter)?.name })}>
+            <Plus size={16} /> Add tracker
+          </Button>
           <DropdownMenu.Root modal={false}><DropdownMenu.Trigger className="tracking-setup-menu-trigger" disabled={busy} aria-label="Tracking setup actions">
             <MoreHorizontal size={20} aria-hidden="true" /></DropdownMenu.Trigger><DropdownMenu.Portal>
             <DropdownMenu.Content className="compact-record-menu" align="end" sideOffset={5} collisionPadding={8}>
@@ -333,61 +304,64 @@ export function TrackingWorkspaceSettings({
             </DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root>
         </div>}
       </div>
+      <div className="tracking-workspace-toolbar">
+        <label className="tracking-workspace-search">
+          <Search size={17} aria-hidden="true" />
+          <span className="sr-only">Find a tracker</span>
+          <input type="search" aria-label="Find a tracker" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a tracker…" />
+          {query && <button type="button" aria-label="Clear search" onClick={() => setQuery("")}><X size={15} /></button>}
+        </label>
+        <SmartSelect className="tracking-directory-filter" aria-label="Filter tracking groups" value={groupFilter} onChange={event => setGroupFilter(event.target.value)}>
+          <option value="">All groups</option>
+          {layout.active.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
+        </SmartSelect>
+      </div>
       {!isAdmin && (
         <p className="info-note">
           A Super Admin can configure this site’s metrics.
         </p>
       )}
-      <div className={`tracking-setup-layout${form && !mobile ? " has-form" : ""}`}>
-      <div className="tracking-setup-list">
       <div className="tracking-workspace-groups" aria-busy={busy}>
-        {displayedGroups.map(({ group, items, total }) => {
-          const expanded = term ? (searchExpansion[group.id] ?? true) : expandedGroup === group.id;
-          return <TrackingAccordion key={group.id} id={`manage-group-${encodeURIComponent(group.id)}`} title={group.name}
-            icon={groupIcons[group.id] ?? <Layers3 size={18} />} expanded={expanded} onToggle={() => {
-            if (term) setSearchExpansion((current) => ({ ...current, [group.id]: !expanded }));
-            else setExpandedGroup((current) => current === group.id ? null : group.id);
-          }} actions={isAdmin && <>
-            {group.id === "Daily Work" && <button type="button" className="tracking-setup-add-work" onClick={() => { setExpandedGroup(group.id); setSetupForm({ kind: "work" }); }}><Plus size={15} /> Add work item</button>}
-            <TrackingActionMenu name={`${group.name} group`} disabled={busy} onEdit={() => setGroupEditor({ group, settings })} onRemove={() => removeGroup(group)} />
-          </>}>
-            {group.description && <p className="tracking-group-description">{group.description}</p>}
-            <ul className="tracking-compact-items">
-              {items.map((item) => <li key={item.id}>
-                <div className="tracking-item-label"><Link href={item.href}>{item.label}</Link>
-                  {fieldPreview(item) && <small className="tracking-setup-preview">{fieldPreview(item)}</small>}
-                  {item.definition?.status === "Inactive" && <small>Inactive · history available</small>}</div>
-                <span className="tracking-setup-role">{trackingMetricRole(db, projectId, item.id) === "register" ? "List" : "Activity"}</span>
-                {isAdmin && <div className="tracking-item-actions">
-                  <button type="button" className="tracking-setup-edit-form" disabled={busy} aria-label={`Edit form for ${item.label}`} onClick={() => item.definition ? onEditMetric(item.definition, group.id) : setDefaultEditor({ id: item.id as DefaultMetricId, settings })}>Edit form</button>
-                  <TrackingActionMenu name={item.label} disabled={busy} onRemove={() => removeMetric(item)} />
-                </div>}
-              </li>)}
-            </ul>
-            {!items.length && <p className="tracking-workspace-empty">{total === 0 ? "No active metrics. Add a metric or restore one below." : "No matching metrics in this group."}</p>}
-            {isAdmin && <Button variant="secondary" className="tracking-group-add" disabled={busy} aria-label={`Add custom tracker to ${group.name}`} onClick={() => setSetupForm({ kind: "custom", group: group.id, groupName: group.name })}><Plus size={15} /> Add custom tracker</Button>}
-            {group.id === "Daily Work" && <p className="hint"><Link href="/work-activities">Work Log & earlier records</Link></p>}
-          </TrackingAccordion>;
-        })}
+        {displayedGroups.map(({ group, items }) => <section className="tracking-directory-group" id={`manage-group-${encodeURIComponent(group.id)}`} key={group.id} aria-labelledby={`directory-group-${encodeURIComponent(group.id)}`}>
+          <div className="tracking-directory-group-heading">
+            <h2 id={`directory-group-${encodeURIComponent(group.id)}`}>{group.name}</h2>
+            {isAdmin && <div className="tracking-directory-group-actions">
+              {group.id === "Daily Work" && <button type="button" className="tracking-setup-add-work" disabled={busy} onClick={() => setSetupForm({ kind: "work" })}><Plus size={15} /> Add work item</button>}
+              <TrackingActionMenu name={`${group.name} group`} disabled={busy} onEdit={() => setGroupEditor({ group, settings })} onRemove={() => removeGroup(group)} />
+            </div>}
+          </div>
+          <ul className="tracking-directory-items">
+            {items.map(item => {
+              const roleLabel = trackingMetricRole(db, projectId, item.id) === "register" ? "List" : "Activity";
+              const rowContent = <><span className="tracking-directory-name">{item.label}{item.definition?.status === "Inactive" && <small>Inactive · history available</small>}</span><span className="tracking-directory-role">{roleLabel}</span></>;
+              return <li key={item.id} className="tracking-directory-item">
+                {isAdmin ? <button type="button" className="tracking-directory-open" disabled={busy} aria-label={`Edit form for ${item.label}`} onClick={() => item.definition ? onEditMetric(item.definition, group.id) : setDefaultEditor({ id: item.id as DefaultMetricId, settings })}>{rowContent}</button>
+                  : <Link className="tracking-directory-open" href={item.href}>{rowContent}</Link>}
+                {isAdmin && <TrackingActionMenu name={item.label} disabled={busy} onOpen={() => router.push(item.href)} onRemove={() => removeMetric(item)} />}
+              </li>;
+            })}
+          </ul>
+          {!items.length && <p className="tracking-workspace-empty">No active trackers in this group.</p>}
+        </section>)}
       </div>
-      {!term && !layout.active.length && <p className="tracking-workspace-empty">No active groups. Add a group, restore one below, or load defaults.</p>}
-      {term && !hasResults && <p className="tracking-search-empty" role="status">No groups or metrics match “{query}”.</p>}
-      {(!term || removedMatches) && <div className="tracking-archive">
-        <TrackingAccordion title="Removed items" count={`(${layout.removedGroups.length + layout.removedMetrics.length})`} expanded={!!removedExpanded} onToggle={() => setRemovedOpen((current) => !current)} className="tracking-archive-accordion">
+      {!layout.active.length && <p className="tracking-workspace-empty">No active groups. Add a group, restore one below, or load defaults.</p>}
+      {layout.active.length > 0 && !displayedGroups.length && <div className="tracking-search-empty" role="status">No matching trackers.
+        <button type="button" onClick={() => { setQuery(""); setGroupFilter(""); }}>Clear search and filters</button>
+      </div>}
+      <div className="tracking-archive">
+        <button type="button" className="tracking-directory-removed-link" aria-expanded={removedOpen} aria-controls="tracking-removed-items" onClick={() => setRemovedOpen(current => !current)}>Removed items ({removedGroups.length + removedMetrics.length})</button>
+        {removedOpen && <div id="tracking-removed-items" className="tracking-removed-content">
           {!removedGroups.length && !removedMetrics.length && <p className="tracking-workspace-empty">No removed items.</p>}
           {removedGroups.map((group) => <section className="tracking-removed-group" key={group.id} aria-label={`Removed ${group.name} group`}>
             <div className="tracking-removed-heading"><h4>{group.name}</h4>
               {archiveActions({ kind: "group", id: group.id }, `${group.name} group`, () => void save({ ...settings, hiddenGroups: (settings.hiddenGroups ?? []).filter((id) => id !== group.id) }, `${group.name} group restored. Individually removed metrics stay below.`))}
             </div>
-            <ul>{group.items.filter((item) => !term || matches(group.name) || matches(item.label)).map((item) => removedMetric(item, true))}</ul>
+            <ul>{group.items.map((item) => removedMetric(item, true))}</ul>
           </section>)}
           {!!removedMetrics.length && <ul className="tracking-removed-metrics">{removedMetrics.map((item) => removedMetric(item))}</ul>}
-        </TrackingAccordion>
-      </div>}
+        </div>}
       </div>
-      {form && !mobile && form}
-      </div>
-      {form && mobile && form}
+      {form}
       {pending && (
         <Confirm
           open

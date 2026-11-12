@@ -28,7 +28,6 @@ import {
 import { displayDate, number } from "@/lib/format";
 import { recordFieldColumns, recordedFieldLabel, recordedFields, recordedFieldValue, type RecordedField } from "@/lib/custom-record-presentation";
 import { newId } from "@/lib/id";
-import { trackingLayout } from "@/lib/tracking-removal";
 import { useStore } from "./store";
 import { openReportingPeriodSelector, ReportingDateRange, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
@@ -457,9 +456,6 @@ export function CustomTrackingPage({
   const definition = db.customTrackingDefinitions.find(
     (row) => row.projectId === projectId && row.id === metricId,
   );
-  const trackingConfigured = !metricId && trackingLayout(db, projectId).active.some(
-    (group) => group.items.some((item) => !item.hidden && item.id !== "work"),
-  );
   const scopedEntries = db.customTrackingEntries
     .filter(
       (row) =>
@@ -498,16 +494,9 @@ export function CustomTrackingPage({
   if (definition && isWorkItem(definition)) return <WorkItemRecordsPage definition={definition} />;
   return (
     <>
-      <PageHeading
-        title={definition?.name ?? "Tracking setup"}
-        hideIcon={!definition}
-        description={
-          definition
-            ? definition.description || "Enter and review this site's records."
-            : trackingConfigured
-              ? "Choose what your site team records."
-              : "Choose what your site team records. Add a tracking group or load defaults to get started."
-        }
+      {definition && <PageHeading
+        title={definition.name}
+        description={definition.description || "Enter and review this site's records."}
         action={
           definition && !readOnly && definition.status === "Active" ? (
             <Button
@@ -517,7 +506,7 @@ export function CustomTrackingPage({
             </Button>
           ) : undefined
         }
-      />
+      />}
       {!definition ? (
         <TrackingWorkspaceSettings
           key={projectId}
