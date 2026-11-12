@@ -5,7 +5,7 @@ export type ReportingPreset = "Today" | "7 days" | "30 days" | "All time" | "Cus
 export type ReportingPeriod = { preset: ReportingPreset; from?: string; to?: string };
 
 export const defaultReportingPeriod: ReportingPeriod = { preset: "Today" };
-export const defaultDashboardStandingPeriod: ReportingPeriod = { preset: "Since site start" };
+export const defaultDashboardStandingPeriod: ReportingPeriod = { preset: "All time" };
 
 export function parseDashboardStandingPeriod(value: string | null): ReportingPeriod {
   if (!value) return defaultDashboardStandingPeriod;
@@ -16,7 +16,7 @@ export function parseDashboardStandingPeriod(value: string | null): ReportingPer
       if (["Today", "7 days", "30 days", "All time", "Custom"].includes(String(parsed.preset)))
         return parseReportingPeriod(value);
     }
-  } catch { /* An invalid stored selection uses the site start. */ }
+  } catch { /* An invalid stored selection uses the Dashboard default. */ }
   return defaultDashboardStandingPeriod;
 }
 
@@ -51,14 +51,20 @@ export function reportingRange(period: ReportingPeriod, now: string, minimum: st
   return dashboardPresetRange(period.preset, minimum, now);
 }
 
+export function dashboardStandingRange(period: ReportingPeriod, now: string, start: string | null) {
+  return period.preset === "All time"
+    ? { from: start ?? "", to: now }
+    : reportingRange(period, now, start);
+}
+
 export function selectedReportingRange(period: ReportingPeriod, effective: { from: string; to: string }) {
   return period.preset === "Custom"
     ? { from: period.from ?? effective.from, to: period.to ?? effective.to }
     : effective;
 }
 
-export function mobileReportingLabel(period: ReportingPeriod, selected: { from: string; to: string }) {
-  if (period.preset === "All time") return "All time";
+export function mobileReportingLabel(period: ReportingPeriod, selected: { from: string; to: string }, showAllTimeDates = false) {
+  if (period.preset === "All time" && !showAllTimeDates) return "All time";
   const { from, to } = selected;
   if (!from || !to) return period.preset;
   const dates = from === to

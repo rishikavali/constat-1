@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { mobileReportingLabel, parseDashboardStandingPeriod, parseReportingPeriod, reportingRange, selectedReportingRange } from "../src/lib/reporting-period";
+import { dashboardStandingRange, mobileReportingLabel, parseDashboardStandingPeriod, parseReportingPeriod, reportingRange, selectedReportingRange } from "../src/lib/reporting-period";
 
 describe("shared reporting period", () => {
-  it("keeps the Dashboard-only site-start default inclusive with an explicit today end", () => {
-    expect(parseDashboardStandingPeriod(null)).toEqual({ preset: "Since site start" });
+  it("keeps the Dashboard-only All time default inclusive with an explicit today end", () => {
+    expect(parseDashboardStandingPeriod(null)).toEqual({ preset: "All time" });
     expect(parseDashboardStandingPeriod('{"preset":"30 days"}')).toEqual({ preset: "30 days" });
-    expect(parseDashboardStandingPeriod("invalid")).toEqual({ preset: "Since site start" });
+    expect(parseDashboardStandingPeriod("invalid")).toEqual({ preset: "All time" });
+    expect(parseDashboardStandingPeriod('{"preset":"Since site start"}')).toEqual({ preset: "All time" });
     expect(parseReportingPeriod('{"preset":"Since site start"}')).toEqual({ preset: "Today" });
     expect(reportingRange({ preset: "Since site start" }, "2026-11-10", "2026-07-13"))
+      .toEqual({ from: "2026-07-13", to: "2026-11-10" });
+    expect(dashboardStandingRange({ preset: "All time" }, "2026-11-10", "2026-07-13"))
       .toEqual({ from: "2026-07-13", to: "2026-11-10" });
     expect(mobileReportingLabel({ preset: "Since site start" }, { from: "2026-07-13", to: "2026-11-10" }))
       .toBe("Since site start · 13 Jul – 10 Nov 2026");
@@ -58,5 +61,7 @@ describe("shared reporting period", () => {
       .toBe("Custom · 20 Dec 2025 – 4 Jan 2026");
     expect(mobileReportingLabel({ preset: "All time" }, { from: "2026-01-01", to: "" }))
       .toBe("All time");
+    expect(mobileReportingLabel({ preset: "All time" }, { from: "2026-01-01", to: "2026-11-02" }, true))
+      .toBe("All time · 1 Jan – 2 Nov 2026");
   });
 });

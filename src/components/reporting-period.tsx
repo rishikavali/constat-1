@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useId, useState } from "react";
 import { CalendarDays, Check, ChevronDown } from "lucide-react";
 import { dashboardPresetRange, dateInputError, isCalendarDay } from "@/lib/dashboard-date-range";
-import { defaultDashboardStandingPeriod, defaultReportingPeriod, mobileReportingLabel, parseDashboardStandingPeriod, parseReportingPeriod, reportingRange, selectedReportingRange, type ReportingPeriod, type ReportingPreset } from "@/lib/reporting-period";
+import { dashboardStandingRange, defaultDashboardStandingPeriod, defaultReportingPeriod, mobileReportingLabel, parseDashboardStandingPeriod, parseReportingPeriod, reportingRange, selectedReportingRange, type ReportingPeriod, type ReportingPreset } from "@/lib/reporting-period";
 import { useKolkataToday, useSiteDateBoundary } from "./site-date-boundary";
 import { DateRange } from "./filters";
 import { Button, Modal } from "./ui";
@@ -77,7 +77,7 @@ export function DashboardStandingPeriodProvider({ actorId, projectId, mode, demo
     : outer.minimumDate;
   const ready = outer.ready && !!start;
   const error = outer.error ?? (outer.ready && !start ? "The site's reporting start date is unavailable." : null);
-  const { from, to } = reportingRange(period, outer.now, start);
+  const { from, to } = dashboardStandingRange(period, outer.now, start);
   useEffect(() => {
     try { window.localStorage.setItem(storageKey, JSON.stringify(period)); }
     catch { /* The selection remains available during this Dashboard visit. */ }
@@ -141,18 +141,30 @@ export function ReportingDateRange({ compact = false, summary = false }: { compa
   /><MobileReportingDateRange period={period} selected={selected} /></>;
 }
 
+export function DashboardStandingDateRange() {
+  const period = useReportingPeriod();
+  const selected = selectedReportingRange(period.period, period);
+  return <div className="dashboard-standing-period">
+    <MobileReportingDateRange period={period} selected={selected}
+      presets={["All time", "7 days", "30 days", "Custom"]} showAllTimeDates />
+  </div>;
+}
+
 const mobilePresets: ReportingPreset[] = ["Today", "7 days", "30 days", "All time", "Custom"];
 
-function MobileReportingDateRange({ period, selected }: {
+function MobileReportingDateRange({ period, selected, presets, showAllTimeDates = false }: {
   period: ReportingContextValue;
   selected: { from: string; to: string };
+  presets?: ReportingPreset[];
+  showAllTimeDates?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<ReportingPeriod>(period.period);
   const [errors, setErrors] = useState<{ from?: string; to?: string }>({});
   const radioName = useId();
-  const label = mobileReportingLabel(period.period, selected);
-  const dateLabel = period.period.preset === "All time" ? "" : label.slice(period.period.preset.length + 3);
+  const label = mobileReportingLabel(period.period, selected, showAllTimeDates);
+  const dateLabel = label.startsWith(`${period.period.preset} · `)
+    ? label.slice(period.period.preset.length + 3) : "";
   const openSheet = () => {
     const initial = period.period.preset === "Custom"
       ? period.period
@@ -181,14 +193,12 @@ function MobileReportingDateRange({ period, selected }: {
     <button type="button" className="mobile-reporting-trigger" aria-label={`Date range: ${label}`}
       disabled={!period.ready} onClick={openSheet}>
       <CalendarDays size={20} aria-hidden="true" />
-      <span>{period.period.preset === "All time"
-        ? <strong>All time</strong>
-        : <><strong>{period.period.preset}</strong>{dateLabel && <><span className="mobile-reporting-separator"> · </span>{dateLabel}</>}</>}</span>
+      <span><strong>{period.period.preset}</strong>{dateLabel && <><span className="mobile-reporting-separator"> · </span>{dateLabel}</>}</span>
       <ChevronDown size={18} aria-hidden="true" />
     </button>
-    <Modal open={open} onClose={() => setOpen(false)} title="Date range" description="Choose a reporting period." className="reporting-date-sheet">
+    <Modal open={open} onClose={() => setOpen(false)} title="Date range" description="Choose a reporting period." className={`reporting-date-sheet${presets ? " dashboard-standing-sheet" : ""}`}>
       <div className="reporting-date-presets" role="radiogroup" aria-label="Reporting period">
-        {(period.allowSiteStart ? ["Since site start" as const, ...mobilePresets] : mobilePresets).map((preset) => <label key={preset} className="reporting-date-option">
+        {(presets ?? (period.allowSiteStart ? ["Since site start" as const, ...mobilePresets] : mobilePresets)).map((preset) => <label key={preset} className="reporting-date-option">
           <input type="radio" name={radioName} checked={draft.preset === preset}
             onChange={() => { setDraft((current) => ({ ...current, preset })); setErrors({}); }} />
           <span>{preset}</span>

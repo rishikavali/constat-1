@@ -4,8 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Plus, Package } from "lucide-react";
 import { useStore } from "./store";
-import { DashboardStandingPeriodProvider, ReportingDateRange, ReportingPeriodGate, useReportingPeriod } from "./reporting-period";
-import { OverviewHeader } from "./overview-header";
+import { DashboardStandingDateRange, DashboardStandingPeriodProvider, ReportingPeriodGate, useReportingPeriod } from "./reporting-period";
 import { Button, PageHeading } from "./ui";
 import { dashboardTotalOptions, type DashboardTotalOption } from "@/lib/dashboard-totals";
 import { visibleDashboardSectionIds } from "@/lib/dashboard-section-preferences";
@@ -101,9 +100,13 @@ function DashboardOverview({ projectId, options, visibleTotalIds, preference }: 
   const reporting = useReportingPeriod();
   return (
     <div className="dashboard-overview" id="site-standing">
-      {reporting.ready && <div className="dashboard-standing-date"><ReportingDateRange compact summary /></div>}
-      <OverviewHeader title="Site standing" description="" showPeriod={false}
-        action={<Link href="/dashboard/totals?section=standing" className="btn btn-secondary dashboard-customize-action">Customize</Link>} />
+      <header className="dashboard-standing-header">
+        <h1>Site standing</h1>
+        <div className="dashboard-standing-header-actions">
+          {reporting.ready && <><DashboardStandingDateRange /><span className="dashboard-standing-action-divider" aria-hidden="true" /></>}
+          <Link href="/dashboard/totals?section=standing" className="btn btn-secondary dashboard-customize-action">Customize</Link>
+        </div>
+      </header>
       {preference.error && <div className="info-note" role="alert"><p>{preference.error}</p><Button type="button" variant="secondary" onClick={preference.retry}>Retry</Button></div>}
       {!preference.ready && !preference.error && <p className="hint" role="status">Loading Dashboard totals…</p>}
       <ReportingPeriodGate><DashboardStandingResults projectId={projectId} options={options} visibleTotalIds={preference.ready ? visibleTotalIds : new Set()} totalsReady={preference.ready} /></ReportingPeriodGate>

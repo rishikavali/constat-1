@@ -1334,8 +1334,6 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 }
 .dashboard-page .page-heading { margin-bottom: 10px; }
 .dashboard-page .page-heading-main > .icon-tile { display: none !important; }
-.dashboard-standing-date { display: flex; justify-content: flex-end; min-width: 0; margin-bottom: 14px; }
-.dashboard-standing-date > .dashboard-date-filter { min-width: 0; max-width: 100%; }
 .dashboard-overview .overview-header { margin-bottom: 20px; }
 .dashboard-page .dashboard-toolbar { margin-bottom: 12px; }
 .dashboard-page .dashboard-workforce-stats {
@@ -1444,7 +1442,6 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .dashboard-page .dashboard-primary-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
-  .dashboard-standing-date > .mobile-reporting-period { width: 100%; }
   .dashboard-page .overview-header-period { flex-wrap: wrap; }
   .dashboard-page .overview-header-period > .mobile-reporting-period { flex-basis: 100%; }
   .dashboard-page .dashboard-customize-action { margin-left: auto; }
@@ -1868,4 +1865,20 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   }
   .reporting-date-field .date-field-error { font-size: 11px; line-height: 1.35; }
   .reporting-date-apply { width: 100%; min-height: 48px; margin-top: 14px; }
+}
+@media (min-width: 701px) {
+  .dashboard-standing-sheet { width: min(390px, calc(100vw - 32px)); }
+  .dashboard-standing-sheet .modal-heading { margin-bottom: 14px; }
+  .dashboard-standing-sheet .reporting-date-presets { display: grid; gap: 6px; }
+  .dashboard-standing-sheet .reporting-date-option { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 7px; cursor: pointer; }
+  .dashboard-standing-sheet .reporting-date-option:has(:checked) { border-color: var(--border-strong); font-weight: 650; }
+  .dashboard-standing-sheet .reporting-date-option:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  .dashboard-standing-sheet .reporting-date-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .dashboard-standing-sheet .reporting-date-option span { flex: 1; }
+  .dashboard-standing-sheet .reporting-date-custom { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  .dashboard-standing-sheet .reporting-date-field { display: grid; gap: 5px; min-width: 0; }
+  .dashboard-standing-sheet .reporting-date-field label { font-size: 12px; color: var(--muted); }
+  .dashboard-standing-sheet .reporting-date-field input { width: 100%; min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--background); color: var(--foreground); font-size: 16px; }
+  .dashboard-standing-sheet .reporting-date-field .date-field-error { font-size: 11px; line-height: 1.35; }
+  .dashboard-standing-sheet .reporting-date-apply { width: 100%; min-height: 44px; margin-top: 14px; }
 }
