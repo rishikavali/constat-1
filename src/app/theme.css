@@ -1417,6 +1417,20 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   border-color: #43464a;
   box-shadow: inset 0 1px 0 #ffffff13;
 }
+:root[data-theme="dark"] .app-shell .dashboard-page .panel,
+:root[data-theme="dark"] .app-shell .dashboard-page .stat {
+  background: #202123;
+  border-color: #3a3d39;
+  box-shadow: none;
+}
+:root[data-theme="dark"] .app-shell .dashboard-page .dashboard-work-executed .panel {
+  border-inline: 0;
+}
+:root[data-theme="dark"] .app-shell .dashboard-page .dashboard-additional-totals .stat,
+:root[data-theme="dark"] .app-shell .dashboard-page .chart-panel:has(.dashboard-trend-single) {
+  background: transparent;
+  border-color: transparent;
+}
 :root[data-theme="dark"] .dashboard-comparison-track { background: #292b2e; }
 @media (max-width: 900px) {
   .dashboard-page .dashboard-workforce-stats:not(:has(> :nth-child(4))),

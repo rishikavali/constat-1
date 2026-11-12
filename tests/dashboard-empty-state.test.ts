@@ -117,7 +117,8 @@ describe("dashboard record-aware empty states", () => {
     location.query = "tab=daily-report&reportSite=project-demo&reportDate=2026-11-09";
     standingSelection = '{"preset":"30 days"}';
     const html = render();
-    expect(html).toContain("On site · 9 Nov 2026");
+    expect(html).toContain('<h1 id="today-on-site-title">On site</h1>');
+    expect(html).toContain('<span>9 Nov 2026</span>');
     expect(html).toContain('<option selected="">30 days</option>');
     expect(html).not.toContain('role="tablist"');
     expect(text(html)).toContain("Site standing");
@@ -132,11 +133,11 @@ describe("dashboard record-aware empty states", () => {
   });
   it("shows compact missing sections and distinguishes missing workforce from zero", () => {
     const html = render();
-    expect(text(html)).toContain("Work executedOpen Work Sheet No work items yet.");
-    expect(text(html)).toContain("Employees present—Attendance not recorded.");
-    expect(text(html)).toContain("Labourers—Labour count not recorded.");
+    expect(text(html)).toContain("Work executed in periodOpen Work Sheet No work items yet.");
+    expect(html).toContain('aria-label="Attendance not recorded">—');
+    expect(html).toContain('aria-label="Labour count not recorded">—');
     expect(text(html)).toContain("Recorded workforce—");
-    expect(text(html)).toContain("Diesel filled—No diesel entries in this period.");
+    expect(html).toContain('aria-label="No diesel entries in this period">—');
     expect(html).not.toContain('class="period-label"');
     expect(html).toContain('href="/attendance"');
     expect(html).toContain('href="/labour"');
@@ -147,7 +148,7 @@ describe("dashboard record-aware empty states", () => {
     )?.[0];
     expect(inactiveDates).toContain('aria-hidden="true"');
     expect(inactiveDates).toContain('inert=""');
-    expect(html.indexOf('id="dashboard-work-executed-title"')).toBeLessThan(html.indexOf('aria-label="Workforce totals"'));
+    expect(html.indexOf('id="dashboard-work-executed-title"')).toBeLessThan(html.indexOf('aria-label="Workforce and diesel totals"'));
     expect(html).not.toContain("Diesel trend");
     expect(html).toContain("Material inventory");
     expect(html).not.toContain("All caught up");
@@ -162,20 +163,20 @@ describe("dashboard record-aware empty states", () => {
     store.db.labour = [
       { ...seed.labour[0], projectId: "another-site", count: 0 },
     ];
-    expect(text(render())).toContain("Labour count not recorded.");
+    expect(render()).toContain('aria-label="Labour count not recorded">—');
   });
   it("keeps a saved zero labour headcount without fabricating other totals or chart points", () => {
     store.db.labour = [
       { ...createSeed(photo).labour[0], date: today(), count: 0 },
     ];
     const html = render();
-    expect(text(html)).toContain("Labourers0Saved labour count");
+    expect(text(html)).toContain("Labourers0");
     expect(text(html)).toContain("Recorded workforce0");
-    expect(text(html)).toContain("Diesel filled—No diesel entries in this period.");
+    expect(html).toContain('aria-label="No diesel entries in this period">—');
     expect(text(html)).toContain("Employees present—");
-    expect(text(html)).toContain("Labourers0Saved labour count");
+    expect(text(html)).toContain("Labourers0");
     expect(html).not.toContain('class="chart"');
-    expect(html.indexOf('aria-label="Workforce totals"')).toBeLessThan(html.indexOf('aria-label="Diesel totals"'));
+    expect(html.indexOf('href="/attendance"')).toBeLessThan(html.indexOf('href="/diesel"'));
     expect(html).not.toContain("Custom site metrics");
   });
   it("explains missing labour while keeping a saved zero attendance value", () => {
@@ -185,7 +186,8 @@ describe("dashboard record-aware empty states", () => {
     const page = text(render());
     expect(page).toContain("Employees present0");
     expect(page).toContain("Employees absent1");
-    expect(page).toContain("Labourers—Labour count not recorded.");
+    expect(page).toContain("Labourers—");
+    expect(render()).toContain('aria-label="Labour count not recorded">—');
     expect(page).toContain("Recorded workforce0");
   });
   it("uses the complete single-day label when attendance and labour are both saved", () => {
@@ -193,9 +195,9 @@ describe("dashboard record-aware empty states", () => {
     store.db.attendance = [{ ...seed.attendance[0], date: today(), status: "Present" }];
     store.db.labour = [{ ...seed.labour[0], date: today(), count: 0 }];
     const page = text(render());
-    expect(page).toContain("Labourers0Saved labour count");
+    expect(page).toContain("Labourers0");
     expect(page).toContain("Recorded workforce1");
-    expect(page).not.toContain("Labour count not recorded.");
+    expect(render()).not.toContain('aria-label="Labour count not recorded"');
   });
   it("keeps depleted stock at zero but omits materials with no transactions", () => {
     const base = createSeed(photo).transactions[0];
@@ -362,7 +364,7 @@ describe("dashboard record-aware empty states", () => {
     const html = render();
     expect(text(html)).toContain(`Diesel cost${money(calculated.cost)}`);
     expect(text(html)).toContain(`Recorded workforce${calculated.workforce}`);
-    expect(text(html)).toContain("Open issues1Open and in progress");
+    expect(text(html)).toContain("Open issues1");
     expect(html).not.toContain('class="chart"');
     expect(html).not.toContain('class="operations-overview"');
   });
@@ -375,16 +377,16 @@ describe("dashboard record-aware empty states", () => {
       { ...base, id: "resolved", date: today(), status: "Resolved" },
     ];
     let html = render();
-    expect(text(html)).toContain("Open issues2Open and in progress");
+    expect(text(html)).toContain("Open issues2");
     expect(html).toContain('href="/issues"');
-    expect(html.match(/aria-label="Open issues"/g)).toHaveLength(1);
+    expect(html.match(/href="\/issues"/g)).toHaveLength(1);
     expect(html).not.toContain("Critical unresolved");
     preference.selected = [];
     html = render();
     expect(html).toContain('href="/dashboard/totals?section=daily">Customize</a>');
     expect(html).toContain('href="/dashboard/totals?section=standing"');
-    expect(html).not.toContain('aria-label="Open issues"');
-    expect(html).not.toContain('aria-label="Workforce totals"');
+    expect(html).not.toContain('href="/issues"');
+    expect(html).not.toContain('aria-label="Workforce and diesel totals"');
     expect(html).not.toContain("Material inventory");
     expect(html).not.toContain("Other selected totals");
     expect(html).not.toContain("Diesel trend");
@@ -403,7 +405,7 @@ describe("dashboard record-aware empty states", () => {
     store.db = createDemoSeed(photo);
     standingSelection = '{"preset":"7 days"}';
     const html = render();
-    expect(html.indexOf('id="dashboard-work-executed-title"')).toBeLessThan(html.indexOf('aria-label="Workforce totals"'));
+    expect(html.indexOf('id="dashboard-work-executed-title"')).toBeLessThan(html.indexOf('aria-label="Workforce and diesel totals"'));
     expect(html).toContain('href="/custom-tracking/demo-earth-work"');
     expect(text(html)).toContain("Earth Work12 m³");
     expect(text(html)).toMatch(/Employees present\d+ person-days/);
@@ -417,7 +419,7 @@ describe("dashboard record-aware empty states", () => {
       { ...createSeed(photo).diesel[0], date: shiftDay(today(), -2) },
     ];
     const html = render();
-    expect(text(html)).toContain("No diesel entries in this period.");
+    expect(html).toContain('aria-label="No diesel entries in this period">—');
     expect(html).not.toContain('class="chart"');
   });
   it("keeps missing trend days null and a recorded zero as zero without changing statistics", () => {
@@ -459,12 +461,12 @@ describe("dashboard record-aware empty states", () => {
     store.mode = "supabase";
     store.cloudDomains.costs.loading = true;
     expect(text(render())).toContain("Loading diesel…");
-    expect(text(render())).not.toContain("No diesel entries in this period.");
+    expect(render()).not.toContain('aria-label="No diesel entries in this period">—');
     store.cloudDomains.costs.loading = false;
     store.cloudDomains.costs.projectId = "previous-site";
-    expect(text(render())).not.toContain("No diesel entries in this period.");
+    expect(render()).not.toContain('aria-label="No diesel entries in this period">—');
     store.cloudDomains.costs.projectId = site;
-    expect(text(render())).toContain("No diesel entries in this period.");
+    expect(render()).toContain('aria-label="No diesel entries in this period">—');
   });
   it("reports failed reads with a retry rather than claiming no records", () => {
     store.mode = "supabase";

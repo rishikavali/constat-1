@@ -59,7 +59,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
 
   return <section className="panel dashboard-daily-report" aria-labelledby="today-on-site-title">
     <header className="daily-report-header">
-      <h1 id="today-on-site-title">{date === businessDay() ? "Today on site" : `On site · ${displayDate(date)}`}</h1>
+      <h1 id="today-on-site-title">{date === businessDay() ? "Today on site" : "On site"}</h1>
       <div className="daily-report-header-actions">
         <div className="daily-report-date-controls" aria-label="Daily report date">
           <button type="button" className="btn btn-secondary" aria-label="Previous day" onClick={() => onDateChange(shiftDay(date, -1))}><ChevronLeft size={17} /></button>
@@ -78,36 +78,31 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
       <section className="daily-report-section" aria-labelledby="daily-report-workforce">
         <h2 id="daily-report-workforce">Workforce</h2>
         <div className="daily-report-workforce-grid">
-          {showPresent && <div><span>Employees present</span><strong>{report.attendance ? number(report.attendance.present) : "—"}</strong>
-            <small>{report.attendance ? "Saved attendance" : "No attendance recorded"}</small></div>}
-          {showAbsent && <div><span>Employees absent</span><strong>{report.attendance ? number(report.attendance.absent) : "—"}</strong>
-            <small>{report.attendance ? "Saved attendance" : "No attendance recorded"}</small></div>}
-          {showLabour && <div><span>Labour count</span><strong>{report.labour === null ? "—" : number(report.labour)}</strong>
-            <small>{report.labour === null ? "No labour count recorded" : "Saved labour count"}</small></div>}
+          {showPresent && <div><span>Employees present</span><strong aria-label={report.attendance ? undefined : "No attendance recorded"}>{report.attendance ? number(report.attendance.present) : "—"}</strong></div>}
+          {showAbsent && <div><span>Employees absent</span><strong aria-label={report.attendance ? undefined : "No attendance recorded"}>{report.attendance ? number(report.attendance.absent) : "—"}</strong></div>}
+          {showLabour && <div><span>Labour count</span><strong aria-label={report.labour === null ? "No labour count recorded" : undefined}>{report.labour === null ? "—" : number(report.labour)}</strong></div>}
         </div>
         {(showPresent || showAbsent) && report.attendance && <Link className="daily-report-text-link" href={`/attendance?viewDate=${date}`}>View attendance →</Link>}
       </section>)}
 
     {(showMachinery || showWork) && <div className="daily-report-middle">
     {showMachinery && (machineryEntryStatus !== "ready" ? <section className="daily-report-section">{domainMessage("customTracking", machineryEntryStatus, machineryLabel)}</section> :
-      <section className="daily-report-section" aria-labelledby="daily-report-machinery">
+      <section className="daily-report-section daily-report-compact-section" aria-labelledby="daily-report-machinery">
         <h2 id="daily-report-machinery">{machineryLabel}</h2>
         {!hasMachinerySheet ? <p className="hint">No machinery usage recorded for this day.</p> : <>
-        <p><strong>{usedMachineCount}</strong> {usedMachineCount === 1 ? "machine" : "machines"} marked used.</p>
-        {machineryRows.length > 0 && <div className="daily-report-table-scroll"><table className="daily-report-work-table"><thead><tr>
-          <th scope="col">Machine</th><th scope="col">Quantity used</th>
-        </tr></thead><tbody>{machineryRows.map(row => <tr key={row.id}><td><Link href={machinerySheetHref}>{row.values.machineName}</Link></td>
-          <td>{number(Number(row.values.quantity))} {row.values.unit === "Hours" ? "h" : "km"}</td></tr>)}</tbody></table></div>}
+        {usedMachineCount === 0 && <p className="hint">0 machines marked used.</p>}
+        {machineryRows.length > 0 && <ul className="dashboard-compact-list">{machineryRows.map(row => <li key={row.id}>
+          <Link href={machinerySheetHref}>{row.values.machineName}</Link><strong>{number(Number(row.values.quantity))} {row.values.unit === "Hours" ? "h" : "km"}</strong>
+        </li>)}</ul>}
         <Link className="daily-report-text-link" href={machinerySheetHref}>View usage sheet →</Link></>}
       </section>)}
 
     {showWork && (workStatus !== "ready" ? <section className="daily-report-section">{domainMessage("customTracking", workStatus, "Work executed")}</section> :
-      <section className="daily-report-section" aria-labelledby="daily-report-work">
+      <section className="daily-report-section daily-report-compact-section" aria-labelledby="daily-report-work">
         <h2 id="daily-report-work">{date === businessDay() ? "Work executed today" : `Work executed on ${displayDate(date)}`}</h2>
-        {workRows.length ? <div className="daily-report-table-scroll"><table className="daily-report-work-table"><thead><tr>
-          <th scope="col">Description of work</th><th scope="col">Quantity executed</th>
-        </tr></thead><tbody>{workRows.map(row => <tr key={row.key}><td><Link href={datedWorkItemHref(row.href, projectId, date)}>{row.label}</Link></td>
-          <td>{number(row.quantity)}{row.unit ? ` ${row.unit}` : ""}</td></tr>)}</tbody></table></div>
+        {workRows.length ? <ul className="dashboard-compact-list">{workRows.map(row => <li key={row.key}>
+          <Link href={datedWorkItemHref(row.href, projectId, date)}>{row.label}</Link><strong>{number(row.quantity)}{row.unit ? ` ${row.unit}` : ""}</strong>
+        </li>)}</ul>
           : <p className="hint">No work quantities recorded for this day.</p>}
       </section>)}
     </div>}
@@ -115,7 +110,8 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
       <section className="daily-report-section" aria-labelledby="daily-report-diary">
         <h2 id="daily-report-diary">Work Diary</h2>
         {report.diary ? <>
-          {workLines.length > 0 ? <ol className="work-note-lines">{workLines.map((line, index) => <li key={index}>{line}</li>)}</ol>
+          {workLines.length === 1 && workLines[0].length <= 120 ? <p className="daily-report-diary-inline">{workLines[0]}</p>
+            : workLines.length > 0 ? <ol className="work-note-lines">{workLines.map((line, index) => <li key={index}>{line}</li>)}</ol>
             : <p className="hint">No work notes recorded.</p>}
           {report.diary.values.remarks && <div className="daily-report-remarks"><strong>General remarks</strong><p>{report.diary.values.remarks}</p></div>}
           {!!report.diary.diaryPhotos?.length && <div className="daily-report-photos"><strong>Photos of work done</strong>
