@@ -276,14 +276,14 @@ export function MetricParametersEditor({
   return (
     <div ref={listRef} className="metric-fields-editor">
       <div className="metric-parameters-heading">
-        <h3>Form fields</h3>
-        <span>{parameters.length} {parameters.length === 1 ? "field" : "fields"}</span>
+        <h3>Fields ({parameters.length})</h3>
       </div>
       <div className="metric-parameter-list">{renderParameters(parameters)}</div>
       {parameters.length >= maxParameters && <p className="tracking-guidance" role="status">Field limit reached. Remove a field before adding another.</p>}
       <Button
         type="button"
-        variant="secondary"
+        variant="ghost"
+        className="metric-add-field"
         disabled={parameters.length >= maxParameters}
         onClick={() => {
           if (parameters.length >= maxParameters) return;

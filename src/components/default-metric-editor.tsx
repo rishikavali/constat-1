@@ -1,6 +1,6 @@
 "use client";
 import { SmartSelect } from "./smart-select";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   defaultMetricOverrideSchema,
   workspaceTrackingGroups,
@@ -43,13 +43,21 @@ export function DefaultMetricEditor({
   const nameRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false),
     [error, setError] = useState("");
+  const changed = JSON.stringify({ ...config, parameters }) !== JSON.stringify(initialConfig);
   const consequences = JSON.stringify(parameters) === JSON.stringify(initialConfig.parameters)
     ? [] : trackingConsequences({ ...config, parameters });
   const needsAcceptance = consequences.some(message => /disabled|require|incompatible/i.test(message));
+  const consequenceText = consequences.join("\n");
+  const noticeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!consequenceText) return;
+    const frame = requestAnimationFrame(() => noticeRef.current?.scrollIntoView({ block: "nearest" }));
+    return () => cancelAnimationFrame(frame);
+  }, [consequenceText]);
   const [accepted, setAccepted] = useState(false);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || !changed) return;
     setError("");
     const parsed = defaultMetricOverrideSchema.safeParse({ ...config, parameters });
     if (!parsed.success) {
@@ -84,6 +92,7 @@ export function DefaultMetricEditor({
       description={`${workspaceTrackingGroups(settings).find(group => group.id === config.group)?.name ?? config.group} · ${trackingMetricRole(db, projectId, id) === "register" ? "List" : "Activity"}`}
     >
       <form className="metric-configuration-form" onSubmit={submit} noValidate>
+        <div className="metric-configuration-scroll">
         <fieldset disabled={saving} className="metric-form-fields">
           <details className="tracker-details" open={detailsOpen} onToggle={event => setDetailsOpen(event.currentTarget.open)}>
             <summary>Tracker details</summary>
@@ -137,7 +146,7 @@ export function DefaultMetricEditor({
           />
         </fieldset>
         {consequences.length > 0 && (
-          <div className="info-note">
+          <div ref={noticeRef} className="info-note">
             <ul>
               {consequences.map((message) => (
                 <li key={message}>{message}</li>
@@ -158,6 +167,7 @@ export function DefaultMetricEditor({
             {error}
           </p>
         )}
+        </div>
         <div className="form-actions">
           <p className="metric-form-future-note">Changes apply to future entries.</p>
           <ModalDismiss><Button
@@ -169,7 +179,7 @@ export function DefaultMetricEditor({
           </Button></ModalDismiss>
           <Button
             type="submit"
-            disabled={saving || (needsAcceptance && !accepted)}
+            disabled={saving || !changed || (needsAcceptance && !accepted)}
           >
             {saving ? "Saving…" : "Save changes"}
           </Button>

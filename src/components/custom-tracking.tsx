@@ -72,6 +72,8 @@ export function MetricForm({
   const [parameters, setParameters] = useState<TrackingParameter[]>(() =>
     definition ? metricParameters(definition) : [newParameter()],
   );
+  const [initialDraft] = useState(() => ({ name, description, group, status, metricRole, parameters }));
+  const changed = JSON.stringify({ name, description, group, status, metricRole, parameters }) !== JSON.stringify(initialDraft);
   const [detailsOpen, setDetailsOpen] = useState(!definition);
   const [expandedField, setExpandedField] = useState<string | null>(null);
   const [invalidField, setInvalidField] = useState<{ id: string; key?: string; nonce: number }>();
@@ -82,7 +84,7 @@ export function MetricForm({
   const workMetric = !definition && initialGroup === "Daily Work";
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || (definition && !changed)) return;
     setError("");
     const stamp = new Date().toISOString();
     const parsed = customTrackingDefinitionSchema.safeParse({
@@ -137,6 +139,7 @@ export function MetricForm({
       description={`${workspaceTrackingGroups(siteTrackingWorkspace(db, projectId)).find((item) => item.id === group)?.name ?? "This group"} · ${metricRole === "register" && !workItem ? "List" : "Activity"}`}
     >
       <form className="metric-configuration-form" onSubmit={submit} noValidate>
+        <div className="metric-configuration-scroll">
         <fieldset disabled={saving} className="metric-form-fields">
           <details className="tracker-details" open={detailsOpen} onToggle={event => setDetailsOpen(event.currentTarget.open)}>
             <summary>Tracker details</summary>
@@ -208,6 +211,7 @@ export function MetricForm({
             {error}
           </p>
         )}
+        </div>
         <div className="form-actions">
           <p className="metric-form-future-note">Changes apply to future entries.</p>
           <ModalDismiss><Button
@@ -217,7 +221,7 @@ export function MetricForm({
           >
             Cancel
           </Button></ModalDismiss>
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" disabled={saving || (!!definition && !changed)}>
             {saving ? "Saving…" : definition ? "Save changes" : "Save metric"}
           </Button>
         </div>

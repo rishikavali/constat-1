@@ -40,7 +40,7 @@ test("Tracking setup keeps search, editing, defaults and recovery behind compact
   await expect(page.locator(".tracking-compact-items").getByText("Activity").first()).toBeVisible();
   await page.getByRole("button", { name: "Edit form for Diesel Log" }).click();
   const dialog = page.getByRole("dialog", { name: "Diesel Log" });
-  await expect(dialog.getByRole("heading", { name: "Form fields" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: /^Fields \(\d+\)$/ })).toBeVisible();
   await dialog.getByText("Tracker details").click();
   await expect(dialog.getByLabel("Metric name")).toHaveValue("Diesel Log");
   await dialog.getByText("Tracker details").click();
@@ -291,6 +291,29 @@ test("Daily Attendance fields stay editable while older records remain readable"
   await expect(page.locator(".attendance-days-table")).toBeVisible();
   await page.locator(".attendance-days-table").getByRole("button", { name: "View record" }).first().click();
   await expect(page.locator(".attendance-day-view")).toContainText(/Present|Absent/);
+});
+
+test("Machinery workflow notice stays readable above the mobile editor footer", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/custom-tracking");
+  await page.locator(".tracking-workspace-groups").getByRole("button", { name: "Machinery", exact: true }).click();
+  await page.getByRole("button", { name: "Edit form for Machinery", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Machinery" });
+  await expect(dialog.getByRole("heading", { name: "Fields (4)" })).toBeVisible();
+  await dialog.getByRole("button", { name: /Machine type.*Required/ }).click();
+  await dialog.getByRole("combobox", { name: "Type *" }).selectOption("number");
+  const notice = dialog.locator(".metric-configuration-scroll > .info-note");
+  await expect(notice).toContainText("Linked workflows use only records retaining their original required fields");
+  await expect.poll(async () => notice.evaluate(element => {
+    const footer = element.closest("form")?.querySelector(".form-actions");
+    return !!footer && element.getBoundingClientRect().bottom <= footer.getBoundingClientRect().top + 1;
+  })).toBe(true);
+  expect(await dialog.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expect(dialog.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
 });
 
 test("a custom tracker starts with a usable form and a chosen role", async ({ page }) => {
