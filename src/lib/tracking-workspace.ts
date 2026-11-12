@@ -131,7 +131,7 @@ export const defaultMetricOverrideSchema = z.object({
 }).superRefine((metric, ctx) => {
   if (new Set(metric.parameters.map(p => p.id)).size !== metric.parameters.length ||
       new Set(metric.parameters.map(p => p.name.toLowerCase())).size !== metric.parameters.length)
-    ctx.addIssue({code:"custom",message:"Parameter names and IDs must be unique.",path:["parameters"]});
+    ctx.addIssue({code:"custom",message:"Field names and IDs must be unique.",path:["parameters"]});
 });
 export type DefaultMetricOverride = z.infer<typeof defaultMetricOverrideSchema>;
 export const trackingWorkspaceSchema = z

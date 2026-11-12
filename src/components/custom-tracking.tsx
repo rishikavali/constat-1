@@ -128,7 +128,7 @@ export function MetricForm({
     <Modal
       open
       onClose={onClose}
-      title={definition ? "Configure tracking metric" : workMetric ? "Add tracking metric" : "Add metric"}
+      title={definition ? "Edit form" : workMetric ? "Add tracking metric" : "Add metric"}
       description={`Define the fields for ${workspaceTrackingGroups(siteTrackingWorkspace(db, projectId)).find((item) => item.id === group)?.name ?? "this group"}.`}
     >
       <form className="metric-configuration-form" onSubmit={submit}>
@@ -492,14 +492,14 @@ export function CustomTrackingPage({
   return (
     <>
       <PageHeading
-        title={definition?.name ?? "Manage Metrics"}
+        title={definition?.name ?? "Tracking setup"}
         hideIcon={!definition}
         description={
           definition
             ? definition.description || "Enter and review this site's records."
             : trackingConfigured
-              ? "Your site is ready to use. Customize what you track whenever you need."
-              : "Add a tracking group or load defaults to set up what your site tracks."
+              ? "Choose what your site team records."
+              : "Choose what your site team records. Add a tracking group or load defaults to get started."
         }
         action={
           definition && !readOnly && definition.status === "Active" ? (

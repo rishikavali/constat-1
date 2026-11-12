@@ -20,7 +20,7 @@ describe("Help knowledge base", () => {
 
   it("directs metric configuration through Settings without a Help shortcut", () => {
     expect(helpArticles.flatMap((article) => article.links).some((link) => link.href === "/custom-tracking")).toBe(false);
-    expect(helpArticles.find((article) => article.slug === "configure-metrics")?.steps[0]).toContain("Settings → Manage Metrics");
+    expect(helpArticles.find((article) => article.slug === "configure-metrics")?.steps[0]).toContain("Settings → Tracking setup");
   });
 
   it("explains registered cloud records and the limits of local demo backups", () => {

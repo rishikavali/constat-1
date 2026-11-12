@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Suspense, useMemo, useState } from "react";
-import { MoreHorizontal, Plus, Settings2 } from "lucide-react";
+import { MoreHorizontal, Plus, Settings2, X } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
 import { customMetricSnapshot, customTrackingDefinitionSchema, customTrackingEntrySchema, entryParameterValues, type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/custom-tracking";
@@ -64,7 +64,7 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
   </div>;
 }
 
-export function AddWorkItem({ projectId, onClose }: { projectId: string; onClose: () => void }) {
+export function AddWorkItem({ projectId, onClose, inline = false }: { projectId: string; onClose: () => void; inline?: boolean }) {
   const { db, saveTrackingMetric } = useStore();
   const [id] = useState(newId);
   const [description, setDescription] = useState("");
@@ -91,15 +91,18 @@ export function AddWorkItem({ projectId, onClose }: { projectId: string; onClose
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not add the work item."); }
     finally { setBusy(false); }
   }
-  return <Modal open title="Add work item" description="Create one site tracking metric for this work item." onClose={onClose}>
-    <form className="record-form" onSubmit={submit}><fieldset disabled={busy} className="metric-form-fields">
+  const form = <form className="record-form" onSubmit={submit}><fieldset disabled={busy} className="metric-form-fields">
       <Field label="Description of work" required><input required maxLength={200} value={description} onChange={e => setDescription(e.target.value)} /></Field>
       <Field label="Unit" required><input required maxLength={50} list="work-sheet-units" value={unit} onChange={e => setUnit(e.target.value)} /></Field>
       <datalist id="work-sheet-units"><option value="m³" /><option value="m²" /><option value="metres" /><option value="tonnes" /><option value="numbers" /></datalist>
     </fieldset>{error && <p className="form-error" role="alert">{error}</p>}
-      <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save work item"}</Button></div>
-    </form>
-  </Modal>;
+      <p className="hint">Daily entries will record the date and quantity.</p>
+      <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" disabled={busy}>{busy ? "Saving…" : inline ? "Add work item" : "Save work item"}</Button></div>
+    </form>;
+  return inline ? <section className="tracking-setup-form" aria-label="Add work item">
+    <div className="tracking-setup-form-heading"><div><small>Work Log</small><h2>Add work item</h2></div>
+      <button type="button" aria-label="Close Add work item" onClick={onClose}><X size={19} /></button></div>{form}
+  </section> : <Modal open title="Add work item" description="Create one site tracking metric for this work item." onClose={onClose}>{form}</Modal>;
 }
 
 export function WorkItemRecordsPage({ definition }: { definition: CustomTrackingDefinition }) {

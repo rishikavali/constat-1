@@ -355,7 +355,7 @@ describe("site-owned default configuration", () => {
       }),
     );
     expect((html.match(/aria-label="Actions for [^"]+ group"/g) ?? []).length).toBe(6);
-    expect((html.match(/>Edit fields</g) ?? []).length).toBe(13);
+    expect((html.match(/>Edit form</g) ?? []).length).toBe(16);
     expect(html).not.toContain(">Configure group");
     mock.value = { db: repo.getSnapshot(), role: "Employee" };
     html = renderToStaticMarkup(
@@ -364,7 +364,7 @@ describe("site-owned default configuration", () => {
         onEditMetric: () => {},
       }),
     );
-    expect(html).not.toContain(">Edit fields");
+    expect(html).not.toContain(">Edit form");
     repo.setAccessProvider(() => ({
       role: "Employee",
       projectIds: [projectId],

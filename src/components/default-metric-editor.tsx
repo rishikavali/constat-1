@@ -60,7 +60,7 @@ export function DefaultMetricEditor({
     <Modal
       open
       onClose={onClose}
-      title="Configure tracking metric"
+      title="Edit form"
       description="Edit this site’s starting template. Record identities and site ownership stay separate from tracking fields."
     >
       <form className="metric-configuration-form" onSubmit={submit}>

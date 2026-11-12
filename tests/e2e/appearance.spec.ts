@@ -386,7 +386,7 @@ test("one sidebar group expands at a time and Manage Metrics cards read as disti
   await page.getByRole("button", { name: "Login", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.locator("aside.sidebar").getByRole("button", { name: "Settings" }).click();
-  await page.locator("aside.sidebar").getByRole("link", { name: "Manage Metrics" }).click();
+  await page.locator("aside.sidebar").getByRole("link", { name: "Tracking setup" }).click();
   await expect(page).toHaveURL(/\/custom-tracking$/);
   await page.getByRole("button", { name: "Add tracking group" }).click();
   await page.getByLabel("Group name").fill("Sidebar Preview Group");

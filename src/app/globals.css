@@ -2751,7 +2751,7 @@ main:has(.dashboard-page) { background: #f6f6f4; }
   .dashboard-date-filter.date-filter, .date-filter-details, .date-filter-presentation { transition: none; }
 }
 
-/* Manage Metrics uses compact rows; all configuration and archive actions remain mounted. */
+/* Tracking setup keeps group controls and the quick creation form together. */
 .tracking-section .tracking-workspace-toolbar { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
 .tracking-section .tracking-workspace-search { display: flex; align-items: center; gap: 8px; flex: 1 1 300px; min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px; color: var(--muted); background: var(--background); }
 .tracking-section .tracking-workspace-search:focus-within { outline: 2px solid var(--foreground); outline-offset: 2px; }
@@ -2813,6 +2813,44 @@ main:has(.dashboard-page) { background: #f6f6f4; }
 :root[data-theme="dark"] .tracking-section .tracking-accordion { background: var(--background); border-color: #56595f; box-shadow: inset 0 1px 0 #ffffff12; }
 :root[data-theme="dark"] .tracking-section .tracking-archive .tracking-archive-accordion { background: transparent; border: 0; box-shadow: none; }
 :root[data-theme="dark"] .tracking-section .tracking-compact-items { background: var(--background); border-color: #47494d; }
+.tracking-setup-layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; min-width: 0; }
+.tracking-setup-layout.has-form { grid-template-columns: minmax(0, 1.15fr) minmax(310px, .95fr); }
+.tracking-setup-list { min-width: 0; }
+.tracking-setup-form { min-width: 0; padding: 24px; border: 1px solid var(--border); border-radius: 10px; background: var(--background); }
+.tracking-setup-form-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 24px; }
+.tracking-setup-form-heading small { display: block; margin-bottom: 3px; color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: .07em; text-transform: uppercase; }
+.tracking-setup-form-heading h2 { font-size: 22px; line-height: 1.25; font-weight: 650; }
+.tracking-setup-form-heading > button { display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); }
+.tracking-setup-form-heading > button:hover { background: var(--surface-hover); }
+.tracking-setup-form .field input, .tracking-setup-form .field select { width: 100%; }
+.tracking-setup-form .record-form .hint { margin: 0; }
+.tracking-setup-form .form-actions { margin-top: 24px; }
+.tracking-setup-menu-trigger { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); color: var(--foreground); }
+.tracking-setup-menu-trigger:hover, .tracking-setup-menu-trigger:focus-visible { background: var(--surface-hover); }
+.tracking-section .tracking-accordion-icon { display: inline-grid; place-items: center; flex: 0 0 19px; }
+.tracking-section .tracking-workspace-groups { gap: 8px; }
+.tracking-section .tracking-workspace-groups > .tracking-accordion { background: var(--background); border-color: var(--border); border-radius: 9px; overflow: hidden; }
+.tracking-section .tracking-workspace-groups .tracking-accordion-heading { min-height: 54px; padding: 4px 12px; background: var(--surface); }
+.tracking-section .tracking-workspace-groups .tracking-accordion-toggle { min-height: 44px; gap: 10px; }
+.tracking-section .tracking-workspace-groups .tracking-accordion-name { font-size: 16px; }
+.tracking-section .tracking-workspace-groups .tracking-accordion-content { padding: 0 12px 12px; }
+.tracking-section .tracking-workspace-groups .tracking-compact-items { border: 0; border-radius: 0; }
+.tracking-section .tracking-workspace-groups .tracking-compact-items li { min-height: 54px; padding: 9px 8px; gap: 12px; border-bottom: 0; }
+.tracking-section .tracking-workspace-groups .tracking-compact-items li + li { border-top: 1px solid var(--border); }
+.tracking-section .tracking-workspace-groups .tracking-item-label { flex: 1 1 auto; min-width: 0; }
+.tracking-section .tracking-workspace-groups .tracking-item-label a { font-size: 14px; font-weight: 570; }
+.tracking-section .tracking-setup-preview { display: block; color: var(--muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.tracking-setup-role { flex: 0 0 auto; color: var(--muted); font-size: 12px; }
+.tracking-section .tracking-setup-edit-form { flex: 0 0 auto; padding: 4px 2px; border: 0; background: transparent; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; font-size: 12px; }
+.tracking-section .tracking-setup-edit-form:hover { color: var(--foreground); }
+.tracking-setup-add-work { display: inline-flex; align-items: center; gap: 3px; min-height: 36px; padding: 4px 8px; border: 0; background: transparent; color: var(--foreground); white-space: nowrap; }
+.tracking-setup-add-work:hover { text-decoration: underline; }
+:root[data-theme="dark"] .tracking-section .tracking-workspace-groups > .tracking-accordion { background: var(--background); border-color: #56595f; }
+:root[data-theme="dark"] .tracking-section .tracking-workspace-groups .tracking-accordion-heading { background: #ffffff08; }
+:root[data-theme="dark"] .tracking-setup-form { border-color: #56595f; }
+@media (max-width: 850px) {
+  .tracking-setup-layout.has-form { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 650px) {
   .tracking-section .tracking-workspace-toolbar { flex-wrap: wrap; }
   .tracking-section .tracking-workspace-search { flex-basis: 100%; }
@@ -2826,6 +2864,13 @@ main:has(.dashboard-page) { background: #f6f6f4; }
   .tracking-action-trigger { width: 40px; }
   .tracking-section .tracking-compact-items li, .tracking-section .tracking-archive .tracking-accordion-content li { flex-wrap: wrap; }
   .tracking-section .tracking-item-actions { margin-left: auto; }
+  .tracking-section .tracking-workspace-actions { width: auto; }
+  .tracking-section .tracking-workspace-groups .tracking-accordion-heading { padding: 4px 8px; }
+  .tracking-section .tracking-workspace-groups .tracking-accordion-name { font-size: 14px; }
+  .tracking-setup-add-work { max-width: 112px; white-space: normal; text-align: left; font-size: 12px; }
+  .tracking-section .tracking-workspace-groups .tracking-compact-items li { align-items: flex-start; }
+  .tracking-setup-role { margin-left: auto; }
+  .tracking-section .tracking-workspace-groups .tracking-item-actions { width: 100%; justify-content: flex-end; }
 }
 
 .attendance-additional-fields:not(:empty) { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px; width: 100%; }

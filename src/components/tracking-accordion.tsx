@@ -12,6 +12,7 @@ export function TrackingAccordion({
   id,
   title,
   count,
+  icon,
   expanded,
   onToggle,
   actions,
@@ -20,7 +21,8 @@ export function TrackingAccordion({
 }: {
   id?: string;
   title: string;
-  count: string;
+  count?: string;
+  icon?: ReactNode;
   expanded: boolean;
   onToggle: () => void;
   actions?: ReactNode;
@@ -61,8 +63,9 @@ export function TrackingAccordion({
         <h3>
           <button type="button" className="tracking-accordion-toggle" aria-expanded={expanded} aria-controls={panelId} onClick={onToggle}>
             <ChevronRight ref={chevronRef} size={17} aria-hidden="true" />
+            {icon && <span className="tracking-accordion-icon" aria-hidden="true">{icon}</span>}
             <span className="tracking-accordion-name">{title}</span>
-            <span className="tracking-accordion-count">{count}</span>
+            {count && <span className="tracking-accordion-count">{count}</span>}
           </button>
         </h3>
         {actions && <div className="tracking-accordion-actions">{actions}</div>}

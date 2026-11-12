@@ -91,7 +91,7 @@ export const helpArticles: HelpArticle[] = [
       "Choose a site from Current project, then expand a tracking group in the sidebar.",
       "Open the metric you need. Use the date controls to inspect the correct workday before adding an entry.",
       "In Work Log, add tracking metrics for work outputs. Work Sheet shows quantities executed by work item, and Work Diary keeps written notes.",
-      "Super Admins can adjust group and metric setup from Settings → Manage Metrics; employees see only their permitted tracking items.",
+      "Super Admins can adjust group and metric setup from Settings → Tracking setup; employees see only their permitted tracking items.",
     ],
     links: [{ label: "Work Log", href: "/work-activities" }, { label: "Work Sheet", href: "/work-log" }, { label: "Work Diary", href: "/daily-work-notes" }],
   },
@@ -151,7 +151,7 @@ export const helpArticles: HelpArticle[] = [
     category: "Daily tracking",
     summary: "Change future forms without rewriting the fields on past records.",
     steps: [
-      "As a Super Admin, open Settings → Manage Metrics and choose the site and tracking metric to configure.",
+      "As a Super Admin, open Settings → Tracking setup and choose the site and tracking metric to configure.",
       "Save field and group changes after reviewing the form. New entries use the current setup.",
       "Past entries retain the field version recorded with them. Open their history to see the labels and values that applied when saved.",
       "If a metric is hidden or a field is removed from the current form, review the historical entries before assuming data was deleted.",

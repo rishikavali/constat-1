@@ -30,7 +30,7 @@ export const trackingParameterSchema = z
       .min(1)
       .max(80)
       .regex(/^[a-zA-Z0-9_-]+$/),
-    name: z.string().trim().min(1, "Name each parameter.").max(200),
+    name: z.string().trim().min(1, "Name each field.").max(200),
     dataType: z.enum(customTrackingDataTypes),
     unit: z.string().trim().max(50),
     required: z.boolean(),
@@ -45,7 +45,7 @@ export const trackingParameterSchema = z
     )
       ctx.addIssue({
         code: "custom",
-        message: "Only number parameters can have units or dashboard totals.",
+        message: "Only number fields can have units or dashboard totals.",
       });
     if (parameter.dataType === "dropdown") {
       if (parameter.sourceMetricId !== undefined) {
@@ -98,7 +98,7 @@ export const customTrackingConfigurationSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["parameters"],
-        message: "Parameter names and IDs must be unique within a metric.",
+        message: "Field names and IDs must be unique within a metric.",
       });
   });
 export const customTrackingDefinitionSchema =

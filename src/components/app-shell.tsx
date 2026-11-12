@@ -132,7 +132,7 @@ const groups = [
       { href: "/users", label: "User Management", icon: Users },
       {
         href: "/custom-tracking",
-        label: "Manage Metrics",
+        label: "Tracking setup",
         icon: SlidersHorizontal,
       },
       { href: "/my-sites", label: "My Sites", icon: Building2 },
@@ -289,7 +289,7 @@ export function AppShell() {
   }, [pathname]);
   useEffect(() => {
     document.title = pathname === "/my-sites" ? "My Sites — ConStat"
-      : pathname === "/custom-tracking" || pathname.startsWith("/custom-tracking/") ? "Manage Metrics — ConStat"
+      : pathname === "/custom-tracking" || pathname.startsWith("/custom-tracking/") ? "Tracking setup — ConStat"
       : pathname === "/work-activities" || pathname.startsWith("/work-activities/") ? "Work Log — ConStat"
       : pathname === "/help" || pathname.startsWith("/help/") ? "Help — ConStat"
       : pathname === "/profile" ? "Profile — ConStat"

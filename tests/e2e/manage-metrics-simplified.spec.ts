@@ -1,24 +1,32 @@
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
-test("Manage Metrics keeps search, editing, defaults and recovery behind compact controls", async ({ page }) => {
+async function loadDefaults(page: Page) {
+  await page.getByRole("button", { name: "Tracking setup actions" }).click();
+  await page.getByRole("menuitem", { name: "Load defaults" }).click();
+}
+
+test("Tracking setup keeps search, editing, defaults and recovery behind compact controls", async ({ page }) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/custom-tracking");
-  await expect(page.getByRole("heading", { name: "Manage Metrics" })).toBeVisible();
-  await expect(page.getByText("Your site is ready to use. Customize what you track whenever you need.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Load defaults" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add tracking group" })).toHaveClass(/btn-secondary/);
+  await expect(page.getByRole("heading", { name: "Tracking setup" })).toBeVisible();
+  await expect(page.getByText("Choose what your site team records.")).toBeVisible();
+  await page.getByRole("button", { name: "Tracking setup actions" }).click();
+  await expect(page.getByRole("menuitem", { name: "Load defaults" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Add tracking group" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: /Configure .* group/ })).toHaveCount(0);
 
   const search = page.getByRole("searchbox", { name: "Search groups and metrics" });
   await search.fill("Diesel Log");
-  await expect(page.getByRole("button", { name: /Machinery \d+ metrics/ })).toBeVisible();
+  await expect(page.locator(".tracking-workspace-groups").getByRole("button", { name: "Machinery", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Diesel Log" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Workforce 4 metrics/ })).toHaveCount(0);
+  await expect(page.locator(".tracking-workspace-groups").getByRole("button", { name: "Workforce", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Clear search" }).click();
 
-  const machinery = page.getByRole("button", { name: /Machinery \d+ metrics/ });
+  const machinery = page.locator(".tracking-workspace-groups").getByRole("button", { name: "Machinery", exact: true });
   await page.getByRole("button", { name: "Actions for Machinery group" }).click();
   await expect(machinery).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("menuitem", { name: "Edit group" }).click();
@@ -29,29 +37,26 @@ test("Manage Metrics keeps search, editing, defaults and recovery behind compact
   await page.keyboard.press("Escape");
   await expect(machinery).toHaveAttribute("aria-expanded", "false");
   await machinery.click();
-  await page.getByRole("button", { name: "Edit fields for Diesel Log" }).click();
-  let dialog = page.getByRole("dialog", { name: "Configure tracking metric" });
+  await expect(page.locator(".tracking-compact-items").getByText("Activity").first()).toBeVisible();
+  await page.getByRole("button", { name: "Edit form for Diesel Log" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit form" });
   await expect(dialog.getByRole("heading", { name: "Fields" })).toBeVisible();
   await expect(dialog.getByLabel("Metric name")).toHaveValue("Diesel Log");
   await expect(dialog.getByLabel("Field name").first()).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: "Add metric to Machinery" }).click();
-  dialog = page.getByRole("dialog", { name: "Add metric" });
-  await expect(dialog.getByRole("heading", { name: "Fields" })).toBeVisible();
-  await expect(dialog.getByLabel("What will this metric track?")).toHaveValue("activity");
-  await expect(dialog.getByRole("option", { name: "Record activity by date" })).toHaveCount(1);
-  await expect(dialog.getByRole("option", { name: "Keep a list" })).toHaveCount(1);
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: /Work Log .* metrics/ }).click();
-  await page.getByRole("button", { name: "Add tracking metric" }).click();
-  await expect(page.getByRole("dialog", { name: "Add tracking metric" })).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Add custom tracker to Machinery" }).click();
+  const quick = page.getByRole("region", { name: "Add custom tracker" });
+  await expect(quick.getByLabel("What do you want to track?")).toHaveValue("activity");
+  await expect(quick.getByRole("option", { name: "Record activity by date" })).toHaveCount(1);
+  await expect(quick.getByRole("option", { name: "Keep a list" })).toHaveCount(1);
+  await quick.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "Add work item" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Load defaults" }).click();
+  await loadDefaults(page);
   await expect(page.getByRole("alertdialog", { name: "Reset tracking metrics to defaults?" })).toBeVisible();
   await expect(page.getByRole("alertdialog").getByText("Remove Earth Work")).toBeVisible();
   await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: /Site Operations 2 metrics/ }).click();
+  await page.locator(".tracking-workspace-groups").getByRole("button", { name: "Site Operations", exact: true }).click();
   await page.getByRole("button", { name: "Actions for Stores" }).click();
   await page.getByRole("menuitem", { name: "Remove" }).click();
   await expect(page.getByRole("alertdialog")).toContainText("records will be kept");
@@ -63,8 +68,7 @@ test("Manage Metrics keeps search, editing, defaults and recovery behind compact
 
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await expect(page.getByRole("button", { name: "Load defaults" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add tracking group" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tracking setup actions" })).toBeVisible();
 });
 
 test("Load defaults adds deleted templates, restores removed defaults and leaves categories alone", async ({ page }) => {
@@ -85,17 +89,17 @@ test("Load defaults adds deleted templates, restores removed defaults and leaves
     localStorage.setItem(key, JSON.stringify(db));
   });
   await page.goto("/custom-tracking");
-  await page.getByRole("button", { name: "Load defaults" }).click();
+  await loadDefaults(page);
   await expect(page.getByRole("alertdialog").getByText("Add Steel")).toBeVisible();
   await expect(page.getByRole("alertdialog").getByText("Restore Labour Count / Day")).toBeVisible();
   await page.getByRole("alertdialog").getByRole("button", { name: "Reset to defaults" }).click();
   await expect(page.locator(".tracking-workspace-notice")).toContainText("default metric");
-  await page.getByRole("button", { name: "Materials 4 metrics" }).click();
+  await page.locator(".tracking-workspace-groups").getByRole("button", { name: "Materials", exact: true }).click();
   await expect(page.getByRole("link", { name: "Steel" })).toBeVisible();
-  await page.getByRole("button", { name: "Workforce 4 metrics" }).click();
+  await page.locator(".tracking-workspace-groups").getByRole("button", { name: "Workforce", exact: true }).click();
   await expect(page.getByRole("link", { name: "Labour Count / Day" })).toBeVisible();
   const categories = await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!).accountCategories);
-  await page.getByRole("button", { name: "Load defaults" }).click();
+  await loadDefaults(page);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.getByText("This site already uses the default metrics")).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!).accountCategories)).toEqual(categories);
@@ -106,20 +110,20 @@ test("Load defaults restores a metric removed through its action menu after refr
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/custom-tracking");
-  await page.getByRole("button", { name: /Site Operations .* metrics/ }).click();
+  await page.locator(".tracking-workspace-groups").getByRole("button", { name: "Site Operations", exact: true }).click();
   await page.getByRole("button", { name: "Actions for Reports / Issues" }).click();
   await page.getByRole("menuitem", { name: "Remove" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove metric" }).click();
   await expect(page.getByRole("button", { name: "Removed items (1)" })).toBeVisible();
-  await page.getByRole("button", { name: "Load defaults" }).click();
+  await loadDefaults(page);
   await expect(page.getByRole("alertdialog").getByText("Restore Reports / Issues")).toBeVisible();
   await page.getByRole("alertdialog").getByRole("button", { name: "Reset to defaults" }).click();
   await expect(page.locator(".tracking-workspace-notice")).toContainText("default metric");
   await page.reload();
-  await page.getByRole("button", { name: /Site Operations .* metrics/ }).click();
+  await page.locator(".tracking-workspace-groups").getByRole("button", { name: "Site Operations", exact: true }).click();
   await expect(page.getByRole("link", { name: "Reports / Issues" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Removed items (1)" })).toBeVisible();
-  await page.getByRole("button", { name: "Load defaults" }).click();
+  await loadDefaults(page);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.getByText("This site already uses the default metrics")).toBeVisible();
 });
@@ -149,7 +153,7 @@ test("Load defaults previews and removes empty and populated custom groups while
     localStorage.setItem(key, JSON.stringify(db));
   });
   await page.goto("/custom-tracking");
-  await page.getByRole("button", { name: "Load defaults" }).click();
+  await loadDefaults(page);
   const dialog = page.getByRole("alertdialog", { name: "Reset tracking metrics to defaults?" });
   await expect(dialog.getByText("Remove Empty test group")).toBeVisible();
   await expect(dialog.getByText("Remove Populated test group")).toBeVisible();
@@ -158,7 +162,7 @@ test("Load defaults previews and removes empty and populated custom groups while
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("link", { name: "Empty test group" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Populated test group" })).toBeVisible();
-  await page.getByRole("button", { name: "Load defaults" }).click();
+  await loadDefaults(page);
   await page.getByRole("alertdialog").getByRole("button", { name: "Reset to defaults" }).click();
   await expect(page.getByRole("link", { name: "Empty test group" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Populated test group" })).toHaveCount(0);
@@ -166,7 +170,80 @@ test("Load defaults previews and removes empty and populated custom groups while
   await expect(page.getByRole("region", { name: "Removed Populated test group group" }).getByText("Test quantity")).toBeVisible();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!));
   expect(saved.customTrackingEntries.some((row: { id: string; value: string }) => row.id === "reset-test-entry" && row.value === "3")).toBe(true);
-  await page.getByRole("button", { name: "Load defaults" }).click();
+  await loadDefaults(page);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.getByText("This site already uses the default metrics")).toBeVisible();
+});
+
+test("Tracking setup adds Earthwork once through the two-field Work Sheet flow", async ({ page }) => {
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/custom-tracking");
+  await page.getByRole("button", { name: "Add work item" }).click();
+  const form = page.getByRole("region", { name: "Add work item" });
+  await expect(form.getByLabel("Description of work")).toBeVisible();
+  await expect(form.getByLabel("Unit")).toBeVisible();
+  await expect(form.locator(".field")).toHaveCount(2);
+  await form.getByLabel("Description of work").fill("Earthwork");
+  await form.getByLabel("Unit").fill("m³");
+  await form.getByRole("button", { name: "Add work item", exact: true }).click();
+  await expect(form).toHaveCount(0);
+  await page.goto("/work-log");
+  await expect(page.locator(".work-sheet-table").getByRole("link", { name: "Earthwork" })).toHaveCount(1);
+  await expect(page.locator("aside.sidebar").getByRole("link", { name: "Earthwork" })).toHaveCount(1);
+  await page.locator(".work-sheet-table").getByRole("link", { name: "Earthwork" }).click();
+  await expect(page.getByRole("heading", { name: "Earthwork" })).toBeVisible();
+  await page.getByRole("button", { name: "Add entry" }).first().click();
+  const entry = page.getByRole("dialog", { name: "Add Earthwork entry" });
+  await entry.getByLabel("Quantity executed (m³)").fill("3");
+  await entry.getByRole("button", { name: "Save entry" }).click();
+  await expect(page.getByText("3 m³").first()).toBeVisible();
+  await page.goto("/work-log");
+  await expect(page.locator(".work-sheet-table").getByRole("row", { name: /Earthwork 3 m³/ })).toHaveCount(1);
+  await page.reload();
+  await expect(page.locator(".work-sheet-table").getByRole("row", { name: /Earthwork 3 m³/ })).toHaveCount(1);
+});
+
+test("existing Diesel Log keeps its configured fields and saved record details", async ({ page }) => {
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/custom-tracking");
+  await page.locator(".tracking-workspace-groups").getByRole("button", { name: "Machinery", exact: true }).click();
+  await page.getByRole("button", { name: "Edit form for Diesel Log" }).click();
+  const fields = page.getByRole("dialog", { name: "Edit form" });
+  await expect(fields.getByLabel("Metric name")).toHaveValue("Diesel Log");
+  await expect(fields.getByLabel("Field name").first()).toHaveValue("Date");
+  await fields.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("link", { name: "Diesel Log", exact: true }).last().click();
+  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
+  await expect(page.locator(".diesel-record-table")).toContainText("Excavator 01");
+  await page.getByRole("button", { name: /View diesel entry/ }).first().click();
+  await expect(page.getByRole("dialog")).toContainText("Total cost");
+  await expect(page.getByRole("dialog")).toContainText(/meter reading/i);
+});
+
+test("a custom tracker starts with a usable form and a chosen role", async ({ page }) => {
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/custom-tracking");
+  await page.locator(".tracking-workspace-groups").getByRole("button", { name: "Machinery", exact: true }).click();
+  await page.getByRole("button", { name: "Add custom tracker to Machinery" }).click();
+  const quick = page.getByRole("region", { name: "Add custom tracker" });
+  await quick.getByLabel("Tracker name").fill("Bridge piers");
+  await quick.getByLabel("What do you want to track?").selectOption("register");
+  await expect(quick).toContainText("Keep a list of things");
+  await quick.getByRole("button", { name: "Add tracker" }).click();
+  await expect(quick).toHaveCount(0);
+  const row = page.locator(".tracking-compact-items li").filter({ hasText: "Bridge piers" });
+  await expect(row).toContainText("List");
+  await row.getByRole("link", { name: "Bridge piers" }).click();
+  await page.getByRole("button", { name: "Add record" }).first().click();
+  const entry = page.getByRole("dialog", { name: "Add Bridge piers record" });
+  await expect(entry.getByLabel("Name")).toBeVisible();
+  await entry.getByLabel("Name").fill("P1");
+  await entry.getByRole("button", { name: "Save record" }).click();
+  await expect(page.locator(".custom-record-table")).toContainText("P1");
 });
