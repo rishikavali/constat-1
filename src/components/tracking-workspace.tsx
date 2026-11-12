@@ -2,8 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { MoreHorizontal, Plus, RotateCcw, Search, X } from "lucide-react";
+import { Plus, RotateCcw, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   resetTrackingMetricsToDefaults,
@@ -293,15 +292,12 @@ export function TrackingWorkspaceSettings({
       <div className="tracking-directory-heading">
         <div><h1 id="workspace-tracking-title">Tracking setup</h1><p>Choose what your site team records.</p></div>
         {isAdmin && <div className="tracking-directory-heading-actions">
-          <Button type="button" disabled={busy || !layout.active.length} onClick={() => setSetupForm({ kind: "custom", group: groupFilter || undefined, groupName: layout.active.find(group => group.id === groupFilter)?.name })}>
-            <Plus size={16} /> Add tracker
+          <Button type="button" disabled={busy} onClick={() => setGroupEditor({ group: "new", settings })}>
+            <Plus size={16} /> Add group
           </Button>
-          <DropdownMenu.Root modal={false}><DropdownMenu.Trigger className="tracking-setup-menu-trigger" disabled={busy} aria-label="Tracking setup actions">
-            <MoreHorizontal size={20} aria-hidden="true" /></DropdownMenu.Trigger><DropdownMenu.Portal>
-            <DropdownMenu.Content className="compact-record-menu" align="end" sideOffset={5} collisionPadding={8}>
-              <DropdownMenu.Item onSelect={() => setGroupEditor({ group: "new", settings })}><Plus size={16} /> Add tracking group</DropdownMenu.Item>
-              <DropdownMenu.Item onSelect={defaults}><RotateCcw size={16} /> Load defaults</DropdownMenu.Item>
-            </DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root>
+          <Button type="button" variant="secondary" disabled={busy} onClick={defaults}>
+            <RotateCcw size={16} /> Load defaults
+          </Button>
         </div>}
       </div>
       <div className="tracking-workspace-toolbar">
@@ -327,6 +323,7 @@ export function TrackingWorkspaceSettings({
             <h2 id={`directory-group-${encodeURIComponent(group.id)}`}>{group.name}</h2>
             {isAdmin && <div className="tracking-directory-group-actions">
               {group.id === "Daily Work" && <button type="button" className="tracking-setup-add-work" disabled={busy} onClick={() => setSetupForm({ kind: "work" })}><Plus size={15} /> Add work item</button>}
+              <button type="button" className="tracking-setup-add-tracker" disabled={busy} aria-label={`Add tracker to ${group.name}`} onClick={() => setSetupForm({ kind: "custom", group: group.id, groupName: group.name })}><Plus size={15} /> Add tracker</button>
               <TrackingActionMenu name={`${group.name} group`} disabled={busy} onEdit={() => setGroupEditor({ group, settings })} onRemove={() => removeGroup(group)} />
             </div>}
           </div>

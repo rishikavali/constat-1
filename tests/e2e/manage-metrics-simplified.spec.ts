@@ -2,8 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 async function loadDefaults(page: Page) {
-  await page.getByRole("button", { name: "Tracking setup actions" }).click();
-  await page.getByRole("menuitem", { name: "Load defaults" }).click();
+  await page.getByRole("button", { name: "Load defaults" }).click();
 }
 
 test("Tracking setup exposes an open directory with one-click editing and compact controls", async ({ page }) => {
@@ -13,10 +12,12 @@ test("Tracking setup exposes an open directory with one-click editing and compac
   await page.goto("/custom-tracking");
   await expect(page.getByRole("heading", { name: "Tracking setup" })).toBeVisible();
   await expect(page.getByText("Choose what your site team records.")).toBeVisible();
-  await page.getByRole("button", { name: "Tracking setup actions" }).click();
-  await expect(page.getByRole("menuitem", { name: "Load defaults" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Add tracking group" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Add group" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Load defaults" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tracking setup actions" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add group" }).click();
+  await expect(page.getByRole("dialog", { name: "Add tracking group" })).toBeVisible();
+  await page.getByRole("dialog", { name: "Add tracking group" }).getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("button", { name: /Configure .* group/ })).toHaveCount(0);
 
   const search = page.getByRole("searchbox", { name: "Find a tracker" });
@@ -57,7 +58,7 @@ test("Tracking setup exposes an open directory with one-click editing and compac
   await expect(dialog.getByLabel("Field name").first()).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("combobox", { name: "Filter tracking groups" }).selectOption("Machinery");
-  await page.getByRole("button", { name: "Add tracker", exact: true }).click();
+  await page.getByRole("button", { name: "Add tracker to Machinery" }).click();
   const quick = page.getByRole("dialog", { name: "Add custom tracker" });
   await expect(quick).toContainText("Add a tracker to Machinery.");
   await expect(quick.getByLabel("What do you want to track?")).toHaveValue("activity");
@@ -67,10 +68,15 @@ test("Tracking setup exposes an open directory with one-click editing and compac
   await page.getByRole("combobox", { name: "Filter tracking groups" }).selectOption("");
   await expect(page.getByRole("button", { name: "Add work item" })).toBeVisible();
 
+  const trackingBeforeCancel = await page.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem("constat.database.v1")!);
+    return db.trackingWorkspaces;
+  });
   await loadDefaults(page);
   await expect(page.getByRole("alertdialog", { name: "Reset tracking metrics to defaults?" })).toBeVisible();
   await expect(page.getByRole("alertdialog").getByText("Remove Earth Work")).toBeVisible();
   await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!).trackingWorkspaces)).toEqual(trackingBeforeCancel);
   await page.getByRole("button", { name: "Actions for Stores" }).click();
   await page.getByRole("menuitem", { name: "Remove" }).click();
   await expect(page.getByRole("alertdialog")).toContainText("records will be kept");
@@ -82,7 +88,13 @@ test("Tracking setup exposes an open directory with one-click editing and compac
 
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await expect(page.getByRole("button", { name: "Tracking setup actions" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add group" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Load defaults" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add tracker to Work Log" })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(page.getByRole("button", { name: "Add work item" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add tracker to Work Log" })).toBeVisible();
 });
 
 test("configured tracker names keep a separate role label and wrap at mobile width", async ({ page }) => {
@@ -199,6 +211,9 @@ test("Load defaults previews and removes empty and populated custom groups while
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("heading", { name: "Empty test group" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Populated test group" })).toBeVisible();
+  await page.getByRole("button", { name: "Add tracker to Empty test group" }).click();
+  await expect(page.getByRole("dialog", { name: "Add custom tracker" })).toContainText("Add a tracker to Empty test group.");
+  await page.getByRole("dialog", { name: "Add custom tracker" }).getByRole("button", { name: "Cancel" }).click();
   await loadDefaults(page);
   await page.getByRole("alertdialog").getByRole("button", { name: "Reset to defaults" }).click();
   await expect(page.getByRole("heading", { name: "Empty test group" })).toHaveCount(0);
@@ -353,15 +368,16 @@ test("a custom tracker starts with a usable form and a chosen role", async ({ pa
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/custom-tracking");
-  await page.getByRole("button", { name: "Add tracker", exact: true }).click();
+  await page.getByRole("button", { name: "Add tracker to Machinery" }).click();
   const quick = page.getByRole("dialog", { name: "Add custom tracker" });
-  await expect(quick.getByLabel("Tracking group")).toHaveValue("Machinery");
+  await expect(quick).toContainText("Add a tracker to Machinery.");
+  await expect(quick.getByLabel("Tracking group")).toHaveCount(0);
   await quick.getByLabel("Tracker name").fill("Bridge piers");
   await quick.getByLabel("What do you want to track?").selectOption("register");
   await expect(quick).toContainText("Keep a list of things");
   await quick.getByRole("button", { name: "Add tracker" }).click();
   await expect(quick).toHaveCount(0);
-  const row = page.locator(".tracking-directory-item").filter({ hasText: "Bridge piers" });
+  const row = page.locator(".tracking-directory-group").filter({ has: page.getByRole("heading", { name: "Machinery" }) }).locator(".tracking-directory-item").filter({ hasText: "Bridge piers" });
   await expect(row).toContainText("List");
   await row.getByRole("button", { name: "Edit form for Bridge piers" }).click();
   const form = page.getByRole("dialog", { name: "Bridge piers" });
