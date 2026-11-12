@@ -92,7 +92,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
       <section className="daily-report-section daily-report-compact-section" aria-labelledby="daily-report-work">
         <h2 id="daily-report-work">{date === businessDay() ? "Work executed today" : `Work executed on ${displayDate(date)}`}</h2>
         {workRows.length ? <ul className="dashboard-compact-list">{workRows.map(row => <li key={row.key}>
-          <Link href={datedWorkItemHref(row.href, projectId, date)}>{row.label}</Link><strong>{number(row.quantity)}{row.unit ? ` ${row.unit}` : ""}</strong>
+          <Link href={datedWorkItemHref(row.href, projectId, date)}>{row.label}</Link><strong>{number(row.quantity)}{row.unit && <> <span className="dashboard-quantity-unit">{row.unit}</span></>}</strong>
         </li>)}</ul>
           : <p className="hint">No work quantities recorded for this day.</p>}
       </section>)}
@@ -102,7 +102,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
         {!hasMachinerySheet ? <p className="hint">No machinery usage recorded for this day.</p> : <>
         {usedMachineCount === 0 && <p className="hint">0 machines marked used.</p>}
         {machineryRows.length > 0 && <ul className="dashboard-compact-list">{machineryRows.map(row => <li key={row.id}>
-          <Link href={machinerySheetHref}>{row.values.machineName}</Link><strong>{number(Number(row.values.quantity))} {row.values.unit === "Hours" ? "h" : "km"}</strong>
+          <Link href={machinerySheetHref}>{row.values.machineName}</Link><strong>{number(Number(row.values.quantity))} <span className="dashboard-quantity-unit">{row.values.unit === "Hours" ? "h" : "km"}</span></strong>
         </li>)}</ul>}
         <Link className="daily-report-text-link" href={machinerySheetHref}>View usage sheet →</Link></>}
       </section>)}

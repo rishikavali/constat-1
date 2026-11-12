@@ -32,7 +32,7 @@ function DomainFeedback({ domain, label, status }: { domain: CloudDomain; label:
 }
 
 const quantityText = (totals: { unit: string; quantity: number }[]) => totals.length
-  ? totals.map(row => `${number(row.quantity)}${row.unit ? ` ${row.unit}` : ""}`).join(" · ")
+  ? <>{totals.map((row, index) => <span key={`${row.unit}:${index}`}>{index > 0 && " · "}{number(row.quantity)}{row.unit && <> <span className="dashboard-quantity-unit">{row.unit}</span></>}</span>)}</>
   : "—";
 
 export function DashboardStandingResults({
@@ -134,7 +134,7 @@ export function DashboardStandingResults({
           {customStatus !== "ready" ? <DomainFeedback domain="customTracking" label={machineryLabel} status={customStatus} /> :
             machineryTotals.length ? <ul className="dashboard-compact-list dashboard-standing-machine-list">{machineryTotals.map(row =>
               <li key={`${row.machineId}:${row.unit}`}><Link href="/daily-machinery-usage">{row.machineName}</Link>
-                <strong>{number(row.quantity)} {row.unit === "Hours" ? "h" : "km"}</strong></li>)}</ul> :
+                <strong>{number(row.quantity)} <span className="dashboard-quantity-unit">{row.unit === "Hours" ? "h" : "km"}</span></strong></li>)}</ul> :
               <p className="hint">No machinery usage recorded in this period.</p>}
           {customStatus === "ready" && <Link className="daily-report-text-link" href="/daily-machinery-usage">Open usage sheets →</Link>}
         </section>}

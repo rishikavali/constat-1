@@ -1419,9 +1419,12 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 }
 :root[data-theme="dark"] .app-shell .dashboard-page .panel,
 :root[data-theme="dark"] .app-shell .dashboard-page .stat {
-  background: #202123;
-  border-color: #3a3d39;
+  background: var(--dashboard-panel);
+  border-color: var(--dashboard-line);
   box-shadow: none;
+}
+:root[data-theme="dark"] .app-shell .dashboard-page [aria-labelledby="dashboard-material-inventory-title"] .table-scroll {
+  background: transparent;
 }
 :root[data-theme="dark"] .app-shell .dashboard-page .dashboard-work-executed .panel {
   border-inline: 0;
