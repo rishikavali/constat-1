@@ -1,6 +1,6 @@
 "use client";
 import { SmartSelect } from "./smart-select";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   defaultMetricOverrideSchema,
   workspaceTrackingGroups,
@@ -12,9 +12,10 @@ import {
   type DefaultMetricId,
 } from "@/lib/default-tracking";
 import { trackingConsequences } from "@/lib/versioned-tracking";
+import { trackingMetricRole } from "@/lib/tracking-group-navigation";
 import { useStore } from "./store";
 import { Button, Field, Modal, ModalDismiss } from "./ui";
-import { MetricParametersEditor } from "./tracking-parameters";
+import { invalidTrackingField, MetricParametersEditor } from "./tracking-parameters";
 
 export function DefaultMetricEditor({
   id,
@@ -34,19 +35,38 @@ export function DefaultMetricEditor({
     defaultMetricConfiguration(db, projectId, id),
   );
   const [parameters, setParameters] = useState(config.parameters);
+  const [initialConfig] = useState(config);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [expandedField, setExpandedField] = useState<string | null>(null);
+  const [invalidField, setInvalidField] = useState<{ id: string; key?: string; nonce: number }>();
+  const invalidSerial = useRef(0);
+  const nameRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false),
     [error, setError] = useState("");
-  const consequences = trackingConsequences({ ...config, parameters });
+  const consequences = JSON.stringify(parameters) === JSON.stringify(initialConfig.parameters)
+    ? [] : trackingConsequences({ ...config, parameters });
+  const needsAcceptance = consequences.some(message => /disabled|require|incompatible/i.test(message));
   const [accepted, setAccepted] = useState(false);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (saving) return;
     setError("");
+    const parsed = defaultMetricOverrideSchema.safeParse({ ...config, parameters });
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const field = invalidTrackingField(parsed.error.issues, parameters, ++invalidSerial.current);
+      setInvalidField(field);
+      if (field) setExpandedField(field.id);
+      else {
+        setDetailsOpen(true);
+        requestAnimationFrame(() => nameRef.current?.focus());
+      }
+      setError(issue?.message ?? "Check the form fields.");
+      return;
+    }
     setSaving(true);
     try {
-      await onSave(
-        defaultMetricOverrideSchema.parse({ ...config, parameters }),
-      );
+      await onSave(parsed.data);
       onClose();
     } catch (e) {
       setError(
@@ -60,14 +80,17 @@ export function DefaultMetricEditor({
     <Modal
       open
       onClose={onClose}
-      title="Edit form"
-      description="Edit this site’s starting template. Record identities and site ownership stay separate from tracking fields."
+      title={config.name}
+      description={`${workspaceTrackingGroups(settings).find(group => group.id === config.group)?.name ?? config.group} · ${trackingMetricRole(db, projectId, id) === "register" ? "List" : "Activity"}`}
     >
-      <form className="metric-configuration-form" onSubmit={submit}>
+      <form className="metric-configuration-form" onSubmit={submit} noValidate>
         <fieldset disabled={saving} className="metric-form-fields">
-          <div className="form-grid">
+          <details className="tracker-details" open={detailsOpen} onToggle={event => setDetailsOpen(event.currentTarget.open)}>
+            <summary>Tracker details</summary>
+            <div className="tracker-details-content"><div className="form-grid">
             <Field label="Metric name" required>
               <input
+                ref={nameRef}
                 required
                 maxLength={200}
                 value={config.name}
@@ -102,30 +125,32 @@ export function DefaultMetricEditor({
               }
             />
           </Field>
+          </div></details>
           <MetricParametersEditor
             parameters={parameters}
             setParameters={setParameters}
             maxParameters={50}
             reorderable
-            guidance="Up to 50 fields in total. The original workflow supports 20 additional fields; templates with more additional fields use the configurable entry form. All fields are editable. Structural changes create a new version for future entries. Earlier entries retain their field names, types, units and values. Units are never converted automatically."
+            invalidField={invalidField}
+            expandedId={expandedField}
+            setExpandedId={setExpandedField}
           />
         </fieldset>
         {consequences.length > 0 && (
           <div className="info-note">
-            <h3>Effect on this configuration</h3>
             <ul>
               {consequences.map((message) => (
                 <li key={message}>{message}</li>
               ))}
             </ul>
-            <label className="tracking-checkbox">
+            {needsAcceptance && <label className="tracking-checkbox">
               <input
                 type="checkbox"
                 checked={accepted}
                 onChange={(e) => setAccepted(e.target.checked)}
               />{" "}
               I understand these changes apply to future entries.
-            </label>
+            </label>}
           </div>
         )}
         {error && (
@@ -134,6 +159,7 @@ export function DefaultMetricEditor({
           </p>
         )}
         <div className="form-actions">
+          <p className="metric-form-future-note">Changes apply to future entries.</p>
           <ModalDismiss><Button
             type="button"
             variant="secondary"
@@ -143,9 +169,9 @@ export function DefaultMetricEditor({
           </Button></ModalDismiss>
           <Button
             type="submit"
-            disabled={saving || (consequences.length > 0 && !accepted)}
+            disabled={saving || (needsAcceptance && !accepted)}
           >
-            {saving ? "Saving…" : "Save metric"}
+            {saving ? "Saving…" : "Save changes"}
           </Button>
         </div>
       </form>

@@ -94,9 +94,9 @@ describe("distinct tracking field limits", () => {
     expect(JSON.stringify(repo.getSnapshot())).toBe(before);
     for (const max of [20, 50]) {
       const html = renderToStaticMarkup(createElement(MetricParametersEditor, {
-        parameters: extras(max), setParameters: () => {}, maxParameters: max,
+        parameters: extras(max), setParameters: () => {}, expandedId: null, setExpandedId: () => {}, maxParameters: max,
       }));
-      expect(html.replace(/<[^>]+>/g, "")).toContain(`Up to ${max} fields per metric. Remove a field before adding another.`);
+      expect(html.replace(/<[^>]+>/g, "")).toContain("Field limit reached. Remove a field before adding another.");
       expect(html).toMatch(/<button[^>]*disabled=""[^>]*>[\s\S]*?Add field/);
     }
   });

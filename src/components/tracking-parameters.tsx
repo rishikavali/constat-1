@@ -1,6 +1,6 @@
 "use client";
 import { SmartSelect } from "./smart-select";
-import { Plus, Trash2, ArrowUp, ArrowDown } from "lucide-react";
+import { Plus, Trash2, ArrowUp, ArrowDown, ChevronDown } from "lucide-react";
 import {
   customTrackingDataTypes,
   customTrackingTypeLabels,
@@ -8,7 +8,7 @@ import {
 } from "@/lib/custom-tracking";
 import { newId } from "@/lib/id";
 import { Button, Field } from "./ui";
-import type { Dispatch, SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { LinkedSource } from "@/lib/linked-metric";
 export const newParameter = (): TrackingParameter => ({
   id: newId(),
@@ -18,27 +18,65 @@ export const newParameter = (): TrackingParameter => ({
   required: true,
   showOnDashboard: false,
 });
+export function invalidTrackingField(
+  issues: readonly { path: readonly PropertyKey[] }[],
+  parameters: TrackingParameter[],
+  nonce: number,
+) {
+  const path = issues[0]?.path;
+  if (path?.[0] !== "parameters") return undefined;
+  const index = typeof path[1] === "number" ? path[1] : 0;
+  const field = parameters[index];
+  return field ? { id: field.id, key: typeof path[2] === "string" ? path[2] : "name", nonce } : undefined;
+}
 export function MetricParametersEditor({
   parameters,
   setParameters,
   lockedReason,
   fixedSettings,
-  guidance,
   maxParameters = 20,
   defaultFields = false,
   reorderable = false,
   linkSources,
+  invalidField,
+  expandedId,
+  setExpandedId,
 }: {
   parameters: TrackingParameter[];
   setParameters: Dispatch<SetStateAction<TrackingParameter[]>>;
   lockedReason?: (parameter: TrackingParameter) => string | undefined;
   fixedSettings?: (parameter: TrackingParameter) => boolean;
-  guidance?: string;
   maxParameters?: number;
   defaultFields?: boolean;
   reorderable?: boolean;
   linkSources?: LinkedSource[];
+  invalidField?: { id: string; key?: string; nonce: number };
+  expandedId: string | null;
+  setExpandedId: Dispatch<SetStateAction<string | null>>;
 }) {
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!invalidField || expandedId !== invalidField.id) return;
+    const frame = requestAnimationFrame(() => {
+      const row = Array.from(listRef.current?.querySelectorAll<HTMLElement>("[data-field-id]") ?? [])
+        .find(element => element.dataset.fieldId === invalidField.id);
+      (row?.querySelector<HTMLElement>(`[data-field-control="${invalidField.key ?? "name"}"]`)
+        ?? row?.querySelector<HTMLElement>("[data-field-control=name]"))?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [expandedId, invalidField]);
+  useEffect(() => {
+    if (!focusId || expandedId !== focusId) return;
+    const frame = requestAnimationFrame(() => {
+      const row = Array.from(listRef.current?.querySelectorAll<HTMLElement>("[data-field-id]") ?? [])
+        .find(element => element.dataset.fieldId === focusId);
+      const target = row?.querySelector<HTMLElement>("[data-field-control=name]");
+      target?.focus();
+      setFocusId(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [expandedId, focusId]);
   const update = (id: string, changes: Partial<TrackingParameter>) =>
     setParameters((rows) =>
       rows.map((row) => (row.id === id ? { ...row, ...changes } : row)),
@@ -47,15 +85,23 @@ export function MetricParametersEditor({
     rows.map((parameter) => {
       const index = parameters.findIndex((p) => p.id === parameter.id);
       const locked = !!lockedReason?.(parameter);
+      const expanded = expandedId === parameter.id;
       return (
-        <fieldset className="metric-parameter" key={parameter.id}>
-          <legend>Field {index + 1}</legend>
+        <div className="metric-parameter" key={parameter.id} data-field-id={parameter.id}>
+          <button type="button" className="metric-parameter-toggle" aria-expanded={expanded}
+            aria-controls={`tracking-field-${parameter.id}`} onClick={() => setExpandedId(expanded ? null : parameter.id)}>
+            <span className="metric-parameter-name">{parameter.name || `New field ${index + 1}`}</span>
+            <span className="metric-parameter-summary">{customTrackingTypeLabels[parameter.dataType]}{parameter.unit ? ` · ${parameter.unit}` : ""} · {parameter.required ? "Required" : "Optional"}</span>
+            <ChevronDown size={16} aria-hidden="true" />
+          </button>
+          <div id={`tracking-field-${parameter.id}`} className="metric-parameter-content" hidden={!expanded}>
           {lockedReason?.(parameter) && (
             <p className="tracking-guidance">{lockedReason(parameter)}</p>
           )}
           <div className="form-grid">
             <Field label="Field name" required>
               <input
+                data-field-control="name"
                 required
                 maxLength={200}
                 value={parameter.name}
@@ -64,6 +110,7 @@ export function MetricParametersEditor({
             </Field>
             <Field label="Type" required>
               <SmartSelect
+                data-field-control="dataType"
                 disabled={locked}
                 value={parameter.dataType}
                 onChange={(e) =>
@@ -86,6 +133,7 @@ export function MetricParametersEditor({
             {parameter.dataType === "number" && (
               <Field label="Unit">
                 <input
+                  data-field-control="unit"
                   disabled={locked}
                   maxLength={50}
                   value={parameter.unit}
@@ -109,7 +157,7 @@ export function MetricParametersEditor({
             )}
             {parameter.dataType === "dropdown" && parameter.sourceMetricId !== undefined && (
               <Field label="Source metric" required>
-                <SmartSelect required disabled={locked} value={parameter.sourceMetricId ?? ""}
+                <SmartSelect required disabled={locked} data-field-control="sourceMetricId" value={parameter.sourceMetricId ?? ""}
                   onChange={(event) => update(parameter.id, { sourceMetricId: event.target.value })}>
                   <option value="">Choose a metric on this site</option>
                   {parameter.sourceMetricId && !linkSources?.some(source => source.id === parameter.sourceMetricId) &&
@@ -123,7 +171,7 @@ export function MetricParametersEditor({
             <div className="dropdown-choice-editor" aria-label={`${parameter.name || `Field ${index + 1}`} choices`}>
               {(parameter.choices ?? []).map((choice, choiceIndex) =>
                 <div className="dropdown-choice-row" key={choice.id}>
-                  <input required maxLength={200} aria-label={`Choice ${choiceIndex + 1}`} placeholder={`Choice ${choiceIndex + 1}`}
+                  <input required maxLength={200} data-field-control="choices" aria-label={`Choice ${choiceIndex + 1}`} placeholder={`Choice ${choiceIndex + 1}`}
                     value={choice.label} onChange={event => update(parameter.id, {
                       choices: (parameter.choices ?? []).map(item => item.id === choice.id ? { ...item, label: event.target.value } : item),
                     })} />
@@ -221,51 +269,32 @@ export function MetricParametersEditor({
               <Trash2 size={14} /> Remove
             </button>
           </div>
-        </fieldset>
+          </div>
+        </div>
       );
     });
   return (
-    <>
+    <div ref={listRef} className="metric-fields-editor">
       <div className="metric-parameters-heading">
-        <h3>Fields</h3>
-        <span>
-          {parameters.length} / {maxParameters}
-        </span>
+        <h3>Form fields</h3>
+        <span>{parameters.length} {parameters.length === 1 ? "field" : "fields"}</span>
       </div>
-      {guidance && <p className="tracking-guidance">{guidance}</p>}
-      <p className="tracking-guidance" role="status">
-        Up to {maxParameters} fields per metric.
-        {parameters.length >= maxParameters &&
-          " Remove a field before adding another."}
-      </p>
-      {defaultFields ? (
-        <>
-          <details className="tracking-removed metric-core-fields">
-            <summary>
-              Existing fields (
-              {parameters.filter((p) => fixedSettings?.(p)).length})
-            </summary>
-            {renderParameters(parameters.filter((p) => fixedSettings?.(p)))}
-          </details>
-          {renderParameters(parameters.filter((p) => !fixedSettings?.(p)))}
-        </>
-      ) : (
-        renderParameters(parameters)
-      )}
+      <div className="metric-parameter-list">{renderParameters(parameters)}</div>
+      {parameters.length >= maxParameters && <p className="tracking-guidance" role="status">Field limit reached. Remove a field before adding another.</p>}
       <Button
         type="button"
         variant="secondary"
         disabled={parameters.length >= maxParameters}
-        onClick={() =>
-          setParameters((rows) =>
-            rows.length >= maxParameters
-              ? rows
-              : [...rows, { ...newParameter(), required: !defaultFields }],
-          )
-        }
+        onClick={() => {
+          if (parameters.length >= maxParameters) return;
+          const field = { ...newParameter(), required: !defaultFields };
+          setParameters(rows => [...rows, field]);
+          setExpandedId(field.id);
+          setFocusId(field.id);
+        }}
       >
         <Plus size={16} /> Add field
       </Button>
-    </>
+    </div>
   );
 }

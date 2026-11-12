@@ -5,7 +5,7 @@ import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { CompactRecordActions } from "./compact-record-actions";
 import { businessDay } from "@/lib/entry-edit-window";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -34,7 +34,7 @@ import { openReportingPeriodSelector, ReportingDateRange, useReportingPeriod } f
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { Badge, Button, Field, Modal, ModalDismiss, PageHeading, Table } from "./ui";
 import { TrackingWorkspaceSettings } from "./tracking-workspace";
-import { MetricParametersEditor, newParameter } from "./tracking-parameters";
+import { invalidTrackingField, MetricParametersEditor, newParameter } from "./tracking-parameters";
 import { isWorkItem } from "@/lib/work-sheet";
 import { WorkItemRecordsPage } from "./work-sheet";
 import { dropdownFieldLabel, inlineDropdownValue, linkedFieldValue, linkedMetricChoices, linkedMetricSources, parseDropdownValue } from "@/lib/linked-metric";
@@ -72,13 +72,11 @@ export function MetricForm({
   const [parameters, setParameters] = useState<TrackingParameter[]>(() =>
     definition ? metricParameters(definition) : [newParameter()],
   );
-  const hasHistory =
-    !!definition &&
-    (definition.hasRecordedHistory ||
-      db.customTrackingEntries.some(
-        (row) =>
-          row.projectId === projectId && row.definitionId === definition.id,
-      ));
+  const [detailsOpen, setDetailsOpen] = useState(!definition);
+  const [expandedField, setExpandedField] = useState<string | null>(null);
+  const [invalidField, setInvalidField] = useState<{ id: string; key?: string; nonce: number }>();
+  const invalidSerial = useRef(0);
+  const nameRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const workMetric = !definition && initialGroup === "Daily Work";
@@ -104,6 +102,13 @@ export function MetricForm({
       updatedAt: stamp,
     });
     if (!parsed.success) {
+      const field = invalidTrackingField(parsed.error.issues, parameters, ++invalidSerial.current);
+      setInvalidField(field);
+      if (field) setExpandedField(field.id);
+      else {
+        setDetailsOpen(true);
+        requestAnimationFrame(() => nameRef.current?.focus());
+      }
       setError(parsed.error.issues[0]?.message ?? "Check the metric details.");
       return;
     }
@@ -128,14 +133,17 @@ export function MetricForm({
     <Modal
       open
       onClose={onClose}
-      title={definition ? "Edit form" : workMetric ? "Add tracking metric" : "Add metric"}
-      description={`Define the fields for ${workspaceTrackingGroups(siteTrackingWorkspace(db, projectId)).find((item) => item.id === group)?.name ?? "this group"}.`}
+      title={definition ? name : workMetric ? "Add tracking metric" : "Add metric"}
+      description={`${workspaceTrackingGroups(siteTrackingWorkspace(db, projectId)).find((item) => item.id === group)?.name ?? "This group"} · ${metricRole === "register" && !workItem ? "List" : "Activity"}`}
     >
-      <form className="metric-configuration-form" onSubmit={submit}>
+      <form className="metric-configuration-form" onSubmit={submit} noValidate>
         <fieldset disabled={saving} className="metric-form-fields">
-          <div className="form-grid">
+          <details className="tracker-details" open={detailsOpen} onToggle={event => setDetailsOpen(event.currentTarget.open)}>
+            <summary>Tracker details</summary>
+            <div className="tracker-details-content"><div className="form-grid">
             <Field label="Metric name" required>
               <input
+                ref={nameRef}
                 required
                 maxLength={200}
                 value={name}
@@ -176,30 +184,24 @@ export function MetricForm({
               <option value="register">Keep a list</option>
             </SmartSelect>
           </Field>}
-          <MetricParametersEditor
-            parameters={parameters}
-            setParameters={setParameters}
-            reorderable
-            linkSources={linkSources}
-            guidance={
-              hasHistory
-                ? "Field changes apply to future entries. Earlier records retain their original fields, types, units and values. Units are kept separate without automatic conversion."
-                : "Configure fields in the order your team should enter them."
-            }
-          />
           {definition && (
             <Field label="Status">
-              <SmartSelect
-                value={status}
-                onChange={(e) =>
-                  setStatus(e.target.value as "Active" | "Inactive")
-                }
-              >
+              <SmartSelect value={status} onChange={(e) => setStatus(e.target.value as "Active" | "Inactive")}>
                 <option>Active</option>
                 <option>Inactive</option>
               </SmartSelect>
             </Field>
           )}
+          </div></details>
+          <MetricParametersEditor
+            parameters={parameters}
+            setParameters={setParameters}
+            reorderable
+            linkSources={linkSources}
+            invalidField={invalidField}
+            expandedId={expandedField}
+            setExpandedId={setExpandedField}
+          />
         </fieldset>
         {error && (
           <p className="form-error" role="alert">
@@ -207,6 +209,7 @@ export function MetricForm({
           </p>
         )}
         <div className="form-actions">
+          <p className="metric-form-future-note">Changes apply to future entries.</p>
           <ModalDismiss><Button
             type="button"
             variant="secondary"
@@ -215,7 +218,7 @@ export function MetricForm({
             Cancel
           </Button></ModalDismiss>
           <Button type="submit" disabled={saving}>
-            {saving ? "Saving…" : "Save metric"}
+            {saving ? "Saving…" : definition ? "Save changes" : "Save metric"}
           </Button>
         </div>
       </form>

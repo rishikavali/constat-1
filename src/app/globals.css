@@ -2629,10 +2629,29 @@ main:has(.dashboard-page) { background: #f6f6f4; }
 .tracking-workspace-notice, .tracking-workspace-empty { font-size: 13px; color: var(--muted); margin: 12px 0 0; }
 @media (max-width: 650px) { .tracking-workspace-groups { grid-template-columns: 1fr; } .tracking-workspace-group { padding: 14px; } }
 
-/* Parameter configuration and the same per-metric entry screens on every site. */
+/* Tracking form editor and the same per-metric entry screens on every site. */
 .metric-form-fields { border: 0; padding: 0; margin: 0; display: grid; gap: 16px; min-width: 0; }
-.modal:has(.metric-configuration-form) { width: min(760px, calc(100vw - 32px)); }
+.modal:has(.metric-configuration-form) { width: min(760px, calc(100vw - 32px)); max-width: 760px; max-height: min(90dvh, calc(var(--dialog-visible-height, 100dvh) - 24px)); }
 .metric-form-fields .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.tracker-details { border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+.tracker-details summary { display: flex; align-items: center; gap: 10px; min-height: 42px; cursor: pointer; font-size: 14px; font-weight: 600; list-style: none; }
+.tracker-details summary::-webkit-details-marker { display: none; }
+.tracker-details summary::before { content: "›"; display: inline-block; font-size: 23px; font-weight: 400; line-height: 1; transform: rotate(0deg); transition: transform .18s ease; }
+.tracker-details[open] summary::before { transform: rotate(90deg); }
+.tracker-details-content { display: grid; gap: 16px; padding: 12px 0 8px; }
+.metric-fields-editor { display: grid; gap: 12px; min-width: 0; }
+.metric-parameter-list { border-top: 1px solid var(--border); }
+.metric-parameter { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding: 0; min-width: 0; }
+.metric-parameter-toggle { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 9px 4px; border: 0; background: transparent; color: var(--foreground); text-align: left; cursor: pointer; }
+.metric-parameter-toggle:hover, .metric-parameter-toggle:focus-visible { background: var(--surface-hover); }
+.metric-parameter-name { min-width: 0; flex: 1 1 auto; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.metric-parameter-summary { flex: 0 1 auto; color: var(--muted); font-size: 13px; text-align: right; }
+.metric-parameter-toggle svg { flex: 0 0 auto; transform: rotate(-90deg); transition: transform .18s ease; }
+.metric-parameter-toggle[aria-expanded="true"] svg { transform: rotate(0deg); }
+.metric-parameter-content { display: block; margin: 0 0 12px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-muted); }
+.metric-parameter-content[hidden] { display: none; }
+.metric-configuration-form > .form-actions { position: sticky; bottom: -23px; z-index: 2; align-items: center; background: var(--surface); border-top-color: var(--border); padding: 14px 0 3px; }
+.metric-form-future-note { flex: 1 1 auto; margin: 0 auto 0 0; color: var(--muted); font-size: 12px; }
 .metric-parameter-options .tracking-checkbox { padding: 0; border: 0; align-items: center; font-size: 13px; }
 .metric-parameter-options .tracking-checkbox input { flex-shrink: 0; margin: 0; }
 /* Keep template consequences readable instead of inheriting the horizontal info-note layout. */
@@ -2644,8 +2663,6 @@ main:has(.dashboard-page) { background: #f6f6f4; }
 .metric-parameters-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .metric-parameters-heading h3 { margin: 0; font-size: 16px; }
 .metric-parameters-heading span { color: var(--muted); font-size: 13px; }
-.metric-parameter { border: 1px solid var(--border); border-radius: 8px; padding: 16px; min-width: 0; }
-.metric-parameter legend { padding: 0 6px; font-size: 13px; font-weight: 600; }
 .metric-parameter-options { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 12px; }
 .dropdown-choice-editor { display: grid; gap: 8px; margin-top: 12px; }
 .dropdown-choice-editor > .btn { justify-self: start; }
@@ -2663,7 +2680,14 @@ main:has(.dashboard-page) { background: #f6f6f4; }
 .metric-history-filter .field { margin: 0; }
 .metric-history-filter input { width: 150px; }
 @media (max-width: 650px) {
-  .metric-parameter { padding: 12px; }
+  .modal:has(.metric-configuration-form) { top: var(--dialog-visible-center-y, 50%); }
+  .metric-parameter-toggle { flex-wrap: wrap; gap: 3px 10px; }
+  .metric-parameter-name { flex-basis: calc(100% - 30px); }
+  .metric-parameter-summary { flex: 1 1 auto; text-align: left; order: 3; }
+  .metric-parameter-toggle svg { margin-left: auto; }
+  .metric-parameter-content { padding: 12px; }
+  .metric-configuration-form > .form-actions { bottom: -20px; flex-wrap: wrap; }
+  .metric-form-future-note { flex-basis: 100%; }
   .dropdown-choice-row { flex-wrap: wrap; }
   .metric-parameter .form-grid, .metric-configuration-form > .metric-form-fields > .form-grid { grid-template-columns: 1fr; }
   .metric-history-filter { width: 100%; margin-left: 0; }
