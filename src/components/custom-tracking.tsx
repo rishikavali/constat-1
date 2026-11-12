@@ -67,6 +67,7 @@ export function MetricForm({
     )?.group ?? initialGroup,
   );
   const [status, setStatus] = useState(definition?.status ?? "Active");
+  const workItem = !!definition && isWorkItem(definition);
   const [metricRole, setMetricRole] = useState(definition?.metricRole ?? "activity");
   const [parameters, setParameters] = useState<TrackingParameter[]>(() =>
     definition ? metricParameters(definition) : [newParameter()],
@@ -94,7 +95,7 @@ export function MetricForm({
       description,
       parameters,
       status,
-      metricRole,
+      metricRole: workItem ? "activity" : metricRole,
       dataType: originalDefinition?.dataType ?? "text",
       unit: originalDefinition?.unit ?? "",
       showOnDashboard:
@@ -169,12 +170,12 @@ export function MetricForm({
               placeholder="Optional guidance for the site team"
             />
           </Field>
-          <Field label="Metric role" required>
+          {!workItem && <Field label="What will this metric track?" required>
             <SmartSelect value={metricRole} onChange={(event) => setMetricRole(event.target.value as "register" | "activity")}>
-              <option value="activity">Activity log</option>
-              <option value="register">Register</option>
+              <option value="activity">Record activity by date</option>
+              <option value="register">Keep a list</option>
             </SmartSelect>
-          </Field>
+          </Field>}
           <MetricParametersEditor
             parameters={parameters}
             setParameters={setParameters}

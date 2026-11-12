@@ -471,13 +471,15 @@ export type TrackingDefaultsResetAction = {
   name: string;
   action: "Add" | "Restore";
   kind: "group" | "metric";
+  destination?: string;
 };
 
 export function trackingDefaultsResetPlan(db: Database, projectId: string) {
   const settings = siteTrackingWorkspace(db, projectId);
-  const restored = addMissingTrackingDefaults(settings);
+  const restored = resetTrackingMetricsToDefaults(db, projectId);
   const currentGroups = workspaceTrackingGroups(settings);
   const nextGroups = workspaceTrackingGroups(restored);
+  const customGroupIds = new Set((settings.groups ?? []).map(group => group.id));
   const activeGroup = (groups: typeof currentGroups, id: string) =>
     groups.some(group => group.id === id && !group.hidden);
   const activeBuiltin = (workspace: TrackingWorkspace, groups: typeof currentGroups, id: string) => {
@@ -493,27 +495,45 @@ export function trackingDefaultsResetPlan(db: Database, projectId: string) {
     })),
     ...configuredDefaultItems(settings)
       .filter(item => !("retired" in item) && !("legacyOnly" in item))
-      .filter(item => !activeBuiltin(settings, currentGroups, item.id) && activeBuiltin(restored, nextGroups, item.id))
+      .filter(item => (!activeBuiltin(settings, currentGroups, item.id) || customGroupIds.has(item.group)) &&
+        activeBuiltin(restored, nextGroups, item.id))
       .map(item => ({
         id: item.id,
         name: item.label,
         action: (settings.deletedItems ?? []).includes(item.id) ? "Add" as const : "Restore" as const,
         kind: "metric" as const,
+        ...(customGroupIds.has(item.group) ? {
+          destination: nextGroups.find(group => group.id === trackingItems.find(defaultItem => defaultItem.id === item.id)?.group)?.name,
+        } : {}),
       })),
   ];
+  const removeGroups = currentGroups.filter(group => group.custom && !group.hidden)
+    .map(group => ({ id: group.id, name: group.name }));
   const remove = workspaceTrackingItems(db, projectId)
     .filter(item => item.id.startsWith("custom:"))
     .map(item => ({ id: item.id.slice("custom:".length), name: item.label }));
-  return { remove, restoreOrAdd };
+  return { removeGroups, remove, restoreOrAdd };
 }
 
 export function resetTrackingMetricsToDefaults(db: Database, projectId: string): TrackingWorkspace {
   const settings = siteTrackingWorkspace(db, projectId);
-  const remove = new Set(trackingDefaultsResetPlan(db, projectId).remove.map(item => item.id));
+  const activeCustomMetrics = new Set(workspaceTrackingItems(db, projectId)
+    .filter(item => item.id.startsWith("custom:"))
+    .map(item => item.id.slice("custom:".length)));
+  const customGroupIds = new Set((settings.groups ?? []).map(group => group.id));
+  const activeCustomGroups = (settings.groups ?? [])
+    .filter(group => !(settings.hiddenGroups ?? []).includes(group.id))
+    .map(group => group.id);
   const restored = addMissingTrackingDefaults(settings);
   return {
     ...restored,
+    hiddenGroups: [...new Set([...(restored.hiddenGroups ?? []), ...activeCustomGroups])],
     customItems: restored.customItems.map(item =>
-      remove.has(item.definitionId) ? { ...item, hidden: true } : item),
+      activeCustomMetrics.has(item.definitionId) ? { ...item, hidden: true } : item),
+    // A built-in can be configured inside a custom group. Keep its stable ID,
+    // fields and history while returning it to its built-in parent.
+    defaultMetricOverrides: restored.defaultMetricOverrides?.map(item => customGroupIds.has(item.group)
+      ? { ...item, group: trackingItems.find(defaultItem => defaultItem.id === item.id)!.group }
+      : item),
   };
 }

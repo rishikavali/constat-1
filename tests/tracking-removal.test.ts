@@ -120,12 +120,13 @@ describe("removed tracking items", () => {
         .find((g) => g.id === "Machinery")
         ?.items.filter((item) => !item.hidden)
         .map((item) => item.label),
-    ).toEqual(["Diesel Log", "Machinery"]);
+    ).toEqual(["Machinery", "Diesel Log", "Machinery Usage"]);
     expect(layout.removedMetrics.map((item) => item.label)).toContain("pump");
     expect(repo.getSnapshot().customTrackingEntries).toHaveLength(3);
   });
   it("permanently deletes a custom group and only its records, preserving other metrics and sites", () => {
     const repo = setup();
+    const otherSiteItems = workspaceTrackingItems(repo.getSnapshot(), "other-site");
     removeGroup(repo, "blasting");
     const target = { kind: "group" as const, id: "blasting" };
     const plan = repo.previewTrackingDeletion(site, target);
@@ -145,7 +146,7 @@ describe("removed tracking items", () => {
     expect(repo.getSnapshot().projects).toHaveLength(2);
     expect(
       workspaceTrackingItems(repo.getSnapshot(), "other-site"),
-    ).toHaveLength(13);
+    ).toEqual(otherSiteItems);
   });
   it("deletes machinery with diesel dependencies, keeps reports, and never changes another site's data", () => {
     const repo = setup();
@@ -233,6 +234,7 @@ describe("removed tracking items", () => {
     expect(() =>
       repo.permanentlyDeleteTracking(site, target, plan.signature),
     ).toThrow("Super Admin");
+    repo.setAccessProvider(() => ({ role: "Super Admin", projectIds: [] }));
     expect(repo.getSnapshot().customTrackingDefinitions).toHaveLength(3);
   });
 });

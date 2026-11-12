@@ -56,7 +56,7 @@ export function TrackingWorkspaceSettings({
   const layout = trackingLayout(db, projectId),
     settings = layout.settings;
   const resetPlan = trackingDefaultsResetPlan(db, projectId);
-  const alreadyDefault = !resetPlan.remove.length && !resetPlan.restoreOrAdd.length;
+  const alreadyDefault = !resetPlan.removeGroups.length && !resetPlan.remove.length && !resetPlan.restoreOrAdd.length;
   const isAdmin = !useStore().readOnly && role === "Super Admin";
   const [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
@@ -135,7 +135,7 @@ export function TrackingWorkspaceSettings({
   }
   function defaults() {
     const plan = trackingDefaultsResetPlan(db, projectId);
-    if (!plan.remove.length && !plan.restoreOrAdd.length) {
+    if (!plan.removeGroups.length && !plan.remove.length && !plan.restoreOrAdd.length) {
       setErrorNotice("");
       setNotice("");
       return;
@@ -146,21 +146,25 @@ export function TrackingWorkspaceSettings({
     setPending({
       title: "Reset tracking metrics to defaults?",
       label: "Reset to defaults",
-      description: "Removed custom metrics and their entries remain in Removed items. Active built-ins keep their configuration and records. Permanently erased records cannot be recovered. Expense categories are unchanged.",
+      description: "Removed custom groups and metrics remain in Removed items with their entries. Active built-ins keep their configuration and records. Permanently erased records cannot be recovered. Expense categories are unchanged.",
       details: <div className="tracking-defaults-reset-details">
-        <section aria-label="Remove from active tracking">
-          <h3>Remove from active tracking</h3>
+        <section aria-label="Custom groups to remove">
+          <h3>Custom groups to remove</h3>
+          {plan.removeGroups.length ? <ul>{plan.removeGroups.map(item => <li key={item.id}>Remove {item.name}</li>)}</ul> : <p>None</p>}
+        </section>
+        <section aria-label="Custom metrics to remove">
+          <h3>Custom metrics to remove</h3>
           {plan.remove.length ? <ul>{plan.remove.map(item => <li key={item.id}>Remove {item.name}</li>)}</ul> : <p>None</p>}
         </section>
         <section aria-label="Restore or add">
           <h3>Restore or add</h3>
-          {plan.restoreOrAdd.length ? <ul>{plan.restoreOrAdd.map(item => <li key={`${item.kind}:${item.id}`}>{item.action} {item.name}{item.kind === "group" ? " group" : ""}</li>)}</ul> : <p>None</p>}
+          {plan.restoreOrAdd.length ? <ul>{plan.restoreOrAdd.map(item => <li key={`${item.kind}:${item.id}`}>{item.action} {item.name}{item.kind === "group" ? " group" : ""}{item.destination ? ` to ${item.destination}` : ""}</li>)}</ul> : <p>None</p>}
         </section>
       </div>,
       run: () =>
         save(
           resetTrackingMetricsToDefaults(db, projectId),
-          `${count(plan.remove.length, "custom metric")} removed from active tracking. ${count(metrics.filter(item => item.action === "Restore").length, "default metric")} restored; ${count(metrics.filter(item => item.action === "Add").length, "default metric")} added.${groups.length ? ` ${count(groups.length, "default group")} restored or added.` : ""}`,
+          `${count(plan.removeGroups.length, "custom group")} and ${count(plan.remove.length, "custom metric")} removed from active tracking. ${count(metrics.filter(item => item.action === "Restore").length, "default metric")} restored; ${count(metrics.filter(item => item.action === "Add").length, "default metric")} added.${groups.length ? ` ${count(groups.length, "default group")} restored or added.` : ""}`,
         ),
     });
   }

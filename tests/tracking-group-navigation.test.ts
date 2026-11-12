@@ -4,12 +4,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSeed } from "@/lib/seed";
 import { siteTrackingWorkspace } from "@/lib/tracking-workspace";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
+import { trackingLayout } from "@/lib/tracking-removal";
 import {
+  builtInMetricRoles,
+  hasActivitySummary,
   trackingAccessGroups,
   trackingGroupHref,
   trackingGroupIdFromPath,
+  trackingMetricRole,
   visibleTrackingGroups,
 } from "@/lib/tracking-group-navigation";
+import { trackingItems } from "@/lib/tracking-workspace";
 
 const state = vi.hoisted(() => ({
   db: null as unknown as ReturnType<typeof createSeed>,
@@ -52,9 +57,22 @@ beforeEach(() => {
 });
 
 describe("tracking group main pages", () => {
+  it("assigns every built-in a stable role and keeps Stores as one destination", () => {
+    expect(Object.keys(builtInMetricRoles).toSorted()).toEqual(trackingItems.map(item => item.id).toSorted());
+    expect(trackingMetricRole(state.db, site, "machinery")).toBe("register");
+    expect(trackingMetricRole(state.db, site, "employees")).toBe("register");
+    expect(trackingMetricRole(state.db, site, "work-log")).toBe("register");
+    expect(trackingMetricRole(state.db, site, "stores")).toBe("register");
+    expect(hasActivitySummary(state.db, site, "stores")).toBe(true);
+    for (const id of ["diesel", "daily-machinery-usage", "attendance", "labour", "steel", "cement", "accounts", "daily-work-notes", "issues"])
+      expect(trackingMetricRole(state.db, site, id)).toBe("activity");
+    expect(navigation().find(group => group.id === "Site Operations")!.items.filter(item => item.id === "stores")).toHaveLength(1);
+  });
   it("puts stable register IDs before activity logs without changing routes or same-role order", () => {
     const machinery = navigation().find(group => group.id === "Machinery")!;
     expect(machinery.items.map(item => item.id)).toEqual(["machinery", "diesel", "daily-machinery-usage"]);
+    expect(trackingLayout(state.db, site).groups.find(group => group.id === "Machinery")!.items.map(item => item.id))
+      .toEqual(["machinery", "diesel", "daily-machinery-usage"]);
     const workforce = navigation().find(group => group.id === "Attendance")!;
     expect(workforce.items.map(item => item.id)).toEqual(["employees", "non-technical-employees", "attendance", "labour"]);
     const operations = navigation().find(group => group.id === "Site Operations")!;

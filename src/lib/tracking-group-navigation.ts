@@ -2,21 +2,54 @@ import type { Database } from "./models";
 import { permittedTrackingItems } from "./tracking-access";
 import {
   siteTrackingWorkspace,
+  trackingItems,
   workspaceTrackingGroups,
   workspaceTrackingItems,
 } from "./tracking-workspace";
+import { isWorkItem } from "./work-sheet";
 
-const registerIds = new Set(["machinery", "employees", "non-technical-employees", "work-log", "stores"]);
+// IDs, rather than editable names or fields, define the role of built-in metrics.
+// Stores is one destination with both its inventory register and daily usage.
+export const builtInMetricRoles = {
+  diesel: "activity",
+  machinery: "register",
+  "daily-machinery-usage": "activity",
+  employees: "register",
+  "non-technical-employees": "register",
+  attendance: "activity",
+  labour: "activity",
+  materials: "activity",
+  inventory: "register",
+  steel: "activity",
+  concrete: "activity",
+  cement: "activity",
+  "fine-aggregate": "activity",
+  "coarse-aggregate": "activity",
+  stores: "register",
+  work: "activity",
+  "work-log": "register",
+  "daily-work-notes": "activity",
+  accounts: "activity",
+  issues: "activity",
+} as const satisfies Record<(typeof trackingItems)[number]["id"], "register" | "activity">;
 
 export function trackingMetricRole(db: Database, projectId: string, metricId: string) {
-  if (metricId.startsWith("custom:"))
-    return db.customTrackingDefinitions.find(row => row.projectId === projectId && row.id === metricId.slice(7))?.metricRole ?? "activity";
-  return registerIds.has(metricId) ? "register" : "activity";
+  if (metricId.startsWith("custom:")) {
+    const definition = db.customTrackingDefinitions.find(row => row.projectId === projectId && row.id === metricId.slice(7));
+    return definition && isWorkItem(definition) ? "activity" : definition?.metricRole ?? "activity";
+  }
+  return builtInMetricRoles[metricId as keyof typeof builtInMetricRoles] ?? "activity";
 }
 
 // Stores combines its Inventory register and Daily usage in one existing page.
 export function hasActivitySummary(db: Database, projectId: string, metricId: string) {
   return metricId === "stores" || trackingMetricRole(db, projectId, metricId) === "activity";
+}
+
+export function registersFirst<T extends { id: string }>(db: Database, projectId: string, items: T[]) {
+  return items.toSorted((a, b) =>
+    Number(trackingMetricRole(db, projectId, a.id) === "activity") -
+    Number(trackingMetricRole(db, projectId, b.id) === "activity"));
 }
 
 export function trackingGroupHref(id: string) {
@@ -58,9 +91,7 @@ export function visibleTrackingGroups(
     .map((group) => ({
       ...group,
       href: trackingGroupHref(group.id),
-      items: items.filter((item) => item.group === group.id).sort((a, b) =>
-        Number(trackingMetricRole(db, projectId, a.id) === "activity") -
-        Number(trackingMetricRole(db, projectId, b.id) === "activity")),
+      items: registersFirst(db, projectId, items.filter((item) => item.group === group.id)),
     }))
     .filter((group) => includeEmpty || group.items.length > 0);
 }

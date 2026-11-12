@@ -77,7 +77,7 @@ export function AddWorkItem({ projectId, onClose }: { projectId: string; onClose
     setError("");
     const stamp = new Date().toISOString();
     const parsed = customTrackingDefinitionSchema.safeParse({ id, projectId, name: description,
-      description: "", status: "Active", dataType: "text", unit: "", showOnDashboard: false,
+      description: "", status: "Active", metricRole: "activity", dataType: "text", unit: "", showOnDashboard: false,
       parameters: [
         { id: WORK_QUANTITY, name: "Quantity executed", dataType: "number", unit, required: true, showOnDashboard: false },
         { id: WORK_REMARKS, name: "Remarks", dataType: "text", unit: "", required: false, showOnDashboard: false },

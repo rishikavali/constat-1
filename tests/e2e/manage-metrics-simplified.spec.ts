@@ -13,12 +13,12 @@ test("Manage Metrics keeps search, editing, defaults and recovery behind compact
 
   const search = page.getByRole("searchbox", { name: "Search groups and metrics" });
   await search.fill("Diesel Log");
-  await expect(page.getByRole("button", { name: /Machinery 2 metrics/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Machinery \d+ metrics/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "Diesel Log" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Workforce 4 metrics/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Clear search" }).click();
 
-  const machinery = page.getByRole("button", { name: /Machinery 2 metrics/ });
+  const machinery = page.getByRole("button", { name: /Machinery \d+ metrics/ });
   await page.getByRole("button", { name: "Actions for Machinery group" }).click();
   await expect(machinery).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("menuitem", { name: "Edit group" }).click();
@@ -38,10 +38,13 @@ test("Manage Metrics keeps search, editing, defaults and recovery behind compact
   await page.getByRole("button", { name: "Add metric to Machinery" }).click();
   dialog = page.getByRole("dialog", { name: "Add metric" });
   await expect(dialog.getByRole("heading", { name: "Fields" })).toBeVisible();
+  await expect(dialog.getByLabel("What will this metric track?")).toHaveValue("activity");
+  await expect(dialog.getByRole("option", { name: "Record activity by date" })).toHaveCount(1);
+  await expect(dialog.getByRole("option", { name: "Keep a list" })).toHaveCount(1);
   await dialog.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: /Daily Work .* activities/ }).click();
-  await page.getByRole("button", { name: "Add work activity" }).click();
-  await expect(page.getByRole("dialog", { name: "Add work activity" })).toBeVisible();
+  await page.getByRole("button", { name: /Work Log .* metrics/ }).click();
+  await page.getByRole("button", { name: "Add tracking metric" }).click();
+  await expect(page.getByRole("dialog", { name: "Add tracking metric" })).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("button", { name: "Load defaults" }).click();
@@ -116,6 +119,53 @@ test("Load defaults restores a metric removed through its action menu after refr
   await page.getByRole("button", { name: /Site Operations .* metrics/ }).click();
   await expect(page.getByRole("link", { name: "Reports / Issues" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Removed items (1)" })).toBeVisible();
+  await page.getByRole("button", { name: "Load defaults" }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.getByText("This site already uses the default metrics")).toBeVisible();
+});
+
+test("Load defaults previews and removes empty and populated custom groups while retaining entries", async ({ page }) => {
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.evaluate(() => {
+    const key = "constat.database.v1";
+    const db = JSON.parse(localStorage.getItem(key)!);
+    const site = db.projects[0].id;
+    const stamp = "2026-11-10T00:00:00.000Z";
+    const settings = db.trackingWorkspaces.find((row: { projectId: string }) => row.projectId === site) ?? {
+      id: site, projectId: site, defaultsVersion: 2, hiddenItems: [], customItems: [], createdAt: stamp, updatedAt: stamp,
+    };
+    settings.groups = [...(settings.groups ?? []),
+      { id: "reset-empty-test", name: "Empty test group", description: "" },
+      { id: "reset-populated-test", name: "Populated test group", description: "" }];
+    settings.customItems = [...settings.customItems, { definitionId: "reset-test-metric", group: "reset-populated-test" }];
+    settings.hiddenItems = [...new Set([...settings.hiddenItems, "steel"])];
+    db.trackingWorkspaces = [...db.trackingWorkspaces.filter((row: { projectId: string }) => row.projectId !== site), settings];
+    db.customTrackingDefinitions.push({ id: "reset-test-metric", projectId: site, name: "Test quantity", description: "",
+      dataType: "number", unit: "m³", status: "Active", showOnDashboard: false, createdAt: stamp, updatedAt: stamp });
+    db.customTrackingEntries.push({ id: "reset-test-entry", projectId: site, definitionId: "reset-test-metric",
+      date: "2026-11-09", value: "3", createdAt: stamp, updatedAt: stamp });
+    localStorage.setItem(key, JSON.stringify(db));
+  });
+  await page.goto("/custom-tracking");
+  await page.getByRole("button", { name: "Load defaults" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Reset tracking metrics to defaults?" });
+  await expect(dialog.getByText("Remove Empty test group")).toBeVisible();
+  await expect(dialog.getByText("Remove Populated test group")).toBeVisible();
+  await expect(dialog.getByText("Remove Test quantity")).toBeVisible();
+  await expect(dialog.getByText("Restore Steel")).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("link", { name: "Empty test group" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Populated test group" })).toBeVisible();
+  await page.getByRole("button", { name: "Load defaults" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Reset to defaults" }).click();
+  await expect(page.getByRole("link", { name: "Empty test group" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Populated test group" })).toHaveCount(0);
+  await page.getByRole("button", { name: /Removed items/ }).click();
+  await expect(page.getByRole("region", { name: "Removed Populated test group group" }).getByText("Test quantity")).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!));
+  expect(saved.customTrackingEntries.some((row: { id: string; value: string }) => row.id === "reset-test-entry" && row.value === "3")).toBe(true);
   await page.getByRole("button", { name: "Load defaults" }).click();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.getByText("This site already uses the default metrics")).toBeVisible();

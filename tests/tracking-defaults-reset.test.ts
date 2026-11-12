@@ -9,6 +9,7 @@ import {
   workspaceTrackingItems,
 } from "../src/lib/tracking-workspace";
 import type { CustomTrackingDefinition } from "../src/lib/custom-tracking";
+import { trackingLayout } from "../src/lib/tracking-removal";
 
 const stamp = "2026-11-10T00:00:00.000Z";
 
@@ -44,7 +45,10 @@ describe("reset tracking metrics to defaults", () => {
       defaultMetricOverrides: [steel, cement],
       hiddenItems: ["steel", "work-log"],
       deletedItems: ["work-log"],
-      groups: [{ id: "custom-group", name: "Other tracking", description: "" }],
+      groups: [
+        { id: "custom-group", name: "Other tracking", description: "" },
+        { id: "empty-group", name: "Empty test group", description: "" },
+      ],
       customItems: [
         { definitionId: welding.id, group: "Materials" },
         { definitionId: earth.id, group: "Daily Work" },
@@ -55,6 +59,7 @@ describe("reset tracking metrics to defaults", () => {
     });
 
     const plan = trackingDefaultsResetPlan(db, projectId);
+    expect(plan.removeGroups.map(item => item.name)).toEqual(["Other tracking", "Empty test group"]);
     expect(plan.remove.map(item => item.name)).toEqual(["Welding rods", "Earth Work", "Site pour"]);
     expect(plan.restoreOrAdd).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: "steel", name: "Site rebar", action: "Restore" }),
@@ -73,15 +78,58 @@ describe("reset tracking metrics to defaults", () => {
       { definitionId: ownGroupMetric.id, group: "custom-group", hidden: true },
     ]);
     expect(next.defaultMetricOverrides).toEqual([steel, cement]);
-    expect(next.groups).toEqual([{ id: "custom-group", name: "Other tracking", description: "" }]);
+    expect(next.groups).toEqual([
+      { id: "custom-group", name: "Other tracking", description: "" },
+      { id: "empty-group", name: "Empty test group", description: "" },
+    ]);
+    expect(next.hiddenGroups).toEqual(expect.arrayContaining(["custom-group", "empty-group"]));
     expect(next.hiddenItems).not.toContain("steel");
     expect(next.deletedItems).not.toContain("work-log");
     db.trackingWorkspaces = [next];
     expect(workspaceTrackingItems(db, projectId).some(item => item.id === "custom:welding" || item.id === "custom:earth")).toBe(false);
     expect(workspaceTrackingItems(db, projectId).some(item => item.id === "steel")).toBe(true);
     expect(db.customTrackingEntries).toEqual(originalEntries);
-    expect(trackingDefaultsResetPlan(db, projectId)).toEqual({ remove: [], restoreOrAdd: [] });
+    expect(trackingLayout(db, projectId).removedGroups.map(group => group.name)).toEqual(["Other tracking", "Empty test group"]);
+    expect(trackingLayout(db, projectId).removedMetrics.map(item => item.label)).toEqual(["Welding rods", "Earth Work"]);
+    expect(trackingDefaultsResetPlan(db, projectId)).toEqual({ removeGroups: [], remove: [], restoreOrAdd: [] });
     expect(resetTrackingMetricsToDefaults(db, projectId).customItems).toEqual(next.customItems);
+  });
+
+  it("returns a renamed built-in from a removed custom group without replacing its definition", () => {
+    const db = createSeed("data:image/png;base64,test");
+    const projectId = db.projects[0].id;
+    const steel = { ...defaultMetricConfiguration(db, projectId, "steel"), name: "Site rebar", group: "field-registers" };
+    db.trackingWorkspaces.push({
+      ...siteTrackingWorkspace(db, projectId),
+      groups: [{ id: "field-registers", name: "Field registers", description: "" }],
+      defaultMetricOverrides: [steel],
+    });
+    const plan = trackingDefaultsResetPlan(db, projectId);
+    expect(plan.removeGroups).toEqual([{ id: "field-registers", name: "Field registers" }]);
+    expect(plan.restoreOrAdd).toContainEqual(expect.objectContaining({
+      id: "steel", name: "Site rebar", action: "Restore", destination: "Materials",
+    }));
+    const next = resetTrackingMetricsToDefaults(db, projectId);
+    expect(next.defaultMetricOverrides).toEqual([{ ...steel, group: "Materials" }]);
+    db.trackingWorkspaces = [next];
+    expect(workspaceTrackingItems(db, projectId).filter(item => item.id === "steel")).toEqual([
+      expect.objectContaining({ label: "Site rebar", group: "Materials" }),
+    ]);
+    expect(trackingDefaultsResetPlan(db, projectId)).toEqual({ removeGroups: [], remove: [], restoreOrAdd: [] });
+  });
+
+  it("offers reset when an empty custom group is the only difference", () => {
+    const db = createSeed("data:image/png;base64,test");
+    const projectId = db.projects[0].id;
+    db.trackingWorkspaces.push({ ...siteTrackingWorkspace(db, projectId),
+      groups: [{ id: "empty-test", name: "Empty test group", description: "" }],
+    });
+    expect(trackingDefaultsResetPlan(db, projectId)).toEqual({
+      removeGroups: [{ id: "empty-test", name: "Empty test group" }], remove: [], restoreOrAdd: [],
+    });
+    db.trackingWorkspaces = [resetTrackingMetricsToDefaults(db, projectId)];
+    expect(trackingLayout(db, projectId).removedGroups.map(group => group.id)).toContain("empty-test");
+    expect(trackingDefaultsResetPlan(db, projectId).removeGroups).toEqual([]);
   });
 
   it("restores a removed default parent without reactivating its custom children", () => {

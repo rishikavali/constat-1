@@ -1,5 +1,6 @@
 import type { Collection, Database } from "./models";
 import type { CustomTrackingDefinition } from "./custom-tracking";
+import { registersFirst } from "./tracking-group-navigation";
 import {
   siteTrackingWorkspace,
   trackingGroups,
@@ -30,7 +31,7 @@ export function trackingLayout(db: Database, projectId: string) {
     .filter((group) => !group.deleted)
     .map((group) => ({
       ...group,
-      items: [
+      items: registersFirst(db, projectId, [
         ...configuredDefaultItems(settings)
           .filter(
             (item) =>
@@ -61,7 +62,7 @@ export function trackingLayout(db: Database, projectId: string) {
                 ]
               : [];
           }),
-      ],
+      ]),
     }));
   return {
     settings,
