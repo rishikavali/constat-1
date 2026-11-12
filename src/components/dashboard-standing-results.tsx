@@ -1,13 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { ArrowUpRight } from "lucide-react";
-import {
-  Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer,
-  Tooltip, XAxis, YAxis,
-} from "recharts";
-import { SmartSelect } from "./smart-select";
 import { useStore } from "./store";
 import { Stat, Button } from "./ui";
 import { MaterialInventoryTable } from "./dashboard-inventory";
@@ -15,13 +10,13 @@ import { useReportingPeriod } from "./reporting-period";
 import { configuredMaterialInventory } from "@/lib/versioned-tracking";
 import { customMetricSummaries } from "@/lib/custom-tracking";
 import { defaultMetricLabel, defaultMetricSummaries, materialMetricIds } from "@/lib/default-tracking";
-import { dashboardPresence, dashboardTrend } from "@/lib/dashboard-presence";
+import { dashboardPresence } from "@/lib/dashboard-presence";
 import { canonicalDashboardTotalId, type DashboardTotalOption } from "@/lib/dashboard-totals";
 import { visibleWorkItems } from "@/lib/work-item-selection";
 import { workItemTotalsForRange } from "@/lib/work-sheet";
 import { operationsStatistics } from "@/lib/operations-statistics";
 import { statistics } from "@/lib/statistics";
-import { displayDate, money, number } from "@/lib/format";
+import { money, number } from "@/lib/format";
 import { machineryUsageTotals } from "@/lib/machinery-usage";
 import type { CloudDomain } from "@/lib/supabase/operations";
 
@@ -56,14 +51,12 @@ export function DashboardStandingResults({
     trackingViewMetricIds, trackingMetricIds,
   } = useStore();
   const { from, to, period, outsideBoundary } = useReportingPeriod();
-  const [dieselMode, setDieselMode] = useState<"litres" | "cost">("litres");
   const show = (id: string) => totalsReady && visibleTotalIds.has(id);
   const label = (id: string, fallback: string) => options.find(option => option.id === id)?.label ?? fallback;
   const multi = period.preset === "All time" || from !== to;
   const s = useMemo(() => statistics(db, projectId, from, to), [db, projectId, from, to]);
   const operations = useMemo(() => operationsStatistics(db, projectId, from, to), [db, projectId, from, to]);
   const presence = useMemo(() => dashboardPresence(db, projectId, from, to), [db, projectId, from, to]);
-  const trend = useMemo(() => dashboardTrend(s.trend, presence), [s.trend, presence]);
   const stock = useMemo(() => configuredMaterialInventory(db, projectId), [db, projectId]);
   const selectedStock = stock.filter(row => show(`stock:${materialMetricIds[row.material]}:${row.unit}`));
   const recordedStock = selectedStock.filter(row => row.count > 0);
@@ -95,14 +88,6 @@ export function DashboardStandingResults({
     show(`summary:${metric.key}`),
   );
   const selectedOtherFixed = ["workforce:absent", "workforce:combined", "operations:equipment", "operations:steel"].some(show);
-  const workforceSeries = [
-    show("workforce:present") && presence.attendance && { key: "present", name: "Employees present", color: "var(--chart-primary)" },
-    show("workforce:labour") && presence.labour && { key: "labour", name: "Labourers", color: "var(--chart-secondary)" },
-    show("workforce:absent") && presence.attendance && { key: "absent", name: "Employees absent", color: "var(--chart-tertiary, var(--chart-secondary))" },
-  ].filter((item): item is { key: string; name: string; color: string } => Boolean(item));
-  const workforceRecordedDays = [...new Set([...presence.attendanceDates, ...presence.labourDates])];
-  const dieselRecordedDays = [...presence.dieselDates];
-  const chartDieselMode = show("diesel:filled") ? (show("diesel:cost") ? dieselMode : "litres") : "cost";
 
   return <div className="dashboard-standing-results">
     {from && to && from > to && <p className="error-message">{outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}</p>}
@@ -111,10 +96,9 @@ export function DashboardStandingResults({
       <div className="section-heading"><h2 id="dashboard-work-executed-title">Work executed in period</h2>
         {canViewWorkSheet && <Link href="/work-log">Open Work Sheet <ArrowUpRight size={15} /></Link>}</div>
       {customStatus !== "ready" ? <DomainFeedback domain="customTracking" label="Work items" status={customStatus} /> : selectedWorkItems.length ?
-        <div className="panel table-scroll"><table><thead><tr><th>Description of work</th><th className="numeric">Quantity executed</th></tr></thead>
-          <tbody>{selectedWorkItems.map(item => <tr key={item.id}><td><Link href={item.href}>{item.label}</Link></td>
-            <td className="numeric">{quantityText(workItemTotalsForRange(item.definition, db.customTrackingEntries, from, to))}</td></tr>)}</tbody>
-        </table></div> : <div className="panel dashboard-standing-empty">No work items yet.</div>}
+        <ul className="dashboard-compact-list dashboard-work-list">{selectedWorkItems.map(item => <li key={item.id}>
+          <Link href={item.href}>{item.label}</Link><strong>{quantityText(workItemTotalsForRange(item.definition, db.customTrackingEntries, from, to))}</strong>
+        </li>)}</ul> : <div className="panel dashboard-standing-empty">No work items yet.</div>}
     </section>}
 
     {(show("workforce:present") || show("workforce:labour") || show("diesel:filled") || show("diesel:cost")) &&
@@ -143,24 +127,28 @@ export function DashboardStandingResults({
         </div>
       </section>}
 
-    {show("machinery-usage:standing") && <section className="dashboard-standing-section" aria-labelledby="dashboard-machinery-usage-title">
-      <div className="section-heading"><h2 id="dashboard-machinery-usage-title">{machineryLabel}</h2><Link href="/daily-machinery-usage">Open usage sheets <ArrowUpRight size={15} /></Link></div>
-      {customStatus !== "ready" ? <DomainFeedback domain="customTracking" label={machineryLabel} status={customStatus} /> :
-        machineryTotals.length ? <ul className="dashboard-compact-list dashboard-standing-machine-list">{machineryTotals.map(row =>
-          <li key={`${row.machineId}:${row.unit}`}><Link href="/daily-machinery-usage">{row.machineName}</Link>
-            <strong>{number(row.quantity)} {row.unit === "Hours" ? "h" : "km"}</strong></li>)}</ul> :
-        <p className="hint">No machinery usage recorded in this period.</p>}
-    </section>}
-
-    {show("operations:expenses") &&
-      <section className="dashboard-standing-section" aria-label="Site expenses">
-        <div className="dashboard-secondary-lines">
-          {costsStatus !== "ready" ?
-            <DomainFeedback domain="costs" label="Expenses" status={costsStatus} /> :
-            <Link href="/accounts" className="dashboard-recordline"><span>{label("operations:expenses", "Recorded site expenses")}</span>
+    {(show("machinery-usage:standing") || show("operations:expenses") || show("operations:issues")) &&
+      <div className="dashboard-standing-resources">
+        {show("machinery-usage:standing") && <section className="dashboard-standing-section" aria-labelledby="dashboard-machinery-usage-title">
+          <div className="section-heading"><h2 id="dashboard-machinery-usage-title">{machineryLabel}</h2></div>
+          {customStatus !== "ready" ? <DomainFeedback domain="customTracking" label={machineryLabel} status={customStatus} /> :
+            machineryTotals.length ? <ul className="dashboard-compact-list dashboard-standing-machine-list">{machineryTotals.map(row =>
+              <li key={`${row.machineId}:${row.unit}`}><Link href="/daily-machinery-usage">{row.machineName}</Link>
+                <strong>{number(row.quantity)} {row.unit === "Hours" ? "h" : "km"}</strong></li>)}</ul> :
+              <p className="hint">No machinery usage recorded in this period.</p>}
+          {customStatus === "ready" && <Link className="daily-report-text-link" href="/daily-machinery-usage">Open usage sheets →</Link>}
+        </section>}
+        {show("operations:expenses") && <section className="dashboard-standing-section" aria-label="Site expenses">
+          {costsStatus !== "ready" ? <DomainFeedback domain="costs" label="Expenses" status={costsStatus} /> :
+            <Link href="/accounts" className="dashboard-resource-link"><span>{label("operations:expenses", "Recorded site expenses")}</span>
               <strong>{presence.expenses ? money(operations.expenses) : "— No expense entries in this period"}</strong></Link>}
-        </div>
-      </section>}
+        </section>}
+        {show("operations:issues") && <section className="dashboard-standing-section" aria-label="Current open issues">
+          {issuesStatus !== "ready" ? <DomainFeedback domain="issues" label="Reports / Issues" status={issuesStatus} /> :
+            <Link href="/issues" className="dashboard-resource-link"><span>{label("operations:issues", "Open issues")}</span>
+              <strong>{number(issueCount)} <ArrowUpRight size={14} aria-hidden="true" /></strong></Link>}
+        </section>}
+      </div>}
 
     {selectedStock.length > 0 && <section className="dashboard-standing-section" aria-labelledby="dashboard-material-inventory-title">
       <div className="section-heading"><h2 id="dashboard-material-inventory-title">Material inventory</h2>
@@ -169,12 +157,6 @@ export function DashboardStandingResults({
         <MaterialInventoryTable projectId={projectId} recordedOnly selectedIds={visibleTotalIds} rows={stock} /> :
         <div className="panel dashboard-standing-empty">No material receipts or consumption entries yet.</div>}
       {materialsStatus === "ready" && <p className="hint">— means no entries of that type. Stock uses all recorded dates.</p>}
-    </section>}
-
-    {show("operations:issues") && <section className="dashboard-standing-section" aria-label="Current open issues">
-      {issuesStatus !== "ready" ? <DomainFeedback domain="issues" label="Reports / Issues" status={issuesStatus} /> :
-        <Link href="/issues" className="dashboard-recordline"><span>{label("operations:issues", "Open issues")}</span>
-          <strong>{number(issueCount)} <ArrowUpRight size={14} aria-hidden="true" /></strong></Link>}
     </section>}
 
     {(selectedOtherFixed || additionalSummaries.length > 0) && <section className="dashboard-standing-section dashboard-additional-totals" aria-labelledby="dashboard-additional-totals-title">
@@ -196,35 +178,5 @@ export function DashboardStandingResults({
       {customStatus !== "ready" && additionalSummaries.length > 0 && <DomainFeedback domain="customTracking" label="Configured totals" status={customStatus} />}
     </section>}
 
-    {multi && ((show("diesel:filled") || show("diesel:cost")) && costsStatus === "ready" && presence.diesel ||
-      workforceSeries.length > 0 && workforceStatus === "ready") && <section className="dashboard-standing-section dashboard-standing-trends" aria-label="Selected trends">
-      <div className="charts-grid dashboard-charts">
-        {(show("diesel:filled") || show("diesel:cost")) && costsStatus === "ready" && presence.diesel && <div className="panel chart-panel">
-          <div className="chart-heading"><div><h2>Diesel trend</h2><p>{chartDieselMode === "cost" ? "Refuelling cost in rupees" : "Diesel filled in litres"}</p></div>
-            {show("diesel:filled") && show("diesel:cost") && <SmartSelect aria-label="Diesel chart metric" value={dieselMode} onChange={event => setDieselMode(event.target.value as "litres" | "cost")}>
-              <option value="litres">Filled (L)</option><option value="cost">Cost (₹)</option>
-            </SmartSelect>}</div>
-          {dieselRecordedDays.length === 1 ? <p className="dashboard-trend-single">{displayDate(dieselRecordedDays[0])}: {show("diesel:filled") && `${number(trend.find(day => day.date === dieselRecordedDays[0])?.litres ?? 0)} L filled`}{show("diesel:filled") && show("diesel:cost") && " · "}{show("diesel:cost") && `${money(trend.find(day => day.date === dieselRecordedDays[0])?.cost ?? 0)} cost`}.</p> :
-          <div className="chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={trend} margin={{ top: 15, right: 14, left: -18, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 3" />
-            <XAxis dataKey="date" tickFormatter={displayDate} axisLine={false} tickLine={false} fontSize={11} minTickGap={24} />
-            <YAxis axisLine={false} tickLine={false} fontSize={11} />
-            <Tooltip labelFormatter={value => displayDate(String(value))} formatter={value => chartDieselMode === "cost" ? money(Number(value)) : `${number(Number(value))} L`} />
-            <Area isAnimationActive={false} name={chartDieselMode === "cost" ? "Diesel cost" : "Diesel filled"} type="monotone" dataKey={chartDieselMode} stroke="var(--chart-primary)" strokeWidth={2} fill="var(--chart-grid)" dot={{ r: 3, fill: "var(--chart-primary)" }} />
-          </AreaChart></ResponsiveContainer></div>}
-        </div>}
-        {workforceSeries.length > 0 && workforceStatus === "ready" && <div className="panel chart-panel">
-          <div className="chart-heading"><div><h2>Workforce trend</h2><p>Saved employee and labour records by day</p></div></div>
-          {workforceRecordedDays.length === 1 ? <p className="dashboard-trend-single">One recorded day in this period: {displayDate(workforceRecordedDays[0])}.</p> :
-          <div className="chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={trend} margin={{ top: 15, right: 14, left: -18, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 3" />
-            <XAxis dataKey="date" tickFormatter={displayDate} axisLine={false} tickLine={false} fontSize={11} minTickGap={24} />
-            <YAxis axisLine={false} tickLine={false} fontSize={11} allowDecimals={false} />
-            <Tooltip labelFormatter={value => displayDate(String(value))} />
-            {workforceSeries.map(series => <Bar key={series.key} isAnimationActive={false} dataKey={series.key} name={series.name} fill={series.color} radius={[3, 3, 0, 0]} maxBarSize={38} />)}
-          </BarChart></ResponsiveContainer></div>}
-        </div>}
-      </div>
-    </section>}
   </div>;
 }

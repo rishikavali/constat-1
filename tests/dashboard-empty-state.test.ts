@@ -391,10 +391,10 @@ describe("dashboard record-aware empty states", () => {
     expect(html).not.toContain("Other selected totals");
     expect(html).not.toContain("Diesel trend");
   });
-  it("keeps empty permitted daily sections visible in Workforce, Machinery Usage, Work executed, Work Diary order", () => {
+  it("keeps empty permitted daily sections visible in Workforce, Work executed, Machinery Usage, Work Diary order", () => {
     store.db = createDemoSeed(photo);
     const html = render();
-    const headings = ["daily-report-workforce", "daily-report-machinery", "daily-report-work", "daily-report-diary"];
+    const headings = ["daily-report-workforce", "daily-report-work", "daily-report-machinery", "daily-report-diary"];
     const positions = headings.map(id => html.indexOf(`id="${id}"`));
     expect(positions.every(position => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
@@ -449,13 +449,13 @@ describe("dashboard record-aware empty states", () => {
     expect(render()).not.toContain('aria-label="Date range"');
     expect(text(render())).not.toContain("No work items yet.");
     store.db.labour = [{ ...createSeed(photo).labour[0], id: "today-record", projectId: site, date: today(), count: 7 }];
-    expect(text(render())).not.toContain("Labourers7");
+    expect(render()).not.toContain('href="/labour"');
     boundary.loading = false; boundary.error = "Verified site date unavailable";
     expect(render()).toContain('role="alert"');
     expect(text(render())).toContain("Retry date options");
-    expect(text(render())).not.toContain("Labourers7");
+    expect(render()).not.toContain('href="/labour"');
     boundary.ready = true; boundary.error = null;
-    expect(text(render())).toContain("Labourers7");
+    expect(render()).toContain('href="/labour"');
   });
   it("waits for scoped cloud reads before claiming the site is empty", () => {
     store.mode = "supabase";

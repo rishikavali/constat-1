@@ -59,7 +59,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
 
   return <section className="panel dashboard-daily-report" aria-labelledby="today-on-site-title">
     <header className="daily-report-header">
-      <h1 id="today-on-site-title">{date === businessDay() ? "Today on site" : "On site"}</h1>
+      <h1 id="today-on-site-title">On site</h1>
       <div className="daily-report-header-actions">
         <div className="daily-report-date-controls" aria-label="Daily report date">
           <button type="button" className="btn btn-secondary" aria-label="Previous day" onClick={() => onDateChange(shiftDay(date, -1))}><ChevronLeft size={17} /></button>
@@ -74,18 +74,28 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
 
     {!totalsReady ? <div className="daily-report-section"><p className="hint" role={totalsError ? "alert" : "status"}>
       {totalsError ? "Dashboard totals could not be loaded. Use Retry below." : "Loading Dashboard totals…"}</p></div> : <>
-    {(showPresent || showAbsent || showLabour) && (workforceStatus !== "ready" ? domainMessage("workforce", workforceStatus, "Workforce") :
-      <section className="daily-report-section" aria-labelledby="daily-report-workforce">
+    {(showPresent || showAbsent || showLabour || showWork || showMachinery) && <div className="daily-report-main">
+    {(showPresent || showAbsent || showLabour) && <section className="daily-report-section daily-report-workforce-card" aria-labelledby="daily-report-workforce">
         <h2 id="daily-report-workforce">Workforce</h2>
-        <div className="daily-report-workforce-grid">
-          {showPresent && <div><span>Employees present</span><strong aria-label={report.attendance ? undefined : "No attendance recorded"}>{report.attendance ? number(report.attendance.present) : "—"}</strong></div>}
-          {showAbsent && <div><span>Employees absent</span><strong aria-label={report.attendance ? undefined : "No attendance recorded"}>{report.attendance ? number(report.attendance.absent) : "—"}</strong></div>}
-          {showLabour && <div><span>Labour count</span><strong aria-label={report.labour === null ? "No labour count recorded" : undefined}>{report.labour === null ? "—" : number(report.labour)}</strong></div>}
-        </div>
-        {(showPresent || showAbsent) && report.attendance && <Link className="daily-report-text-link" href={`/attendance?viewDate=${date}`}>View attendance →</Link>}
-      </section>)}
+        {workforceStatus !== "ready" ? domainMessage("workforce", workforceStatus, "Workforce") : <>
+          <div className="daily-report-workforce-grid">
+            {showPresent && <div><span>Employees present</span><strong aria-label={report.attendance ? undefined : "No attendance recorded"}>{report.attendance ? number(report.attendance.present) : "—"}</strong></div>}
+            {showAbsent && <div><span>Employees absent</span><strong aria-label={report.attendance ? undefined : "No attendance recorded"}>{report.attendance ? number(report.attendance.absent) : "—"}</strong></div>}
+            {showLabour && <div><span>Labourers</span><strong aria-label={report.labour === null ? "No labour count recorded" : undefined}>{report.labour === null ? "—" : number(report.labour)}</strong></div>}
+          </div>
+          {(showPresent || showAbsent) && report.attendance && <Link className="daily-report-text-link" href={`/attendance?viewDate=${date}`}>View attendance →</Link>}
+        </>}
+      </section>}
 
     {(showMachinery || showWork) && <div className="daily-report-middle">
+    {showWork && (workStatus !== "ready" ? <section className="daily-report-section">{domainMessage("customTracking", workStatus, "Work executed")}</section> :
+      <section className="daily-report-section daily-report-compact-section" aria-labelledby="daily-report-work">
+        <h2 id="daily-report-work">{date === businessDay() ? "Work executed today" : `Work executed on ${displayDate(date)}`}</h2>
+        {workRows.length ? <ul className="dashboard-compact-list">{workRows.map(row => <li key={row.key}>
+          <Link href={datedWorkItemHref(row.href, projectId, date)}>{row.label}</Link><strong>{number(row.quantity)}{row.unit ? ` ${row.unit}` : ""}</strong>
+        </li>)}</ul>
+          : <p className="hint">No work quantities recorded for this day.</p>}
+      </section>)}
     {showMachinery && (machineryEntryStatus !== "ready" ? <section className="daily-report-section">{domainMessage("customTracking", machineryEntryStatus, machineryLabel)}</section> :
       <section className="daily-report-section daily-report-compact-section" aria-labelledby="daily-report-machinery">
         <h2 id="daily-report-machinery">{machineryLabel}</h2>
@@ -96,15 +106,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
         </li>)}</ul>}
         <Link className="daily-report-text-link" href={machinerySheetHref}>View usage sheet →</Link></>}
       </section>)}
-
-    {showWork && (workStatus !== "ready" ? <section className="daily-report-section">{domainMessage("customTracking", workStatus, "Work executed")}</section> :
-      <section className="daily-report-section daily-report-compact-section" aria-labelledby="daily-report-work">
-        <h2 id="daily-report-work">{date === businessDay() ? "Work executed today" : `Work executed on ${displayDate(date)}`}</h2>
-        {workRows.length ? <ul className="dashboard-compact-list">{workRows.map(row => <li key={row.key}>
-          <Link href={datedWorkItemHref(row.href, projectId, date)}>{row.label}</Link><strong>{number(row.quantity)}{row.unit ? ` ${row.unit}` : ""}</strong>
-        </li>)}</ul>
-          : <p className="hint">No work quantities recorded for this day.</p>}
-      </section>)}
+    </div>}
     </div>}
     {showDiary && (workStatus !== "ready" ? <section className="daily-report-section">{domainMessage("customTracking", workStatus, "Work Diary")}</section> :
       <section className="daily-report-section" aria-labelledby="daily-report-diary">
