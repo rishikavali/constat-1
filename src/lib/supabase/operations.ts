@@ -437,7 +437,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
         : supabase.from("project_tracking_workspaces").insert(payload);
       const result = await query.select("*").maybeSingle();
       if ((!result.error && !result.data) || result.error?.code === "23505")
-        throw new Error("This site's configuration changed in another session. Reload Manage Metrics before saving; your changes have not overwritten it.");
+        throw new Error("This site's configuration changed in another session. Reload Tracking setup before saving; your changes have not overwritten it.");
       const row = await resultOrThrow(result);
       return trackingWorkspaceFromRow(row) as RecordFor<K>;
     }
