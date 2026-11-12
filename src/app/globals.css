@@ -2929,7 +2929,7 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
 .tracking-directory-group-heading { display: flex; align-items: center; justify-content: space-between; min-height: 42px; gap: 8px; border-bottom: 1px solid var(--border); }
 .tracking-directory-group-heading h2 { min-width: 0; margin: 0; font-size: 17px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
 .tracking-directory-group-actions { display: flex; align-items: center; flex: 0 0 auto; gap: 4px; }
-.tracking-directory-group .tracking-setup-add-work { min-height: 40px; }
+.tracking-directory-group .tracking-setup-add-work { min-height: 40px; max-width: none; white-space: nowrap; }
 .tracking-directory-group .tracking-action-trigger { display: grid; place-items: center; width: 40px; min-height: 40px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); }
 .tracking-directory-group .tracking-action-trigger:hover, .tracking-directory-group .tracking-action-trigger:focus-visible { color: var(--foreground); background: var(--surface-hover); }
 .tracking-directory-items { list-style: none; margin: 5px 0 0; padding: 0; }
