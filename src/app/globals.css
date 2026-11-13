@@ -2905,6 +2905,9 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
 .tracking-setup-form .field input, .tracking-setup-form .field select { width: 100%; }
 .tracking-setup-form .record-form .hint { margin: 0; }
 .tracking-setup-form .form-actions { margin-top: 24px; }
+@media (max-width: 650px) {
+  .work-item-fields .field :is(input, select) { font-size: 16px; }
+}
 .tracking-setup-menu-trigger { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 7px; background: transparent; color: var(--foreground); }
 .tracking-setup-menu-trigger:hover, .tracking-setup-menu-trigger:focus-visible { background: var(--surface-hover); }
 .tracking-setup-menu-trigger:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }

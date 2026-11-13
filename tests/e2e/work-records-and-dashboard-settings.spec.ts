@@ -31,7 +31,7 @@ test("Work Sheet creates one metric and totals dated entries without a period li
   await page.getByRole("button", { name: "Add work item" }).click();
   const itemForm = page.getByRole("dialog", { name: "Add work item" });
   await itemForm.getByRole("textbox", { name: "Description of work *" }).fill("Cast pier cap");
-  await itemForm.getByRole("combobox", { name: "Unit *" }).fill("m³");
+  await itemForm.getByRole("combobox", { name: "Unit *" }).selectOption("m³");
   await itemForm.getByRole("button", { name: "Save work item" }).click();
   await expect(page.getByRole("row", { name: /Cast pier cap/ })).toBeVisible();
   await page.getByRole("link", { name: "Cast pier cap" }).first().click();

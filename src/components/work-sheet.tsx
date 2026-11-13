@@ -17,6 +17,7 @@ import { visibleWorkItems } from "@/lib/work-item-selection";
 import { workItemTotals, WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
 import { dashboardReportHref, reportLinkedDate } from "@/lib/daily-report-navigation";
 import { CompactRecordActions } from "./compact-record-actions";
+import { SmartSelect } from "./smart-select";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { CompactRecordPeriod } from "./compact-record-period";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
@@ -68,13 +69,16 @@ export function AddWorkItem({ projectId, onClose, inline = false }: { projectId:
   const { db, saveTrackingMetric } = useStore();
   const [id] = useState(newId);
   const [description, setDescription] = useState("");
-  const [unit, setUnit] = useState("");
+  const [unitChoice, setUnitChoice] = useState("");
+  const [customUnit, setCustomUnit] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [workspaceUpdatedAt] = useState(siteTrackingWorkspace(db, projectId).serverUpdatedAt ?? null);
   async function submit(event: React.FormEvent) {
     event.preventDefault(); if (busy) return;
     setError("");
+    const unit = unitChoice === "custom" ? customUnit : unitChoice;
+    if (!unit.trim()) { setError("Enter a unit."); return; }
     const stamp = new Date().toISOString();
     const parsed = customTrackingDefinitionSchema.safeParse({ id, projectId, name: description,
       description: "", status: "Active", metricRole: "activity", dataType: "text", unit: "", showOnDashboard: false,
@@ -91,10 +95,14 @@ export function AddWorkItem({ projectId, onClose, inline = false }: { projectId:
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not add the work item."); }
     finally { setBusy(false); }
   }
-  const form = <form className="record-form" onSubmit={submit}><fieldset disabled={busy} className="metric-form-fields">
+  const form = <form className="record-form" onSubmit={submit}><fieldset disabled={busy} className="metric-form-fields work-item-fields">
       <Field label="Description of work" required><input required maxLength={200} value={description} onChange={e => setDescription(e.target.value)} /></Field>
-      <Field label="Unit" required><input required maxLength={50} list="work-sheet-units" value={unit} onChange={e => setUnit(e.target.value)} /></Field>
-      <datalist id="work-sheet-units"><option value="m³" /><option value="m²" /><option value="metres" /><option value="tonnes" /><option value="numbers" /></datalist>
+      <Field label="Unit" required><SmartSelect required searchable={false} value={unitChoice} onChange={e => setUnitChoice(e.target.value)}>
+        <option value="">Select unit</option><option value="m³">m³</option><option value="m²">m²</option>
+        <option value="metres">metres</option><option value="tonnes">tonnes</option><option value="numbers">numbers</option>
+        <option value="custom">Add custom unit…</option>
+      </SmartSelect></Field>
+      {unitChoice === "custom" && <Field label="Custom unit" required><input required maxLength={50} value={customUnit} onChange={e => setCustomUnit(e.target.value)} /></Field>}
     </fieldset>{error && <p className="form-error" role="alert">{error}</p>}
       <p className="hint">Daily entries will record the date and quantity.</p>
       <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" disabled={busy}>{busy ? "Saving…" : inline ? "Add work item" : "Save work item"}</Button></div>

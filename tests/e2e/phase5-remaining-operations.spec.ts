@@ -115,7 +115,8 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await page.getByRole("button", { name: "Add work item" }).click();
   dialog = page.getByRole("dialog", { name: "Add work item" });
   await dialog.getByLabel("Description of work").fill(`Water used ${suffix}`);
-  await dialog.getByLabel("Unit").fill("L");
+  await dialog.getByLabel("Unit").selectOption("custom");
+  await dialog.getByLabel("Custom unit").fill("L");
   await dialog.getByRole("button", { name: "Save work item" }).click();
   await page.goto("/work-log");
   await page.locator(".work-sheet-table").getByRole("link", { name: `Water used ${suffix}` }).click();
@@ -147,7 +148,7 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await page.getByRole("button", { name: "Add work item" }).click();
   dialog = page.getByRole("dialog", { name: "Add work item" });
   await dialog.getByLabel("Description of work").fill(`Concrete ${suffix}`);
-  await dialog.getByLabel("Unit").fill("m³");
+  await dialog.getByLabel("Unit").selectOption("m³");
   await dialog.getByRole("button", { name: "Save work item" }).click();
   await page.goto("/work-log");
   await page.locator(".work-sheet-table").getByRole("link", { name: `Concrete ${suffix}` }).click();

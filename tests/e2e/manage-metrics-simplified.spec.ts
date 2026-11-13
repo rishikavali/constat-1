@@ -238,7 +238,7 @@ test("Tracking setup adds Earthwork once through the two-field Work Sheet flow",
   await expect(form.getByLabel("Unit")).toBeVisible();
   await expect(form.locator(".field")).toHaveCount(2);
   await form.getByLabel("Description of work").fill("Earthwork");
-  await form.getByLabel("Unit").fill("m³");
+  await form.getByLabel("Unit").selectOption("m³");
   await form.getByRole("button", { name: "Save work item" }).click();
   await expect(form).toHaveCount(0);
   await page.goto("/work-log");
