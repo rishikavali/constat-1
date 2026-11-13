@@ -1,8 +1,10 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId, useState } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { CalendarDays, Check, ChevronDown } from "lucide-react";
 import { dashboardPresetRange, dateInputError, isCalendarDay } from "@/lib/dashboard-date-range";
+import { displayDate, shortDate } from "@/lib/format";
 import { dashboardStandingRange, defaultDashboardStandingPeriod, defaultReportingPeriod, mobileReportingLabel, parseDashboardStandingPeriod, parseReportingPeriod, reportingRange, selectedReportingRange, type ReportingPeriod, type ReportingPreset } from "@/lib/reporting-period";
 import { useKolkataToday, useSiteDateBoundary } from "./site-date-boundary";
 import { DateRange } from "./filters";
@@ -144,9 +146,86 @@ export function ReportingDateRange({ compact = false, summary = false }: { compa
 export function DashboardStandingDateRange() {
   const period = useReportingPeriod();
   const selected = selectedReportingRange(period.period, period);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [draft, setDraft] = useState({ from: "", to: "" });
+  const [errors, setErrors] = useState<{ from?: string; to?: string }>({});
+  const openingCustom = useRef(false);
+  const fieldId = useId();
+  const fullRange = selected.from && selected.to
+    ? `${displayDate(selected.from)} – ${displayDate(selected.to)}` : "Date range unavailable";
+  const compactRange = () => {
+    if (period.period.preset !== "Custom") return period.period.preset;
+    if (!selected.from || !selected.to) return "Custom";
+    if (selected.from === selected.to) return shortDate(selected.from);
+    if (selected.from.slice(0, 7) === selected.to.slice(0, 7))
+      return `${Number(selected.from.slice(8))}–${shortDate(selected.to)}`;
+    return `${shortDate(selected.from)}–${shortDate(selected.to)}`;
+  };
+  const openCustom = () => {
+    const initial = period.period.preset === "Custom"
+      ? { from: period.period.from ?? "", to: period.period.to ?? "" }
+      : dashboardPresetRange("Custom", period.minimumDate, period.now);
+    setDraft(initial);
+    setErrors({});
+    openingCustom.current = true;
+    setCustomOpen(true);
+  };
+  const applyCustom = () => {
+    const fromError = dateInputError(draft.from, undefined, period.now);
+    const toError = dateInputError(draft.to, draft.from && !fromError ? draft.from : undefined, period.now);
+    if (fromError || toError) {
+      setErrors({ from: fromError ?? undefined, to: toError ?? undefined });
+      return;
+    }
+    period.setPeriod({ preset: "Custom", ...draft });
+    setCustomOpen(false);
+  };
   return <div className="dashboard-standing-period">
-    <MobileReportingDateRange period={period} selected={selected}
-      presets={["All time", "7 days", "30 days", "Custom"]} showAllTimeDates />
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger className="dashboard-standing-filter-trigger" disabled={!period.ready}
+        aria-label={`Site standing date range: ${period.period.preset === "Custom" ? "Custom, " : `${period.period.preset}, `}${fullRange}`}>
+        <CalendarDays size={16} aria-hidden="true" />
+        <span>{compactRange()}</span>
+        <ChevronDown size={15} aria-hidden="true" />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content className="dashboard-standing-range-menu" align="end" sideOffset={6} collisionPadding={8}
+          aria-label="Site standing date range"
+          onCloseAutoFocus={(event) => { if (openingCustom.current) { event.preventDefault(); openingCustom.current = false; } }}>
+          {(["All time", "7 days", "30 days", "Custom"] as const).map((preset) =>
+            <DropdownMenu.Item key={preset} className="dashboard-standing-range-option"
+              aria-current={period.period.preset === preset ? "true" : undefined}
+              onSelect={() => preset === "Custom" ? openCustom() : period.setPeriod({ preset })}>
+              <span>{preset}</span>
+              {period.period.preset === preset && <Check size={16} aria-hidden="true" />}
+            </DropdownMenu.Item>)}
+          <div className="dashboard-standing-range-summary">{fullRange}</div>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+    <Modal open={customOpen} onClose={() => setCustomOpen(false)} title="Custom date range"
+      description="Choose the dates for Site standing." className="reporting-date-sheet dashboard-standing-sheet dashboard-standing-custom-dialog">
+      <div className="reporting-date-custom">
+        <div className="reporting-date-field">
+          <label htmlFor={`${fieldId}-from`}>From</label>
+          <input id={`${fieldId}-from`} type="date" value={draft.from} max={period.now}
+            aria-invalid={!!errors.from} aria-describedby={errors.from ? `${fieldId}-from-error` : undefined}
+            onChange={(event) => { setDraft((current) => ({ ...current, from: event.target.value })); setErrors({}); }} />
+          {errors.from && <span id={`${fieldId}-from-error`} className="date-field-error" role="alert">{errors.from}</span>}
+        </div>
+        <div className="reporting-date-field">
+          <label htmlFor={`${fieldId}-to`}>To</label>
+          <input id={`${fieldId}-to`} type="date" value={draft.to} max={period.now}
+            aria-invalid={!!errors.to} aria-describedby={errors.to ? `${fieldId}-to-error` : undefined}
+            onChange={(event) => { setDraft((current) => ({ ...current, to: event.target.value })); setErrors({}); }} />
+          {errors.to && <span id={`${fieldId}-to-error`} className="date-field-error" role="alert">{errors.to}</span>}
+        </div>
+      </div>
+      <div className="form-actions">
+        <Button type="button" variant="secondary" onClick={() => setCustomOpen(false)}>Cancel</Button>
+        <Button type="button" onClick={applyCustom}>Apply</Button>
+      </div>
+    </Modal>
   </div>;
 }
 

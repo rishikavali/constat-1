@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyDatabase, type Database } from "../src/lib/models";
 import { createDemoSeed, createSeed } from "../src/lib/seed";
-import { displayDate, money, shiftDay, shortDate, today } from "../src/lib/format";
+import { displayDate, money, shiftDay, today } from "../src/lib/format";
 import { inventory, statistics } from "../src/lib/statistics";
 import { siteTrackingWorkspace } from "../src/lib/tracking-workspace";
 import {
@@ -109,9 +109,9 @@ describe("dashboard record-aware empty states", () => {
     expect(html).not.toContain('role="tablist"');
     expect(html.indexOf('id="today-on-site-title"')).toBeLessThan(html.indexOf("Site standing"));
     expect(html).toContain('class="panel dashboard-daily-report"');
-    expect(html).toContain('Date range: All time');
-    expect(text(html)).toContain(shortDate(store.db.projects[0].startDate));
-    expect(text(html)).toContain(displayDate(today()));
+    expect(html).toContain('Site standing date range: All time');
+    expect(html).toContain(displayDate(store.db.projects[0].startDate));
+    expect(html).toContain(displayDate(today()));
   });
   it("keeps a linked daily date independent of a saved Site standing preset", () => {
     location.query = "tab=daily-report&reportSite=project-demo&reportDate=2026-11-09";
@@ -119,7 +119,7 @@ describe("dashboard record-aware empty states", () => {
     const html = render();
     expect(html).toContain('<h1 id="today-on-site-title">On site</h1>');
     expect(html).toContain('<span>9 Nov 2026</span>');
-    expect(html).toContain('Date range: 30 days');
+    expect(html).toContain('Site standing date range: 30 days');
     expect(html).not.toContain('role="tablist"');
     expect(text(html)).toContain("Site standing");
   });

@@ -102,11 +102,11 @@ function DashboardOverview({ projectId, options, visibleTotalIds, preference }: 
     <div className="dashboard-overview" id="site-standing">
       <header className="dashboard-standing-header">
         <h1>Site standing</h1>
-        <div className="dashboard-standing-header-actions">
-          {reporting.ready && <><DashboardStandingDateRange /><span className="dashboard-standing-action-divider" aria-hidden="true" /></>}
-          <Link href="/dashboard/totals?section=standing" className="btn btn-secondary dashboard-customize-action">Customize</Link>
-        </div>
       </header>
+      <div className="dashboard-standing-toolbar">
+        {reporting.ready && <><DashboardStandingDateRange /><span className="dashboard-standing-action-divider" aria-hidden="true" /></>}
+        <Link href="/dashboard/totals?section=standing" className="btn btn-secondary dashboard-customize-action">Customize</Link>
+      </div>
       {preference.error && <div className="info-note" role="alert"><p>{preference.error}</p><Button type="button" variant="secondary" onClick={preference.retry}>Retry</Button></div>}
       {!preference.ready && !preference.error && <p className="hint" role="status">Loading Dashboard totals…</p>}
       <ReportingPeriodGate><DashboardStandingResults projectId={projectId} options={options} visibleTotalIds={preference.ready ? visibleTotalIds : new Set()} totalsReady={preference.ready} /></ReportingPeriodGate>
