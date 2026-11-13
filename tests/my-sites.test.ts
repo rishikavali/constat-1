@@ -30,6 +30,7 @@ const store = vi.hoisted(() => ({
   },
   user: { id: "employee" },
   requests: [],
+  memberships: [{ userId: "employee", projectId: "selected", status: "active" }, { userId: "employee", projectId: "finished", status: "active" }],
   auth: {},
   selectWorkspace: vi.fn(),
   createProject: vi.fn(),
@@ -118,20 +119,20 @@ beforeEach(() => {
 });
 
 describe("consolidated My Sites", () => {
-  it("uses Project name and location without showing the legacy site name", () => {
+  it("uses site name and location without showing the legacy site label", () => {
     const html = render();
-    expect(html).toContain("<th>Project</th>");
+    expect(html).toContain("<th>Site</th>");
     expect(html).toContain("Test location");
     expect(html).not.toMatch(/Location selected|Location other|Location finished/);
     for (const role of ["Super Admin", "Employee"]) {
       store.mode = "demo";
       store.role = role;
       const demo = render();
-      expect(demo).toContain("Project name");
-      expect(demo).toContain("Site location");
+      expect(demo).toContain("<th>Site</th>");
+      expect(demo).toContain("<th>Location</th>");
       expect(demo).not.toContain("Block A · Hyderabad");
       expect(demo).not.toContain("Another site");
-      expect(demo).not.toContain("<th>Site</th>");
+      expect(demo).not.toContain("<th>Company</th>");
     }
   });
 
@@ -182,7 +183,7 @@ describe("consolidated My Sites", () => {
   });
 
   it("puts only lifecycle-completed sites in the Completed category", () => {
-    const projects = store.workspace.projects as Parameters<typeof sitesInTab>[0];
+    const projects = store.workspace.projects;
     expect(sitesInTab(projects, "completed").map((site) => site.id)).toEqual(["finished"]);
     expect(sitesInTab(projects, "active").map((site) => site.id)).toEqual(["selected", "other", "unrelated"]);
     const restricted = project("restricted", "read_only") as unknown as typeof projects[number];
@@ -219,7 +220,7 @@ describe("consolidated My Sites", () => {
   });
 
   it("searches project name and location without changing counts and clamps pagination", () => {
-    const sites = store.workspace.projects as Parameters<typeof searchSites>[0];
+    const sites = store.workspace.projects;
     expect(searchSites(sites, "  SITE OTHER ").map((site) => site.id)).toEqual(["other"]);
     expect(searchSites(sites, "test LOCATION").map((site) => site.id)).toHaveLength(4);
     expect(searchSites(sites, "no match")).toHaveLength(0);
@@ -228,13 +229,17 @@ describe("consolidated My Sites", () => {
     expect(siteDirectoryPage(16, -1, 15)).toBe(0);
   });
 
-  it("retains demo management tools without an active-site selection action", () => {
+  it("uses the shared demo site directory with local management controls", () => {
     store.mode = "demo";
     const html = render();
-    expect(html).toContain("Add company");
-    expect(html).toContain("Add project");
-    expect(html).toContain("Edit record");
-    expect(html).toContain("View history");
+    expect(html).toContain("Add Site");
+    expect(html).toContain("Manage site");
+    expect(html).toContain("Edit site");
+    expect(html).toContain("Complete site");
+    expect(html).toContain("Current site");
+    expect(html).toContain("Sample · ");
+    expect(html).not.toContain("Add company");
+    expect(html).not.toContain("Add project");
     expect(html).not.toMatch(/Select project|Open site/);
   });
 
@@ -244,8 +249,9 @@ describe("consolidated My Sites", () => {
     const html = render();
     expect(html).toContain("Request Access");
     expect(html).toContain("My Requests");
-    expect(html).toContain("View history");
-    expect(html).not.toMatch(/Add project|Edit record|Open site/);
+    expect(html).toContain('id="my-sites-tab-completed"');
+    expect(html).toContain('my-sites-tab-count">1</span>');
+    expect(html).not.toMatch(/Add Site|Edit site|Complete site|Open site/);
   });
 
   it("redirects the legacy route to My Sites before auth routing", async () => {

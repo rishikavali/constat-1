@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyDatabase, type Database } from "../src/lib/models";
 import { createSeed } from "../src/lib/seed";
 import {
+  resolveDemoProjectSelection,
   resolveProjectSelection,
   selectableProjects,
 } from "../src/lib/project-selection";
@@ -33,6 +34,34 @@ const completed = { id: "completed", status: "completed" };
 const held = { id: "held", status: "on_hold" };
 
 describe("site selector completion handling", () => {
+  it("uses the visible demo site for a missing saved selection and changes it on a site switch", () => {
+    const catalog = {
+      companies: [{ id: "demo-company" }],
+      projects: [
+        { id: "first-site", companyId: "demo-company", status: "Active" },
+        { id: "second-site", companyId: "demo-company", status: "Active" },
+        { id: "other-site", companyId: "other-company", status: "Active" },
+      ],
+    };
+    const displayedSite = resolveDemoProjectSelection(catalog, {
+      companyId: "demo-company",
+      projectId: "",
+    });
+    expect(displayedSite).toBe("first-site");
+    expect(resolveDemoProjectSelection(catalog, {
+      companyId: "demo-company",
+      projectId: "other-site",
+    })).toBe("first-site");
+    expect(resolveDemoProjectSelection(catalog, {
+      companyId: "demo-company",
+      projectId: "second-site",
+    })).toBe("second-site");
+    expect(displayedSite).not.toBe(resolveDemoProjectSelection(catalog, {
+      companyId: "demo-company",
+      projectId: "second-site",
+    }));
+  });
+
   it("excludes only completed sites, preserving order and billing-independent visibility", () => {
     const cancelled = {
       id: "cancelled",

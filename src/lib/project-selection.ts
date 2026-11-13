@@ -27,3 +27,19 @@ export function resolveProjectSelection(
   if (selected && !justCompleted) return selected.id;
   return selectableProjects(projects)[0]?.id ?? "";
 }
+
+export function resolveDemoProjectSelection(
+  catalog: {
+    companies: Array<{ id: string }>;
+    projects: Array<ProjectStatus & { companyId: string }>;
+  },
+  selection: { companyId: string; projectId: string },
+): string {
+  const companyId =
+    catalog.companies.find((company) => company.id === selection.companyId)?.id ??
+    catalog.companies[0]?.id;
+  return resolveProjectSelection(
+    catalog.projects.filter((project) => project.companyId === companyId),
+    selection.projectId,
+  );
+}

@@ -14,7 +14,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { toast } from "sonner";
-import { resolveProjectSelection } from "@/lib/project-selection";
+import { resolveDemoProjectSelection, resolveProjectSelection } from "@/lib/project-selection";
 import type { Access } from "@/lib/auth-models";
 import { AuthRepository, AUTH_KEY, SESSION_KEY } from "@/lib/auth-repository";
 import {
@@ -1304,7 +1304,10 @@ export function StoreProvider({
     projectId: string,
     target: TrackingTarget,
   ): Promise<TrackingDeletionPlan> {
-    if (projectId !== selectionRef.current.projectId)
+    const activeProjectId = modeRef.current === "demo"
+      ? resolveDemoProjectSelection(repo.getSnapshot(), selectionRef.current)
+      : selectionRef.current.projectId;
+    if (projectId !== activeProjectId)
       throw new Error("Select this site before deleting its metrics.");
     if (modeRef.current === "demo")
       return repo.previewTrackingDeletion(projectId, target);
@@ -1321,7 +1324,10 @@ export function StoreProvider({
     target: TrackingTarget,
     signature: string,
   ) {
-    if (projectId !== selectionRef.current.projectId)
+    const activeProjectId = modeRef.current === "demo"
+      ? resolveDemoProjectSelection(repo.getSnapshot(), selectionRef.current)
+      : selectionRef.current.projectId;
+    if (projectId !== activeProjectId)
       throw new Error("Select this site before deleting its metrics.");
     if (modeRef.current === "demo") {
       repo.permanentlyDeleteTracking(projectId, target, signature);
@@ -1822,8 +1828,7 @@ export function useStore() {
   const readOnly = useContext(SiteReadOnlyContext) || ctx.mode === "supabase" && ctx.workspace.projects.some(p => p.id === ctx.selection.projectId && p.status === "completed");
   // Demo login can briefly have an empty saved selection. Match the visible
   // site selector's existing fallback, using only this user's authorized sites.
-  const demoCompanyId = db.companies.find(c => c.id === ctx.selection.companyId)?.id ?? db.companies[0]?.id;
-  const demoProjectId = resolveProjectSelection(db.projects.filter(p => p.companyId === demoCompanyId), ctx.selection.projectId);
+  const demoProjectId = resolveDemoProjectSelection(db, ctx.selection);
   const trackingMetricIds = role !== "Employee" ? null : ctx.mode === "supabase"
     ? employeeMetricIds(ctx.workspace.projectMemberships,ctx.selection.companyId,ctx.selection.projectId,ctx.workspace.authUser?.id ?? "")
     : ctx.auth.getAccess()?.trackingMetricIds?.[demoProjectId] ?? [];

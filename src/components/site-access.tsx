@@ -9,7 +9,11 @@ import { Badge, Button, Field, Modal, ModalDismiss, PageHeading, Table, Confirm 
 import { PublicUser } from "@/lib/auth-models";
 import { displayDate } from "@/lib/format";
 import { CloudMySites, CloudUserManagement } from "./cloud-workspace";
-import { LocalSiteManagement, type SiteManagementProps } from "./management";
+import { MySitesDirectory } from "./my-sites-directory";
+import { SiteActionMenu } from "./site-action-menu";
+import { RecordForm } from "./record-form";
+import type { Project } from "@/lib/models";
+import { resolveDemoProjectSelection } from "@/lib/project-selection";
 const date = (value: string) => displayDate(value.slice(0, 10));
 const run = (action: () => void, message: string) => {
   try {
@@ -21,62 +25,64 @@ const run = (action: () => void, message: string) => {
     return false;
   }
 };
-export function MySites(props: SiteManagementProps) {
-  const { mode, role } = useStore();
+export function MySites(props: { companyId: string; projectId: string; onSelectCompany: (id: string) => void }) {
+  const { mode } = useStore();
   if (mode === "supabase") return <CloudMySites />;
-  if (role === "Super Admin") return <LocalSiteManagement {...props} />;
   return <LocalMySites companyId={props.companyId} />;
 }
 
 function LocalMySites({ companyId }: { companyId: string }) {
-  const { db, repo, user, requests, auth, selectWorkspace } = useStore();
+  const { db, repo, user, requests, auth, selectWorkspace, role, memberships, selection } = useStore();
   const sites = repo.getSiteDirectory();
   const [request, setRequest] = useState<string | null>(null);
   const [message, setMessage] = useState("");
-  const assigned = new Set(db.projects.map((p) => p.id));
+  const [editing, setEditing] = useState<Project | "new" | null>(null);
+  const [siteAction, setSiteAction] = useState<{site: Project; action: "complete" | "reopen" | "delete"} | null>(null);
+  const isAdmin = role === "Super Admin";
+  const assigned = new Set(isAdmin ? db.projects.map(p => p.id) : memberships.filter(m => m.userId === user?.id && m.status === "active").map(m => m.projectId));
+  const visibleSites = db.projects.filter(p => p.companyId === companyId && assigned.has(p.id));
+  const currentSiteId = resolveDemoProjectSelection(db, selection);
   const siteName = (id: string) =>
     sites.find((s) => s.id === id)?.name ?? "Site no longer available";
   return (
     <>
-      <PageHeading
-        title="My Sites"
-        description="Use Current project in the header to switch active sites, or ask your administrator for access."
+      <MySitesDirectory
+        sites={visibleSites.map(p => ({id:p.id, companyId:p.companyId, name:p.name, location:p.location, status:p.status, startDate:p.startDate ? `Sample · ${displayDate(p.startDate)}` : "Sample date not set"}))}
+        currentSiteId={currentSiteId}
+        isAdmin={isAdmin}
+        onAddSite={() => setEditing("new")}
+        onSelectSite={site => selectWorkspace(site.companyId, site.id)}
+        renderManagement={site => {
+          const project = visibleSites.find(p => p.id === site.id)!;
+          return <>
+            <td className="site-status-cell"><Badge>{project.status === "Completed" ? "Completed — read-only" : "Active"}</Badge></td>
+            <td className="site-actions-cell">{isAdmin ? <div className="site-row-actions"><SiteActionMenu name={project.name}>
+              <Button role="menuitem" type="button" variant="secondary" onClick={() => setEditing(project)}>Edit site</Button>
+              <Button role="menuitem" type="button" variant="secondary" onClick={() => setSiteAction({site:project,action:project.status === "Completed" ? "reopen" : "complete"})}>{project.status === "Completed" ? "Reopen site" : "Complete site"}</Button>
+              <hr role="separator" />
+              <Button role="menuitem" type="button" variant="secondary" onClick={() => setSiteAction({site:project,action:"delete"})}>Delete site</Button>
+            </SiteActionMenu></div> : project.status === "Completed" ? <Link href="/dashboard" onClick={() => selectWorkspace(project.companyId, project.id)}>View history</Link> : <span className="muted">—</span>}</td>
+          </>;
+        }}
       />
-      <h2 className="access-section-title">Sites I Can Access</h2>
-      <Table
-        rows={db.projects.filter(p => p.companyId === companyId && p.status !== "Completed")}
-        empty="No construction sites assigned yet"
-        illustration="sites"
-        columns={[
-          {
-            title: "Project name",
-            render: (p) => <strong>{p.name}</strong>,
-          },
-          { title: "Site location", render: (p) => p.location },
-        ]}
-      />
-      <section className="content-section" aria-label="Completed sites">
-        <h2>Completed sites</h2>
-        <Table
-          rows={db.projects.filter(p => p.companyId === companyId && p.status === "Completed")}
-          empty="Completed sites will appear here with access to their history."
-          columns={[
-            { title: "Project name", render: p => <strong>{p.name}</strong> },
-            { title: "History", render: p => (
-              <Link className="btn btn-secondary" href="/dashboard" onClick={() => selectWorkspace(p.companyId, p.id)}>
-                View history
-              </Link>
-            ) },
-          ]}
-        />
-      </section>
+      {editing && <RecordForm collection="projects" record={editing === "new" ? undefined : editing} companyId={companyId} projectId={currentSiteId} title={editing === "new" ? "Add Site" : "Edit site"} onClose={() => setEditing(null)} />}
+      <Confirm open={!!siteAction} onClose={() => setSiteAction(null)} title={`${siteAction?.action === "complete" ? "Complete" : siteAction?.action === "reopen" ? "Reopen" : "Delete"} ${siteAction?.site.name}?`} description={siteAction?.action === "delete" ? "This permanently deletes this demo site and its local records." : siteAction?.action === "complete" ? "This demo site will move to Completed. Its records remain available as read-only history." : "This demo site will return to Active."} onConfirm={() => {
+        if (!siteAction) return;
+        try {
+          if (siteAction.action === "delete") repo.remove("projects",siteAction.site.id);
+          else repo.save("projects",{...siteAction.site,status:siteAction.action === "complete" ? "Completed" : "Active",updatedAt:new Date().toISOString()});
+          toast.success(siteAction.action === "complete" ? "Site completed." : siteAction.action === "reopen" ? "Site reopened." : "Site deleted.");
+          setSiteAction(null);
+        } catch (error) { toast.error(error instanceof Error ? error.message : "Unable to update site."); }
+      }} />
+      {!isAdmin && <>
       <h2 className="access-section-title">Available Sites</h2>
       <Table
         rows={sites.filter((s) => !assigned.has(s.id))}
         empty="No additional sites available."
         columns={[
           {
-            title: "Project name",
+            title: "Site",
             render: (s) => <strong>{s.name}</strong>,
           },
           {
@@ -108,12 +114,13 @@ function LocalMySites({ companyId }: { companyId: string }) {
         rows={requests.filter((r) => r.userId === user?.id).toReversed()}
         empty="No site requests yet."
         columns={[
-          { title: "Project name", render: (r) => siteName(r.projectId) },
+          { title: "Site", render: (r) => siteName(r.projectId) },
           { title: "Requested", render: (r) => date(r.requestedAt) },
           { title: "Status", render: (r) => <Badge>{r.status}</Badge> },
           { title: "Message", render: (r) => r.optionalMessage || "—" },
         ]}
       />
+      </>}
       <Modal
         open={!!request}
         onClose={() => setRequest(null)}

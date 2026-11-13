@@ -1,14 +1,12 @@
-import type { WorkspaceProject } from "./supabase/workspace";
-
 export type SiteDirectoryTab = "active" | "completed";
 
-export function sitesInTab(projects: WorkspaceProject[], tab: SiteDirectoryTab) {
+export function sitesInTab<T extends { status: string }>(projects: T[], tab: SiteDirectoryTab) {
   return projects.filter((project) =>
-    tab === "completed" ? project.status === "completed" : project.status !== "completed",
+    tab === "completed" ? project.status.toLowerCase() === "completed" : project.status.toLowerCase() !== "completed",
   );
 }
 
-export function searchSites(projects: WorkspaceProject[], query: string) {
+export function searchSites<T extends { name: string; location: string }>(projects: T[], query: string) {
   const term = query.trim().toLocaleLowerCase();
   if (!term) return projects;
   return projects.filter((project) =>
