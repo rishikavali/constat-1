@@ -1427,7 +1427,10 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 :root[data-theme="dark"] .app-shell .dashboard-page .dashboard-work-executed .panel {
   border-inline: 0;
 }
-:root[data-theme="dark"] .app-shell .dashboard-page .dashboard-additional-totals .stat,
+:root[data-theme="dark"] .app-shell .dashboard-page .dashboard-additional-totals .stat {
+  background: #000000;
+  border: 1px solid #333333;
+}
 :root[data-theme="dark"] .app-shell .dashboard-page .chart-panel:has(.dashboard-trend-single) {
   background: transparent;
   border-color: transparent;
