@@ -1,0 +1,57 @@
+name: Site-wide QA
+on: push
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run typecheck
+        if: success()
+      - run: npm run lint
+        if: always()
+      - run: npm test
+        if: always()
+  local-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: npm ci
+      - run: supabase start -x studio,analytics,vector,imgproxy,edge-runtime
+      - name: Provide disposable local settings
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          echo "::add-mask::$SERVICE_ROLE_KEY"
+          echo "::add-mask::$ANON_KEY"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "PLAYWRIGHT_TEST_BASE_URL=http://127.0.0.1:3100"
+          } >> "$GITHUB_ENV"
+      - name: SQL and authorization tests
+        run: supabase test db
+      - run: npx playwright install --with-deps chromium
+        if: success() || failure()
+      - run: npm run build -- --webpack
+        if: success() || failure()
+      - name: Browser tests
+        if: success() || failure()
+        run: |
+          npm start -- --port 3100 > /tmp/constat-server.log 2>&1 &
+          for i in $(seq 1 45); do curl -fsS http://127.0.0.1:3100/ -o /dev/null && break; sleep 2; done
+          npm run test:e2e -- --workers=3
