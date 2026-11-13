@@ -46,7 +46,7 @@ export function SiteSubscription({ organizationId, project, actions, onPaid, tab
     return () => window.clearTimeout(timer);
   }, [state, checkedAt]);
   const replacementBlocked = access?.projectId === project.id ? replacementRestriction(access) : "Checking current site access before renewal…";
-  const checkout = useSiteCheckout({ organizationId, projectId: project.id, siteCount: 1,
+  const checkout = useSiteCheckout({ organizationId, projectId: project.id, siteName: project.name, siteCount: 1,
     disabled: busy, onBusyChange: setBusy, replaceLinkId: confirmReplace ? management?.replacementLinkId ?? undefined : undefined });
   useEffect(() => {
     if (state && verifiedSitePayment(state)) onPaid?.(project.id);

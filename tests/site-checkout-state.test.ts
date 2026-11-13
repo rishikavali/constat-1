@@ -12,13 +12,13 @@ vi.mock('@/lib/billing-mode',()=>({billingUiMode:'test',billingCheckoutVisible:t
 vi.mock('../src/components/ui',()=>({Button:()=>null,useExternalDialogHandoff:()=>null}));
 vi.mock('sonner',()=>({toast:{info:vi.fn(),error:vi.fn()}}));
 import {useSiteCheckout} from '../src/components/razorpay-test-checkout';
-type Options={handler:(r:{razorpay_payment_id:string;razorpay_subscription_id:string;razorpay_signature:string})=>void;modal:{ondismiss:()=>void}};
+type Options={description:string;handler:(r:{razorpay_payment_id:string;razorpay_subscription_id:string;razorpay_signature:string})=>void;modal:{ondismiss:()=>void}};
 let options:Options;
-function renderCheckout() {
+function renderCheckout(projectId='site',siteName='QA Site') {
  h.cursor=0;
  // This harness supplies mocked React hooks to model owner state across child unmounts.
  // eslint-disable-next-line react-hooks/rules-of-hooks
- return useSiteCheckout({organizationId:'org',projectId:'site',siteCount:1,disabled:false,onBusyChange:h.busy});
+ return useSiteCheckout({organizationId:'org',projectId,siteName,siteCount:1,disabled:false,onBusyChange:h.busy});
 }
 const response=(body:object,status=200)=>({ok:status>=200&&status<300,status,json:async()=>body});
 const returned=()=>options.handler({razorpay_payment_id:'pay_fixture',razorpay_subscription_id:'sub_fixture',razorpay_signature:'fixture'});
@@ -28,6 +28,13 @@ beforeEach(()=>{
  h.fetch.mockResolvedValueOnce(response({keyId:'rzp_test_fixture',subscriptionId:'sub_fixture',amountPaise:299900,siteCount:1}));
 });
 afterEach(()=>vi.unstubAllGlobals());
+it('identifies the checkout target when a different site is selected in the header',async()=>{
+ await renderCheckout('pending-site','QA Checkout 4857d2a 13 Nov').openCheckout(null);
+ expect(JSON.parse(h.fetch.mock.calls[0][1].body)).toMatchObject({projectId:'pending-site'});
+ expect(options.description).toContain('QA Checkout 4857d2a 13 Nov');
+ expect(options.description).toContain('₹2,999/site/month');
+ expect(options.description).toContain('Test Mode');
+});
 it('keeps verification state in the modal owner through child unmount/restoration and prevents a second checkout',async()=>{
  await renderCheckout().openCheckout(()=>h.restore);
  // The content/button is now unmounted by the Radix handoff, but its owner stays.

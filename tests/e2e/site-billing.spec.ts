@@ -39,11 +39,12 @@ test("Add Site stays locked until settlement, refreshes payment, and renews only
     organization_id: organization.data!.id, profile_id: owner.data.user!.id, role: "super_admin", status: "approved",
     approved_at: new Date().toISOString(),
   })).error).toBeNull();
-  expect((await db.from("projects").insert({
+  const freeSite = await db.from("projects").insert({
     organization_id: organization.data!.id, name: "Existing free site", site_name: "Existing free site",
     location: "Disposable local", start_date: "2026-11-01", requires_payment: false,
     created_by: owner.data.user!.id,
-  })).error).toBeNull();
+  }).select("id").single();
+  expect(freeSite.error).toBeNull();
   await page.goto("/login");
   await page.getByRole("textbox", { name: /Email Address/ }).fill(email);
   await page.locator('input[name="password"]').fill(password);
@@ -65,16 +66,24 @@ test("Add Site stays locked until settlement, refreshes payment, and renews only
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "This site is pending payment" })).toBeVisible();
   await page.goto("/my-sites");
+  await page.getByLabel("Current project").first().selectOption(freeSite.data!.id);
   // Browser provider simulation only. No real provider POST or charge.
   let starts = 0;
+  const startedProjectIds: string[] = [];
   await page.route("**/api/razorpay/test-subscription", async route => {
     starts++;
+    startedProjectIds.push(route.request().postDataJSON().projectId);
     await route.fulfill({ json: { subscriptionId: "sub_LocalBrowser", keyId: "rzp_test_mock", siteCount: 1, amountPaise: 299900 } });
   });
+  const descriptions: string[] = [];
+  await page.exposeFunction("captureCheckoutDescription", (description: string) => { descriptions.push(description); });
   await page.evaluate(() => {
     window.Razorpay = class {
       options: { modal: { ondismiss: () => void } };
-      constructor(options: { modal: { ondismiss: () => void } }) { this.options = options; }
+      constructor(options: { description: string; modal: { ondismiss: () => void } }) {
+        this.options = options;
+        (window as unknown as { captureCheckoutDescription: (description: string) => void }).captureCheckoutDescription(options.description);
+      }
       open() { this.options.modal.ondismiss(); }
     } as unknown as typeof window.Razorpay;
   });
@@ -85,8 +94,12 @@ test("Add Site stays locked until settlement, refreshes payment, and renews only
   await subscriptionDialog.getByRole("button", { name: "Test Razorpay checkout" }).click();
   await expect(subscriptionDialog).toContainText("Payment pending — read-only");
   expect(starts).toBe(2);
+  await expect.poll(() => descriptions.length).toBe(2);
+  expect(descriptions[0]).toContain(`Paid site ${suffix}`);
+  expect(descriptions[0]).not.toContain("Existing free site");
   const { data: project, error } = await db.from("projects").select("*").eq("name", `Paid site ${suffix}`).single();
   if (error) throw new Error("Local project fixture unavailable");
+  expect(startedProjectIds).toEqual([project.id, project.id]);
   const rpc = async (name: string, args: Record<string, unknown>) => {
     const r = await db.rpc(name, args); if (r.error) throw new Error(`Local RPC ${name}: ${r.error.code}`); return r.data;
   };

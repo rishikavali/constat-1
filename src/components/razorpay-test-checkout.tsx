@@ -50,6 +50,7 @@ export function loadCheckout(): Promise<void> {
 type CheckoutProps = {
   organizationId: string;
   projectId: string;
+  siteName: string;
   siteCount: number;
   disabled: boolean;
   onBusyChange: (busy: boolean) => void;
@@ -58,7 +59,7 @@ type CheckoutProps = {
 
 // The owner lives outside Dialog.Content. Releasing Radix's modal locks for
 // Razorpay may unmount the button, but must not discard verification state.
-export function useSiteCheckout({ organizationId, projectId, siteCount, disabled, onBusyChange, replaceLinkId }: CheckoutProps) {
+export function useSiteCheckout({ organizationId, projectId, siteName, siteCount, disabled, onBusyChange, replaceLinkId }: CheckoutProps) {
   const mode = billingUiMode;
   const label = mode === "test" ? "Test Mode" : "Live Mode";
   const [busy, setBusy] = useState(false);
@@ -134,7 +135,7 @@ export function useSiteCheckout({ organizationId, projectId, siteCount, disabled
         key: data.keyId,
         subscription_id: data.subscriptionId,
         name: "Constat",
-        description: `${siteCount} site${siteCount === 1 ? "" : "s"} · ₹2,999/site/month · ${label}`,
+        description: `${siteCount} site${siteCount === 1 ? ` · ${siteName}` : "s"} · ₹2,999/site/month · ${label}`,
         handler: (checkoutResponse) => { void verify(checkoutResponse); },
         modal: { ondismiss: () => { if (!verifying.current) finish(); } },
       });

@@ -167,7 +167,7 @@ export function CloudMySites() {
   const [checkoutSite, setCheckoutSite] = useState<{ id: string; name: string; company: string } | null>(null);
   const creating = useRef(false);
   const [saving, setSaving] = useState(false);
-  const checkout = useSiteCheckout({ organizationId: checkoutSite?.company ?? "", projectId: checkoutSite?.id ?? "", siteCount: 1, disabled: saving, onBusyChange: setSaving });
+  const checkout = useSiteCheckout({ organizationId: checkoutSite?.company ?? "", projectId: checkoutSite?.id ?? "", siteName: checkoutSite?.name ?? "", siteCount: 1, disabled: saving, onBusyChange: setSaving });
   const [error, setError] = useState("");
   const [form, setForm] = useState({
     name: "",
