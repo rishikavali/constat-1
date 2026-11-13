@@ -23,3 +23,19 @@ test("a new demo site has a sample start date and a usable Site standing range",
   await page.reload();
   await expect(page.getByRole("button", { name: /Site standing date range: All time/ })).toBeVisible();
 });
+
+test("a previously saved demo site without a start date can open Site standing", async ({ page }) => {
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.evaluate(() => {
+    const key = "constat.database.v1";
+    const saved = JSON.parse(window.localStorage.getItem(key) ?? "null");
+    if (!saved?.projects?.[0]) throw new Error("Demo site fixture is missing.");
+    saved.projects[0].startDate = "";
+    window.localStorage.setItem(key, JSON.stringify(saved));
+  });
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Site standing date range: All time/ })).toBeVisible();
+  await expect(page.getByText("The site's reporting start date is unavailable.")).toHaveCount(0);
+});

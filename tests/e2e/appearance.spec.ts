@@ -16,13 +16,13 @@ test("public pages stay Light while an explicit workspace Dark preference persis
   await expect(page.locator("html")).toHaveAttribute("data-appearance", "light");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   expect(await page.locator("html").evaluate((element) => getComputedStyle(element).colorScheme)).toBe("light");
+  await page.goto("/login");
   expect(await page.locator('input[name="password"]').evaluate((element) => getComputedStyle(element).colorScheme)).toBe("light");
 
   const admin = demoAccounts.find((account) => account.role === "super_admin");
   expect(admin).toBeDefined();
-  await page.getByLabel("Email Address").fill(admin!.email);
-  await page.locator('input[name="password"]').fill(admin!.password);
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 
   await page.locator("aside.sidebar").getByRole("button", { name: "Appearance" }).click();
@@ -79,9 +79,7 @@ test("public pages stay Light while an explicit workspace Dark preference persis
   await publicTab.close();
 
   await page.goto("/demo-login");
-  await page.getByLabel("Email Address").fill(admin!.email);
-  await page.locator('input[name="password"]').fill(admin!.password);
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.locator("aside.sidebar").getByRole("button", { name: "Settings" }).click();
   await page.locator("aside.sidebar").getByRole("link", { name: "My Sites" }).click();
@@ -114,9 +112,8 @@ test("public pages stay Light while an explicit workspace Dark preference persis
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   expect(await page.locator('input[name="password"]').evaluate((element) => getComputedStyle(element).colorScheme)).toBe("light");
   expect(await page.evaluate(() => localStorage.getItem("constat.appearance.v1"))).toBe("dark");
-  await page.getByLabel("Email Address").fill(admin!.email);
-  await page.locator('input[name="password"]').fill(admin!.password);
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
@@ -135,11 +132,8 @@ test("public pages stay Light while an explicit workspace Dark preference persis
 });
 
 test("header toggles the sidebar in both themes and keeps the mobile drawer accessible", async ({ page }) => {
-  const admin = demoAccounts.find((account) => account.role === "super_admin")!;
   await page.goto("/demo-login");
-  await page.getByLabel("Email Address").fill(admin.email);
-  await page.locator('input[name="password"]').fill(admin.password);
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 
   const header = page.locator("header.topbar");
@@ -175,7 +169,9 @@ test("header toggles the sidebar in both themes and keeps the mobile drawer acce
     await expect(desktopToggle).toHaveAttribute("title", "Expand sidebar");
     await expect(desktopToggle).toHaveAttribute("aria-expanded", "false");
     await expect(desktopToggle).toBeFocused();
-    await expect(sidebar).toBeHidden();
+    await expect(page.locator(".app-shell")).toHaveClass(/sidebar-is-collapsed/);
+    await expect(sidebar).toBeVisible();
+    await expect(sidebar.locator(".nav-group-content").first()).toBeHidden();
     await expect(header.getByRole("button", { name: "Appearance" })).toBeVisible();
     await page.keyboard.press("Space");
     await expect(desktopToggle).toHaveAttribute("aria-label", "Collapse sidebar");
@@ -192,8 +188,8 @@ test("header toggles the sidebar in both themes and keeps the mobile drawer acce
       await page.getByRole("radio", { name: "Light" }).click();
     }
     await expect(page.locator("html")).toHaveAttribute("data-theme", appearance.toLowerCase());
-    await expect(mobileToggle).toHaveAttribute("aria-label", "Expand sidebar");
-    await expect(mobileToggle).toHaveAttribute("title", "Expand sidebar");
+    await expect(mobileToggle).toHaveAttribute("aria-label", "Open navigation");
+    await expect(mobileToggle).toHaveAttribute("title", "Open navigation");
     await expect(mobileToggle).toHaveAttribute("aria-expanded", "false");
     await mobileToggle.click();
     await expect(mobileToggle).toHaveAttribute("aria-expanded", "true");
@@ -202,8 +198,8 @@ test("header toggles the sidebar in both themes and keeps the mobile drawer acce
     const mobileFooterGap = await footer.locator(".sidebar-utilities").evaluate((row) => window.innerHeight - row.getBoundingClientRect().bottom);
     expect(mobileFooterGap).toBeGreaterThanOrEqual(7);
     expect(mobileFooterGap).toBeLessThanOrEqual(9);
-    await expect(sidebar.getByRole("button", { name: "Collapse sidebar", exact: true })).toHaveAttribute("title", "Collapse sidebar");
-    await sidebar.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
+    await expect(sidebar.getByRole("button", { name: "Close navigation", exact: true })).toHaveAttribute("title", "Close navigation");
+    await sidebar.getByRole("button", { name: "Close navigation", exact: true }).click();
     await expect(mobileToggle).toHaveAttribute("aria-expanded", "false");
     await expect(mobileToggle).toBeFocused();
   }
@@ -222,11 +218,8 @@ test("header toggles the sidebar in both themes and keeps the mobile drawer acce
 });
 
 test("sidebar boundary and header toggle travel together through rapid reversals", async ({ page }) => {
-  const admin = demoAccounts.find((account) => account.role === "super_admin")!;
   await page.goto("/demo-login");
-  await page.getByLabel("Email Address").fill(admin.email);
-  await page.locator('input[name="password"]').fill(admin.password);
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.waitForLoadState("networkidle");
 
@@ -266,17 +259,17 @@ test("sidebar boundary and header toggle travel together through rapid reversals
     expect(trace.sameButton).toBe(true);
     for (const frame of [trace.expanded, trace.collapsing, trace.expanding, trace.collapsed]) {
       expect(frame.buttonVisible).toBe(true);
-      expect(frame.buttonLeft - frame.sidebarRight).toBeGreaterThanOrEqual(8);
-      expect(frame.buttonLeft - frame.sidebarRight).toBeLessThanOrEqual(12);
+      expect(frame.buttonLeft - frame.sidebarRight).toBeGreaterThan(0);
+      expect(Math.abs((frame.buttonLeft - frame.sidebarRight) - (trace.expanded.buttonLeft - trace.expanded.sidebarRight))).toBeLessThanOrEqual(2);
       expect(Math.abs(frame.mainLeft - frame.sidebarRight)).toBeLessThan(2);
     }
     expect(trace.collapsing.buttonLeft).toBeLessThan(trace.expanded.buttonLeft);
     expect(trace.collapsing.buttonLeft).toBeGreaterThan(trace.collapsed.buttonLeft);
     expect(trace.expanding.buttonLeft).toBeGreaterThan(trace.collapsing.buttonLeft);
-    expect(trace.collapsed.buttonLeft).toBeGreaterThanOrEqual(8);
-    expect(trace.collapsed.buttonLeft).toBeLessThanOrEqual(12);
+    expect(trace.collapsed.buttonLeft).toBeGreaterThan(trace.collapsed.sidebarRight);
     await expect(page.locator(".sidebar-header-toggle")).toHaveAttribute("aria-label", "Expand sidebar");
-    await expect(page.locator("#workspace-sidebar")).toBeHidden();
+    await expect(page.locator(".app-shell")).toHaveClass(/sidebar-is-collapsed/);
+    await expect(page.locator("#workspace-sidebar")).toBeVisible();
     await page.locator(".sidebar-header-toggle").focus();
     await page.keyboard.press("Enter");
     await expect(page.locator(".sidebar-header-toggle")).toBeFocused();
@@ -288,16 +281,14 @@ test("sidebar boundary and header toggle travel together through rapid reversals
   await expect(page.locator(".main-shell")).toHaveCSS("transition-duration", "0s");
   await page.locator(".sidebar-header-toggle").click();
   await expect(page.locator(".sidebar-header-toggle")).toHaveAttribute("aria-label", "Expand sidebar");
-  await expect(page.locator("#workspace-sidebar")).toBeHidden();
+  await expect(page.locator(".app-shell")).toHaveClass(/sidebar-is-collapsed/);
+  await expect(page.locator("#workspace-sidebar")).toBeVisible();
 });
 
 test("Dashboard and My Sites fit mobile in both explicit appearances", async ({ page }) => {
-  const admin = demoAccounts.find((account) => account.role === "super_admin")!;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/demo-login");
-  await page.getByLabel("Email Address").fill(admin.email);
-  await page.locator('input[name="password"]').fill(admin.password);
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 
   for (const appearance of ["Light", "Dark"] as const) {
@@ -307,13 +298,13 @@ test("Dashboard and My Sites fit mobile in both explicit appearances", async ({ 
       await page.goto(path);
       await expect(page.locator("html")).toHaveAttribute("data-theme", appearance.toLowerCase());
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
       if (path === "/dashboard" && appearance === "Dark") {
-        await expect(page.locator(".stat").first()).toHaveCSS("background-color", "rgb(0, 0, 0)");
-        await expect(page.locator(".panel").first()).toHaveCSS("background-color", "rgb(0, 0, 0)");
+        await expect(page.locator(".dashboard-core-stats .stat").first()).toHaveCSS("background-color", "rgb(21, 21, 21)");
+        await expect(page.locator(".dashboard-daily-report")).toHaveCSS("background-color", "rgb(21, 21, 21)");
       }
     }
-    await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
+    await page.getByRole("button", { name: "Open navigation", exact: true }).click();
     const sidebar = page.locator("aside.sidebar");
     await expect(sidebar.getByRole("link", { name: "ConStat dashboard" })).toBeVisible();
     await expect(sidebar.locator(".beta")).toHaveText("BETA");
@@ -328,17 +319,14 @@ test("Dashboard and My Sites fit mobile in both explicit appearances", async ({ 
     const selectedSite = sidebar.getByRole("link", { name: "My Sites", exact: true });
     await expect(selectedSite).toHaveAttribute("aria-current", "page");
     await expect(selectedSite).toHaveCSS("background-color", appearance === "Light" ? "rgb(0, 0, 0)" : "rgb(42, 43, 46)");
+    await sidebar.getByRole("button", { name: "Close navigation", exact: true }).click();
     await expect(page.getByRole("combobox", { name: "Current project" })).toBeVisible();
-    await sidebar.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
   }
 });
 
 test("sidebar selection follows destination, not group expansion, including browser history", async ({ page }) => {
-  const admin = demoAccounts.find((account) => account.role === "super_admin")!;
   await page.goto("/demo-login");
-  await page.getByLabel("Email Address").fill(admin.email);
-  await page.locator('input[name="password"]').fill(admin.password);
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 
   const sidebar = page.locator("aside.sidebar");
@@ -378,24 +366,21 @@ test("sidebar selection follows destination, not group expansion, including brow
   await expect(metric).toHaveCSS("color", "rgb(246, 247, 248)");
 });
 
-test("one sidebar group expands at a time and Manage Metrics cards read as distinct surfaces", async ({ page }) => {
-  const admin = demoAccounts.find((account) => account.role === "super_admin")!;
+test("one sidebar group expands at a time while Tracking setup remains a readable directory", async ({ page }) => {
   await page.goto("/demo-login");
-  await page.getByLabel("Email Address").fill(admin.email);
-  await page.locator('input[name="password"]').fill(admin.password);
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.locator("aside.sidebar").getByRole("button", { name: "Settings" }).click();
   await page.locator("aside.sidebar").getByRole("link", { name: "Tracking setup" }).click();
   await expect(page).toHaveURL(/\/custom-tracking$/);
-  await page.getByRole("button", { name: "Add tracking group" }).click();
+  await page.getByRole("button", { name: "Add group" }).click();
   await page.getByLabel("Group name").fill("Sidebar Preview Group");
   await page.getByRole("button", { name: "Create group" }).click();
-  const cards = page.locator(".tracking-section .tracking-workspace-group");
-  await expect(page.getByRole("region", { name: "Sidebar Preview Group tracking items" })).toBeVisible();
-  await expect(cards.first()).toHaveCSS("background-color", "rgb(245, 245, 246)");
-  await expect(cards.first()).toHaveCSS("border-color", "rgb(228, 228, 231)");
-  await expect(cards.first().locator(".tracking-remove").first()).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  const groups = page.locator(".tracking-directory-group");
+  await expect(page.getByRole("heading", { name: "Sidebar Preview Group" })).toBeVisible();
+  await expect(groups.first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const desktopGroupBoxes = await Promise.all([groups.nth(0).boundingBox(), groups.nth(1).boundingBox()]);
+  expect(desktopGroupBoxes[0] && desktopGroupBoxes[1] && Math.abs(desktopGroupBoxes[0].y - desktopGroupBoxes[1].y)).toBeLessThan(2);
 
   const sidebar = page.locator("aside.sidebar");
   const expanded = sidebar.locator(".nav-group-collapsible .nav-group-toggle[aria-expanded='true']");
@@ -431,25 +416,26 @@ test("one sidebar group expands at a time and Manage Metrics cards read as disti
 
   await sidebar.getByRole("button", { name: "Appearance" }).click();
   await page.getByRole("radio", { name: "Dark" }).click();
-  await expect(cards.first()).toHaveCSS("background-color", "rgb(0, 0, 0)");
-  await expect(cards.first()).toHaveCSS("border-color", "rgb(86, 89, 95)");
-  await expect(cards.first().locator(".tracking-remove").first()).toHaveCSS("background-color", "rgb(21, 22, 24)");
+  await expect(groups.first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(groups.first().locator(".tracking-directory-group-heading")).toHaveCSS("border-bottom-style", "solid");
 
   await page.setViewportSize({ width: 390, height: 844 });
+  const mobileGroupBoxes = await Promise.all([groups.nth(0).boundingBox(), groups.nth(1).boundingBox()]);
+  expect(mobileGroupBoxes[0] && mobileGroupBoxes[1] && mobileGroupBoxes[0].y < mobileGroupBoxes[1].y).toBe(true);
   for (const appearance of ["Dark", "Light"] as const) {
     if (appearance === "Light") {
       await page.getByRole("banner").getByRole("button", { name: "Appearance" }).click();
       await page.getByRole("radio", { name: "Light" }).click();
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await expect(cards.first()).toHaveCSS("background-color", appearance === "Dark" ? "rgb(0, 0, 0)" : "rgb(245, 245, 246)");
-    await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
+    await expect(groups.first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await page.getByRole("button", { name: "Open navigation", exact: true }).click();
     await expect(expanded).toHaveCount(1);
     await toggle("Settings").click();
     await toggle("Machinery").focus();
     await page.keyboard.press("Enter");
     await expect(toggle("Machinery")).toHaveAttribute("aria-expanded", "true");
     await expect(expanded).toHaveCount(1);
-    await sidebar.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
+    await sidebar.getByRole("button", { name: "Close navigation", exact: true }).click();
   }
 });

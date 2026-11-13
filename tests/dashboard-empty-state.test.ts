@@ -123,12 +123,19 @@ describe("dashboard record-aware empty states", () => {
     expect(html).not.toContain('role="tablist"');
     expect(text(html)).toContain("Site standing");
   });
-  it("does not guess a Site standing range when the selected site's start date is missing", () => {
+  it("uses a saved creation date for an older demo site without a start date", () => {
     standingSelection = null;
     store.db.projects[0].startDate = "";
     const html = render();
+    expect(html).toContain('Site standing date range: All time');
+    expect(text(html)).not.toContain("The site&#x27;s reporting start date is unavailable.");
+  });
+  it("does not guess a start date when neither saved site date is valid", () => {
+    standingSelection = null;
+    store.db.projects[0].startDate = "";
+    store.db.projects[0].createdAt = "invalid";
+    const html = render();
     expect(text(html)).toContain("The site&#x27;s reporting start date is unavailable.");
-    expect(html).not.toContain('class="dashboard-standing-date"');
     expect(text(html)).not.toContain("No work items yet.");
   });
   it("shows compact missing sections and distinguishes missing workforce from zero", () => {

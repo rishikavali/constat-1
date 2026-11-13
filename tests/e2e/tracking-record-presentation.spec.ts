@@ -32,8 +32,10 @@ test("mobile tracking directories expose records and actions without clipping", 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto("/fine-aggregate");
 
-  await expect(page.getByRole("heading", { name: "Selected period" })).toBeVisible();
-  await page.getByRole("combobox", { name: "Date range" }).selectOption({ label: "All time" });
+  await page.getByRole("button", { name: /^Date range:/ }).click();
+  await page.getByRole("dialog", { name: "Date range" }).getByRole("radio", { name: "All time" }).check();
+  await page.getByRole("dialog", { name: "Date range" }).getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByRole("button", { name: "Date range: All time" })).toBeVisible();
   await expect(page.locator(".compact-record-card")).toHaveCount(2);
   await page.getByRole("textbox", { name: "Search fine aggregate…" }).fill("no-such-record");
   await expect(page.getByRole("heading", { name: "No matching records" })).toBeVisible();
@@ -117,7 +119,7 @@ test("configured material history keeps units separate and hides receipt fields 
   await expect(page.getByRole("heading", { name: "Stock by recorded unit" })).toBeVisible();
   await expect(page.getByText(/bags available/)).toBeVisible();
   await expect(page.getByText("10 kg available", { exact: false })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Selected period" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Date range:/ })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Configuration" })).toHaveCount(0);
   await expect(page.locator(".compact-record-cards").first()).not.toContainText(/Version \d+/);
   await expect(page.getByText(/Configuration version/)).toHaveCount(0);
@@ -170,6 +172,8 @@ test("a record page opens with its header and site context after scrolled naviga
   await demo(page);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("button", { name: "Expand Workforce" }).click();
   await page.getByRole("link", { name: "Labour Count / Day" }).click();
   await expect(page).toHaveURL(/\/labour$/);
   await expect.poll(() => page.evaluate(() => {

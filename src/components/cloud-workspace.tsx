@@ -179,6 +179,13 @@ export function CloudMySites() {
   );
   const holds = useCompletedSiteHolds(projects);
   const openAddSite = () => { checkout.reset(); setCheckoutSite(null); setOpen(true); };
+  const closeAddSite = () => {
+    setOpen(false);
+    if (checkoutSite) {
+      selectWorkspace(checkoutSite.company, checkoutSite.id);
+      setCheckoutSite(null);
+    }
+  };
   const set = (key: keyof typeof form, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
   return (
@@ -206,7 +213,7 @@ export function CloudMySites() {
             project={project}
             onPaid={(projectId) => {
               if (projectId !== checkoutSite?.id) return;
-              setOpen(false); setCheckoutSite(null);
+              closeAddSite();
               toast.success("Payment verified. Your site is ready for tracking.");
             }}
             statusNote={holds[project.id] === "pausing" && <p role="alert">Read-only. Billing pause is not yet confirmed; retry completion.</p>}
@@ -217,7 +224,7 @@ export function CloudMySites() {
       />
       <Modal
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={closeAddSite}
         title="Add Site"
         description="₹2,999 per month including GST. This site has its own subscription and renewal date. It stays pending until its first payment is verified."
       >
@@ -227,7 +234,7 @@ export function CloudMySites() {
           {billingCheckoutVisible ?
             <RazorpayTestCheckout controller={checkout} siteCount={1} disabled={saving} /> :
             <p role="status">Checkout is not enabled in this environment. Your site remains pending.</p>}
-          <Button type="button" variant="secondary" disabled={saving} onClick={() => setOpen(false)}>Return to sites</Button>
+          <Button type="button" variant="secondary" disabled={saving} onClick={closeAddSite}>Return to sites</Button>
         </> : <form
           className="form-fields"
           onSubmit={async (event) => {
@@ -268,7 +275,7 @@ export function CloudMySites() {
           </Field>
           {error && <p className="error-message">{error}</p>}
           <div className="form-actions">
-            <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+            <Button type="button" variant="secondary" onClick={closeAddSite}>
               Cancel
             </Button>
             <Button type="submit" disabled={saving}>

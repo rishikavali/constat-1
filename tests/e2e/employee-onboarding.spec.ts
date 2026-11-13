@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { login } from "./helpers";
 import { createLegacyLocalProject } from "./legacy-project-fixture";
+import { createLocalOwnerFixture } from "./local-owner-fixture";
 
 const localSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 
@@ -22,13 +23,13 @@ async function register(
   username: string,
   password: string,
 ) {
-  await page.goto("/signup");
+  await page.goto("/signup/employee");
   await page.getByLabel("Full Name").fill("Local Onboarding Test");
   await page.getByLabel("Email Address").fill(email);
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("Password", { exact: false }).first().fill(password);
   await page.getByLabel("Confirm Password").fill(password);
-  await page.getByRole("button", { name: "Create Account" }).click();
+  await page.getByRole("button", { name: "Create Employee account" }).click();
   await expect(page).toHaveURL(/\/onboarding\/company$/);
 }
 
@@ -61,19 +62,19 @@ test("verified Employee invitation, approval and first sign-in stay within one p
     await route.continue();
   });
 
-  await register(page, ownerEmail, `owner_${suffix}`, password);
+  await createLocalOwnerFixture(page, companyName, { email: ownerEmail, password });
   expect([...applicationSupabaseHosts]).toEqual([new URL(localSupabaseUrl).hostname]);
-  await page.getByLabel("Company name").fill(companyName);
-  await page.getByRole("button", { name: "Create company" }).click();
-  await expect(page).toHaveURL(/\/my-sites$/);
+  await page.goto("/my-sites");
   await createProject(page, northName);
   await createProject(page, southName);
 
   await page.goto("/users");
+  await page.getByRole("button", { name: "Invite employee" }).click();
   await page.getByLabel("Employee email").fill(employeeEmail);
   await page.getByRole("button", { name: "Create invitation" }).click();
   const code = await page.getByLabel("Invitation code").inputValue();
   expect(code).toMatch(/^[0-9a-f-]{36}$/);
+  await page.getByRole("dialog", { name: "Invite employee" }).getByRole("button", { name: "Close" }).last().click();
 
   const employeeContext = await browser.newContext();
   const employeePage = await employeeContext.newPage();
@@ -89,13 +90,13 @@ test("verified Employee invitation, approval and first sign-in stay within one p
     await employeePage.goto("/dashboard");
     await expect(employeePage).toHaveURL(/\/onboarding\/company$/);
 
-    await page.getByRole("button", { name: "Refresh requests" }).click();
+    await page.getByRole("button", { name: "Refresh", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "Choose projects" }),
     ).toHaveCount(1);
     await page.getByRole("button", { name: "Choose projects" }).click();
-    await page.getByLabel(northName).check();
-    await expect(page.getByLabel(southName)).not.toBeChecked();
+    await page.getByRole("checkbox", { name: northName }).check();
+    await expect(page.getByRole("checkbox", { name: southName })).not.toBeChecked();
     await page.getByRole("button", { name: "Approve and assign" }).click();
     await expect(
       page.getByRole("button", { name: "Choose projects" }),
@@ -105,13 +106,11 @@ test("verified Employee invitation, approval and first sign-in stay within one p
       .getByRole("button", { name: "Check access again" })
       .click();
     await expect(employeePage).toHaveURL(/\/dashboard$/);
-    await expect(employeePage.getByLabel("Current company")).toContainText(
-      companyName,
-    );
-    await expect(employeePage.getByLabel("Current project")).toContainText(
+    await expect(employeePage.getByRole("banner")).toContainText(companyName);
+    await expect(employeePage.getByRole("banner").getByRole("combobox", { name: "Current project" })).toContainText(
       northName,
     );
-    await expect(employeePage.getByLabel("Current project")).not.toContainText(
+    await expect(employeePage.getByRole("banner").getByRole("combobox", { name: "Current project" })).not.toContainText(
       southName,
     );
     await employeePage
@@ -122,13 +121,14 @@ test("verified Employee invitation, approval and first sign-in stay within one p
       .click();
     await expect(employeePage).toHaveURL(/\/login$/);
     await login(employeePage, employeeEmail, password);
-    await expect(employeePage.getByLabel("Current project")).toContainText(
+    await expect(employeePage.getByRole("banner").getByRole("combobox", { name: "Current project" })).toContainText(
       northName,
     );
-    await expect(employeePage.getByLabel("Current project")).not.toContainText(
+    await expect(employeePage.getByRole("banner").getByRole("combobox", { name: "Current project" })).not.toContainText(
       southName,
     );
-    await page.getByRole("button", { name: "Deactivate Employee" }).first().click();
+    await page.getByRole("button", { name: "Actions for Local Onboarding Test" }).click();
+    await page.getByRole("menuitem", { name: "Deactivate employee" }).click();
     const confirmation = page.getByRole("dialog", {
       name: "Deactivate Employee?",
     });

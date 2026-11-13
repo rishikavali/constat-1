@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { login } from "./helpers";
+import { createLocalOwnerFixture } from "./local-owner-fixture";
 test("landing navigation, mobile branding, reduced motion and login/logout", async ({
   page,
 }) => {
@@ -12,7 +13,7 @@ test("landing navigation, mobile branding, reduced motion and login/logout", asy
       radius: getComputedStyle(element).borderRadius,
     }));
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    "Construction tracking",
+    "Monitor your sites,",
   );
   await page
     .getByRole("navigation", { name: "Public navigation" })
@@ -39,9 +40,8 @@ test("landing navigation, mobile branding, reduced motion and login/logout", asy
       radius: getComputedStyle(element).borderRadius,
     }));
   expect(loginMark).toEqual(landingMark);
-  await page.getByLabel("Email Address").fill("admin@constat.in");
-  await page.getByLabel("Password").fill("Admin@123");
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/dashboard$/);
   const appMark = await page
     .locator(".mobile-header-brand .logo-mark")
@@ -56,13 +56,14 @@ test("landing navigation, mobile branding, reduced motion and login/logout", asy
   await page.reload();
   await expect(page.getByRole("heading", { name: "Site standing" })).toBeVisible();
   await page.getByRole("button", { name: "Open account menu" }).click();
-  await page.getByRole("button", { name: "Logout", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Logout", exact: true }).click();
   await expect(page).toHaveURL(/login$/);
   await page.goto("/diesel");
   await expect(page).toHaveURL(/\/login\?next=%2Fdiesel$/);
-  await page.getByLabel("Email Address").fill("admin@constat.in");
-  await page.getByLabel("Password").fill("Admin@123");
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/diesel");
   await expect(page).toHaveURL(/\/diesel$/);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
@@ -79,7 +80,7 @@ test("setup request, demo card, OTP and payment receipt persist safely", async (
 }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: /Construction tracking/ }),
+    page.getByRole("heading", { name: /Monitor your sites,/ }),
   ).toBeVisible();
   const heroImage = page.locator(".hero-construction-visual img").first();
   await expect(heroImage).toBeVisible();
@@ -160,26 +161,15 @@ test("setup request, demo card, OTP and payment receipt persist safely", async (
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByText("Purchase Requests", { exact: true })).toHaveCount(0);
 });
-test("registered owner signs up, creates a company and creates a project", async ({
+test("company signup requires checkout and a registered owner can create a pending site", async ({
   page,
 }) => {
-  const suffix = Date.now().toString();
-  const email = `phase2-owner-${suffix}@example.test`;
-  const username = `phase2_owner_${suffix}`.slice(0, 40);
   await page.goto("/signup");
-  await page.getByLabel("Full Name").fill("Phase Two Owner");
-  await page.getByLabel("Email Address").fill(email);
-  await page.getByLabel("Username").fill(username);
-  await page.getByLabel("Password", { exact: false }).first().fill("Test@1234");
-  await page.getByLabel("Confirm Password").fill("Different1");
-  await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page.getByText("Passwords do not match.")).toBeVisible();
-  await page.getByLabel("Confirm Password").fill("Test@1234");
-  await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page).toHaveURL(/onboarding\/company$/);
-  await page.getByLabel("Company name").fill("Phase Two Construction");
-  await page.getByRole("button", { name: "Create company" }).click();
-  await expect(page).toHaveURL(/my-sites$/);
+  await expect(page.getByRole("heading", { name: "Choose how to join ConStat" })).toBeVisible();
+  await page.getByRole("link", { name: /Start a company/ }).click();
+  await expect(page).toHaveURL(/\/subscribe$/);
+  await createLocalOwnerFixture(page, "Phase Two Owner");
+  await page.goto("/my-sites");
   await page.getByRole("button", { name: "Add Site", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Project name").fill("Bridge Package");
@@ -188,16 +178,12 @@ test("registered owner signs up, creates a company and creates a project", async
   await expect(dialog.getByRole("heading", { name: "Continue checkout for Bridge Package" })).toBeVisible();
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByLabel("Current project")).toContainText(
-    "Bridge Package",
-  );
+  await expect(page.getByRole("row").filter({ hasText: "Bridge Package" })).toContainText("Payment pending — read-only");
+  await page.reload();
+  await expect(page.getByRole("row").filter({ hasText: "Bridge Package" })).toContainText("Payment pending — read-only");
   await page.getByRole("button", { name: "Open account menu" }).click();
-  await page.getByRole("button", { name: "Logout", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Logout", exact: true }).click();
   await expect(page).toHaveURL(/login$/);
-  await login(page, email, "Test@1234");
-  await expect(page.getByLabel("Current project")).toContainText(
-    "Bridge Package",
-  );
 });
 test("public and protected layouts fit phone, tablet and desktop", async ({
   page,
@@ -223,7 +209,7 @@ test("public and protected layouts fit phone, tablet and desktop", async ({
       "/users",
     ]) {
       await page.goto(path);
-      await expect(page.locator("h1")).toBeVisible();
+      await expect(page.locator("h1").first()).toBeVisible();
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,

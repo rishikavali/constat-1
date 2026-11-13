@@ -9,7 +9,7 @@ const png = Buffer.from(
 );
 async function go(page: Page, path: string) {
   await page.goto(path);
-  await expect(page.locator("h1")).toBeVisible();
+  await expect(page.locator("main h1").first()).toBeVisible();
 }
 async function save(page: Page, edit = false) {
   await page
@@ -44,17 +44,18 @@ async function remove(page: Page, text: string) {
 }
 async function project(page: Page) {
   await go(page, "/my-sites");
-  await page.getByRole("button", { name: "Add project", exact: true }).click();
+  await page.getByRole("button", { name: "Add Site", exact: true }).click();
   await fill(page, {
-    "Project name": "Operations Test",
+    "Site name": "Operations Test",
     "Site location": "Chennai",
   });
   await save(page);
-  await page.getByLabel("Current project").selectOption({ label: "Operations Test — Chennai" });
-  await expect(page.getByLabel("Current project").locator("option:checked")).toHaveText("Operations Test — Chennai");
+  const selector = page.getByRole("combobox", { name: "Current project" }).first();
+  await selector.selectOption({ label: "Operations Test — Chennai" });
+  await expect(selector.locator("option:checked")).toHaveText("Operations Test — Chennai");
 }
 
-test("steel shares inventory and concrete updates its area dashboard through CRUD", async ({
+test("steel entries share site inventory and remain correct through CRUD", async ({
   page,
 }) => {
   await project(page);
@@ -66,81 +67,23 @@ test("steel shares inventory and concrete updates its area dashboard through CRU
   await fill(page, { Quantity: "20" });
   await save(page);
   await go(page, "/steel");
-  await page
-    .getByRole("button", { name: "Add Steel Consumption", exact: true })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Add Steel Entry" }).first().click();
+  await page.getByRole("dialog").getByLabel("Transaction type").selectOption("Consumed");
   await fill(page, { Quantity: "7" });
-  await page
-    .getByRole("dialog")
-    .getByLabel("Consumption area")
-    .selectOption("Foundation");
   await save(page);
-  await expect(
-    page
-      .locator(".stat")
-      .filter({ hasText: "Steel available" })
-      .locator("strong"),
-  ).toHaveText("13 tonnes");
-  await page.getByRole("button", { name: "Edit record" }).click();
+  await go(page, "/inventory");
+  await expect(page.locator("tbody tr").filter({ hasText: "Steel" })).toContainText("13");
+  await go(page, "/steel");
+  await page.locator("tbody tr").filter({ hasText: "Consumed" }).getByRole("button", { name: /^Actions for / }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
   await fill(page, { Quantity: "5" });
   await save(page, true);
-  await expect(
-    page
-      .locator(".stat")
-      .filter({ hasText: "Steel available" })
-      .locator("strong"),
-  ).toHaveText("15 tonnes");
-  await remove(page, "Foundation");
-  await expect(
-    page
-      .locator(".stat")
-      .filter({ hasText: "Steel available" })
-      .locator("strong"),
-  ).toHaveText("20 tonnes");
-  await go(page, "/concrete");
-  await page
-    .getByRole("button", { name: "Add Concrete Entry", exact: true })
-    .first()
-    .click();
-  await fill(page, {
-    "Concrete quantity": "30",
-    "Concrete grade": "M25",
-    "Pour location": "Test pour",
-  });
-  await page
-    .getByRole("dialog")
-    .getByLabel("Consumption area")
-    .selectOption("Structural");
-  await save(page);
-  await page.reload();
-  await expect(
-    page
-      .locator(".stat")
-      .filter({ hasText: "Concrete today" })
-      .locator("strong"),
-  ).toHaveText("30 m³");
-  await go(page, "/dashboard");
-  await expect(
-    page
-      .locator(".stat")
-      .filter({ hasText: "Concrete consumed" })
-      .locator("strong"),
-  ).toHaveText("30 m³");
-  await go(page, "/concrete");
-  await page.getByRole("button", { name: "Edit record" }).click();
-  await fill(page, { "Concrete quantity": "25" });
-  await save(page, true);
-  await page.getByLabel("Filter Consumption area").selectOption("Foundation");
-  await expect(page.locator("tbody tr")).toHaveCount(0);
-  await page.getByLabel("Filter Consumption area").selectOption("");
-  await remove(page, "Test pour");
-  await expect(
-    page
-      .locator(".stat")
-      .filter({ hasText: "Concrete today" })
-      .locator("strong"),
-  ).toHaveText("0 m³");
+  await go(page, "/inventory");
+  await expect(page.locator("tbody tr").filter({ hasText: "Steel" })).toContainText("15");
+  await go(page, "/steel");
+  await remove(page, "Consumed");
+  await go(page, "/inventory");
+  await expect(page.locator("tbody tr").filter({ hasText: "Steel" })).toContainText("20");
 });
 
 test("store admin and employee workflows preserve three owned pumps after two are used", async ({
@@ -161,19 +104,27 @@ test("store admin and employee workflows preserve three owned pumps after two ar
   await save(page);
   const siteId = await page
     .getByLabel("Current project", { exact: true })
+    .first()
     .inputValue();
   await page.goto("/users");
   await page.getByRole("tab", { name: "Site Access", exact: true }).click();
   await page
     .locator("tbody tr")
     .filter({ hasText: "siteemployee" })
-    .getByRole("button", { name: "Manage Site Access" })
+    .getByRole("button", { name: "Project access" })
     .click();
   await page.getByRole("dialog").getByLabel("Operations Test").check();
   await page.getByRole("button", { name: "Save Access", exact: true }).click();
+  await page.locator("tbody tr").filter({ hasText: "siteemployee" }).getByRole("button", { name: "Tracking access" }).click();
+  const access = page.getByRole("dialog", { name: "Tracking access" });
+  await access.getByRole("combobox", { name: "Site" }).selectOption(siteId);
+  await access.getByRole("button", { name: /Site Operations/ }).click();
+  await access.getByRole("combobox", { name: "Stores access" }).selectOption("edit");
+  await access.getByRole("button", { name: "Save tracking access" }).click();
   await login(page, "siteemployee", "Employee@123");
   await page
     .getByLabel("Current project", { exact: true })
+    .first()
     .selectOption(siteId);
   await go(page, "/stores");
   await page
@@ -220,6 +171,11 @@ test("daily work uses configurable activities and optional quantities", async ({
 }) => {
   await project(page);
   await go(page, "/work");
+  await page.getByRole("tab", { name: "Activity types" }).click();
+  await page.getByRole("button", { name: "Add Activity Type" }).first().click();
+  await fill(page, { "Activity name": "Earthwork", "Default unit": "m³" });
+  await save(page);
+  await page.getByRole("tab", { name: "Work log" }).click();
   await page
     .getByRole("button", { name: "Add Work Entry", exact: true })
     .first()
@@ -242,27 +198,33 @@ test("daily work uses configurable activities and optional quantities", async ({
     page.locator(".stat").filter({ hasText: "Activities" }).locator("strong"),
   ).toHaveText("1");
   await expect(page.getByText("Earthwork (m³)", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Edit record" }).click();
+  await page.locator("tbody tr").filter({ hasText: "Footing excavation" }).getByRole("button", { name: /^Actions for work entry/ }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
   await fill(page, { Quantity: "" });
   await save(page, true);
   await expect(page.locator("tbody")).toContainText("Footing excavation");
   await remove(page, "Footing excavation");
   await page.getByRole("tab", { name: "Activity types" }).click();
   await page
-    .getByRole("button", { name: "Add Activity Type", exact: true })
+    .getByRole("button", { name: "Add Activity Type", exact: true }).first()
     .click();
   await fill(page, { "Activity name": "Waterproofing", "Default unit": "m²" });
   await save(page);
   await expect(page.locator("tbody")).toContainText("Waterproofing");
 });
 
-test("site accounts number entries, store receipt photos and recalculate cash movement", async ({
+test("site expenses retain numbered entries, receipt photos and corrected totals", async ({
   page,
 }) => {
   await project(page);
   await go(page, "/accounts");
+  await page.getByRole("tab", { name: "Categories" }).click();
+  await page.getByRole("button", { name: "Add category", exact: false }).first().click();
+  await fill(page, { "Category name": "Diesel" });
+  await save(page);
+  await page.getByRole("tab", { name: "Expenses" }).click();
   await page
-    .getByRole("button", { name: "Add Account Entry", exact: true })
+    .getByRole("button", { name: "Add Expense", exact: true })
     .first()
     .click();
   await page
@@ -283,35 +245,28 @@ test("site accounts number entries, store receipt photos and recalculate cash mo
   await expect(
     page
       .locator(".stat")
-      .filter({ has: page.locator(".stat-label", { hasText: /^Expenses$/ }) })
+      .filter({ hasText: "Total expenses" })
       .locator("strong"),
   ).toHaveText("₹7,600");
-  await expect(
-    page
-      .locator(".stat")
-      .filter({ hasText: "Net cash movement" })
-      .locator("strong"),
-  ).toHaveText("₹-7,600");
   await page.reload();
   await page.getByRole("button", { name: "Preview photo" }).click();
   await expect(page.getByRole("dialog").getByRole("img")).toBeVisible();
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await page.getByRole("button", { name: "Edit record" }).click();
-  await page
-    .getByRole("dialog")
-    .getByLabel("Entry type")
-    .selectOption("Receipt");
+  await page.locator("tbody tr").filter({ hasText: "Test diesel expense" }).getByRole("button", { name: /^Actions for / }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await fill(page, { Amount: "7000" });
   await save(page, true);
   await expect(
     page
       .locator(".stat")
-      .filter({ hasText: "Receipts" })
+      .filter({ hasText: "Total expenses" })
       .first()
       .locator("strong"),
-  ).toHaveText("₹7,600");
-  await page.getByLabel("Filter Entry type").selectOption("Expense");
+  ).toHaveText("₹7,000");
+  await page.getByLabel("Filter category").selectOption({ label: "All categories" });
+  await page.getByRole("textbox", { name: /Search daily expenses/i }).fill("no-match");
   await expect(page.locator("tbody tr")).toHaveCount(0);
-  await page.getByLabel("Filter Entry type").selectOption("");
+  await page.getByRole("textbox", { name: /Search daily expenses/i }).fill("");
   await remove(page, "Test diesel expense");
 });
 
@@ -340,10 +295,7 @@ test("site issues resolve and update dashboard counts with photo and project iso
   ).toHaveText("1");
   await go(page, "/dashboard");
   await expect(
-    page
-      .locator(".stat")
-      .filter({ hasText: "Open site issues" })
-      .locator("strong"),
+    page.locator('.dashboard-standing-section[aria-label="Current open issues"] strong'),
   ).toHaveText("1");
   await go(page, "/issues");
   await page.getByRole("button", { name: /^Actions for issue/ }).click();

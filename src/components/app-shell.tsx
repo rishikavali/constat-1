@@ -196,10 +196,10 @@ export function AppShell() {
     previousMobile.current = isMobile;
     if (isMobile) {
       gsap.killTweensOf(shell);
+      gsap.killTweensOf(sidebar);
       gsap.set(shell, { "--sidebar-space": "0px" });
       gsap.set(sidebar.querySelectorAll(".sidebar-motion-label, .brand .public-brand-copy, .brand .beta"), { opacity: 1, x: 0 });
       if (instant) {
-        gsap.killTweensOf(sidebar);
         gsap.set(sidebar, { xPercent: mobileOpen ? 0 : -100, visibility: mobileOpen ? "visible" : "hidden" });
       } else {
         if (mobileOpen) gsap.set(sidebar, { visibility: "visible" });
@@ -208,7 +208,7 @@ export function AppShell() {
           duration: interactionDuration,
           ease: interactionEase,
           overwrite: "auto",
-          onComplete: () => { if (!mobileOpen) gsap.set(sidebar, { visibility: "hidden" }); },
+          onComplete: () => { if (!sidebar.classList.contains("is-open")) gsap.set(sidebar, { visibility: "hidden" }); },
         });
       }
       return;
@@ -272,7 +272,9 @@ export function AppShell() {
   useEffect(() => {
     if (!focusDestination.current) return;
     focusDestination.current = false;
-    requestAnimationFrame(() => mainContent.current?.focus());
+    // Keep keyboard focus on the destination without scrolling the mobile
+    // company/project context above the viewport after drawer navigation.
+    requestAnimationFrame(() => mainContent.current?.focus({ preventScroll: true }));
   }, [pathname]);
   useEffect(() => {
     const navigated = previousPathname.current !== pathname;

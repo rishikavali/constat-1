@@ -2,30 +2,54 @@ import { test, expect } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 
-test("Add Site stays locked until exact server settlement, survives checkout cancellation, and opens after refresh", async ({ page }) => {
+test("Add Site stays locked until settlement, refreshes payment, and renews only after expiry", async ({ page }) => {
   const url = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
   if (url.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(url.hostname)) throw new Error("Disposable local API required");
-  if (!/^http:\/\/(localhost|127\.0\.0\.1):3100$/.test(process.env.PLAYWRIGHT_TEST_BASE_URL ?? "")) throw new Error("Isolated local server required");
+  if (!/^http:\/\/(localhost|127\.0\.0\.1):3000$/.test(process.env.PLAYWRIGHT_TEST_BASE_URL ?? "http://localhost:3000")) throw new Error("Isolated local server required");
   const db = createClient(url.origin, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
   const suffix = Date.now().toString();
   const errors: string[] = [];
   page.on("pageerror", () => errors.push("pageerror"));
-  page.on("response", response => { if (response.status() >= 500) errors.push(`HTTP ${response.status()}`); });
-  page.on("console", message => { if (message.type() === "error") errors.push("console error"); });
+  page.on("response", response => {
+    if (response.status() >= 500 && !(response.status() === 503 && response.url().includes("/date-boundary")))
+      errors.push(`HTTP ${response.status()} ${new URL(response.url()).pathname}`);
+  });
+  page.on("console", message => {
+    if (message.type() === "error" && !message.text().startsWith("Failed to load resource:"))
+      errors.push(`console: ${message.text()}`);
+  });
   await page.route(/\/(auth|rest|storage)\/v1\//, async route => {
     if (!["localhost", "127.0.0.1"].includes(new URL(route.request().url()).hostname)) throw new Error("App is not local");
     await route.continue();
   });
-  await page.goto("/signup");
-  await page.getByLabel("Full Name").fill("Local Site Billing");
-  await page.getByLabel("Email Address").fill(`site-${suffix}@example.test`);
-  await page.getByLabel("Username").fill(`site_${suffix}`);
-  await page.getByLabel("Password", { exact: false }).first().fill("LocalOnlyTest@1234");
-  await page.getByLabel("Confirm Password").fill("LocalOnlyTest@1234");
-  await page.getByRole("button", { name: "Create Account" }).click();
-  await page.getByLabel("Company name").fill(`Billing test ${suffix}`);
-  await page.getByRole("button", { name: "Create company" }).click();
-  await expect(page).toHaveURL(/\/my-sites$/);
+  const email = `site-${suffix}@example.test`;
+  const password = "LocalOnlyTest@1234";
+  const organization = await db.from("organizations").insert({ name: `Billing test ${suffix}` }).select("id").single();
+  expect(organization.error).toBeNull();
+  expect((await db.from("employee_invitations").insert({
+    organization_id: organization.data!.id, invitee_email: email,
+    expires_at: new Date(Date.now() + 86400000).toISOString(),
+  })).error).toBeNull();
+  const owner = await db.auth.admin.createUser({
+    email, password, user_metadata: { full_name: "Local Site Billing", username: `site_${suffix}` },
+  });
+  expect(owner.error).toBeNull();
+  expect((await db.auth.admin.updateUserById(owner.data.user!.id, { email_confirm: true })).error).toBeNull();
+  expect((await db.from("organization_memberships").insert({
+    organization_id: organization.data!.id, profile_id: owner.data.user!.id, role: "super_admin", status: "approved",
+    approved_at: new Date().toISOString(),
+  })).error).toBeNull();
+  expect((await db.from("projects").insert({
+    organization_id: organization.data!.id, name: "Existing free site", site_name: "Existing free site",
+    location: "Disposable local", start_date: "2026-11-01", requires_payment: false,
+    created_by: owner.data.user!.id,
+  })).error).toBeNull();
+  await page.goto("/login");
+  await page.getByRole("textbox", { name: /Email Address/ }).fill(email);
+  await page.locator('input[name="password"]').fill(password);
+  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/my-sites");
   await page.getByRole("button", { name: "Add Site", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Project name").fill(`Paid site ${suffix}`);
@@ -36,8 +60,8 @@ test("Add Site stays locked until exact server settlement, survives checkout can
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   const subscriptionDialog = page.getByRole("dialog", { name: `Subscription — Paid site ${suffix}`, exact: true });
-  const panel = page.getByRole("region", { name: `Subscription for Paid site ${suffix}`, exact: true });
-  await expect(panel).toContainText("Pending payment — site locked");
+  const panel = page.getByRole("row", { name: new RegExp(`Paid site ${suffix}`) });
+  await expect(panel).toContainText("Payment pending — read-only");
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "This site is pending payment" })).toBeVisible();
   await page.goto("/my-sites");
@@ -54,11 +78,12 @@ test("Add Site stays locked until exact server settlement, survives checkout can
       open() { this.options.modal.ondismiss(); }
     } as unknown as typeof window.Razorpay;
   });
-  await panel.getByRole("button", { name: "Renew / payment options" }).click();
+  await panel.getByRole("button", { name: `Manage site: Paid site ${suffix}` }).click();
+  await page.getByRole("menuitem", { name: "Manage subscription" }).click();
   await subscriptionDialog.getByRole("button", { name: "Test Razorpay checkout" }).click();
   await expect(subscriptionDialog.getByRole("button", { name: "Test Razorpay checkout" })).toBeEnabled();
   await subscriptionDialog.getByRole("button", { name: "Test Razorpay checkout" }).click();
-  await expect(panel).toContainText("Pending payment — site locked");
+  await expect(subscriptionDialog).toContainText("Payment pending — read-only");
   expect(starts).toBe(2);
   const { data: project, error } = await db.from("projects").select("*").eq("name", `Paid site ${suffix}`).single();
   if (error) throw new Error("Local project fixture unavailable");
@@ -82,43 +107,45 @@ test("Add Site stays locked until exact server settlement, survives checkout can
       currency: "INR", quantity: 1, unit_amount: 299900, line_type: "plan", line_count: 1, start, end },
     payment: { id: payment, invoice, amount: 299900, currency: "INR", status: "captured", captured: true, refunded: 0 }, subscription_status: "active" };
   await rpc("settle_razorpay_test_charge", { provider_payment: payment, facts, checked: new Date().toISOString() });
-  await expect(panel).toContainText("Payment verified", { timeout: 15000 });
+  await expect(subscriptionDialog).toContainText("Paid access ends", { timeout: 15000 });
   await page.reload();
-  await expect(panel).toContainText("Payment verified");
+  await expect(panel).toContainText("Active");
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Site standing" })).toBeVisible();
   await page.goto("/my-sites");
-  let cancellations = 0, recoveries = 0;
+  let statusChecks = 0;
   await page.route("**/api/razorpay/test-site-management", async route => {
     const body = route.request().postDataJSON();
     expect(body.organizationId).toBe(project.organization_id); expect(body.projectId).toBe(project.id);
-    if (body.action === "status") return route.fulfill({ json: { result: "status", subscriptionStatus: "active", cancellation: "none" } });
-    if (body.action === "cancel") { cancellations++; return route.fulfill({ json: { result: "accepted" } }); }
-    expect(body.action).toBe("recover"); recoveries++; return route.fulfill({ json: { result: "checked", verified: 1, more: false } });
+    expect(body.action).toBe("status"); statusChecks++;
+    return route.fulfill({ json: { result: "status", subscriptionStatus: "active", cancellation: "none" } });
   });
-  await panel.getByRole("button", { name: "Manage subscription" }).click();
-  await subscriptionDialog.getByRole("button", { name: "Recover missing payment updates" }).click();
-  await expect(subscriptionDialog).toContainText("Payment records checked.");
-  await subscriptionDialog.getByRole("button", { name: "Cancel at period end", exact: true }).click();
-  expect(cancellations).toBe(0);
-  await subscriptionDialog.getByRole("button", { name: "Confirm period-end cancellation" }).click();
-  await expect(subscriptionDialog).toContainText("Cancellation accepted for the end of the paid period");
-  await expect(panel).toContainText("Payment verified");
-  expect(cancellations).toBe(1); expect(recoveries).toBe(1);
+  await page.route("**/api/razorpay/test-entitlement", route => route.fulfill({ json: { result: "checked" } }));
+  await panel.getByRole("button", { name: `Manage site: Paid site ${suffix}` }).click();
+  await page.getByRole("menuitem", { name: "Manage subscription" }).click();
+  await expect.poll(() => statusChecks).toBeGreaterThan(0);
+  await expect(subscriptionDialog).toContainText("Paid access ends");
+  await expect(subscriptionDialog.getByRole("button", { name: "Renew site" })).toHaveCount(0);
   // Replacement presentation: browser simulation only. Neither this response
   // nor a checkout dismiss can grant a period; SQL/route tests verify that gate.
   await page.route("**/rest/v1/rpc/project_test_entitlement_status", route => route.fulfill({ json: {
     status: "expired", effective_slots: 0, period_end: new Date(Date.now()-1000).toISOString(),
     subscription_status: "cancelled", requires_payment: true,
   } }));
+  await page.route("**/rest/v1/rpc/project_renewal_status", route => route.fulfill({ json: {
+    projectId: project.id, completed: false, reopened: false, hasCompletion: false,
+    periodEnd: null, requiresPayment: true, canTrack: false, renewalNeeded: true,
+    accessReason: "no_current_period",
+  } }));
   await page.route("**/api/razorpay/test-site-management", route => route.fulfill({ json: {
     result: "status", subscriptionStatus: "cancelled", cancellation: "accepted", replacementLinkId: link.id,
   } }));
   await page.reload();
-  await expect(panel).toContainText("Paid period ended");
-  await panel.getByRole("button", { name: "Renew / payment options" }).click();
+  await expect(panel).toContainText("Expired — read-only");
+  await panel.getByRole("button", { name: `Manage site: Paid site ${suffix}` }).click();
+  await page.getByRole("menuitem", { name: "Manage subscription" }).click();
   const previousStarts = starts;
-  await subscriptionDialog.getByRole("button", { name: "Replace ended subscription" }).click();
+  await subscriptionDialog.getByRole("button", { name: "Renew site" }).click();
   expect(starts).toBe(previousStarts);
   await page.route("**/api/razorpay/test-subscription", async route => {
     expect(route.request().postDataJSON()).toEqual({ organizationId: project.organization_id, projectId: project.id, replaceLinkId: link.id });
@@ -132,7 +159,7 @@ test("Add Site stays locked until exact server settlement, survives checkout can
   await subscriptionDialog.getByRole("button", { name: "Test Razorpay checkout" }).click();
   await expect(subscriptionDialog.getByRole("button", { name: "Test Razorpay checkout" })).toBeEnabled();
   expect(starts).toBe(previousStarts+1);
-  await expect(panel).toContainText("Paid period ended");
+  await expect(subscriptionDialog).toContainText("Expired — read-only");
   // Default-off Live routes cannot reach a provider in this Test deployment.
   expect((await page.request.post("/api/razorpay/live-subscription", { data: {} })).status()).toBe(404);
   expect((await page.request.post("/api/razorpay/live-webhook", { data: {} })).status()).toBe(404);

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { businessDay } from "../../src/lib/entry-edit-window";
-import { displayDate, shiftDay } from "../../src/lib/format";
+import { shiftDay } from "../../src/lib/format";
+import { setReportingPreset } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/demo-login");
@@ -32,7 +33,7 @@ test("Expenses use the shared period for totals without changing entry dates", a
 test("mobile Diesel cards retain attachments, View, Edit and a readable period", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/diesel");
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
+  await setReportingPreset(page, "All time");
   await expect(page.locator(".compact-record-stats")).toContainText("616 L");
   await expect(page.locator(".compact-record-stats")).toContainText("₹58,520");
   await expect(page.locator(".compact-record-stats")).toContainText("₹95");
@@ -53,7 +54,7 @@ test("mobile Diesel cards retain attachments, View, Edit and a readable period",
 test("isolated Expense and Diesel forms validate, save and retain the shared period", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/accounts");
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
+  await setReportingPreset(page, "All time");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   let dialog = page.getByRole("dialog", { name: "Add Expense" });
   await dialog.getByRole("button", { name: "Save record" }).click();
@@ -73,7 +74,7 @@ test("isolated Expense and Diesel forms validate, save and retain the shared per
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(page.locator(".compact-record-card").first()).toContainText("₹130");
   await page.goto("/diesel");
-  await expect(page.getByRole("combobox", { name: "Date range" })).toHaveValue("All time");
+  await expect(page.getByRole("button", { name: /^Date range:/ })).toContainText("All time");
   await page.getByRole("button", { name: "Add Diesel Entry", exact: true }).first().click();
   dialog = page.getByRole("dialog", { name: "Add Diesel Entry" });
   await expect(dialog.getByLabel("Date", { exact: false })).toHaveValue(businessDay());
@@ -90,7 +91,7 @@ test("isolated Expense and Diesel forms validate, save and retain the shared per
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".compact-record-card").filter({ hasText: "₹190" })).toHaveCount(1);
   await page.reload();
-  await expect(page.getByRole("combobox", { name: "Date range" })).toHaveValue("All time");
+  await expect(page.getByRole("button", { name: /^Date range:/ })).toContainText("All time");
   await expect(page.locator(".compact-record-card").filter({ hasText: "₹190" })).toHaveCount(1);
   await page.locator(".compact-record-card").filter({ hasText: "₹190" }).getByRole("button", { name: /Actions for diesel entry/ }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
@@ -102,7 +103,7 @@ test("isolated Expense and Diesel forms validate, save and retain the shared per
 test("mobile long names, legacy missing bill and empty custom periods stay usable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/diesel");
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
+  await setReportingPreset(page, "All time");
   // This browser context is the disposable demo. The fixture never touches cloud rows.
   await page.evaluate(() => {
     const key = "constat.database.v1";
@@ -119,11 +120,10 @@ test("mobile long names, legacy missing bill and empty custom periods stay usabl
   await expect(page.locator(".compact-record-card").filter({ hasText: "Missing (legacy)" })).toHaveCount(1);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   const emptyDay = shiftDay(businessDay(), -20);
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("Custom");
-  await page.getByRole("textbox", { name: "From date" }).fill(displayDate(emptyDay));
-  await page.getByRole("textbox", { name: "From date" }).press("Tab");
-  await page.getByRole("textbox", { name: "To date" }).fill(displayDate(emptyDay));
-  await page.getByRole("textbox", { name: "To date" }).press("Tab");
+  const sheet = await setReportingPreset(page, "Custom");
+  await sheet!.getByLabel("From", { exact: true }).fill(emptyDay);
+  await sheet!.getByLabel("To", { exact: true }).fill(emptyDay);
+  await sheet!.getByRole("button", { name: "Apply" }).click();
   await expect(page.locator(".compact-record-stats")).toContainText("0 L");
   await expect(page.locator(".diesel-record-table .empty")).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

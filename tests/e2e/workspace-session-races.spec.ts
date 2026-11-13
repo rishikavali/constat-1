@@ -15,7 +15,7 @@ function requireDisposableLocalTarget(baseURL: string | undefined) {
     api.port !== "54321" ||
     app.protocol !== "http:" ||
     !["localhost", "127.0.0.1"].includes(app.hostname) ||
-    !["3001", "3100"].includes(app.port) ||
+    app.port !== "3000" ||
     !serviceKey
   )
     throw new Error("Session-race tests require the disposable local stack.");
@@ -37,17 +37,6 @@ async function createOwner(label: string) {
   const email = `session-${suffix}@example.test`;
   const password = `Local-${suffix}-Test1!`;
   const organizationName = `${label} ${suffix}`;
-  const user = await admin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-    user_metadata: {
-      full_name: label,
-      username: `session_${suffix.replaceAll("-", "").slice(0, 24)}`,
-    },
-  });
-  expect(user.error).toBeNull();
-  const userId = user.data.user!.id;
   const organization = await admin
     .from("organizations")
     .insert({ name: organizationName })
@@ -55,6 +44,22 @@ async function createOwner(label: string) {
     .single();
   expect(organization.error).toBeNull();
   const organizationId = organization.data!.id;
+  expect((await admin.from("employee_invitations").insert({
+    organization_id: organizationId,
+    invitee_email: email,
+    expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+  })).error).toBeNull();
+  const user = await admin.auth.admin.createUser({
+    email,
+    password,
+    user_metadata: {
+      full_name: label,
+      username: `session_${suffix.replaceAll("-", "").slice(0, 24)}`,
+    },
+  });
+  expect(user.error).toBeNull();
+  const userId = user.data.user!.id;
+  expect((await admin.auth.admin.updateUserById(userId, { email_confirm: true })).error).toBeNull();
   expect(
     (
       await admin.from("organization_memberships").insert({
@@ -74,20 +79,20 @@ async function createOwner(label: string) {
         site_name: `${label} site`,
         location: "Local test",
         start_date: new Date().toISOString().slice(0, 10),
+        requires_payment: false,
       })
     ).error,
   ).toBeNull();
-  return { email, password, userId, organizationId };
+  return { email, password, userId, organizationId, organizationName };
 }
 
 async function signIn(page: Page, account: Awaited<ReturnType<typeof createOwner>>) {
   await page.goto("/login");
   await page.getByLabel("Email Address").fill(account.email);
-  await page.getByLabel("Password").fill(account.password);
+  await page.locator('input[name="password"]').fill(account.password);
   await page.getByRole("button", { name: "Login", exact: true }).click();
-  await expect(page.getByLabel("Current company")).toHaveValue(
-    account.organizationId,
-  );
+  await expect(page.getByRole("banner")).toContainText(account.organizationName);
+  await expect(page.getByRole("combobox", { name: "Current project" })).toHaveValue(/.+/);
 }
 
 async function signOut(page: Page) {
@@ -145,13 +150,11 @@ test("a loaded account's delayed retry cannot restore it after sign-out", async 
   await held.captured;
   const otherTab = await page.context().newPage();
   await otherTab.goto("/dashboard");
-  await expect(otherTab.getByLabel("Current company")).toHaveValue(
-    account.organizationId,
-  );
+  await expect(otherTab.getByRole("banner")).toContainText(account.organizationName);
   await signOut(otherTab);
   held.release();
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByLabel("Current company")).toHaveCount(0);
+  await expect(page.getByRole("banner")).toHaveCount(0);
 });
 
 test("an old account's delayed read cannot replace a new account", async ({
@@ -164,9 +167,7 @@ test("an old account's delayed read cannot replace a new account", async ({
   await signIn(page, first);
   const otherTab = await page.context().newPage();
   await otherTab.goto("/dashboard");
-  await expect(otherTab.getByLabel("Current company")).toHaveValue(
-    first.organizationId,
-  );
+  await expect(otherTab.getByRole("banner")).toContainText(first.organizationName);
 
   const held = await holdProfileRead(page, first.userId);
   await page.reload();
@@ -175,14 +176,10 @@ test("an old account's delayed read cannot replace a new account", async ({
   await expect(page).toHaveURL(/\/login$/);
   await signIn(otherTab, second);
   held.release();
-  await expect(page.getByLabel("Current company")).toHaveCount(0);
+  await expect(page.getByRole("banner")).toHaveCount(0);
   await page.goto("/dashboard");
-  await expect(page.getByLabel("Current company")).toHaveValue(
-    second.organizationId,
-  );
-  await expect(page.getByLabel("Current company")).not.toHaveValue(
-    first.organizationId,
-  );
+  await expect(page.getByRole("banner")).toContainText(second.organizationName);
+  await expect(page.getByRole("banner")).not.toContainText(first.organizationName);
 });
 
 test("the latest failed retry survives an older successful response and remains retryable", async ({
@@ -230,9 +227,7 @@ test("the latest failed retry survives an older successful response and remains 
   await expect(page.locator('main p[role="alert"]')).toContainText("workspace could not be loaded");
   await page.unroute("**/rest/v1/profiles*");
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByLabel("Current company")).toHaveValue(
-    account.organizationId,
-  );
+  await expect(page.getByRole("banner")).toContainText(account.organizationName);
 });
 
 test("a current session-verification failure blocks access until a successful retry", async ({
@@ -257,12 +252,10 @@ test("a current session-verification failure blocks access until a successful re
   await expect(page.locator('main p[role="alert"]')).toContainText(
     "session could not be verified",
   );
-  await expect(page.getByLabel("Current company")).toHaveCount(0);
+  await expect(page.getByRole("banner")).toHaveCount(0);
   await page.unroute("**/auth/v1/user*");
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByLabel("Current company")).toHaveValue(
-    account.organizationId,
-  );
+  await expect(page.getByRole("banner")).toContainText(account.organizationName);
 });
 
 test("sign-out cancels the initial workspace read before it resolves", async ({
@@ -274,9 +267,7 @@ test("sign-out cancels the initial workspace read before it resolves", async ({
   await signIn(page, account);
   const otherTab = await page.context().newPage();
   await otherTab.goto("/dashboard");
-  await expect(otherTab.getByLabel("Current company")).toHaveValue(
-    account.organizationId,
-  );
+  await expect(otherTab.getByRole("banner")).toContainText(account.organizationName);
 
   const held = await holdProfileRead(page, account.userId);
   await page.reload();
@@ -285,5 +276,5 @@ test("sign-out cancels the initial workspace read before it resolves", async ({
   await signOut(otherTab);
   held.release();
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByLabel("Current company")).toHaveCount(0);
+  await expect(page.getByRole("banner")).toHaveCount(0);
 });

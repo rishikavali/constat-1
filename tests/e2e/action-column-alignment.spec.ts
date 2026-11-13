@@ -49,12 +49,14 @@ test("Actions headings share the button-group axis across record and Settings ta
     await page.goto(path);
     if (path === "/custom-tracking/fixture-daily-work-metric") await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
     if (path === "/users") await page.getByRole("tab", { name: "Employees", exact: false }).click();
-    const table = page.locator("table:has(th.table-action-column)").first();
+    const table = page.locator('table:has(th:text-is("Actions"))').first();
     await expect(table.locator("tbody tr").first()).toBeVisible();
     const alignment = await table.evaluate((element) => {
-      const heading = element.querySelector("th.table-action-column")!;
-      const cell = [...element.querySelectorAll("tbody td.table-action-column")]
-        .find((item) => item.querySelector("button"))!;
+      const heading = [...element.querySelectorAll("th")].find((item) => item.textContent?.trim() === "Actions")!;
+      const column = [...heading.parentElement!.children].indexOf(heading);
+      const cell = [...element.querySelectorAll("tbody tr")]
+        .map((row) => row.children.item(column))
+        .find((item): item is Element => !!item?.querySelector("button"))!;
       const buttons = [...cell.querySelectorAll("button")]
         .map((button) => button.getBoundingClientRect())
         .filter((rect) => rect.width && rect.height);

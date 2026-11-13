@@ -1,6 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
 import { writeFileSync } from "node:fs";
-import { demoAccounts } from "../../src/lib/auth-seed";
 
 type Result = {
   route: string;
@@ -45,10 +44,10 @@ async function measure(page: Page, href: string, heading: string, visit: Result[
           probe.feedback = performance.now();
         }
         const main = document.querySelector("#main-content");
-        const title = main?.querySelector("h1")?.textContent?.trim();
+        const titles = Array.from(main?.querySelectorAll("h1") ?? [], (title) => title.textContent?.trim());
         const loading = main?.querySelector(".panel.loading, .loading[role=status]");
         const blocked = main?.textContent?.includes("Checking site access…");
-        if (probe.usable === null && title === heading && !loading && !blocked) probe.usable = performance.now();
+        if (probe.usable === null && titles.includes(heading) && !loading && !blocked) probe.usable = performance.now();
         if (probe.feedback === null || probe.usable === null) requestAnimationFrame(sample);
       };
       requestAnimationFrame(sample);
@@ -78,11 +77,8 @@ test("measure sidebar navigation", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   if (process.env.NAV_BENCH_REDUCED_MOTION === "1") await page.emulateMedia({ reducedMotion: "reduce" });
-  const admin = demoAccounts.find((account) => account.role === "super_admin")!;
   await page.goto("/demo-login?next=/help");
-  await page.getByLabel("Email Address").fill(admin.email);
-  await page.locator('input[name="password"]').fill(admin.password);
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/help$/);
   const groupLink = page.locator('nav a.nav-group-page-link[href^="/tracking-groups/"]').first();
   const groupHref = await groupLink.getAttribute("href");
@@ -118,15 +114,12 @@ test("measure sidebar navigation", async ({ page }) => {
 
 test("mobile sidebar and browser history keep the workspace usable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const admin = demoAccounts.find((account) => account.role === "super_admin")!;
   await page.goto("/demo-login?next=/dashboard");
-  await page.getByLabel("Email Address").fill(admin.email);
-  await page.locator('input[name="password"]').fill(admin.password);
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page.getByRole("heading", { name: "Site standing" })).toBeVisible();
 
   const sidebar = await page.locator("aside.sidebar").elementHandle();
-  await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
+  await page.getByRole("button", { name: "Open navigation", exact: true }).click();
   await page.locator('nav a[href^="/tracking-groups/"]').first().click();
   await expect(page).toHaveURL(/\/tracking-groups\//);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -140,7 +133,8 @@ test("mobile sidebar and browser history keep the workspace usable", async ({ pa
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   expect(await sidebar?.evaluate((element) => element.isConnected)).toBe(true);
 
-  await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
+  await page.getByRole("button", { name: "Open navigation", exact: true }).click();
+  await expect(page.locator("aside.sidebar")).toBeVisible();
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("link", { name: "My Sites", exact: true }).click();
   await expect(page).toHaveTitle("My Sites — ConStat");

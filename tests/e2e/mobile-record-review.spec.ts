@@ -5,22 +5,29 @@ test("mobile record pages open at their header and Diesel average spans the seco
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await page.getByRole("link", { name: "Site accounts" }).click();
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("button", { name: "Expand Accounts" }).click();
+  await page.getByRole("link", { name: "Daily Expenses", exact: true }).click();
   await expect(page).toHaveURL(/\/accounts$/);
 
-  const topVisible = () => page.evaluate(() => {
-    const elements = [document.querySelector(".project-bar strong"), document.querySelector(".project-selector select"), document.querySelector("h1")];
-    return window.scrollY === 0 && elements.every((element) => {
-      if (!element) return false;
-      const bounds = element.getBoundingClientRect();
-      return bounds.height > 0 && bounds.top >= 0 && bounds.bottom <= innerHeight;
-    });
-  });
+  const topVisible = async () => {
+    const elements = [
+      page.locator(".project-bar .company-display strong"),
+      page.getByRole("combobox", { name: "Current project" }).first(),
+      page.locator("main h1"),
+    ];
+    const bounds = await Promise.all(elements.map(element => element.boundingBox()));
+    const scrollY = await page.evaluate(() => window.scrollY);
+    return scrollY === 0 && bounds.every(box => box && box.height > 0 && box.y >= 0 && box.y + box.height <= 844);
+  };
   await expect.poll(topVisible).toBe(true);
 
   await page.getByRole("link", { name: "ConStat dashboard" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await page.getByRole("link", { name: "Diesel", exact: true }).click();
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await expect(page.locator("aside.sidebar")).toBeVisible();
+  await page.getByRole("button", { name: "Expand Machinery" }).click();
+  await page.getByRole("link", { name: "Diesel Log", exact: true }).click();
   await expect(page).toHaveURL(/\/diesel$/);
   await expect.poll(topVisible).toBe(true);
   await expect.poll(() => page.locator(".compact-record-stats").evaluate((grid) => {

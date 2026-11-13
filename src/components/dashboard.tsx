@@ -82,7 +82,12 @@ function DashboardSections({ projectId }: { projectId: string }) {
     catch { /* The selected date remains available in this Dashboard visit. */ }
     window.history.replaceState(null, "", dashboardReportHref(projectId, next));
   };
-  const demoStartDate = db.projects.find((project) => project.id === projectId)?.startDate;
+  const demoProject = db.projects.find((project) => project.id === projectId);
+  const demoCreatedAt = demoProject?.createdAt ? Date.parse(demoProject.createdAt) : NaN;
+  // Older browser-local demo sites predate the start-date field. Their saved
+  // creation timestamp is the earliest known date for the site.
+  const demoStartDate = demoProject?.startDate ||
+    (Number.isFinite(demoCreatedAt) ? businessDay(demoCreatedAt) : undefined);
   return <div className="dashboard-page">
     <DashboardDailyReport projectId={projectId} date={reportDate} onDateChange={selectDate}
       visibleTotalIds={dailyTotalIds} totalsReady={preference.ready} totalsError={preference.error} />

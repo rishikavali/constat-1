@@ -1,12 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { demoAccounts } from "../../src/lib/auth-seed";
 
 async function demoLogin(page: import("@playwright/test").Page) {
-  const account = demoAccounts.find((entry) => entry.role === "super_admin")!;
   await page.goto("/demo-login");
-  await page.getByLabel("Email Address").fill(account.email);
-  await page.locator('input[name="password"]').fill(account.password);
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
@@ -20,7 +16,8 @@ async function clearDemoDailyActivity(page: import("@playwright/test").Page) {
     localStorage.setItem(key, JSON.stringify(data));
   });
   await page.reload();
-  await expect(page.locator(".empty-illustration").first()).toBeVisible();
+  await expect(page.locator(".empty-illustration")).toHaveCount(0);
+  await expect(page.locator(".dashboard-daily-report")).toBeVisible();
 }
 
 test("feedback modal keeps text on failure and returns focus on Escape", async ({ page }) => {
@@ -45,7 +42,7 @@ test("Help search, stable article link and reduced-motion state work on mobile",
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
   await demoLogin(page);
   await clearDemoDailyActivity(page);
-  expect(await page.locator(".empty-illustration").first().evaluate((node) => getComputedStyle(node).animationName)).toBe("none");
+  expect(await page.locator(".dashboard-daily-report").evaluate((node) => getComputedStyle(node).animationName)).toBe("none");
   await page.getByRole("banner").getByRole("link", { name: "Help" }).click();
   await expect(page).toHaveURL(/\/help$/);
   await expect(page.getByRole("heading", { name: "Help", exact: true })).toBeVisible();

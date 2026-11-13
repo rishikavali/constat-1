@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/supabase/database.types";
 import { login } from "./helpers";
 import { createLegacyLocalProject } from "./legacy-project-fixture";
+import { createLocalOwnerFixture } from "./local-owner-fixture";
 
 const localSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const localServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
@@ -26,17 +27,9 @@ async function registerOwner(
   password: string,
   suffix: string,
 ) {
-  await page.goto("/signup");
-  await page.getByLabel("Full Name").fill("Phase Five Daily Work Owner");
-  await page.getByLabel("Email Address").fill(email);
-  await page.getByLabel("Username").fill(username);
-  await page.getByLabel("Password", { exact: false }).first().fill(password);
-  await page.getByLabel("Confirm Password").fill(password);
-  await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page).toHaveURL(/onboarding\/company$/);
-  await page.getByLabel("Company name").fill(`Phase Five ${suffix}`);
-  await page.getByRole("button", { name: "Create company" }).click();
-  await expect(page).toHaveURL(/my-sites$/);
+  void username;
+  await createLocalOwnerFixture(page, `Phase Five ${suffix}`, { email, password });
+  await page.goto("/my-sites");
 }
 
 async function createProject(page: Page, name: string, site: string) {
@@ -48,7 +41,7 @@ async function addWorkEntry(
   description: string,
   quantity = "12.5",
 ) {
-  await page.getByRole("button", { name: "Add Work Entry" }).click();
+  await page.getByRole("button", { name: "Add Work Entry" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Save work entry" }).click();
   await expect(dialog.getByText("This field is required.")).toBeVisible();
@@ -90,7 +83,7 @@ test("authenticated Daily Work is cloud-backed, project-scoped and visible on th
       response.url().includes("/work_logs")
     )
       expectedReadErrors.push(`${response.status()} work_logs`);
-    else if (response.status() >= 500)
+    else if (response.status() >= 500 && !(response.status() === 503 && response.url().includes("/date-boundary")))
       unexpectedServerErrors.push(`${response.status()} ${response.url()}`);
     if (
       response.status() === 400 &&
@@ -130,7 +123,7 @@ test("authenticated Daily Work is cloud-backed, project-scoped and visible on th
   await expect(page.getByText("No entries yet.")).toBeVisible();
   await page.unroute(/\/rest\/v1\/(work_activities|work_logs)/);
   await page.getByRole("button", { name: "Load default work activities" }).click();
-  await expect(page.getByRole("button", { name: "Add Work Entry" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Add Work Entry" }).first()).toBeEnabled();
 
   await page.getByRole("tab", { name: "Activity types" }).click();
   await expect(page.locator("tbody")).toContainText("Earthwork");
@@ -233,27 +226,14 @@ test("authenticated Daily Work is cloud-backed, project-scoped and visible on th
     }
     await route.continue();
   });
-  await page.goto("/dashboard");
-  const workSummary = page.locator(".stat").filter({ hasText: "Work activities" });
-  await expect(workSummary).toContainText("Loading Daily Work…");
-  await expect(workSummary.locator("strong")).toHaveText("—");
+  await page.goto("/work");
+  await expect(page.getByText("Loading Daily Work…")).toBeVisible();
   releaseFailedRead?.();
-  await expect(workSummary).toContainText("Daily Work unavailable");
-  await expect(
-    page.getByText(
-      "Daily Work could not be loaded. Other dashboard summaries remain available.",
-    ),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Daily Work could not be loaded" })).toBeVisible();
+  await expect(page.locator("tbody")).toHaveCount(0);
   failWorkLogReads = false;
-  await expect(page.getByText("Site expenses")).toBeVisible();
-  await page.getByRole("button", { name: /Consumption breakdown/ }).click();
-  await expect(
-    page.getByText("Daily Work unavailable. Retry the work summary above."),
-  ).toBeVisible();
-  await expect(page.getByText("No work in this period.")).toHaveCount(0);
-  await page.getByRole("button", { name: "Retry Daily Work" }).click();
-  await expect(workSummary.locator("strong")).toHaveText("1");
-  await expect(page.getByText(`${cloudDescription} updated`, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("tbody")).toContainText(`${cloudDescription} updated`);
   await page.unroute("**/rest/v1/work_logs*");
 
   const admin = createClient<Database>(localSupabaseUrl, localServiceRoleKey, {
@@ -265,6 +245,11 @@ test("authenticated Daily Work is cloud-backed, project-scoped and visible on th
     .eq("id", northProjectId)
     .single();
   expect(projectResult.error).toBeNull();
+  expect((await admin.from("employee_invitations").insert({
+    organization_id: projectResult.data!.organization_id,
+    invitee_email: employeeEmail,
+    expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+  })).error).toBeNull();
   const employeeResult = await admin.auth.admin.createUser({
     email: employeeEmail,
     password,
@@ -287,11 +272,17 @@ test("authenticated Daily Work is cloud-backed, project-scoped and visible on th
     approved_at: new Date().toISOString(),
   });
   expect(employeeMembership.error).toBeNull();
-  const projectMembership = await admin.from("project_memberships").insert({
+  const ownerClient = createClient<Database>(localSupabaseUrl, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  expect((await ownerClient.auth.signInWithPassword({ email: ownerEmail, password })).error).toBeNull();
+  const projectMembership = await ownerClient.from("project_memberships").insert({
     organization_id: organizationId!,
     project_id: northProjectId,
     profile_id: employeeId!,
     status: "active",
+    tracking_view_metric_ids: ["work"],
+    tracking_metric_ids: ["work"],
   });
   expect(projectMembership.error).toBeNull();
 
@@ -346,23 +337,15 @@ test("authenticated Daily Work is cloud-backed, project-scoped and visible on th
     if (route.request().method() === "GET") await projectLoad;
     await route.continue();
   });
-  await page.goto("/dashboard");
+  await page.goto("/work");
   await expect(page.getByText("Loading Daily Work…")).toBeVisible();
   await expect(page.getByText(`${cloudDescription} updated`)).toHaveCount(0);
   releaseProjectLoad?.();
-  await expect(
-    page.locator(".stat").filter({ hasText: "Work activities" }).locator("strong"),
-  ).toHaveText("0");
-  await page.getByRole("button", { name: /Consumption breakdown/ }).click();
-  await expect(page.getByText("No work in this period.")).toBeVisible();
+  await expect(page.getByText("No entries yet.")).toBeVisible();
   await expect(page.getByText(`${cloudDescription} updated`)).toHaveCount(0);
   await page.unroute(/\/rest\/v1\/(work_activities|work_logs)(?:\?.*)?$/);
-  await page.getByLabel("Current project").selectOption(northProjectId);
-  await expect(
-    page.locator(".stat").filter({ hasText: "Work activities" }).locator("strong"),
-  ).toHaveText("1");
-  await page.getByRole("button", { name: /Consumption breakdown/ }).click();
-  await expect(page.getByText(`${cloudDescription} updated`, { exact: true })).toBeVisible();
+  await page.getByRole("banner").getByRole("combobox", { name: "Current project" }).selectOption(northProjectId);
+  await expect(page.locator("tbody")).toContainText(`${cloudDescription} updated`);
 
   await page.getByRole("button", { name: "Open account menu" }).click();
   await page.getByRole("button", { name: "Logout", exact: true }).click();

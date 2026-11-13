@@ -815,7 +815,6 @@ export function StoreProvider({
     );
     if (result.error) throw new Error(result.error.message);
     await loadWorkspace(workspaceRef.current.authUser);
-    selectWorkspace(organizationId, projectId);
     return projectId;
   }
 

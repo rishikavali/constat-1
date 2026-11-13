@@ -8,19 +8,20 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("Dashboard totals use a saved settings page and Cancel discards a draft", async ({ page }) => {
-  await page.getByRole("link", { name: "Customize dashboard" }).click();
-  await expect(page).toHaveURL(/\/dashboard\/totals$/);
+  const customizeStanding = page.locator(".dashboard-standing-toolbar").getByRole("link", { name: "Customize" });
+  await customizeStanding.click();
+  await expect(page).toHaveURL(/\/dashboard\/totals\?section=standing$/);
   const choice = page.getByRole("checkbox").first();
   await expect(choice).toBeChecked();
   await choice.uncheck();
   await page.getByRole("link", { name: "Cancel" }).click();
-  await page.getByRole("link", { name: "Customize dashboard" }).click();
+  await customizeStanding.click();
   await expect(page.getByRole("checkbox").first()).toBeChecked();
   await page.getByRole("checkbox").first().uncheck();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/dashboard#site-standing$/);
   await page.reload();
-  await page.getByRole("link", { name: "Customize dashboard" }).click();
+  await customizeStanding.click();
   await expect(page.getByRole("checkbox").first()).not.toBeChecked();
 });
 
@@ -35,7 +36,7 @@ test("Work Sheet creates one metric and totals dated entries without a period li
   await expect(page.getByRole("row", { name: /Cast pier cap/ })).toBeVisible();
   await page.getByRole("link", { name: "Cast pier cap" }).first().click();
   for (const [date, quantity] of [["2026-10-01", "3"], ["2026-11-08", "5"]]) {
-    await page.getByRole("button", { name: "Add entry" }).click();
+    await page.getByRole("button", { name: "Add entry" }).first().click();
     const form = page.getByRole("dialog", { name: "Add Cast pier cap entry" });
     await form.locator('input[type="date"]').fill(date);
     await form.getByRole("spinbutton", { name: "Quantity executed (m³) *" }).fill(quantity);
@@ -80,6 +81,7 @@ test("Daily Work Notes shows an existing day instead of saving a duplicate", asy
   await expect(page.getByText(/daily note already exists/i)).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("button", { name: "Save record" })).toBeDisabled();
   await page.getByRole("button", { name: "View existing entry" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard changes" }).click();
   await expect(page.getByRole("dialog")).toContainText("Continued reinforcement fixing");
 });
 

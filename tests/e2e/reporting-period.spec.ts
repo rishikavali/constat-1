@@ -4,15 +4,7 @@ test("reporting period follows navigation, record filters, project changes and r
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await page.goto("/my-sites");
-  await page.getByRole("button", { name: "Add project", exact: true }).click();
-  const projectDialog = page.getByRole("dialog");
-  await projectDialog.getByLabel("Project name").fill("Reporting Period Test");
-  await projectDialog.getByLabel("Site location").fill("Demo");
-  await projectDialog.getByRole("button", { name: "Save record" }).click();
-  await expect(projectDialog).toHaveCount(0);
-  await page.goto("/dashboard");
-
+  await page.goto("/steel");
   await page.getByRole("combobox", { name: "Date range" }).selectOption("Custom");
   await page.getByRole("textbox", { name: "From date" }).fill("2 Oct 2026");
   await page.getByRole("textbox", { name: "From date" }).press("Tab");
@@ -24,10 +16,10 @@ test("reporting period follows navigation, record filters, project changes and r
     await expect(page.getByRole("textbox", { name: "From date" })).toHaveValue("2 Oct 2026");
   }
   await page.goto("/attendance");
-  await page.goto("/dashboard");
+  await page.goto("/steel");
   await expect(page.getByRole("combobox", { name: "Date range" })).toHaveValue("Custom");
 
-  await page.goto("/materials");
+  await page.goto("/tracking-groups/Materials");
   await expect(page.getByRole("combobox", { name: "Date range" })).toHaveValue("Custom");
   await page.goto("/steel");
   await expect(page.getByRole("combobox", { name: "Date range" })).toHaveValue("Custom");
@@ -38,15 +30,22 @@ test("reporting period follows navigation, record filters, project changes and r
   await expect(page.getByRole("textbox", { name: "To date" })).toHaveValue("5 Oct 2026");
 
   await page.goto("/dashboard");
-  await expect(page.getByRole("combobox", { name: "Date range" })).toHaveValue("Custom");
-  await expect(page.getByRole("textbox", { name: "From date" })).toHaveValue("5 Oct 2026");
-  await expect(page.getByRole("textbox", { name: "To date" })).toHaveValue("5 Oct 2026");
+  await expect(page.getByRole("button", { name: /^Site standing date range:/ })).toContainText("All time");
+
+  await page.goto("/my-sites");
+  await page.getByRole("button", { name: "Add Site", exact: true }).first().click();
+  const projectDialog = page.getByRole("dialog");
+  await projectDialog.getByRole("textbox", { name: /^(Project|Site) name/ }).fill("Reporting Period Test");
+  await projectDialog.getByRole("textbox", { name: /^Site location/ }).fill("Demo");
+  await projectDialog.getByRole("button", { name: "Save record" }).click();
+  await expect(projectDialog).toHaveCount(0);
 
   const project = page.getByRole("combobox", { name: "Current project" });
   const initialProject = await project.inputValue();
-  const otherProject = await project.locator("option").nth(1).getAttribute("value");
+  const otherProject = await project.locator("option", { hasText: "Reporting Period Test" }).getAttribute("value");
   expect(otherProject).toBeTruthy();
   await project.selectOption(otherProject!);
+  await page.goto("/steel");
   await expect(page.getByRole("combobox", { name: "Date range" })).toHaveValue("Custom");
   await expect(page.getByRole("textbox", { name: "From date" })).toHaveValue("5 Oct 2026");
   await page.reload();
@@ -64,6 +63,7 @@ test("mobile period sheet keeps drafts until Apply across overview and record pa
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/steel");
   const trigger = page.locator(".mobile-reporting-trigger");
   await expect(trigger).toContainText("Today");
   await trigger.click();
@@ -96,7 +96,7 @@ test("mobile period sheet keeps drafts until Apply across overview and record pa
   await sheet.getByLabel("To", { exact: true }).fill("2026-10-31");
   await sheet.getByRole("button", { name: "Apply" }).click();
   await expect(trigger).toContainText("Custom · 16 Oct – 31 Oct 2026");
-  await page.goto("/materials");
+  await page.goto("/tracking-groups/Materials");
   await expect(page.getByRole("button", { name: /^Date range:/ })).toContainText("Custom · 16 Oct – 31 Oct 2026");
   await page.reload();
   await expect(page.getByRole("button", { name: /^Date range:/ })).toContainText("Custom · 16 Oct – 31 Oct 2026");

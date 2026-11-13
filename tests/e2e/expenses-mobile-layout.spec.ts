@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { setReportingPreset } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/demo-login");
@@ -9,8 +10,8 @@ test.beforeEach(async ({ page }) => {
 test("mobile expenses retain the shared period, filters, details and permitted actions", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/accounts");
-  const period = page.getByRole("combobox", { name: "Date range" });
-  await period.selectOption("All time");
+  const period = page.getByRole("button", { name: /^Date range:/ });
+  await setReportingPreset(page, "All time");
   await expect(page.getByRole("heading", { name: "Daily Expenses" })).toBeVisible();
   await expect(page.locator(".compact-record-stats")).toContainText("₹7,600");
   await page.getByRole("button", { name: "Filters" }).click();
@@ -19,7 +20,7 @@ test("mobile expenses retain the shared period, filters, details and permitted a
   await expect(page.locator(".expense-mobile-card")).toHaveCount(1);
   await expect(page.locator(".expense-mobile-card")).toContainText("1 attachment");
   await page.getByRole("button", { name: "Clear filters" }).click();
-  await expect(period).toHaveValue("All time");
+  await expect(period).toContainText("All time");
   const card = page.getByRole("button", { name: /View expense SITE-0002: Diesel purchase/ });
   await card.press("Enter");
   const detail = page.getByRole("dialog", { name: "Expense details" });
@@ -32,7 +33,7 @@ test("mobile expenses retain the shared period, filters, details and permitted a
   await expect(page.getByRole("menuitem", { name: "Edit" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await period.selectOption("30 days");
+  await setReportingPreset(page, "30 days");
   await expect(page.locator(".compact-record-period")).toContainText(/Oct 2026/);
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
@@ -43,10 +44,10 @@ test("mobile expenses retain the shared period, filters, details and permitted a
 test("new sites start without categories and first-category creation returns to expense entry", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/my-sites");
-  await page.getByRole("button", { name: "Add project", exact: true }).click();
+  await page.getByRole("button", { name: "Add Site", exact: true }).first().click();
   const project = page.getByRole("dialog");
-  await project.getByLabel("Project name").fill("Expense category fixture");
-  await project.getByLabel("Site location").fill("Demo only");
+  await project.getByRole("textbox", { name: /^(Project|Site) name/ }).fill("Expense category fixture");
+  await project.getByRole("textbox", { name: /^Site location/ }).fill("Demo only");
   await project.getByRole("button", { name: "Save record" }).click();
   await page.getByRole("combobox", { name: "Current project" }).selectOption({ label: "Expense category fixture — Demo only" });
   await page.goto("/accounts");
@@ -89,7 +90,7 @@ test("long expense text and amounts wrap without overflow in both themes", async
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/accounts");
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
+  await setReportingPreset(page, "All time");
   for (const theme of ["Light", "Dark"]) {
     await page.getByRole("button", { name: "Appearance" }).click();
     await page.getByRole("radio", { name: theme }).click();

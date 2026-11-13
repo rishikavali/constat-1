@@ -9,18 +9,19 @@ async function demo(page: import("@playwright/test").Page, role = "Super Admin")
 test("compact overview headers keep the shared period, guidance and group actions", async ({ page }) => {
   await demo(page);
   await page.goto("/dashboard");
-  const dashboardHeader = page.locator(".overview-header");
+  const dashboardHeader = page.locator(".dashboard-standing-header");
   await expect(dashboardHeader).toContainText("Site standing");
   await expect(dashboardHeader.getByRole("button", { name: /Actions for/ })).toHaveCount(0);
   const dashboardGeometry = await page.evaluate(() => {
     const daily = document.querySelector(".dashboard-daily-report")!.getBoundingClientRect();
-    const toolbar = document.querySelector(".dashboard-standing-date")!.getBoundingClientRect();
-    const header = document.querySelector(".overview-header")!.getBoundingClientRect();
-    const cards = document.querySelector(".dashboard-workforce-stats")!.getBoundingClientRect();
-    return { inOrder: daily.bottom < toolbar.top && toolbar.bottom < header.top && header.bottom < cards.top };
+    const toolbar = document.querySelector(".dashboard-standing-toolbar")!.getBoundingClientRect();
+    const header = document.querySelector(".dashboard-standing-header")!.getBoundingClientRect();
+    const results = document.querySelector(".dashboard-standing-results")?.getBoundingClientRect();
+    return { inOrder: daily.bottom < header.top && header.bottom <= toolbar.top && (!results || toolbar.bottom <= results.top) };
   });
   expect(dashboardGeometry.inOrder).toBe(true);
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("30 days");
+  await page.getByRole("button", { name: /^Site standing date range:/ }).click();
+  await page.getByRole("menuitem", { name: "30 days" }).click();
   await page.goto("/tracking-groups/Materials");
   const header = page.locator(".overview-header");
   await expect(header).toContainText("Materials");
@@ -46,16 +47,16 @@ test("compact overview headers keep the shared period, guidance and group action
   await expect(page.getByRole("button", { name: "Actions for Materials group" })).toBeFocused();
   await page.getByRole("button", { name: "Actions for Materials group" }).press("Enter");
   await page.getByRole("menuitem", { name: "Add metric" }).click();
-  await expect(page.getByRole("dialog", { name: "Add metric" })).toContainText("Define the fields for Materials.");
+  await expect(page.getByRole("dialog", { name: /Add (tracking )?metric/ })).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: "Actions for Materials group" }).click();
   await page.getByRole("menuitem", { name: "Manage group" }).click();
   await expect(page).toHaveURL(/\/custom-tracking\?group=Materials$/);
-  await expect(page.getByRole("button", { name: /Materials .* metrics/ })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("heading", { name: "Materials" })).toBeVisible();
   await page.goto("/dashboard");
-  await expect(page.getByRole("combobox", { name: "Date range" })).toHaveValue("30 days");
+  await expect(page.getByRole("button", { name: /^Site standing date range: 30 days/ })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("combobox", { name: "Date range" })).toHaveValue("30 days");
+  await expect(page.getByRole("button", { name: /^Site standing date range: 30 days/ })).toBeVisible();
 });
 
 test("Daily Work and custom groups expose the same small menu at mobile widths", async ({ page }) => {
@@ -63,10 +64,9 @@ test("Daily Work and custom groups expose the same small menu at mobile widths",
   await demo(page);
   const dashboardMobile = await page.evaluate(() => {
     const daily = document.querySelector(".dashboard-daily-report")!.getBoundingClientRect();
-    const toolbar = document.querySelector(".dashboard-standing-date")!.getBoundingClientRect();
-    const header = document.querySelector(".overview-header")!.getBoundingClientRect();
-    const cards = document.querySelector(".dashboard-workforce-stats")!.getBoundingClientRect();
-    return { inOrder: daily.bottom < toolbar.top && toolbar.bottom < header.top && header.bottom < cards.top,
+    const toolbar = document.querySelector(".dashboard-standing-toolbar")!.getBoundingClientRect();
+    const header = document.querySelector(".dashboard-standing-header")!.getBoundingClientRect();
+    return { inOrder: daily.bottom < header.top && header.bottom <= toolbar.top,
       toolbarWidth: toolbar.width, viewportWidth: document.documentElement.clientWidth };
   });
   expect(dashboardMobile.inOrder).toBe(true);
@@ -97,14 +97,15 @@ test("Daily Work and custom groups expose the same small menu at mobile widths",
     await expect(page.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
     await expect(page.locator(".overview-header")).not.toContainText("Selected period");
     await expect(page.getByRole("button", { name: add })).toHaveCount(0);
-    await page.getByRole("combobox", { name: "Date range" }).selectOption("30 days");
+    await page.getByRole("button", { name: /^Date range:/ }).click();
+    await page.getByRole("dialog", { name: "Date range" }).getByRole("radio", { name: "30 days" }).check();
+    await page.getByRole("dialog", { name: "Date range" }).getByRole("button", { name: "Apply" }).click();
     const positions = await page.evaluate(() => {
-      const range = document.querySelector(".overview-header .date-filter-details")!.getBoundingClientRect();
-      const preset = document.querySelector(".overview-header select[aria-label='Date range']")!.getBoundingClientRect();
-      return { range: range.top, preset: preset.top, width: document.documentElement.scrollWidth, viewport: innerWidth };
+      const trigger = document.querySelector(".overview-header .mobile-reporting-trigger")!.getBoundingClientRect();
+      return { width: document.documentElement.scrollWidth, viewport: innerWidth, triggerWidth: trigger.width };
     });
-    expect(Math.abs(positions.range - positions.preset)).toBeLessThan(5);
     expect(positions.width).toBeLessThanOrEqual(positions.viewport);
+    expect(positions.triggerWidth).toBeGreaterThan(300);
     await page.getByRole("button", { name: `Actions for ${title} group` }).click();
     await expect(page.getByRole("menuitem", { name: add })).toBeVisible();
     if (title === "Work Log") {
@@ -119,10 +120,11 @@ test("Daily Work and custom groups expose the same small menu at mobile widths",
   await page.getByRole("menuitem", { name: "Add metric" }).click();
   const form = page.getByRole("dialog", { name: "Add metric" });
   await form.getByRole("textbox", { name: "Metric name *" }).fill("Meal count");
+  await form.getByRole("button", { name: /New field 1/ }).click();
   await form.getByRole("textbox", { name: "Field name *" }).fill("Meals");
   await form.getByRole("button", { name: "Save metric" }).click();
   await expect(page.getByRole("link", { name: /Meal count.*View records/ })).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Date range" })).toHaveValue("30 days");
+  await expect(page.getByRole("button", { name: /^Date range: 30 days/ })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
