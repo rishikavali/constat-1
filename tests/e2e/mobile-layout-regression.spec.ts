@@ -62,6 +62,9 @@ test("mobile workspace shows long site names, compact dates and balanced managem
   await page.goto("/attendance");
   await expect(page.getByRole("button", { name: /^Date range:/ })).toBeVisible();
   await expect(page.getByText("Selected period", { exact: true })).toBeHidden();
+  await page.goto("/diesel");
+  await expect(page.getByRole("button", { name: /^Date range:/ })).toBeVisible();
+  await expect(page.getByText("Selected period", { exact: true })).toBeHidden();
 
   await page.goto("/users");
   const tabs = await page.getByRole("tab").evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top));

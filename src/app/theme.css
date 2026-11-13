@@ -1828,6 +1828,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .mobile-reporting-separator { color: var(--muted); }
   .mobile-reporting-trigger:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   .mobile-reporting-trigger:disabled { opacity: .65; cursor: wait; }
+  .tracking-shell .compact-record-period .period-label,
   .compact-record-period .period-label { display: none; }
   .tracking-shell .compact-record-period .dashboard-date-options { width: 100%; max-width: none; }
   .overview-header-period { flex-wrap: nowrap; align-items: center; }
