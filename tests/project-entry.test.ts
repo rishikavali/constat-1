@@ -9,9 +9,9 @@ const original = createSeed("data:image/png;base64,test").projects[0];
 const { siteName: legacyName, ...visible } = original;
 
 describe("one identifying project name", () => {
-  it("offers Project name and Site location, keeping the other project fields", () => {
+  it("offers Site name and Site location, keeping the other project fields", () => {
     expect(fields.projects?.map(({ key, label }) => [key, label])).toEqual([
-      ["name", "Project name"], ["location", "Site location"],
+      ["name", "Site name"], ["location", "Site location"],
       ["status", "Status"], ["description", "Description"],
     ]);
   });
@@ -23,6 +23,11 @@ describe("one identifying project name", () => {
     expect(projectEntryPayload({ ...visible, name: " New project ", siteName: "stale" }).siteName).toBe("New project");
     for (const key of ["name", "location"])
       expect(projectSchema.safeParse(projectEntryPayload({ ...visible, [key]: "" })).success).toBe(false);
+  });
+
+  it("keeps a new demo site's supplied sample start date and never changes an existing site's date", () => {
+    expect(projectEntryPayload({ name: "Sample site", startDate: "2026-11-13" }).startDate).toBe("2026-11-13");
+    expect(projectEntryPayload({ name: "Renamed site", startDate: "2026-11-13" }, original).startDate).toBe(original.startDate);
   });
 
   it("maps the existing paid-site RPC payload without a user-supplied legacy name", () => {

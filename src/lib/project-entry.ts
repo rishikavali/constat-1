@@ -21,7 +21,7 @@ export function projectEntryPayload<T extends Record<string, unknown>>(
   return {
     ...values,
     siteName: previous?.siteName ?? String(values.name ?? "").trim(),
-    startDate: previous?.startDate ?? "",
+    startDate: previous?.startDate ?? String(values.startDate ?? ""),
   };
 }
 

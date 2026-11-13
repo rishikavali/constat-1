@@ -34,6 +34,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("../src/components/reporting-period", () => ({
   useReportingPeriod: () => ({ from: state.reportingFrom, to: state.reportingTo, period: { preset: state.reportingPreset }, outsideBoundary: false }),
   ReportingDateRange: () => null,
+  openReportingPeriodSelector: () => {},
 }));
 import { RecordsPage } from "../src/components/records";
 import { AttendancePage } from "../src/components/attendance";
@@ -73,7 +74,7 @@ describe("revised tracking defaults", () => {
         items.filter((i) => i.group === g.id).map((i) => i.label),
       ),
     ).toEqual([
-      ["Diesel Log", "Machinery"],
+      ["Diesel Log", "Machinery", "Machinery Usage"],
       [
         "Technical Employees",
         "Non-Technical Employees",
@@ -85,7 +86,7 @@ describe("revised tracking defaults", () => {
       ["Work Sheet", "Work Diary"],
       ["Stores", "Reports / Issues"],
     ]);
-    expect(items).toHaveLength(15);
+    expect(items).toHaveLength(16);
   });
   it("upgrades old visibility choices once without moving custom groups or changing recorded data", () => {
     const old = {

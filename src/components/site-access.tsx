@@ -14,6 +14,7 @@ import { SiteActionMenu } from "./site-action-menu";
 import { RecordForm } from "./record-form";
 import type { Project } from "@/lib/models";
 import { resolveDemoProjectSelection } from "@/lib/project-selection";
+import { businessDay } from "@/lib/entry-edit-window";
 const date = (value: string) => displayDate(value.slice(0, 10));
 const run = (action: () => void, message: string) => {
   try {
@@ -65,7 +66,7 @@ function LocalMySites({ companyId }: { companyId: string }) {
           </>;
         }}
       />
-      {editing && <RecordForm collection="projects" record={editing === "new" ? undefined : editing} companyId={companyId} projectId={currentSiteId} title={editing === "new" ? "Add Site" : "Edit site"} onClose={() => setEditing(null)} />}
+      {editing && <RecordForm collection="projects" record={editing === "new" ? undefined : editing} companyId={companyId} projectId={currentSiteId} title={editing === "new" ? "Add Site" : "Edit site"} defaults={editing === "new" ? { startDate: businessDay() } : {}} onClose={() => setEditing(null)} />}
       <Confirm open={!!siteAction} onClose={() => setSiteAction(null)} title={`${siteAction?.action === "complete" ? "Complete" : siteAction?.action === "reopen" ? "Reopen" : "Delete"} ${siteAction?.site.name}?`} description={siteAction?.action === "delete" ? "This permanently deletes this demo site and its local records." : siteAction?.action === "complete" ? "This demo site will move to Completed. Its records remain available as read-only history." : "This demo site will return to Active."} onConfirm={() => {
         if (!siteAction) return;
         try {

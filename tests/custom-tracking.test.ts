@@ -5,6 +5,7 @@ import type {
 } from "../src/lib/custom-tracking";
 import { customMetricSummaries } from "../src/lib/custom-tracking";
 import { createSeed } from "../src/lib/seed";
+import { DEMO_PROJECT_ID } from "../src/lib/demo-sample";
 import {
   Repository,
   type StorageAdapter,
@@ -30,7 +31,7 @@ function definition(
   const stamp = "2026-09-19T10:00:00.000Z";
   return {
     id: "custom-hours",
-    projectId: "project-demo",
+    projectId: DEMO_PROJECT_ID,
     name: "Pump running hours",
     description: "Daily operating time",
     dataType: "number",
@@ -49,7 +50,7 @@ function entry(
   const stamp = "2026-09-19T10:00:00.000Z";
   return {
     id: "custom-entry-1",
-    projectId: "project-demo",
+    projectId: DEMO_PROJECT_ID,
     definitionId: "custom-hours",
     date: "2026-09-19",
     value: "6.5",
@@ -97,7 +98,8 @@ describe("Project custom tracking", () => {
 
     repo.setAccessProvider(() => ({
       role: "Employee",
-      projectIds: ["project-demo"],
+      projectIds: [DEMO_PROJECT_ID],
+      trackingMetricIds: { [DEMO_PROJECT_ID]: ["custom:custom-hours"] },
     }));
     expect(
       repo.getSnapshot().customTrackingDefinitions.map((row) => row.id),
@@ -124,7 +126,7 @@ describe("Project custom tracking", () => {
           definitionId: "other-metric",
         }),
       ),
-    ).toThrow(/access/);
+    ).toThrow(/permission|access/i);
   });
 
   it("validates types, project references, names, and one value per date", () => {

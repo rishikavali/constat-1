@@ -91,10 +91,13 @@ describe("Extended V1 operations", () => {
     };
     repo.setAccessProvider(() => ({
       role: "Employee",
-      projectIds: ["project-demo"],
+      projectIds: [db.projects[0].id],
     }));
     repo.save("storeUsage", entry);
+    // Usage-only employees can write their usage without access to inventory setup.
+    repo.setAccessProvider(() => ({ role: "Super Admin", projectIds: [] }));
     expect(repo.getSnapshot().storeItems[0].totalQuantity).toBe(3);
+    repo.setAccessProvider(() => ({ role: "Employee", projectIds: [db.projects[0].id] }));
     expect(() =>
       repo.save("storeUsage", { ...entry, id: "duplicate" }),
     ).toThrow(/already exists/);

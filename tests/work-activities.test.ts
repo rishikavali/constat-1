@@ -116,7 +116,8 @@ describe("individual Daily Work activities", () => {
     const html = renderToStaticMarkup(
       createElement(WorkActivitiesPage, { projectId: site }),
     );
-    expect(html).toContain("Work Sheet");
+    // Work Sheet is a setup list, so the activity-only overview omits its summary.
+    expect(html).not.toContain("Open Work Sheet");
     expect(html).toContain("Work Diary");
     expect(html).not.toContain("Add work activity");
     expect(html).toContain('href="/work"');

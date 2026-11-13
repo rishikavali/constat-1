@@ -10,6 +10,7 @@ vi.mock("react", async importOriginal => ({ ...await importOriginal<typeof impor
     if (!(index in harness.states)) harness.states[index] = typeof initial === "function" ? initial() : initial;
     return [harness.states[index], (value: unknown) => { harness.states[index] = value; }];
   },
+  useRef: (initial: unknown) => ({ current: initial }),
 }));
 vi.mock("../src/components/store", () => ({ useStore: () => harness.store }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -26,6 +27,7 @@ it("an open editor submits its original revisions even after refreshed props and
   const saveTrackingMetric = vi.fn().mockResolvedValue(undefined);
   harness.store = { db, saveTrackingMetric };
   MetricForm({ projectId: "site", definition, initialGroup: "Materials", onClose: vi.fn() });
+  harness.states[3] = "Updated Metric";
   db.trackingWorkspaces[0] = { ...db.trackingWorkspaces[0], serverUpdatedAt: refreshed, customItems: [{ definitionId: "metric", group: "Accounts" }] };
   harness.cursor = 0;
   const tree = MetricForm({ projectId: "site", definition: { ...definition, serverUpdatedAt: refreshed }, initialGroup: "Accounts", onClose: vi.fn() });
