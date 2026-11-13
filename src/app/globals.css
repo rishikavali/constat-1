@@ -2350,7 +2350,7 @@ td.table-action-column .entry-window-notice {
 }
 .dashboard-page { --dashboard-paper: #fff; --dashboard-panel: #f3f3f3; --dashboard-card: #fff; --dashboard-line: #dedede; --dashboard-soft: #f3f3f3; --surface: var(--dashboard-paper); --surface-muted: var(--dashboard-soft); --border: var(--dashboard-line); --muted: #585b57; min-width: 0; background: var(--dashboard-paper); }
 main:has(.dashboard-page) { background: #fff; }
-:root[data-theme="dark"] .dashboard-page { --dashboard-paper: #000; --dashboard-panel: #222; --dashboard-card: #000; --dashboard-line: #3a3a3a; --dashboard-soft: #222; --muted: #bdbdbd; }
+:root[data-theme="dark"] .dashboard-page { --dashboard-paper: #000; --dashboard-panel: #151515; --dashboard-card: #000; --dashboard-line: #3a3a3a; --dashboard-soft: #151515; --muted: #bdbdbd; }
 :root[data-theme="dark"] main:has(.dashboard-page) { background: #000; }
 .dashboard-page .dashboard-daily-report { min-width: 0; padding: 22px 26px 18px; margin-bottom: 20px; border: 0; border-radius: 10px; background: var(--dashboard-panel); box-shadow: none; }
 .daily-report-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; padding-bottom: 17px; }
