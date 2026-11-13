@@ -1143,6 +1143,11 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   background: transparent;
   box-shadow: none;
 }
+:root[data-theme="dark"] .app-shell .access-tabs:not(.my-sites-tab-toolbar) > button[aria-selected="false"] {
+  color: var(--foreground);
+  background: var(--background);
+  border-color: var(--border);
+}
 
 /* My Sites uses the shared tab motion with a compact directory toolbar. */
 .app-shell .my-sites-tab-toolbar.access-tabs {
@@ -1823,7 +1828,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .mobile-reporting-separator { color: var(--muted); }
   .mobile-reporting-trigger:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   .mobile-reporting-trigger:disabled { opacity: .65; cursor: wait; }
-  .tracking-shell .compact-record-period .period-label { display: none; }
+  .compact-record-period .period-label { display: none; }
   .tracking-shell .compact-record-period .dashboard-date-options { width: 100%; max-width: none; }
   .overview-header-period { flex-wrap: nowrap; align-items: center; }
   .overview-header-period > .mobile-reporting-period { flex: 1 1 auto; }
@@ -1884,4 +1889,56 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .dashboard-standing-sheet .reporting-date-field input { width: 100%; min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--background); color: var(--foreground); font-size: 16px; }
   .dashboard-standing-sheet .reporting-date-field .date-field-error { font-size: 11px; line-height: 1.35; }
   .dashboard-standing-sheet .reporting-date-apply { width: 100%; min-height: 44px; margin-top: 14px; }
+}
+
+/* A native select truncates long project names; the mobile control shows its full value. */
+.project-bar .mobile-project-control { display: block; min-width: 0; width: 100%; }
+.project-bar .mobile-project-value { display: none; }
+@media (max-width: 600px) {
+  .project-bar .mobile-project-control { position: relative; min-height: 30px; }
+  .project-bar .mobile-project-value {
+    display: block;
+    padding: 4px 24px 4px 0;
+    color: var(--foreground);
+    font-size: 12px;
+    font-weight: 550;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .project-bar .mobile-project-control .smart-select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+  }
+  .project-bar .mobile-project-control .smart-select > select {
+    width: 100%;
+    height: 100%;
+    min-height: 100%;
+    color: transparent;
+    overflow: hidden;
+  }
+  .project-bar .mobile-project-control .smart-select:focus-within {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .app-shell .access-tabs:not(.my-sites-tab-toolbar) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .app-shell .access-tabs:not(.my-sites-tab-toolbar) > button {
+    min-width: 0;
+    white-space: normal;
+    line-height: 1.25;
+  }
+  /* iOS zooms focused controls below 16px, including filters outside dialogs. */
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]), select, textarea) {
+    font-size: max(16px, 1em) !important;
+  }
+  .registration-layout { gap: 16px; margin-block: 20px; }
+  .registration-intro .empty-artwork { width: 100px; height: 76px; margin: 0 0 4px; }
+  .registration-intro h1 { margin: 8px 0 12px; }
+  .registration-intro p { margin-top: 10px; line-height: 1.5; }
+  .registration-progress { margin-bottom: 14px; }
 }

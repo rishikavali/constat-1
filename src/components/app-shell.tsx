@@ -827,7 +827,10 @@ export function AppShell() {
           <span className="project-divider" />
           <label className="project-selector">
             <span>Current project</span>
-            {projectSelect()}
+            <span className="mobile-project-control">
+              <span className="mobile-project-value" aria-hidden="true">{projectLabel}</span>
+              {projectSelect()}
+            </span>
           </label>
         </div>
         {/* Keep the site access check across pages in the same site. A site,
