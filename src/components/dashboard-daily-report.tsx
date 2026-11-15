@@ -91,8 +91,9 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
     {showWork && (workStatus !== "ready" ? <section className="daily-report-section">{domainMessage("customTracking", workStatus, "Work executed")}</section> :
       <section className="daily-report-section daily-report-compact-section" aria-labelledby="daily-report-work">
         <h2 id="daily-report-work">{date === businessDay() ? "Work executed today" : `Work executed on ${displayDate(date)}`}</h2>
-        {workRows.length ? <ul className="dashboard-compact-list">{workRows.map(row => <li key={row.key}>
-          <Link href={datedWorkItemHref(row.href, projectId, date)}>{row.label}</Link><strong>{number(row.quantity)}{row.unit && <> <span className="dashboard-quantity-unit">{row.unit}</span></>}</strong>
+        {workRows.length ? <ul className="dashboard-compact-list dashboard-daily-work-list">{workRows.map(row => <li key={row.key}>
+          <Link href={datedWorkItemHref(row.href, projectId, date)}>{row.label}</Link>
+          <strong>{number(row.quantity)}</strong><span className="dashboard-quantity-unit">{row.unit}</span>
         </li>)}</ul>
           : <p className="hint">No work quantities recorded for this day.</p>}
       </section>)}
