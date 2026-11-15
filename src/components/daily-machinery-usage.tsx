@@ -36,7 +36,7 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   const config = defaultMetricConfiguration(db, projectId, MACHINERY_USAGE_METRIC);
   const { from, to } = useReportingPeriod();
   const [view, setView] = useState<DaySheet | null>(null);
-  const [editing, setEditing] = useState<DaySheet | "new" | null>(null);
+  const [editing, setEditing] = useState<{ sheet?: DaySheet; focusMachineId?: string } | null>(null);
   const linkedDateHandled = useRef(false);
   const viewWindow = useEntryWindow(view?.rows[0]);
   const allowedToEdit = !readOnly && canWrite(role, "defaultTrackingEntries") &&
@@ -53,6 +53,8 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   const usedRows = visible.flatMap(sheet => sheet.rows.filter(row => row.values.status === "Used")
     .sort((a, b) => (a.values.machineName || "").localeCompare(b.values.machineName || ""))
     .map(record => ({ id: record.id, sheet, record })));
+  const canEditRow = (row: (typeof usedRows)[number]) => allowedToEdit && !viewWindow.isDateLocked(row.sheet.date);
+  const showEditColumn = usedRows.some(canEditRow);
   const otherDays = visible.filter(sheet => !sheet.rows.some(row => row.values.status === "Used"));
   useEffect(() => {
     if (linkedDateHandled.current) return;
@@ -70,9 +72,9 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   </div>;
   return <div className="daily-machinery-page">
     <PageHeading title={config.name} description={config.description || "Record machine usage by date."}
-      action={allowedToEdit ? <Button onClick={() => setEditing("new")}>Record usage</Button> : undefined} />
+      action={allowedToEdit ? <Button onClick={() => setEditing({})}>Record usage</Button> : undefined} />
     <CompactRecordPeriod />
-    <Table className="machinery-usage-records-table" rows={usedRows} columns={[
+    <Table className={`machinery-usage-records-table${showEditColumn ? " has-edit" : ""}`} rows={usedRows} columns={[
       { title: "Date", render: row => <button type="button" className="machinery-usage-day-link" onClick={() => setView(row.sheet)}
         aria-label={`View machinery usage for ${displayDate(row.sheet.date)}`}>{displayDate(row.sheet.date)}</button> },
       { title: "Machine", render: row => <button type="button" className="machinery-usage-day-link" onClick={() => setView(row.sheet)}
@@ -80,6 +82,10 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
         {row.record.values.machineName || "Historical machine"}</button> },
       { title: "Usage", className: "numeric-column", render: row => <strong>{quantityLabel(row.record.values.quantity)}</strong> },
       { title: "Unit", className: "machinery-usage-unit-column", render: row => unitLabel(row.record.values.unit) || "—" },
+      ...(showEditColumn ? [{ title: "Actions", render: (row: (typeof usedRows)[number]) => canEditRow(row) ?
+        <Button type="button" variant="secondary" className="machinery-usage-edit"
+          aria-label={`Edit ${row.record.values.machineName || "machine"} usage on ${displayDate(row.sheet.date)}`}
+          onClick={() => setEditing({ sheet: row.sheet, focusMachineId: row.record.values.machineId })}>Edit</Button> : null }] : []),
     ]} empty={sheets.length ? "No machines used in this period." : "No machinery usage yet."} />
     {otherDays.length > 0 && <details className="machinery-usage-other-days">
       <summary>Recorded days with no machines marked used ({otherDays.length})</summary>
@@ -89,10 +95,10 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
     {view && <Modal open title={`${config.name} · ${displayDate(view.date)}`} onClose={() => setView(null)} className="machinery-usage-modal">
       <MachineUsageReadOnly projectId={projectId} date={view.date} fleet={fleet.machines} />
       <div className="form-actions"><Button variant="secondary" onClick={() => setView(null)}>Close</Button>
-        {allowedToEdit && !viewWindow.locked && <Button onClick={() => { setView(null); setEditing(view); }}>Edit</Button>}</div>
+        {allowedToEdit && !viewWindow.locked && <Button onClick={() => { setView(null); setEditing({ sheet: view }); }}>Edit</Button>}</div>
     </Modal>}
-    {editing && <MachineUsageForm key={`${projectId}:${editing === "new" ? "new" : editing.date}`} projectId={projectId}
-      sheet={editing === "new" ? undefined : editing} sheets={sheets} fleet={fleet.machines} onClose={() => setEditing(null)}
+    {editing && <MachineUsageForm key={`${projectId}:${editing.sheet?.date ?? "new"}`} projectId={projectId}
+      sheet={editing.sheet} focusMachineId={editing.focusMachineId} sheets={sheets} fleet={fleet.machines} onClose={() => setEditing(null)}
       onOpenExisting={sheet => { setEditing(null); setView(sheet); }} />}
   </div>;
 }
@@ -112,8 +118,8 @@ function MachineUsageReadOnly({ projectId, date, fleet }: { projectId: string; d
     </div>)}</div></>;
 }
 
-function MachineUsageForm({ projectId, sheet, sheets, fleet, onClose, onOpenExisting }: {
-  projectId: string; sheet?: DaySheet; sheets: DaySheet[]; fleet: MachineryUsageMachine[];
+function MachineUsageForm({ projectId, sheet, focusMachineId, sheets, fleet, onClose, onOpenExisting }: {
+  projectId: string; sheet?: DaySheet; focusMachineId?: string; sheets: DaySheet[]; fleet: MachineryUsageMachine[];
   onClose: () => void; onOpenExisting: (sheet: DaySheet) => void;
 }) {
   const { db, mode, supabase, selection, saveOperationalRecord, refreshCloudDomain } = useStore();
@@ -129,6 +135,7 @@ function MachineUsageForm({ projectId, sheet, sheets, fleet, onClose, onOpenExis
   const [saving, setSaving] = useState(false);
   const [ownedDate, setOwnedDate] = useState("");
   const pendingIds = useRef(new Map<string, string>());
+  const focusedInputRef = useRef<HTMLInputElement>(null);
   const existing = !sheet && ownedDate !== date ? sheets.find(row => row.date === date) : undefined;
   const close = (refresh = false) => {
     if (saving && !refresh) return;
@@ -192,7 +199,7 @@ function MachineUsageForm({ projectId, sheet, sheets, fleet, onClose, onOpenExis
     } finally { setSaving(false); }
   }
   return <Modal open title={sheet ? "Edit usage" : "Record usage"} onClose={() => close()}
-    onBeforeClose={() => !saving} className="machinery-usage-modal">
+    onBeforeClose={() => !saving} className="machinery-usage-modal" initialFocusRef={focusMachineId ? focusedInputRef : undefined}>
     <form onSubmit={save} className="record-form machinery-usage-form">
       <EntryWindowNotice record={sheet?.rows[0]} date={date} />
       <Field label="Date" required><input type="date" value={date} required readOnly={!!sheet || !!ownedDate} disabled={!!ownedDate}
@@ -218,7 +225,7 @@ function MachineUsageForm({ projectId, sheet, sheets, fleet, onClose, onOpenExis
             <Field label="Usage" required={row.status === "Used"}>{row.status !== "Used" ?
               <span className="machinery-usage-static">{row.status}</span> : row.method === "Meter readings" ?
                 <output className="machinery-usage-static">{meterUsage === null ? "—" : number(meterUsage)}</output> :
-                <input aria-label={`${row.machineName || `Machine ${index + 1}`} usage`} type="number" min="0" step="any" value={row.quantity}
+                <input ref={row.machineId === focusMachineId ? focusedInputRef : undefined} aria-label={`${row.machineName || `Machine ${index + 1}`} usage`} type="number" min="0" step="any" value={row.quantity}
                   onChange={event => update(index, { quantity: event.target.value })} />}</Field>
             <Field label="Unit" required={row.status === "Used"}>{row.status !== "Used" ? <span className="machinery-usage-static">—</span> :
               machineryUsageUnitIsLocked(row) ? <span className="machinery-usage-static">{row.unit}</span> :
@@ -237,7 +244,7 @@ function MachineUsageForm({ projectId, sheet, sheets, fleet, onClose, onOpenExis
             {!row.saved && <button type="button" onClick={() => setDrafts(current => current.length === 1 ? [blankRow()] : current.filter((_, at) => at !== index))}>Remove machine</button>}
           </div>
           {row.status === "Used" && row.method === "Meter readings" && <div className="machinery-usage-readings">
-            <Field label="Opening" required><input aria-label={`${row.machineName} opening reading`} type="number" min="0" step="any" value={row.opening}
+            <Field label="Opening" required><input ref={row.machineId === focusMachineId ? focusedInputRef : undefined} aria-label={`${row.machineName} opening reading`} type="number" min="0" step="any" value={row.opening}
               onChange={event => update(index, { opening: event.target.value })} /></Field>
             <Field label="Closing" required><input aria-label={`${row.machineName} closing reading`} type="number" min="0" step="any" value={row.closing}
               onChange={event => update(index, { closing: event.target.value })} /></Field>

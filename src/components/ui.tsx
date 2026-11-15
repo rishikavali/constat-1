@@ -5,6 +5,7 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { X, ChevronLeft, ChevronRight, Search, FolderOpen, Building2, ClipboardList, Database, LayoutDashboard, Layers3, Package, SlidersHorizontal, Truck, UserRound, Users, Wallet } from "lucide-react";
 import { Children, createContext, useContext, useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import { flushSync } from "react-dom";
 import { clsx } from "clsx";
 import { useTrackingDisplay, trackingFieldLabel, defaultRecordSupports, TrackingRecordValues, renameTrackingText } from "./tracking-display";
@@ -132,6 +133,7 @@ export function Modal({
   title,
   description,
   className,
+  initialFocusRef,
   children,
 }: {
   open: boolean;
@@ -140,6 +142,7 @@ export function Modal({
   title: string;
   description?: string;
   className?: string;
+  initialFocusRef?: RefObject<HTMLElement | null>;
   children: React.ReactNode;
 }) {
   const display=useTrackingDisplay();
@@ -167,9 +170,14 @@ export function Modal({
     <Dialog.Root open={open && !externalOpen} onOpenChange={(v) => !v && !externalOpen && requestClose()}>
       <Dialog.Portal>
         <Dialog.Overlay ref={overlayRef} className="overlay" />
-        <Dialog.Content ref={contentRef} className={clsx("modal", className)} onOpenAutoFocus={() => {
+        <Dialog.Content ref={contentRef} className={clsx("modal", className)} onOpenAutoFocus={(event) => {
           if (document.activeElement instanceof HTMLElement && !contentRef.current?.contains(document.activeElement)) {
             setReturnFocus(document.activeElement);
+          }
+          if (initialFocusRef?.current) {
+            event.preventDefault();
+            initialFocusRef.current.focus();
+            initialFocusRef.current.scrollIntoView({ block: "nearest" });
           }
         }} onCloseAutoFocus={(event) => {
           if (!returnFocus?.isConnected) return;
