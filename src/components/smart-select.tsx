@@ -3,6 +3,7 @@
 import { Check, ChevronDown, Search } from "lucide-react";
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -13,11 +14,15 @@ import {
 import { createPortal } from "react-dom";
 
 type Choice = { value: string; label: string; disabled: boolean };
-type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & { searchable?: boolean };
+type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
+  searchable?: boolean;
+  displayValue?: string;
+  fitContentMenu?: boolean;
+};
 
 /** Keeps a real select for form validation and existing change handlers. */
 export const SmartSelect = forwardRef<HTMLSelectElement, SelectProps>(function SmartSelect(
-  { children, className, searchable, onChange, onKeyDown, onPointerDown, ...props },
+  { children, className, searchable, displayValue, fitContentMenu, onChange, onKeyDown, onPointerDown, ...props },
   forwardedRef,
 ) {
   const selectRef = useRef<HTMLSelectElement>(null);
@@ -37,14 +42,24 @@ export const SmartSelect = forwardRef<HTMLSelectElement, SelectProps>(function S
   const label = props["aria-label"] ?? selectRef.current?.labels?.[0]?.querySelector("span")?.textContent?.trim()
     ?? selectRef.current?.labels?.[0]?.firstChild?.textContent?.trim() ?? "Options";
 
-  function placeMenu() {
+  const placeMenu = useCallback((options: Choice[] = choices) => {
     const select = selectRef.current;
     if (!select) return;
     const rect = select.getBoundingClientRect();
     const dialog = select.closest<HTMLElement>("[role='dialog']");
     const root = dialog ?? document.body;
     const bounds = dialog?.getBoundingClientRect() ?? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
-    const width = Math.min(Math.max(rect.width, 190), bounds.right - bounds.left - 16);
+    let contentWidth = 190;
+    if (fitContentMenu && options.length) {
+      const style = getComputedStyle(select);
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+      if (context) {
+        context.font = `650 ${style.fontSize} ${style.fontFamily}`;
+        contentWidth = Math.max(...options.map((option) => context.measureText(option.label).width)) + 70;
+      }
+    }
+    const width = Math.min(Math.max(rect.width, contentWidth), bounds.right - bounds.left - 16);
     const maxHeight = Math.min(290, bounds.bottom - bounds.top - 20);
     const below = bounds.bottom - rect.bottom;
     const above = rect.top - bounds.top;
@@ -59,7 +74,7 @@ export const SmartSelect = forwardRef<HTMLSelectElement, SelectProps>(function S
       width,
       maxHeight: showAbove ? Math.max(90, above - 8) : Math.max(90, Math.min(maxHeight, below - 10)),
     });
-  }
+  }, [choices, fitContentMenu]);
 
   function openMenu() {
     if (props.disabled) return;
@@ -73,7 +88,7 @@ export const SmartSelect = forwardRef<HTMLSelectElement, SelectProps>(function S
     setChoices(nextChoices);
     setQuery("");
     setActive(Math.max(0, nextChoices.findIndex((option) => option.value === select.value)));
-    placeMenu();
+    placeMenu(nextChoices);
     setOpen(true);
   }
 
@@ -122,7 +137,7 @@ export const SmartSelect = forwardRef<HTMLSelectElement, SelectProps>(function S
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
     };
-  }, [open, hasSearch]);
+  }, [open, hasSearch, placeMenu]);
 
   function move(event: KeyboardEvent, direction: number) {
     event.preventDefault();
@@ -147,7 +162,8 @@ export const SmartSelect = forwardRef<HTMLSelectElement, SelectProps>(function S
   }
 
   return (
-    <span className={`smart-select${open ? " is-open" : ""}${className ? ` ${className}` : ""}`}>
+    <span className={`smart-select${open ? " is-open" : ""}${displayValue !== undefined ? " has-display-value" : ""}${className ? ` ${className}` : ""}`}>
+      {displayValue !== undefined && <span className="smart-select-display" aria-hidden="true">{displayValue}</span>}
       <select
         {...props}
         ref={(node) => {
@@ -184,7 +200,7 @@ export const SmartSelect = forwardRef<HTMLSelectElement, SelectProps>(function S
       >{children}</select>
       <ChevronDown className="smart-select-chevron" size={14} aria-hidden="true" />
       {open && portalRoot && createPortal(
-        <div ref={menuRef} className="smart-select-menu" style={position} onKeyDown={menuKeyDown}>
+        <div ref={menuRef} className={`smart-select-menu${fitContentMenu ? " fit-content-options" : ""}`} style={position} onKeyDown={menuKeyDown}>
           {hasSearch && <div className="smart-select-search"><Search size={14} aria-hidden="true" /><input ref={searchRef} role="combobox" aria-label={`Search ${label.toLowerCase()}`} aria-controls={menuId} aria-expanded="true" aria-activedescendant={filtered[active] ? `${menuId}-${active}` : undefined} placeholder="Search…" value={query} onChange={(event) => { setQuery(event.target.value); setActive(0); }} /></div>}
           <div id={menuId} ref={listRef} role="listbox" tabIndex={-1} aria-label={label} aria-activedescendant={filtered[active] ? `${menuId}-${active}` : undefined} className="smart-select-options">
             {filtered.map((choice, index) => <div

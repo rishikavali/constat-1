@@ -32,17 +32,19 @@ test("mobile workspace shows long site names, compact dates and balanced managem
     localStorage.setItem(key, JSON.stringify(db));
   }, longName);
   await page.reload();
-  const chosenSite = page.locator(".mobile-project-value");
+  const chosenSite = page.locator(".project-bar .smart-select-display");
   await expect(chosenSite).toContainText(longName);
   await expect(chosenSite).toBeVisible();
-  expect(await chosenSite.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(await chosenSite.evaluate((element) => getComputedStyle(element).whiteSpace)).toBe("nowrap");
   for (const width of [360, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}px long site`).toBeLessThanOrEqual(width);
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("combobox", { name: "Current project" }).click();
-  await expect(page.getByRole("listbox", { name: "Current project" })).toContainText(longName);
+  const siteMenu = page.getByRole("listbox", { name: "Current project" });
+  await expect(siteMenu).toContainText(longName);
+  expect(await siteMenu.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
   await page.keyboard.press("Escape");
 
   await page.goto("/my-sites");

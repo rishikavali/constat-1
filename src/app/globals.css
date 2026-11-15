@@ -114,6 +114,23 @@ select {
   cursor: pointer;
 }
 .smart-select > select:disabled { cursor: not-allowed; }
+.smart-select.has-display-value > select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.smart-select-display {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.smart-select.has-display-value:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
 .smart-select-chevron {
   position: absolute;
   right: 9px;
@@ -162,6 +179,9 @@ select {
 .smart-select-option[aria-selected="true"] { font-weight: 650; }
 .smart-select-option[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 .smart-select-option[aria-disabled="true"]:hover { background: transparent; }
+.smart-select-menu.fit-content-options .smart-select-options { overflow-x: auto; }
+.smart-select-menu.fit-content-options .smart-select-option { box-sizing: border-box; width: max-content; min-width: 100%; white-space: nowrap; }
+.smart-select-menu.fit-content-options .smart-select-option span { flex: none; overflow-wrap: normal; }
 .smart-select-search {
   display: flex;
   align-items: center;

@@ -333,9 +333,10 @@ export function AppShell() {
     ? projectId
     : "";
   const companyName = db.companies.find((company) => company.id === companyId)?.name ?? "No company";
+  const siteLabel = (project: (typeof projectOptions)[number]) => `${project.name} — ${project.location}`;
   const selectedProjectOption = projectOptions.find((project) => project.id === selectorProjectId);
   const projectLabel = selectedProjectOption
-    ? `${selectedProjectOption.name} — ${selectedProjectOption.location}`
+    ? siteLabel(selectedProjectOption)
     : projectId ? "Viewing completed site history" : "No project selected";
   const [groupSearch, setGroupSearch] = useState({ projectId, value: "" });
   const groupSearchInput = useRef<HTMLInputElement>(null);
@@ -431,6 +432,8 @@ export function AppShell() {
       aria-label="Current project"
       title={projectLabel}
       searchable={projectOptions.length > 4}
+      displayValue={projectLabel}
+      fitContentMenu
       value={selectorProjectId}
       onChange={(event) => setProject(event.target.value)}
     >
@@ -439,7 +442,7 @@ export function AppShell() {
       )}
       {projectOptions.map((project) => (
         <option value={project.id} key={project.id}>
-          {project.name} — {project.location}
+          {siteLabel(project)}
         </option>
       ))}
     </SmartSelect>
@@ -828,7 +831,6 @@ export function AppShell() {
           <label className="project-selector">
             <span>Current project</span>
             <span className="mobile-project-control">
-              <span className="mobile-project-value" aria-hidden="true">{projectLabel}</span>
               {projectSelect()}
             </span>
           </label>
