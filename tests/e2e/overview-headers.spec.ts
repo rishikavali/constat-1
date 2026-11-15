@@ -123,7 +123,9 @@ test("Daily Work and custom groups expose the same small menu at mobile widths",
   await form.getByRole("button", { name: /New field 1/ }).click();
   await form.getByRole("textbox", { name: "Field name *" }).fill("Meals");
   await form.getByRole("button", { name: "Save metric" }).click();
-  await expect(page.getByRole("link", { name: /Meal count.*View records/ })).toBeVisible();
+  await expect(page.locator(".group-stat-card")
+    .filter({ has: page.getByRole("heading", { name: "Meal count" }) })
+    .getByRole("link", { name: "View records for Meal count" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Date range: 30 days/ })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

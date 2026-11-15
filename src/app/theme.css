@@ -963,6 +963,18 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .group-overview .group-stat-values dt { color: var(--muted); font-size: 11px; line-height: 1.35; }
 .tracking-shell .group-overview .group-stat-values dd { margin: 4px 0 0; font-size: 20px; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
 .tracking-shell .group-overview .group-stat-values dd .muted { font-size: 12px; font-weight: 400; }
+.tracking-shell .group-overview .custom-total-unit-line { display: block; }
+.tracking-shell .group-overview .custom-total-unit-line + .custom-total-unit-line { margin-top: 5px; }
+.tracking-shell .group-overview .custom-group-totals-toggle {
+  align-self: flex-start; min-height: 36px; margin-top: 9px; padding: 4px 0;
+  border: 0; background: transparent; color: var(--muted); font: inherit;
+  font-size: 12px; font-weight: 500; cursor: pointer;
+}
+.tracking-shell .group-overview .custom-group-totals-toggle:hover { color: var(--foreground); }
+.tracking-shell .group-overview .custom-group-totals-toggle:focus-visible,
+.tracking-shell .group-overview .custom-group-records-link:focus-visible { outline: 2px solid var(--foreground); outline-offset: 3px; }
+.tracking-shell .group-overview .custom-group-records-link { display: inline-flex; align-self: flex-start; gap: 4px; text-decoration: none; }
+.tracking-shell .group-overview .custom-group-records-link:hover { color: var(--foreground); text-decoration: underline; }
 .tracking-shell .group-overview .work-item-quantity-line { display: block; }
 .tracking-shell .group-overview .work-item-quantity-line + .work-item-quantity-line { margin-top: 5px; }
 .tracking-shell .group-overview .attendance-day-summary strong { display: block; font-size: 20px; line-height: 1.2; }
@@ -1081,6 +1093,9 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .tracking-shell .group-overview .group-stat-values--3 > div { padding-right: 0; }
   .tracking-shell .group-overview .group-stat-values--3 > div:not(:nth-child(3n + 1)) { padding-left: 6px; }
   .tracking-shell .group-overview .group-stat-values dd { font-size: 18px; }
+  .tracking-shell .group-overview .group-stat-values.custom-group-stat-values:not(.group-stat-values--1) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tracking-shell .group-overview .group-stat-values.custom-group-stat-values > div { padding-left: 0; padding-right: 8px; border-left: 0; }
+  .tracking-shell .group-overview .group-stat-values.custom-group-stat-values > div:nth-child(2n) { padding-left: 12px; padding-right: 0; border-left: 1px solid var(--border-strong); }
   body:has(.tracking-shell) .modal:not(.tracking-access-modal) {
     top: var(--dialog-visible-center-y, 50%);
     left: var(--dialog-visible-center-x, 50%);

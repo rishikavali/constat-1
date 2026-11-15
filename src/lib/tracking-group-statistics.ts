@@ -1,7 +1,7 @@
 import type { Database } from "./models";
 import type { CloudDomain } from "./supabase/operations";
 import { collectionDomain } from "./supabase/operations";
-import { customMetricSummaries } from "./custom-tracking";
+import { customMetricSummaries, metricParameters } from "./custom-tracking";
 import {
   defaultMetricConfiguration,
   defaultMetricRecords,
@@ -27,6 +27,7 @@ export type GroupMetric = ReturnType<
 >[number]["items"][number];
 export type MetricStatistic = {
   key: string;
+  fieldId?: string;
   label: string;
   unit: string;
   value: number | null;
@@ -87,14 +88,24 @@ export function groupMetricStatistics(
     note = "";
   if (item.id.startsWith("custom:")) {
     const id = item.id.slice(7);
+    const definition = db.customTrackingDefinitions.find(
+      (row) => row.projectId === site && row.id === id,
+    );
+    const fieldOrder = new Map(
+      (definition ? metricParameters(definition) : []).map((field, index) => [field.id, index]),
+    );
     dates = db.customTrackingEntries
       .filter((r) => r.projectId === site && r.definitionId === id && within(r))
       .map(recordDay);
-    for (const row of customMetricSummaries(db, site, from, to).filter(
-      (r) => r.definition.id === id,
-    ))
+    for (const row of customMetricSummaries(db, site, from, to)
+      .filter((result) => result.definition.id === id)
+      .sort((a, b) =>
+        (fieldOrder.get(a.parameterId) ?? Number.MAX_SAFE_INTEGER) -
+        (fieldOrder.get(b.parameterId) ?? Number.MAX_SAFE_INTEGER),
+      ))
       values.push({
         key: row.key,
+        fieldId: row.parameterId,
         label: row.name,
         unit: row.unit,
         value: row.count ? row.total : null,

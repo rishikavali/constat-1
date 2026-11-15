@@ -371,8 +371,9 @@ describe("tracking group summaries", () => {
     const html = render("quality");
     expect(html).toContain("Quality checks");
     expect(html.match(/class="tracking-workspace-group group-stat-card"/g)).toHaveLength(1);
-    expect(card(html, "/custom-tracking/note")).toContain("1 record in this period.");
-    expect(card(html, "/custom-tracking/note")).not.toContain("Received");
+    expect(html).toContain("<dt>Records</dt><dd><span class=\"custom-total-unit-line\">1</span></dd>");
+    expect(card(html, "/custom-tracking/note")).toContain("View records");
+    expect(html).not.toContain("Received");
     expect(render("empty")).toContain("No active metrics in this group");
   });
 
@@ -478,19 +479,23 @@ describe("tracking group summaries", () => {
     const result = summary("custom:earthwork");
     expect(result.values.map((r) => [r.unit, r.value])).toEqual([
       ["kg", 30],
-      ["hours", 5],
       ["m³", 20],
+      ["hours", 5],
     ]);
-    expect(result.values.map((r) => r.value)).toEqual(
-      customMetricSummaries(state.db, site, now, now).map((r) => r.total),
+    expect(result.values.map((r) => [r.unit, r.value])).toEqual(
+      expect.arrayContaining(customMetricSummaries(state.db, site, now, now).map((r) => [r.unit, r.total])),
     );
+    const html = render("new-group");
+    expect(html.match(/<dt>Quantity<\/dt>/g)).toHaveLength(1);
+    expect(html).toContain("30 kg");
+    expect(html).toContain("20 m³");
     current.parameters.forEach((p) => (p.showOnDashboard = false));
     expect(summary("custom:earthwork")).toMatchObject({
       count: 2,
       latest: now,
       values: [],
     });
-    expect(render("new-group")).toContain("2 records");
+    expect(render("new-group")).toContain("<dt>Records</dt><dd><span class=\"custom-total-unit-line\">2</span></dd>");
   });
   it("keeps preloaded material versions separated by unit and does not reinterpret historical quantities", () => {
     state.db.transactions = [];

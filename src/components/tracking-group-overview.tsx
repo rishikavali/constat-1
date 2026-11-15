@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import { number } from "@/lib/format";
 import { attendanceDayOverview, attendancePeriodOverview } from "@/lib/attendance-overview";
 import { recordedFieldLabel } from "@/lib/custom-record-presentation";
@@ -26,8 +26,43 @@ const materialMetricIds = new Set([
   "coarse-aggregate",
 ]);
 const movementKeys = ["received", "consumed", "net"] as const;
+const standardGroupIds = new Set(["Machinery", "Attendance", "Materials", "Accounts", "Daily Work", "Site Operations"]);
 type Summary = ReturnType<typeof groupMetricStatistics>;
 type WorkItemSummary = ReturnType<typeof workItemSummaryForRange> & { configuredUnit: string };
+type CardTotal = { key: string; label: string; values: MetricStatistic[] };
+
+function groupedCardTotals(values: MetricStatistic[]): CardTotal[] {
+  const grouped = new Map<string, CardTotal>();
+  for (const value of values) {
+    const key = value.fieldId ?? value.key;
+    const total = grouped.get(key) ?? { key, label: value.label, values: [] };
+    total.values.push(value);
+    grouped.set(key, total);
+  }
+  return [...grouped.values()];
+}
+
+function CustomStatisticValues({ totals }: { totals: CardTotal[] }) {
+  return (
+    <dl className={`group-stat-values group-stat-values--${Math.min(totals.length, 3)} custom-group-stat-values`}>
+      {totals.map((total) => {
+        const recorded = total.values.filter((value) => value.value !== null);
+        return (
+          <div key={total.key}>
+            <dt>{total.label}</dt>
+            <dd>{recorded.length ? recorded.map((value) => (
+              <span className="custom-total-unit-line" key={value.key}>
+                {value.unit === "₹" ? `₹${number(value.value!)}`
+                  : value.unit === "%" ? `${number(value.value!)}%`
+                    : `${number(value.value!)}${value.unit ? ` ${value.unit}` : ""}`}
+              </span>
+            )) : <span className="muted">No values</span>}</dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
 
 function presentedValues(item: GroupMetric, values: MetricStatistic[], multiDay: boolean) {
   if (item.id === "attendance")
@@ -136,6 +171,7 @@ function MetricCard({
   item,
   summary,
   materials,
+  customGroup,
   multiDay,
   attendanceDay,
   workItemSummary,
@@ -143,10 +179,13 @@ function MetricCard({
   item: GroupMetric;
   summary: Summary;
   materials: boolean;
+  customGroup: boolean;
   multiDay: boolean;
   attendanceDay?: ReturnType<typeof attendanceDayOverview>;
   workItemSummary?: WorkItemSummary;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const totalsId = useId();
   const materialCard = materials || materialMetricIds.has(item.id);
   const listMetric = ["machinery", "employees", "non-technical-employees"].includes(item.id);
   const displayValues = listMetric && summary.count
@@ -157,8 +196,38 @@ function MetricCard({
       ? materialMovement(summary.values)
       : { rows: [], other: summary.values };
   const guidance = cardGuidance(item, summary, multiDay);
+  const customTotals = customGroup ? groupedCardTotals(summary.values) : [];
   return (
     <div className="tracking-workspace-group group-stat-card">
+      {customGroup ? (
+        <>
+          <h3>{item.label}</h3>
+          {customTotals.length ? (
+            !summary.count ? (
+              <p className="hint">No records for this period.</p>
+            ) : (
+              <div id={totalsId}>
+                <CustomStatisticValues totals={expanded ? customTotals : customTotals.slice(0, 3)} />
+              </div>
+            )
+          ) : (
+            <CustomStatisticValues totals={[{ key: "records", label: "Records", values: [
+              { key: "records", label: "Records", unit: "", value: summary.count },
+            ] }]} />
+          )}
+          {summary.count > 0 && customTotals.length > 3 && (
+            <button className="custom-group-totals-toggle" type="button"
+              aria-expanded={expanded} aria-controls={totalsId}
+              onClick={() => setExpanded((open) => !open)}>
+              {expanded ? "Show less" : `Show ${customTotals.length - 3} more totals`}
+            </button>
+          )}
+          <Link className="group-stat-records custom-group-records-link" href={item.href}
+            aria-label={`View records for ${item.label}`}>
+            View records <span aria-hidden="true">→</span>
+          </Link>
+        </>
+      ) : (
       <Link className="group-stat-link" href={item.href}>
       <h3>{item.label}</h3>
       {materialCard ? (
@@ -237,6 +306,7 @@ function MetricCard({
         {item.id === "work-log" ? "Open Work Sheet" : item.id === "daily-work-notes" ? "Open Work Diary" : "View records"} <span aria-hidden="true">→</span>
       </span>
       </Link>
+      )}
       {guidance && <OverviewInfo label={item.label}>{guidance}</OverviewInfo>}
     </div>
   );
@@ -257,7 +327,8 @@ export function TrackingGroupOverview({
   const { from, to, period } = useReportingPeriod();
   const multiDay = period.preset === "All time" || from !== to;
   const materials = groupId === "Materials";
-  const active = useMemo(() => activeGroupMetrics(db, items).filter(item => hasActivitySummary(db, projectId, item.id)), [db, items, projectId]);
+  const customGroup = !standardGroupIds.has(groupId);
+  const active = useMemo(() => activeGroupMetrics(db, items).filter(item => customGroup || hasActivitySummary(db, projectId, item.id)), [db, items, projectId, customGroup]);
   const summaries = useMemo(
     () => active.map((item) => {
       const definition = item.id.startsWith("custom:")
@@ -302,6 +373,7 @@ export function TrackingGroupOverview({
                 summary={summary}
                 workItemSummary={workItemSummary}
                 materials={materials}
+                customGroup={customGroup}
                 multiDay={multiDay}
                 attendanceDay={item.id === "attendance" && !multiDay
                   ? attendanceDayOverview(
