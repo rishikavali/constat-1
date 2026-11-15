@@ -9,7 +9,7 @@ import { workItemCurrentRate, workItemPricedTotalsForRange, workItemTotalsForRan
 type Item = { id: string; label: string; href: string; definition: CustomTrackingDefinition };
 type Line = { unit: string; quantity: number | null; rate: number | null; value: number | null };
 
-export function WorkValueTable({ items, entries, rateEvents, from = "", to = "", canViewValues, canEditRates, quantityHeading = "Quantity" }: {
+export function WorkValueTable({ items, entries, rateEvents, from = "", to = "", canViewValues, canEditRates, quantityHeading = "Quantity executed" }: {
   items: Item[]; entries: CustomTrackingEntry[]; rateEvents: WorkItemRateEvent[]; from?: string; to?: string;
   canViewValues: boolean; canEditRates: boolean; quantityHeading?: string;
 }) {

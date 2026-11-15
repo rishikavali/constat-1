@@ -1415,6 +1415,9 @@ export function StoreProvider({
     initialRate?: { unit: string; rate: number },
   ) {
     if (modeRef.current === "demo") {
+      if (initialRate && (auth.getSnapshot().user?.role !== "super_admin" ||
+        definition.projectId !== resolveDemoProjectSelection(repo.getSnapshot(), selectionRef.current)))
+        throw new Error("Only the selected site's Super Admin can set work rates.");
       repo.saveTrackingMetric(definition, group);
       if (initialRate) repo.save("workItemRateEvents", { id: newId(), projectId: definition.projectId,
         definitionId: definition.id, unit: initialRate.unit, rate: initialRate.rate, effectiveAt: new Date().toISOString() });
@@ -1487,6 +1490,9 @@ export function StoreProvider({
   }
   async function setWorkItemRate(projectId: string, definitionId: string, unit: string, rate: number) {
     if (modeRef.current === "demo") {
+      if (auth.getSnapshot().user?.role !== "super_admin" ||
+        projectId !== resolveDemoProjectSelection(repo.getSnapshot(), selectionRef.current))
+        throw new Error("Only the selected site's Super Admin can set work rates.");
       repo.save("workItemRateEvents", { id: newId(), projectId, definitionId, unit, rate, effectiveAt: new Date().toISOString() });
       return;
     }
