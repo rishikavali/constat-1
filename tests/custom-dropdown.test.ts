@@ -9,7 +9,7 @@ import {
   type CustomTrackingDefinition, type CustomTrackingEntry,
 } from "../src/lib/custom-tracking";
 import {
-  dropdownFieldLabel, inlineDropdownValue, linkActivityListField, linkedActivitySourceLists, linkedFieldValue, linkedMetricChoices,
+  dropdownFieldLabel, inlineDropdownValue, linkedListField, linkedActivitySourceLists, linkedFieldValue, linkedMetricChoices,
   linkedMetricSources, validateLinkedDropdownRecord,
 } from "../src/lib/linked-metric";
 import { siteTrackingWorkspace } from "../src/lib/tracking-workspace";
@@ -124,14 +124,11 @@ describe("custom metric dropdowns", () => {
     expect(sources.map(source => source.name)).toEqual(["Piers", "Piling rigs"]);
     expect(sources.every(source => source.groupId === "bridge-works")).toBe(true);
     expect(sources.some(source => ["machinery", "employees", "non-technical-employees"].includes(source.id))).toBe(false);
-    const first = linkActivityListField(pour.parameters!, "", sources[0], "linked-pier");
-    expect(first[0]).toMatchObject({ id: "linked-pier", dataType: "dropdown", required: true,
+    const first = [linkedListField(sources[0], "linked-pier"), ...pour.parameters!];
+    expect(first[0]).toMatchObject({ id: "linked-pier", name: "Piers", dataType: "dropdown", required: true,
       sourceMetricId: `custom:${registerId}` });
-    expect(linkActivityListField([{ id: "starter", name: "", dataType: "number", unit: "", required: true,
-      showOnDashboard: false }], "", sources[0], "linked-pier")).toHaveLength(1);
-    expect(linkActivityListField(first, sources[0].id, sources[0], "unused")).toEqual(first);
-    const replaced = linkActivityListField(first, sources[0].id, sources[1], "unused");
-    expect(replaced[0]).toMatchObject({ id: "linked-pier", sourceMetricId: `custom:${otherId}` });
+    expect(linkedListField(sources[1], "linked-rig")).toMatchObject({
+      id: "linked-rig", name: "Piling rigs", sourceMetricId: `custom:${otherId}` });
     db.customTrackingDefinitions[2] = { ...pour, parameters: first };
     expect(linkedActivitySourceLists(db, site)[`custom:${logId}`]).toEqual([sources[0]]);
   });
@@ -155,18 +152,22 @@ describe("custom metric dropdowns", () => {
     const duplicate = linkedFieldValue(`custom:${registerId}`, choices[2]);
     expect(JSON.parse(first).recordId).toBe(recordId);
     expect(first).not.toBe(duplicate);
-    const linked = { id: "pier", name: "Select from Piers", dataType: "dropdown" as const, unit: "",
+    const linked = { id: "pier", name: "Pier Number", dataType: "dropdown" as const, unit: "",
       required: true, showOnDashboard: false, sourceMetricId: `custom:${registerId}`, choices: [] };
     expect(dropdownFieldLabel(db, site, linked, first, null)).toBe("P1");
     const savedPour = entry(site, logId, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "2026-11-13", { pier: first },
       definition(site, logId, "Concrete Pour Log", [linked]));
     expect(dropdownFieldLabel(db, site, linked, savedPour.values?.pier, null)).toBe("P1");
     const html = renderToStaticMarkup(createElement(MetricParametersEditor, {
-      parameters: [linked], setParameters: () => {}, expandedId: "pier", setExpandedId: () => {}, linkSources: [],
+      parameters: [linked], setParameters: () => {}, expandedId: "pier", setExpandedId: () => {},
+      linkSources: [{ id: `custom:${registerId}`, name: "Piers", groupId: "bridge-works" }],
+      linkGroupName: "Bridge Works",
     }));
+    expect(html).toContain("Pier Number");
+    expect(html).toContain("From Piers · Required");
     expect(html).toContain("Source list");
     expect(html).toContain("Choose a list in this group");
-    expect(html).toContain("No lists available in this group.");
+    expect(html).not.toContain("Lists in Bridge Works");
   });
 
   it("lets an activity editor select P2 without granting writes to its source list", () => {

@@ -312,6 +312,7 @@ test("Daily Attendance fields stay editable while older records remain readable"
   await page.setViewportSize({ width: 390, height: 844 });
   await form.getByRole("button", { name: /Notes.*Text.*Required/ }).click();
   await form.getByRole("button", { name: "Add field" }).click();
+  await page.getByRole("menu", { name: "Add field" }).getByRole("menuitem", { name: "Number" }).click();
   const newField = form.getByRole("button", { name: /New field 5.*Required/ });
   await expect(newField).toHaveAttribute("aria-expanded", "true");
   await expect(form.getByRole("textbox", { name: "Field name *" })).toBeFocused();

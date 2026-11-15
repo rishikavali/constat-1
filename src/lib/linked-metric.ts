@@ -8,28 +8,9 @@ import { trackingMetricRole, visibleTrackingGroups } from "./tracking-group-navi
 export type LinkedSource = { id: string; name: string; groupId: string };
 export type LinkedChoice = { id: string; label: string; pickerLabel: string; active: boolean };
 
-// The shortcut edits the same versioned Dropdown field as Edit form. Reusing
-// its ID keeps existing entry snapshots and links intact.
-export function linkActivityListField(
-  parameters: TrackingParameter[], currentSourceId: string,
-  source: LinkedSource | null, newFieldId: string,
-): TrackingParameter[] {
-  const current = parameters.find(field => field.dataType === "dropdown" && field.sourceMetricId === currentSourceId);
-  if (!source) {
-    return current && parameters.length > 1 ? parameters.filter(field => field.id !== current.id) : parameters;
-  }
-  const matching = parameters.find(field => field.dataType === "dropdown" && field.sourceMetricId === source.id);
-  if (matching) return current && current.id !== matching.id
-    ? parameters.filter(field => field.id !== current.id) : parameters;
-  if (current) return parameters.map(field => field.id === current.id
-    ? { ...field, sourceMetricId: source.id,
-        name: field.name.startsWith("Select from ") ? `Select from ${source.name}` : field.name }
-    : field);
-  const untouchedStarter = parameters.length === 1 && !parameters[0].name.trim() &&
-    parameters[0].dataType === "number" && !parameters[0].unit;
-  return [{ id: newFieldId, name: `Select from ${source.name}`, dataType: "dropdown",
-    unit: "", required: true, showOnDashboard: false, sourceMetricId: source.id, choices: [] },
-    ...(untouchedStarter ? [] : parameters)];
+export function linkedListField(source: LinkedSource, id: string): TrackingParameter {
+  return { id, name: source.name, dataType: "dropdown", unit: "", required: true,
+    showOnDashboard: false, sourceMetricId: source.id, choices: [] };
 }
 
 const supportedBuiltIns = new Set(["machinery", "employees", "non-technical-employees"]);

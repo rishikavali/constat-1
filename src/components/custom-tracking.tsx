@@ -36,7 +36,7 @@ import { TrackingWorkspaceSettings } from "./tracking-workspace";
 import { invalidTrackingField, MetricParametersEditor, newParameter } from "./tracking-parameters";
 import { isWorkItem } from "@/lib/work-sheet";
 import { WorkItemRecordsPage } from "./work-sheet";
-import { dropdownFieldLabel, inlineDropdownValue, linkActivityListField, linkedFieldValue, linkedMetricChoices, linkedMetricSources, parseDropdownValue } from "@/lib/linked-metric";
+import { dropdownFieldLabel, inlineDropdownValue, linkedFieldValue, linkedMetricChoices, linkedMetricSources, parseDropdownValue } from "@/lib/linked-metric";
 
 export function MetricForm({
   projectId,
@@ -64,15 +64,15 @@ export function MetricForm({
       (row) => row.definitionId === definition?.id,
     )?.group ?? initialGroup,
   );
-  const allLinkSources = linkedMetricSources(db, projectId, null, definition?.id);
-  const linkSources = allLinkSources.filter(source => source.groupId === group);
+  const knownLinkSources = linkedMetricSources(db, projectId, null, definition?.id);
+  const linkSources = knownLinkSources.filter(source => source.groupId === group);
+  const groupName = workspaceTrackingGroups(siteTrackingWorkspace(db, projectId)).find(item => item.id === group)?.name ?? "this group";
   const [status, setStatus] = useState(definition?.status ?? "Active");
   const workItem = !!definition && isWorkItem(definition);
   const [metricRole, setMetricRole] = useState(definition?.metricRole ?? "activity");
   const [parameters, setParameters] = useState<TrackingParameter[]>(() =>
     definition ? metricParameters(definition) : [newParameter()],
   );
-  const linkedListId = parameters.find(field => field.dataType === "dropdown" && field.sourceMetricId)?.sourceMetricId ?? "";
   const [initialDraft] = useState(() => ({ name, description, group, status, metricRole, parameters }));
   const changed = JSON.stringify({ name, description, group, status, metricRole, parameters }) !== JSON.stringify(initialDraft);
   const [detailsOpen, setDetailsOpen] = useState(!definition);
@@ -137,7 +137,7 @@ export function MetricForm({
       open
       onClose={onClose}
       title={definition ? name : workMetric ? "Add tracking metric" : "Add metric"}
-      description={`${workspaceTrackingGroups(siteTrackingWorkspace(db, projectId)).find((item) => item.id === group)?.name ?? "This group"} · ${metricRole === "register" && !workItem ? "List" : "Activity"}`}
+      description={`${groupName} · ${metricRole === "register" && !workItem ? "List" : "Activity"}`}
     >
       <form className="metric-configuration-form" onSubmit={submit} noValidate>
         <div className="metric-configuration-scroll">
@@ -197,35 +197,13 @@ export function MetricForm({
             </Field>
           )}
           </div></details>
-          {metricRole === "activity" && !workItem && <Field label="Link a list">
-            <SmartSelect value={linkedListId} onChange={event => {
-              const sourceId = event.target.value;
-              if (!sourceId && linkedListId && parameters.length === 1) {
-                setError("Add another field before removing the only linked field.");
-                return;
-              }
-              const source = linkSources.find(item => item.id === sourceId) ?? null;
-              if (sourceId && !source) return;
-              if (source && !parameters.some(field => field.sourceMetricId === source.id) &&
-                !parameters.some(field => field.sourceMetricId === linkedListId) && parameters.length >= 20) {
-                setError("Field limit reached. Remove a field before linking a list.");
-                return;
-              }
-              setParameters(rows => linkActivityListField(rows, linkedListId, source, newId()));
-              setError("");
-            }}>
-              <option value="">No list linked</option>
-              {linkedListId && !linkSources.some(source => source.id === linkedListId) &&
-                <option value={linkedListId}>{allLinkSources.find(source => source.id === linkedListId)?.name ?? "Earlier list"} (outside this group)</option>}
-              {linkSources.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}
-            </SmartSelect>
-            {linkSources.length === 0 && <small className="hint">No lists available in this group.</small>}
-          </Field>}
           <MetricParametersEditor
             parameters={parameters}
             setParameters={setParameters}
             reorderable
-            linkSources={linkSources}
+            linkSources={metricRole === "activity" && !workItem ? linkSources : []}
+            knownLinkSources={knownLinkSources}
+            linkGroupName={groupName}
             invalidField={invalidField}
             expandedId={expandedField}
             setExpandedId={setExpandedField}
@@ -363,9 +341,7 @@ function EntryForm({
           {orderedEntryFields.map((p) => (
             <Field
               key={p.id}
-              label={p.sourceMetricId
-                ? `Select from ${permittedSources.find(source => source.id === p.sourceMetricId)?.name ?? p.name.replace(/^Select from /, "")}`
-                : recordedFieldLabel(p)}
+              label={recordedFieldLabel(p)}
               required={p.required}
             >
               {p.dataType === "dropdown" ? (() => {

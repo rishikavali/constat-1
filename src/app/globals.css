@@ -2772,6 +2772,11 @@ main:has(.dashboard-page) { background: #fff; }
 .metric-parameter-content[hidden] { display: none; }
 .metric-configuration-form > .form-actions { flex: 0 0 auto; align-items: center; margin-top: 0; background: var(--surface); border-top-color: var(--border); padding: 14px 0 0; }
 .metric-configuration-form .metric-add-field { justify-self: start; min-height: 40px; padding-inline: 4px 10px; color: var(--foreground); font-weight: 400; }
+.metric-fields-editor .metric-add-field { justify-self: start; }
+.metric-add-field-menu { min-width: 205px; max-width: min(320px, calc(100vw - 24px)); max-height: min(440px, calc(100dvh - 48px)); overflow-y: auto; }
+.metric-add-field-menu [role="menuitem"] { min-height: 42px; overflow-wrap: anywhere; }
+.metric-add-field-separator { height: 1px; margin: 5px 8px; background: var(--border); }
+.metric-add-field-label { padding: 7px 10px 4px; color: var(--muted); font-size: 12px; }
 .metric-configuration-form .field { font-weight: 400; }
 .metric-form-future-note { flex: 1 1 auto; margin: 0 auto 0 0; color: var(--muted); font-size: 12px; }
 .metric-parameter-options .tracking-checkbox { padding: 0; border: 0; align-items: center; font-size: 13px; }

@@ -1,5 +1,6 @@
 "use client";
 import { SmartSelect } from "./smart-select";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Plus, Trash2, ArrowUp, ArrowDown, ChevronDown } from "lucide-react";
 import {
   customTrackingDataTypes,
@@ -9,7 +10,7 @@ import {
 import { newId } from "@/lib/id";
 import { Button, Field } from "./ui";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import type { LinkedSource } from "@/lib/linked-metric";
+import { linkedListField, type LinkedSource } from "@/lib/linked-metric";
 export const newParameter = (): TrackingParameter => ({
   id: newId(),
   name: "",
@@ -38,6 +39,8 @@ export function MetricParametersEditor({
   defaultFields = false,
   reorderable = false,
   linkSources,
+  knownLinkSources,
+  linkGroupName,
   invalidField,
   expandedId,
   setExpandedId,
@@ -50,12 +53,15 @@ export function MetricParametersEditor({
   defaultFields?: boolean;
   reorderable?: boolean;
   linkSources?: LinkedSource[];
+  knownLinkSources?: LinkedSource[];
+  linkGroupName?: string;
   invalidField?: { id: string; key?: string; nonce: number };
   expandedId: string | null;
   setExpandedId: Dispatch<SetStateAction<string | null>>;
 }) {
-  const [focusId, setFocusId] = useState<string | null>(null);
+  const [menuContainer, setMenuContainer] = useState<HTMLElement>();
   const listRef = useRef<HTMLDivElement>(null);
+  const pendingFocusId = useRef<string | null>(null);
   useEffect(() => {
     if (!invalidField || expandedId !== invalidField.id) return;
     const frame = requestAnimationFrame(() => {
@@ -66,21 +72,18 @@ export function MetricParametersEditor({
     });
     return () => cancelAnimationFrame(frame);
   }, [expandedId, invalidField]);
-  useEffect(() => {
-    if (!focusId || expandedId !== focusId) return;
-    const frame = requestAnimationFrame(() => {
-      const row = Array.from(listRef.current?.querySelectorAll<HTMLElement>("[data-field-id]") ?? [])
-        .find(element => element.dataset.fieldId === focusId);
-      const target = row?.querySelector<HTMLElement>("[data-field-control=name]");
-      target?.focus();
-      setFocusId(null);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [expandedId, focusId]);
   const update = (id: string, changes: Partial<TrackingParameter>) =>
     setParameters((rows) =>
       rows.map((row) => (row.id === id ? { ...row, ...changes } : row)),
     );
+  const availableLists = (linkSources ?? []).filter(source =>
+    !parameters.some(field => field.dataType === "dropdown" && field.sourceMetricId === source.id));
+  const addField = (field: TrackingParameter) => {
+    if (parameters.length >= maxParameters) return;
+    setParameters(rows => [...rows, field]);
+    setExpandedId(field.id);
+    pendingFocusId.current = field.id;
+  };
   const renderParameters = (rows: TrackingParameter[]) =>
     rows.map((parameter) => {
       const index = parameters.findIndex((p) => p.id === parameter.id);
@@ -91,7 +94,10 @@ export function MetricParametersEditor({
           <button type="button" className="metric-parameter-toggle" aria-expanded={expanded}
             aria-controls={`tracking-field-${parameter.id}`} onClick={() => setExpandedId(expanded ? null : parameter.id)}>
             <span className="metric-parameter-name">{parameter.name || `New field ${index + 1}`}</span>
-            <span className="metric-parameter-summary">{customTrackingTypeLabels[parameter.dataType]}{parameter.unit ? ` · ${parameter.unit}` : ""} · {parameter.required ? "Required" : "Optional"}</span>
+            <span className="metric-parameter-summary">{parameter.sourceMetricId
+              ? `From ${knownLinkSources?.find(source => source.id === parameter.sourceMetricId)?.name
+                ?? linkSources?.find(source => source.id === parameter.sourceMetricId)?.name ?? "earlier list"}`
+              : customTrackingTypeLabels[parameter.dataType]}{parameter.unit ? ` · ${parameter.unit}` : ""} · {parameter.required ? "Required" : "Optional"}</span>
             <ChevronDown size={16} aria-hidden="true" />
           </button>
           <div id={`tracking-field-${parameter.id}`} className="metric-parameter-content" hidden={!expanded}>
@@ -280,21 +286,44 @@ export function MetricParametersEditor({
       </div>
       <div className="metric-parameter-list">{renderParameters(parameters)}</div>
       {parameters.length >= maxParameters && <p className="tracking-guidance" role="status">Field limit reached. Remove a field before adding another.</p>}
-      <Button
-        type="button"
-        variant="ghost"
-        className="metric-add-field"
-        disabled={parameters.length >= maxParameters}
-        onClick={() => {
-          if (parameters.length >= maxParameters) return;
-          const field = { ...newParameter(), required: !defaultFields };
-          setParameters(rows => [...rows, field]);
-          setExpandedId(field.id);
-          setFocusId(field.id);
-        }}
-      >
-        <Plus size={16} /> Add field
-      </Button>
+      <DropdownMenu.Root modal={false} onOpenChange={open => {
+        if (open) setMenuContainer(listRef.current?.closest<HTMLElement>(".modal") ?? document.body);
+      }}>
+        <DropdownMenu.Trigger asChild>
+          <Button type="button" variant="ghost" className="metric-add-field"
+            disabled={parameters.length >= maxParameters}>
+            <Plus size={16} /> Add field
+          </Button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal container={menuContainer}>
+          <DropdownMenu.Content className="compact-record-menu metric-add-field-menu" align="start"
+            sideOffset={5} collisionPadding={8} aria-label="Add field"
+            onCloseAutoFocus={event => {
+              const id = pendingFocusId.current;
+              if (!id) return;
+              event.preventDefault();
+              requestAnimationFrame(() => {
+                const row = Array.from(listRef.current?.querySelectorAll<HTMLElement>("[data-field-id]") ?? [])
+                  .find(element => element.dataset.fieldId === id);
+                row?.querySelector<HTMLElement>("[data-field-control=name]")?.focus();
+                pendingFocusId.current = null;
+              });
+            }}>
+            {customTrackingDataTypes.filter(type => type !== "dropdown" || linkSources !== undefined).map(type =>
+              <DropdownMenu.Item key={type} onSelect={() => addField({ ...newParameter(),
+                dataType: type, required: !defaultFields,
+                choices: type === "dropdown" ? [{ id: newId(), label: "" }] : undefined })}>
+                {customTrackingTypeLabels[type]}
+              </DropdownMenu.Item>)}
+            {availableLists.length > 0 && <>
+              <DropdownMenu.Separator className="metric-add-field-separator" />
+              <DropdownMenu.Label className="metric-add-field-label">Lists in {linkGroupName ?? "this group"}</DropdownMenu.Label>
+              {availableLists.map(source => <DropdownMenu.Item key={source.id}
+                onSelect={() => addField(linkedListField(source, newId()))}>{source.name}</DropdownMenu.Item>)}
+            </>}
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
     </div>
   );
 }
