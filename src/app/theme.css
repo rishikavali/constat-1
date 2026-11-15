@@ -1281,6 +1281,40 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .machinery-usage-row-fields > :last-child { grid-column: 1 / -1; }
   .machinery-usage-list { max-height: 55vh; }
 }
+.tracking-shell .machinery-usage-records-table table { width: 100%; table-layout: fixed; }
+.tracking-shell .machinery-usage-records-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
+.tracking-shell .machinery-usage-records-table :is(th, td):nth-child(1) { width: 22%; }
+.tracking-shell .machinery-usage-records-table :is(th, td):nth-child(2) { width: 54%; }
+.tracking-shell .machinery-usage-records-table :is(th, td):nth-child(3) { width: 12%; padding-right: 4px; text-align: right; font-variant-numeric: tabular-nums; }
+.tracking-shell .machinery-usage-records-table :is(th, td):nth-child(4) { width: 12%; padding-left: 8px; text-align: left; color: var(--muted); }
+.machinery-usage-day-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.machinery-usage-day-link:hover { text-decoration: underline; }
+.machinery-usage-day-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.machinery-usage-other-days { margin-top: 12px; color: var(--muted); font-size: 12px; }
+.machinery-usage-other-days summary { cursor: pointer; }
+.machinery-usage-other-days ul { margin: 8px 0 0; padding-left: 18px; }
+.machinery-usage-other-days button { padding: 5px 0; border: 0; background: none; color: var(--foreground); font: inherit; cursor: pointer; }
+.machinery-usage-other-days button:hover { text-decoration: underline; }
+.machinery-usage-primary { display: grid; grid-template-columns: minmax(0, 2fr) minmax(100px, 1fr) minmax(125px, 1fr); align-items: end; gap: 12px; }
+.machinery-usage-primary .field { min-width: 0; }
+.machinery-usage-static { display: flex; align-items: center; min-height: 42px; padding: 0 11px; border: 1px solid var(--border); border-radius: 6px; color: var(--foreground); }
+.machinery-usage-row-tools { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
+.machinery-usage-row-tools button { padding: 2px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.machinery-usage-row-tools button:hover { color: var(--foreground); text-decoration: underline; }
+.machinery-usage-row-tools button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.machinery-usage-readings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; margin-top: 10px; }
+.machinery-usage-readings :is(.machinery-usage-calculation, .form-error) { grid-column: 1 / -1; margin: 0; }
+.machinery-usage-row > .field { margin-top: 10px; }
+.machinery-usage-add-machine { margin-top: 10px; }
+@media (max-width: 640px) {
+  .tracking-shell .machinery-usage-records-table :is(th, td) { padding-inline: 5px; font-size: 11px; }
+  .tracking-shell .machinery-usage-records-table :is(th, td):nth-child(1) { width: 27%; }
+  .tracking-shell .machinery-usage-records-table :is(th, td):nth-child(2) { width: 34%; }
+  .tracking-shell .machinery-usage-records-table :is(th, td):nth-child(3) { width: 16%; padding-right: 4px; }
+  .tracking-shell .machinery-usage-records-table :is(th, td):nth-child(4) { width: 23%; padding-left: 8px; }
+  .machinery-usage-primary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .machinery-usage-primary > :first-child { grid-column: 1 / -1; }
+}
 .work-boq-table { width: 100%; min-width: 610px; border-collapse: collapse; table-layout: fixed; }
 .work-boq-table th, .work-boq-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
 .work-boq-table tr:last-child td { border-bottom: 0; }
