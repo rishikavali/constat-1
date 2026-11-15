@@ -2436,9 +2436,6 @@ main:has(.dashboard-page) { background: #fff; }
 .dashboard-standing-results .dashboard-standing-section { min-width: 0; }
 .dashboard-standing-section .section-heading { margin: 0 0 7px; }
 .dashboard-standing-section .stats-grid { margin-bottom: 0; }
-.dashboard-work-list { border-top: 1px solid var(--dashboard-line); }
-.dashboard-work-list li { padding: 8px 12px; font-size: 14px; }
-.dashboard-work-list strong { white-space: normal; text-align: right; font-size: 15px; }
 .dashboard-core-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 14px; }
 .dashboard-standing-stat-link { display: block; min-width: 0; }
 .dashboard-standing-stat-link .stat { height: 100%; padding: 14px 18px; border: 0; background: var(--dashboard-panel); }
@@ -2456,14 +2453,23 @@ main:has(.dashboard-page) { background: #fff; }
 .dashboard-resource-link { display: grid; gap: 7px; min-height: 42px; color: var(--foreground); font-size: 14px; }
 .dashboard-resource-link:hover { text-decoration: underline; }
 .dashboard-resource-link strong { display: inline-flex; align-items: center; gap: 5px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] .table-scroll { border: 0; border-radius: 0; background: transparent; }
-.dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] th { background: var(--dashboard-panel); color: var(--foreground); }
-.dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] tbody tr,
-.dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] tbody tr:hover { background: var(--dashboard-paper); }
-.dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] td { border-bottom: 1px solid var(--dashboard-line); }
+.dashboard-overview :is([aria-labelledby="dashboard-work-executed-title"], [aria-labelledby="dashboard-material-inventory-title"]) .table-scroll { border: 0; border-radius: 0; background: transparent; }
+.dashboard-overview :is([aria-labelledby="dashboard-work-executed-title"], [aria-labelledby="dashboard-material-inventory-title"]) th { background: var(--dashboard-panel); color: var(--foreground); }
+.dashboard-overview :is([aria-labelledby="dashboard-work-executed-title"], [aria-labelledby="dashboard-material-inventory-title"]) tbody tr,
+.dashboard-overview :is([aria-labelledby="dashboard-work-executed-title"], [aria-labelledby="dashboard-material-inventory-title"]) tbody tr:hover { background: var(--dashboard-paper); }
+.dashboard-overview :is([aria-labelledby="dashboard-work-executed-title"], [aria-labelledby="dashboard-material-inventory-title"]) td { border-bottom: 1px solid var(--dashboard-line); }
 .dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] th:nth-child(n+2):nth-child(-n+4),
 .dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] td:nth-child(n+2):nth-child(-n+4) { text-align: right; }
 .dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] td:nth-child(4) strong { font-weight: 700; }
+.dashboard-work-table table { table-layout: fixed; white-space: normal; }
+.dashboard-work-name-column { width: 50%; }
+.dashboard-work-quantity-column { width: 24%; }
+.dashboard-work-unit-column { width: 26%; }
+.dashboard-work-table .dashboard-work-item-cell,
+.dashboard-work-table td:last-child { overflow-wrap: anywhere; vertical-align: top; }
+.dashboard-work-table .dashboard-work-number { text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dashboard-work-table .dashboard-work-number strong { font-weight: 700; }
+.dashboard-work-table td:last-child { color: var(--muted); }
 .dashboard-secondary-lines { display: grid; gap: 0; }
 .dashboard-recordline { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 18px; padding: 10px 1px; border-bottom: 1px solid var(--dashboard-line); font-size: 13px; }
 .dashboard-recordline strong { display: inline-flex; align-items: center; gap: 5px; font-weight: 625; font-variant-numeric: tabular-nums; }
@@ -2497,10 +2503,9 @@ main:has(.dashboard-page) { background: #fff; }
   .dashboard-standing-resources > .dashboard-standing-section,
   .dashboard-standing-resources > .dashboard-standing-section:first-child { padding: 12px 0; border-left: 0; border-top: 1px solid var(--dashboard-line); }
   .dashboard-standing-resources > .dashboard-standing-section:last-child { padding-bottom: 0; }
-  .dashboard-work-list li { padding: 8px 0; }
   .dashboard-core-stats .dashboard-standing-stat-link .stat { padding: 13px; }
-  .dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] th,
-  .dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] td { padding: 10px 5px; }
+  .dashboard-overview :is([aria-labelledby="dashboard-work-executed-title"], [aria-labelledby="dashboard-material-inventory-title"]) th,
+  .dashboard-overview :is([aria-labelledby="dashboard-work-executed-title"], [aria-labelledby="dashboard-material-inventory-title"]) td { padding: 10px 5px; }
   .dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] td:first-child { white-space: normal; overflow-wrap: anywhere; }
   .report-linked-date { width: 100%; margin-left: 0; }
 }

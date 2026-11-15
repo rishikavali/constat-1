@@ -1426,7 +1426,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   border-color: var(--dashboard-line);
   box-shadow: none;
 }
-:root[data-theme="dark"] .app-shell .dashboard-page [aria-labelledby="dashboard-material-inventory-title"] .table-scroll {
+:root[data-theme="dark"] .app-shell .dashboard-page :is([aria-labelledby="dashboard-work-executed-title"], [aria-labelledby="dashboard-material-inventory-title"]) .table-scroll {
   background: transparent;
 }
 :root[data-theme="dark"] .app-shell .dashboard-page .dashboard-work-executed .panel {

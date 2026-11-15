@@ -31,10 +31,6 @@ function DomainFeedback({ domain, label, status }: { domain: CloudDomain; label:
   </div>;
 }
 
-const quantityText = (totals: { unit: string; quantity: number }[]) => totals.length
-  ? <>{totals.map((row, index) => <span key={`${row.unit}:${index}`}>{index > 0 && " · "}{number(row.quantity)}{row.unit && <> <span className="dashboard-quantity-unit">{row.unit}</span></>}</span>)}</>
-  : "—";
-
 export function DashboardStandingResults({
   projectId,
   options,
@@ -96,9 +92,19 @@ export function DashboardStandingResults({
       <div className="section-heading"><h2 id="dashboard-work-executed-title">Work executed in period</h2>
         {canViewWorkSheet && <Link href="/work-log">Open Work Sheet <ArrowUpRight size={15} /></Link>}</div>
       {customStatus !== "ready" ? <DomainFeedback domain="customTracking" label="Work items" status={customStatus} /> : selectedWorkItems.length ?
-        <ul className="dashboard-compact-list dashboard-work-list">{selectedWorkItems.map(item => <li key={item.id}>
-          <Link href={item.href}>{item.label}</Link><strong>{quantityText(workItemTotalsForRange(item.definition, db.customTrackingEntries, from, to))}</strong>
-        </li>)}</ul> : <div className="panel dashboard-standing-empty">No work items yet.</div>}
+        <div className="panel table-scroll dashboard-work-table"><table>
+          <colgroup><col className="dashboard-work-name-column" /><col className="dashboard-work-quantity-column" /><col className="dashboard-work-unit-column" /></colgroup>
+          <thead><tr><th scope="col">Work item</th><th className="dashboard-work-number" scope="col">Quantity</th><th scope="col">Unit</th></tr></thead>
+          <tbody>{selectedWorkItems.flatMap(item => {
+            const totals = workItemTotalsForRange(item.definition, db.customTrackingEntries, from, to);
+            const rows = totals.length ? totals : [{ unit: "", quantity: null }];
+            return rows.map((row, index) => <tr key={`${item.id}:${row.unit}:${index}`}>
+              {index === 0 && <td className="dashboard-work-item-cell" rowSpan={rows.length}><Link href={item.href}>{item.label}</Link></td>}
+              <td className="dashboard-work-number"><strong>{row.quantity === null ? "—" : number(row.quantity)}</strong></td>
+              <td className="muted">{row.unit || "—"}</td>
+            </tr>);
+          })}</tbody>
+        </table></div> : <div className="panel dashboard-standing-empty">No work items yet.</div>}
     </section>}
 
     {(show("workforce:present") || show("workforce:labour") || show("diesel:filled") || show("diesel:cost")) &&
