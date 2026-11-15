@@ -60,6 +60,7 @@ export function MetricParametersEditor({
   setExpandedId: Dispatch<SetStateAction<string | null>>;
 }) {
   const [menuContainer, setMenuContainer] = useState<HTMLElement>();
+  const [menuOpen, setMenuOpen] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const pendingFocusId = useRef<string | null>(null);
   useEffect(() => {
@@ -286,7 +287,8 @@ export function MetricParametersEditor({
       </div>
       <div className="metric-parameter-list">{renderParameters(parameters)}</div>
       {parameters.length >= maxParameters && <p className="tracking-guidance" role="status">Field limit reached. Remove a field before adding another.</p>}
-      <DropdownMenu.Root modal={false} onOpenChange={open => {
+      <DropdownMenu.Root modal={false} open={menuOpen} onOpenChange={open => {
+        setMenuOpen(open);
         if (open) setMenuContainer(listRef.current?.closest<HTMLElement>(".modal") ?? document.body);
       }}>
         <DropdownMenu.Trigger asChild>
@@ -297,7 +299,8 @@ export function MetricParametersEditor({
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal container={menuContainer}>
           <DropdownMenu.Content className="compact-record-menu metric-add-field-menu" align="start"
-            sideOffset={5} collisionPadding={8} aria-label="Add field"
+            sideOffset={5} collisionPadding={8} collisionBoundary={menuContainer} aria-label="Add field"
+            onEscapeKeyDown={() => setMenuOpen(false)}
             onCloseAutoFocus={event => {
               const id = pendingFocusId.current;
               if (!id) return;

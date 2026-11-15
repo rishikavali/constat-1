@@ -1605,6 +1605,30 @@ export function StoreProvider({
         cloudDomains.customTracking.data.customTrackingDefinitions ?? [],
         !!previous,
       );
+      // The first entry marks its definition as having history in a database
+      // trigger. That metadata update advances updated_at without changing the
+      // form configuration. Adopt only that revision; a concurrent form or role
+      // edit must still fail the save_tracking_metric optimistic check.
+      let historyRevision: { definitionId: string; updatedAt: string; previousUpdatedAt?: string } | null = null;
+      if (cloudCollection === "customTrackingEntries" && !previous) {
+        const entry = saved as RecordFor<"customTrackingEntries">;
+        const cached = (cloudDomains.customTracking.data.customTrackingDefinitions ?? [])
+          .find((definition) => definition.id === entry.definitionId);
+        if (cached && !cached.hasRecordedHistory) {
+          const { data: latest, error: revisionError } = await supabase
+            .from("custom_tracking_definitions")
+            .select("id,updated_at,has_recorded_history,configuration_version,metric_role")
+            .eq("id", entry.definitionId)
+            .eq("organization_id", organizationId)
+            .eq("project_id", projectId)
+            .single();
+          if (!revisionError && latest?.has_recorded_history &&
+            latest.configuration_version === (cached.version ?? 1) &&
+            latest.metric_role === (cached.metricRole ?? "activity"))
+            historyRevision = { definitionId: latest.id, updatedAt: latest.updated_at,
+              previousUpdatedAt: cached.serverUpdatedAt };
+        }
+      }
       setCloudDomains((current) => {
         const currentDomain = current[domain];
         if (
@@ -1627,6 +1651,21 @@ export function StoreProvider({
           },
         };
       });
+      if (historyRevision) {
+        const revision = historyRevision;
+        setCloudDomains((current) => {
+          const active = current.customTracking;
+          if (active.projectId !== projectId || active.organizationId !== organizationId) return current;
+          return { ...current, customTracking: { ...active, data: { ...active.data,
+            customTrackingDefinitions: (active.data.customTrackingDefinitions ?? []).map((definition) =>
+              definition.id === revision.definitionId && !definition.hasRecordedHistory &&
+              definition.serverUpdatedAt === revision.previousUpdatedAt
+                ? { ...definition, hasRecordedHistory: true, serverUpdatedAt: revision.updatedAt,
+                    updatedAt: new Date(revision.updatedAt).toISOString() }
+                : definition),
+          } } };
+        });
+      }
       if (previous && cloudCollection === "defaultTrackingEntries") {
         const beforeDiary = previous as RecordFor<"defaultTrackingEntries">;
         const afterDiary = saved as RecordFor<"defaultTrackingEntries">;
