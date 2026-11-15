@@ -159,15 +159,13 @@ export function AppShell() {
   const mainContent = useRef<HTMLElement>(null);
   const focusDestination = useRef(false);
   const previousPathname = useRef(pathname);
-  const navigateWorkspace = (event: MouseEvent<HTMLAnchorElement>, to: string, groupId?: string) => {
+  const navigateWorkspace = (event: MouseEvent<HTMLAnchorElement>, to: string) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     setMobileOpen(false);
-    // A selected destination owns the sole expanded group. Dashboard always
-    // clears it, including a second click while already on Dashboard.
-    if (to === "/dashboard" || groupId) {
-      setExpansion({ projectId, groupId: to === "/dashboard" ? null : groupId ?? null });
-    }
+    // Dashboard retains its explicit collapse action. Group names and metric
+    // links only navigate; their separate chevrons own group expansion.
+    if (to === "/dashboard") setExpansion({ projectId, groupId: null });
     // Every sidebar destination is rendered by this persistent client layout.
     // Next syncs pushState with usePathname and browser Back/Forward, so these
     // routes do not need an empty catch-all page fetched before they can render.
@@ -391,29 +389,13 @@ export function AppShell() {
   const hasMatchingGroups = searchedGroups.some(
     (group) => isTrackingGroup(group.id) && !group.hidden,
   );
-  const initialExpandedGroupId = navigationGroups.find((group) =>
-    group.id !== "dashboard" &&
-    (group.items.some((item) => item.href === activePath) ||
-      ("href" in group && group.href === activePath) || group.id === activeGroupId),
-  )?.id ?? null;
-  const [expansion, setExpansion] = useState({ projectId, groupId: initialExpandedGroupId });
-  const expandedGroupId = expansion.projectId === projectId ? expansion.groupId : initialExpandedGroupId;
+  const [expansion, setExpansion] = useState<{ projectId: string; groupId: string | null }>({ projectId, groupId: null });
+  const expandedGroupId = expansion.projectId === projectId ? expansion.groupId : null;
   if (expansion.projectId !== projectId) {
-    setExpansion({ projectId, groupId: initialExpandedGroupId });
+    setExpansion({ projectId, groupId: null });
   }
   const updateGroupSearch = (value: string) => {
     setGroupSearch({ projectId, value });
-    if (!value.trim()) return;
-    const matches = searchSidebarGroups(navigationGroups, value).filter(
-      (group) => isTrackingGroup(group.id) && !group.hidden,
-    );
-    setExpansion((previous) => {
-      const current = previous.projectId === projectId ? previous.groupId : initialExpandedGroupId;
-      return {
-        projectId,
-        groupId: matches.some((group) => group.id === current) ? current : matches[0]?.id ?? null,
-      };
-    });
   };
   const toggleGroup = (id: string) => {
     setExpansion((previous) => ({
@@ -689,7 +671,7 @@ export function AppShell() {
                 href={"href" in g ? g.href : undefined}
                 active={"href" in g && g.href === activePath}
                 onNavigate={(event) => {
-                  if ("href" in g) navigateWorkspace(event, g.href, g.id);
+                  if ("href" in g) navigateWorkspace(event, g.href);
                 }}
                 expanded={expandedGroupId === g.id && (!sidebarCollapsed || mobileViewport)}
                 onToggle={() => { if (sidebarCollapsed && !mobileViewport) setSidebarCollapsed(false); toggleGroup(g.id); }}
@@ -707,7 +689,7 @@ export function AppShell() {
                     key={item.href}
                     href={item.href}
                     prefetch={false}
-                    onClick={(event) => navigateWorkspace(event, item.href, g.id)}
+                    onClick={(event) => navigateWorkspace(event, item.href)}
                     className={
                       activePath === item.href ? "nav-link active" : "nav-link"
                     }

@@ -963,6 +963,8 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .group-overview .group-stat-values dt { color: var(--muted); font-size: 11px; line-height: 1.35; }
 .tracking-shell .group-overview .group-stat-values dd { margin: 4px 0 0; font-size: 20px; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
 .tracking-shell .group-overview .group-stat-values dd .muted { font-size: 12px; font-weight: 400; }
+.tracking-shell .group-overview .work-item-quantity-line { display: block; }
+.tracking-shell .group-overview .work-item-quantity-line + .work-item-quantity-line { margin-top: 5px; }
 .tracking-shell .group-overview .attendance-day-summary strong { display: block; font-size: 20px; line-height: 1.2; }
 .tracking-shell .group-overview .attendance-day-summary p { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
 .tracking-shell .group-overview .group-stat-link:has(.material-movement-row) > .group-stat-values { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }

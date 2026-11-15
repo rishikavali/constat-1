@@ -16,6 +16,7 @@ import { useStore } from "./store";
 import { CloudDomainGate } from "./cloud-domain";
 import { useReportingPeriod } from "./reporting-period";
 import { hasActivitySummary } from "@/lib/tracking-group-navigation";
+import { isWorkItem, workItemSummaryForRange, workItemUnit } from "@/lib/work-sheet";
 import { OverviewInfo } from "./overview-info";
 
 const materialMetricIds = new Set([
@@ -26,6 +27,7 @@ const materialMetricIds = new Set([
 ]);
 const movementKeys = ["received", "consumed", "net"] as const;
 type Summary = ReturnType<typeof groupMetricStatistics>;
+type WorkItemSummary = ReturnType<typeof workItemSummaryForRange> & { configuredUnit: string };
 
 function presentedValues(item: GroupMetric, values: MetricStatistic[], multiDay: boolean) {
   if (item.id === "attendance")
@@ -136,12 +138,14 @@ function MetricCard({
   materials,
   multiDay,
   attendanceDay,
+  workItemSummary,
 }: {
   item: GroupMetric;
   summary: Summary;
   materials: boolean;
   multiDay: boolean;
   attendanceDay?: ReturnType<typeof attendanceDayOverview>;
+  workItemSummary?: WorkItemSummary;
 }) {
   const materialCard = materials || materialMetricIds.has(item.id);
   const listMetric = ["machinery", "employees", "non-technical-employees"].includes(item.id);
@@ -198,6 +202,21 @@ function MetricCard({
         </div>
       ) : item.id === "work-log" ? (
         <StatisticValues values={summary.values} inlineUnits />
+      ) : workItemSummary ? (
+        <dl className="group-stat-values group-stat-values--2">
+          <div>
+            <dt>Quantity executed</dt>
+            <dd>{workItemSummary.totals.length ? workItemSummary.totals.map(({ unit, quantity }) => (
+              <span className="work-item-quantity-line" key={unit}>
+                {number(quantity)}{unit ? ` ${unit}` : ""}
+              </span>
+            )) : <>0{workItemSummary.configuredUnit ? ` ${workItemSummary.configuredUnit}` : ""}</>}</dd>
+          </div>
+          <div>
+            <dt>Records</dt>
+            <dd>{number(workItemSummary.records, 0)}</dd>
+          </div>
+        </dl>
       ) : !summary.count ? (
         <p className="hint">No records for this period.</p>
       ) : (
@@ -241,8 +260,16 @@ export function TrackingGroupOverview({
   const active = useMemo(() => activeGroupMetrics(db, items).filter(item => hasActivitySummary(db, projectId, item.id)), [db, items, projectId]);
   const summaries = useMemo(
     () => active.map((item) => {
-      const summary = groupMetricStatistics(db, projectId, item, from, to, trackingViewMetricIds ?? trackingMetricIds);
-      if (item.id !== "attendance" || !multiDay) return { item, summary };
+      const definition = item.id.startsWith("custom:")
+        ? db.customTrackingDefinitions.find(row => row.projectId === projectId && row.id === item.id.slice(7))
+        : undefined;
+      const workItemSummary = definition && isWorkItem(definition)
+        ? { ...workItemSummaryForRange(definition, db.customTrackingEntries, from, to), configuredUnit: workItemUnit(definition) }
+        : undefined;
+      const summary = workItemSummary
+        ? { values: [], count: workItemSummary.records, latest: "", note: "" }
+        : groupMetricStatistics(db, projectId, item, from, to, trackingViewMetricIds ?? trackingMetricIds);
+      if (item.id !== "attendance" || !multiDay) return { item, summary, workItemSummary };
       const attendance = attendancePeriodOverview(db, projectId, from, to);
       const standard: MetricStatistic[] = attendance.marked ? [
         { key: "present", label: "Present", unit: "", value: attendance.present },
@@ -251,6 +278,7 @@ export function TrackingGroupOverview({
       ] : [];
       return {
         item,
+        workItemSummary,
         summary: {
           ...summary,
           count: attendance.marked,
@@ -267,11 +295,12 @@ export function TrackingGroupOverview({
     <>
       {active.length ? (
         <div className="tracking-workspace-groups group-summary-grid">
-          {summaries.map(({ item, summary }) => (
+          {summaries.map(({ item, summary, workItemSummary }) => (
             <CloudDomainGate key={item.id} domains={metricSummaryDomains(item)}>
               <MetricCard
                 item={item}
                 summary={summary}
+                workItemSummary={workItemSummary}
                 materials={materials}
                 multiDay={multiDay}
                 attendanceDay={item.id === "attendance" && !multiDay

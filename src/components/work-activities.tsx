@@ -4,9 +4,8 @@ import Link from "next/link";
 import {
   siteTrackingWorkspace,
   workspaceTrackingGroups,
-  workspaceTrackingItems,
 } from "@/lib/tracking-workspace";
-import { permittedTrackingItems } from "@/lib/tracking-access";
+import { visibleTrackingGroups } from "@/lib/tracking-group-navigation";
 import { useStore } from "./store";
 import { TrackingOverviewHeader } from "./tracking-overview-header";
 import { EmptyIllustration } from "./empty-illustration";
@@ -22,10 +21,9 @@ export function WorkActivitiesPage({
     siteTrackingWorkspace(db, projectId),
   ).find((g) => g.id === "Daily Work")!;
   const canManage = role === "Super Admin" && !readOnly && !group.hidden;
-  const activities = permittedTrackingItems(
-    workspaceTrackingItems(db, projectId),
-    trackingViewMetricIds ?? trackingMetricIds,
-  ).filter((item) => item.group === group.id);
+  const activities = visibleTrackingGroups(
+    db, projectId, trackingViewMetricIds ?? trackingMetricIds, true,
+  ).find((item) => item.id === group.id)?.items.filter((item) => item.id !== "work") ?? [];
   return (
     <>
       <TrackingOverviewHeader

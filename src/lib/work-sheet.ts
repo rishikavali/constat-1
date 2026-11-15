@@ -70,6 +70,7 @@ export function isWorkItem(definition: CustomTrackingDefinition) {
 
 function totalsForDates(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[], from: string, to: string) {
   const totals = new Map<string, number>();
+  let records = 0;
   for (const entry of entries) {
     if (entry.projectId !== definition.projectId || entry.definitionId !== definition.id ||
       (from && entry.date < from) || (to && entry.date > to)) continue;
@@ -79,16 +80,21 @@ function totalsForDates(definition: CustomTrackingDefinition, entries: CustomTra
     const field = entry.definition && metricParameters(entry.definition).find(item => item.id === WORK_QUANTITY);
     // Old records without a snapshot cannot safely inherit a changed unit.
     if (!field || quantity === undefined || quantity.trim() === "" || !Number.isFinite(Number(quantity))) continue;
+    records += 1;
     totals.set(field.unit, (totals.get(field.unit) ?? 0) + Number(quantity));
   }
-  return [...totals].map(([unit, quantity]) => ({ unit, quantity }));
+  return { totals: [...totals].map(([unit, quantity]) => ({ unit, quantity })), records };
 }
 
 export function workItemTotals(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[], date?: string) {
-  return totalsForDates(definition, entries, date ?? "", date ?? "");
+  return totalsForDates(definition, entries, date ?? "", date ?? "").totals;
 }
 
 export function workItemTotalsForRange(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[], from: string, to: string) {
+  return totalsForDates(definition, entries, from, to).totals;
+}
+
+export function workItemSummaryForRange(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[], from: string, to: string) {
   return totalsForDates(definition, entries, from, to);
 }
 

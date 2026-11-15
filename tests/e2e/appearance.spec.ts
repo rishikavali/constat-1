@@ -333,7 +333,7 @@ test("sidebar selection follows destination, not group expansion, including brow
   const dashboard = sidebar.getByRole("link", { name: "Dashboard", exact: true });
   const group = sidebar.locator('a.nav-group-page-link[href="/tracking-groups/Machinery"]');
   const chevron = sidebar.getByRole("button", { name: "Expand Machinery" });
-  const metric = sidebar.getByRole("link", { name: "Diesel Log", exact: true });
+  const metric = sidebar.locator('a.nav-link[href="/diesel"]');
   await expect(dashboard).toHaveAttribute("aria-current", "page");
   await expect(dashboard).toHaveCSS("background-color", "rgb(0, 0, 0)");
   await expect(dashboard).toHaveCSS("color", "rgb(255, 255, 255)");
@@ -407,12 +407,14 @@ test("one sidebar group expands at a time while Tracking setup remains a readabl
 
   const search = sidebar.getByRole("searchbox", { name: "Search tracking groups and metrics" });
   await search.fill("Diesel");
-  await expect(expanded).toHaveCount(1);
-  await expect(toggle("Machinery")).toHaveAttribute("aria-expanded", "true");
+  await expect(expanded).toHaveCount(0);
+  await expect(toggle("Machinery")).toBeVisible();
+  await toggle("Machinery").click();
+  await expect(sidebar.getByRole("link", { name: "Diesel Log" })).toBeVisible();
   await sidebar.getByRole("button", { name: "Clear tracking search" }).click();
   await expect(expanded).toHaveCount(1);
   await page.reload();
-  await expect(expanded).toHaveCount(1);
+  await expect(expanded).toHaveCount(0);
 
   await sidebar.getByRole("button", { name: "Appearance" }).click();
   await page.getByRole("radio", { name: "Dark" }).click();
@@ -430,7 +432,7 @@ test("one sidebar group expands at a time while Tracking setup remains a readabl
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expect(groups.first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await page.getByRole("button", { name: "Open navigation", exact: true }).click();
-    await expect(expanded).toHaveCount(1);
+    await expect(expanded).toHaveCount(appearance === "Dark" ? 0 : 1);
     await toggle("Settings").click();
     await toggle("Machinery").focus();
     await page.keyboard.press("Enter");
