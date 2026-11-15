@@ -14,6 +14,7 @@ import { createClient } from "./client";
 import { trackingWorkspaceSchema, upgradeTrackingWorkspace } from "@/lib/tracking-workspace";
 import type { Database } from "./database.types";
 import { trackingValuesFromRow } from "@/lib/default-tracking";
+import { validateWorkItemQuantity } from "@/lib/work-sheet";
 
 export type CloudDomain =
   | "machinery"
@@ -646,6 +647,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const value = record as CustomTrackingEntry;
       const definition = definitions.find((row) => row.id === value.definitionId);
       if (!definition) throw new Error("Choose a custom tracking parameter belonging to this project.");
+      validateWorkItemQuantity(definition, value);
       const configuration = value.definition ?? definition;
       const typed = {
         number_value: !value.values && configuration.dataType === "number" ? Number(value.value) : null,

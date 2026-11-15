@@ -1,4 +1,4 @@
-import { entryParameterValues, metricParameters, type CustomTrackingDefinition, type CustomTrackingEntry } from "./custom-tracking";
+import { entryParameterValues, metricParameters, type CustomTrackingConfiguration, type CustomTrackingDefinition, type CustomTrackingEntry } from "./custom-tracking";
 import type { VersionedTrackingEntry } from "./versioned-tracking";
 import { z } from "zod";
 
@@ -16,7 +16,7 @@ export const workItemRateEventSchema = z.object({
 });
 export type WorkItemRateEvent = z.infer<typeof workItemRateEventSchema>;
 
-export function workItemUnit(definition: CustomTrackingDefinition) {
+export function workItemUnit(definition: CustomTrackingConfiguration) {
   return metricParameters(definition).find(field => field.id === WORK_QUANTITY)?.unit ?? "";
 }
 
@@ -61,11 +61,21 @@ export function workItemPricedTotalsForRange(definition: CustomTrackingDefinitio
 }
 
 
-export function isWorkItem(definition: CustomTrackingDefinition) {
+export function isWorkItem(definition: CustomTrackingConfiguration) {
   const fields = metricParameters(definition);
   return fields.some(field => field.id === WORK_QUANTITY && field.dataType === "number") &&
     fields.some(field => field.id === WORK_REMARKS && field.dataType === "text") &&
     fields.some(field => field.id === WORK_REMOVED && field.dataType === "yes_no");
+}
+
+export const WORK_QUANTITY_NONNEGATIVE_MESSAGE = "Quantity executed must be 0 or greater";
+
+/** Validate new writes without rewriting or rejecting historical records on load. */
+export function validateWorkItemQuantity(definition: CustomTrackingConfiguration, entry: CustomTrackingEntry) {
+  if (!isWorkItem(definition) && !(entry.definition && isWorkItem(entry.definition))) return;
+  const quantity = entryParameterValues(entry)[WORK_QUANTITY]?.trim();
+  if (quantity && Number.isFinite(Number(quantity)) && Number(quantity) < 0)
+    throw new Error(WORK_QUANTITY_NONNEGATIVE_MESSAGE);
 }
 
 function totalsForDates(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[], from: string, to: string) {

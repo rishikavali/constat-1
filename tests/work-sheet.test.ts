@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createSeed } from "@/lib/seed";
 import { Repository } from "@/lib/repository";
 import { siteTrackingWorkspace, workspaceTrackingItems } from "@/lib/tracking-workspace";
@@ -9,6 +9,8 @@ import { visibleWorkItems } from "@/lib/work-item-selection";
 import { visibleTrackingGroups } from "@/lib/tracking-group-navigation";
 import { groupMetricStatistics } from "@/lib/tracking-group-statistics";
 import type { VersionedTrackingEntry } from "@/lib/versioned-tracking";
+import { saveCloudRecord } from "@/lib/supabase/operations";
+import type { createClient } from "@/lib/supabase/client";
 
 const stamp = "2026-11-09T12:00:00.000Z";
 const site = "project-demo";
@@ -122,6 +124,34 @@ describe("Work Sheet identity and totals", () => {
     expect(workspaceTrackingItems(repo.getSnapshot(), site).find(row => row.id === `custom:${item.id}`)?.label).toBe("Excavation works");
     expect(workItemTotals(renamed, repo.getSnapshot().customTrackingEntries)).toEqual([{ unit: "m³", quantity: 8 }]);
     expect(siteTrackingWorkspace(repo.getSnapshot(), site).customItems).toHaveLength(1);
+  });
+
+  it.each(["m³", "running ft"])("rejects negative %s work quantities on add and edit without changing totals", unit => {
+    const repo = new Repository({ read: () => null, write: () => {} });
+    repo.setAccessProvider(() => ({ role: "Super Admin", projectIds: [] }));
+    repo.replace(createSeed("data:image/png;base64,test"));
+    const definition = { ...item, parameters: item.parameters!.map(field => field.id === WORK_QUANTITY ? { ...field, unit } : field) };
+    repo.saveTrackingMetric(definition, "Daily Work");
+
+    expect(() => repo.save("customTrackingEntries", entry("negative-add", "2026-11-08", "-6", definition)))
+      .toThrow("Quantity executed must be 0 or greater");
+    expect(repo.getSnapshot().customTrackingEntries.some(row => row.id === "negative-add")).toBe(false);
+
+    repo.save("customTrackingEntries", entry("zero", "2026-11-08", "0", definition));
+    repo.save("customTrackingEntries", entry("decimal", "2026-11-09", "0.25", definition));
+    const original = repo.getSnapshot().customTrackingEntries.find(row => row.id === "decimal")!;
+    expect(() => repo.save("customTrackingEntries", { ...original,
+      values: { ...original.values!, [WORK_QUANTITY]: "-6" } })).toThrow("Quantity executed must be 0 or greater");
+    expect(repo.getSnapshot().customTrackingEntries.find(row => row.id === "decimal")?.values?.[WORK_QUANTITY]).toBe("0.25");
+    expect(workItemTotals(definition, repo.getSnapshot().customTrackingEntries)).toEqual([{ unit, quantity: 0.25 }]);
+  });
+
+  it("rejects a negative registered work-item write before making a database request", async () => {
+    const from = vi.fn();
+    const cloud = { from } as unknown as ReturnType<typeof createClient>;
+    await expect(saveCloudRecord(cloud, "customTrackingEntries", entry("direct", "2026-11-09", "-6"),
+      "company", [item], false)).rejects.toThrow("Quantity executed must be 0 or greater");
+    expect(from).not.toHaveBeenCalled();
   });
 
   it("does not classify a generic numeric custom metric as a work item", () => {

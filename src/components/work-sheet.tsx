@@ -14,7 +14,7 @@ import { newId } from "@/lib/id";
 import { canWrite } from "@/lib/permissions";
 import { siteTrackingWorkspace } from "@/lib/tracking-workspace";
 import { visibleWorkItems } from "@/lib/work-item-selection";
-import { workItemCurrentRate, workItemTotals, workItemUnit, WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
+import { workItemCurrentRate, workItemTotals, workItemUnit, WORK_QUANTITY, WORK_QUANTITY_NONNEGATIVE_MESSAGE, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
 import { dashboardReportHref, reportLinkedDate } from "@/lib/daily-report-navigation";
 import { CompactRecordActions } from "./compact-record-actions";
 import { SmartSelect } from "./smart-select";
@@ -266,11 +266,14 @@ function WorkItemEntryForm({ definition, entry, onClose }: { definition: CustomT
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const unit = (entry?.definition ?? definition).parameters?.find(field => field.id === WORK_QUANTITY)?.unit ?? "";
+  const quantityError = quantity.trim() && Number.isFinite(Number(quantity)) && Number(quantity) < 0
+    ? WORK_QUANTITY_NONNEGATIVE_MESSAGE : "";
   async function submit(event: React.FormEvent) {
     event.preventDefault(); if (busy) return; setError("");
     try {
       window.check(date);
       if (quantity.trim() === "" || !Number.isFinite(Number(quantity))) throw new Error("Enter a valid quantity.");
+      if (quantityError) return;
       const stamp = new Date().toISOString();
       const parsed = customTrackingEntrySchema.parse({ id, projectId: definition.projectId, definitionId: definition.id,
         definition: entry?.definition ?? customMetricSnapshot(definition), date, value: "",
@@ -282,10 +285,10 @@ function WorkItemEntryForm({ definition, entry, onClose }: { definition: CustomT
     finally { setBusy(false); }
   }
   return <Modal open title={entry ? `Edit ${definition.name} entry` : `Add ${definition.name} entry`} description="Record the quantity executed on one date." onClose={onClose}>
-    <form className="record-form" onSubmit={submit}><EntryWindowNotice record={entry} date={date} />
+    <form className="record-form" onSubmit={submit} noValidate><EntryWindowNotice record={entry} date={date} />
       <fieldset disabled={busy || window.locked} className="metric-form-fields">
         <Field label="Date" required><input type="date" required {...window.dateProps} value={date} onChange={e => setDate(e.target.value)} /></Field>
-        <Field label={`Quantity executed${unit ? ` (${unit})` : ""}`} required><input type="number" step="any" required value={quantity} onChange={e => setQuantity(e.target.value)} /></Field>
+        <Field label={`Quantity executed${unit ? ` (${unit})` : ""}`} required error={quantityError}><input type="number" min={0} step="any" required aria-invalid={!!quantityError} value={quantity} onChange={e => setQuantity(e.target.value)} /></Field>
         <Field label="Remarks"><textarea rows={3} maxLength={2000} value={remarks} onChange={e => setRemarks(e.target.value)} /></Field>
       </fieldset>{error && <p className="form-error" role="alert">{error}</p>}
       <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" disabled={busy || window.locked}>{busy ? "Saving…" : "Save entry"}</Button></div>
