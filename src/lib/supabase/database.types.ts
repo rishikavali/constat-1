@@ -482,6 +482,13 @@ export type Database = {
           },
         ]
       }
+      work_item_rate_events: {
+        Row: { id: string; organization_id: string; project_id: string; definition_id: string;
+          unit: string; rate: number; effective_at: string; created_by: string | null }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       custom_tracking_entries: {
         Row: {
           archived_at?: string | null
@@ -1059,6 +1066,7 @@ export type Database = {
         Row: {
           tracking_metric_ids: string[]
           tracking_view_metric_ids: string[]
+          view_work_values: boolean
           created_at: string
           created_by: string | null
           granted_at: string
@@ -1074,6 +1082,7 @@ export type Database = {
         Insert: {
           tracking_metric_ids?: string[]
           tracking_view_metric_ids?: string[]
+          view_work_values?: boolean
           created_at?: string
           created_by?: string | null
           granted_at?: string
@@ -1089,6 +1098,7 @@ export type Database = {
         Update: {
           tracking_metric_ids?: string[]
           tracking_view_metric_ids?: string[]
+          view_work_values?: boolean
           created_at?: string
           created_by?: string | null
           granted_at?: string
@@ -1879,6 +1889,14 @@ export type Database = {
         }
         Returns: Json
       }
+      set_work_item_rate: { Args: { target_project_id: string; work_item_id: string;
+        rate_unit: string; rate_amount: number }; Returns: Json }
+      create_work_item_with_rate: { Args: {
+        target_project_id: string; metric_id: string; metric_name: string; metric_description: string;
+        metric_parameters: Json; sidebar_group: string; metric_status: Database["public"]["Enums"]["active_status"];
+        save_mode: "create"; expected_updated_at: string | null; expected_workspace_updated_at: string | null;
+        metric_role: "activity"; rate_unit: string; rate_amount: number;
+      }; Returns: Json }
       billing_runtime_mode: { Args: Record<PropertyKey, never>; Returns: string };
       list_approved_employee_emails: {
         Args: { target_organization_id: string }

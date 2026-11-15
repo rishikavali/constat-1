@@ -1,0 +1,64 @@
+-- Disposable local-only fixture. All users, sites, grants and rates roll back.
+\set ON_ERROR_STOP on
+begin;
+create function pg_temp.assert(ok boolean, message text) returns void language plpgsql as $$
+begin if ok is distinct from true then raise exception 'FAIL: %', message; end if;
+  raise notice 'PASS: %', message; end $$;
+create function pg_temp.rejects(command text, expected_state text) returns void language plpgsql as $$
+declare actual text;
+begin
+  begin execute command; exception when others then get stacked diagnostics actual=returned_sqlstate; end;
+  perform pg_temp.assert(actual=expected_state, command || ' should reject with ' || expected_state);
+end $$;
+select gen_random_uuid() owner, gen_random_uuid() employee_a, gen_random_uuid() employee_b,
+  gen_random_uuid() org, gen_random_uuid() site_a, gen_random_uuid() site_b,
+  gen_random_uuid() item_a, gen_random_uuid() item_b \gset
+insert into auth.users(id,email,raw_user_meta_data) values
+  (:'owner','rate-owner-'||:'owner'||'@example.invalid','{"full_name":"Rate owner"}'),
+  (:'employee_a','rate-a-'||:'employee_a'||'@example.invalid','{"full_name":"Rate employee A"}'),
+  (:'employee_b','rate-b-'||:'employee_b'||'@example.invalid','{"full_name":"Rate employee B"}');
+insert into public.organizations(id,name) values(:'org','Local rate fixture');
+insert into public.organization_memberships(organization_id,profile_id,role,status) values
+  (:'org',:'owner','super_admin','approved'),(:'org',:'employee_a','employee','approved'),
+  (:'org',:'employee_b','employee','approved');
+insert into public.projects(id,organization_id,name,site_name,location,start_date) values
+  (:'site_a',:'org','Rate fixture A','A','Local',current_date),
+  (:'site_b',:'org','Rate fixture B','B','Local',current_date);
+select set_config('request.jwt.claims',jsonb_build_object('sub',:'owner','role','authenticated')::text,true);
+\set work_fields '[{"id":"work_sheet_quantity","name":"Quantity executed","dataType":"number","unit":"m³","required":true,"showOnDashboard":false},{"id":"work_sheet_remarks","name":"Remarks","dataType":"text","unit":"","required":false,"showOnDashboard":false},{"id":"work_sheet_removed","name":"Removed","dataType":"yes_no","unit":"","required":false,"showOnDashboard":false}]'
+set local role authenticated;
+select public.create_work_item_with_rate(:'site_a',:'item_a','Earthwork','',:'work_fields',
+  'Daily Work','active','create',null,null,'activity','m³',25);
+select public.create_work_item_with_rate(:'site_b',:'item_b','Earthwork B','',:'work_fields',
+  'Daily Work','active','create',null,null,'activity','m³',50);
+insert into public.project_memberships(organization_id,project_id,profile_id,status,
+  tracking_view_metric_ids) values
+  (:'org',:'site_a',:'employee_a','active',array['custom:'||:'item_a']),
+  (:'org',:'site_a',:'employee_b','active',array['custom:'||:'item_a']),
+  (:'org',:'site_b',:'employee_a','active',array['custom:'||:'item_b']);
+select pg_temp.assert((select count(*)=1 from public.work_item_rate_events where definition_id=:'item_a'),
+  'owner created one site-specific rate');
+select set_config('request.jwt.claims',jsonb_build_object('sub',:'employee_a','role','authenticated')::text,true);
+select pg_temp.assert((select count(*)=0 from public.work_item_rate_events),
+  'employee A defaults to no rates even with both metric view grants');
+select pg_temp.rejects(format('select public.set_work_item_rate(%L,%L,%L,30)',:'site_a',:'item_a','m³'),'42501');
+update public.project_memberships set view_work_values=true where project_id=:'site_a' and profile_id=:'employee_a';
+select pg_temp.assert((select view_work_values=false from public.project_memberships
+  where project_id=:'site_a' and profile_id=:'employee_a'), 'employee cannot grant self');
+select set_config('request.jwt.claims',jsonb_build_object('sub',:'owner','role','authenticated')::text,true);
+update public.project_memberships set view_work_values=true where project_id=:'site_a' and profile_id=:'employee_a';
+select set_config('request.jwt.claims',jsonb_build_object('sub',:'employee_a','role','authenticated')::text,true);
+select pg_temp.assert((select count(*)=1 from public.work_item_rate_events),
+  'employee A sees only the granted site rate');
+select pg_temp.assert((select rate=25 from public.work_item_rate_events where definition_id=:'item_a'),
+  'employee A sees the correct value');
+select set_config('request.jwt.claims',jsonb_build_object('sub',:'employee_b','role','authenticated')::text,true);
+select pg_temp.assert((select count(*)=0 from public.work_item_rate_events),
+  'employee B remains quantity-only on the same site');
+select set_config('request.jwt.claims',jsonb_build_object('sub',:'owner','role','authenticated')::text,true);
+update public.project_memberships set view_work_values=false where project_id=:'site_a' and profile_id=:'employee_a';
+select set_config('request.jwt.claims',jsonb_build_object('sub',:'employee_a','role','authenticated')::text,true);
+select pg_temp.assert((select count(*)=0 from public.work_item_rate_events),
+  'revocation immediately blocks the direct rate query');
+reset role;
+rollback;

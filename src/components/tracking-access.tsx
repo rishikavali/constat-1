@@ -40,7 +40,7 @@ function CurrentAccessSummary({
   onExpandedChange,
 }: {
   groups: Group[];
-  saved: { viewIds: string[]; editIds: string[] } | null;
+  saved: { viewIds: string[]; editIds: string[]; viewWorkValues: boolean } | null;
   siteAccess: SummarySiteAccess;
   error: string;
   expanded: boolean;
@@ -77,6 +77,7 @@ function CurrentAccessSummary({
       </div>
     </details>
     {siteAccess === "readOnly" && <p className="hint">This site is read-only. Saved edit grants are view-only where viewing is permitted; tracking access cannot be changed.</p>}
+    <p className="hint">Work rates and values: {saved.viewWorkValues ? "View allowed" : "Off"}</p>
   </div>;
 }
 function TrackingAccessGroup({
@@ -281,8 +282,9 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
   const [groups, setGroups] = useState<Group[]>([]);
   const [viewIds, setViewIds] = useState<string[]>([]);
   const [editIds, setEditIds] = useState<string[]>([]);
+  const [viewWorkValues, setViewWorkValues] = useState(false);
   const [assignmentId, setAssignmentId] = useState("");
-  const [opened, setOpened] = useState<{ viewIds: string[]; editIds: string[] } | null>(null);
+  const [opened, setOpened] = useState<{ viewIds: string[]; editIds: string[]; viewWorkValues: boolean } | null>(null);
   const [summaryExpanded, setSummaryExpanded] = useState(false);
   const savingRef = useRef(false);
   const [error, setError] = useState("");
@@ -351,14 +353,15 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
           setGroups(trackingAccessGroups(demoDb, projectId));
           setEditIds(assignment.trackingMetricIds ?? []);
           setViewIds(assignment.trackingViewMetricIds ?? assignment.trackingMetricIds ?? []);
-          setOpened({ editIds: assignment.trackingMetricIds ?? [], viewIds: assignment.trackingViewMetricIds ?? assignment.trackingMetricIds ?? [] });
+          setViewWorkValues(assignment.viewWorkValues === true);
+          setOpened({ editIds: assignment.trackingMetricIds ?? [], viewIds: assignment.trackingViewMetricIds ?? assignment.trackingMetricIds ?? [], viewWorkValues: assignment.viewWorkValues === true });
           setAssignmentId(assignment.id);
           return;
         }
         const [assignment, settings, definitions] = await Promise.all([
           supabase
             .from("project_memberships")
-            .select("id,tracking_metric_ids,tracking_view_metric_ids,status")
+            .select("id,tracking_metric_ids,tracking_view_metric_ids,view_work_values,status")
             .eq("organization_id", companyId)
             .eq("project_id", projectId)
             .eq("profile_id", profileId)
@@ -397,7 +400,8 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
         setGroups(trackingAccessGroups(db, projectId));
         setEditIds(nextEditIds);
         setViewIds(nextViewIds);
-        setOpened({ editIds: nextEditIds, viewIds: nextViewIds });
+        setViewWorkValues(assignment.data.view_work_values);
+        setOpened({ editIds: nextEditIds, viewIds: nextViewIds, viewWorkValues: assignment.data.view_work_values });
         setAssignmentId(assignment.data.id);
       } catch (e) {
         if (current)
@@ -422,18 +426,18 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
     demoMemberships,
   ]);
   const isDirty = () => Boolean(opened && assignmentId &&
-    (!sameAccessIds(editIds, opened.editIds) || !sameAccessIds(viewIds, opened.viewIds)));
+    (!sameAccessIds(editIds, opened.editIds) || !sameAccessIds(viewIds, opened.viewIds) || viewWorkValues !== opened.viewWorkValues));
   async function save(): Promise<boolean> {
     if (savingRef.current || busy || readOnly || !assignmentId) return false;
     savingRef.current = true;
     setBusy(true);
     setError("");
     try {
-      if (mode === "demo") auth.setTrackingAccess(profileId, projectId, editIds, viewIds);
+      if (mode === "demo") auth.setTrackingAccess(profileId, projectId, editIds, viewIds, viewWorkValues);
       else {
         const result = await supabase
           .from("project_memberships")
-          .update({ tracking_metric_ids: editIds, tracking_view_metric_ids: viewIds })
+          .update({ tracking_metric_ids: editIds, tracking_view_metric_ids: viewIds, view_work_values: viewWorkValues })
           .eq("id", assignmentId)
           .eq("organization_id", companyId)
           .eq("project_id", projectId)
@@ -444,7 +448,7 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
         if (result.error) throw new Error(result.error.message);
         await refreshWorkspace();
       }
-      setOpened({ editIds: [...editIds], viewIds: [...viewIds] });
+      setOpened({ editIds: [...editIds], viewIds: [...viewIds], viewWorkValues });
       toast.success("Tracking access saved.");
       return true;
     } catch (e) {
@@ -496,6 +500,11 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
             />
           ))}
         </div>
+        {assignmentId && <label className="tracking-work-value-grant">
+          <input type="checkbox" checked={viewWorkValues} disabled={busy || readOnly}
+            onChange={event => setViewWorkValues(event.target.checked)} />
+          <span><strong>View work rates and values</strong><small>Allow this employee to see Work Sheet valuation at this site. Quantity entry access stays separate.</small></span>
+        </label>}
         {assignmentId && !groups.length && (
           <p>No tracking metrics are currently enabled for this site.</p>
         )}

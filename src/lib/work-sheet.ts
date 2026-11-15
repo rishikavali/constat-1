@@ -1,9 +1,65 @@
 import { entryParameterValues, metricParameters, type CustomTrackingDefinition, type CustomTrackingEntry } from "./custom-tracking";
 import type { VersionedTrackingEntry } from "./versioned-tracking";
+import { z } from "zod";
 
 export const WORK_QUANTITY = "work_sheet_quantity";
 export const WORK_REMARKS = "work_sheet_remarks";
 export const WORK_REMOVED = "work_sheet_removed";
+
+export const workItemRateEventSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  definitionId: z.string().min(1),
+  unit: z.string().trim().min(1).max(50),
+  rate: z.number().finite().min(0).max(1e12),
+  effectiveAt: z.string().datetime(),
+});
+export type WorkItemRateEvent = z.infer<typeof workItemRateEventSchema>;
+
+export function workItemUnit(definition: CustomTrackingDefinition) {
+  return metricParameters(definition).find(field => field.id === WORK_QUANTITY)?.unit ?? "";
+}
+
+export function workItemCurrentRate(events: WorkItemRateEvent[], definitionId: string, unit: string) {
+  return events.filter(event => event.definitionId === definitionId && event.unit === unit)
+    .toSorted((a, b) => b.effectiveAt.localeCompare(a.effectiveAt) || b.id.localeCompare(a.id))[0]?.rate;
+}
+
+export type PricedWorkTotal = { unit: string; quantity: number; rate: number | null; value: number | null };
+
+export function workItemPricedTotalsForRange(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[],
+  rateEvents: WorkItemRateEvent[], from: string, to: string): PricedWorkTotal[] {
+  const byUnit = new Map<string, WorkItemRateEvent[]>();
+  for (const event of rateEvents) if (event.projectId === definition.projectId && event.definitionId === definition.id) {
+    const unitRates = byUnit.get(event.unit) ?? [];
+    unitRates.push(event);
+    byUnit.set(event.unit, unitRates);
+  }
+  for (const rates of byUnit.values()) rates.sort((a, b) => a.effectiveAt.localeCompare(b.effectiveAt) || a.id.localeCompare(b.id));
+  const totals = new Map<string, PricedWorkTotal>();
+  for (const entry of entries) {
+    if (entry.projectId !== definition.projectId || entry.definitionId !== definition.id ||
+      (from && entry.date < from) || (to && entry.date > to)) continue;
+    const values = entryParameterValues(entry);
+    if (values[WORK_REMOVED] === "Yes") continue;
+    const rawQuantity = values[WORK_QUANTITY];
+    const recordedField = entry.definition && metricParameters(entry.definition).find(field => field.id === WORK_QUANTITY);
+    // Without the saved definition we cannot safely assign a historical unit.
+    if (!recordedField || rawQuantity === undefined || rawQuantity.trim() === "" || !Number.isFinite(Number(rawQuantity))) continue;
+    const unit = recordedField.unit;
+    const rates = byUnit.get(unit) ?? [];
+    // The first rate also prices earlier quantities in this same unit. Later
+    // rates apply only to entries created after that rate was set.
+    const rate = rates.findLast(event => event.effectiveAt <= entry.createdAt)?.rate ?? rates[0]?.rate ?? null;
+    const key = JSON.stringify([unit, rate]);
+    const row = totals.get(key) ?? { unit, quantity: 0, rate, value: rate === null ? null : 0 };
+    row.quantity += Number(rawQuantity);
+    if (rate !== null) row.value = (row.value ?? 0) + Number(rawQuantity) * rate;
+    totals.set(key, row);
+  }
+  return [...totals.values()];
+}
+
 
 export function isWorkItem(definition: CustomTrackingDefinition) {
   const fields = metricParameters(definition);

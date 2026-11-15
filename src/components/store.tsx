@@ -15,6 +15,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { resolveDemoProjectSelection, resolveProjectSelection } from "@/lib/project-selection";
+import { newId } from "@/lib/id";
 import type { Access } from "@/lib/auth-models";
 import { AuthRepository, AUTH_KEY, SESSION_KEY } from "@/lib/auth-repository";
 import {
@@ -149,7 +150,9 @@ type ContextValue = {
     definition: CustomTrackingDefinition,
     group: TrackingGroup,
     revision: TrackingMetricRevision,
+    initialRate?: { unit: string; rate: number },
   ) => Promise<void>;
+  setWorkItemRate: (projectId: string, definitionId: string, unit: string, rate: number) => Promise<void>;
   deleteOperationalRecord: (
     collection: Collection,
     id: string,
@@ -986,9 +989,10 @@ export function StoreProvider({
         if (!active || result.error) return;
         const previous = workspaceRef.current.projectMemberships.find(m=>m.project_id===selection.projectId&&m.profile_id===userId);
         if (result.data?.status !== previous?.status) { await loadWorkspace(workspaceRef.current.authUser); return; }
-        if (result.data && (JSON.stringify(result.data.tracking_metric_ids)!==JSON.stringify(previous?.tracking_metric_ids) || JSON.stringify(result.data.tracking_view_metric_ids)!==JSON.stringify(previous?.tracking_view_metric_ids))) {
+        if (result.data && (JSON.stringify(result.data.tracking_metric_ids)!==JSON.stringify(previous?.tracking_metric_ids) || JSON.stringify(result.data.tracking_view_metric_ids)!==JSON.stringify(previous?.tracking_view_metric_ids) || result.data.view_work_values !== previous?.view_work_values)) {
           const next={...workspaceRef.current,projectMemberships:workspaceRef.current.projectMemberships.map(m=>m.id===result.data!.id?result.data!:m)};
           workspaceRef.current=next;setWorkspace(next);
+          if (result.data.view_work_values !== previous?.view_work_values) refreshCloudDomain("customTracking");
         }
       } catch { /* Keep the last UI state; database guards still reject revoked writes. */ } finally { pending=false; }
     };
@@ -996,7 +1000,7 @@ export function StoreProvider({
     const timer=window.setInterval(onReturn,30_000);
     window.addEventListener("focus",onReturn);document.addEventListener("visibilitychange",onReturn);
     return ()=>{active=false;window.clearInterval(timer);window.removeEventListener("focus",onReturn);document.removeEventListener("visibilitychange",onReturn);};
-  },[mode,selection.companyId,selection.projectId,supabase,workspace.authUser?.id,workspace.organizationMemberships,loadWorkspace]);
+  },[mode,selection.companyId,selection.projectId,supabase,workspace.authUser?.id,workspace.organizationMemberships,loadWorkspace,refreshCloudDomain]);
 
   const loadCloudDomain = useCallback(
     async (domain: CloudDomain) => {
@@ -1073,7 +1077,10 @@ export function StoreProvider({
             labour: (labour.data ?? []).map(labourFromRow),
           };
         } else if (domain === "customTracking") {
-          const [definitions, entries, trackingWorkspace, versionedEntries] =
+          const userId = workspaceRef.current.authUser?.id;
+          const admin = workspaceRef.current.organizationMemberships.some(row => row.organization_id === organizationId && row.profile_id === userId && row.role === "super_admin" && row.status === "approved");
+          const valuationGrant = workspaceRef.current.projectMemberships.some(row => row.organization_id === organizationId && row.project_id === projectId && row.profile_id === userId && row.status === "active" && row.view_work_values);
+          const [definitions, entries, trackingWorkspace, versionedEntries, rateEvents] =
             await Promise.all([
               readAllRows((from, to) => supabase
                 .from("custom_tracking_definitions")
@@ -1098,17 +1105,26 @@ export function StoreProvider({
                 .eq("organization_id", organizationId)
                 .eq("project_id", projectId)
                 .order("record_date", { ascending: false }).order("id").range(from, to)),
+              admin || valuationGrant ? readAllRows((from, to) => supabase
+                .from("work_item_rate_events")
+                .select("*", { count: "exact" })
+                .eq("organization_id", organizationId)
+                .eq("project_id", projectId)
+                .order("effective_at").order("id").range(from, to)) : Promise.resolve({ data: [], error: null }),
             ]);
           firstError =
             definitions.error ??
             entries.error ??
             trackingWorkspace.error ??
             versionedEntries.error;
+          firstError = firstError ?? rateEvents.error;
           data = {
             customTrackingDefinitions: (definitions.data ?? []).map(
               customDefinitionFromRow,
             ),
             customTrackingEntries: (entries.data ?? []).map(customEntryFromRow),
+            workItemRateEvents: (rateEvents.data ?? []).map(row => ({ id: row.id, projectId: row.project_id,
+              definitionId: row.definition_id, unit: row.unit, rate: Number(row.rate), effectiveAt: row.effective_at })),
             trackingWorkspaces: (trackingWorkspace.data ?? []).map(
               trackingWorkspaceFromRow,
             ),
@@ -1396,9 +1412,12 @@ export function StoreProvider({
     definition: CustomTrackingDefinition,
     group: TrackingGroup,
     revision: TrackingMetricRevision,
+    initialRate?: { unit: string; rate: number },
   ) {
     if (modeRef.current === "demo") {
       repo.saveTrackingMetric(definition, group);
+      if (initialRate) repo.save("workItemRateEvents", { id: newId(), projectId: definition.projectId,
+        definitionId: definition.id, unit: initialRate.unit, rate: initialRate.rate, effectiveAt: new Date().toISOString() });
       return;
     }
     const { companyId, projectId } = selectionRef.current;
@@ -1413,7 +1432,7 @@ export function StoreProvider({
       throw new Error(
         "These site records are not ready. Retry the page first.",
       );
-    const { data, error } = await supabase.rpc("save_tracking_metric_with_role", {
+    const args = {
       target_project_id: projectId,
       metric_id: definition.id,
       metric_name: definition.name,
@@ -1421,15 +1440,21 @@ export function StoreProvider({
       metric_role: definition.metricRole ?? "activity",
       metric_parameters: definition.parameters ?? [],
       sidebar_group: group,
-      metric_status: definition.status === "Active" ? "active" : "inactive",
+      metric_status: (definition.status === "Active" ? "active" : "inactive") as "active" | "inactive",
       save_mode: revision.mode,
       expected_updated_at: revision.metricUpdatedAt,
       expected_workspace_updated_at: revision.workspaceUpdatedAt,
-    });
+    };
+    if (initialRate && revision.mode !== "create") throw new Error("The first work rate belongs to a new item.");
+    const { data, error } = initialRate
+      ? await supabase.rpc("create_work_item_with_rate", { ...args, save_mode: "create", metric_role: "activity",
+          rate_unit: initialRate.unit, rate_amount: initialRate.rate })
+      : await supabase.rpc("save_tracking_metric_with_role", args);
     if (error) throw new Error(error.message);
     const result = data as unknown as {
       definition: SupabaseDatabase["public"]["Tables"]["custom_tracking_definitions"]["Row"];
       workspace: SupabaseDatabase["public"]["Tables"]["project_tracking_workspaces"]["Row"];
+      rate_event?: SupabaseDatabase["public"]["Tables"]["work_item_rate_events"]["Row"];
     };
     const saved = customDefinitionFromRow(result.definition);
     const workspaceSettings = trackingWorkspaceFromRow(result.workspace);
@@ -1450,9 +1475,37 @@ export function StoreProvider({
               ),
             ],
             trackingWorkspaces: [workspaceSettings],
+            workItemRateEvents: result.rate_event ? [...(active.data.workItemRateEvents ?? []), {
+              id: result.rate_event.id, projectId: result.rate_event.project_id,
+              definitionId: result.rate_event.definition_id, unit: result.rate_event.unit,
+              rate: Number(result.rate_event.rate), effectiveAt: result.rate_event.effective_at,
+            }] : active.data.workItemRateEvents,
           },
         },
       };
+    });
+  }
+  async function setWorkItemRate(projectId: string, definitionId: string, unit: string, rate: number) {
+    if (modeRef.current === "demo") {
+      repo.save("workItemRateEvents", { id: newId(), projectId, definitionId, unit, rate, effectiveAt: new Date().toISOString() });
+      return;
+    }
+    const { companyId, projectId: selectedProjectId } = selectionRef.current;
+    if (projectId !== selectedProjectId) throw new Error("Select this site before editing a work rate.");
+    const { data, error } = await supabase.rpc("set_work_item_rate", {
+      target_project_id: projectId, work_item_id: definitionId, rate_unit: unit, rate_amount: rate,
+    });
+    if (error) throw new Error(error.message);
+    const row = data as unknown as SupabaseDatabase["public"]["Tables"]["work_item_rate_events"]["Row"];
+    setCloudDomains(current => {
+      const active = current.customTracking;
+      if (active.projectId !== projectId || active.organizationId !== companyId) return current;
+      return { ...current, customTracking: { ...active, data: { ...active.data,
+        workItemRateEvents: [...(active.data.workItemRateEvents ?? []), {
+          id: row.id, projectId: row.project_id, definitionId: row.definition_id,
+          unit: row.unit, rate: Number(row.rate), effectiveAt: row.effective_at,
+        }],
+      } } };
     });
   }
   async function saveOperationalRecord<K extends Collection>(
@@ -1736,6 +1789,7 @@ export function StoreProvider({
         refreshCloudDomain,
         saveOperationalRecord,
         saveTrackingMetric,
+        setWorkItemRate,
         previewTrackingDeletion,
         permanentlyDeleteTracking,
         deleteOperationalRecord,
@@ -1783,6 +1837,13 @@ export function useStore() {
     account.user?.role === "super_admin"
       ? ("Super Admin" as const)
       : ("Employee" as const);
+  // A changed grant clears valuation data from the rendered store immediately,
+  // even if an earlier site fetch is still held in a cloud-domain snapshot.
+  const demoProjectId = resolveDemoProjectSelection(db, ctx.selection);
+  const canViewWorkValues = role === "Super Admin" || (ctx.mode === "supabase"
+    ? ctx.workspace.projectMemberships.some(row => row.organization_id === ctx.selection.companyId && row.project_id === ctx.selection.projectId &&
+      row.profile_id === ctx.workspace.authUser?.id && row.status === "active" && row.view_work_values)
+    : ctx.auth.getAccess()?.viewWorkValues?.[demoProjectId] === true);
   const scopedCloudWork =
     ctx.cloudDailyWork.organizationId === ctx.selection.companyId &&
     ctx.cloudDailyWork.projectId === ctx.selection.projectId;
@@ -1810,6 +1871,7 @@ export function useStore() {
           customTrackingDefinitions:
             customTracking.customTrackingDefinitions ?? [],
           customTrackingEntries: customTracking.customTrackingEntries ?? [],
+          workItemRateEvents: canViewWorkValues ? customTracking.workItemRateEvents ?? [] : [],
           trackingWorkspaces: customTracking.trackingWorkspaces ?? [],
           defaultTrackingEntries: customTracking.defaultTrackingEntries ?? [],
           transactions: materials.transactions ?? [],
@@ -1823,16 +1885,15 @@ export function useStore() {
           workActivities: scopedCloudWork ? ctx.cloudDailyWork.activities : [],
           workLogs: scopedCloudWork ? ctx.cloudDailyWork.logs : [],
         }
-      : db;
+      : canViewWorkValues ? db : { ...db, workItemRateEvents: [] };
   const readOnly = useContext(SiteReadOnlyContext) || ctx.mode === "supabase" && ctx.workspace.projects.some(p => p.id === ctx.selection.projectId && p.status === "completed");
   // Demo login can briefly have an empty saved selection. Match the visible
   // site selector's existing fallback, using only this user's authorized sites.
-  const demoProjectId = resolveDemoProjectSelection(db, ctx.selection);
   const trackingMetricIds = role !== "Employee" ? null : ctx.mode === "supabase"
     ? employeeMetricIds(ctx.workspace.projectMemberships,ctx.selection.companyId,ctx.selection.projectId,ctx.workspace.authUser?.id ?? "")
     : ctx.auth.getAccess()?.trackingMetricIds?.[demoProjectId] ?? [];
   const trackingViewMetricIds = role !== "Employee" ? null : ctx.mode === "supabase"
     ? employeeViewMetricIds(ctx.workspace.projectMemberships,ctx.selection.companyId,ctx.selection.projectId,ctx.workspace.authUser?.id ?? "")
     : ctx.auth.getAccess()?.trackingViewMetricIds?.[demoProjectId] ?? trackingMetricIds;
-  return { ...ctx, db: operationalDb, ...account, purchaseRequests, role, readOnly, trackingMetricIds, trackingViewMetricIds };
+  return { ...ctx, db: operationalDb, ...account, purchaseRequests, role, readOnly, trackingMetricIds, trackingViewMetricIds, canViewWorkValues };
 }

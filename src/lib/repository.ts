@@ -171,6 +171,7 @@ export class Repository {
       ) as Database[K];
     };
     for (const key of projectCollections) filter(key);
+    if (access.role === "Employee") next.workItemRateEvents = next.workItemRateEvents.filter(event => access.viewWorkValues?.[event.projectId] === true);
     this.visible = next;
   }
   // Deliberately minimal discovery catalogue: no location, costs, records or statistics.

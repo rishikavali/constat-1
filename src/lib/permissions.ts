@@ -9,6 +9,7 @@ export const masterCollections: Collection[] = [
   "workActivities",
   "accountCategories",
   "customTrackingDefinitions",
+  "workItemRateEvents",
   "trackingWorkspaces",
 ];
 export const canConfigure = (role: TestingRole) => role === "Super Admin";

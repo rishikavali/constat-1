@@ -66,6 +66,8 @@ export function recordTrackingMetric(
     return `custom:${record.definitionId}`;
   if (collection === "customTrackingDefinitions")
     return `custom:${record.id}`;
+  if (collection === "workItemRateEvents")
+    return `custom:${record.definitionId}`;
   if (collection === "defaultTrackingEntries") return String(record.metricId);
   if (collection === "accounts" || collection === "accountCategories")
     return "accounts";

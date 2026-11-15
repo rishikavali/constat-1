@@ -31,7 +31,7 @@ import { PhotoUpload } from "./photo-upload";
 import { MaterialStockPreview } from "./material-stock-preview";
 import { fields, FormValues } from "./form-fields";
 import { toast } from "sonner";
-export function RecordForm<K extends Collection>({
+export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>({
   collection,
   record,
   projectId,

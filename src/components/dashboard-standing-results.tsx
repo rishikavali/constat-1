@@ -13,7 +13,7 @@ import { defaultMetricLabel, defaultMetricSummaries, materialMetricIds } from "@
 import { dashboardPresence } from "@/lib/dashboard-presence";
 import { canonicalDashboardTotalId, type DashboardTotalOption } from "@/lib/dashboard-totals";
 import { visibleWorkItems } from "@/lib/work-item-selection";
-import { workItemTotalsForRange } from "@/lib/work-sheet";
+import { WorkValueTable } from "./work-value-table";
 import { operationsStatistics } from "@/lib/operations-statistics";
 import { statistics } from "@/lib/statistics";
 import { money, number } from "@/lib/format";
@@ -43,7 +43,7 @@ export function DashboardStandingResults({
   totalsReady: boolean;
 }) {
   const {
-    db, role, mode, selection, cloudDomains,
+    db, role, readOnly, mode, selection, cloudDomains, canViewWorkValues,
     trackingViewMetricIds, trackingMetricIds,
   } = useStore();
   const { from, to, period, outsideBoundary } = useReportingPeriod();
@@ -89,22 +89,12 @@ export function DashboardStandingResults({
     {from && to && from > to && <p className="error-message">{outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}</p>}
 
     {(selectedWorkItems.length > 0 || (workItems.length === 0 && canViewWorkSheet && visibleTotalIds.size > 0)) && <section className="dashboard-standing-section dashboard-work-executed" aria-labelledby="dashboard-work-executed-title">
-      <div className="section-heading"><h2 id="dashboard-work-executed-title">Work executed in period</h2>
+      <div className="section-heading"><h2 id="dashboard-work-executed-title">{period.preset === "All time" ? "Total work done" : "Work done in selected period"}</h2>
         {canViewWorkSheet && <Link href="/work-log">Open Work Sheet <ArrowUpRight size={15} /></Link>}</div>
       {customStatus !== "ready" ? <DomainFeedback domain="customTracking" label="Work items" status={customStatus} /> : selectedWorkItems.length ?
-        <div className="panel table-scroll dashboard-work-table"><table>
-          <colgroup><col className="dashboard-work-name-column" /><col className="dashboard-work-quantity-column" /><col className="dashboard-work-unit-column" /></colgroup>
-          <thead><tr><th scope="col">Work item</th><th className="dashboard-work-number" scope="col">Quantity</th><th scope="col">Unit</th></tr></thead>
-          <tbody>{selectedWorkItems.flatMap(item => {
-            const totals = workItemTotalsForRange(item.definition, db.customTrackingEntries, from, to);
-            const rows = totals.length ? totals : [{ unit: "", quantity: null }];
-            return rows.map((row, index) => <tr key={`${item.id}:${row.unit}:${index}`}>
-              {index === 0 && <td className="dashboard-work-item-cell" rowSpan={rows.length}><Link href={item.href}>{item.label}</Link></td>}
-              <td className="dashboard-work-number"><strong>{row.quantity === null ? "—" : number(row.quantity)}</strong></td>
-              <td className="muted">{row.unit || "—"}</td>
-            </tr>);
-          })}</tbody>
-        </table></div> : <div className="panel dashboard-standing-empty">No work items yet.</div>}
+        <WorkValueTable items={selectedWorkItems} entries={db.customTrackingEntries} rateEvents={db.workItemRateEvents}
+          from={from} to={to} canViewValues={canViewWorkValues} canEditRates={role === "Super Admin" && !readOnly} />
+        : <div className="panel dashboard-standing-empty">No work items yet.</div>}
     </section>}
 
     {(show("workforce:present") || show("workforce:labour") || show("diesel:filled") || show("diesel:cost")) &&

@@ -17,10 +17,15 @@ export const projectCollections = [
   "concrete",
   "customTrackingDefinitions",
   "customTrackingEntries",
+  "workItemRateEvents",
   "trackingWorkspaces",
   "defaultTrackingEntries",
 ] as const;
 export function validateOperations(db: Database) {
+  for (const rate of db.workItemRateEvents) {
+    const definition = db.customTrackingDefinitions.find(row => row.id === rate.definitionId && row.projectId === rate.projectId);
+    if (!definition) throw new Error("Work rate must belong to a work item on this site.");
+  }
   for (const settings of db.trackingWorkspaces) {
     for (const item of settings.customItems) {
       if (!db.customTrackingDefinitions.some((row) => row.id === item.definitionId && row.projectId === settings.projectId))

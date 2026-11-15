@@ -31,6 +31,7 @@ export type CloudCollection = Exclude<
   | "workActivities"
   | "workLogs"
   | "attendance"
+  | "workItemRateEvents"
 >;
 
 export const collectionDomain: Record<CloudCollection, CloudDomain> = {
