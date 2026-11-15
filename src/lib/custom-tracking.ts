@@ -20,7 +20,7 @@ export const dropdownChoiceSchema = z.object({ id: z.string().uuid(), label: z.s
 export const dropdownValueSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("choice"), choiceId: z.string().uuid(), label: z.string().trim().min(1).max(200) }),
   z.object({ kind: z.literal("record"), sourceMetricId: z.string().regex(/^(?:custom:[0-9a-f-]{36}|machinery|employees|non-technical-employees)$/),
-    recordId: z.string().uuid(), label: z.string().trim().min(1).max(200) }),
+    recordId: z.string().uuid(), label: z.string().trim().min(1).max(2000) }),
 ]);
 export const trackingParameterSchema = z
   .object({

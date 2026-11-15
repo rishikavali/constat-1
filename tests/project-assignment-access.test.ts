@@ -21,7 +21,7 @@ beforeEach(() => {
 it("saves an eligible site's exact employee assignment without granting tracking metrics", async () => {
   await saveProjectAssignment(db, input);
   expect(client.rpc).toHaveBeenCalledWith("project_renewal_status", { target_project_id: "site" });
-  expect(query.insert).toHaveBeenCalledWith({ organization_id: "company", project_id: "site", profile_id: "employee", status: "active", granted_by: "owner" });
+  expect(query.insert).toHaveBeenCalledWith({ organization_id: "company", project_id: "site", profile_id: "employee", status: "active", granted_by: "owner", tracking_metric_ids: [], tracking_view_metric_ids: [] });
   expect(query.select).toHaveBeenCalledWith("id");
 });
 it("updates only the supplied site/company/employee and preserves metric grants", async () => {

@@ -18,7 +18,8 @@ export async function saveProjectAssignment(
       .eq("id", input.existingId).eq("organization_id", input.organizationId)
       .eq("project_id", input.projectId).eq("profile_id", input.profileId)
     : client.from("project_memberships").insert({ organization_id: input.organizationId,
-      project_id: input.projectId, profile_id: input.profileId, status, granted_by: input.actorId });
+      project_id: input.projectId, profile_id: input.profileId, status, granted_by: input.actorId,
+      tracking_metric_ids: [], tracking_view_metric_ids: [] });
   const result = await query.select("id").maybeSingle();
   if (result.error || !result.data) throw new Error("Project access was not saved. Check that you are the company Super Admin and this site has writable access, then reload and retry.");
 }

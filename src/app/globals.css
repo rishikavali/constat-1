@@ -3139,6 +3139,9 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
 .tracking-access-clip { min-height: 0; overflow: hidden; }
 .tracking-access-items { display: grid; gap: 2px; padding: 4px 10px 8px 14px; border-top: 1px solid var(--border, var(--border)); }
 .tracking-access-items label { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 12px; overflow-wrap: anywhere; cursor: pointer; }
+.tracking-linked-list-access { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 0 0 8px 10px; font-size: 12px; color: var(--muted); }
+.tracking-linked-list-access button { border: 0; background: transparent; padding: 4px 0; color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.tracking-linked-list-access button:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
 .tracking-access-groups input[type="checkbox"] { flex-shrink: 0; width: 14px; height: 14px; min-height: 0; padding: 0; }
 @media (prefers-reduced-motion: reduce) {
   .tracking-access-panel, .tracking-access-toggle svg { transition: none; }

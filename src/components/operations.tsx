@@ -1,7 +1,7 @@
 "use client";
 import { SmartSelect } from "./smart-select";
 import { useTabMotion } from "./interaction-motion";
-import { Suspense, useState } from "react";
+import { Suspense, useContext, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Paperclip, Plus, SlidersHorizontal } from "lucide-react";
@@ -38,6 +38,7 @@ import { OperationChart } from "./operation-charts";
 import { CloudMediaImage } from "./cloud-media";
 import { CompactRecordActions } from "./compact-record-actions";
 import { CompactRecordPeriod } from "./compact-record-period";
+import { SiteReadOnlyContext } from "./site-read-only";
 export function OperationsModule({
   module,
   projectId,
@@ -49,12 +50,15 @@ export function OperationsModule({
   projectId: string;
   companyId: string;
 }) {
+  const { trackingMetricIds, trackingViewMetricIds } = useStore();
+  const siteReadOnly = useContext(SiteReadOnlyContext);
+  const viewIds = trackingViewMetricIds ?? trackingMetricIds;
   const tabs: { key: OperationKind; label: string }[] =
     module === "stores"
       ? [
           { key: "storeUsage", label: "Daily usage" },
           { key: "storeItems", label: "Inventory" },
-        ]
+        ].filter(t => viewIds === null || viewIds.includes(t.key === "storeItems" ? "store-items" : "stores")) as { key: OperationKind; label: string }[]
       : module === "work"
         ? [
             { key: "workLogs", label: "Work log" },
@@ -67,6 +71,9 @@ export function OperationsModule({
             ]
           : [{ key: module, label: module }];
   const [tab, setTab] = useState<OperationKind>(tabs[0].key);
+  const activeTab = tabs.some(t => t.key === tab) ? tab : tabs[0].key;
+  const tabReadOnly = module === "stores" && trackingMetricIds !== null &&
+    !trackingMetricIds.includes(activeTab === "storeItems" ? "store-items" : "stores");
   const [returnToExpense, setReturnToExpense] = useState(false);
   const [openCategory, setOpenCategory] = useState(false);
   const [openExpense, setOpenExpense] = useState(false);
@@ -86,33 +93,33 @@ export function OperationsModule({
     setOpenExpense(true);
     setTab("accounts");
   };
-  const tabsRef = useTabMotion(tab);
+  const tabsRef = useTabMotion(activeTab);
   const tabsNode = tabs.length > 1 && (
     <div ref={tabsRef} className="module-tabs" role="tablist" aria-label={`${module} sections`}>
       <span className="tab-motion-indicator" aria-hidden="true" />
-      {tabs.map((t) => <button key={t.key} role="tab" aria-selected={tab === t.key}
-        className={tab === t.key ? "selected" : ""} onClick={() => setTab(t.key)}>{t.label}</button>)}
+      {tabs.map((t) => <button key={t.key} role="tab" aria-selected={activeTab === t.key}
+        className={activeTab === t.key ? "selected" : ""} onClick={() => setTab(t.key)}>{t.label}</button>)}
     </div>
   );
   return (
     <div className={expensesOnly ? "expenses-page" : undefined}>
       {!expensesOnly && tabsNode}
-      <div className="tab-motion-body"><Suspense fallback={<p role="status">Loading records…</p>}>
+      <SiteReadOnlyContext.Provider value={siteReadOnly || tabReadOnly}><div className="tab-motion-body"><Suspense fallback={<p role="status">Loading records…</p>}>
         <OperationsPage
-          key={`${projectId}:${tab}:${expensesOnly}`}
-          expensesOnly={expensesOnly && tab === "accounts"}
-          kind={tab}
+          key={`${projectId}:${activeTab}:${expensesOnly}`}
+          expensesOnly={expensesOnly && activeTab === "accounts"}
+          kind={activeTab}
           projectId={projectId}
           companyId={companyId}
           tabsNode={expensesOnly ? tabsNode : undefined}
           expensesModule={expensesOnly}
-          openNew={tab === "accountCategories" ? openCategory : openExpense}
+          openNew={activeTab === "accountCategories" ? openCategory : openExpense}
           onFirstCategory={startFirstCategory}
           onStartExpense={startExpense}
           onCategorySaved={categorySaved}
           onCloseNew={() => { setOpenCategory(false); setOpenExpense(false); setReturnToExpense(false); }}
         />
-      </Suspense></div>
+      </Suspense></div></SiteReadOnlyContext.Provider>
     </div>
   );
 }

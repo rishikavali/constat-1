@@ -71,7 +71,7 @@ export function recordTrackingMetric(
   if (collection === "defaultTrackingEntries") return String(record.metricId);
   if (collection === "accounts" || collection === "accountCategories")
     return "accounts";
-  if (collection === "storeItems") return "stores";
+  if (collection === "storeItems") return "store-items";
   if (collection === "workActivities") return "work";
   if (collection === "concrete") return "concrete";
   return defaultMetricForRecord(collection, record);

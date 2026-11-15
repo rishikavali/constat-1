@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { machineSchema, type Machine } from "@/lib/models";
 import { machineTypesForSite } from "@/lib/machine-types";
+import { canWrite } from "@/lib/permissions";
 import { newId } from "@/lib/id";
 import { defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
 import { DefaultTrackingFields } from "./default-tracking-fields";
@@ -273,7 +274,7 @@ function SupabaseMachineryPage({
   projectId: string;
   companyId: string;
 }) {
-  const { supabase, role, cloudDomains, refreshCloudDomain } = useStore();
+  const { supabase, role, readOnly, cloudDomains, refreshCloudDomain } = useStore();
   const display = useTrackingDisplay();
   const legacyOnly=useLegacyHistory();
   const domain = cloudDomains.machinery;
@@ -289,7 +290,7 @@ function SupabaseMachineryPage({
   const [viewing, setViewing] = useState<Machine | null>(null);
   const [deleting, setDeleting] = useState<Machine | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const writable = !useStore().readOnly && role === "Super Admin";
+  const writable = !readOnly && canWrite(role, "machines");
   const siteMachineTypes = machineTypesForSite(machines, projectId);
   const selectedType = siteMachineTypes.includes(type) ? type : "";
 

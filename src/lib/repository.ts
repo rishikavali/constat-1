@@ -119,7 +119,7 @@ export class Repository {
   }
   private assertMetric(projectId: string, metric: string | undefined) {
     const access = this.access();
-    if (metric && access?.role === "Employee" && access.trackingMetricIds && !access.trackingMetricIds[projectId]?.includes(metric))
+    if (metric && access?.role === "Employee" && !access.trackingMetricIds?.[projectId]?.includes(metric))
       throw new Error("Tracking entry permission is not available for this metric. Contact your company Super Admin.");
   }
   private assertRecord(record: RecordFor<Collection>, collection: Collection) {

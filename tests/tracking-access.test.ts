@@ -109,6 +109,7 @@ describe("site employee metric permissions", () => {
     repo.setAccessProvider(() => access);
     repo.replace(createSeed("data:image/jpeg;base64,test"));
     const record = repo.getSnapshot().labour[0];
+    const employee = repo.getSnapshot().employees[0];
     access = {
       role: "Employee",
       projectIds: [record.projectId],
@@ -137,8 +138,8 @@ describe("site employee metric permissions", () => {
       repo.saveAttendance(record.projectId, "2026-10-15", []),
     ).toThrow(/Tracking entry permission/);
     expect(() =>
-      repo.save("employees", repo.getSnapshot().employees[0]),
-    ).toThrow(/Super Admin/);
+      repo.save("employees", employee),
+    ).toThrow(/Tracking entry permission/);
   });
   it("separates no access, view only and edit grants for a demo employee", () => {
     const repo = new Repository(memory());

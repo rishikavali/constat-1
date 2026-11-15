@@ -264,6 +264,8 @@ export class AuthRepository {
           grantedAt: stamp,
           grantedBy: adminId,
           status: "active",
+          trackingMetricIds: [],
+          trackingViewMetricIds: [],
         });
     next.requests
       .filter(

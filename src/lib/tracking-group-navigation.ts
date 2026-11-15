@@ -81,7 +81,8 @@ export function visibleTrackingGroups(
 ) {
   const items = permittedTrackingItems(
     workspaceTrackingItems(db, projectId),
-    metricIds,
+    metricIds?.includes("store-items") && !metricIds.includes("stores")
+      ? [...metricIds, "stores"] : metricIds,
   );
   // Earlier Daily Work records use the legacy `work` metric. Keep their
   // navigation available only to employees explicitly allowed to view them.
@@ -102,7 +103,9 @@ export function trackingAccessGroups(db: Database, projectId: string) {
   return visibleTrackingGroups(db, projectId, null, true).map((group) => ({
     id: group.id,
     name: group.name,
-    items: [...group.items.map((item) => ({ id: item.id, label: item.label })),
+    items: [...group.items.flatMap((item) => item.id === "stores"
+      ? [{ id: "store-items", label: "Stores inventory" }, { id: "stores", label: "Daily store usage" }]
+      : [{ id: item.id, label: item.label }]),
       ...(group.id === "Daily Work" ? [{ id: "work", label: "Earlier Daily Work records" }] : [])],
   }));
 }

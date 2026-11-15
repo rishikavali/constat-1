@@ -16,6 +16,7 @@ import { currentSiteAccess, currentTrackingAccess, type CurrentAccessLevel, type
 import { nextAccessCheck, renewalState } from "@/lib/site-renewal";
 import { onSiteAccessChanged } from "@/lib/site-access-refresh";
 import { sameAccessIds } from "@/lib/unsaved-changes";
+import { linkedActivitySourceLists, type LinkedSource } from "@/lib/linked-metric";
 import { useStore } from "./store";
 import { Button, Empty, Field, Modal, UnsavedChangesPrompt } from "./ui";
 import { SiteReadOnlyContext } from "./site-read-only";
@@ -84,12 +85,14 @@ function TrackingAccessGroup({
   group,
   viewIds,
   editIds,
+  linkedLists,
   disabled,
   onChange,
 }: {
   group: Group;
   viewIds: string[];
   editIds: string[];
+  linkedLists: Record<string, LinkedSource[]>;
   disabled: boolean;
   onChange: (id: string, level: "none" | "view" | "edit") => void;
 }) {
@@ -127,16 +130,26 @@ function TrackingAccessGroup({
             {group.items.length === 0 && (
               <p className="hint">No metrics or activities yet</p>
             )}
-            {group.items.map((item) => <label key={item.id} className="tracking-access-level">
-              <span>{item.label}</span>
-              <select aria-label={`${item.label} access`} disabled={disabled}
-                value={editIds.includes(item.id) ? "edit" : viewIds.includes(item.id) ? "view" : "none"}
-                onChange={event => onChange(item.id, event.target.value as "none" | "view" | "edit")}>
-                <option value="none">No access</option>
-                <option value="view">View only</option>
-                <option value="edit">View and edit</option>
-              </select>
-            </label>)}
+            {group.items.map((item) => <div key={item.id}>
+              <label className="tracking-access-level">
+                <span>{item.label}</span>
+                <select aria-label={`${item.label} access`} disabled={disabled}
+                  value={editIds.includes(item.id) ? "edit" : viewIds.includes(item.id) ? "view" : "none"}
+                  onChange={event => onChange(item.id, event.target.value as "none" | "view" | "edit")}>
+                  <option value="none">No access</option>
+                  <option value="view">View only</option>
+                  <option value="edit">View and edit</option>
+                </select>
+              </label>
+              {editIds.includes(item.id) && linkedLists[item.id]?.map(source =>
+                <div key={source.id} className="tracking-linked-list-access">
+                  <span>{viewIds.includes(source.id)
+                    ? `Can select records from ${source.name}.`
+                    : `Cannot select records from ${source.name} without view access.`}</span>
+                  {!viewIds.includes(source.id) && <button type="button" disabled={disabled}
+                    onClick={() => onChange(source.id, "view")}>Grant view-only access to {source.name}</button>}
+                </div>)}
+            </div>)}
           </div>
         </div>
       </div>
@@ -280,6 +293,7 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
   const demoDb = mode === "demo" ? localDb : null;
   const demoMemberships = mode === "demo" ? memberships : null;
   const [groups, setGroups] = useState<Group[]>([]);
+  const [linkedLists, setLinkedLists] = useState<Record<string, LinkedSource[]>>({});
   const [viewIds, setViewIds] = useState<string[]>([]);
   const [editIds, setEditIds] = useState<string[]>([]);
   const [viewWorkValues, setViewWorkValues] = useState(false);
@@ -351,6 +365,7 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
           if (!assignment)
             throw new Error("This Employee no longer has access to this site.");
           setGroups(trackingAccessGroups(demoDb, projectId));
+          setLinkedLists(linkedActivitySourceLists(demoDb, projectId));
           setEditIds(assignment.trackingMetricIds ?? []);
           setViewIds(assignment.trackingViewMetricIds ?? assignment.trackingMetricIds ?? []);
           setViewWorkValues(assignment.viewWorkValues === true);
@@ -398,6 +413,7 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
         const nextEditIds = assignment.data.tracking_metric_ids ?? [];
         const nextViewIds = assignment.data.tracking_view_metric_ids ?? nextEditIds;
         setGroups(trackingAccessGroups(db, projectId));
+        setLinkedLists(linkedActivitySourceLists(db, projectId));
         setEditIds(nextEditIds);
         setViewIds(nextViewIds);
         setViewWorkValues(assignment.data.view_work_values);
@@ -492,6 +508,7 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
               group={group}
               viewIds={viewIds}
               editIds={editIds}
+              linkedLists={linkedLists}
               disabled={busy || readOnly || !assignmentId}
               onChange={(id, level) => {
                 setViewIds(current => level === "none" ? current.filter(item => item !== id) : [...new Set([...current, id])]);
@@ -536,12 +553,14 @@ export function TrackingEntryGate({
   const viewIds = trackingViewMetricIds ?? trackingMetricIds;
   const inherited = useContext(SiteReadOnlyContext);
   const metric = pathTrackingMetric(path);
-  const noAccess =
-    viewIds !== null && metric !== null && !viewIds.includes(metric);
+  const storePage = path === "/stores";
+  const noAccess = viewIds !== null && metric !== null &&
+    !viewIds.includes(metric) && !(storePage && viewIds.includes("store-items"));
   const viewOnly =
     trackingMetricIds !== null &&
     metric !== null &&
-    !trackingMetricIds.includes(metric);
+    !trackingMetricIds.includes(metric) &&
+    !(storePage && trackingMetricIds.includes("store-items"));
   if (noAccess) return <Empty title="Tracking metric unavailable" description="Ask your company Super Admin for access to this metric." />;
   return (
     <SiteReadOnlyContext.Provider value={inherited || viewOnly}>

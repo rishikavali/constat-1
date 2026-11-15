@@ -146,7 +146,7 @@ export function MetricParametersEditor({
             )}
             {parameter.dataType === "dropdown" && (
               <Field label="Choices from" required>
-                <SmartSelect disabled={locked} value={parameter.sourceMetricId ? "metric" : "choices"}
+                <SmartSelect disabled={locked} value={parameter.sourceMetricId !== undefined ? "metric" : "choices"}
                   onChange={(event) => update(parameter.id, event.target.value === "metric"
                     ? { sourceMetricId: "", choices: [] }
                     : { sourceMetricId: undefined, choices: [{ id: newId(), label: "" }] })}>
@@ -156,10 +156,10 @@ export function MetricParametersEditor({
               </Field>
             )}
             {parameter.dataType === "dropdown" && parameter.sourceMetricId !== undefined && (
-              <Field label="Source metric" required>
+              <Field label="Source list" required>
                 <SmartSelect required disabled={locked} data-field-control="sourceMetricId" value={parameter.sourceMetricId ?? ""}
                   onChange={(event) => update(parameter.id, { sourceMetricId: event.target.value })}>
-                  <option value="">Choose a metric on this site</option>
+                  <option value="">Choose a list in this group</option>
                   {parameter.sourceMetricId && !linkSources?.some(source => source.id === parameter.sourceMetricId) &&
                     <option value={parameter.sourceMetricId}>Earlier source (not available for new entries)</option>}
                   {(linkSources ?? []).map(source => <option key={source.id} value={source.id}>{source.name}</option>)}
@@ -186,7 +186,7 @@ export function MetricParametersEditor({
               </Button>
             </div>}
           {parameter.dataType === "dropdown" && parameter.sourceMetricId !== undefined && linkSources?.length === 0 &&
-            <p className="tracking-guidance">No other active lists are available on this site. Add a source metric first.</p>}
+            <p className="tracking-guidance">No lists available in this group.</p>}
           <div className="metric-parameter-options">
             {reorderable && (
               <>
