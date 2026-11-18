@@ -46,6 +46,8 @@ export function SiteSubscription({ organizationId, project, actions, onPaid, tab
     return () => window.clearTimeout(timer);
   }, [state, checkedAt]);
   const replacementBlocked = access?.projectId === project.id ? replacementRestriction(access) : "Checking current site access before renewal…";
+  const canContinuePayment = !!state?.requires_payment && state.status !== "paid" && !deleting &&
+    !replacementBlocked && management?.subscriptionStatus === "created" && billingCheckoutVisible;
   const checkout = useSiteCheckout({ organizationId, projectId: project.id, siteName: project.name, siteCount: 1,
     disabled: busy, onBusyChange: setBusy, replaceLinkId: confirmReplace ? management?.replacementLinkId ?? undefined : undefined });
   useEffect(() => {
@@ -174,6 +176,16 @@ export function SiteSubscription({ organizationId, project, actions, onPaid, tab
             {!confirmReplace ? <Button disabled={busy} onClick={() => setConfirmReplace(true)}>Renew site</Button> :
               <RazorpayTestCheckout controller={checkout} siteCount={1} disabled={busy} />}
           </div>}
+          {canContinuePayment && <div>
+            <p>This site already has a {billingUiMode === "test" ? "Test Mode" : "Live Mode"} subscription awaiting its first payment. Continue the same checkout; no new subscription will be created.</p>
+            <RazorpayTestCheckout controller={checkout} siteCount={1} disabled={busy} continuePayment />
+          </div>}
+          {state.requires_payment && state.status !== "paid" && !canContinuePayment &&
+            management?.subscriptionStatus === "authenticated" && <p role="status">Razorpay has authorized this subscription, but its first monthly payment is not yet verified. Refresh payment status; tracking remains read-only.</p>}
+          {state.requires_payment && state.status !== "paid" && !canContinuePayment &&
+            management?.subscriptionStatus === "active" && <p role="status">Razorpay reports this subscription as active, but paid access has not been verified. Refresh payment status; tracking remains read-only.</p>}
+          {state.requires_payment && management?.result === "reservation_pending" &&
+            <p role="alert">Checkout creation is still pending. Refresh payment status; if it remains pending, contact support to reconcile this site before retrying.</p>}
           {access && !access.canTrack && !access.completed && access.nextPeriodStart && <p>No additional payment is needed for the scheduled period.</p>}
           {management?.retryUrl && <a className="btn btn-secondary" href={management.retryUrl} target="_blank" rel="noopener noreferrer">Review overdue payment</a>}
           {access && stalledRenewalEligible(access) && management?.cancellation && management.cancellation !== "none" && !management.stalledActive && !management.replacementLinkId &&
@@ -181,8 +193,11 @@ export function SiteSubscription({ organizationId, project, actions, onPaid, tab
               ? "The old subscription is ending. Renew site will become available after Razorpay confirms it has ended."
               : "The old subscription needs provider review before another checkout can start. Refresh payment status or contact support."}</p>}
           {access && !access.canTrack && !access.completed && !access.nextPeriodStart && access.accessReason !== "refund_review" && management && !management.stalledActive &&
-            !management.replacementLinkId && !management.retryUrl && (!management.cancellation || management.cancellation === "none") && management.result === "status" && <p>Renewal is not yet available for this subscription. Refresh payment status or <Link href="/policies/support">contact support</Link>.</p>}
-          {state.requires_payment && state.status === "none" && !access?.completed && !confirmReplace && billingCheckoutVisible &&
+            !management.replacementLinkId && !management.retryUrl && !canContinuePayment &&
+            !["created", "authenticated", "active"].includes(management.subscriptionStatus ?? "") &&
+            (!management.cancellation || management.cancellation === "none") && management.result === "status" && <p>Renewal is not yet available for this subscription. Refresh payment status or <Link href="/policies/support">contact support</Link>.</p>}
+          {state.requires_payment && state.status === "none" && !access?.completed && !confirmReplace &&
+            management?.result === "not_started" && billingCheckoutVisible &&
             <RazorpayTestCheckout controller={checkout} siteCount={1} disabled={busy} />}
         </>}
 

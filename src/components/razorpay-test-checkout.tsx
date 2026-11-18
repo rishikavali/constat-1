@@ -156,8 +156,8 @@ export function useSiteCheckout({ organizationId, projectId, siteName, siteCount
 }
 
 type CheckoutController = ReturnType<typeof useSiteCheckout>;
-export function RazorpayTestCheckout({ controller, siteCount, disabled }: {
-  controller: CheckoutController; siteCount: number; disabled: boolean;
+export function RazorpayTestCheckout({ controller, siteCount, disabled, continuePayment = false }: {
+  controller: CheckoutController; siteCount: number; disabled: boolean; continuePayment?: boolean;
 }) {
   const handoff = useExternalDialogHandoff();
   const { busy, result, error, openCheckout, label, mode } = controller;
@@ -168,7 +168,7 @@ export function RazorpayTestCheckout({ controller, siteCount, disabled }: {
         {siteCount === 1 ? " site" : " sites"} at ₹2,999 per site, including GST. {mode === "test" && "Test payments use no real money. "}This site’s renewal date starts with its own paid cycle. Checkout confirmation alone does not grant access. If checkout is cancelled or fails, the site stays pending and you can retry here without creating a second subscription.
       </p>
       <Button type="button" disabled={busy || disabled || Boolean(result) || !billingCheckoutVisible} onClick={() => void openCheckout(handoff)}>
-        {busy ? `Opening ${label} checkout…` : mode === "test" ? "Test Razorpay checkout" : "Pay ₹2,999/month for this site"}
+        {busy ? `Opening ${label} checkout…` : continuePayment ? "Continue payment" : mode === "test" ? "Test Razorpay checkout" : "Pay ₹2,999/month for this site"}
       </Button>
       {result && <p role="status">{result}</p>}
       {error && <p role="alert" className="error-message">{error}</p>}

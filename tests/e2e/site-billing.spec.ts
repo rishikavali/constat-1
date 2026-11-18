@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 test("Add Site stays locked until settlement, refreshes payment, and renews only after expiry", async ({ page }) => {
   const url = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
   if (url.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(url.hostname)) throw new Error("Disposable local API required");
-  if (!/^http:\/\/(localhost|127\.0\.0\.1):3000$/.test(process.env.PLAYWRIGHT_TEST_BASE_URL ?? "http://localhost:3000")) throw new Error("Isolated local server required");
+  if (!/^http:\/\/(localhost|127\.0\.0\.1):300[01]$/.test(process.env.PLAYWRIGHT_TEST_BASE_URL ?? "http://localhost:3000")) throw new Error("Isolated local server required");
   const db = createClient(url.origin, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
   const suffix = Date.now().toString();
   const errors: string[] = [];
@@ -22,6 +22,12 @@ test("Add Site stays locked until settlement, refreshes payment, and renews only
     if (!["localhost", "127.0.0.1"].includes(new URL(route.request().url()).hostname)) throw new Error("App is not local");
     await route.continue();
   });
+  // The test's provider subscription IDs are synthetic; provider reads must
+  // stay local from the first dialog render, before the later bound fixture.
+  await page.route("**/api/razorpay/test-site-management", route => route.fulfill({ json: { result: "not_started" } }));
+  await page.route("**/api/razorpay/test-payment-method", route => route.fulfill({ json: {
+    result: "closed", restriction: "Current verified paid access is required.",
+  } }));
   const email = `site-${suffix}@example.test`;
   const password = "LocalOnlyTest@1234";
   const organization = await db.from("organizations").insert({ name: `Billing test ${suffix}` }).select("id").single();
@@ -106,6 +112,18 @@ test("Add Site stays locked until settlement, refreshes payment, and renews only
   const reservation = await rpc("reserve_razorpay_site_subscription", { target_organization: project.organization_id,
     actor: project.created_by, target_plan: "plan_LocalBrowser", target_project: project.id });
   const link = reservation.link;
+  // The local subscription below is intentionally synthetic. Keep its UI
+  // provider reads synthetic too; no request for sub_Browser may hit Razorpay.
+  await page.route("**/api/razorpay/test-site-management", async route => {
+    const body = route.request().postDataJSON();
+    expect(body.projectId).toBe(project.id);
+    await route.fulfill({ json: { result: "status", subscriptionStatus: "active", cancellation: "none" } });
+  });
+  await page.route("**/api/razorpay/test-payment-method", async route => {
+    const body = route.request().postDataJSON();
+    expect(body.projectId).toBe(project.id);
+    await route.fulfill({ json: { result: "closed", restriction: "Current verified paid access is required." } });
+  });
   await rpc("bind_razorpay_test_subscription", { target_link: link.id, provider_subscription: `sub_Browser${suffix}` });
   const start = Math.floor(Date.now()/1000)-5, end = start+30*86400;
   const payment = `pay_Browser${suffix}`, invoice = `inv_Browser${suffix}`, event = `evt_Browser${suffix}`;
@@ -173,6 +191,44 @@ test("Add Site stays locked until settlement, refreshes payment, and renews only
   await expect(subscriptionDialog.getByRole("button", { name: "Test Razorpay checkout" })).toBeEnabled();
   expect(starts).toBe(previousStarts+1);
   await expect(subscriptionDialog).toContainText("Expired — read-only");
+  // The replacement is now bound but the checkout was dismissed. Reopening,
+  // reloading and a new intent must keep using this exact subscription.
+  await page.route("**/api/razorpay/test-site-management", route => route.fulfill({ json: {
+    result: "status", subscriptionStatus: "created", cancellation: "none",
+  } }));
+  await page.route("**/api/razorpay/test-subscription", async route => {
+    expect(route.request().postDataJSON()).toEqual({ organizationId: project.organization_id, projectId: project.id });
+    starts++;
+    await route.fulfill({ json: { subscriptionId: "sub_ReplacementMock", keyId: "rzp_test_mock", siteCount: 1, amountPaise: 299900 } });
+  });
+  await page.reload();
+  await panel.getByRole("button", { name: `Manage site: Paid site ${suffix}` }).click();
+  await page.getByRole("menuitem", { name: "Manage subscription" }).click();
+  await expect(subscriptionDialog.getByRole("button", { name: "Continue payment" })).toBeVisible();
+  await expect(subscriptionDialog.getByRole("button", { name: "Test Razorpay checkout" })).toHaveCount(0);
+  await page.evaluate(() => { window.Razorpay = class {
+    constructor(private options: { modal: { ondismiss: () => void } }) {}
+    open() { this.options.modal.ondismiss(); }
+  } as unknown as typeof window.Razorpay; });
+  await subscriptionDialog.getByRole("button", { name: "Continue payment" }).click();
+  await expect(subscriptionDialog.getByRole("button", { name: "Continue payment" })).toBeEnabled();
+  expect(starts).toBe(previousStarts+2);
+  await subscriptionDialog.getByRole("button", { name: "Close" }).click();
+  await panel.getByRole("button", { name: `Manage site: Paid site ${suffix}` }).click();
+  await page.getByRole("menuitem", { name: "Manage subscription" }).click();
+  await expect(subscriptionDialog.getByRole("button", { name: "Continue payment" })).toBeVisible();
+  await page.reload();
+  await panel.getByRole("button", { name: `Manage site: Paid site ${suffix}` }).click();
+  await page.getByRole("menuitem", { name: "Manage subscription" }).click();
+  await expect(subscriptionDialog.getByRole("button", { name: "Continue payment" })).toBeVisible();
+  await page.route("**/api/razorpay/test-site-management", route => route.fulfill({ json: {
+    result: "status", subscriptionStatus: "authenticated", cancellation: "none",
+  } }));
+  await page.reload();
+  await panel.getByRole("button", { name: `Manage site: Paid site ${suffix}` }).click();
+  await page.getByRole("menuitem", { name: "Manage subscription" }).click();
+  await expect(subscriptionDialog).toContainText("first monthly payment is not yet verified");
+  await expect(subscriptionDialog.getByRole("button", { name: "Continue payment" })).toHaveCount(0);
   // Default-off Live routes cannot reach a provider in this Test deployment.
   expect((await page.request.post("/api/razorpay/live-subscription", { data: {} })).status()).toBe(404);
   expect((await page.request.post("/api/razorpay/live-webhook", { data: {} })).status()).toBe(404);
