@@ -53,6 +53,38 @@ test("compact overview headers keep date filters and primary actions without gro
   await expect(page.getByRole("button", { name: /^Site standing date range: 30 days/ })).toBeVisible();
 });
 
+test("record headers align Add, period and selected dates on desktop and wrap on mobile", async ({ page }) => {
+  await demo(page);
+  for (const route of ["/diesel", "/accounts"]) {
+    await page.goto(route);
+    const controls = page.locator(".page-heading > .workspace-header-controls");
+    await expect(controls.getByRole("combobox", { name: "Date range" })).toBeVisible();
+    const desktop = await controls.evaluate(element => {
+      const add = element.querySelector(".btn")!.getBoundingClientRect();
+      const period = element.querySelector(".reporting-period-desktop select")!.getBoundingClientRect();
+      const summary = element.querySelector(".date-period-summary")!.getBoundingClientRect();
+      return { ordered: add.right < period.left && period.right < summary.left,
+        aligned: Math.abs(add.top - period.top) < 1, overflow: document.documentElement.scrollWidth > innerWidth };
+    });
+    expect(desktop).toEqual({ ordered: true, aligned: true, overflow: false });
+  }
+  await page.getByRole("combobox", { name: "Date range" }).selectOption("7 days");
+  await expect(page.locator(".page-heading .date-period-summary")).toContainText("–");
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const route of ["/accounts", "/diesel"]) {
+    await page.goto(route);
+    const mobile = await page.evaluate(() => {
+      const heading = document.querySelector(".page-heading")!.getBoundingClientRect();
+      const trigger = document.querySelector(".page-heading .mobile-reporting-trigger")!.getBoundingClientRect();
+      return { width: trigger.width, aligned: Math.abs(heading.left - trigger.left) < 1,
+        overflow: document.documentElement.scrollWidth > innerWidth };
+    });
+    expect(mobile.width).toBeGreaterThan(300);
+    expect(mobile.aligned).toBe(true);
+    expect(mobile.overflow).toBe(false);
+  }
+});
+
 test("standard and custom group headers keep mobile filters without configuration menus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await demo(page);

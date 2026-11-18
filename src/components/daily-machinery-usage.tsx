@@ -15,7 +15,7 @@ import {
 } from "@/lib/machinery-usage";
 import { useStore } from "./store";
 import { useReportingPeriod } from "./reporting-period";
-import { CompactRecordPeriod } from "./compact-record-period";
+import { WorkspaceHeaderControls } from "./overview-header";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { SmartSelect } from "./smart-select";
 import { useDailyMachineryFleet } from "./use-daily-machinery-fleet";
@@ -74,8 +74,7 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   </div>;
   return <div className="daily-machinery-page">
     <PageHeading title={config.name} description={config.description || "Record machine usage by date."}
-      action={allowedToEdit ? <Button onClick={() => setEditing({})}>Record usage</Button> : undefined} />
-    <CompactRecordPeriod />
+      action={<WorkspaceHeaderControls action={allowedToEdit ? <Button onClick={() => setEditing({})}>Record usage</Button> : undefined} />} />
     <Table className={`machinery-usage-records-table${showEditColumn ? " has-edit" : ""}`} rows={usedRows} columns={[
       { title: "Date", render: row => <button type="button" className="machinery-usage-day-link" onClick={() => setView(row.sheet)}
         aria-label={`View machinery usage for ${displayDate(row.sheet.date)}`}>{displayDate(row.sheet.date)}</button> },

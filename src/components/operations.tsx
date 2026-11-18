@@ -21,7 +21,8 @@ import {
   Stat,
   Table,
 } from "./ui";
-import { openReportingPeriodSelector, ReportingDateRange, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
+import { WorkspaceHeaderControls } from "./overview-header";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { RecordForm } from "./record-form";
 import { RecordDefinitionBoundary, useLegacyHistory, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
@@ -37,7 +38,6 @@ import {
 import { OperationChart } from "./operation-charts";
 import { CloudMediaImage } from "./cloud-media";
 import { CompactRecordActions } from "./compact-record-actions";
-import { CompactRecordPeriod } from "./compact-record-period";
 import { SiteReadOnlyContext } from "./site-read-only";
 export function OperationsModule({
   module,
@@ -262,6 +262,9 @@ function OperationsPage({
       />
     ),
   });
+  const addAction = expensesModule ? writable && <Button className="expenses-add-action" disabled={legacyOnly && !master} onClick={addExpense}>
+    <Plus size={16} /><span className="expenses-add-full">Add Expense</span><span className="expenses-add-short">Add</span>
+  </Button> : writable && <Button disabled={legacyOnly && !master} onClick={() => setEditing("new")}><Plus size={16} />Add {singular}</Button>;
   return (
     <>
       {expensesModule && kind === "accountCategories" && <div className="expenses-desktop-heading"><PageHeading
@@ -270,9 +273,7 @@ function OperationsPage({
       /></div>}
       {(!expensesModule || kind === "accounts") && <PageHeading
         title={title} description={description}
-        action={expensesModule ? writable && <Button className="expenses-add-action" disabled={legacyOnly && !master} onClick={addExpense}>
-          <Plus size={16} /><span className="expenses-add-full">Add Expense</span><span className="expenses-add-short">Add</span>
-        </Button> : writable && <Button disabled={legacyOnly && !master} onClick={() => setEditing("new")}><Plus size={16} />Add {singular}</Button>}
+        action={!master || expensesOnly ? <WorkspaceHeaderControls action={addAction} /> : addAction}
       />}
       {expensesModule && kind === "accountCategories" && <div className="expenses-mobile-heading"><PageHeading
         title="Daily Expenses" description="Record and review site expenses."
@@ -435,9 +436,7 @@ function OperationsPage({
         })}
         {expensesOnly && activeFilterCount > 0 && <button type="button" className="btn btn-ghost expenses-clear-filters" onClick={() => setFilter({})}>Clear filters</button>}
         </div>
-        {!master && !expensesOnly && <ReportingDateRange compact={polishedRecords} summary={polishedRecords} />}
       </div>
-      {expensesOnly && <CompactRecordPeriod />}
       </div>}
       {from && to && from > to && (
         <p className="error-message">

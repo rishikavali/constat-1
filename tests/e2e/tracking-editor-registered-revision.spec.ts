@@ -49,7 +49,8 @@ test("registered tracker edits survive a prior save and first linked entry, whil
   await expect(entry).toHaveCount(0);
 
   await page.goto("/custom-tracking");
-  await page.getByRole("button", { name: "Edit form for Concrete pour log" }).click();
+  await page.getByRole("button", { name: "Actions for Concrete pour log" }).click();
+  await page.getByRole("menuitem", { name: "Edit fields" }).click();
   let editor = page.getByRole("dialog", { name: "Concrete pour log" });
   await editor.getByRole("button", { name: "Add field" }).click();
   await page.getByRole("menu", { name: "Add field" }).getByRole("menuitem", { name: "Number" }).click();
@@ -62,7 +63,8 @@ test("registered tracker edits survive a prior save and first linked entry, whil
   await expect(editor).toHaveCount(0);
 
   // A second edit in the same tab must use the revision returned by the first save.
-  await page.getByRole("button", { name: "Edit form for Concrete pour log" }).click();
+  await page.getByRole("button", { name: "Actions for Concrete pour log" }).click();
+  await page.getByRole("menuitem", { name: "Edit fields" }).click();
   editor = page.getByRole("dialog", { name: "Concrete pour log" });
   await editor.getByText("Tracker details").click();
   await editor.getByRole("textbox", { name: "Description" }).fill("Concrete work tracked by pier");
@@ -82,7 +84,8 @@ test("registered tracker edits survive a prior save and first linked entry, whil
 
   await page.locator("aside.sidebar").getByRole("button", { name: "Settings" }).click();
   await page.locator("aside.sidebar").getByRole("link", { name: "Tracking setup" }).click();
-  await page.getByRole("button", { name: "Edit form for Concrete pour log" }).click();
+  await page.getByRole("button", { name: "Actions for Concrete pour log" }).click();
+  await page.getByRole("menuitem", { name: "Edit fields" }).click();
   editor = page.getByRole("dialog", { name: "Concrete pour log" });
   await editor.getByText("Tracker details").click();
   await editor.getByRole("textbox", { name: "Description" }).fill("Concrete work tracked by pier and shift");
@@ -107,12 +110,14 @@ test("registered tracker edits survive a prior save and first linked entry, whil
   // Two tabs starting at the same configuration: only the first may commit.
   const staleTab = await page.context().newPage();
   await staleTab.goto("/custom-tracking");
-  await staleTab.getByRole("button", { name: "Edit form for Concrete pour log" }).click();
+  await staleTab.getByRole("button", { name: "Actions for Concrete pour log" }).click();
+  await staleTab.getByRole("menuitem", { name: "Edit fields" }).click();
   const staleEditor = staleTab.getByRole("dialog", { name: "Concrete pour log" });
   await staleEditor.getByText("Tracker details").click();
   await staleEditor.getByRole("textbox", { name: "Description" }).fill("Unsaved stale-tab draft");
 
-  await page.getByRole("button", { name: "Edit form for Concrete pour log" }).click();
+  await page.getByRole("button", { name: "Actions for Concrete pour log" }).click();
+  await page.getByRole("menuitem", { name: "Edit fields" }).click();
   editor = page.getByRole("dialog", { name: "Concrete pour log" });
   await editor.getByText("Tracker details").click();
   await editor.getByRole("textbox", { name: "Description" }).fill("Newer saved description");

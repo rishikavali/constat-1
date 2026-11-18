@@ -33,7 +33,8 @@ import { useEntryWindow } from "./entry-edit-window";
 import { businessDay } from "@/lib/entry-edit-window";
 import { RowActions } from "./records";
 import { CompactRecordActions } from "./compact-record-actions";
-import { openReportingPeriodSelector, ReportingDateRange, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
+import { WorkspaceHeaderControls } from "./overview-header";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useStore } from "./store";
 import {
@@ -656,14 +657,15 @@ function SupabaseDailyWorkPage({
             ? "Record the construction work completed or underway on site."
             : "Configure the kinds of work recorded on this site."
         }
-        action={
+        action={tab === "logs" ? <WorkspaceHeaderControls action={
           tab === "logs" && !readOnly ? (
             <Button
               onClick={() => setEditingLog("new")} disabled={readOnly || legacyOnly || (loading || !!error || !visibleActivities.some((row) => row.status === "Active"))}
             >
               <Plus size={16} /> Add Work Entry
             </Button>
-          ) : isAdmin ? (
+          ) : undefined
+        } /> : isAdmin ? (
             <Button
               onClick={() => setEditingActivity("new")}
               disabled={loading || !!error}
@@ -717,7 +719,6 @@ function SupabaseDailyWorkPage({
           onChange={setSearch}
           placeholder={tab === "logs" ? "Search work entries…" : "Search activities…"}
         />
-        {tab === "logs" && <ReportingDateRange compact summary />}
       </div>
       {loading || !scoped ? (
         <div className="panel loading" role="status" aria-live="polite">

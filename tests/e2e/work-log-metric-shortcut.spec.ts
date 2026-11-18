@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+async function expandWorkLog(page: import("@playwright/test").Page) {
+  const expand = page.locator("aside.sidebar").getByRole("button", { name: "Expand Work Log" });
+  if (await expand.isVisible()) await expand.click();
+}
+
 test("Work Sheet opens Work Log metric management for add and reversible removal", async ({ page }) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
@@ -20,13 +25,14 @@ test("Work Sheet opens Work Log metric management for add and reversible removal
 
   await page.goto("/work-activities");
   await page.reload();
-  await expect(page.getByRole("link", { name: "BOQ shortcut test", exact: true })).toBeVisible();
+  await expandWorkLog(page);
+  await expect(page.locator("aside.sidebar").getByRole("link", { name: "BOQ shortcut test", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /BOQ shortcut test.*View records/ })).toBeVisible();
 
   await page.goto("/work-log");
   await page.getByRole("button", { name: "Work Sheet actions" }).click();
   await page.getByRole("menuitem", { name: "Manage tracking metrics" }).click();
-  const item = group.locator("li").filter({ has: page.getByRole("button", { name: "Edit form for BOQ shortcut test" }) });
+  const item = group.locator("li").filter({ hasText: "BOQ shortcut test" });
   await item.getByRole("button", { name: "Actions for BOQ shortcut test" }).click();
   await page.getByRole("menuitem", { name: "Remove" }).click();
   const confirm = page.getByRole("alertdialog", { name: "Remove BOQ shortcut test?" });
@@ -36,5 +42,6 @@ test("Work Sheet opens Work Log metric management for add and reversible removal
   await page.getByRole("button", { name: /Removed items/ }).click();
   await expect(page.getByRole("button", { name: "Restore BOQ shortcut test" })).toBeVisible();
   await page.goto("/work-activities");
-  await expect(page.getByRole("link", { name: "BOQ shortcut test", exact: true })).toHaveCount(0);
+  await expandWorkLog(page);
+  await expect(page.locator("aside.sidebar").getByRole("link", { name: "BOQ shortcut test", exact: true })).toHaveCount(0);
 });

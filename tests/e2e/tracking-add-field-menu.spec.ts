@@ -19,7 +19,8 @@ async function setupBridgeWorks(page: Page) {
   form = page.getByRole("dialog", { name: "Add custom tracker" });
   await form.getByRole("textbox", { name: "Tracker name" }).fill("Concrete pour log");
   await form.getByRole("button", { name: "Add tracker" }).click();
-  await page.getByRole("button", { name: "Edit form for Concrete pour log" }).click();
+  await page.getByRole("button", { name: "Actions for Concrete pour log" }).click();
+  await page.getByRole("menuitem", { name: "Edit fields" }).click();
   return page.getByRole("dialog", { name: "Concrete pour log" });
 }
 

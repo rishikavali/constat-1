@@ -5,7 +5,12 @@ async function loadDefaults(page: Page) {
   await page.getByRole("button", { name: "Load defaults" }).click();
 }
 
-test("Tracking setup exposes an open directory with one-click editing and compact controls", async ({ page }) => {
+async function openFields(page: Page, name: string) {
+  await page.getByRole("button", { name: `Actions for ${name}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit fields" }).click();
+}
+
+test("Tracking setup exposes an open directory with record links and compact controls", async ({ page }) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -23,11 +28,11 @@ test("Tracking setup exposes an open directory with one-click editing and compac
   const search = page.getByRole("searchbox", { name: "Find a tracker" });
   await search.fill("Diesel Log");
   await expect(page.locator(".tracking-workspace-groups").getByRole("heading", { name: "Machinery" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Edit form for Diesel Log" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Diesel Log Activity" })).toBeVisible();
   await expect(page.locator(".tracking-workspace-groups").getByRole("heading", { name: "Workforce" })).toHaveCount(0);
   await page.getByRole("button", { name: "Clear search" }).click();
   await search.fill("Workforce");
-  await expect(page.getByRole("button", { name: "Edit form for Daily Attendance" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Daily Attendance Activity" })).toBeVisible();
   await page.getByRole("button", { name: "Clear search" }).click();
   await page.getByRole("combobox", { name: "Filter tracking groups" }).selectOption("Materials");
   await expect(page.locator(".tracking-directory-group")).toHaveCount(1);
@@ -36,7 +41,7 @@ test("Tracking setup exposes an open directory with one-click editing and compac
   await page.getByRole("button", { name: "Clear search and filters" }).click();
   await expect(page.locator(".tracking-directory-group")).toHaveCount(6);
 
-  await page.getByRole("button", { name: "Edit form for Daily Attendance" }).click();
+  await openFields(page, "Daily Attendance");
   await expect(page.getByRole("dialog", { name: "Daily Attendance" })).toBeVisible();
   await page.getByRole("dialog", { name: "Daily Attendance" }).getByRole("button", { name: "Cancel" }).click();
 
@@ -48,7 +53,7 @@ test("Tracking setup exposes an open directory with one-click editing and compac
   await expect(page.getByRole("menuitem", { name: "Edit group" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.locator(".tracking-directory-items").getByText("Activity").first()).toBeVisible();
-  await page.getByRole("button", { name: "Edit form for Diesel Log" }).click();
+  await openFields(page, "Diesel Log");
   const dialog = page.getByRole("dialog", { name: "Diesel Log" });
   await expect(dialog.getByRole("heading", { name: /^Fields \(\d+\)$/ })).toBeVisible();
   await dialog.getByText("Tracker details").click();
@@ -102,7 +107,7 @@ test("configured tracker names keep a separate role label and wrap at mobile wid
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/custom-tracking");
-  await page.getByRole("button", { name: "Edit form for Machinery", exact: true }).click();
+  await openFields(page, "Machinery");
   const dialog = page.getByRole("dialog", { name: "Machinery" });
   await dialog.getByText("Tracker details").click();
   const renamed = "A long configured machinery register name that must wrap without covering its role";
@@ -110,7 +115,7 @@ test("configured tracker names keep a separate role label and wrap at mobile wid
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(dialog).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
-  const row = page.locator(".tracking-directory-item").filter({ has: page.getByRole("button", { name: `Edit form for ${renamed}` }) });
+  const row = page.locator(".tracking-directory-item").filter({ hasText: renamed });
   await expect(row).toContainText(renamed);
   await expect(row.locator(".tracking-directory-role")).toHaveText("List");
   const geometry = await row.evaluate(element => ({
@@ -147,8 +152,8 @@ test("Load defaults adds deleted templates, restores removed defaults and leaves
   await expect(page.getByRole("alertdialog").getByText("Restore Labour Count / Day")).toBeVisible();
   await page.getByRole("alertdialog").getByRole("button", { name: "Reset to defaults" }).click();
   await expect(page.locator(".tracking-workspace-notice")).toContainText("default metric");
-  await expect(page.getByRole("button", { name: "Edit form for Steel" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Edit form for Labour Count / Day" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Steel Activity" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Labour Count / Day Activity" })).toBeVisible();
   const categories = await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!).accountCategories);
   await loadDefaults(page);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
@@ -170,7 +175,7 @@ test("Load defaults restores a metric removed through its action menu after refr
   await page.getByRole("alertdialog").getByRole("button", { name: "Reset to defaults" }).click();
   await expect(page.locator(".tracking-workspace-notice")).toContainText("default metric");
   await page.reload();
-  await expect(page.getByRole("button", { name: "Edit form for Reports / Issues" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Reports / Issues Activity" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Removed items (1)" })).toBeVisible();
   await loadDefaults(page);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
@@ -227,7 +232,7 @@ test("Load defaults previews and removes empty and populated custom groups while
   await expect(page.getByText("This site already uses the default metrics")).toBeVisible();
 });
 
-test("Tracking setup adds Earthwork once through the two-field Work Sheet flow", async ({ page }) => {
+test("Tracking setup adds Earthwork once through the Work Sheet form", async ({ page }) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -235,16 +240,17 @@ test("Tracking setup adds Earthwork once through the two-field Work Sheet flow",
   await page.getByRole("button", { name: "Add work item" }).click();
   const form = page.getByRole("dialog", { name: "Add work item" });
   await expect(form.getByLabel("Description of work")).toBeVisible();
-  await expect(form.getByLabel("Unit")).toBeVisible();
-  await expect(form.locator(".field")).toHaveCount(2);
+  await expect(form.getByRole("combobox", { name: /^Unit/ })).toBeVisible();
+  await expect(form.locator(".field")).toHaveCount(3);
   await form.getByLabel("Description of work").fill("Earthwork");
-  await form.getByLabel("Unit").selectOption("m³");
+  await form.getByRole("combobox", { name: /^Unit/ }).selectOption("m³");
   await form.getByRole("button", { name: "Save work item" }).click();
   await expect(form).toHaveCount(0);
   await page.goto("/work-log");
-  await expect(page.locator(".work-sheet-table").getByRole("link", { name: "Earthwork" })).toHaveCount(1);
+  await expect(page.locator(".work-sheet-summary").getByRole("link", { name: "Earthwork" })).toHaveCount(1);
+  await page.locator("aside.sidebar").getByRole("button", { name: "Expand Work Log" }).click();
   await expect(page.locator("aside.sidebar").getByRole("link", { name: "Earthwork" })).toHaveCount(1);
-  await page.locator(".work-sheet-table").getByRole("link", { name: "Earthwork" }).click();
+  await page.locator(".work-sheet-summary").getByRole("link", { name: "Earthwork" }).click();
   await expect(page.getByRole("heading", { name: "Earthwork" })).toBeVisible();
   await page.getByRole("button", { name: "Add entry" }).first().click();
   const entry = page.getByRole("dialog", { name: "Add Earthwork entry" });
@@ -252,9 +258,9 @@ test("Tracking setup adds Earthwork once through the two-field Work Sheet flow",
   await entry.getByRole("button", { name: "Save entry" }).click();
   await expect(page.getByText("3 m³").first()).toBeVisible();
   await page.goto("/work-log");
-  await expect(page.locator(".work-sheet-table").getByRole("row", { name: /Earthwork 3 m³/ })).toHaveCount(1);
+  await expect(page.locator(".work-sheet-summary").getByRole("row", { name: /Earthwork 3 m³/ })).toHaveCount(1);
   await page.reload();
-  await expect(page.locator(".work-sheet-table").getByRole("row", { name: /Earthwork 3 m³/ })).toHaveCount(1);
+  await expect(page.locator(".work-sheet-summary").getByRole("row", { name: /Earthwork 3 m³/ })).toHaveCount(1);
 });
 
 test("existing Diesel Log keeps its configured fields and saved record details", async ({ page }) => {
@@ -262,15 +268,14 @@ test("existing Diesel Log keeps its configured fields and saved record details",
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/custom-tracking");
-  await page.getByRole("button", { name: "Edit form for Diesel Log" }).click();
+  await openFields(page, "Diesel Log");
   const fields = page.getByRole("dialog", { name: "Diesel Log" });
   await fields.getByText("Tracker details").click();
   await expect(fields.getByLabel("Metric name")).toHaveValue("Diesel Log");
   await fields.getByRole("button", { name: /Date.*Required/ }).click();
   await expect(fields.getByLabel("Field name").first()).toHaveValue("Date");
   await fields.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: "Actions for Diesel Log" }).click();
-  await page.getByRole("menuitem", { name: "Open records" }).click();
+  await page.getByRole("link", { name: "Diesel Log Activity" }).click();
   await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
   await expect(page.locator(".diesel-record-table")).toContainText("Excavator 01");
   await page.getByRole("button", { name: /View diesel entry/ }).first().click();
@@ -287,7 +292,7 @@ test("Daily Attendance fields stay editable while older records remain readable"
     return db.attendance.find((row: { notes: string }) => row.notes === "");
   });
   await page.goto("/custom-tracking");
-  await page.getByRole("button", { name: "Edit form for Daily Attendance" }).click();
+  await openFields(page, "Daily Attendance");
   let form = page.getByRole("dialog", { name: "Daily Attendance" });
   await expect(form).toContainText("Workforce · Activity");
   await expect(form.locator(".metric-parameter-toggle")).toHaveCount(4);
@@ -300,13 +305,13 @@ test("Daily Attendance fields stay editable while older records remain readable"
   await expect(form.getByRole("checkbox", { name: "Required", exact: true })).toBeChecked();
   await form.getByRole("button", { name: "Save changes" }).click();
   await expect(form).toHaveCount(0);
-  await page.getByRole("button", { name: "Edit form for Daily Attendance" }).click();
+  await openFields(page, "Daily Attendance");
   form = page.getByRole("dialog", { name: "Daily Attendance" });
   await expect(form.getByRole("button", { name: /Notes.*Text.*Required/ })).toBeVisible();
   await form.getByRole("button", { name: /Notes.*Text.*Required/ }).click();
   await form.getByRole("checkbox", { name: "Required", exact: true }).uncheck();
   await form.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: "Edit form for Daily Attendance" }).click();
+  await openFields(page, "Daily Attendance");
   form = page.getByRole("dialog", { name: "Daily Attendance" });
   await expect(form.getByRole("button", { name: /Notes.*Text.*Required/ })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -348,7 +353,7 @@ test("Machinery workflow notice stays readable above the mobile editor footer", 
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/custom-tracking");
-  await page.getByRole("button", { name: "Edit form for Machinery", exact: true }).click();
+  await openFields(page, "Machinery");
   const dialog = page.getByRole("dialog", { name: "Machinery" });
   await expect(dialog.getByRole("heading", { name: "Fields (4)" })).toBeVisible();
   await dialog.getByRole("button", { name: /Machine type.*Required/ }).click();
@@ -380,7 +385,7 @@ test("a custom tracker starts with a usable form and a chosen role", async ({ pa
   await expect(quick).toHaveCount(0);
   const row = page.locator(".tracking-directory-group").filter({ has: page.getByRole("heading", { name: "Machinery" }) }).locator(".tracking-directory-item").filter({ hasText: "Bridge piers" });
   await expect(row).toContainText("List");
-  await row.getByRole("button", { name: "Edit form for Bridge piers" }).click();
+  await openFields(page, "Bridge piers");
   const form = page.getByRole("dialog", { name: "Bridge piers" });
   await expect(form).toContainText("Machinery · List");
   await expect(form.locator(".metric-parameter-toggle[aria-expanded=true]")).toHaveCount(0);
@@ -388,8 +393,7 @@ test("a custom tracker starts with a usable form and a chosen role", async ({ pa
   await form.getByRole("textbox", { name: "Field name *" }).fill("Pier code");
   await form.getByRole("button", { name: "Save changes" }).click();
   await expect(form).toHaveCount(0);
-  await row.getByRole("button", { name: "Actions for Bridge piers" }).click();
-  await page.getByRole("menuitem", { name: "Open records" }).click();
+  await row.getByRole("link", { name: "Bridge piers List" }).click();
   await page.getByRole("button", { name: "Add record" }).first().click();
   const entry = page.getByRole("dialog", { name: "Add Bridge piers record" });
   await expect(entry.getByLabel("Pier code")).toBeVisible();

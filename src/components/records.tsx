@@ -40,7 +40,7 @@ import { useEntryWindow } from "./entry-edit-window";
 import { machineTypesForSite } from "@/lib/machine-types";
 import { CompactRecordActions } from "./compact-record-actions";
 import { CompactRecordCard } from "./compact-record-card";
-import { CompactRecordPeriod } from "./compact-record-period";
+import { WorkspaceHeaderControls } from "./overview-header";
 import { MaterialRecordDetails } from "./material-record-details";
 import { defaultExtraParameters } from "@/lib/default-tracking";
 import { recordDefinition } from "@/lib/versioned-tracking";
@@ -545,12 +545,9 @@ export function RecordsPage({
       <PageHeading
         title={title}
         description={description}
-        action={
-          !legacyOnly && writable && <Button onClick={add}>
-            <Plus size={16} />
-            Add {singular}
-          </Button>
-        }
+        action={["diesel", "labour", "transactions"].includes(kind)
+          ? <WorkspaceHeaderControls action={!legacyOnly && writable && <Button onClick={add}><Plus size={16} />Add {singular}</Button>} />
+          : !legacyOnly && writable && <Button onClick={add}><Plus size={16} />Add {singular}</Button>}
       />
       {steelOnly && (
         <ConsumptionSummary
@@ -642,7 +639,6 @@ export function RecordsPage({
           </SmartSelect>
         )}
       </div>
-      {["diesel", "labour", "transactions"].includes(kind) && <CompactRecordPeriod />}
       </div>
       {from && to && from > to && (
         <p className="error-message">

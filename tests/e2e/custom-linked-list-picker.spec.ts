@@ -68,7 +68,8 @@ test("linked list picks and reopens the item name without a date or ID", async (
   await expect(page.getByRole("dialog")).toContainText("P1");
   await expect(page.getByRole("dialog")).not.toContainText("33333333");
   await page.goto("/custom-tracking");
-  await page.getByRole("button", { name: "Edit form for Concrete Pour Log" }).click();
+  await page.getByRole("button", { name: "Actions for Concrete Pour Log" }).click();
+  await page.getByRole("menuitem", { name: "Edit fields" }).click();
   const editor = page.getByRole("dialog", { name: "Concrete Pour Log" });
   await expect(editor.getByRole("button", { name: /Pier Number.*From Piers.*Required/ })).toBeVisible();
   await expect(editor.getByRole("combobox", { name: "Link a list" })).toHaveCount(0);
@@ -133,7 +134,8 @@ test("Add field links an Activity to a same-group List in two clicks", async ({ 
   });
   expect(linked).toHaveLength(1);
   expect(linked[0]).toMatchObject({ name: "Piers", required: true });
-  await page.getByRole("button", { name: "Edit form for Concrete Pour Log" }).click();
+  await page.getByRole("button", { name: "Actions for Concrete Pour Log" }).click();
+  await page.getByRole("menuitem", { name: "Edit fields" }).click();
   const editor = page.getByRole("dialog", { name: "Concrete Pour Log" });
   await editor.getByRole("button", { name: /Piers.*From Piers.*Required/ }).click();
   await editor.getByRole("textbox", { name: "Field name" }).fill("Pier Number");

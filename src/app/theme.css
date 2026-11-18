@@ -288,7 +288,6 @@ tbody tr:hover { background: var(--surface-hover); }
 .account-menu-options :is(a, button):hover { background: var(--surface-hover); }
 .account-menu-options :is(a, button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; background: var(--surface-hover); }
 .account-menu-options button:disabled { opacity: .5; cursor: wait; }
-.account-menu-divider { height: 1px; margin: 5px 4px; background: var(--border); }
 @media (max-width: 600px) { .account-menu-options :is(a, button) { min-height: 44px; } }
 .appearance-control { min-width: 0; padding: 0 0 16px; margin: 0 0 6px; border: 0; border-bottom: 1px solid var(--border); }
 .appearance-control legend { padding: 0; margin-bottom: 3px; font-size: 12px; font-weight: 650; color: var(--foreground); }
@@ -1838,8 +1837,21 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   min-width: 0;
   max-width: 100%;
 }
-.overview-header-period > .dashboard-date-filter { flex: 0 1 auto; }
-.materials-overview-heading .overview-header-period > .btn { flex: 0 0 auto; }
+.workspace-header-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin-left: auto;
+}
+.workspace-header-controls > .dashboard-date-filter { flex: 0 1 auto; width: max-content; max-width: 100%; }
+.workspace-header-controls > .btn,
+.workspace-header-controls > :is(.work-log-heading-actions, .attendance-page-actions) .btn { min-height: 38px; }
+.tracking-shell .page-heading:has(> .workspace-header-controls) { flex-wrap: nowrap; }
+.tracking-shell .page-heading:has(> .workspace-header-controls) > .page-heading-main { flex: 1 1 auto; min-width: 0; }
 .tracking-shell .tracking-overview-menu-trigger {
   display: grid;
   flex: 0 0 32px;
@@ -1915,6 +1927,14 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .overview-header .date-period-summary { justify-content: flex-start; }
   .tracking-shell .overview-info { top: 11px; right: 11px; }
 }
+@media (max-width: 700px) {
+  .tracking-shell .page-heading:has(> .workspace-header-controls) { flex-wrap: wrap; }
+  .workspace-header-controls { flex: 1 1 100%; width: 100%; flex-wrap: wrap; }
+  .workspace-header-controls > .mobile-reporting-period { flex: 1 1 100%; width: 100%; }
+  .overview-header-period { justify-content: flex-end; }
+  .tracking-shell main .expenses-page.expenses-page .page-heading:has(> .workspace-header-controls) { display: flex; flex-wrap: wrap; }
+  .tracking-shell main .expenses-page.expenses-page .page-heading:has(> .workspace-header-controls) > .page-heading-main { flex: 1 1 100%; }
+}
 @media (max-width: 365px) {
   .overview-header-period { flex-wrap: wrap; justify-content: flex-end; }
   .overview-header-period > .dashboard-date-filter { flex-basis: 100%; }
@@ -1960,7 +1980,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .tracking-shell .compact-record-period .period-label,
   .compact-record-period .period-label { display: none; }
   .tracking-shell .compact-record-period .dashboard-date-options { width: 100%; max-width: none; }
-  .overview-header-period { flex-wrap: nowrap; align-items: center; }
+  .overview-header-period { flex-wrap: wrap; align-items: center; }
   .overview-header-period > .mobile-reporting-period { flex: 1 1 auto; }
   .tracking-shell .polished-operation-filters > .mobile-reporting-period,
   .tracking-shell .daily-work-record-filters > .mobile-reporting-period,
@@ -2024,8 +2044,6 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 /* The selected site stays on one line; long menu options can scroll horizontally. */
 .project-bar .mobile-project-control { display: block; min-width: 0; width: 100%; }
 @media (max-width: 600px) {
-  .materials-overview-heading .overview-header-period { flex-wrap: wrap; justify-content: flex-end; }
-  .materials-overview-heading .overview-header-period > .mobile-reporting-period { flex: 1 1 100%; min-width: 0; }
   .project-bar .company-display { flex-basis: 100%; max-width: none; }
   .project-bar .company-display strong { line-height: 1.35; }
   .project-bar .mobile-project-control .smart-select { width: 100%; max-width: none; }

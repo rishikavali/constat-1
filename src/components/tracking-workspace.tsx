@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Plus, RotateCcw, Search, X } from "lucide-react";
 import { toast } from "sonner";
@@ -57,7 +56,6 @@ export function TrackingWorkspaceSettings({
     previewTrackingDeletion,
     permanentlyDeleteTracking,
   } = useStore();
-  const router = useRouter();
   const layout = trackingLayout(db, projectId),
     settings = layout.settings;
   const isAdmin = !useStore().readOnly && role === "Super Admin";
@@ -332,9 +330,11 @@ export function TrackingWorkspaceSettings({
               const roleLabel = trackingMetricRole(db, projectId, item.id) === "register" ? "List" : "Activity";
               const rowContent = <><span className="tracking-directory-name">{item.label}{item.definition?.status === "Inactive" && <small>Inactive · history available</small>}</span><span className="tracking-directory-role">{roleLabel}</span></>;
               return <li key={item.id} className="tracking-directory-item">
-                {isAdmin ? <button type="button" className="tracking-directory-open" disabled={busy} aria-label={`Edit form for ${item.label}`} onClick={() => item.definition ? onEditMetric(item.definition, group.id) : setDefaultEditor({ id: item.id as DefaultMetricId, settings })}>{rowContent}</button>
-                  : <Link className="tracking-directory-open" href={item.href}>{rowContent}</Link>}
-                {isAdmin && <TrackingActionMenu name={item.label} disabled={busy} onOpen={() => router.push(item.href)} onRemove={() => removeMetric(item)} />}
+                <Link className="tracking-directory-open" href={item.href} aria-disabled={busy || undefined}
+                  onClick={event => { if (busy) event.preventDefault(); }}>{rowContent}</Link>
+                {isAdmin && <TrackingActionMenu name={item.label} disabled={busy}
+                  onEditFields={() => item.definition ? onEditMetric(item.definition, group.id) : setDefaultEditor({ id: item.id as DefaultMetricId, settings })}
+                  onRemove={() => removeMetric(item)} />}
               </li>;
             })}
           </ul>

@@ -11,7 +11,7 @@ import { canWrite } from "@/lib/permissions";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { CompactRecordActions } from "./compact-record-actions";
 import { CompactRecordCard } from "./compact-record-card";
-import { CompactRecordPeriod } from "./compact-record-period";
+import { WorkspaceHeaderControls } from "./overview-header";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { MaterialEntrySections } from "./material-entry-sections";
 import { MaterialRecordDetails } from "./material-record-details";
@@ -42,12 +42,11 @@ export function CustomMaterialRecordsPage({ definition }: { definition: CustomTr
     onView={() => setView(row)} onEdit={writable ? () => setEditing(row) : undefined} />;
   return <>
     <PageHeading title={definition.name} description="Review receipts, consumption and current stock for this site."
-      action={writable ? <Button onClick={() => setEditing("new")}>Add entry</Button> : undefined} />
+      action={<WorkspaceHeaderControls action={writable ? <Button onClick={() => setEditing("new")}>Add entry</Button> : undefined} />} />
     {stock.length > 0 && <div className="panel compact-versioned-stock"><h2>Stock by recorded unit</h2>
       <p className="hint">All dates. Units remain separate; no conversion is applied.</p>
       {stock.map(row => <p key={row.unit}><strong>{number(row.available, 6)} {row.unit}</strong> available · {number(row.received, 6)} received · {number(row.consumed, 6)} consumed</p>)}
     </div>}
-    <CompactRecordPeriod />
     <h2 className="compact-versioned-heading">Recorded entries</h2>
     <Table key={`${definition.id}:${from}:${to}`} className="tracking-record-table material-record-table" rows={entries}
       recordList={{ totalCount: viewableRecordCount(all, minimumDate), periodCount: entries.length, onClear: () => {}, onChangePeriod: openReportingPeriodSelector }}

@@ -19,7 +19,7 @@ import { attendanceChanged } from "@/lib/unsaved-changes";
 import { Button, Confirm, Empty, Modal, PageHeading, Stat, Table, UnsavedChangesPrompt } from "./ui";
 import { RowActions } from "./records";
 import { CompactRecordActions } from "./compact-record-actions";
-import { CompactRecordPeriod } from "./compact-record-period";
+import { WorkspaceHeaderControls } from "./overview-header";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
 type AttendancePerson = Pick<TechnicalEmployee, "id" | "name" | "designation" | "employeeType" | "status">;
@@ -108,15 +108,15 @@ export function AttendancePage({ projectId }: { projectId: string }) {
       <PageHeading
         title="Daily Attendance"
         description="Review and mark attendance for your site team."
-        action={<div className="attendance-page-actions">
-          {mode === "view" && <Button variant="secondary" onClick={() => setMode("list")}><ArrowLeft size={16} />Back to records</Button>}
-          {mode === "list" && manageEmployees}
-          {mode === "list" && !readOnly && <Button onClick={() => openMark(businessDay())}><Plus size={16} />Mark attendance</Button>}
-          {mode === "view" && !readOnly && !viewWindow.locked && <Button onClick={() => openMark(date)}>Edit attendance</Button>}
-        </div>}
+        action={mode === "list" ? <WorkspaceHeaderControls action={<div className="attendance-page-actions">
+          {manageEmployees}
+          {!readOnly && <Button onClick={() => openMark(businessDay())}><Plus size={16} />Mark attendance</Button>}
+        </div>} /> : mode === "view" ? <div className="attendance-page-actions">
+          <Button variant="secondary" onClick={() => setMode("list")}><ArrowLeft size={16} />Back to records</Button>
+          {!readOnly && !viewWindow.locked && <Button onClick={() => openMark(date)}>Edit attendance</Button>}
+        </div> : undefined}
       />
       <div hidden={mode !== "list"}>
-        <CompactRecordPeriod />
         <Table
           className="attendance-days-table"
           rows={days}

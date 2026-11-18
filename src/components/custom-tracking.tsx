@@ -29,7 +29,8 @@ import { displayDate, number } from "@/lib/format";
 import { recordFieldColumns, recordedFieldLabel, recordedFields, recordedFieldValue, type RecordedField } from "@/lib/custom-record-presentation";
 import { newId } from "@/lib/id";
 import { useStore } from "./store";
-import { openReportingPeriodSelector, ReportingDateRange, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
+import { WorkspaceHeaderControls } from "./overview-header";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { Badge, Button, Field, Modal, ModalDismiss, PageHeading, Table } from "./ui";
 import { TrackingWorkspaceSettings } from "./tracking-workspace";
@@ -511,15 +512,15 @@ export function CustomTrackingPage({
       {definition && <PageHeading
         title={definition.name}
         description={definition.description || "Enter and review this site's records."}
-        action={
-          definition && !readOnly && definition.status === "Active" ? (
+        action={<WorkspaceHeaderControls action={
+          !readOnly && definition.status === "Active" ? (
             <Button
               onClick={() => setEntryEditor("new")}
             >
               <Plus size={16} /> Add record
             </Button>
           ) : undefined
-        }
+        } />}
       />}
       {!definition ? (
         <TrackingWorkspaceSettings
@@ -534,7 +535,6 @@ export function CustomTrackingPage({
               <Link href="/work-activities">Work Log & earlier records</Link>
             )}
             <Badge>{definition.status}</Badge>
-            <div className="metric-history-filter"><ReportingDateRange compact summary /></div>
           </div>
           {definition.status !== "Active" && (
             <p className="info-note">

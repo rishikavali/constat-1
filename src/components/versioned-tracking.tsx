@@ -30,7 +30,7 @@ import { useStore } from "./store";
 import { Badge, Button, Modal, ModalDismiss, PageHeading, Table } from "./ui";
 import { CompactRecordActions } from "./compact-record-actions";
 import { CompactRecordCard } from "./compact-record-card";
-import { CompactRecordPeriod } from "./compact-record-period";
+import { WorkspaceHeaderControls } from "./overview-header";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { CloudMediaImage } from "./cloud-media";
@@ -101,11 +101,9 @@ export function VersionedTrackingPage({
       <PageHeading
         title={config.name}
         description={config.description}
-        action={
-          writable ? (
-            <Button onClick={() => setEditing("new")}>Add entry</Button>
-          ) : undefined
-        }
+        action={compactTarget && dated
+          ? <WorkspaceHeaderControls action={writable ? <Button onClick={() => setEditing("new")}>Add entry</Button> : undefined} />
+          : writable ? <Button onClick={() => setEditing("new")}>Add entry</Button> : undefined}
       />
       <p className="hint">
         Each entry retains the fields and units used when it was created.
@@ -144,7 +142,6 @@ export function VersionedTrackingPage({
             ))}
           </div>
         )}
-      {compactTarget && dated && <CompactRecordPeriod />}
       {compactTarget && dated && from && to && from > to && <p className="error-message">{outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}</p>}
       {compactTarget ? <>
         <h2 className="compact-versioned-heading">Recorded entries</h2>

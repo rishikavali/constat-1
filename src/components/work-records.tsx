@@ -15,7 +15,7 @@ import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-per
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { Button, Field, Modal, PageHeading, SearchInput, Table, UnsavedChangesPrompt } from "./ui";
-import { CompactRecordPeriod } from "./compact-record-period";
+import { WorkspaceHeaderControls } from "./overview-header";
 import { CompactRecordActions } from "./compact-record-actions";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { useWorkLogTypes, type WorkLogType } from "./work-log-types";
@@ -220,8 +220,8 @@ function WorkDiaryPage({ projectId }: { projectId: string }) {
     onView={() => setView(row)} onEdit={writable ? () => setEditing(row) : undefined} />;
   return <div className="work-records-page">
     <PageHeading title={config.name} description={config.description}
-      action={writable ? <Button onClick={() => setEditing("new")}><Plus size={16} />Add daily note</Button> : undefined} />
-    <div className="work-record-filters"><SearchInput value={query} onChange={setQuery} placeholder="Search daily notes" /><CompactRecordPeriod /></div>
+      action={<WorkspaceHeaderControls action={writable ? <Button onClick={() => setEditing("new")}><Plus size={16} />Add daily note</Button> : undefined} />} />
+    <div className="work-record-filters"><SearchInput value={query} onChange={setQuery} placeholder="Search daily notes" /></div>
     <Table className="work-records-table" rows={visible} empty="No daily notes for this period."
       recordList={{ totalCount: viewableRecordCount(entries, minimumDate), periodCount: periodEntries.length,
         onClear: () => setQuery(""), onChangePeriod: openReportingPeriodSelector }}
