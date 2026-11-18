@@ -154,6 +154,19 @@ export function cancellationStore(): CancellationStore {
   };
 }
 
+export function stalledCancellationStore(): CancellationStore {
+  const base = cancellationStore();
+  const db = backendClient();
+  return {
+    async request(linkId, actor) {
+      const { data, error } = await db.rpc("request_razorpay_test_stalled_cancellation", { target_link: linkId, actor });
+      if (error) throw new Error("Stalled cancellation request unavailable.");
+      return data;
+    },
+    finish: base.finish,
+  };
+}
+
 export async function testSubscriptionManagement(linkId: string) {
   const { data, error } = await backendClient().from("razorpay_test_subscription_management")
     .select("cancellation_state,last_checked_at,last_result").eq("link_id", linkId).maybeSingle();

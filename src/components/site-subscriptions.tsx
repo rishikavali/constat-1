@@ -164,7 +164,8 @@ export function SiteSubscription({ organizationId, project, actions, onPaid, tab
           {(display?.refreshUseful || provider.error || accessError || paymentMethodNeedsRefresh) && <Button type="button" variant="secondary" disabled={busy} onClick={() => void refreshPayment()}>Refresh payment status</Button>}
           {access && management?.stalledActive && stalledRenewalEligible(access) && !management.replacementLinkId && !management.retryUrl && <div>
             <p>Razorpay still shows this subscription as active, but its verified paid period has ended. Check for a missed payment, then end the old subscription before starting a new one. This action does not make a payment.</p>
-            <Button type="button" disabled={busy} onClick={() => void prepareRenewal()}>Prepare renewal</Button>
+            {management.cancellation === "review" && <p>The previous end-of-cycle request did not complete. This action rechecks the provider and ends the expired mandate immediately if it is still active.</p>}
+            <Button type="button" disabled={busy} onClick={() => void prepareRenewal()}>{management.cancellation === "review" ? "Complete renewal preparation" : "Prepare renewal"}</Button>
           </div>}
           {management?.replacementLinkId && state.requires_payment && state.status !== "paid" && billingCheckoutVisible && !replacementBlocked && <div>
             <p>A new payment starts a new monthly period for this site. Your history is preserved; the inactive gap is not charged.</p>
@@ -173,7 +174,7 @@ export function SiteSubscription({ organizationId, project, actions, onPaid, tab
           </div>}
           {access && !access.canTrack && !access.completed && access.nextPeriodStart && <p>No additional payment is needed for the scheduled period.</p>}
           {management?.retryUrl && <a className="btn btn-secondary" href={management.retryUrl} target="_blank" rel="noopener noreferrer">Review overdue payment</a>}
-          {access && stalledRenewalEligible(access) && management?.cancellation && management.cancellation !== "none" && !management.replacementLinkId &&
+          {access && stalledRenewalEligible(access) && management?.cancellation && management.cancellation !== "none" && !management.stalledActive && !management.replacementLinkId &&
             <p>{management.cancellation === "accepted"
               ? "The old subscription is ending. Renew site will become available after Razorpay confirms it has ended."
               : "The old subscription needs provider review before another checkout can start. Refresh payment status or contact support."}</p>}

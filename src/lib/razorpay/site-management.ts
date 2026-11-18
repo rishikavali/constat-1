@@ -1,8 +1,8 @@
 import "server-only";
-import { cancelTestSubscription, fetchTestInvoice, fetchTestInvoices, fetchTestPayment, fetchTestPlan, fetchTestSubscription } from "./client";
-import { cancellationStore, recoveryStore, testSiteLink, testSubscriptionManagement } from "./backend";
+import { cancelTestSubscription, endExpiredTestSubscription, fetchTestInvoice, fetchTestInvoices, fetchTestPayment, fetchTestPlan, fetchTestSubscription } from "./client";
+import { cancellationStore, recoveryStore, stalledCancellationStore, testSiteLink, testSubscriptionManagement } from "./backend";
 import { recoverSubscription } from "./recovery";
-import { cancelAtPaidPeriodEnd, safeSubscriptionUrl } from "./management";
+import { cancelAtPaidPeriodEnd, endStalledSubscription, safeSubscriptionUrl } from "./management";
 import { testEntitlementScope } from "./settlement";
 import { subscriptionMatches } from "./charge-evidence";
 import { stalledActiveFacts } from "./replacement";
@@ -19,8 +19,8 @@ export async function manageTestSite(company: string, project: string, actor: st
   if (action === "recover") return recoverSubscription(link, scope, recoveryStore(), recoveryProvider);
   if (action === "end_stalled") {
     await stalledActiveFacts(link, recoveryProvider);
-    return { result: await cancelAtPaidPeriodEnd(link, actor, cancellationStore(), {
-      subscription: fetchTestSubscription, plan: fetchTestPlan, cancel: cancelTestSubscription,
+    return { result: await endStalledSubscription(link, actor, stalledCancellationStore(), {
+      subscription: fetchTestSubscription, plan: fetchTestPlan, cancel: endExpiredTestSubscription,
     }) };
   }
   if (action === "cancel") return { result: await cancelAtPaidPeriodEnd(link, actor, cancellationStore(), {
@@ -31,7 +31,7 @@ export async function manageTestSite(company: string, project: string, actor: st
   ]);
   if (!subscriptionMatches(link, subscription, plan)) throw new Error("Subscription binding mismatch.");
   return { result: "status", subscriptionStatus: subscription.status,
-    stalledActive: subscription.status === "active" && management?.cancellation_state === "none" &&
+    stalledActive: subscription.status === "active" && ["none", "review"].includes(management?.cancellation_state ?? "none") &&
       !subscription.has_scheduled_changes && subscription.paid_count > 0 &&
       !!subscription.current_end && subscription.current_end * 1000 <= Date.now() &&
       !!subscription.charge_at && subscription.charge_at * 1000 <= Date.now(),

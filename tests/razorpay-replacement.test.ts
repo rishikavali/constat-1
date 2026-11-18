@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { replacementFacts, stalledActiveFacts } from "@/lib/razorpay/replacement";
+import { endStalledSubscription } from "@/lib/razorpay/management";
 import * as f from "./fixtures/razorpay";
 const now = Date.parse("2026-03-01T00:00:00Z");
 const provider = () => ({
@@ -71,5 +72,20 @@ describe("stalled active subscription recovery", () => {
     const refunded = active();
     refunded.payment.mockResolvedValue({ ...f.payment, status: "refunded", amount_refunded: 299900 });
     await expect(stalledActiveFacts(f.link, refunded, () => now)).rejects.toThrow("Invoice payment needs review");
+  });
+  it("claims and immediately ends only an already expired paid cycle", async () => {
+    const p = active();
+    const store = { request: vi.fn().mockResolvedValue(true), finish: vi.fn().mockResolvedValue(undefined) };
+    const cancel = vi.fn().mockResolvedValue({ ...f.subscription, status: "cancelled" });
+    await expect(endStalledSubscription(f.link, "actor", store, { subscription: p.subscription, plan: p.plan, cancel }, () => now)).resolves.toBe("accepted");
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(store.finish).toHaveBeenCalledWith(f.link.id, true);
+    store.request.mockResolvedValue(false);
+    await expect(endStalledSubscription(f.link, "actor", store, { subscription: p.subscription, plan: p.plan, cancel }, () => now)).resolves.toBe("already_requested");
+    expect(cancel).toHaveBeenCalledOnce();
+    const future = active();
+    future.subscription.mockResolvedValue({ ...f.subscription, status: "active", current_end: now / 1000 + 60 });
+    await expect(endStalledSubscription(f.link, "actor", store, { subscription: future.subscription, plan: future.plan, cancel }, () => now)).rejects.toThrow();
+    expect(cancel).toHaveBeenCalledOnce();
   });
 });

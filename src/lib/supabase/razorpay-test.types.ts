@@ -74,6 +74,7 @@ export type RazorpayTestFunctions = {
   due_razorpay_test_reconciliations: { Args: Record<PropertyKey, never>; Returns: TestSubscriptionLink[] };
   recover_razorpay_test_charge: { Args: { target_link: string; facts: Json; checked: string }; Returns: string };
   request_razorpay_test_cancellation: { Args: { target_link: string; actor: string }; Returns: boolean };
+  request_razorpay_test_stalled_cancellation: { Args: { target_link: string; actor: string }; Returns: boolean };
   finish_razorpay_test_cancellation: { Args: { target_link: string; accepted: boolean }; Returns: undefined };
   claim_razorpay_test_reconciliation: { Args: { target_link: string }; Returns: Json };
   finish_razorpay_test_reconciliation: { Args: { target_link: string; lease: string; next_cursor: number; succeeded: boolean }; Returns: undefined };

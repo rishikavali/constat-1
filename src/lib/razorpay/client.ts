@@ -137,6 +137,14 @@ export function cancelTestSubscription(subscriptionId: string) {
   });
 }
 
+/** Only for an audited active subscription whose last paid period has already ended. */
+export function endExpiredTestSubscription(subscriptionId: string) {
+  if (!/^sub_[A-Za-z0-9]+$/.test(subscriptionId)) throw new Error("Invalid subscription ID.");
+  return request<RazorpaySubscription>(`subscriptions/${subscriptionId}/cancel`, {
+    method: "POST", body: JSON.stringify({ cancel_at_cycle_end: false }),
+  });
+}
+
 export function createTestSubscription(input: {
   plan_id: string;
   quantity: number;
