@@ -12,9 +12,8 @@ test("Work Sheet rows and sidebar share active work items while setup stays out 
   const beforeRows = await page.locator(".work-sheet-table tbody tr").count();
   await page.goto("/work-activities");
 
-  await page.getByRole("button", { name: "Actions for Work Log group" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Add work item", "Add custom metric", "Manage group"]);
-  await page.getByRole("menuitem", { name: "Add work item" }).click();
+  await expect(page.getByRole("button", { name: "Actions for Work Log group" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add work item", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Add work item" });
   await form.getByRole("textbox", { name: "Description of work *" }).fill("QA foundation work");
   const unitPicker = form.getByRole("combobox", { name: "Unit *" });
@@ -75,8 +74,7 @@ test.describe("mobile Work Sheet unit picker", () => {
     await expect(page.locator(".work-sheet-table").getByRole("row", { name: /Concrete 3 m³/ })).toBeVisible();
 
     await page.goto("/work-activities");
-    await page.getByRole("button", { name: "Actions for Work Log group" }).click();
-    await page.getByRole("menuitem", { name: "Add work item" }).click();
+    await page.getByRole("button", { name: "Add work item", exact: true }).click();
     const customForm = page.getByRole("dialog", { name: "Add work item" });
     await customForm.getByRole("textbox", { name: "Description of work *" }).fill("Custom measure");
     await customForm.getByRole("combobox", { name: "Unit *" }).click();

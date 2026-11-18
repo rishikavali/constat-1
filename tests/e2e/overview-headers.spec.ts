@@ -6,7 +6,7 @@ async function demo(page: import("@playwright/test").Page, role = "Super Admin")
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
-test("compact overview headers keep the shared period, guidance and group actions", async ({ page }) => {
+test("compact overview headers keep date filters and primary actions without group menus", async ({ page }) => {
   await demo(page);
   await page.goto("/dashboard");
   const dashboardHeader = page.locator(".dashboard-standing-header");
@@ -41,25 +41,19 @@ test("compact overview headers keep the shared period, guidance and group action
   await expect(page.getByRole("tooltip")).toContainText("Net movement is received minus consumed");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toBeHidden();
-  await page.getByRole("button", { name: "Actions for Materials group" }).click();
-  await expect(page.getByRole("menuitem", { name: "Add metric" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Actions for Materials group" })).toBeFocused();
-  await page.getByRole("button", { name: "Actions for Materials group" }).press("Enter");
-  await page.getByRole("menuitem", { name: "Add metric" }).click();
-  await expect(page.getByRole("dialog", { name: /Add (tracking )?metric/ })).toBeVisible();
+  await expect(header.getByRole("button", { name: /Actions for/ })).toHaveCount(0);
+  await expect(header).not.toContainText("Add metric");
+  await expect(header).not.toContainText("Manage group");
+  await header.getByRole("button", { name: "Add material", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Add material", exact: true })).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: "Actions for Materials group" }).click();
-  await page.getByRole("menuitem", { name: "Manage group" }).click();
-  await expect(page).toHaveURL(/\/custom-tracking\?group=Materials$/);
-  await expect(page.getByRole("heading", { name: "Materials" })).toBeVisible();
   await page.goto("/dashboard");
   await expect(page.getByRole("button", { name: /^Site standing date range: 30 days/ })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: /^Site standing date range: 30 days/ })).toBeVisible();
 });
 
-test("Daily Work and custom groups expose the same small menu at mobile widths", async ({ page }) => {
+test("standard and custom group headers keep mobile filters without configuration menus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await demo(page);
   const dashboardMobile = await page.evaluate(() => {
@@ -84,19 +78,23 @@ test("Daily Work and custom groups expose the same small menu at mobile widths",
     localStorage.setItem(key, JSON.stringify(db));
   });
   const pages = [
-    ["/tracking-groups/Machinery", "Machinery", "Add metric"],
-    ["/tracking-groups/Attendance", "Workforce", "Add metric"],
-    ["/tracking-groups/Materials", "Materials", "Add metric"],
-    ["/tracking-groups/Accounts", "Accounts", "Add metric"],
+    ["/tracking-groups/Machinery", "Machinery", ""],
+    ["/tracking-groups/Attendance", "Workforce", ""],
+    ["/tracking-groups/Materials", "Materials", "Add material"],
+    ["/tracking-groups/Accounts", "Accounts", ""],
     ["/work-activities", "Work Log", "Add work item"],
-    ["/tracking-groups/Site%20Operations", "Site Operations", "Add metric"],
-    ["/tracking-groups/mess", "Mess", "Add metric"],
+    ["/tracking-groups/Site%20Operations", "Site Operations", ""],
+    ["/tracking-groups/mess", "Mess", ""],
   ];
   for (const [path, title, add] of pages) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
     await expect(page.locator(".overview-header")).not.toContainText("Selected period");
-    await expect(page.getByRole("button", { name: add })).toHaveCount(0);
+    const header = page.locator(".overview-header");
+    await expect(header.getByRole("button", { name: /Actions for/ })).toHaveCount(0);
+    await expect(header).not.toContainText("Add metric");
+    await expect(header).not.toContainText("Manage group");
+    if (add) await expect(header.getByRole("button", { name: add, exact: true })).toBeVisible();
     await page.getByRole("button", { name: /^Date range:/ }).click();
     await page.getByRole("dialog", { name: "Date range" }).getByRole("radio", { name: "30 days" }).check();
     await page.getByRole("dialog", { name: "Date range" }).getByRole("button", { name: "Apply" }).click();
@@ -106,26 +104,12 @@ test("Daily Work and custom groups expose the same small menu at mobile widths",
     });
     expect(positions.width).toBeLessThanOrEqual(positions.viewport);
     expect(positions.triggerWidth).toBeGreaterThan(300);
-    await page.getByRole("button", { name: `Actions for ${title} group` }).click();
-    await expect(page.getByRole("menuitem", { name: add })).toBeVisible();
-    if (title === "Work Log") {
-      await expect(page.getByRole("menuitem", { name: "Add custom metric" })).toBeVisible();
-      await expect(page.getByRole("menuitem", { name: "Manage group" })).toBeVisible();
+    if (add) {
+      await header.getByRole("button", { name: add, exact: true }).click();
+      await expect(page.getByRole("dialog", { name: add, exact: true })).toBeVisible();
+      await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
     }
-    await page.getByRole("menuitem", { name: add }).click();
-    await expect(page.getByRole("dialog", { name: add })).toBeVisible();
-    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   }
-  await page.getByRole("button", { name: "Actions for Mess group" }).click();
-  await page.getByRole("menuitem", { name: "Add metric" }).click();
-  const form = page.getByRole("dialog", { name: "Add metric" });
-  await form.getByRole("textbox", { name: "Metric name *" }).fill("Meal count");
-  await form.getByRole("button", { name: /New field 1/ }).click();
-  await form.getByRole("textbox", { name: "Field name *" }).fill("Meals");
-  await form.getByRole("button", { name: "Save metric" }).click();
-  await expect(page.locator(".group-stat-card")
-    .filter({ has: page.getByRole("heading", { name: "Meal count" }) })
-    .getByRole("link", { name: "View records for Meal count" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Date range: 30 days/ })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
