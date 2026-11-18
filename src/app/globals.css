@@ -2510,6 +2510,8 @@ main:has(.dashboard-page) { background: #fff; }
 .work-value-table .work-unit { color: var(--muted); }
 .work-rate-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .work-value-note { margin: 9px 2px 0; color: var(--muted); font-size: 12px; }
+.dashboard-work-value-footer { display: flex; align-items: baseline; justify-content: flex-end; gap: 12px; padding: 13px 9px 2px; border-top: 1px solid var(--dashboard-line, var(--border)); font-size: 13px; }
+.dashboard-work-value-footer strong { font-variant-numeric: tabular-nums; font-size: 15px; }
 .work-value-mobile, .work-value-mobile-footer { display: none; }
 .tracking-work-value-grant { display: flex; align-items: flex-start; gap: 10px; margin-top: 18px; padding: 13px 0; border-top: 1px solid var(--border); cursor: pointer; }
 .tracking-work-value-grant input { flex: none; width: 17px; height: 17px; margin-top: 2px; accent-color: var(--foreground); }
@@ -2554,6 +2556,14 @@ main:has(.dashboard-page) { background: #fff; }
   .dashboard-overview :is([aria-labelledby="dashboard-work-executed-title"], [aria-labelledby="dashboard-material-inventory-title"]) td { padding: 10px 5px; }
   .dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] td:first-child { white-space: normal; overflow-wrap: anywhere; }
   .work-value-presentation .work-value-table { display: none; }
+  .dashboard-work-value-summary .work-value-table { display: block; }
+  .dashboard-work-value-summary .work-value-mobile { display: none; }
+  .dashboard-work-value-summary .work-value-table :is(th, td) { padding: 9px 5px; font-size: 11px; }
+  .dashboard-work-value-summary .work-value-table .work-col-serial { width: 10%; }
+  .dashboard-work-value-summary .work-value-table .work-col-name { width: 38%; }
+  .dashboard-work-value-summary .work-value-table .work-col-quantity { width: 27%; }
+  .dashboard-work-value-summary .work-value-table .work-col-unit { width: 25%; }
+  .dashboard-work-value-summary .dashboard-work-value-footer { padding-inline: 5px; flex-wrap: wrap; }
   .work-value-mobile { display: block; }
   .work-value-mobile-item { padding: 12px 1px; border-bottom: 1px solid var(--dashboard-line, var(--border)); }
   .work-value-mobile-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 14px; }

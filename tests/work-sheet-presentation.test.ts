@@ -83,11 +83,13 @@ describe("Work Sheet active and historical presentation", () => {
     const unpriced = { ...definition, id: "work-3", name: "Unpriced item" };
     const secondEntry = { ...entry, id: "entry-2", definitionId: steel.id,
       definition: customMetricSnapshot(steel), values: { ...entry.values!, [WORK_QUANTITY]: "2" } };
+    const thirdEntry = { ...entry, id: "entry-3", definitionId: unpriced.id,
+      definition: customMetricSnapshot(unpriced), values: { ...entry.values!, [WORK_QUANTITY]: "1" } };
     const all = renderToStaticMarkup(createElement(WorkValueTable, {
       ...props,
       items: [props.items[0], { id: steel.id, label: steel.name, href: "/work-2", definition: steel },
         { id: unpriced.id, label: unpriced.name, href: "/work-3", definition: unpriced }],
-      entries: [entry, secondEntry],
+      entries: [entry, secondEntry, thirdEntry],
       rateEvents: [...props.rateEvents, { id: "rate-2", projectId: site, definitionId: steel.id,
         unit: "m³", rate: 200, effectiveAt: "2026-11-08T10:00:00.000Z" }],
       canViewValues: true, canEditRates: true,
@@ -96,5 +98,32 @@ describe("Work Sheet active and historical presentation", () => {
     expect(all).toContain("₹700");
     expect(all).toContain("1 work item has no rate.");
     expect(all).toContain("Set rate");
+
+    const dashboardProps = {
+      ...props,
+      items: [props.items[0], { id: steel.id, label: steel.name, href: "/work-2", definition: steel },
+        { id: unpriced.id, label: unpriced.name, href: "/work-3", definition: unpriced }],
+      entries: [entry, secondEntry, thirdEntry],
+      rateEvents: [...props.rateEvents, { id: "rate-2", projectId: site, definitionId: steel.id,
+        unit: "m³", rate: 200, effectiveAt: "2026-11-08T10:00:00.000Z" }],
+      dashboardSummary: true,
+      canEditRates: false,
+    };
+    const dashboard = renderToStaticMarkup(createElement(WorkValueTable, { ...dashboardProps, canViewValues: true }));
+    expect(dashboard).toContain("Quantity executed");
+    expect((dashboard.match(/scope="col"/g) ?? [])).toHaveLength(4);
+    expect(dashboard).toContain("Total value of work recorded");
+    expect(dashboard).toContain("₹700");
+    expect(dashboard).toContain("Partial total");
+    expect(dashboard).not.toContain("Rate (₹/unit)");
+    expect(dashboard).not.toContain("Value (₹)");
+    expect(dashboard).not.toContain("Set rate");
+    const otherPeriod = renderToStaticMarkup(createElement(WorkValueTable, { ...dashboardProps, from: "2026-11-09", to: "2026-11-09", canViewValues: true }));
+    expect(otherPeriod).not.toContain("₹700");
+    expect(otherPeriod).not.toContain("Partial total");
+    const employeeDashboard = renderToStaticMarkup(createElement(WorkValueTable, { ...dashboardProps, canViewValues: false }));
+    expect(employeeDashboard).not.toContain("Total value of work recorded");
+    expect(employeeDashboard).not.toContain("Partial total");
+    expect(employeeDashboard).not.toContain("Set rate");
   });
 });

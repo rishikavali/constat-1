@@ -43,7 +43,7 @@ export function DashboardStandingResults({
   totalsReady: boolean;
 }) {
   const {
-    db, role, readOnly, mode, selection, cloudDomains, canViewWorkValues,
+    db, role, mode, selection, cloudDomains, canViewWorkValues,
     trackingViewMetricIds, trackingMetricIds,
   } = useStore();
   const { from, to, period, outsideBoundary } = useReportingPeriod();
@@ -93,7 +93,7 @@ export function DashboardStandingResults({
         {canViewWorkSheet && <Link href="/work-log">Open Work Sheet <ArrowUpRight size={15} /></Link>}</div>
       {customStatus !== "ready" ? <DomainFeedback domain="customTracking" label="Work items" status={customStatus} /> : selectedWorkItems.length ?
         <WorkValueTable items={selectedWorkItems} entries={db.customTrackingEntries} rateEvents={db.workItemRateEvents}
-          from={from} to={to} canViewValues={canViewWorkValues} canEditRates={role === "Super Admin" && !readOnly} />
+          from={from} to={to} canViewValues={canViewWorkValues} canEditRates={false} dashboardSummary />
         : <div className="panel dashboard-standing-empty">No work items yet.</div>}
     </section>}
 
