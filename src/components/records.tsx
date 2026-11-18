@@ -496,7 +496,7 @@ export function RecordsPage({
                 {
                   title: "Type",
                   render: (r) => (
-                    <Badge>{(r as MaterialTransaction).type}</Badge>
+                    <Badge className="material-type-badge">{(r as MaterialTransaction).type}</Badge>
                   ),
                 },
                 {
@@ -700,7 +700,7 @@ export function RecordsPage({
               extra={<TrackingRecordValues record={entry} />} actions={actions(entry)} />;
           }
           const entry = row as MaterialTransaction;
-          return <CompactRecordCard title={materialType ? displayDate(entry.date) : renameTrackingText(display, entry.material)} date={materialType ? entry.type : displayDate(entry.date)} subtitle={materialType ? undefined : entry.type}
+          return <CompactRecordCard title={materialType ? displayDate(entry.date) : renameTrackingText(display, entry.material)} date={materialType ? <Badge className="material-type-badge">{entry.type}</Badge> : displayDate(entry.date)} subtitle={materialType ? undefined : <Badge className="material-type-badge">{entry.type}</Badge>}
             fields={[
               { label: trackingFieldLabel(display, "Quantity"), value: number(entry.quantity) },
               { label: "Unit", value: units[entry.material] },

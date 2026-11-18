@@ -1586,14 +1586,17 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .record-form .entry-field-meterReading .meter-previous { color: var(--muted); }
 .record-form .entry-field-meterReading .meter-warning { color: var(--foreground); font-weight: 500; }
 .record-form .material-stock-preview { color: var(--muted); font-size: 11px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
+.tracking-shell .material-entry-modal { max-width: 640px; }
+.tracking-shell .material-entry-modal .modal-heading { margin-bottom: 12px; }
+.compact-entry-form--transactions .compact-entry-fields,
+.compact-entry-form--material .compact-entry-fields { gap: 10px 12px; }
 .material-entry-main-field, .material-entry-extra-field { min-width: 0; }
-.material-entry-disclosure { grid-column: 1 / -1; min-width: 0; }
-.material-entry-disclosure > summary { width: fit-content; cursor: pointer; color: var(--foreground); font-size: 12px; font-weight: 500; padding: 7px 0; }
-.material-entry-disclosure > summary:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; border-radius: 3px; }
-.material-entry-disclosure-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; padding: 4px 0 6px; }
-.material-entry-disclosure-fields > div { min-width: 0; }
-.material-entry-disclosure-fields .field { min-width: 0; }
-@media (max-width: 600px) { .material-entry-disclosure-fields { grid-template-columns: minmax(0, 1fr); } }
+.material-entry-receipt-fields { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+.material-entry-receipt-fields > div, .material-entry-notes-field { min-width: 0; }
+.material-entry-notes-field, .material-entry-extra-field { grid-column: 1 / -1; }
+.compact-entry-form .material-entry-notes-field textarea { min-height: 52px; }
+.material-type-badge { width: 96px; min-height: 23px; justify-content: center; padding: 3px 7px; }
+.material-type-badge > span { flex: 0 0 4px; }
 .tracking-shell .material-record-table th:nth-last-child(3), .tracking-shell .material-record-table td:nth-last-child(3) { padding-right: 6px; }
 .tracking-shell .material-record-table th:nth-last-child(2), .tracking-shell .material-record-table td:nth-last-child(2) { padding-left: 6px; }
 .compact-entry-form .field :is(input, textarea, select) { min-height: 38px; }
@@ -1624,22 +1627,22 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .compact-entry-form--transactions.compact-entry-form--consumed .material-entry-main-field--date,
 .compact-entry-form--material.compact-entry-form--consumed .material-entry-main-field--date { grid-column: auto; }
 .compact-entry-form--transactions .form-actions,
-.compact-entry-form--material .form-actions { position: sticky; bottom: 0; z-index: 1; background: var(--background); padding: 10px 0 2px; border-top: 1px solid var(--border); }
-.material-entry-disclosure--notes .field > span:first-child { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-.material-record-details { margin-bottom: 12px; }
+.compact-entry-form--material .form-actions { position: sticky; bottom: 0; z-index: 1; margin-top: 10px; background: var(--background); padding: 9px 0 2px; border-top: 1px solid var(--border); }
+.material-record-details { margin-bottom: 8px; }
 .material-record-details dt { text-transform: none; }
 .tracking-shell .material-detail-modal { max-width: 560px; }
-.material-record-details > .material-record-detail-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.material-record-detail-pair > div { min-width: 0; }
-.material-record-detail-pair dd { margin-top: 5px; }
+.material-record-quantity { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; }
 .material-record-details dd { white-space: pre-wrap; overflow-wrap: anywhere; }
 .material-record-disclosure { border-bottom: 1px solid var(--border); }
 .material-record-disclosure > summary { cursor: pointer; padding: 11px 0; font-size: 12px; font-weight: 500; }
 .material-record-disclosure > summary:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
 .material-record-disclosure .details { margin: 0; }
+.material-record-history { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 @media (max-width: 600px) {
   .compact-entry-form--transactions .compact-entry-fields,
   .compact-entry-form--material .compact-entry-fields { grid-template-columns: minmax(0, 1fr); }
+  .material-entry-receipt-fields { grid-template-columns: minmax(0, 1fr); }
+  .compact-entry-form .material-entry-notes-field textarea { min-height: 60px; }
 }
 .compact-versioned-heading { margin: 0 0 9px; font-size: 14px; font-weight: 650; }
 .tracking-shell .compact-versioned-stock { margin-bottom: 14px; padding: 12px 15px; }

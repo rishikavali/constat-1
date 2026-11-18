@@ -233,7 +233,9 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
         ? `Quantity (${units[material]})`
         : collection === "diesel" && f.key === "meterReading"
           ? dieselMeterReadingLabel(f.label, meterUnit)
-          : f.label
+          : collection === "transactions" && f.optional && ["supplier", "reference", "notes"].includes(f.key)
+            ? `${f.label} (optional)`
+            : f.label
     }
     required={!f.optional}
     error={errors[f.key]?.message as string | undefined}
@@ -313,7 +315,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
   </Field>
   );
   const content = (
-    <Modal open onClose={onClose} title={title} description={compactEntry ? "Required fields are marked with an asterisk." : undefined} className={compactEntry ? "compact-entry-modal" : undefined}>
+    <Modal open onClose={onClose} title={title} description={compactEntry ? "Required fields are marked with an asterisk." : undefined} className={collection === "transactions" ? "compact-entry-modal material-entry-modal" : compactEntry ? "compact-entry-modal" : undefined}>
       <form className={`record-form${compactEntry ? ` compact-entry-form compact-entry-form--${collection}` : ""}${collection === "transactions" && values.type === "Consumed" ? " compact-entry-form--consumed" : ""}`} onSubmit={submit} noValidate>
         {entryNotice && <p className="hint" role="status">{entryNotice}</p>}
         <fieldset className={`form-fields entry-window-fields${compactEntry ? " compact-entry-fields" : ""}`} disabled={window.locked}>
@@ -335,7 +337,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
               </p>
             )}
           {collection === "transactions" ? (
-            <MaterialEntrySections type={String(values.type ?? "")} savedValues={record as MaterialTransaction | undefined}
+            <MaterialEntrySections type={String(values.type ?? "")}
               fields={visibleFields.map((f) => ({ id: f.key, required: !f.optional, node: renderField(f) }))} />
           ) : visibleFields.map(renderField)}
           {metricConfig && <DefaultTrackingFields config={metricConfig} values={trackingValues} onChange={setTrackingValues} isNew={!record}/>}

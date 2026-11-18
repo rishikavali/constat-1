@@ -27,7 +27,7 @@ import { canWrite } from "@/lib/permissions";
 import { defaultTrackingCatalog } from "@/lib/default-tracking";
 import type { Collection } from "@/lib/models";
 import { useStore } from "./store";
-import { Button, Modal, ModalDismiss, PageHeading, Table } from "./ui";
+import { Badge, Button, Modal, ModalDismiss, PageHeading, Table } from "./ui";
 import { CompactRecordActions } from "./compact-record-actions";
 import { CompactRecordCard } from "./compact-record-card";
 import { CompactRecordPeriod } from "./compact-record-period";
@@ -158,7 +158,7 @@ export function VersionedTrackingPage({
           empty={dated ? "No entries in this period." : "No entries in this configuration yet."}
           columns={isMaterialMetric(id) ? [
             { title: "Date", render: (entry) => displayDate(entry.date) },
-            { title: "Type", render: (entry) => entry.values.type || "—" },
+            { title: "Type", render: (entry) => entry.values.type ? <Badge className="material-type-badge">{entry.values.type}</Badge> : "—" },
             { title: "Quantity", className: "numeric-column", render: (entry) => entry.values.quantity?.trim() ? number(Number(entry.values.quantity)) : "—" },
             { title: "Unit", render: (entry) => entry.definition.parameters.find((field) => field.id === "quantity")?.unit || "—" },
             { title: "Actions", render: (entry) => <CompactRecordActions name={`${entry.definition.name} ${displayDate(entry.date)}`} record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined} /> },
@@ -171,7 +171,7 @@ export function VersionedTrackingPage({
             title={entry.values.name || entry.definition.name}
             date={displayDate(entry.date)}
             fields={isMaterialMetric(id) ? [
-              { label: "Type", value: entry.values.type || "—" },
+              { label: "Type", value: entry.values.type ? <Badge className="material-type-badge">{entry.values.type}</Badge> : "—" },
               { label: "Quantity", value: entry.values.quantity?.trim() ? number(Number(entry.values.quantity)) : "—" },
               { label: "Unit", value: entry.definition.parameters.find((field) => field.id === "quantity")?.unit || "—" },
             ] : entry.definition.parameters.map((p) => ({
@@ -320,11 +320,14 @@ function VersionedEntryForm({
     ),
     [values, setValues] = useState<TrackingValues>(
       record?.values ??
-        Object.fromEntries(
-          definition.parameters
-            .filter((p) => p.id === "date" && p.dataType === "date")
-            .map((p) => [p.id, businessDay()]),
-        ),
+        {
+          ...Object.fromEntries(
+            definition.parameters
+              .filter((p) => p.id === "date" && p.dataType === "date")
+              .map((p) => [p.id, businessDay()]),
+          ),
+          ...(isMaterialMetric(id) && definition.parameters.some((p) => p.id === "type") ? { type: "Received" } : {}),
+        },
     ),
     [error, setError] = useState(""),
     [saving, setSaving] = useState(false),
@@ -412,7 +415,7 @@ function VersionedEntryForm({
       onClose={onClose}
       title={`${record ? "Edit" : "Add"} ${definition.name}`}
       description={record ? "This record keeps its original fields and units." : "Saved changes apply only to this site."}
-      className={compactTarget ? "compact-entry-modal" : undefined}
+      className={materialLayout ? "compact-entry-modal material-entry-modal" : compactTarget ? "compact-entry-modal" : undefined}
     >
       <form className={`record-form${compactTarget ? " compact-entry-form" : ""}${materialLayout ? " compact-entry-form--material" : ""}${materialLayout && values.type === "Consumed" ? " compact-entry-form--consumed" : ""}`} onSubmit={save}>
         <EntryWindowNotice record={record} date={workDate}/>
@@ -429,7 +432,6 @@ function VersionedEntryForm({
             onChange={setValues}
             isNew
             materialEntry={materialLayout && supportsStock}
-            savedValues={record?.values}
             labelOverrides={id === "diesel" && meterReadingField
               ? { meterReading: dieselMeterReadingLabel(meterReadingField.name, meterUnit) }
               : materialLayout ? { type: "Transaction type" } : undefined}

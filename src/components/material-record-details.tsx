@@ -23,10 +23,7 @@ export function MaterialRecordDetails({
     <dl className="details material-record-details">
       <div><dt>Date</dt><dd>{displayDate(date)}</dd></div>
       <div><dt>Transaction type</dt><dd>{type}</dd></div>
-      <div className="material-record-detail-pair">
-        <div><dt>Quantity</dt><dd>{number(Number(quantity), 6)}</dd></div>
-        <div><dt>Unit</dt><dd>{unit}</dd></div>
-      </div>
+      <div><dt>Quantity</dt><dd className="material-record-quantity"><span>{number(Number(quantity), 6)}</span><span>{unit}</span></dd></div>
       {supplier?.trim() && <div><dt>Supplier</dt><dd>{supplier}</dd></div>}
       {reference?.trim() && <div><dt>Reference</dt><dd>{reference}</dd></div>}
       {notes?.trim() && <div><dt>Notes</dt><dd>{notes}</dd></div>}
@@ -37,12 +34,9 @@ export function MaterialRecordDetails({
         {savedAdditional.map(({ label, value }, index) => <div key={`${label}-${index}`}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
     </details>}
-    {createdAt && <details className="material-record-disclosure">
-      <summary>Record history</summary>
-      <dl className="details material-record-details">
-        <div><dt>Created</dt><dd>{timestamp(createdAt)}</dd></div>
-        {updatedAt && updatedAt !== createdAt && <div><dt>Last updated</dt><dd>{timestamp(updatedAt)}</dd></div>}
-      </dl>
-    </details>}
+    {(createdAt || updatedAt) && <div className="material-record-history">
+      {createdAt && <span>Created {timestamp(createdAt)}</span>}
+      {updatedAt && updatedAt !== createdAt && <span>Last updated {timestamp(updatedAt)}</span>}
+    </div>}
   </>;
 }

@@ -28,7 +28,6 @@ export function DefaultTrackingFields({
   afterField,
   labelOverrides,
   materialEntry = false,
-  savedValues,
 }: {
   config: DefaultMetricOverride;
   values: TrackingValues;
@@ -41,7 +40,6 @@ export function DefaultTrackingFields({
   afterField?: (id: string) => ReactNode;
   labelOverrides?: Record<string, string>;
   materialEntry?: boolean;
-  savedValues?: TrackingValues;
 }) {
   const store = useStore();
   const db = projectVersionedEntries(store.db);
@@ -73,7 +71,7 @@ export function DefaultTrackingFields({
           literalLabel
           key={p.id}
           className={all ? `entry-field-${p.id}` : undefined}
-          label={`${prefix}${labelOverrides?.[p.id] ?? `${p.name}${p.unit ? ` (${p.unit})` : ""}`}`}
+          label={`${prefix}${labelOverrides?.[p.id] ?? `${p.name}${p.unit ? ` (${p.unit})` : ""}`}${materialEntry && !p.required && ["supplier", "reference", "notes"].includes(p.id) ? " (optional)" : ""}`}
           required={isNew && p.required}
         >
           {all &&
@@ -93,7 +91,9 @@ export function DefaultTrackingFields({
               value={values[p.id] ?? ""}
               onChange={(e) => onChange({ ...values, [p.id]: e.target.value })}
             >
-              <option value="">Not recorded</option>
+              <option value="" disabled={materialEntry && p.id === "type"}>
+                {materialEntry && p.id === "type" ? "Select transaction type" : "Not recorded"}
+              </option>
               {options(p.id)!.map((value) => (
                 <option key={value}>{value}</option>
               ))}
@@ -129,6 +129,13 @@ export function DefaultTrackingFields({
               <option>Yes</option>
               <option>No</option>
             </SmartSelect>
+          ) : materialEntry && p.id === "notes" ? (
+            <textarea
+              rows={2}
+              maxLength={2000}
+              value={values[p.id] ?? ""}
+              onChange={(e) => onChange({ ...values, [p.id]: e.target.value })}
+            />
           ) : (
             <input
               type={
@@ -150,5 +157,5 @@ export function DefaultTrackingFields({
           {afterField?.(p.id)}
         </Field>
       ) }));
-  return materialEntry ? <MaterialEntrySections fields={fieldNodes} type={values.type ?? ""} savedValues={savedValues} /> : <>{fieldNodes.map((field) => field.node)}</>;
+  return materialEntry ? <MaterialEntrySections fields={fieldNodes} type={values.type ?? ""} /> : <>{fieldNodes.map((field) => field.node)}</>;
 }

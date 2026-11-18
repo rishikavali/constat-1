@@ -10,12 +10,13 @@ describe("material record details", () => {
       supplier: "", reference: "", notes: "", additional: [{ label: "Vehicle", value: "" }],
       createdAt: "2026-11-08T10:00:00.000Z", updatedAt: "2026-11-08T10:00:00.000Z",
     }));
-    expect(html).toContain("Quantity</dt><dd>2.5");
-    expect(html).toContain("Unit</dt><dd>running ft");
+    expect(html).toContain('Quantity</dt><dd class="material-record-quantity"><span>2.5</span><span>running ft</span>');
+    expect(html).not.toContain("<dt>Unit</dt>");
     expect(html).not.toContain("Supplier</dt>");
     expect(html).not.toContain("Vehicle</dt>");
     expect(html).not.toContain("Last updated");
-    expect(html.match(/Created<\/dt>/g)).toHaveLength(1);
+    expect(html.match(/Created /g)).toHaveLength(1);
+    expect(html).not.toContain("<summary>Record history</summary>");
   });
 
   it("retains populated receipt, notes and legacy fields in their appropriate sections", () => {
@@ -25,7 +26,7 @@ describe("material record details", () => {
       additional: [{ label: "Vehicle", value: "KA-01" }, { label: "Consumption area", value: "Foundation" }],
       createdAt: "2026-11-08T10:00:00.000Z", updatedAt: "2026-11-09T10:00:00.000Z",
     }));
-    for (const saved of ["12.25", "m³", "A supplier", "INV-12", "Long saved note", "KA-01", "Foundation", "Additional saved details", "Record history", "Last updated"])
+    for (const saved of ["12.25", "m³", "A supplier", "INV-12", "Long saved note", "KA-01", "Foundation", "Additional saved details", "Last updated"])
       expect(html).toContain(saved);
   });
 });
