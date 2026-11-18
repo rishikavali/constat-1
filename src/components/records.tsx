@@ -41,6 +41,10 @@ import { machineTypesForSite } from "@/lib/machine-types";
 import { CompactRecordActions } from "./compact-record-actions";
 import { CompactRecordCard } from "./compact-record-card";
 import { CompactRecordPeriod } from "./compact-record-period";
+import { MaterialRecordDetails } from "./material-record-details";
+import { defaultExtraParameters } from "@/lib/default-tracking";
+import { recordDefinition } from "@/lib/versioned-tracking";
+import { defaultTrackingValue } from "./tracking-display";
 import type { TimedEntry } from "@/lib/entry-edit-window";
 type Kind = "machines" | "diesel" | "employees" | "labour" | "transactions";
 type Row =
@@ -152,6 +156,26 @@ export function RecordDetails({
   onClose: () => void;
   db: Database;
 }) {
+  const display = useTrackingDisplay();
+  if ("material" in row) {
+    const materialRow = row as MaterialTransaction;
+    const savedDefinition = display ? recordDefinition(materialRow, display.config) : undefined;
+    const parameters = savedDefinition ? defaultExtraParameters(savedDefinition) : [];
+    const byId = new Map(parameters.map((field) => [field.id, field]));
+    const additional = [
+      ...(materialRow.vehicle?.trim() ? [{ label: "Vehicle", value: materialRow.vehicle }] : []),
+      ...(materialRow.area?.trim() ? [{ label: "Consumption area", value: materialRow.area }] : []),
+      ...Object.entries(materialRow.trackingValues ?? {}).filter(([, value]) => value.trim()).map(([id, value]) => {
+        const field = byId.get(id);
+        return { label: field?.name ?? id, value: field ? defaultTrackingValue(value, field.dataType, field.unit ?? "") : value };
+      }),
+    ];
+    return <RecordDefinitionBoundary record={materialRow}><Modal open onClose={onClose} title={`${materialRow.material} entry`} description="Saved material details." className="material-detail-modal">
+      <MaterialRecordDetails date={materialRow.date} type={materialRow.type} quantity={materialRow.quantity} unit={savedDefinition?.parameters.find((field) => field.id === "quantity")?.unit || units[materialRow.material]}
+        supplier={materialRow.supplier} reference={materialRow.reference} notes={materialRow.notes} additional={additional}
+        createdAt={materialRow.createdAt} updatedAt={materialRow.updatedAt}/>
+    </Modal></RecordDefinitionBoundary>;
+  }
   return (
     <RecordDefinitionBoundary record={row}><Modal
       open
@@ -193,12 +217,6 @@ export function RecordDetails({
           <div>
             <dt>Total cost</dt>
             <dd>{money(row.litres * row.costPerLitre)}</dd>
-          </div>
-        )}
-        {"material" in row && (
-          <div>
-            <dt>Unit</dt>
-            <dd>{units[row.material]}</dd>
           </div>
         )}
       </dl>

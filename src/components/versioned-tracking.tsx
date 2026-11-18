@@ -36,6 +36,7 @@ import { viewableRecordCount } from "@/lib/record-list-state";
 import { CloudMediaImage } from "./cloud-media";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { MaterialStockPreview } from "./material-stock-preview";
+import { MaterialRecordDetails } from "./material-record-details";
 import { dieselMeterHistory, dieselMeterReadingLabel, explicitDieselMeterUnit, lowerMeterReadingWarning, meterUnitPhrase, previousDieselMeterReading } from "@/lib/diesel-meter";
 import { number } from "@/lib/format";
 import {
@@ -253,10 +254,24 @@ export function VersionedTrackingPage({
       {view && (
         <Modal
           open
-          title={view.definition.name}
+          title={isMaterialMetric(id) ? `${view.definition.name} entry` : view.definition.name}
           onClose={() => setView(null)}
         >
-          <dl className="details">
+          {isMaterialMetric(id) ? <MaterialRecordDetails
+            date={view.values.date || view.date}
+            type={view.values.type ?? ""}
+            quantity={view.values.quantity ?? ""}
+            unit={view.definition.parameters.find((field) => field.id === "quantity")?.unit ?? ""}
+            supplier={view.values.supplier}
+            reference={view.values.reference}
+            notes={view.values.notes}
+            additional={view.definition.parameters.filter((field) => !["date", "type", "quantity", "supplier", "reference", "notes"].includes(field.id) && view.values[field.id]?.trim()).map((field) => ({
+              label: field.name,
+              value: defaultTrackingValue(view.values[field.id], field.dataType, field.unit ?? ""),
+            }))}
+            createdAt={view.createdAt}
+            updatedAt={view.updatedAt}
+          /> : <dl className="details">
             {view.definition.parameters.map((p) => (
               <div key={p.id}>
                 <dt>
@@ -279,7 +294,7 @@ export function VersionedTrackingPage({
                 </dd>
               </div>
             ))}
-          </dl>
+          </dl>}
         </Modal>
       )}
     </>
@@ -412,7 +427,10 @@ function VersionedEntryForm({
             onChange={setValues}
             isNew
             materialEntry={materialLayout && supportsStock}
-            labelOverrides={id === "diesel" && meterReadingField ? { meterReading: dieselMeterReadingLabel(meterReadingField.name, meterUnit) } : undefined}
+            savedValues={record?.values}
+            labelOverrides={id === "diesel" && meterReadingField
+              ? { meterReading: dieselMeterReadingLabel(meterReadingField.name, meterUnit) }
+              : materialLayout ? { type: "Transaction type" } : undefined}
             afterField={afterField}
           />
         </fieldset>

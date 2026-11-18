@@ -102,7 +102,7 @@ export const fields: Partial<Record<Collection, Config[]>> = {
     { key: "date", label: "Date", type: "date" },
     {
       key: "type",
-      label: "Received / Consumed",
+      label: "Transaction type",
       type: "select",
       options: ["Received", "Consumed"],
     },

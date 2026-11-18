@@ -1,0 +1,31 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { MaterialRecordDetails } from "@/components/material-record-details";
+
+describe("material record details", () => {
+  it("keeps the saved unit with quantity and hides empty optional and duplicate audit rows", () => {
+    const html = renderToStaticMarkup(createElement(MaterialRecordDetails, {
+      date: "2026-11-08", type: "Consumed", quantity: "2.5", unit: "running ft",
+      supplier: "", reference: "", notes: "", additional: [{ label: "Vehicle", value: "" }],
+      createdAt: "2026-11-08T10:00:00.000Z", updatedAt: "2026-11-08T10:00:00.000Z",
+    }));
+    expect(html).toContain("Quantity</dt><dd>2.5");
+    expect(html).toContain("Unit</dt><dd>running ft");
+    expect(html).not.toContain("Supplier</dt>");
+    expect(html).not.toContain("Vehicle</dt>");
+    expect(html).not.toContain("Last updated");
+    expect(html.match(/Created<\/dt>/g)).toHaveLength(1);
+  });
+
+  it("retains populated receipt, notes and legacy fields in their appropriate sections", () => {
+    const html = renderToStaticMarkup(createElement(MaterialRecordDetails, {
+      date: "2026-11-08", type: "Received", quantity: "12.25", unit: "m³",
+      supplier: "A supplier", reference: "INV-12", notes: "Long saved note\nSecond line",
+      additional: [{ label: "Vehicle", value: "KA-01" }, { label: "Consumption area", value: "Foundation" }],
+      createdAt: "2026-11-08T10:00:00.000Z", updatedAt: "2026-11-09T10:00:00.000Z",
+    }));
+    for (const saved of ["12.25", "m³", "A supplier", "INV-12", "Long saved note", "KA-01", "Foundation", "Additional saved details", "Record history", "Last updated"])
+      expect(html).toContain(saved);
+  });
+});

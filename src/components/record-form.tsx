@@ -290,9 +290,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
         type={f.type ?? "text"}
         {...(f.key === "date" ? window.dateProps : {})}
         step={f.key === "count" ? "1" : "any"}
-        placeholder={
-          f.placeholder ?? (f.type === "number" ? "0" : undefined)
-        }
+        placeholder={f.key === "quantity" && collection === "transactions" ? "Enter quantity" : f.placeholder ?? (f.type === "number" ? "0" : undefined)}
         {...register(f.key, { valueAsNumber: f.type === "number" })}
       />
     )}
@@ -337,7 +335,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
               </p>
             )}
           {collection === "transactions" ? (
-            <MaterialEntrySections type={String(values.type ?? "")}
+            <MaterialEntrySections type={String(values.type ?? "")} savedValues={record as MaterialTransaction | undefined}
               fields={visibleFields.map((f) => ({ id: f.key, required: !f.optional, node: renderField(f) }))} />
           ) : visibleFields.map(renderField)}
           {metricConfig && <DefaultTrackingFields config={metricConfig} values={trackingValues} onChange={setTrackingValues} isNew={!record}/>}

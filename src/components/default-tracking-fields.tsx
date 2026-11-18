@@ -28,6 +28,7 @@ export function DefaultTrackingFields({
   afterField,
   labelOverrides,
   materialEntry = false,
+  savedValues,
 }: {
   config: DefaultMetricOverride;
   values: TrackingValues;
@@ -40,6 +41,7 @@ export function DefaultTrackingFields({
   afterField?: (id: string) => ReactNode;
   labelOverrides?: Record<string, string>;
   materialEntry?: boolean;
+  savedValues?: TrackingValues;
 }) {
   const store = useStore();
   const db = projectVersionedEntries(store.db);
@@ -139,6 +141,7 @@ export function DefaultTrackingFields({
               step={p.dataType === "number" ? "any" : undefined}
               {...(all && p.id === "date" && p.dataType === "date" ? workDateProps : {})}
               maxLength={2000}
+              placeholder={materialEntry && p.id === "quantity" ? "Enter quantity" : undefined}
               required={isNew && p.required}
               value={values[p.id] ?? ""}
               onChange={(e) => onChange({ ...values, [p.id]: e.target.value })}
@@ -147,5 +150,5 @@ export function DefaultTrackingFields({
           {afterField?.(p.id)}
         </Field>
       ) }));
-  return materialEntry ? <MaterialEntrySections fields={fieldNodes} type={values.type ?? ""} /> : <>{fieldNodes.map((field) => field.node)}</>;
+  return materialEntry ? <MaterialEntrySections fields={fieldNodes} type={values.type ?? ""} savedValues={savedValues} /> : <>{fieldNodes.map((field) => field.node)}</>;
 }
