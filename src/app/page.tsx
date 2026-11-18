@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight,
-  Check,
   CircleAlert,
   Fuel,
   Hammer,
@@ -12,6 +11,7 @@ import {
 } from "lucide-react";
 import { HeroGraphic } from "@/components/hero-graphic";
 import { LandingNav } from "@/components/landing-nav";
+import { LandingMoreAbout } from "@/components/landing-more-about";
 import { PublicBrand } from "@/components/public-brand";
 import { PolicyLinks } from "@/components/policy-links";
 
@@ -62,75 +62,6 @@ export default function Landing() {
             </div>
           </div>
           <HeroGraphic priority />
-        </section>
-
-        <section id="features" className="landing-section light-features">
-          <div className="light-section-heading">
-            <span className="eyebrow">WHAT CONSTAT TRACKS</span>
-            <h2>Everything happening on site. One place.</h2>
-          </div>
-          <div className="light-feature-grid">
-            {features.map(([Icon, title, copy]) => (
-              <article key={title}>
-                <div className="light-feature-icon-area" aria-hidden="true">
-                  <span className="light-feature-icon-tile">
-                    <Icon size={22} strokeWidth={1.6} />
-                  </span>
-                </div>
-                <h3>{title}</h3>
-                <p>{copy}</p>
-              </article>
-            ))}
-            <div className="custom-tracking-note">
-              <h3>Manage Tracking Metrics</h3>
-              <p>
-                Every site works differently. Add site-specific parameters and
-                choose which numeric totals appear on your dashboard.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section
-          className="landing-section how-constat"
-          aria-labelledby="how-constat-title"
-        >
-          <div className="light-section-heading">
-            <span className="eyebrow">HOW CONSTAT WORKS</span>
-            <h2 id="how-constat-title">From the site to the dashboard.</h2>
-          </div>
-          <ol className="how-constat-steps">
-            <li>
-              <span>01</span>
-              <div>
-                <h3>Create the project</h3>
-                <p>
-                  Set up the project and choose the metrics and parameters to be
-                  tracked for the site.
-                </p>
-              </div>
-            </li>
-            <li>
-              <span>02</span>
-              <div>
-                <h3>Record the day</h3>
-                <p>
-                  Your site team records resource use, labour, machinery,
-                  materials, work completed, costs and issues.
-                </p>
-              </div>
-            </li>
-            <li>
-              <span>03</span>
-              <div>
-                <h3>Review and act</h3>
-                <p>
-                  Management sees the numbers on the dashboard, verifies site
-                  activity and identifies waste or unnecessary costs.
-                </p>
-              </div>
-            </li>
-          </ol>
         </section>
 
         <section
@@ -216,85 +147,83 @@ export default function Landing() {
           </div>
         </section>
 
-        <section className="landing-section light-benefits">
-          <div className="light-benefits-copy">
-            <span className="eyebrow">WHY CONSTAT</span>
-            <h2>A new standard for construction tracking.</h2>
-            <div className="light-benefits-body">
+        <section id="features" className="landing-section light-features">
+          <div className="light-section-heading">
+            <span className="eyebrow">WHAT CONSTAT TRACKS</span>
+            <h2>Everything happening on site. One place.</h2>
+          </div>
+          <div className="light-feature-grid">
+            {features.map(([Icon, title, copy]) => (
+              <article key={title}>
+                <div className="light-feature-icon-area" aria-hidden="true">
+                  <span className="light-feature-icon-tile">
+                    <Icon size={22} strokeWidth={1.6} />
+                  </span>
+                </div>
+                <h3>{title}</h3>
+                <p>{copy}</p>
+              </article>
+            ))}
+            <div className="custom-tracking-note">
+              <h3>Manage Tracking Metrics</h3>
               <p>
-                ConStat gives every site a structured digital record—whether
-                tracking begins here or moves from registers and scattered
-                sheets.
-              </p>
-              <p>
-                It brings work, resources, costs and issues into one place, then
-                turns daily entries into useful statistics and insights that are
-                difficult to uncover on paper.
+                Every site works differently. Add site-specific parameters and
+                choose which numeric totals appear on your dashboard.
               </p>
             </div>
-          </div>
-          <ul>
-            {[
-              "Know what happened on site today",
-              "Track site costs and resource usage",
-              "See each project separately",
-              "Verify progress and identify waste",
-            ].map((item) => (
-              <li key={item}>
-                <Check size={17} />
-                {item}
-              </li>
-            ))}
-          </ul>
-          <strong className="light-benefits-closing">
-            <span>Better records.</span>{" "}
-            <span>Clearer decisions.</span>{" "}
-            <span>Greater accountability.</span>
-          </strong>
-        </section>
-
-        <section className="contractor-line" aria-label="ConStat origin">
-          <span className="eyebrow">WHY WE BUILT CONSTAT</span>
-          <h2>Built by contractors, for contractors.</h2>
-          <div className="contractor-line-copy">
-            <p className="contractor-line-lead">
-              From our own experience as contractors, we learned that trust
-              matters—but site operations still need verification.
-            </p>
-            <p>
-              ConStat turns daily records into accountability, helping prevent
-              waste, misuse and unnecessary costs.
-            </p>
-            <strong>People can miss details. Numbers leave a record.</strong>
           </div>
         </section>
 
         <section
-          className="landing-section start-now"
-          aria-labelledby="start-now-title"
+          className="landing-section how-constat"
+          aria-labelledby="how-constat-title"
         >
-          <div className="start-now-heading">
-            <span className="eyebrow">WHY START NOW</span>
-            <h2 id="start-now-title">
-              Because the site you run today is already generating work and costs.
-            </h2>
+          <div className="light-section-heading">
+            <span className="eyebrow">HOW CONSTAT WORKS</span>
+            <h2 id="how-constat-title">From the site to the dashboard.</h2>
           </div>
-          <div className="start-now-copy">
-            <p>
-              Waiting for the next site means another day without a clear view
-              of this one. Start tracking today’s work and costs while you can
-              still act on them.
-            </p>
-            <p>
-              You don’t need a complete history to begin. Record what happens
-              today and build a clearer picture from here.
-            </p>
-            <Link href="/pricing" className="btn start-now-button">
-              Start with your current site
-              <ArrowRight size={18} aria-hidden="true" />
-            </Link>
-          </div>
+          <ol className="how-constat-steps">
+            <li>
+              <span>01</span>
+              <div>
+                <h3>Create the project</h3>
+                <p>
+                  Set up the project and choose the metrics and parameters to be
+                  tracked for the site.
+                </p>
+              </div>
+            </li>
+            <li>
+              <span>02</span>
+              <div>
+                <h3>Record the day</h3>
+                <p>
+                  Your site team records resource use, labour, machinery,
+                  materials, work completed, costs and issues.
+                </p>
+              </div>
+            </li>
+            <li>
+              <span>03</span>
+              <div>
+                <h3>Review and act</h3>
+                <p>
+                  Management sees the numbers on the dashboard, verifies site
+                  activity and identifies waste or unnecessary costs.
+                </p>
+              </div>
+            </li>
+          </ol>
         </section>
+
+        <LandingMoreAbout />
+
+        <div className="landing-more-about-cta">
+          <Link href="/pricing" className="btn start-now-button">
+            Start with your current site
+            <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+        </div>
       </main>
       <footer className="landing-footer">
         <div className="landing-footer-content">
