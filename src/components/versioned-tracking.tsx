@@ -255,6 +255,8 @@ export function VersionedTrackingPage({
         <Modal
           open
           title={isMaterialMetric(id) ? `${view.definition.name} entry` : view.definition.name}
+          description={isMaterialMetric(id) ? "Saved material details." : undefined}
+          className={isMaterialMetric(id) ? "material-detail-modal" : undefined}
           onClose={() => setView(null)}
         >
           {isMaterialMetric(id) ? <MaterialRecordDetails
