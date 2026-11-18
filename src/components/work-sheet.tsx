@@ -183,7 +183,8 @@ function WorkItemRecordsContent({ definition, inSheet = false }: { definition: C
     return `${number(Number(entryParameterValues(row)[WORK_QUANTITY]))}${unit ? ` ${unit}` : ""}`;
   };
   const actions = (row: CustomTrackingEntry) => <CompactRecordActions name={`${definition.name} ${displayDate(row.date)}`} record={row}
-    onView={() => setView(row)} onEdit={canEdit ? () => setEditing(row) : undefined} onDelete={canEdit ? () => setRemoving(row) : undefined} />;
+    onView={() => setView(row)} onEdit={canEdit ? () => setEditing(row) : undefined} onDelete={canEdit ? () => setRemoving(row) : undefined}
+    portalWithinDialog={inSheet} />;
   async function remove() {
     if (!removing || busy) return;
     setBusy(true); setError("");
