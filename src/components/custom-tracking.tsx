@@ -36,6 +36,8 @@ import { TrackingWorkspaceSettings } from "./tracking-workspace";
 import { invalidTrackingField, MetricParametersEditor, newParameter } from "./tracking-parameters";
 import { isWorkItem } from "@/lib/work-sheet";
 import { WorkItemRecordsPage } from "./work-sheet";
+import { isCustomMaterial } from "@/lib/custom-material";
+import { CustomMaterialRecordsPage } from "./custom-material-records";
 import { dropdownFieldLabel, inlineDropdownValue, linkedFieldValue, linkedMetricChoices, linkedMetricSources, parseDropdownValue } from "@/lib/linked-metric";
 
 export function MetricForm({
@@ -503,6 +505,7 @@ export function CustomTrackingPage({
       />
     );
   if (definition && isWorkItem(definition)) return <WorkItemRecordsPage definition={definition} />;
+  if (definition && isCustomMaterial(db, definition)) return <CustomMaterialRecordsPage definition={definition} />;
   return (
     <>
       {definition && <PageHeading

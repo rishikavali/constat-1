@@ -192,7 +192,7 @@ function MetricCard({
     ? [{ key: "records-added", label: "Records added", unit: "", value: summary.count }, ...summary.values]
     : summary.values;
   const movement =
-    materialMetricIds.has(item.id)
+    materialCard
       ? materialMovement(summary.values)
       : { rows: [], other: summary.values };
   const guidance = cardGuidance(item, summary, multiDay);
@@ -232,7 +232,7 @@ function MetricCard({
       <h3>{item.label}</h3>
       {materialCard ? (
         !summary.count ? (
-          <p className="hint">No records for this period.</p>
+          <p className="hint">{summary.note === "No transactions yet." ? summary.note : "No records for this period."}</p>
         ) : (
           <>
             {movement.rows.map(([unit, values]) => (

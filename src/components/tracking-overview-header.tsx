@@ -9,6 +9,7 @@ import { MetricForm } from "./custom-tracking";
 import { OverviewHeader } from "./overview-header";
 import { useStore } from "./store";
 import { AddWorkItem } from "./work-sheet";
+import { AddMaterialButton } from "./add-material";
 
 export function TrackingOverviewHeader({
   projectId, groupId, title, description,
@@ -18,8 +19,10 @@ export function TrackingOverviewHeader({
   const [addingWorkItem, setAddingWorkItem] = useState(false);
   const canManage = role === "Super Admin" && !readOnly && workspaceTrackingGroups(siteTrackingWorkspace(db, projectId)).some((group) => group.id === groupId && !group.hidden);
   const isWorkLog = groupId === "Daily Work";
+  const isMaterials = groupId === "Materials";
   return <>
-    <OverviewHeader title={title} description={description} action={canManage && (
+    <OverviewHeader title={title} description={description} className={isMaterials ? "materials-overview-heading" : ""} action={canManage && <>
+      {isMaterials && <AddMaterialButton projectId={projectId} />}
       <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger className="tracking-overview-menu-trigger" aria-label={`Actions for ${title} group`}>
           <MoreHorizontal size={17} aria-hidden="true" />
@@ -32,7 +35,7 @@ export function TrackingOverviewHeader({
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
-    )} />
+    </>} />
     {addingMetric && <MetricForm projectId={projectId} initialGroup={groupId} onClose={() => setAddingMetric(false)} />}
     {addingWorkItem && <AddWorkItem projectId={projectId} onClose={() => setAddingWorkItem(false)} />}
   </>;

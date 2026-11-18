@@ -23,6 +23,7 @@ import { advanceCustomConfiguration, customEntryDefinition, customMetricSnapshot
 } from "./custom-tracking";
 import { validateLinkedDropdownRecord } from "./linked-metric";
 import { validateWorkItemQuantity } from "./work-sheet";
+import { isCustomMaterial, validateCustomMaterialStock } from "./custom-material";
 
 export interface StorageAdapter {
   read(): string | null;
@@ -394,6 +395,7 @@ export class Repository {
       const versioned = {...entry, definition: expected};
       validateMetricEntry(expected, versioned);
       validateWorkItemQuantity(definition, versioned);
+      if (isCustomMaterial(this.db, definition)) validateCustomMaterialStock(this.db, definition, versioned);
       const access = this.access();
       validateLinkedDropdownRecord(this.db, versioned, previous,
         access?.role === "Employee" ? access.trackingViewMetricIds?.[entry.projectId] ?? access.trackingMetricIds?.[entry.projectId] ?? [] : null);

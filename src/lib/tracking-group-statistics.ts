@@ -21,6 +21,7 @@ import {
 } from "./versioned-tracking";
 import { visibleTrackingGroups } from "./tracking-group-navigation";
 import { visibleWorkItems } from "./work-item-selection";
+import { customMaterialStock, isCustomMaterial } from "./custom-material";
 
 export type GroupMetric = ReturnType<
   typeof visibleTrackingGroups
@@ -94,10 +95,19 @@ export function groupMetricStatistics(
     const fieldOrder = new Map(
       (definition ? metricParameters(definition) : []).map((field, index) => [field.id, index]),
     );
+    const material = definition && isCustomMaterial(db, definition);
     dates = db.customTrackingEntries
-      .filter((r) => r.projectId === site && r.definitionId === id && within(r))
+      .filter((r) => r.projectId === site && r.definitionId === id && within(r) && (!material || !r.archivedAt))
       .map(recordDay);
-    for (const row of customMetricSummaries(db, site, from, to)
+    if (material) {
+      if (!db.customTrackingEntries.some((row) => row.projectId === site && row.definitionId === id && !row.archivedAt))
+        note = "No transactions yet.";
+      for (const stock of customMaterialStock(db.customTrackingEntries, definition, from, to)) {
+        values.push({ key: `received:${stock.unit}`, label: "Received", unit: stock.unit, value: stock.received });
+        values.push({ key: `consumed:${stock.unit}`, label: "Consumed", unit: stock.unit, value: stock.consumed });
+        values.push({ key: `net:${stock.unit}`, label: "Net movement", unit: stock.unit, value: stock.available });
+      }
+    } else for (const row of customMetricSummaries(db, site, from, to)
       .filter((result) => result.definition.id === id)
       .sort((a, b) =>
         (fieldOrder.get(a.parameterId) ?? Number.MAX_SAFE_INTEGER) -

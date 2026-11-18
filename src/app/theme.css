@@ -1839,6 +1839,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   max-width: 100%;
 }
 .overview-header-period > .dashboard-date-filter { flex: 0 1 auto; }
+.materials-overview-heading .overview-header-period > .btn { flex: 0 0 auto; }
 .tracking-shell .tracking-overview-menu-trigger {
   display: grid;
   flex: 0 0 32px;
@@ -2023,6 +2024,8 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 /* The selected site stays on one line; long menu options can scroll horizontally. */
 .project-bar .mobile-project-control { display: block; min-width: 0; width: 100%; }
 @media (max-width: 600px) {
+  .materials-overview-heading .overview-header-period { flex-wrap: wrap; justify-content: flex-end; }
+  .materials-overview-heading .overview-header-period > .mobile-reporting-period { flex: 1 1 100%; min-width: 0; }
   .project-bar .company-display { flex-basis: 100%; max-width: none; }
   .project-bar .company-display strong { line-height: 1.35; }
   .project-bar .mobile-project-control .smart-select { width: 100%; max-width: none; }
