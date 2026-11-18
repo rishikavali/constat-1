@@ -133,7 +133,9 @@ export function SiteSubscription({ organizationId, project, actions, onPaid, tab
         : data.result === "check_pending" ? "Payment history is still being checked. Refresh status before trying again."
         : data.result === "accepted" || data.result === "already_ended"
           ? "The old subscription is ending. Refresh payment status; Renew site will become available after Razorpay confirms it has ended."
-          : "The old subscription needs review before renewal. No new checkout was started.");
+          : data.result === "already_requested"
+            ? "A prior cancellation request is still in its review window. Wait one minute from that request, then refresh status before retrying. No new checkout was started."
+            : "The old subscription needs review before renewal. No new checkout was started.");
       await provider.refresh(); setRetry(n => n + 1);
     } catch (e) { setMessage(e instanceof Error ? e.message : "The old subscription could not be resolved. No new checkout was started."); }
     finally { reconciling.current = false; setBusy(false); }
