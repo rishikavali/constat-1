@@ -71,9 +71,7 @@ export async function stalledActiveFacts(link: TestSubscriptionLink, provider: R
         throw new Error("A renewal invoice needs review before ending the subscription.");
       }
       const payment = await provider.payment(invoice.payment_id);
-      if (!Number.isSafeInteger(payment.amount_refunded) || payment.amount_refunded < 0 || payment.amount_refunded > payment.amount ||
-          !chargeMatches(link, invoice, { ...payment, amount_refunded: 0,
-            status: payment.status === "refunded" && payment.amount_refunded > 0 ? "captured" : payment.status })) {
+      if (!chargeMatches(link, invoice, payment)) {
         throw new Error("Invoice payment needs review before ending the subscription.");
       }
       paid++;

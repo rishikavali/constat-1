@@ -67,4 +67,9 @@ describe("stalled active subscription recovery", () => {
     const unpaid = active(); unpaid.invoices.mockResolvedValue({ items: [f.invoice, { ...f.invoice, id: "inv_Next", status: "issued" }] });
     await expect(stalledActiveFacts(f.link, unpaid, () => now)).rejects.toThrow();
   });
+  it("does not end an active subscription whose only payment was refunded", async () => {
+    const refunded = active();
+    refunded.payment.mockResolvedValue({ ...f.payment, status: "refunded", amount_refunded: 299900 });
+    await expect(stalledActiveFacts(f.link, refunded, () => now)).rejects.toThrow("Invoice payment needs review");
+  });
 });
