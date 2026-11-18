@@ -752,8 +752,27 @@ tbody tr:hover { background: var(--surface-hover); }
 .attendance-page .compact-record-period .period-label { font-size: 11px; }
 .attendance-page .attendance-days-table .table-scroll { overflow-x: auto; }
 .attendance-page .attendance-days-table .compact-record-cards { display: none; }
+.attendance-days-table th:nth-child(2), .attendance-days-table td:nth-child(2) { border-right: 1px solid var(--border); }
+.attendance-group-count { display: grid; gap: 2px; min-width: 0; }
+.attendance-group-count strong { font-size: 13px; font-weight: 650; white-space: nowrap; }
+.attendance-group-count span { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.attendance-unclassified { margin: 6px 0; color: var(--muted); font-size: 11px; }
+.attendance-view-group { margin-top: 16px; }
+.attendance-view-group h3 { margin: 0; padding: 9px 12px; background: var(--surface-muted); border-radius: 5px; font-size: 13px; font-weight: 600; }
+.attendance-view-group > .hint { margin: 10px 12px; }
 .attendance-day-view { padding: 16px; }
 .attendance-day-view > h2 { margin: 0; font-size: 18px; }
+.attendance-view-summary { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin: 12px 0 18px; }
+.attendance-view-summary > div { min-width: 0; padding: 9px 11px; background: var(--surface-muted); border-radius: 5px; }
+.attendance-view-summary dt { color: var(--muted); font-size: 11px; }
+.attendance-view-summary dd { margin: 2px 0 0; font-size: 18px; font-weight: 650; }
+.attendance-view-group-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px 12px; padding: 9px 12px; background: var(--surface-muted); border-radius: 5px; }
+.attendance-view-group-heading h3 { margin: 0; padding: 0; background: none; font-size: 13px; font-weight: 600; }
+.attendance-view-group-heading h3 span { color: var(--muted); font-weight: 400; }
+.attendance-view-group-heading > span { color: var(--muted); font-size: 11px; }
+.attendance-view-status { display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px; min-width: 104px; font-size: 12px; font-weight: 600; }
+.attendance-view-status--unmarked { color: var(--muted); }
+.attendance-person-note { margin: 5px 0 0; overflow-wrap: anywhere; font-size: 11px; font-weight: 400; }
 .attendance-day-view > .hint { margin: 4px 0 12px; }
 .attendance-day-person { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--border); }
 .attendance-day-person > div:first-child { display: grid; gap: 2px; }
@@ -767,6 +786,11 @@ tbody tr:hover { background: var(--surface-hover); }
 .attendance-summary .stat-label { margin-bottom: 2px; font-size: 11px; }
 .attendance-summary .stat strong { font-size: 23px; line-height: 1.15; }
 .attendance-panel { overflow: hidden; }
+.attendance-form-group + .attendance-form-group { border-top: 1px solid var(--border); }
+.attendance-group-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px 12px; padding: 10px 14px; background: var(--surface-muted); }
+.attendance-group-heading h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.attendance-group-heading span { color: var(--muted); font-size: 11px; }
+.attendance-empty-group { margin: 0; padding: 14px; color: var(--muted); font-size: 12px; }
 .attendance-panel .attendance-header {
   display: flex;
   align-items: center;
@@ -873,11 +897,14 @@ tbody tr:hover { background: var(--surface-hover); }
   .attendance-page .attendance-days-table .compact-record-cards { display: grid; gap: 9px; padding: 10px; }
   .attendance-page .attendance-days-table .compact-record-card { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); }
   .attendance-day-card-heading { font-size: 13px; }
-  .attendance-day-card-counts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); margin: 9px 0; border: 1px solid var(--border); border-radius: 5px; }
+  .attendance-day-card-counts { display: grid; grid-template-columns: minmax(0,1fr); margin: 9px 0; border: 1px solid var(--border); border-radius: 5px; }
   .attendance-day-card-counts > div { padding: 7px 9px; }
-  .attendance-day-card-counts > div + div { border-left: 1px solid var(--border); }
-  .attendance-day-card-counts dt { color: var(--muted); font-size: 10px; }
-  .attendance-day-card-counts dd { margin: 3px 0 0; font-size: 13px; font-weight: 600; }
+  .attendance-day-card-counts > div + div { border-top: 1px solid var(--border); }
+  .attendance-day-card-counts > div > strong { display: block; margin-bottom: 4px; font-size: 11px; }
+  .attendance-day-card-counts .attendance-group-count { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: baseline; gap: 8px; }
+  .attendance-day-card-counts .attendance-group-count span { text-align: right; white-space: normal; }
+  .attendance-view-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .attendance-view-group-heading { align-items: flex-start; flex-direction: column; }
   .attendance-day-card-counts + .compact-record-actions { justify-content: stretch; }
   .attendance-day-card-counts + .compact-record-actions .compact-record-view { flex: 1; }
   .attendance-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }

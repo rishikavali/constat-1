@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attendanceDays } from "../src/lib/attendance-days";
+import { attendanceDayGroups, attendanceDays } from "../src/lib/attendance-days";
 import { createSeed } from "../src/lib/seed";
 
 describe("attendance day rows", () => {
@@ -19,5 +19,27 @@ describe("attendance day rows", () => {
     ]);
     expect(days[1].entries.map(entry => entry.employeeId)).toContain("former-employee");
     expect(attendanceDays(records, original.projectId, "2026-10-04", "2026-10-04")).toHaveLength(1);
+  });
+  it("groups saved marks by stable employee classification and leaves missing history unclassified", () => {
+    const db = createSeed("data:image/png;base64,test");
+    const base = db.attendance[0];
+    const entries = [
+      { ...base, id: "one", employeeId: "technical", status: "Present" as const },
+      { ...base, id: "two", employeeId: "nontechnical", status: "Absent" as const },
+      { ...base, id: "three", employeeId: "removed", status: "Present" as const },
+    ];
+    const day = attendanceDays(entries, base.projectId, base.date, base.date)[0];
+    const roster = [
+      { id: "technical", employeeType: "Technical" as const, status: "Active" as const },
+      { id: "nontechnical", employeeType: "Non-Technical" as const, status: "Inactive" as const },
+      { id: "unmarked", employeeType: "Non-Technical" as const, status: "Active" as const },
+    ];
+    expect(attendanceDayGroups(day, roster, true)).toEqual({
+      technical: { present: 1, absent: 0, notMarked: 0 },
+      nonTechnical: { present: 0, absent: 1, notMarked: 1 },
+      unknown: { present: 1, absent: 0, notMarked: null },
+    });
+    expect(attendanceDayGroups(day, roster, false).nonTechnical.notMarked).toBeNull();
+    expect(day.present).toBe(2);
   });
 });
