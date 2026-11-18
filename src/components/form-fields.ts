@@ -99,14 +99,14 @@ export const fields: Partial<Record<Collection, Config[]>> = {
   ],
   transactions: [
     { key: "material", label: "Material", type: "select", options: materials },
+    { key: "date", label: "Date", type: "date" },
     {
       key: "type",
-      label: "Transaction type",
+      label: "Received / Consumed",
       type: "select",
       options: ["Received", "Consumed"],
     },
     { key: "quantity", label: "Quantity", type: "number" },
-    { key: "date", label: "Date", type: "date" },
     {
       key: "supplier",
       label: "Supplier",
@@ -116,12 +116,6 @@ export const fields: Partial<Record<Collection, Config[]>> = {
     {
       key: "reference",
       label: "Invoice / challan / reference",
-      optional: true,
-      visible: (v) => v.type === "Received",
-    },
-    {
-      key: "vehicle",
-      label: "Vehicle number",
       optional: true,
       visible: (v) => v.type === "Received",
     },

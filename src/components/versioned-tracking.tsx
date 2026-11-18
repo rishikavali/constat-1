@@ -51,9 +51,7 @@ const compactTrackingIds = new Set<DefaultMetricId>([
 const datedTrackingIds = new Set<DefaultMetricId>([
   "labour", "steel", "cement", "fine-aggregate", "coarse-aggregate",
 ]);
-const materialTrackingIds = new Set<DefaultMetricId>([
-  "steel", "cement", "fine-aggregate", "coarse-aggregate",
-]);
+const isMaterialMetric = (id: DefaultMetricId) => defaultTrackingCatalog[id].collection === "transactions";
 
 export function VersionedTrackingPage({
   id,
@@ -96,7 +94,7 @@ export function VersionedTrackingPage({
     defaultTrackingCatalog[id].collection as Collection,
   );
   const consequences = trackingConsequences(config);
-  const stock = recordedMaterialStock(db, projectId, id);
+  const stock = isMaterialMetric(id) ? recordedMaterialStock(db, projectId, id) : [];
   return (
     <>
       <PageHeading
@@ -151,13 +149,19 @@ export function VersionedTrackingPage({
         <h2 className="compact-versioned-heading">Recorded entries</h2>
         <Table
           key={`${id}-${from}-${to}`}
-          className="tracking-record-table"
+          className={`tracking-record-table${isMaterialMetric(id) ? " material-record-table" : ""}`}
           rows={visibleEntries}
           recordList={{ totalCount: viewableRecordCount(entries, minimumDate), periodCount: visibleEntries.length,
             onClear: () => {}, onChangePeriod: dated ? openReportingPeriodSelector : undefined }}
           action={writable ? <Button onClick={() => setEditing("new")}>Add entry</Button> : undefined}
           empty={dated ? "No entries in this period." : "No entries in this configuration yet."}
-          columns={[
+          columns={isMaterialMetric(id) ? [
+            { title: "Date", render: (entry) => displayDate(entry.date) },
+            { title: "Type", render: (entry) => entry.values.type || "—" },
+            { title: "Quantity", className: "numeric-column", render: (entry) => entry.values.quantity?.trim() ? number(Number(entry.values.quantity)) : "—" },
+            { title: "Unit", render: (entry) => entry.definition.parameters.find((field) => field.id === "quantity")?.unit || "—" },
+            { title: "Actions", render: (entry) => <CompactRecordActions name={`${entry.definition.name} ${displayDate(entry.date)}`} record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined} /> },
+          ] : [
             { title: "Date", render: (entry) => displayDate(entry.date) },
             { title: "Recorded values", render: (entry) => <div className="compact-versioned-values">{entry.definition.parameters.map((p) => <div key={p.id}>{p.name}: {defaultTrackingValue(entry.values[p.id], p.dataType, p.unit)}</div>)}</div> },
             { title: "Actions", render: (entry) => <CompactRecordActions name={`${entry.definition.name} ${displayDate(entry.date)}`} record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined} /> },
@@ -165,7 +169,11 @@ export function VersionedTrackingPage({
           mobileCard={(entry) => <CompactRecordCard
             title={entry.values.name || entry.definition.name}
             date={displayDate(entry.date)}
-            fields={entry.definition.parameters.map((p) => ({
+            fields={isMaterialMetric(id) ? [
+              { label: "Type", value: entry.values.type || "—" },
+              { label: "Quantity", value: entry.values.quantity?.trim() ? number(Number(entry.values.quantity)) : "—" },
+              { label: "Unit", value: entry.definition.parameters.find((field) => field.id === "quantity")?.unit || "—" },
+            ] : entry.definition.parameters.map((p) => ({
               label: `${p.name}${p.unit ? ` (${p.unit})` : ""}`,
               value: defaultTrackingValue(entry.values[p.id], p.dataType, ""),
             }))}
@@ -320,7 +328,7 @@ function VersionedEntryForm({
   const validReading = /^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$/.test(enteredReading);
   const meterWarning = lowerMeterReadingWarning(validReading ? Number(enteredReading) : NaN, meterUnit, previousMeter);
   const compactTarget = compactTrackingIds.has(id);
-  const materialLayout = materialTrackingIds.has(id);
+  const materialLayout = isMaterialMetric(id);
   const quantityField = materialLayout ? definition.parameters.find((field) => field.id === "quantity" && field.dataType === "number") : undefined;
   const supportsStock = Boolean(quantityField && definition.parameters.some((field) => field.id === "type" && field.dataType === "text"));
   const materialBalance = supportsStock
@@ -333,10 +341,10 @@ function VersionedEntryForm({
     ? (record.values.type === "Received" ? 1 : -1) * savedQuantity
     : 0;
   const afterField = (fieldId: string) => {
-    if (fieldId === "quantity" && supportsStock && values.type === "Consumed")
+    if (fieldId === "quantity" && supportsStock)
       return <MaterialStockPreview
         available={materialBalance}
-        draft={values.quantity}
+        draft={values.type === "Consumed" ? values.quantity : undefined}
         savedContribution={savedMaterialContribution}
         unit={quantityField?.unit ?? ""}
         maximum={1e12}
@@ -403,6 +411,7 @@ function VersionedEntryForm({
             values={values}
             onChange={setValues}
             isNew
+            materialEntry={materialLayout && supportsStock}
             labelOverrides={id === "diesel" && meterReadingField ? { meterReading: dieselMeterReadingLabel(meterReadingField.name, meterUnit) } : undefined}
             afterField={afterField}
           />

@@ -171,6 +171,7 @@ export function RecordDetails({
                 "legacyMissingBill",
                 "legacyAreaMissing",
                 "trackingValues",
+                "trackingDefinition",
               ].includes(k),
           )
           .map(([k, v]) => (
@@ -468,12 +469,12 @@ export function RecordsPage({
                   title: "Date",
                   render: (r) => displayDate((r as MaterialTransaction).date),
                 },
-                {
+                ...(!materialType ? [{
                   title: "Material",
-                  render: (r) => (
+                  render: (r: Row) => (
                     <strong>{(r as MaterialTransaction).material}</strong>
                   ),
-                },
+                }] : []),
                 {
                   title: "Type",
                   render: (r) => (
@@ -488,14 +489,6 @@ export function RecordsPage({
                 {
                   title: "Unit",
                   render: (r) => units[(r as MaterialTransaction).material],
-                },
-                {
-                  title: "Supplier",
-                  render: (r) => (r as MaterialTransaction).supplier || "—",
-                },
-                {
-                  title: "Reference",
-                  render: (r) => (r as MaterialTransaction).reference || "—",
                 },
               ];
   if (kind === "diesel")
@@ -516,15 +509,6 @@ export function RecordsPage({
         ) : (
           <span className="hint">Missing (legacy)</span>
         ),
-    });
-  if (kind === "transactions")
-    columns.push({
-      title: "Consumption area",
-      render: (r) =>
-        (r as MaterialTransaction).area ||
-        ((r as MaterialTransaction).legacyAreaMissing
-          ? "Unclassified (legacy)"
-          : "—"),
     });
   columns.push({ title: "Actions", render: actions });
   const litres =
@@ -649,7 +633,7 @@ export function RecordsPage({
       )}
       <Table
         key={`${search}-${from}-${to}-${machine}-${selectedType}-${material}`}
-        className={kind === "machines" ? "machinery-records-table" : kind === "diesel" ? "diesel-record-table" : "tracking-record-table"}
+        className={kind === "machines" ? "machinery-records-table" : kind === "diesel" ? "diesel-record-table" : kind === "transactions" ? "tracking-record-table material-record-table" : "tracking-record-table"}
         rows={rows}
         recordList={{
           totalCount: viewableRecordCount(scopedRows, minimumDate),
@@ -698,18 +682,10 @@ export function RecordsPage({
               extra={<TrackingRecordValues record={entry} />} actions={actions(entry)} />;
           }
           const entry = row as MaterialTransaction;
-          return <CompactRecordCard title={renameTrackingText(display, entry.material)} date={displayDate(entry.date)} subtitle={entry.type}
+          return <CompactRecordCard title={materialType ? displayDate(entry.date) : renameTrackingText(display, entry.material)} date={materialType ? entry.type : displayDate(entry.date)} subtitle={materialType ? undefined : entry.type}
             fields={[
-              { label: trackingFieldLabel(display, "Quantity"), value: `${number(entry.quantity)} ${units[entry.material]}` },
-              ...(entry.type === "Received" ? [
-                ...(entry.supplier ? [{ label: trackingFieldLabel(display, "Supplier"), value: entry.supplier }] : []),
-                ...(entry.reference ? [{ label: trackingFieldLabel(display, "Reference"), value: entry.reference }] : []),
-                ...(entry.vehicle ? [{ label: trackingFieldLabel(display, "Vehicle"), value: entry.vehicle }] : []),
-              ] : []),
-              ...(entry.material === "Steel" && entry.type === "Consumed" && (entry.area || entry.legacyAreaMissing)
-                ? [{ label: trackingFieldLabel(display, "Consumption area"), value: entry.area || "Unclassified (legacy)" }]
-                : []),
-              ...(entry.notes ? [{ label: trackingFieldLabel(display, "Notes"), value: entry.notes }] : []),
+              { label: trackingFieldLabel(display, "Quantity"), value: number(entry.quantity) },
+              { label: "Unit", value: units[entry.material] },
             ]}
             extra={<TrackingRecordValues record={entry} />} actions={actions(entry)} />;
         }}

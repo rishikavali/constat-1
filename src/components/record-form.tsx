@@ -29,7 +29,8 @@ import { useStore } from "./store";
 import { Button, Field, Modal, ModalDismiss } from "./ui";
 import { PhotoUpload } from "./photo-upload";
 import { MaterialStockPreview } from "./material-stock-preview";
-import { fields, FormValues } from "./form-fields";
+import { MaterialEntrySections } from "./material-entry-sections";
+import { fields, FormValues, type Config } from "./form-fields";
 import { toast } from "sonner";
 export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>({
   collection,
@@ -222,6 +223,97 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
     }
   });
   const entryNotice = window.messageForDate(String(values.date ?? ""));
+  const visibleFields = config.filter((f) => (!f.visible || f.visible(values)) && !lockedFields.includes(f.key));
+  const renderField = (f: Config) => (
+  <Field
+    key={f.key}
+    className={compactEntry ? `entry-field-${f.key}` : undefined}
+    label={
+      f.key === "quantity" && material
+        ? `Quantity (${units[material]})`
+        : collection === "diesel" && f.key === "meterReading"
+          ? dieselMeterReadingLabel(f.label, meterUnit)
+          : f.label
+    }
+    required={!f.optional}
+    error={errors[f.key]?.message as string | undefined}
+  >
+    {f.type === "select" ? (
+      <SmartSelect
+        aria-invalid={!!errors[f.key]}
+        {...register(f.key, {
+          onChange: (e) => {
+            if (f.key === "activityId") {
+              const activity = db.workActivities.find(
+                (r) => r.id === e.target.value,
+              );
+              setValue("unit", activity?.defaultUnit ?? "");
+            }
+          },
+        })}
+      >
+        <option value="" disabled={!f.optional}>
+          {f.optional ? "None" : `Select ${f.label.toLowerCase()}`}
+        </option>
+        {f.options
+          ? f.options.map((o) => <option key={o}>{o}</option>)
+          : choices(f.key).map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+      </SmartSelect>
+    ) : f.type === "textarea" ? (
+      <textarea
+        aria-invalid={!!errors[f.key]}
+        {...register(f.key)}
+        rows={compactEntry ? 2 : 3}
+        placeholder={
+          f.optional ? "Optional details…" : "Describe briefly…"
+        }
+      />
+    ) : f.type === "photo" ? (
+      <PhotoUpload
+        label={f.label}
+        value={String(values[f.key] ?? "")}
+        optional={f.optional}
+        onChange={(v) =>
+          setValue(f.key, v, { shouldValidate: true })
+        }
+        onBusyChange={(busy) =>
+          setBusyCount((n) => n + (busy ? 1 : -1))
+        }
+      />
+    ) : (
+      <input
+        aria-invalid={!!errors[f.key]}
+        type={f.type ?? "text"}
+        {...(f.key === "date" ? window.dateProps : {})}
+        step={f.key === "count" ? "1" : "any"}
+        placeholder={
+          f.placeholder ?? (f.type === "number" ? "0" : undefined)
+        }
+        {...register(f.key, { valueAsNumber: f.type === "number" })}
+      />
+    )}
+    {collection === "transactions" && f.key === "quantity" && material && units[material] && (
+      <MaterialStockPreview
+        available={materialBalance}
+        draft={values.type === "Consumed" ? values.quantity : undefined}
+        savedContribution={savedMaterialContribution}
+        unit={units[material]}
+      />
+    )}
+    {collection === "diesel" && f.key === "meterReading" && previousMeter && <>
+      <small className="meter-previous">
+        Previous: {number(previousMeter.meterReading)}{previousMeter.meterUnit ? ` ${meterUnitPhrase(previousMeter.meterUnit)}` : ""} on {displayDate(previousMeter.date)}.
+      </small>
+      {meterWarning && <small className="meter-warning" role="status">
+        Lower than the previous reading. Check the number or save if the meter was replaced.
+      </small>}
+    </>}
+  </Field>
+  );
   const content = (
     <Modal open onClose={onClose} title={title} description={compactEntry ? "Required fields are marked with an asterisk." : undefined} className={compactEntry ? "compact-entry-modal" : undefined}>
       <form className={`record-form${compactEntry ? ` compact-entry-form compact-entry-form--${collection}` : ""}${collection === "transactions" && values.type === "Consumed" ? " compact-entry-form--consumed" : ""}`} onSubmit={submit} noValidate>
@@ -244,102 +336,10 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
                 field before saving changes.
               </p>
             )}
-          {config
-            .filter(
-              (f) =>
-                (!f.visible || f.visible(values)) &&
-                !lockedFields.includes(f.key),
-            )
-            .map((f) => (
-              <Field
-                key={f.key}
-                className={compactEntry ? `entry-field-${f.key}` : undefined}
-                label={
-                  f.key === "quantity" && material
-                    ? `Quantity (${units[material]})`
-                    : collection === "diesel" && f.key === "meterReading"
-                      ? dieselMeterReadingLabel(f.label, meterUnit)
-                      : f.label
-                }
-                required={!f.optional}
-                error={errors[f.key]?.message as string | undefined}
-              >
-                {f.type === "select" ? (
-                  <SmartSelect
-                    aria-invalid={!!errors[f.key]}
-                    {...register(f.key, {
-                      onChange: (e) => {
-                        if (f.key === "activityId") {
-                          const activity = db.workActivities.find(
-                            (r) => r.id === e.target.value,
-                          );
-                          setValue("unit", activity?.defaultUnit ?? "");
-                        }
-                      },
-                    })}
-                  >
-                    <option value="" disabled={!f.optional}>
-                      {f.optional ? "None" : `Select ${f.label.toLowerCase()}`}
-                    </option>
-                    {f.options
-                      ? f.options.map((o) => <option key={o}>{o}</option>)
-                      : choices(f.key).map((o) => (
-                          <option key={o.id} value={o.id}>
-                            {o.name}
-                          </option>
-                        ))}
-                  </SmartSelect>
-                ) : f.type === "textarea" ? (
-                  <textarea
-                    aria-invalid={!!errors[f.key]}
-                    {...register(f.key)}
-                    rows={compactEntry ? 2 : 3}
-                    placeholder={
-                      f.optional ? "Optional details…" : "Describe briefly…"
-                    }
-                  />
-                ) : f.type === "photo" ? (
-                  <PhotoUpload
-                    label={f.label}
-                    value={String(values[f.key] ?? "")}
-                    optional={f.optional}
-                    onChange={(v) =>
-                      setValue(f.key, v, { shouldValidate: true })
-                    }
-                    onBusyChange={(busy) =>
-                      setBusyCount((n) => n + (busy ? 1 : -1))
-                    }
-                  />
-                ) : (
-                  <input
-                    aria-invalid={!!errors[f.key]}
-                    type={f.type ?? "text"}
-                    {...(f.key === "date" ? window.dateProps : {})}
-                    step={f.key === "count" ? "1" : "any"}
-                    placeholder={
-                      f.placeholder ?? (f.type === "number" ? "0" : undefined)
-                    }
-                    {...register(f.key, { valueAsNumber: f.type === "number" })}
-                  />
-                )}
-                {collection === "transactions" && f.key === "quantity" && values.type === "Consumed" && material && units[material] && (
-                  <MaterialStockPreview
-                    available={materialBalance}
-                    draft={values.quantity}
-                    savedContribution={savedMaterialContribution}
-                    unit={units[material]}
-                  />
-                )}
-                {collection === "diesel" && f.key === "meterReading" && previousMeter && <>
-                  <small className="meter-previous">
-                    Previous: {number(previousMeter.meterReading)}{previousMeter.meterUnit ? ` ${meterUnitPhrase(previousMeter.meterUnit)}` : ""} on {displayDate(previousMeter.date)}.
-                  </small>
-                  {meterWarning && <small className="meter-warning" role="status">
-                    Lower than the previous reading. Check the number or save if the meter was replaced.
-                  </small>}
-                </>}
-              </Field>
-            ))}
+          {collection === "transactions" ? (
+            <MaterialEntrySections type={String(values.type ?? "")}
+              fields={visibleFields.map((f) => ({ id: f.key, required: !f.optional, node: renderField(f) }))} />
+          ) : visibleFields.map(renderField)}
           {metricConfig && <DefaultTrackingFields config={metricConfig} values={trackingValues} onChange={setTrackingValues} isNew={!record}/>}
           {collection === "diesel" && (
             <div className="calculation">
@@ -355,16 +355,6 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
               </strong>
               <small>Total diesel cost · calculated automatically</small>
             </div>
-          )}
-          {collection === "transactions" && material && values.type !== "Consumed" && (
-            <p className="hint">
-              Available stock:{" "}
-              {number(
-                inventory(db, projectId).find((r) => r.material === material)
-                  ?.available ?? 0,
-              )}{" "}
-              {units[material]}. Calculated from all transactions.
-            </p>
           )}
           {collection === "storeUsage" && (
             <p className="hint">

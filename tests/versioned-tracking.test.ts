@@ -10,9 +10,11 @@ import {
 import { siteTrackingWorkspace } from "@/lib/tracking-workspace";
 import {
   configuredMaterialInventory,
+  recordedMaterialStock,
   flexibleTemplate,
   trackingConsequences,
   validateVersionedValues,
+  versionedEntryPayload,
 } from "@/lib/versioned-tracking";
 import { statistics } from "@/lib/statistics";
 const setup = () => {
@@ -331,6 +333,38 @@ it("material inventory keeps historical units separate and hides disabled stock 
       (r) => r.material === "Cement",
     ),
   ).toBe(false);
+});
+
+it("keeps a site's renamed material, custom unit, stock, and hidden receipt history through edits and reload", () => {
+  const { repo, site } = setup();
+  const material = configure(repo, site, "cement", (config) => ({
+    ...config,
+    name: "Site mortar mix",
+    parameters: config.parameters.map((field) => field.id === "quantity" ? { ...field, unit: "drums" } : field),
+  }));
+  const receipt = entry(site, material, {
+    date: "2026-10-14", type: "Received", quantity: "12", supplier: "Test supplier",
+    reference: "TEST-1", vehicle: "Historic vehicle", notes: "Earlier receipt",
+  }, "receipt");
+  repo.save("defaultTrackingEntries", receipt);
+  repo.save("defaultTrackingEntries", entry(site, material, {
+    date: "2026-10-14", type: "Consumed", quantity: "2", notes: "Used on site",
+  }, "consumption"));
+  expect(recordedMaterialStock(repo.getSnapshot(), site, "cement")).toEqual([
+    expect.objectContaining({ unit: "drums", available: 10 }),
+  ]);
+  repo.save("defaultTrackingEntries", {
+    ...receipt,
+    values: versionedEntryPayload(material, { ...receipt.values, quantity: "13" }, false),
+  });
+  repo.reload();
+  const saved = repo.getSnapshot().defaultTrackingEntries.find((row) => row.id === "receipt")!;
+  expect(saved.definition.name).toBe("Site mortar mix");
+  expect(saved.definition.parameters.find((field) => field.id === "quantity")?.unit).toBe("drums");
+  expect(saved.values).toMatchObject({ quantity: "13", supplier: "Test supplier", reference: "TEST-1", vehicle: "Historic vehicle", notes: "Earlier receipt" });
+  expect(recordedMaterialStock(repo.getSnapshot(), site, "cement")).toEqual([
+    expect.objectContaining({ unit: "drums", available: 11 }),
+  ]);
 });
 
 it("demo deletion follows versioned machine and employee dependencies after metric placement changes", () => {

@@ -14,6 +14,7 @@ import {
 import { useStore } from "./store";
 import { projectVersionedEntries } from "@/lib/versioned-tracking";
 import { Field } from "./ui";
+import { MaterialEntrySections } from "./material-entry-sections";
 import type { ReactNode } from "react";
 export function DefaultTrackingFields({
   config,
@@ -26,6 +27,7 @@ export function DefaultTrackingFields({
   onBusyChange = () => {},
   afterField,
   labelOverrides,
+  materialEntry = false,
 }: {
   config: DefaultMetricOverride;
   values: TrackingValues;
@@ -37,6 +39,7 @@ export function DefaultTrackingFields({
   onBusyChange?: (busy: boolean) => void;
   afterField?: (id: string) => ReactNode;
   labelOverrides?: Record<string, string>;
+  materialEntry?: boolean;
 }) {
   const store = useStore();
   const db = projectVersionedEntries(store.db);
@@ -62,9 +65,8 @@ export function DefaultTrackingFields({
       .filter((row) => row.projectId === store.selection.projectId)
       .map((row) => ({ id: row.id, name: row.name }));
   };
-  return (
-    <>
-      {(all ? config.parameters : defaultExtraParameters(config)).map((p) => (
+  const fieldNodes = (all ? config.parameters : defaultExtraParameters(config)).map((p) => ({
+    id: p.id, required: p.required, node: (
         <Field
           literalLabel
           key={p.id}
@@ -144,7 +146,6 @@ export function DefaultTrackingFields({
           )}
           {afterField?.(p.id)}
         </Field>
-      ))}
-    </>
-  );
+      ) }));
+  return materialEntry ? <MaterialEntrySections fields={fieldNodes} type={values.type ?? ""} /> : <>{fieldNodes.map((field) => field.node)}</>;
 }

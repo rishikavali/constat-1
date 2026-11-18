@@ -1586,6 +1586,16 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .record-form .entry-field-meterReading .meter-previous { color: var(--muted); }
 .record-form .entry-field-meterReading .meter-warning { color: var(--foreground); font-weight: 500; }
 .record-form .material-stock-preview { color: var(--muted); font-size: 11px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
+.material-entry-main-field, .material-entry-extra-field { min-width: 0; }
+.material-entry-disclosure { grid-column: 1 / -1; min-width: 0; }
+.material-entry-disclosure > summary { width: fit-content; cursor: pointer; color: var(--foreground); font-size: 12px; font-weight: 500; padding: 7px 0; }
+.material-entry-disclosure > summary:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; border-radius: 3px; }
+.material-entry-disclosure-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; padding: 4px 0 6px; }
+.material-entry-disclosure-fields > div { min-width: 0; }
+.material-entry-disclosure-fields .field { min-width: 0; }
+@media (max-width: 600px) { .material-entry-disclosure-fields { grid-template-columns: minmax(0, 1fr); } }
+.tracking-shell .material-record-table th:nth-last-child(3), .tracking-shell .material-record-table td:nth-last-child(3) { padding-right: 6px; }
+.tracking-shell .material-record-table th:nth-last-child(2), .tracking-shell .material-record-table td:nth-last-child(2) { padding-left: 6px; }
 .compact-entry-form .field :is(input, textarea, select) { min-height: 38px; }
 .compact-entry-form .field textarea { min-height: 60px; resize: vertical; }
 .compact-entry-form .compact-entry-fields .entry-field-description,
