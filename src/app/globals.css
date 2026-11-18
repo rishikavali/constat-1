@@ -3312,3 +3312,60 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
 .row-actions .entry-window-notice { flex-basis: 100%; }
 
 .site-access-note { margin: 0 0 16px; padding: 10px 12px; border-color: var(--border); }
+.stores-checklist-page .page-heading { align-items: flex-start; }
+.stores-heading-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.stores-checklist-toolbar { display: flex; align-items: flex-end; gap: 12px; margin: 14px 0 18px; color: var(--muted); font-size: 13px; }
+.stores-date-label { display: grid; gap: 5px; color: var(--foreground); font-size: 12px; font-weight: 500; }
+.stores-date-label input { min-height: 42px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); color: var(--foreground); font: inherit; }
+.stores-checklist-table { border: 1px solid var(--border); border-radius: 9px; overflow: hidden; background: var(--surface); }
+.stores-checklist-table table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.stores-checklist-table :is(th, td) { padding: 12px 16px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
+.stores-checklist-table tr:last-child :is(th, td) { border-bottom: 0; }
+.stores-checklist-table thead th { background: var(--surface-muted, #f3f3f3); font-size: 12px; font-weight: 600; }
+.stores-checklist-table tbody th { width: 54%; font-size: 14px; font-weight: 500; }
+.stores-checklist-table tbody td { width: 46%; }
+.stores-usage-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.stores-usage-choices button { min-height: 40px; min-width: 88px; padding: 7px 11px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); color: var(--foreground); font: inherit; cursor: pointer; }
+.stores-usage-choices button.is-selected { background: var(--foreground); border-color: var(--foreground); color: var(--background); }
+.stores-usage-choices button:disabled { cursor: default; opacity: .62; }
+.stores-usage-choices button.is-selected:disabled { opacity: 1; }
+.stores-detail-link { display: block; margin-top: 4px; border: 0; padding: 0; background: none; color: var(--muted); text-decoration: underline; font: inherit; font-size: 11px; cursor: pointer; }
+.stores-checklist-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; color: var(--muted); font-size: 13px; }
+.stores-manage-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.work-log-overview-cards .group-stat-card { gap: 12px; }
+.work-log-overview-cards .group-stat-card .btn { align-self: flex-start; margin-top: auto; }
+.work-item-open { border: 0; padding: 0; background: none; color: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.work-item-open:focus-visible, .stores-usage-choices button:focus-visible, .stores-detail-link:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+.sidebar-work-item-search-results { display: grid; padding: 4px 7px 8px; gap: 2px; }
+.sidebar-work-item-search-results a { display: flex; align-items: center; justify-content: space-between; min-height: 36px; gap: 8px; border-radius: 6px; padding: 7px 8px; color: var(--foreground); text-decoration: none; overflow-wrap: anywhere; }
+.sidebar-work-item-search-results a:hover, .sidebar-work-item-search-results a:focus-visible { background: var(--surface); }
+.sidebar-work-item-search-results small { color: var(--muted); white-space: nowrap; }
+.work-item-records-modal { max-width: 860px; }
+.work-item-records-modal .work-item-sheet-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.work-item-records-modal .work-item-sheet-heading h3 { margin: 0; font-size: 16px; }
+.work-sheet-value-footer { display: flex; justify-content: space-between; gap: 14px; margin-top: 14px; padding: 12px 9px; border-top: 1px solid var(--border); font-size: 13px; }
+.work-sheet-value-footer strong { font-variant-numeric: tabular-nums; }
+.work-item-valuation { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; }
+.work-item-valuation > strong { display: block; margin-bottom: 6px; }
+.work-item-valuation p { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 7px 0; border-top: 1px solid var(--border); }
+@media (max-width: 600px) {
+  .stores-checklist-page .page-heading { flex-wrap: wrap; gap: 12px; }
+  .stores-heading-actions { width: 100%; justify-content: flex-start; }
+  .stores-checklist-table :is(th, td) { padding: 10px 9px; }
+  .stores-checklist-table tbody th { width: 45%; font-size: 13px; }
+  .stores-checklist-table tbody td { width: 55%; }
+  .stores-usage-choices { gap: 5px; }
+  .stores-usage-choices button { min-width: 72px; min-height: 44px; padding: 6px 7px; font-size: 12px; }
+  .stores-checklist-footer { flex-wrap: wrap; }
+  .work-value-mobile-title .work-item-open { min-width: 0; }
+  .work-sheet-page .work-value-table { display: block; overflow-x: auto; }
+  .work-sheet-page .work-value-table table { min-width: 350px; }
+  .work-sheet-page .work-value-table :is(th, td) { padding: 9px 5px; font-size: 11px; }
+  .work-sheet-page .work-value-table .work-col-serial { width: 11%; }
+  .work-sheet-page .work-value-table .work-col-name { width: 42%; }
+  .work-sheet-page .work-value-table .work-col-quantity { width: 27%; }
+  .work-sheet-page .work-value-table .work-col-unit { width: 20%; }
+  .work-sheet-page .work-value-table th:first-child { white-space: nowrap; }
+  .work-sheet-page .work-value-mobile { display: none; }
+}
+:root[data-theme="dark"] .stores-checklist-table thead th { background: #151515; }

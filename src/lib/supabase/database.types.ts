@@ -1821,6 +1821,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: RegistrationFunctions & RazorpayTestFunctions & RazorpayLiveFunctions & {
+      store_usage_items: { Args: { target_project_id: string }; Returns: {
+        id: string; name: string; status: string; created_at: string;
+      }[] };
       daily_usage_fleet: { Args: { target_project_id: string }; Returns: {
         id: string; name: string; status: string; meter_unit: string;
       }[] };

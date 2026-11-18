@@ -69,7 +69,7 @@ export function validateOperations(db: Database) {
     if (!sameProject(db.storeItems, r.storeItemId, r.projectId))
       throw new Error("Store item must belong to the selected project.");
     const item = db.storeItems.find((i) => i.id === r.storeItemId)!;
-    if (r.used === "Yes" && item.totalQuantity === 0)
+    if (r.used === "Yes" && r.quantity !== null && item.totalQuantity === 0)
       throw new Error("This item has no owned inventory available.");
     if (r.quantity !== null && r.quantity > item.totalQuantity)
       throw new Error(

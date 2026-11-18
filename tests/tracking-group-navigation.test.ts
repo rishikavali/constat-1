@@ -101,7 +101,7 @@ describe("tracking group main pages", () => {
     for (const group of navigation()) {
       expect(html).toContain(`href="${group.href}"`);
       expect(html).toContain(
-        `aria-label="${group.id === "Materials" ? "Collapse" : "Expand"} ${group.name}"`,
+        `aria-label="Expand ${group.name}"`,
       );
     }
     expect(html).toContain('href="/cement"');

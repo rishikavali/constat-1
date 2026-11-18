@@ -79,20 +79,25 @@ export function visibleTrackingGroups(
   metricIds: readonly string[] | null,
   includeEmpty: boolean,
 ) {
+  const hasWorkItemGrant = metricIds?.some(id => id.startsWith("custom:") &&
+    db.customTrackingDefinitions.some(definition => definition.projectId === projectId &&
+      definition.id === id.slice(7) && isWorkItem(definition))) ?? false;
+  const allowedIds = metricIds === null ? null : [
+    ...metricIds,
+    ...(metricIds.includes("store-items") && !metricIds.includes("stores") ? ["stores"] : []),
+    ...(hasWorkItemGrant && !metricIds.includes("work-log") ? ["work-log"] : []),
+  ];
   const items = permittedTrackingItems(
     workspaceTrackingItems(db, projectId),
-    metricIds?.includes("store-items") && !metricIds.includes("stores")
-      ? [...metricIds, "stores"] : metricIds,
+    allowedIds,
   );
-  // Earlier Daily Work records use the legacy `work` metric. Keep their
-  // navigation available only to employees explicitly allowed to view them.
-  if (metricIds?.includes("work")) items.push({ id: "work", label: "Earlier Daily Work records", group: "Daily Work", href: "/work" });
   return workspaceTrackingGroups(siteTrackingWorkspace(db, projectId))
     .filter((group) => !group.hidden)
     .map((group) => ({
       ...group,
       href: trackingGroupHref(group.id),
-      items: registersFirst(db, projectId, items.filter((item) => item.group === group.id)),
+      items: registersFirst(db, projectId, items.filter((item) => item.group === group.id &&
+        !(group.id === "Daily Work" && item.id.startsWith("custom:")))),
     }))
     .filter((group) => includeEmpty || group.items.length > 0);
 }
@@ -100,12 +105,17 @@ export function visibleTrackingGroups(
 // The access editor must show the same configured groups and metric placement
 // as the Super Admin sidebar, including groups without any eligible items.
 export function trackingAccessGroups(db: Database, projectId: string) {
+  const workItems = workspaceTrackingItems(db, projectId).filter(item => item.group === "Daily Work" &&
+    item.id.startsWith("custom:"));
   return visibleTrackingGroups(db, projectId, null, true).map((group) => ({
     id: group.id,
     name: group.name,
     items: [...group.items.flatMap((item) => item.id === "stores"
       ? [{ id: "store-items", label: "Stores inventory" }, { id: "stores", label: "Daily store usage" }]
       : [{ id: item.id, label: item.label }]),
-      ...(group.id === "Daily Work" ? [{ id: "work", label: "Earlier Daily Work records" }] : [])],
+      ...(group.id === "Daily Work" ? [
+        ...workItems.map(item => ({ id: item.id, label: item.label })),
+        { id: "work", label: "Earlier Daily Work records" },
+      ] : [])],
   }));
 }

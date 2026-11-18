@@ -19,8 +19,11 @@ export function dashboardReportHref(siteId: string, date: string) {
 }
 
 export function datedWorkItemHref(href: string, siteId: string, date: string) {
-  const params = new URLSearchParams({ reportSite: siteId, reportDate: date });
-  return `${href}?${params}`;
+  const [path, query = ""] = href.split("?");
+  const params = new URLSearchParams(query);
+  params.set("reportSite", siteId);
+  params.set("reportDate", date);
+  return `${path}?${params}`;
 }
 
 export function reportLinkedDate(params: Pick<URLSearchParams, "get">, siteId: string) {

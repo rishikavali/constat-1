@@ -20,6 +20,7 @@ import { linkedActivitySourceLists, type LinkedSource } from "@/lib/linked-metri
 import { useStore } from "./store";
 import { Button, Empty, Field, Modal, UnsavedChangesPrompt } from "./ui";
 import { SiteReadOnlyContext } from "./site-read-only";
+import { isWorkItem } from "@/lib/work-sheet";
 
 type Group = {
   id: string;
@@ -549,18 +550,24 @@ export function TrackingEntryGate({
   path: string;
   children: React.ReactNode;
 }) {
-  const { trackingMetricIds, trackingViewMetricIds } = useStore();
+  const { db, selection, trackingMetricIds, trackingViewMetricIds } = useStore();
   const viewIds = trackingViewMetricIds ?? trackingMetricIds;
   const inherited = useContext(SiteReadOnlyContext);
   const metric = pathTrackingMetric(path);
   const storePage = path === "/stores";
+  const workSheet = path === "/work-log";
+  const workItemGranted = (ids: readonly string[]) => ids.some(id => id.startsWith("custom:") &&
+    db.customTrackingDefinitions.some(definition => definition.projectId === selection.projectId &&
+      definition.id === id.slice(7) && isWorkItem(definition)));
   const noAccess = viewIds !== null && metric !== null &&
-    !viewIds.includes(metric) && !(storePage && viewIds.includes("store-items"));
+    !viewIds.includes(metric) && !(storePage && viewIds.includes("store-items")) &&
+    !(workSheet && workItemGranted(viewIds));
   const viewOnly =
     trackingMetricIds !== null &&
     metric !== null &&
     !trackingMetricIds.includes(metric) &&
-    !(storePage && trackingMetricIds.includes("store-items"));
+    !(storePage && trackingMetricIds.includes("store-items")) &&
+    !(workSheet && workItemGranted(trackingMetricIds));
   if (noAccess) return <Empty title="Tracking metric unavailable" description="Ask your company Super Admin for access to this metric." />;
   return (
     <SiteReadOnlyContext.Provider value={inherited || viewOnly}>

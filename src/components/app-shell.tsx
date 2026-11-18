@@ -39,6 +39,7 @@ import { RecordsPage } from "./records";
 import { AttendancePage } from "./attendance";
 import { DataManagement } from "./management";
 import { OperationsModule } from "./operations";
+import { StoresChecklistPage } from "./stores-checklist";
 import { AccountMenu } from "./account-menu";
 import { ProfilePage } from "./profile";
 import { MySites, UserManagement } from "./site-access";
@@ -56,6 +57,7 @@ import { CloudBillingGate } from "./cloud-billing-gate";
 import { SidebarGroup } from "./sidebar-group";
 import { TrackingEntryGate } from "./tracking-access";
 import { trackingGroupIdFromPath, visibleTrackingGroups } from "@/lib/tracking-group-navigation";
+import { visibleWorkItems } from "@/lib/work-item-selection";
 import { searchSidebarGroups, trackingSearchEmptyMessage } from "@/lib/sidebar-search";
 import {
   resolveProjectSelection,
@@ -386,9 +388,11 @@ export function AppShell() {
   const isTrackingGroup = (id: string) =>
     id !== "dashboard" && id !== "settings";
   const searchedGroups = searchSidebarGroups(navigationGroups, searchValue);
+  const workItemSearchResults = searchValue.trim() ? visibleWorkItems(db, projectId, trackingViewMetricIds ?? trackingMetricIds)
+    .filter(item => item.label.toLocaleLowerCase().includes(searchValue.trim().toLocaleLowerCase())) : [];
   const hasMatchingGroups = searchedGroups.some(
     (group) => isTrackingGroup(group.id) && !group.hidden,
-  );
+  ) || workItemSearchResults.length > 0;
   const [expansion, setExpansion] = useState<{ projectId: string; groupId: string | null }>({ projectId, groupId: null });
   const expandedGroupId = expansion.projectId === projectId ? expansion.groupId : null;
   if (expansion.projectId !== projectId) {
@@ -557,8 +561,11 @@ export function AppShell() {
           {...props}
         />
       </CloudDomainGate>
+    ) : pathname === "/stores" ? (
+      <CloudDomainGate domains={["materials", "customTracking"]}>
+        <StoresChecklistPage key={projectId} projectId={projectId} companyId={companyId} />
+      </CloudDomainGate>
     ) : [
-        "/stores",
         "/accounts",
         "/accounts/history",
         "/issues",
@@ -595,7 +602,7 @@ export function AppShell() {
       />
     );
   const selectedTemplate = trackingItems.find(item=>item.href===pathname&&!("retired" in item)&&!["work-log","daily-work-notes","daily-machinery-usage"].includes(item.id));
-  const content = selectedTemplate && projectId ? <CloudDomainGate domains={["customTracking"]}>
+  const content = selectedTemplate && selectedTemplate.id !== "stores" && projectId ? <CloudDomainGate domains={["customTracking"]}>
     {selectedTemplate.id === "work" && <div className="metric-record-toolbar"><Link href="/work-activities">Work activities</Link><span>Earlier Daily Work records · original history and fields</span></div>}
     <VersionedTrackingPage key={`${projectId}:${selectedTemplate.id}`} id={selectedTemplate.id as import("@/lib/default-tracking").DefaultMetricId} projectId={projectId} legacy={baseContent}/></CloudDomainGate> : baseContent;
   const trackingPage = pathname.startsWith("/tracking-groups/") ||
@@ -610,8 +617,8 @@ export function AppShell() {
   const reportingPage = !!projectId && (pathname === "/dashboard" ||
     pathname.startsWith("/tracking-groups/") ||
     pathname.startsWith("/custom-tracking/") ||
-    ["/work-activities", "/attendance", "/daily-work-notes", "/diesel", "/daily-machinery-usage", "/labour", "/materials", "/steel",
-      "/cement", "/fine-aggregate", "/coarse-aggregate", "/stores",
+    ["/work-activities", "/work-log", "/attendance", "/daily-work-notes", "/diesel", "/daily-machinery-usage", "/labour", "/materials", "/steel",
+      "/cement", "/fine-aggregate", "/coarse-aggregate",
       "/accounts", "/accounts/history", "/issues", "/concrete"].includes(pathname) ||
     (pathname === "/work" && mode === "demo"));
   // Overview headers remain available while their period boundary loads. Their
@@ -729,6 +736,10 @@ export function AppShell() {
                       </button>
                     )}
                   </div>
+                  {workItemSearchResults.length > 0 && <div className="sidebar-work-item-search-results" aria-label="Work Sheet search results">
+                    {workItemSearchResults.map(item => <Link key={item.id} href={item.href}
+                      onClick={event => navigateWorkspace(event, item.href)}>{item.label}<small>Work Sheet</small></Link>)}
+                  </div>}
                   {!hasMatchingGroups && (
                     <p className="sidebar-group-search-empty" role="status">
                       {trackingSearchEmptyMessage(

@@ -28,7 +28,7 @@ describe("browser-local sample day", () => {
     expect(report.labour).not.toBeNull();
     expect(report.workItems).toEqual([{
       id: `custom:${DEMO_EARTH_WORK_ID}`, label: "Earth Work",
-      href: `/custom-tracking/${DEMO_EARTH_WORK_ID}`,
+      href: `/work-log?item=${DEMO_EARTH_WORK_ID}`,
       totals: [{ unit: "m³", quantity: 12 }],
     }]);
     expect(report.diary?.values.works).toBe("Completed excavation for the pier footing.");

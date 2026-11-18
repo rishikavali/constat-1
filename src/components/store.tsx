@@ -405,6 +405,9 @@ export function StoreProvider({
   }, []);
 
   function selectWorkspace(companyId: string, projectId: string) {
+    if (typeof window !== "undefined" &&
+      (companyId !== selectionRef.current.companyId || projectId !== selectionRef.current.projectId) &&
+      !window.dispatchEvent(new Event("constat:before-site-switch", { cancelable: true }))) return;
     if (modeRef.current === "supabase") {
       const current = workspaceRef.current;
       const userId = current.authUser?.id;

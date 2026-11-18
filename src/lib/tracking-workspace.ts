@@ -353,7 +353,9 @@ export function workspaceTrackingItems(db: Database, projectId: string) {
             id: `custom:${definition.id}`,
             label: definition.name,
             group: item.group,
-            href: `/custom-tracking/${encodeURIComponent(definition.id)}`,
+            href: isWorkItem(definition)
+              ? `/work-log?item=${encodeURIComponent(definition.id)}`
+              : `/custom-tracking/${encodeURIComponent(definition.id)}`,
           },
         ]
       : [];

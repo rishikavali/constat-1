@@ -116,11 +116,10 @@ describe("individual Daily Work activities", () => {
     const html = renderToStaticMarkup(
       createElement(WorkActivitiesPage, { projectId: site }),
     );
-    // Work Sheet is a setup list, so the activity-only overview omits its summary.
-    expect(html).not.toContain("Open Work Sheet");
+    expect(html).toContain("Open Work Sheet");
     expect(html).toContain("Work Diary");
     expect(html).not.toContain("Add work activity");
-    expect(html).toContain('href="/work"');
+    expect(html).not.toContain('href="/work"');
     const legacy = {
       ...defaultMetricConfiguration(before, site, "work"),
       name: "Original site work",
@@ -188,8 +187,10 @@ describe("individual Daily Work activities", () => {
     const html = renderToStaticMarkup(
       createElement(WorkActivitiesPage, { projectId: site }),
     );
-    expect(html).toContain('href="/custom-tracking/earth"');
-    expect(html).toContain('href="/custom-tracking/blast"');
+    expect(html).toContain('href="/work-log"');
+    expect(html).toContain('href="/daily-work-notes"');
+    expect(html).not.toContain('href="/custom-tracking/earth"');
+    expect(html).not.toContain('href="/custom-tracking/blast"');
   });
   it("keeps a Steel work-output metric separate from Materials inventory Steel", () => {
     const repo = setup();

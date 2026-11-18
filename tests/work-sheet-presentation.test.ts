@@ -17,6 +17,8 @@ const state = vi.hoisted(() => ({
   trackingMetricIds: null as string[] | null,
 }));
 vi.mock("@/components/store", () => ({ useStore: () => state }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/components/reporting-period", () => ({ useReportingPeriod: () => ({ from: "", to: "" }), ReportingDateRange: () => null }));
 
 const render = () => renderToStaticMarkup(createElement(WorkSheetPage, { projectId: site, onOpenHistory: () => {} }));
 

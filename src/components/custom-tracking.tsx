@@ -36,7 +36,7 @@ import { Badge, Button, Field, Modal, ModalDismiss, PageHeading, Table } from ".
 import { TrackingWorkspaceSettings } from "./tracking-workspace";
 import { invalidTrackingField, MetricParametersEditor, newParameter } from "./tracking-parameters";
 import { isWorkItem } from "@/lib/work-sheet";
-import { WorkItemRecordsPage } from "./work-sheet";
+import { WorkItemLegacyRedirect } from "./work-sheet";
 import { isCustomMaterial } from "@/lib/custom-material";
 import { CustomMaterialRecordsPage } from "./custom-material-records";
 import { dropdownFieldLabel, inlineDropdownValue, linkedFieldValue, linkedMetricChoices, linkedMetricSources, parseDropdownValue } from "@/lib/linked-metric";
@@ -505,7 +505,7 @@ export function CustomTrackingPage({
         description="This metric does not belong to the selected site. Choose a metric from its sidebar."
       />
     );
-  if (definition && isWorkItem(definition)) return <WorkItemRecordsPage definition={definition} />;
+  if (definition && isWorkItem(definition)) return <WorkItemLegacyRedirect definition={definition} />;
   if (definition && isCustomMaterial(db, definition)) return <CustomMaterialRecordsPage definition={definition} />;
   return (
     <>

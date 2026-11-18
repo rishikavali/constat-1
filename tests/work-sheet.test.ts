@@ -6,7 +6,7 @@ import { customMetricSnapshot, type CustomTrackingDefinition, type CustomTrackin
 import { isWorkItem, legacyWorkTotals, workItemCurrentRate, workItemPricedTotalsForRange, workItemSummaryForRange, workItemTotals, workItemTotalsForRange, WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED, type WorkItemRateEvent } from "@/lib/work-sheet";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
 import { visibleWorkItems } from "@/lib/work-item-selection";
-import { visibleTrackingGroups } from "@/lib/tracking-group-navigation";
+import { trackingAccessGroups, visibleTrackingGroups } from "@/lib/tracking-group-navigation";
 import { groupMetricStatistics } from "@/lib/tracking-group-statistics";
 import type { VersionedTrackingEntry } from "@/lib/versioned-tracking";
 import { saveCloudRecord } from "@/lib/supabase/operations";
@@ -96,7 +96,11 @@ describe("Work Sheet identity and totals", () => {
     active.defaultTrackingEntries.push(historical);
     const permitted = ["work-log", `custom:${item.id}`];
     const selected = visibleWorkItems(active, site, permitted);
-    expect(selected.map(row => [row.label, row.href])).toEqual([["Excavation", `/custom-tracking/${item.id}`]]);
+    expect(selected.map(row => [row.label, row.href])).toEqual([["Excavation", `/work-log?item=${item.id}`]]);
+    expect(visibleTrackingGroups(active, site, null, true).find(group => group.id === "Daily Work")?.items.map(row => row.id))
+      .toEqual(["work-log", "daily-work-notes"]);
+    expect(visibleTrackingGroups(active, site, [`custom:${item.id}`], false).find(group => group.id === "Daily Work")?.items.map(row => row.id))
+      .toEqual(["work-log"]);
     expect(groupMetricStatistics(active, site, workSheet, "2026-10-01", "2026-10-01", permitted).count).toBe(1);
     expect(groupMetricStatistics(active, site, workSheet, "2026-11-09", "2026-11-09", permitted).count).toBe(1);
     expect(visibleWorkItems(active, site, ["work-log"])).toHaveLength(0);
@@ -165,7 +169,9 @@ describe("Work Sheet identity and totals", () => {
     };
     repo.saveTrackingMetric(generic, "Daily Work");
     expect(visibleTrackingGroups(repo.getSnapshot(), site, null, true)
-      .find(group => group.id === "Daily Work")?.items.some(row => row.id === `custom:${generic.id}`)).toBe(true);
+      .find(group => group.id === "Daily Work")?.items.some(row => row.id === `custom:${generic.id}`)).toBe(false);
+    expect(trackingAccessGroups(repo.getSnapshot(), site).find(group => group.id === "Daily Work")?.items
+      .some(row => row.id === `custom:${generic.id}`)).toBe(true);
     expect(isWorkItem(generic)).toBe(false);
     expect(visibleWorkItems(repo.getSnapshot(), site, null)).toHaveLength(0);
   });

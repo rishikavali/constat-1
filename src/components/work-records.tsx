@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { Camera, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
@@ -54,7 +54,7 @@ function WorkLogPage({ projectId }: { projectId: string }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   return historyOpen ? <><button type="button" className="work-sheet-history-action" onClick={() => setHistoryOpen(false)}>← Work Sheet</button>
     <LegacyWorkLogPage projectId={projectId} /></> :
-    <WorkSheetPage projectId={projectId} onOpenHistory={() => setHistoryOpen(true)} />;
+    <Suspense fallback={<p role="status">Loading Work Sheet…</p>}><WorkSheetPage projectId={projectId} onOpenHistory={() => setHistoryOpen(true)} /></Suspense>;
 }
 
 function LegacyWorkLogPage({ projectId }: { projectId: string }) {
