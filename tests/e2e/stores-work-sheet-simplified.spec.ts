@@ -31,6 +31,8 @@ test("Stores saves a partial daily checklist and leaves later items off earlier 
 
 test("Work Log shows only two destinations and opens saved item entries inside Work Sheet", async ({ page }) => {
   await demo(page);
+  await page.locator('a[href*="/work-log?item=demo-earth-work"]').first().click();
+  await expect(page.getByRole("dialog", { name: "Earth Work" })).toBeVisible();
   await page.goto("/work-activities");
   await expect(page.locator(".work-log-overview-cards .group-stat-card")).toHaveCount(2);
   if (process.env.SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/work-log-desktop.png` });

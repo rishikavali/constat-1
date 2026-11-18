@@ -78,6 +78,7 @@ export function visibleTrackingGroups(
   projectId: string,
   metricIds: readonly string[] | null,
   includeEmpty: boolean,
+  options: { includeDailyWorkCustomMetrics?: boolean } = {},
 ) {
   const hasWorkItemGrant = metricIds?.some(id => id.startsWith("custom:") &&
     db.customTrackingDefinitions.some(definition => definition.projectId === projectId &&
@@ -97,7 +98,7 @@ export function visibleTrackingGroups(
       ...group,
       href: trackingGroupHref(group.id),
       items: registersFirst(db, projectId, items.filter((item) => item.group === group.id &&
-        !(group.id === "Daily Work" && item.id.startsWith("custom:")))),
+        !(group.id === "Daily Work" && item.id.startsWith("custom:") && !options.includeDailyWorkCustomMetrics))),
     }))
     .filter((group) => includeEmpty || group.items.length > 0);
 }
