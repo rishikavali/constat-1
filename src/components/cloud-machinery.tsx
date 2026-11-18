@@ -346,8 +346,9 @@ function SupabaseMachineryPage({
       />
       {!writable && (
         <p className="info-note">
-          You can view machinery assigned to this site. Only a Super Admin can
-          add, edit, or delete machinery.
+          {readOnly
+            ? "This site is read-only. Machinery history remains available; see the site-access notice for the reason."
+            : "You can view machinery assigned to this site. Only a Super Admin can add, edit, or delete machinery."}
         </p>
       )}
       <div className="filters compact-record-filters">

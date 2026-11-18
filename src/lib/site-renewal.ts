@@ -93,6 +93,13 @@ export function replacementRestriction(state: SiteRenewalState) {
   return null;
 }
 
+/** Checkout must wait for a verified payment or a fully ended old mandate. */
+export function stalledRenewalEligible(state: SiteRenewalState) {
+  return state.requiresPayment && !state.completed && !state.deleting && !state.canTrack &&
+    state.renewalNeeded && !state.nextPeriodStart && state.accessReason === "no_current_period" &&
+    (!state.billingHold || state.billingHold === "active");
+}
+
 export function nextAccessCheck(state: SiteRenewalState, now = Date.now()) {
   const next = [state.periodEnd, state.nextPeriodStart].filter((date): date is string => !!date)
     .map(Date.parse).filter(time => time > now).sort((a, b) => a - b)[0];

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { replacementFacts } from "@/lib/razorpay/replacement";
+import { replacementFacts, stalledActiveFacts } from "@/lib/razorpay/replacement";
 import * as f from "./fixtures/razorpay";
 const now = Date.parse("2026-03-01T00:00:00Z");
 const provider = () => ({
@@ -38,5 +38,33 @@ describe("ended-site replacement evidence", () => {
     await expect(replacementFacts(f.link,p,()=>now)).resolves.toBeTruthy();
     p.payment.mockResolvedValue({...f.payment,status:"authorized",captured:false});await expect(replacementFacts(f.link,p,()=>now)).rejects.toThrow();
     await expect(replacementFacts(f.link,provider(),vi.fn().mockReturnValueOnce(now).mockReturnValue(now+121000))).rejects.toThrow();
+  });
+});
+
+describe("stalled active subscription recovery", () => {
+  const active = () => {
+    const p = provider();
+    p.subscription.mockResolvedValue({ ...f.subscription, status: "active" });
+    return p;
+  };
+  it("accepts only a past paid cycle with complete provider history", async () => {
+    await expect(stalledActiveFacts(f.link, active(), () => now)).resolves.toEqual({
+      subscriptionId: f.subscription.id, latestPaidEnd: f.invoice.billing_end,
+    });
+  });
+  it.each(["pending", "halted", "cancelled", "completed", "expired"])("does not end a %s subscription", async status => {
+    const p = active(); p.subscription.mockResolvedValue({ ...f.subscription, status });
+    await expect(stalledActiveFacts(f.link, p, () => now)).rejects.toThrow();
+    expect(p.invoices).not.toHaveBeenCalled();
+  });
+  it("rejects future paid coverage, scheduled changes, and an incomplete or unpaid renewal", async () => {
+    const future = active(); future.subscription.mockResolvedValue({ ...f.subscription, current_end: now / 1000 + 60 });
+    await expect(stalledActiveFacts(f.link, future, () => now)).rejects.toThrow();
+    const scheduled = active(); scheduled.subscription.mockResolvedValue({ ...f.subscription, has_scheduled_changes: true });
+    await expect(stalledActiveFacts(f.link, scheduled, () => now)).rejects.toThrow();
+    const missing = active(); missing.invoices.mockResolvedValue({ items: [] });
+    await expect(stalledActiveFacts(f.link, missing, () => now)).rejects.toThrow();
+    const unpaid = active(); unpaid.invoices.mockResolvedValue({ items: [f.invoice, { ...f.invoice, id: "inv_Next", status: "issued" }] });
+    await expect(stalledActiveFacts(f.link, unpaid, () => now)).rejects.toThrow();
   });
 });

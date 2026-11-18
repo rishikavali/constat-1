@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { entitlementFingerprint, notifySiteAccessChanged, onSiteAccessChanged } from "../src/lib/site-access-refresh";
-import { expireCachedSiteAccess, nextAccessCheck, renewalState, siteHistoryMessage, type SiteRenewalState } from "../src/lib/site-renewal";
+import { expireCachedSiteAccess, nextAccessCheck, renewalState, siteHistoryMessage, stalledRenewalEligible, type SiteRenewalState } from "../src/lib/site-renewal";
 const state: SiteRenewalState = { projectId: "site-a", completed: false, reopened: false, hasCompletion: false, periodEnd: null,
   requiresPayment: true, canTrack: false, renewalNeeded: true, access: "history" };
 afterEach(() => vi.unstubAllGlobals());
@@ -29,6 +29,14 @@ it("keeps expired history visible, distinct from completed construction", () => 
   expect(siteHistoryMessage(state)).toContain("read-only history");
   expect(siteHistoryMessage(state)).toContain("verified renewal payment");
   expect(state.completed).toBe(false);
+});
+it("offers stalled renewal only for an expired writable site without paid coverage or refund review", () => {
+  const expired = { ...state, accessReason: "no_current_period" as const, billingHold: "active" as const };
+  expect(stalledRenewalEligible(expired)).toBe(true);
+  expect(stalledRenewalEligible({ ...expired, canTrack: true, renewalNeeded: false })).toBe(false);
+  expect(stalledRenewalEligible({ ...expired, nextPeriodStart: "2026-12-01T00:00:00Z" })).toBe(false);
+  expect(stalledRenewalEligible({ ...expired, accessReason: "refund_review" })).toBe(false);
+  expect(stalledRenewalEligible({ ...expired, completed: true })).toBe(false);
 });
 it("rejects invalid scheduled timestamps and unknown access reasons", () => {
   expect(() => renewalState({ ...state, nextPeriodStart: "bad" }, "site-a")).toThrow();

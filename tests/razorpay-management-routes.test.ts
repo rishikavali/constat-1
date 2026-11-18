@@ -10,6 +10,8 @@ vi.mock("@/lib/razorpay/recovery", () => ({ recoverSubscription: m.recover }));
 import { POST } from "@/app/api/razorpay/test-site-management/route";
 import { GET } from "@/app/api/razorpay/test-reconcile/route";
 const company = "00000000-0000-4000-8000-000000000001", project = "00000000-0000-4000-8000-000000000002";
+const expired = { projectId: project, completed: false, reopened: false, hasCompletion: false, periodEnd: null,
+  requiresPayment: true, canTrack: false, renewalNeeded: true, accessReason: "no_current_period" };
 const request = (body: unknown = { organizationId: company, projectId: project, action: "cancel" }, origin = "https://staging.example.test") => new NextRequest("https://staging.example.test/api/razorpay/test-site-management", {
   method: "POST", headers: { host: "staging.example.test", origin }, body: JSON.stringify(body),
 });
@@ -27,6 +29,24 @@ describe("site management authorization boundary", () => {
     const response = await POST(request()); expect(response.status).toBe(200);
     expect(m.manage).toHaveBeenCalledExactlyOnceWith(company, project, "verified-actor", "cancel");
     expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+  it("rechecks paid access after recovery and never ends an already renewed subscription", async () => {
+    const rpc = vi.fn().mockResolvedValueOnce({ data: expired, error: null })
+      .mockResolvedValueOnce({ data: { ...expired, canTrack: true, renewalNeeded: false }, error: null });
+    m.admin.mockResolvedValue({ user: { id: "verified-actor" }, supabase: { rpc } });
+    m.manage.mockResolvedValue({ result: "checked", more: false, verified: 1 });
+    const response = await POST(request({ organizationId: company, projectId: project, action: "prepare_renewal" }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ result: "payment_reconciled" });
+    expect(m.manage).toHaveBeenCalledExactlyOnceWith(company, project, "verified-actor", "recover");
+  });
+  it("only ends a stalled subscription after a complete recovery check", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: expired, error: null });
+    m.admin.mockResolvedValue({ user: { id: "verified-actor" }, supabase: { rpc } });
+    m.manage.mockResolvedValueOnce({ result: "checked", more: false }).mockResolvedValueOnce({ result: "accepted" });
+    const response = await POST(request({ organizationId: company, projectId: project, action: "prepare_renewal" }));
+    expect(response.status).toBe(200);
+    expect(m.manage).toHaveBeenNthCalledWith(2, company, project, "verified-actor", "end_stalled");
   });
   it("is disabled by flags and does not expose provider errors", async () => {
     m.scope.mockReturnValueOnce(null); expect((await POST(request())).status).toBe(404); expect(m.admin).not.toHaveBeenCalled();

@@ -7,6 +7,7 @@ export type SubscriptionDetails = {
   cancellation?: string;
   retryUrl?: string | null;
   replacementLinkId?: string | null;
+  stalledActive?: boolean;
   more?: boolean;
 };
 export type SiteBillingDisplay = {
