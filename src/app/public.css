@@ -2758,10 +2758,6 @@
   font-size: 20px;
   font-weight: 650;
 }
-.otp-inputs input:focus {
-  outline: 2px solid #111;
-  outline-offset: 1px;
-}
 .otp-panel > .btn + .btn {
   margin-top: 10px;
 }

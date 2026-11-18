@@ -3,7 +3,7 @@ import { inRange } from "./format";
 import type { Database, TechnicalAttendance } from "./models";
 import { projectVersionedEntries } from "./versioned-tracking";
 
-function savedAttendanceMarks(
+export function savedAttendanceMarks(
   db: Database,
   projectId: string,
   from: string,

@@ -181,7 +181,7 @@ export function OperationsOverview({
             ? "Materials"
             : domain === "costs"
               ? "Costs"
-              : "Reports / Issues";
+              : "Site issues";
         return (
           <div className="info-note" role="alert" key={domain}>
             <p>

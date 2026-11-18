@@ -132,7 +132,7 @@ export function mostUrgentSiteIssue(db: Database, projectId: string) {
     )
     .sort(
       (a, b) =>
-        severities.indexOf(b.severity) - severities.indexOf(a.severity) ||
+        severities.indexOf(b.severity as typeof severities[number]) - severities.indexOf(a.severity as typeof severities[number]) ||
         a.date.localeCompare(b.date) ||
         a.createdAt.localeCompare(b.createdAt) ||
         a.id.localeCompare(b.id),

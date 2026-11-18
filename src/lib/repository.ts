@@ -448,10 +448,14 @@ export class Repository {
     }
     if (collection === "issues") {
       const issue = record as RecordFor<"issues">;
+      const prior = next.issues.find(row => row.id === issue.id);
       record = {
         ...issue,
         resolvedDate:
           issue.status === "Resolved" ? issue.resolvedDate || today() : "",
+        resolvedAt: issue.status === "Resolved"
+          ? prior?.status === "Resolved" ? prior.resolvedAt ?? issue.resolvedAt ?? new Date().toISOString() : new Date().toISOString()
+          : null,
       } as RecordFor<K>;
     }
     const rows = next[collection] as RecordFor<K>[];

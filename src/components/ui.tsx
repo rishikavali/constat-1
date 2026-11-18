@@ -443,6 +443,7 @@ export function Table<T extends { id: string }>({
   mobileCard,
   preserveDesktopTable = false,
   recordList,
+  showAdditionalFields = true,
 }: {
   rows: T[];
   columns: { id?: string; title: string; className?: string; render: (row: T) => React.ReactNode }[];
@@ -455,10 +456,11 @@ export function Table<T extends { id: string }>({
   mobileCard?: (row: T) => React.ReactNode;
   preserveDesktopTable?: boolean;
   recordList?: RecordListState;
+  showAdditionalFields?: boolean;
 }) {
   const [page, setPage] = useState(0);
   const display=useTrackingDisplay();
-  const displayedColumns = display && defaultExtraParameters(display.config).length && rows.some(row=>defaultRecordSupports(display,row as unknown as Record<string,unknown>))
+  const displayedColumns = showAdditionalFields && display && defaultExtraParameters(display.config).length && rows.some(row=>defaultRecordSupports(display,row as unknown as Record<string,unknown>))
     ? [...columns.filter(c=>c.title!=="Actions"),{id:"tracking-values",title:"Additional fields",className:undefined,render:(row:T)=><TrackingRecordValues record={row as unknown as {trackingValues?:Record<string,string>}}/>},...columns.filter(c=>c.title==="Actions")]
     : columns;
   const count = Math.ceil(rows.length / pageSize);

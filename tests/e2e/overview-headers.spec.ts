@@ -114,7 +114,7 @@ test("standard and custom group headers keep mobile filters without configuratio
     ["/tracking-groups/Attendance", "Workforce", ""],
     ["/tracking-groups/Materials", "Materials", "Add material"],
     ["/tracking-groups/Accounts", "Accounts", ""],
-    ["/work-activities", "Work Log", "Add work item"],
+    ["/work-activities", "Work Log", ""],
     ["/tracking-groups/Site%20Operations", "Site Operations", ""],
     ["/tracking-groups/mess", "Mess", ""],
   ];

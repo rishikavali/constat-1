@@ -6,6 +6,8 @@ test("Work Log keeps two cards while Work Sheet totals saved items by period", a
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/work-activities");
   await expect(page.locator(".work-log-overview-cards .group-stat-card")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Add work item" })).toHaveCount(0);
+  await page.getByRole("link", { name: /Open Work Sheet/ }).click();
   await page.getByRole("button", { name: "Add work item" }).first().click();
   const form = page.getByRole("dialog", { name: "Add work item" });
   await form.getByRole("textbox", { name: /Description of work/ }).fill("Piling");
@@ -13,8 +15,7 @@ test("Work Log keeps two cards while Work Sheet totals saved items by period", a
   await form.getByRole("listbox", { name: /Unit/ }).getByRole("option", { name: "Add custom unit…" }).click();
   await form.getByRole("textbox", { name: /Custom unit/ }).fill("running ft");
   await form.getByRole("button", { name: "Save work item" }).click();
-  await expect(page.locator(".work-log-overview-cards .group-stat-card")).toHaveCount(2);
-  await page.getByRole("link", { name: /Open Work Sheet/ }).click();
+  await expect(page.getByRole("row", { name: /Piling/ })).toHaveCount(1);
   const row = page.getByRole("row", { name: /Piling/ });
   await expect(row).toContainText("running ft");
   await row.getByRole("button", { name: "Piling" }).click();

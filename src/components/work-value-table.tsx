@@ -33,7 +33,7 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
     ? <button type="button" className="work-item-open" onClick={() => onOpenItem(item.definition.id)}>{item.label}</button>
     : <Link href={item.href}>{item.label}</Link>;
 
-  const showPriceColumns = canViewValues && !dashboardSummary && !compactWorkSheet;
+  const showPriceColumns = canViewValues && !dashboardSummary;
   return <div className={`work-value-presentation${showPriceColumns ? " is-priced" : ""}${dashboardSummary ? " dashboard-work-value-summary" : ""}`}>
     <div className="table-scroll work-value-table"><table>
       <colgroup><col className="work-col-serial" /><col className="work-col-name" /><col className="work-col-quantity" />
@@ -48,7 +48,7 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
         {showPriceColumns && <><td className="work-numeric">{rateCell(item, line)}</td>
           <td className="work-numeric"><strong>{line.value === null ? "—" : money(line.value)}</strong></td></>}
       </tr>))}</tbody>
-      {showPriceColumns && <tfoot><tr><th colSpan={5} scope="row">Total value of work recorded</th>
+      {showPriceColumns && !compactWorkSheet && <tfoot><tr><th colSpan={5} scope="row">Total value of work recorded</th>
         <td className="work-numeric"><strong>{pricedLines.length ? money(total) : "—"}</strong></td></tr></tfoot>}
     </table></div>
     <div className="work-value-mobile">{rows.map(({ item, lines }, itemIndex) => <section key={item.id} className="work-value-mobile-item">

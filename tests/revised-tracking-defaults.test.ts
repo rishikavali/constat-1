@@ -84,7 +84,7 @@ describe("revised tracking defaults", () => {
       ["Steel", "Cement", "Fine Aggregate", "Coarse Aggregate"],
       ["Daily Expenses"],
       ["Work Sheet", "Work Diary"],
-      ["Stores", "Reports / Issues"],
+      ["Stores", "Site issues"],
     ]);
     expect(items).toHaveLength(16);
   });
@@ -152,7 +152,7 @@ describe("revised tracking defaults", () => {
       renderToStaticMarkup(createElement(AttendancePage, { projectId: site })),
     );
     expect(attendance).toContain("Daily Attendance");
-    expect(attendance).toContain("DatePresentAbsentActions");
+    expect(attendance).toContain("DateTechnical employeesNon-Technical employeesActions");
     expect(attendance).toContain("Mark attendance");
     expect(attendance).not.toContain("Mark all present");
   });
@@ -225,8 +225,9 @@ describe("revised tracking defaults", () => {
           }),
         ),
       );
-      expect(html).toContain(`Only ${material}`);
+      expect(html).toContain(`${material}Record dated`);
       expect(html).toContain(unit);
+      expect(html).not.toContain(`Only ${material}`);
       for (const other of state.db.transactions.filter(
         (row) => row.material !== material,
       ))

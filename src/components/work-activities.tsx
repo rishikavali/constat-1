@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import {
   siteTrackingWorkspace,
   workspaceTrackingGroups,
@@ -13,21 +12,17 @@ import { EmptyIllustration } from "./empty-illustration";
 import { useReportingPeriod } from "./reporting-period";
 import { groupMetricStatistics } from "@/lib/tracking-group-statistics";
 import { visibleWorkItems } from "@/lib/work-item-selection";
-import { AddWorkItem } from "./work-sheet";
-import { Button } from "./ui";
 
 export function WorkActivitiesPage({
   projectId,
 }: {
   projectId: string;
 }) {
-  const { db, role, readOnly, trackingViewMetricIds, trackingMetricIds } = useStore();
-  const [adding, setAdding] = useState(false);
+  const { db, trackingViewMetricIds, trackingMetricIds } = useStore();
   const { from, to } = useReportingPeriod();
   const group = workspaceTrackingGroups(
     siteTrackingWorkspace(db, projectId),
   ).find((g) => g.id === "Daily Work")!;
-  const canManage = role === "Super Admin" && !readOnly && !group.hidden;
   const activities = visibleTrackingGroups(
     db, projectId, trackingViewMetricIds ?? trackingMetricIds, true,
   ).find((item) => item.id === group.id)?.items.filter((item) =>
@@ -53,7 +48,6 @@ export function WorkActivitiesPage({
             <dt>Work items</dt><dd>{itemCount}</dd>
           </div></dl>
           <Link className="group-stat-records" href="/work-log">Open Work Sheet <span aria-hidden="true">→</span></Link>
-          {canManage && <Button variant="secondary" onClick={() => setAdding(true)}>Add work item</Button>}
         </section>}
         {diary && <section className="tracking-workspace-group group-stat-card">
           <h3>{diary.label}</h3><dl className="group-stat-values group-stat-values--1"><div>
@@ -64,7 +58,6 @@ export function WorkActivitiesPage({
       </div> : <section className="panel empty"><EmptyIllustration kind="work" />
         <h3>No tracking metrics yet</h3><p>Your Super Admin can assign access to Work Sheet and Work Diary.</p>
       </section>}
-      {adding && <AddWorkItem projectId={projectId} onClose={() => setAdding(false)} />}
     </div>
   );
 }

@@ -19,7 +19,7 @@ const sourceLabels: Record<TodaySource, string> = {
   costs: "Costs",
   materials: "Materials",
   customTracking: "Tracking settings",
-  issues: "Reports / Issues",
+  issues: "Site issues",
 };
 export function TodayOnSite({
   db,
@@ -227,7 +227,7 @@ export function TodayOnSite({
             <>
               <span className="today-on-site-issue-label">
                 Priority issue{" "}
-                <strong data-severity={issue.severity}>{issue.severity}</strong>
+                {issue.severity && <strong data-severity={issue.severity}>{issue.severity}</strong>}
               </span>
               <Link
                 href={`/issues?issue=${encodeURIComponent(issue.id)}`}

@@ -80,6 +80,19 @@ describe("Work Sheet active and historical presentation", () => {
     }));
     expect(priced).toContain("Rate (₹/unit)");
     expect(priced).toContain("₹300");
+    const pricedSheet = renderToStaticMarkup(createElement(WorkValueTable, {
+      ...props, canViewValues: true, canEditRates: true, compactWorkSheet: true,
+    }));
+    expect((pricedSheet.match(/scope="col"/g) ?? [])).toHaveLength(6);
+    expect(pricedSheet).toContain("₹100");
+    expect(pricedSheet).toContain("₹300");
+    expect(pricedSheet).toContain("Total value of work recorded");
+    const quantityOnlySheet = renderToStaticMarkup(createElement(WorkValueTable, {
+      ...props, canViewValues: false, canEditRates: false, compactWorkSheet: true,
+    }));
+    expect((quantityOnlySheet.match(/scope="col"/g) ?? [])).toHaveLength(4);
+    expect(quantityOnlySheet).not.toContain("Rate (₹/unit)");
+    expect(quantityOnlySheet).not.toContain("Total value of work recorded");
 
     const steel = { ...definition, id: "work-2", name: "Steel" };
     const unpriced = { ...definition, id: "work-3", name: "Unpriced item" };

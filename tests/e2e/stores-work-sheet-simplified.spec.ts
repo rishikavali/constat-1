@@ -36,13 +36,14 @@ test("Work Log shows only two destinations and opens saved item entries inside W
   await page.goto("/work-activities");
   await expect(page.locator(".work-log-overview-cards .group-stat-card")).toHaveCount(2);
   if (process.env.SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/work-log-desktop.png` });
+  await expect(page.getByRole("button", { name: "Add work item" })).toHaveCount(0);
+  await page.getByRole("link", { name: /Open Work Sheet/ }).click();
   await page.getByRole("button", { name: "Add work item" }).first().click();
   const add = page.getByRole("dialog", { name: "Add work item" });
   await add.getByRole("textbox", { name: /Description of work/ }).fill("QA piling");
   await add.getByRole("combobox", { name: /Unit/ }).click();
   await add.getByRole("listbox", { name: /Unit/ }).getByRole("option", { name: "m³" }).click();
   await add.getByRole("button", { name: "Save work item" }).click();
-  await page.getByRole("link", { name: /Open Work Sheet/ }).click();
   await expect(page.getByRole("columnheader", { name: "Sl. No." })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Quantity executed" })).toBeVisible();
   await page.getByRole("button", { name: "QA piling" }).click();

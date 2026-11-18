@@ -8,6 +8,7 @@ import { createSeed } from "../src/lib/seed";
 import { operationsStatistics } from "../src/lib/operations-statistics";
 import { storeUsageQuantity } from "../src/components/operation-config";
 import { today } from "../src/lib/format";
+import { issueSchema } from "../src/lib/operations-models";
 const photo =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII=";
 class Memory implements StorageAdapter {
@@ -27,6 +28,20 @@ function setup() {
   return { repo, storage, db: repo.getSnapshot() };
 }
 describe("Extended V1 operations", () => {
+  it("accepts an unclassified issue without details and preserves older metadata on edit", () => {
+    const { repo, db } = setup();
+    const old = db.issues[0];
+    const simple = issueSchema.parse({ ...old, id: "simple-issue", type: "", severity: "",
+      title: "Loose handrail", description: "", photo: "", reportedBy: "" });
+    repo.save("issues", simple);
+    expect(repo.getSnapshot().issues.find(issue => issue.id === "simple-issue")).toMatchObject({
+      type: "", severity: "", description: "", status: "Open",
+    });
+    repo.save("issues", { ...old, title: "Hydraulic hose damaged" });
+    expect(repo.getSnapshot().issues.find(issue => issue.id === old.id)).toMatchObject({
+      photo: old.photo, type: old.type, severity: old.severity, reportedBy: old.reportedBy,
+    });
+  });
   it("uses the inventory unit for store usage details, including saved zero", () => {
     const db = createSeed(photo);
     expect(storeUsageQuantity(db, "2", db.storeItems[0].id)).toBe("2 Nos");
@@ -220,6 +235,7 @@ describe("Extended V1 operations", () => {
     expect(s.high).toBe(0);
     expect(s.resolved).toBe(1);
     expect(repo.getSnapshot().issues[0].resolvedDate).toBe(today());
+    expect(repo.getSnapshot().issues[0].resolvedAt).toBeTruthy();
     repo.save("issues", { ...repo.getSnapshot().issues[0], status: "Open" });
     s = operationsStatistics(
       repo.getSnapshot(),

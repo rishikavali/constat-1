@@ -188,6 +188,7 @@ describe("remaining Phase 5 Supabase mappings", () => {
         photo: null,
         resolution_notes: null,
         resolved_date: null,
+        resolved_at: null,
         ...audit,
       }),
     ).toMatchObject({

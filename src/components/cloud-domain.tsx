@@ -10,7 +10,7 @@ const labels: Record<CloudDomain, string> = {
   customTracking: "Custom Tracking",
   materials: "Materials",
   costs: "Costs",
-  issues: "Reports / Issues",
+  issues: "Site issues",
 };
 
 export function CloudDomainGate({

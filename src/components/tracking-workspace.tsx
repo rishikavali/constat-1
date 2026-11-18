@@ -28,7 +28,7 @@ import { SmartSelect } from "./smart-select";
 import { DefaultMetricEditor } from "./default-metric-editor";
 import { TrackingActionMenu } from "./tracking-action-menu";
 import { defaultMetricLabel, validateDefaultConfiguration, type DefaultMetricId } from "@/lib/default-tracking";
-import { AddWorkItem } from "./work-sheet";
+import { isWorkItem } from "@/lib/work-sheet";
 import { QuickTrackerForm } from "./quick-tracker-form";
 
 type Pending = {
@@ -70,7 +70,7 @@ export function TrackingWorkspaceSettings({
   const [query, setQuery] = useState("");
   const [groupFilter, setGroupFilter] = useState("");
   const [removedOpen, setRemovedOpen] = useState(false);
-  const [setupForm, setSetupForm] = useState<null | { kind: "work" } | { kind: "custom"; group?: string; groupName?: string }>(null);
+  const [setupForm, setSetupForm] = useState<null | { kind: "custom"; group?: string; groupName?: string }>(null);
   useEffect(() => {
     const group = new URLSearchParams(window.location.search).get("group");
     if (!group) return;
@@ -270,18 +270,17 @@ export function TrackingWorkspaceSettings({
   const matches = (value: string) => value.toLocaleLowerCase().includes(term);
   const displayedGroups = layout.active.flatMap((group) => {
     if (groupFilter && group.id !== groupFilter) return [];
-    const items = group.items.filter((item) => !item.hidden && item.id !== "work");
+    const items = group.items.filter((item) => !item.hidden && item.id !== "work" &&
+      !(group.id === "Daily Work" && item.definition && isWorkItem(item.definition)));
     const groupMatches = !term || matches(group.name);
     const visibleItems = groupMatches ? items : items.filter((item) => matches(item.label));
     return groupMatches || visibleItems.length ? [{ group, items: visibleItems }] : [];
   });
   const removedGroups = layout.removedGroups;
   const removedMetrics = layout.removedMetrics;
-  const form = isAdmin && setupForm && (setupForm.kind === "work"
-    ? <AddWorkItem key={`${projectId}:work`} projectId={projectId} onClose={() => setSetupForm(null)} />
-    : <QuickTrackerForm key={`${projectId}:${setupForm.group ?? "all"}`} projectId={projectId} group={setupForm.group}
+  const form = isAdmin && setupForm && <QuickTrackerForm key={`${projectId}:${setupForm.group ?? "all"}`} projectId={projectId} group={setupForm.group}
       groupName={setupForm.groupName} groups={layout.active.map(group => ({ id: group.id, name: group.name }))}
-      onClose={() => setSetupForm(null)} />);
+      onClose={() => setSetupForm(null)} />;
   return (
     <section
       className="tracking-section tracking-directory"
@@ -320,7 +319,6 @@ export function TrackingWorkspaceSettings({
           <div className="tracking-directory-group-heading">
             <h2 id={`directory-group-${encodeURIComponent(group.id)}`}>{group.name}</h2>
             {isAdmin && <div className="tracking-directory-group-actions">
-              {group.id === "Daily Work" && <button type="button" className="tracking-setup-add-work" disabled={busy} onClick={() => setSetupForm({ kind: "work" })}><Plus size={15} /> Add work item</button>}
               <button type="button" className="tracking-setup-add-tracker" disabled={busy} aria-label={`Add tracker to ${group.name}`} onClick={() => setSetupForm({ kind: "custom", group: group.id, groupName: group.name })}><Plus size={15} /> Add tracker</button>
               <TrackingActionMenu name={`${group.name} group`} disabled={busy} onEdit={() => setGroupEditor({ group, settings })} onRemove={() => removeGroup(group)} />
             </div>}

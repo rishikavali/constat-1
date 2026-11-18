@@ -1362,11 +1362,12 @@ export type Database = {
           reported_by_name: string | null
           resolution_notes: string | null
           resolved_date: string | null
-          severity: Database["public"]["Enums"]["issue_severity"]
+          resolved_at: string | null
+          severity: Database["public"]["Enums"]["issue_severity"] | null
           status: Database["public"]["Enums"]["issue_status"]
           store_item_id: string | null
           title: string
-          type: Database["public"]["Enums"]["issue_type"]
+          type: Database["public"]["Enums"]["issue_type"] | null
           updated_at: string
           updated_by: string | null
         }
@@ -1387,11 +1388,12 @@ export type Database = {
           reported_by_name?: string | null
           resolution_notes?: string | null
           resolved_date?: string | null
-          severity: Database["public"]["Enums"]["issue_severity"]
+          resolved_at?: string | null
+          severity?: Database["public"]["Enums"]["issue_severity"] | null
           status: Database["public"]["Enums"]["issue_status"]
           store_item_id?: string | null
           title: string
-          type: Database["public"]["Enums"]["issue_type"]
+          type?: Database["public"]["Enums"]["issue_type"] | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -1412,11 +1414,12 @@ export type Database = {
           reported_by_name?: string | null
           resolution_notes?: string | null
           resolved_date?: string | null
-          severity?: Database["public"]["Enums"]["issue_severity"]
+          resolved_at?: string | null
+          severity?: Database["public"]["Enums"]["issue_severity"] | null
           status?: Database["public"]["Enums"]["issue_status"]
           store_item_id?: string | null
           title?: string
-          type?: Database["public"]["Enums"]["issue_type"]
+          type?: Database["public"]["Enums"]["issue_type"] | null
           updated_at?: string
           updated_by?: string | null
         }

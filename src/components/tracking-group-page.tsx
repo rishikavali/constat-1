@@ -5,6 +5,8 @@ import { useStore } from "./store";
 import { Empty } from "./ui";
 import { TrackingOverviewHeader } from "./tracking-overview-header";
 import { TrackingGroupOverview } from "./tracking-group-overview";
+import { MachineryGroupOverview } from "./machinery-group-overview";
+import { WorkforceGroupOverview } from "./workforce-group-overview";
 import { ReportingPeriodGate } from "./reporting-period";
 
 const defaultDescriptions: Record<string, string> = {
@@ -52,7 +54,19 @@ export function TrackingGroupPage({
         }
       />
       <ReportingPeriodGate>
-        <TrackingGroupOverview
+        {group.id === "Machinery" ? <>
+          <MachineryGroupOverview projectId={projectId} items={group.items} />
+          {group.items.some(item => !["machinery", "diesel", "daily-machinery-usage"].includes(item.id)) &&
+            <TrackingGroupOverview projectId={projectId} groupId={group.id}
+              items={group.items.filter(item => !["machinery", "diesel", "daily-machinery-usage"].includes(item.id))}
+              empty={null} />}
+        </> : group.id === "Attendance" ? <>
+          <WorkforceGroupOverview projectId={projectId} items={group.items} />
+          {group.items.some(item => !["employees", "non-technical-employees", "attendance", "labour"].includes(item.id)) &&
+            <TrackingGroupOverview projectId={projectId} groupId={group.id}
+              items={group.items.filter(item => !["employees", "non-technical-employees", "attendance", "labour"].includes(item.id))}
+              empty={null} />}
+        </> : <TrackingGroupOverview
           projectId={projectId}
           groupId={group.id}
           items={group.items}
@@ -65,7 +79,7 @@ export function TrackingGroupPage({
                 : "No metrics or activities are active in this group yet."}
             />
           }
-        />
+        />}
       </ReportingPeriodGate>
     </>
   );

@@ -124,10 +124,10 @@ export const issueSchema = z
         z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a valid time."),
       ])
       .default(""),
-    type: z.enum(issueTypes),
+    type: z.union([z.literal(""), z.enum(issueTypes)]).default(""),
     title: required,
-    description: required,
-    severity: z.enum(severities),
+    description: optional,
+    severity: z.union([z.literal(""), z.enum(severities)]).default(""),
     status: z.enum(issueStatuses),
     machineId: optional,
     storeItemId: optional,
@@ -136,6 +136,7 @@ export const issueSchema = z
     photo: optionalPhoto,
     resolutionNotes: optional,
     resolvedDate: z.union([z.literal(""), daySchema]).default(""),
+    resolvedAt: z.string().datetime().nullable().optional(),
   })
   .superRefine((r, ctx) => {
     if (r.resolvedDate && r.resolvedDate < r.date)

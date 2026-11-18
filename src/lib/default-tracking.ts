@@ -36,8 +36,11 @@ export function defaultMetricConfiguration(
 ): DefaultMetricOverride {
   const settings = siteTrackingWorkspace(db, projectId);
   const item = configuredDefaultItems(settings).find((row) => row.id === id)!;
+  const saved = settings.defaultMetricOverrides?.find((row) => row.id === id);
   return (
-    settings.defaultMetricOverrides?.find((row) => row.id === id) ?? {
+    (saved && id === "issues" && saved.name === "Reports / Issues"
+      ? { ...saved, name: "Site issues" }
+      : saved) ?? {
       id,
       name: item.label,
       description: catalog[id].description,
@@ -61,9 +64,11 @@ export function defaultMetricLabel(
     ...siteTrackingWorkspace(db, projectId),
     defaultMetricOverrides: [],
   }).find((row) => row.id === id)!.label;
-  return override && override.name !== original
-    ? override.name
-    : (fallback ?? override?.name ?? original);
+  const savedName = override?.name === "Reports / Issues" && id === "issues"
+    ? "Site issues" : override?.name;
+  return override && savedName !== original
+    ? savedName!
+    : (fallback ?? savedName ?? original);
 }
 export const materialMetricIds: Record<string, DefaultMetricId> = {
   Steel: "steel",

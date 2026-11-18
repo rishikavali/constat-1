@@ -3,7 +3,7 @@ import { createSeed } from "../src/lib/seed";
 import { defaultMetricConfiguration } from "../src/lib/default-tracking";
 import { dashboardTotalOptions, visibleDashboardTotalIds } from "../src/lib/dashboard-totals";
 import { siteTrackingWorkspace, workspaceTrackingItems } from "../src/lib/tracking-workspace";
-import { acknowledgeMachineryUsageEntry, machineryUsageDrafts, machineryUsageForDate, machineryUsageTotals, machineryUsageUnitIsLocked, machineryUsageValues, pendingMachineryUsageDrafts } from "../src/lib/machinery-usage";
+import { acknowledgeMachineryUsageEntry, machineryOverviewRows, machineryUsageDrafts, machineryUsageForDate, machineryUsageMachines, machineryUsageTotals, machineryUsageUnitIsLocked, machineryUsageValues, pendingMachineryUsageDrafts } from "../src/lib/machinery-usage";
 
 const setup = () => {
   const db = createSeed("data:image/png;base64,test");
@@ -14,6 +14,29 @@ const setup = () => {
 };
 
 describe("Machinery Usage", () => {
+  it("shows every site machine, separates historical units, and distinguishes zero from no usage", () => {
+    const { db, site, excavator } = setup();
+    const definition = defaultMetricConfiguration(db, site, "daily-machinery-usage");
+    const second = db.machines.find(row => row.projectId === site && row.id !== excavator.id)!;
+    const add = (id: string, machineId: string, name: string, date: string, quantity: string, unit: "Hours" | "Kilometres") =>
+      db.defaultTrackingEntries.push({ id, projectId: site, metricId: "daily-machinery-usage", definition, date,
+        values: { date, machineId, machineName: name, status: "Used", method: "Direct entry", unit,
+          opening: "", closing: "", quantity, remarks: "" },
+        createdAt: "2026-11-09T12:00:00.000Z", updatedAt: "2026-11-09T12:00:00.000Z" });
+    add("usage-a", excavator.id, excavator.name, "2026-11-08", "0", "Hours");
+    add("usage-b", excavator.id, excavator.name, "2026-11-09", "3", "Hours");
+    add("usage-c", excavator.id, excavator.name, "2026-11-10", "2", "Kilometres");
+    add("usage-d", second.id, second.name, "2026-11-09", "8", "Kilometres");
+    const fleet = machineryUsageMachines(db, site);
+    const firstDay = machineryOverviewRows(fleet, machineryUsageTotals(db, site, "2026-11-08", "2026-11-08"));
+    expect(firstDay.find(row => row.id === excavator.id)?.totals).toMatchObject([{ quantity: 0, unit: "Hours" }]);
+    expect(firstDay.find(row => row.id === second.id)?.totals).toEqual([]);
+    const bothDays = machineryOverviewRows(fleet, machineryUsageTotals(db, site, "2026-11-08", "2026-11-10"));
+    expect(bothDays.find(row => row.id === excavator.id)?.totals.map(total => [total.quantity, total.unit])).toEqual([[3, "Hours"], [2, "Kilometres"]]);
+    expect(bothDays).toHaveLength(fleet.length);
+    const newMachine = { ...fleet[0], id: "new-machine", name: "New pump" };
+    expect(machineryOverviewRows([...fleet, newMachine], []).at(-1)).toMatchObject({ name: "New pump", totals: [] });
+  });
   it("starts active machines unmarked and never treats a blank row as Not used", () => {
     const { db, site, excavator } = setup();
     const drafts = machineryUsageDrafts(db, site, "2026-11-09");

@@ -45,7 +45,7 @@ export const operationTitles: Record<OperationKind, [string, string, string]> =
       "Account Entry",
     ],
     issues: [
-      "Reports / Issues",
+      "Site issues",
       "Report site problems and keep their resolution up to date.",
       "Site Issue",
     ],

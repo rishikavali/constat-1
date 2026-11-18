@@ -39,6 +39,7 @@ import { RecordsPage } from "./records";
 import { AttendancePage } from "./attendance";
 import { DataManagement } from "./management";
 import { OperationsModule } from "./operations";
+import { SiteIssuesPage } from "./site-issues";
 import { StoresChecklistPage } from "./stores-checklist";
 import { AccountMenu } from "./account-menu";
 import { ProfilePage } from "./profile";
@@ -125,7 +126,7 @@ const groups = [
       { href: "/stores", label: "Stores", icon: Warehouse },
       { href: "/work", label: "Daily Work", icon: NotebookPen },
       { href: "/accounts", label: "Site Accounts", icon: Wallet },
-      { href: "/issues", label: "Reports / Issues", icon: CircleAlert },
+      { href: "/issues", label: "Site issues", icon: CircleAlert },
     ],
   },
   {
@@ -580,7 +581,7 @@ export function AppShell() {
               : ["materials"]
         }
       >
-        <OperationsModule
+        {pathname === "/issues" ? <SiteIssuesPage {...props} /> : <OperationsModule
           expensesOnly={pathname === "/accounts"}
           module={
             (pathname.startsWith("/accounts")
@@ -589,7 +590,7 @@ export function AppShell() {
               "stores" | "work" | "accounts" | "issues" | "concrete"
           }
           {...props}
-        />
+        />}
       </CloudDomainGate>
     ) : pathname === "/materials" ? (
       <CloudDomainGate domains={["materials"]}>

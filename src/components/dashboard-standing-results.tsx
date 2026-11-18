@@ -140,7 +140,7 @@ export function DashboardStandingResults({
               <strong>{presence.expenses ? money(operations.expenses) : "— No expense entries in this period"}</strong></Link>}
         </section>}
         {show("operations:issues") && <section className="dashboard-standing-section" aria-label="Current open issues">
-          {issuesStatus !== "ready" ? <DomainFeedback domain="issues" label="Reports / Issues" status={issuesStatus} /> :
+          {issuesStatus !== "ready" ? <DomainFeedback domain="issues" label="Site issues" status={issuesStatus} /> :
             <Link href="/issues" className="dashboard-resource-link"><span>{label("operations:issues", "Open issues")}</span>
               <strong>{number(issueCount)} <ArrowUpRight size={14} aria-hidden="true" /></strong></Link>}
         </section>}

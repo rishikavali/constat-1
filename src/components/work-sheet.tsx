@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { MoreHorizontal, Plus, Settings2, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
 import { customMetricSnapshot, customTrackingDefinitionSchema, customTrackingEntrySchema, entryParameterValues, type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/custom-tracking";
@@ -14,6 +13,7 @@ import { newId } from "@/lib/id";
 import { canWrite } from "@/lib/permissions";
 import { siteTrackingWorkspace } from "@/lib/tracking-workspace";
 import { visibleWorkItems } from "@/lib/work-item-selection";
+import { setMetricRemoved } from "@/lib/tracking-removal";
 import { workItemCurrentRate, workItemPricedTotalsForRange, workItemTotals, workItemUnit, WORK_QUANTITY, WORK_QUANTITY_NONNEGATIVE_MESSAGE, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
 import { dashboardReportHref, reportLinkedDate } from "@/lib/daily-report-navigation";
 import { CompactRecordActions } from "./compact-record-actions";
@@ -25,6 +25,7 @@ import { viewableRecordCount } from "@/lib/record-list-state";
 import { useStore } from "./store";
 import { Button, Field, Modal, PageHeading, Table } from "./ui";
 import { WorkValueTable } from "./work-value-table";
+import { MetricForm } from "./custom-tracking";
 
 export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string; onOpenHistory: () => void }) {
   const { db, role, readOnly, canViewWorkValues, trackingViewMetricIds, trackingMetricIds } = useStore();
@@ -44,12 +45,8 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
   const canConfigure = !readOnly && role === "Super Admin";
   return <div className="work-records-page work-sheet-page">
     <PageHeading title={config.name} description="Review work executed by item."
-      action={<WorkspaceHeaderControls action={canConfigure ? <div className="work-log-heading-actions">{!!items.length && <Button onClick={() => setAdding(true)}><Plus size={16} />Add work item</Button>}
-        <DropdownMenu.Root modal={false}><DropdownMenu.Trigger className="tracking-overview-menu-trigger" aria-label="Work Sheet actions">
-          <MoreHorizontal size={17} aria-hidden="true" /></DropdownMenu.Trigger><DropdownMenu.Portal>
-          <DropdownMenu.Content className="compact-record-menu" align="end" sideOffset={5} collisionPadding={8}>
-            <DropdownMenu.Item asChild><Link href="/custom-tracking?group=Daily%20Work"><Settings2 size={15} aria-hidden="true" />Manage tracking metrics</Link></DropdownMenu.Item>
-          </DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root></div> : undefined} />} />
+      action={<WorkspaceHeaderControls action={canConfigure && items.length ?
+        <Button onClick={() => setAdding(true)}><Plus size={16} />Add work item</Button> : undefined} />} />
     {!items.length ? <div className="panel work-sheet-empty"><strong>No work items yet</strong>
       <p>{canConfigure ? "Add a work item with its description and unit to begin recording quantities." : "A site administrator can add work items here."}</p>
       {canConfigure && <Button variant="secondary" onClick={() => setAdding(true)}>Add work item</Button>}
@@ -160,6 +157,8 @@ function WorkItemRecordsContent({ definition, inSheet = false }: { definition: C
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [manualRateOpen, setManualRateOpen] = useState(false);
+  const [editingFields, setEditingFields] = useState(false);
+  const [removingItem, setRemovingItem] = useState(false);
   const rateRequested = params.get("rate") === "1";
   const canConfigureRate = role === "Super Admin" && !readOnly;
   const closeRate = () => {
@@ -201,6 +200,7 @@ function WorkItemRecordsContent({ definition, inSheet = false }: { definition: C
   const headingActions = canEdit || canConfigureRate ? <div className="work-log-heading-actions">
     {canEdit && <Button onClick={() => setEditing("new")}><Plus size={16} />Add entry</Button>}
     {canConfigureRate && <Button variant="secondary" onClick={() => setManualRateOpen(true)}>{workItemCurrentRate(db.workItemRateEvents, definition.id, workItemUnit(definition)) === undefined ? "Set rate" : "Edit rate"}</Button>}
+    {canConfigureRate && <Button variant="secondary" onClick={() => setEditingFields(true)}>Edit fields</Button>}
   </div> : undefined;
   return <div className="work-records-page">
     {inSheet ? <div className="work-item-sheet-heading"><h3>Entries</h3>{headingActions}</div> :
@@ -237,6 +237,29 @@ function WorkItemRecordsContent({ definition, inSheet = false }: { definition: C
       entry={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     {canConfigureRate && (manualRateOpen || rateRequested) && <WorkItemRateEditor definition={definition}
       entries={allEntries} requestedUnit={params.get("unit") ?? ""} onClose={closeRate} />}
+    {canConfigureRate && <button type="button" className="work-item-remove-action" onClick={() => setRemovingItem(true)}>Remove work item</button>}
+    {canConfigureRate && editingFields && <MetricForm projectId={definition.projectId} definition={definition}
+      initialGroup="Daily Work" onClose={() => setEditingFields(false)} />}
+    {canConfigureRate && removingItem && <Modal open title={`Remove ${definition.name}?`}
+      description="Remove this work item from active tracking. Its records and rates remain in Removed items and can be restored."
+      onClose={() => { if (!busy) setRemovingItem(false); }}>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="form-actions"><Button variant="secondary" onClick={() => setRemovingItem(false)} disabled={busy}>Cancel</Button>
+        <Button disabled={busy} onClick={async () => {
+          if (busy) return;
+          setBusy(true); setError("");
+          try {
+            const settings = siteTrackingWorkspace(db, definition.projectId);
+            const next = setMetricRemoved(settings, { id: `custom:${definition.id}`, label: definition.name,
+              group: "Daily Work", href: `/work-log?item=${encodeURIComponent(definition.id)}`, hidden: false, definition }, true);
+            await saveOperationalRecord("trackingWorkspaces", { ...next, updatedAt: new Date().toISOString() });
+            toast.success(`${definition.name} moved to Removed items.`);
+            setRemovingItem(false);
+            router.replace("/work-log", { scroll: false });
+          } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not remove the work item."); }
+          finally { setBusy(false); }
+        }}>{busy ? "Removing…" : "Remove work item"}</Button></div>
+    </Modal>}
     {removing && <Modal open title="Remove entry" description={`Remove the ${displayDate(removing.date)} entry from the cumulative total?`} onClose={() => setRemoving(null)}>
       <p>The saved record is retained in history.</p>{error && <p className="form-error" role="alert">{error}</p>}
       <div className="form-actions"><Button variant="secondary" onClick={() => setRemoving(null)}>Cancel</Button><Button disabled={busy} onClick={remove}>{busy ? "Removing…" : "Remove entry"}</Button></div></Modal>}

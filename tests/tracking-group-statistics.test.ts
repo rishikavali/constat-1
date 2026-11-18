@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSeed } from "@/lib/seed";
 import { kolkataDay } from "@/lib/dashboard-date-range";
 import { attendanceDayOverview, attendancePeriodOverview } from "@/lib/attendance-overview";
+import { workforceAttendanceRows } from "@/lib/workforce-overview";
 import { shiftDay } from "@/lib/format";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
 import {
@@ -31,6 +32,7 @@ const state = vi.hoisted(() => ({
   trackingMetricIds: null as string[] | null,
   trackingViewMetricIds: null as string[] | null,
   mode: "demo",
+  repo: { attendanceRoster: (projectId: string) => state.db.employees.filter(row => row.projectId === projectId) },
   user: { id: "admin" },
   selection: { companyId: "company-demo", projectId: "project-demo" },
   cloudDomains: {} as Record<
@@ -164,7 +166,7 @@ describe("tracking group summaries", () => {
   it("uses the compact overview and one date toolbar for all remaining default groups", () => {
     for (const id of ["Machinery", "Attendance", "Accounts", "Site Operations"]) {
       const html = render(id);
-      expect(html).toContain('class="group-overview"');
+      expect(html).toContain(id === "Machinery" ? 'class="machinery-overview"' : id === "Attendance" ? 'class="workforce-overview"' : 'class="group-overview"');
       expect(html).not.toContain("Selected period");
       expect(html).not.toContain("group-overview-note");
       expect(html).not.toContain(" · Latest ");
@@ -185,24 +187,28 @@ describe("tracking group summaries", () => {
 
     const machinery = render("Machinery");
     expect(machinery).not.toContain('href="/machinery"');
-    expect(card(machinery, "/diesel")).toContain("Diesel filled");
-    expect(card(machinery, "/diesel")).toContain("group-stat-values--2");
-    expect(card(machinery, "/diesel")).toMatch(/₹[\d,]+/);
+    expect(machinery).toContain("Diesel filled");
+    expect(machinery).toContain("Fuel cost");
+    expect(machinery).toContain('class="machinery-overview-diesel-strip"');
+    expect(machinery).toMatch(/₹[\d,]+/);
+    expect(machinery).toContain("Machine usage");
+    expect(machinery).toContain("No usage recorded");
 
     const workforce = render("Attendance");
-    expect(workforce).toContain("missing records are not zero");
-    expect(workforce).toContain('aria-label="About Daily Attendance"');
+    expect(workforce).toContain("Employee attendance");
+    expect(workforce).toContain("Technical employees");
+    expect(workforce).toContain("Non-technical employees");
+    expect(workforce).toContain("View labour records");
     expect(workforce).not.toContain('href="/employees"');
-    expect(card(workforce, "/attendance")).toContain("6 of 6 marked");
-    expect(card(workforce, "/attendance")).toContain("4 present · 2 absent · 0 not marked");
-    expect(card(workforce, "/labour")).toContain("0 people");
-    expect(card(workforce, "/labour")).not.toContain("No records for this period.");
+    expect(workforce).toContain("Present (days)");
+    expect(workforce).toContain("Absent (days)");
+    expect(workforce).toContain("0 workers");
 
     expect(card(render("Accounts"), "/accounts")).toMatch(/₹[\d,]+/);
     expect(card(render("Accounts"), "/accounts")).toContain("group-stat-values--1");
     const operations = render("Site Operations");
     expect(operations).toContain("unresolved means those reports remain open");
-    expect(operations).toContain('aria-label="About Reports / Issues"');
+    expect(operations).toContain('aria-label="About Site issues"');
     expect(card(operations, "/issues")).toContain("Still unresolved");
   });
 
@@ -211,20 +217,20 @@ describe("tracking group summaries", () => {
       ...state.db.attendance[index], employeeId: employee.id, date: now,
       status: "Present" as const,
     }));
-    const cardToday = card(render("Attendance"), "/attendance");
-    expect(cardToday).toContain("5 of 6 marked");
-    expect(cardToday).toContain("5 present · 0 absent · 1 not marked");
+    const rowsToday = workforceAttendanceRows(state.db, site, now, now, state.db.employees);
+    expect(rowsToday.technical.filter(row => row.present === 1)).toHaveLength(5);
+    expect(rowsToday.technical.filter(row => row.present === 0 && row.absent === 0)).toHaveLength(1);
 
     state.db.attendance[0].status = "Absent";
     state.db.attendance.push({ ...state.db.attendance[0], id: "duplicate", updatedAt: stamp });
     expect(attendanceDayOverview(state.db, site, now, true, now)).toMatchObject({
       marked: 5, present: 4, absent: 1, eligible: 6, notMarked: 1,
     });
-    expect(card(render("Attendance"), "/attendance")).toContain("4 present · 1 absent · 1 not marked");
+    expect(workforceAttendanceRows(state.db, site, now, now, state.db.employees).technical.reduce((sum, row) => sum + row.present, 0)).toBe(4);
     state.db.attendance = [];
-    expect(card(render("Attendance"), "/attendance")).toContain("0 of 6 marked");
+    expect(workforceAttendanceRows(state.db, site, now, now, state.db.employees).technical.every(row => row.present === 0 && row.absent === 0)).toBe(true);
     state.db.employees = [];
-    expect(card(render("Attendance"), "/attendance")).toContain("No employees to mark.");
+    expect(render("Attendance")).toContain("No employees in this group.");
   });
 
   it("counts an unmarked configured employee alongside marked standard employees", () => {
@@ -240,15 +246,18 @@ describe("tracking group summaries", () => {
       values: { name: "Site helper", designation: "Helper", status: "Active" },
     });
 
-    const attendanceCard = card(render("Attendance"), "/attendance");
-    expect(attendanceCard).toContain("5 of 6 marked");
-    expect(attendanceCard).toContain("5 present · 0 absent · 1 not marked");
+    const workforce = render("Attendance");
+    expect(workforce).toContain("Site helper");
+    expect(workforce).toContain("Non-technical employees");
+    expect(workforceAttendanceRows(state.db, site, now, now,
+      [...state.db.employees, { ...state.db.employees[0], id: "configured-employee", name: "Site helper", employeeType: "Non-Technical", status: "Active" }]
+    ).nonTechnical[0]).toMatchObject({ present: 0, absent: 0 });
 
     state.db.defaultTrackingEntries[0].definition.parameters = state.db.defaultTrackingEntries[0].definition.parameters
       .filter((field) => field.id !== "status");
-    const incompleteRoster = card(render("Attendance"), "/attendance");
-    expect(incompleteRoster).toContain("5 present · 0 absent");
-    expect(incompleteRoster).not.toContain("marked");
+    const incompleteRoster = render("Attendance");
+    expect(incompleteRoster).not.toContain("Site helper");
+    expect(incompleteRoster).not.toContain("of 6 marked");
   });
 
   it("does not infer an older or hidden employee roster from current status", () => {
@@ -267,9 +276,9 @@ describe("tracking group summaries", () => {
     state.role = "Employee";
     state.trackingMetricIds = ["attendance"];
     state.trackingViewMetricIds = ["attendance"];
-    const limitedCard = card(render("Attendance"), "/attendance");
-    expect(limitedCard).toContain("0 present · 1 absent");
-    expect(limitedCard).not.toContain("of 6 marked");
+    const limitedOverview = render("Attendance");
+    expect(limitedOverview).toContain("Absent (days)");
+    expect(limitedOverview).not.toContain("of 6 marked");
   });
 
   it("counts viewable configured attendance without exposing a hidden employee roster", () => {
@@ -290,8 +299,8 @@ describe("tracking group summaries", () => {
     state.role = "Employee";
     state.trackingMetricIds = [];
     state.trackingViewMetricIds = ["attendance"];
-    expect(card(render("Attendance"), "/attendance")).toContain("1 present · 0 absent");
-    expect(card(render("Attendance"), "/attendance")).not.toContain("marked");
+    expect(workforceAttendanceRows(state.db, site, now, now, []).unknown).toMatchObject([{ present: 1, absent: 0 }]);
+    expect(render("Attendance")).toContain("Classification unavailable for saved marks");
     expect(attendanceDayOverview(state.db, site, older, false, now)).toMatchObject({
       present: 0, absent: 1, eligible: null,
     });
@@ -331,11 +340,12 @@ describe("tracking group summaries", () => {
       [{ preset: "All time" }, "", ""],
     ] as const) {
       expect(attendancePeriodOverview(state.db, site, from, to)).toMatchObject({ present: 1, absent: 1, marked: 2 });
-      const attendanceCard = card(renderWithPeriod("Attendance", period), "/attendance");
-      expect(attendanceCard).toContain("1 person-day");
-      expect(attendanceCard).toContain("Employees present");
-      expect(attendanceCard).toContain("Employees absent");
-      expect(attendanceCard).not.toContain("of 6 marked");
+      const rows = workforceAttendanceRows(state.db, site, from, to, []);
+      expect(rows.unknown).toMatchObject([{ present: 1, absent: 1 }]);
+      const overview = renderWithPeriod("Attendance", period);
+      expect(overview).toContain("Present (days)");
+      expect(overview).toContain("Absent (days)");
+      expect(overview).not.toContain("of 6 marked");
     }
   });
 

@@ -130,3 +130,21 @@ export function machineryUsageTotals(db: Database, projectId: string, from: stri
   }
   return [...totals.values()].sort((a, b) => a.machineName.localeCompare(b.machineName) || a.unit.localeCompare(b.unit));
 }
+
+export function machineryOverviewRows(
+  machines: MachineryUsageMachine[],
+  totals: ReturnType<typeof machineryUsageTotals>,
+) {
+  const byMachine = new Map<string, typeof totals>();
+  for (const total of totals) byMachine.set(total.machineId, [...(byMachine.get(total.machineId) ?? []), total]);
+  const activeRows = machines.map(machine => ({
+    id: machine.id,
+    name: machine.name,
+    totals: byMachine.get(machine.id) ?? [],
+  }));
+  const known = new Set(machines.map(machine => machine.id));
+  const historicalRows = [...byMachine.entries()]
+    .filter(([id]) => !known.has(id))
+    .map(([id, recorded]) => ({ id, name: recorded[0].machineName, totals: recorded }));
+  return [...activeRows, ...historicalRows];
+}
