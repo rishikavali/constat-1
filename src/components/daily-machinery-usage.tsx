@@ -14,12 +14,13 @@ import {
   type MachineryUsageDraft, type MachineryUsageMachine, type MachineryUsageUnit,
 } from "@/lib/machinery-usage";
 import { useStore } from "./store";
-import { useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { WorkspaceHeaderControls } from "./overview-header";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { SmartSelect } from "./smart-select";
 import { useDailyMachineryFleet } from "./use-daily-machinery-fleet";
-import { Button, Field, Modal, PageHeading, Table } from "./ui";
+import { Button, Field, Modal, PageHeading, SearchInput, Table } from "./ui";
+import { CompactRecordCard } from "./compact-record-card";
 import { versionedEntryFromRow } from "@/lib/supabase/operations";
 
 type DaySheet = { id: string; date: string; rows: ReturnType<typeof machineryUsageEntries> };
@@ -39,6 +40,8 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   const { from, to } = useReportingPeriod();
   const [view, setView] = useState<DaySheet | null>(null);
   const [editing, setEditing] = useState<{ sheet?: DaySheet; focusMachineId?: string } | null>(null);
+  const [search, setSearch] = useState("");
+  const [machineFilter, setMachineFilter] = useState("");
   const linkedDateHandled = useRef(false);
   const viewWindow = useEntryWindow(view?.rows[0]);
   const allowedToEdit = !readOnly && canWrite(role, "defaultTrackingEntries") &&
@@ -52,12 +55,24 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
     return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
   }, [db, projectId]);
   const visible = sheets.filter(sheet => inRange(sheet.date, from, to));
-  const usedRows = visible.flatMap(sheet => sheet.rows.filter(row => row.values.status === "Used")
+  const periodUsedRows = visible.flatMap(sheet => sheet.rows.filter(row => row.values.status === "Used")
     .sort((a, b) => (a.values.machineName || "").localeCompare(b.values.machineName || ""))
     .map(record => ({ id: record.id, sheet, record })));
+  const machineChoices = [...new Map(machineryUsageEntries(db, projectId)
+    .filter(row => row.values.machineId)
+    .map(row => [row.values.machineId, row.values.machineName || "Historical machine"])
+  ).entries()];
+  for (const machine of fleet.machines) if (!machineChoices.some(([id]) => id === machine.id)) machineChoices.push([machine.id, machine.name]);
+  machineChoices.sort((a, b) => a[1].localeCompare(b[1]));
+  const usedRows = periodUsedRows.filter(row => (!machineFilter || row.record.values.machineId === machineFilter) &&
+    (!search || [row.record.values.machineName, row.record.values.remarks, displayDate(row.sheet.date)]
+      .join(" ").toLowerCase().includes(search.trim().toLowerCase())));
   const canEditRow = (row: (typeof usedRows)[number]) => allowedToEdit && !viewWindow.isDateLocked(row.sheet.date);
-  const showEditColumn = usedRows.some(canEditRow);
-  const otherDays = visible.filter(sheet => !sheet.rows.some(row => row.values.status === "Used"));
+  const otherDays = visible.filter(sheet => !sheet.rows.some(row => row.values.status === "Used") &&
+    (!machineFilter || sheet.rows.some(row => row.values.machineId === machineFilter)) &&
+    (!search || [displayDate(sheet.date), ...sheet.rows.flatMap(row => [row.values.machineName, row.values.remarks])]
+      .join(" ").toLowerCase().includes(search.trim().toLowerCase())));
+  const totalUsedCount = machineryUsageEntries(db, projectId).filter(row => row.values.status === "Used").length;
   useEffect(() => {
     if (linkedDateHandled.current) return;
     const requested = new URLSearchParams(window.location.search).get("viewDate");
@@ -75,19 +90,34 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   return <div className="daily-machinery-page">
     <PageHeading title={config.name} description={config.description || "Record machine usage by date."}
       action={<WorkspaceHeaderControls action={allowedToEdit ? <Button onClick={() => setEditing({})}>Record usage</Button> : undefined} />} />
-    <Table className={`machinery-usage-records-table${showEditColumn ? " has-edit" : ""}`} rows={usedRows} columns={[
+    <div className="filters compact-record-filters machinery-usage-filters">
+      <SearchInput value={search} onChange={setSearch} placeholder="Search usage records…" />
+      <SmartSelect aria-label="Filter machine" value={machineFilter} onChange={event => setMachineFilter(event.target.value)}>
+        <option value="">All machines</option>
+        {machineChoices.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+      </SmartSelect>
+    </div>
+    <Table className="machinery-usage-records-table" rows={usedRows} showAdditionalFields={false}
+      recordList={totalUsedCount ? { totalCount: totalUsedCount,
+        periodCount: periodUsedRows.length, onClear: () => { setSearch(""); setMachineFilter(""); },
+        onChangePeriod: openReportingPeriodSelector } : undefined} columns={[
       { title: "Date", render: row => <button type="button" className="machinery-usage-day-link" onClick={() => setView(row.sheet)}
         aria-label={`View machinery usage for ${displayDate(row.sheet.date)}`}>{displayDate(row.sheet.date)}</button> },
       { title: "Machine", render: row => <button type="button" className="machinery-usage-day-link" onClick={() => setView(row.sheet)}
         aria-label={`View ${row.record.values.machineName || "machine"} usage on ${displayDate(row.sheet.date)}`}>
         {row.record.values.machineName || "Historical machine"}</button> },
-      { title: "Usage", className: "numeric-column", render: row => <strong>{quantityLabel(row.record.values.quantity)}</strong> },
-      { title: "Unit", className: "machinery-usage-unit-column", render: row => unitLabel(row.record.values.unit) || "—" },
-      ...(showEditColumn ? [{ title: "Actions", render: (row: (typeof usedRows)[number]) => canEditRow(row) ?
-        <Button type="button" variant="secondary" className="machinery-usage-edit"
+      { title: "Usage", className: "numeric-column", render: row => <span className="machinery-usage-amount"><strong>{quantityLabel(row.record.values.quantity)}</strong> <span>{unitLabel(row.record.values.unit) || "—"}</span></span> },
+      { title: "Actions", render: row => <div className="machinery-usage-actions">
+        <Button type="button" variant="secondary" onClick={() => setView(row.sheet)} aria-label={`View ${row.record.values.machineName || "machine"} usage on ${displayDate(row.sheet.date)}`}>View</Button>
+        {canEditRow(row) && <Button type="button" variant="secondary" className="machinery-usage-edit"
           aria-label={`Edit ${row.record.values.machineName || "machine"} usage on ${displayDate(row.sheet.date)}`}
-          onClick={() => setEditing({ sheet: row.sheet, focusMachineId: row.record.values.machineId })}>Edit</Button> : null }] : []),
-    ]} empty={sheets.length ? "No machines used in this period." : "No machinery usage yet."} />
+          onClick={() => setEditing({ sheet: row.sheet, focusMachineId: row.record.values.machineId })}>Edit</Button>}
+      </div> },
+    ]} mobileCard={row => <CompactRecordCard title={row.record.values.machineName || "Historical machine"}
+      date={displayDate(row.sheet.date)} fields={[{ label: "Usage", value: usageText(row.record) }]}
+      actions={<div className="machinery-usage-actions"><Button type="button" variant="secondary" aria-label={`View ${row.record.values.machineName || "machine"} usage on ${displayDate(row.sheet.date)}`} onClick={() => setView(row.sheet)}>View</Button>
+        {canEditRow(row) && <Button type="button" variant="secondary" aria-label={`Edit ${row.record.values.machineName || "machine"} usage on ${displayDate(row.sheet.date)}`} onClick={() => setEditing({ sheet: row.sheet, focusMachineId: row.record.values.machineId })}>Edit</Button>}</div>} />}
+      empty={sheets.length ? "No machines used in this period." : "No machinery usage yet."} />
     {otherDays.length > 0 && <details className="machinery-usage-other-days">
       <summary>Recorded days with no machines marked used ({otherDays.length})</summary>
       <ul>{otherDays.map(sheet => <li key={sheet.id}><button type="button" onClick={() => setView(sheet)}>

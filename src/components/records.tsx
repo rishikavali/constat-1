@@ -26,7 +26,6 @@ import {
   Modal,
   PageHeading,
   SearchInput,
-  Stat,
   Table,
 } from "./ui";
 import { RecordForm } from "./record-form";
@@ -55,13 +54,13 @@ type Row =
   | MaterialTransaction;
 const titles: Record<Kind, [string, string, string]> = {
   machines: [
-    "Machinery",
-    "Manage the machines working on this site.",
+    "Machines",
+    "Manage the machines available at this site.",
     "Machine",
   ],
   diesel: [
     "Diesel Log",
-    "Track diesel filled into site machinery.",
+    "Record diesel filled and its cost.",
     "Diesel Entry",
   ],
   employees: [
@@ -272,7 +271,6 @@ export function RecordsPage({
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [deleting, setDeleting] = useState<Row | null>(null);
   const [view, setView] = useState<Row | null>(null);
-  const [photo, setPhoto] = useState("");
   const [deleteBusy, setDeleteBusy] = useState(false);
   const siteMachineTypes = machineTypesForSite(db.machines, projectId);
   const selectedType =
@@ -370,10 +368,13 @@ export function RecordsPage({
             title: "Machine",
             render: (r) => <strong>{(r as Machine).name}</strong>,
           },
-          { title: "Type", render: (r) => (r as Machine).type },
           {
             title: "Identification",
             render: (r) => (r as Machine).identification || "—",
+          },
+          {
+            title: "Meter unit",
+            render: (r) => (r as Machine).meterUnit || "—",
           },
           {
             title: "Status",
@@ -427,31 +428,14 @@ export function RecordsPage({
                   title: "Date",
                   render: (r) => displayDate((r as DieselLog).date),
                 },
-                {
-                  title: "Machine / type",
-                  render: (r) => (
-                    <div>
-                      <strong>
-                        {machineFor((r as DieselLog).machineId)?.name}
-                      </strong>
-                      <small className="cell-sub">
-                        {machineFor((r as DieselLog).machineId)?.type}
-                      </small>
-                    </div>
-                  ),
-                },
+                { title: "Machine", render: (r) => <strong>{machineFor((r as DieselLog).machineId)?.name || "Historical machine"}</strong> },
                 {
                   title: "Diesel filled",
                   className: "numeric-column",
                   render: (r) => `${number((r as DieselLog).litres)} L`,
                 },
                 {
-                  title: "₹ / L",
-                  className: "numeric-column",
-                  render: (r) => money((r as DieselLog).costPerLitre),
-                },
-                {
-                  title: "Total cost",
+                  title: "Amount (₹)",
                   className: "numeric-column",
                   render: (r) => (
                     <strong>
@@ -459,26 +443,6 @@ export function RecordsPage({
                         (r as DieselLog).litres * (r as DieselLog).costPerLitre,
                       )}
                     </strong>
-                  ),
-                },
-                {
-                  title: "Meter",
-                  className: "numeric-column",
-                  render: (r) => number((r as DieselLog).meterReading),
-                },
-                {
-                  title: "Meter photo",
-                  render: (r) => (
-                    <button
-                      className="photo-button"
-                      aria-label="Preview meter photo"
-                      onClick={() => setPhoto((r as DieselLog).photo)}
-                    >
-                      <CloudMediaImage
-                        path={(r as DieselLog).photo}
-                        alt="Meter"
-                      />
-                    </button>
                   ),
                 },
               ]
@@ -509,37 +473,7 @@ export function RecordsPage({
                   render: (r) => units[(r as MaterialTransaction).material],
                 },
               ];
-  if (kind === "diesel")
-    columns.push({
-      title: "Bill",
-      render: (r) =>
-        (r as DieselLog).billPhoto ? (
-          <button
-            className="photo-button"
-            aria-label="Preview diesel bill"
-            onClick={() => setPhoto((r as DieselLog).billPhoto)}
-          >
-            <CloudMediaImage
-              path={(r as DieselLog).billPhoto}
-              alt="Diesel bill"
-            />
-          </button>
-        ) : (
-          <span className="hint">Missing (legacy)</span>
-        ),
-    });
   columns.push({ title: "Actions", render: actions });
-  const litres =
-      kind === "diesel"
-        ? (rows as DieselLog[]).reduce((s, r) => s + r.litres, 0)
-        : 0,
-    cost =
-      kind === "diesel"
-        ? (rows as DieselLog[]).reduce(
-            (s, r) => s + r.litres * r.costPerLitre,
-            0,
-          )
-        : 0;
   return (
     <>
       <PageHeading
@@ -556,23 +490,6 @@ export function RecordsPage({
           to={to}
           area={area}
         />
-      )}
-      {kind === "diesel" && (
-        <div className="stats-grid three compact-record-stats">
-          <Stat
-            label="Total diesel filled"
-            value={`${number(litres)} L`}
-          />
-          <Stat
-            label="Total diesel cost"
-            value={money(cost)}
-          />
-          <Stat
-            label="Average cost / litre"
-            value={money(litres ? cost / litres : 0)}
-            detail="Weighted by litres filled"
-          />
-        </div>
       )}
       <div className="compact-record-controls">
       <div className="filters compact-record-filters">
@@ -591,7 +508,7 @@ export function RecordsPage({
         <SearchInput
           value={search}
           onChange={setSearch}
-          placeholder={`Search ${title.toLowerCase()}…`}
+          placeholder={kind === "diesel" ? "Search diesel records…" : `Search ${title.toLowerCase()}…`}
         />
         {kind === "diesel" && (
           <SmartSelect
@@ -609,7 +526,7 @@ export function RecordsPage({
               ))}
           </SmartSelect>
         )}
-        {["diesel", "machines", "transactions"].includes(kind) && (
+        {["machines", "transactions"].includes(kind) && (
           <SmartSelect
             aria-label="Filter type"
             value={selectedType}
@@ -648,6 +565,7 @@ export function RecordsPage({
       <Table
         key={`${search}-${from}-${to}-${machine}-${selectedType}-${material}`}
         className={kind === "machines" ? "machinery-records-table" : kind === "diesel" ? "diesel-record-table" : kind === "transactions" ? "tracking-record-table material-record-table" : "tracking-record-table"}
+        showAdditionalFields={!(["machines", "diesel"] as Kind[]).includes(kind)}
         rows={rows}
         recordList={{
           totalCount: viewableRecordCount(scopedRows, minimumDate),
@@ -662,25 +580,17 @@ export function RecordsPage({
           return <CompactRecordCard
             title={machineName?.name ?? "Unknown machine"}
             date={displayDate(entry.date)}
-            subtitle={machineName?.type ?? "—"}
             fields={[
               { label: "Diesel filled", value: `${number(entry.litres)} L` },
-              { label: "Total cost", value: money(entry.litres * entry.costPerLitre) },
-              { label: "₹ / L", value: money(entry.costPerLitre) },
-              { label: "Meter", value: number(entry.meterReading) },
+              { label: "Amount (₹)", value: money(entry.litres * entry.costPerLitre) },
             ]}
-            extra={<TrackingRecordValues record={entry} />}
-            attachments={<>
-              <div><span>Meter photo</span><button type="button" className="photo-button" aria-label={`Preview meter photo for ${machineName?.name ?? "machine"}`} onClick={() => setPhoto(entry.photo)}><CloudMediaImage path={entry.photo} alt="Meter" /></button></div>
-              <div><span>Bill</span>{entry.billPhoto ? <button type="button" className="photo-button" aria-label={`Preview diesel bill for ${machineName?.name ?? "machine"}`} onClick={() => setPhoto(entry.billPhoto)}><CloudMediaImage path={entry.billPhoto} alt="Diesel bill" /></button> : <span className="hint">Missing (legacy)</span>}</div>
-            </>}
             actions={<CompactRecordActions name={`diesel entry ${displayDate(entry.date)}`} record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined} onDelete={writable ? () => setDeleting(entry) : undefined} />}
           />;
         } : (row) => {
           if (kind === "machines") {
             const entry = row as Machine;
-            return <CompactRecordCard title={entry.name} date={<Badge>{entry.status}</Badge>}
-              fields={[{ label: trackingFieldLabel(display, "Machine type"), value: entry.type }, { label: trackingFieldLabel(display, "Identification"), value: entry.identification || "—" }]}
+          return <CompactRecordCard title={entry.name} date={<Badge>{entry.status}</Badge>}
+              fields={[{ label: trackingFieldLabel(display, "Identification"), value: entry.identification || "—" }, { label: "Meter unit", value: entry.meterUnit || "—" }, { label: trackingFieldLabel(display, "Machine type"), value: entry.type }]}
               extra={<TrackingRecordValues record={entry} />} actions={actions(entry)} />;
           }
           if (kind === "employees") {
@@ -714,48 +624,6 @@ export function RecordsPage({
           </Button> : undefined
         }
       />
-      {kind === "diesel" && rows.length > 0 && (
-        <div className="panel machine-breakdown">
-          <h2>Diesel by machine</h2>
-          <p>Totals for the current filters</p>
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Machine</th>
-                  <th>Diesel filled</th>
-                  <th>Diesel cost</th>
-                </tr>
-              </thead>
-              <tbody>
-                {db.machines
-                  .filter((m) => m.projectId === projectId)
-                  .map((m) => {
-                    const matching = (rows as DieselLog[]).filter(
-                      (r) => r.machineId === m.id,
-                    );
-                    return (
-                      <tr key={m.id}>
-                        <td>{m.name} <span className="cell-sub">{m.type}</span></td>
-                        <td>
-                          {number(matching.reduce((s, r) => s + r.litres, 0))} L
-                        </td>
-                        <td>
-                          {money(
-                            matching.reduce(
-                              (s, r) => s + r.litres * r.costPerLitre,
-                              0,
-                            ),
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
       {editing && (
         <RecordForm
           defaults={
@@ -818,20 +686,6 @@ export function RecordsPage({
       />
       {view && (
         <RecordDetails row={view} db={db} onClose={() => setView(null)} />
-      )}
-      {photo && (
-        <Modal
-          open
-          onClose={() => setPhoto("")}
-          title="Meter photo"
-          description="Meter reading at the time diesel was filled."
-        >
-          <CloudMediaImage
-            className="large-photo"
-            path={photo}
-            alt="Meter reading at refuelling"
-          />
-        </Modal>
       )}
     </>
   );

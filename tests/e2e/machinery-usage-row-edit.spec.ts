@@ -21,8 +21,8 @@ test("editing one machine from the usage list preserves the other machine and it
   const table = page.locator(".machinery-usage-records-table");
   const excavator = table.getByRole("row").filter({ hasText: "Excavator 01" });
   const mixer = table.getByRole("row").filter({ hasText: "Concrete Mixer 01" });
-  await expect(excavator.locator("td").nth(2)).toHaveText("2");
-  await expect(mixer.locator("td").nth(2)).toHaveText("3");
+  await expect(excavator.locator("td").nth(2)).toHaveText("2 h");
+  await expect(mixer.locator("td").nth(2)).toHaveText("3 h");
   const before = await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!)
     .defaultTrackingEntries.filter((entry: { metricId: string }) => entry.metricId === "daily-machinery-usage")
     .map((entry: { id: string; values: { machineId: string } }) => [entry.values.machineId, entry.id]));
@@ -40,13 +40,14 @@ test("editing one machine from the usage list preserves the other machine and it
   await dialog.getByRole("button", { name: "Save usage" }).click();
   await expect(dialog).toHaveCount(0);
   await page.reload();
-  await expect(excavator.locator("td").nth(2)).toHaveText("5");
-  await expect(mixer.locator("td").nth(2)).toHaveText("3");
+  await expect(excavator.locator("td").nth(2)).toHaveText("5 h");
+  await expect(mixer.locator("td").nth(2)).toHaveText("3 h");
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(mixer.getByRole("button", { name: /Edit Concrete Mixer 01 usage/ })).toBeVisible();
+  const mobileMixer = table.locator(".compact-record-card").filter({ hasText: "Concrete Mixer 01" });
+  await expect(mobileMixer.getByRole("button", { name: /Edit Concrete Mixer 01 usage/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await mixer.getByRole("button", { name: /Edit Concrete Mixer 01 usage/ }).click();
+  await mobileMixer.getByRole("button", { name: /Edit Concrete Mixer 01 usage/ }).click();
   dialog = page.getByRole("dialog", { name: "Edit usage" });
   const mixerInput = dialog.getByRole("spinbutton", { name: "Concrete Mixer 01 usage" });
   await expect(mixerInput).toBeFocused();
@@ -54,8 +55,8 @@ test("editing one machine from the usage list preserves the other machine and it
   await dialog.getByRole("button", { name: "Save usage" }).click();
   await expect(dialog).toHaveCount(0);
   await page.reload();
-  await expect(excavator.locator("td").nth(2)).toHaveText("5");
-  await expect(mixer.locator("td").nth(2)).toHaveText("4");
+  await expect(table.locator(".compact-record-card").filter({ hasText: "Excavator 01" })).toContainText("5 h");
+  await expect(table.locator(".compact-record-card").filter({ hasText: "Concrete Mixer 01" })).toContainText("4 h");
   const after = await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!)
     .defaultTrackingEntries.filter((entry: { metricId: string }) => entry.metricId === "daily-machinery-usage")
     .map((entry: { id: string; values: { machineId: string } }) => [entry.values.machineId, entry.id]));
@@ -102,8 +103,8 @@ test("the fleet form offers each active machine once and ignores one untouched b
   await expect(dialog).toHaveCount(0);
   await page.reload();
   const table = page.locator(".machinery-usage-records-table");
-  await expect(table.getByRole("row").filter({ hasText: "Excavator 01" }).locator("td").nth(2)).toHaveText("2");
-  await expect(table.getByRole("row").filter({ hasText: "Concrete Mixer 01" }).locator("td").nth(2)).toHaveText("4");
+  await expect(table.locator(".compact-record-card").filter({ hasText: "Excavator 01" })).toContainText("2 h");
+  await expect(table.locator(".compact-record-card").filter({ hasText: "Concrete Mixer 01" })).toContainText("4 h");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!)
     .defaultTrackingEntries.filter((entry: { metricId: string }) => entry.metricId === "daily-machinery-usage").length)).toBe(2);
 });

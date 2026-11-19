@@ -21,7 +21,7 @@ function DieselSummary({ item, projectId, from, to }: { item: GroupMetric; proje
   return <CloudDomainGate domains={["customTracking", "machinery"]}>
     <section className="machinery-overview-section" aria-labelledby="machinery-overview-diesel">
       <div className="machinery-overview-heading"><h2 id="machinery-overview-diesel">Diesel</h2>
-        <Link href={item.href}>View diesel log <span aria-hidden="true">→</span></Link></div>
+        <Link href={item.href}>View Diesel Log <span aria-hidden="true">→</span></Link></div>
       <div className="machinery-overview-diesel-strip">
         <div><span>Diesel filled</span><strong>{recorded ? `${number(totals.litres)} L` : "—"}</strong></div>
         <div><span>Fuel cost</span><strong>{recorded ? money(totals.cost) : "—"}</strong></div>
@@ -44,7 +44,7 @@ function MachineUsageSummary({ item, projectId, from, to }: { item: GroupMetric;
         fleet.error ? <div className="info-note" role="alert">The site fleet could not be loaded. {fleet.error}
           <Button type="button" variant="secondary" onClick={fleet.retry}>Retry</Button></div> :
         <div className="machinery-overview-table-wrap"><table className="machinery-overview-table">
-          <thead><tr><th scope="col">Machine</th><th scope="col">Usage</th></tr></thead>
+          <thead><tr><th scope="col">Machine</th><th scope="col">Usage in selected period</th></tr></thead>
           <tbody>{rows.length ? rows.map(row => <tr key={row.id}><th scope="row">{row.name}</th>
             <td>{row.totals.length ? row.totals.map(total => <span className="machinery-overview-quantity" key={total.unit}>
               <strong>{number(total.quantity)}</strong> <span>{unitLabel(total.unit)}</span>

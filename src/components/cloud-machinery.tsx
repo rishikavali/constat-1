@@ -333,8 +333,8 @@ function SupabaseMachineryPage({
   return (
     <>
       <PageHeading
-        title="Machinery"
-        description="Manage the machines working on this site."
+        title="Machines"
+        description="Manage the machines available at this site."
         action={writable ?
           <Button
             onClick={() => setEditing("new")} disabled={legacyOnly || (!writable || loading || !!loadError)}
@@ -355,7 +355,7 @@ function SupabaseMachineryPage({
         <SearchInput
           value={search}
           onChange={setSearch}
-          placeholder="Search machinery…"
+          placeholder="Search machines…"
         />
         <SmartSelect
           aria-label="Filter type"
@@ -384,6 +384,7 @@ function SupabaseMachineryPage({
         <Table
           key={`${projectId}-${search}-${selectedType}`}
           className="machinery-records-table"
+          showAdditionalFields={false}
           rows={rows}
           recordList={{ totalCount: machines.length, periodCount: machines.length,
             onClear: () => { setSearch(""); setTypeFilter({ projectId, type: "" }); } }}
@@ -403,10 +404,13 @@ function SupabaseMachineryPage({
               title: "Machine",
               render: (machine) => <strong>{machine.name}</strong>,
             },
-            { title: "Type", render: (machine) => machine.type },
             {
               title: "Identification",
               render: (machine) => machine.identification || "—",
+            },
+            {
+              title: "Meter unit",
+              render: (machine) => machine.meterUnit || "—",
             },
             {
               title: "Status",
@@ -425,7 +429,7 @@ function SupabaseMachineryPage({
             },
           ]}
           mobileCard={(machine) => <CompactRecordCard title={machine.name} date={<Badge>{machine.status}</Badge>}
-            fields={[{ label: trackingFieldLabel(display, "Machine type"), value: machine.type }, { label: trackingFieldLabel(display, "Identification"), value: machine.identification || "—" }]}
+            fields={[{ label: trackingFieldLabel(display, "Identification"), value: machine.identification || "—" }, { label: "Meter unit", value: machine.meterUnit || "—" }, { label: trackingFieldLabel(display, "Machine type"), value: machine.type }]}
             extra={<TrackingRecordValues record={machine} />}
             actions={<CompactRecordActions name={machine.name} onView={() => setViewing(machine)}
               onEdit={writable ? () => setEditing(machine) : undefined} onDelete={writable ? () => setDeleting(machine) : undefined} />} />}

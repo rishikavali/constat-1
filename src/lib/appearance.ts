@@ -7,7 +7,7 @@ export const APPEARANCE_CHANGE_EVENT = "constat:appearance-change";
 // Public, recovery, payment, and onboarding routes always start in Light.
 const workspaceRouteRoots = [
   "dashboard", "my-sites", "profile", "help", "users", "data",
-  "custom-tracking", "tracking-groups", "work-activities", "diesel", "machinery",
+  "custom-tracking", "tracking-groups", "work-activities", "diesel", "machinery", "daily-machinery-usage",
   "employees", "non-technical-employees", "attendance", "labour", "materials",
   "inventory", "steel", "cement", "fine-aggregate", "coarse-aggregate",
   "concrete", "stores", "work", "work-log", "daily-work-notes", "accounts", "issues",
