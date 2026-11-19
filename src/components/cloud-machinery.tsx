@@ -2,7 +2,8 @@
 import { SmartSelect } from "./smart-select";
 import { recordDefinition } from "@/lib/versioned-tracking";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -20,6 +21,8 @@ import {
 } from "@/lib/supabase/machinery";
 import { useStore } from "./store";
 import { RecordsPage } from "./records";
+import { DashboardStandingDateRange, useReportingPeriod } from "./reporting-period";
+import { machineAddedInRange } from "@/lib/machine-register";
 import { CompactRecordCard } from "./compact-record-card";
 import {
   Badge,
@@ -283,6 +286,11 @@ function SupabaseMachineryPage({
 }) {
   const { supabase, role, readOnly, cloudDomains, refreshCloudDomain } = useStore();
   const display = useTrackingDisplay();
+  const searchParams = useSearchParams();
+  const { from, to, period, setPeriod } = useReportingPeriod();
+  useEffect(() => {
+    if (!searchParams.get("period") && period.preset === "Today") setPeriod({ preset: "All time" });
+  }, [period.preset, searchParams, setPeriod]);
   const legacyOnly=useLegacyHistory();
   const domain = cloudDomains.machinery;
   const scoped =
@@ -299,7 +307,8 @@ function SupabaseMachineryPage({
 
   const retryLoad = () => refreshCloudDomain("machinery");
 
-  const rows = machines
+  const periodRows = machines.filter((machine) => machineAddedInRange(machine.createdAt, from, to));
+  const rows = periodRows
     .filter(
       (machine) =>
         !search ||
@@ -337,14 +346,7 @@ function SupabaseMachineryPage({
       <PageHeading
         title="Machines"
         description="Manage the machines available at this site."
-        action={writable ?
-          <Button
-            onClick={() => setEditing("new")} disabled={legacyOnly || (!writable || loading || !!loadError)}
-          >
-            <Plus size={16} />
-            Add machine
-          </Button> : undefined
-        }
+        action={<DashboardStandingDateRange label="Machines" />}
       />
       {!writable && (
         <p className="info-note">
@@ -353,12 +355,19 @@ function SupabaseMachineryPage({
             : "You can view machinery assigned to this site. Only a Super Admin can add, edit, or delete machinery."}
         </p>
       )}
-      <div className="filters compact-record-filters machines-search">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder="Search machines…"
-        />
+      <div className="compact-record-controls">
+        <div className="filters compact-record-filters machines-search">
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search machines…"
+          />
+        </div>
+        {writable && <Button className="machines-add-action"
+          onClick={() => setEditing("new")} disabled={legacyOnly || loading || !!loadError}
+        >
+          <Plus size={16} />Add machine
+        </Button>}
       </div>
       {loading ? (
         <div className="panel loading" role="status" aria-live="polite">
@@ -374,14 +383,15 @@ function SupabaseMachineryPage({
         </div>
       ) : (
         <Table
-          key={`${projectId}-${search}`}
+          key={`${projectId}-${search}-${from}-${to}`}
           className="machinery-records-table"
           showAdditionalFields={false}
           footerOutside
           recordNoun="machine"
           rows={rows}
-          recordList={{ totalCount: machines.length, periodCount: machines.length,
-            onClear: () => setSearch("") }}
+          recordList={{ totalCount: machines.length, periodCount: periodRows.length,
+            onClear: () => setSearch(""),
+            onChangePeriod: () => document.querySelector<HTMLButtonElement>(".machines-page .dashboard-standing-filter-trigger")?.click() }}
           empty={search ? "No matching machines" : "No machines yet"}
           emptyDescription={search ? "Try a different search." : "Add equipment used on this site."}
           illustration={!search && !machines.length ? "machinery" : undefined}
