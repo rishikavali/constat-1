@@ -130,6 +130,33 @@ test("Machines directory keeps management in details and remains readable on pho
   await expect(page.locator(".machinery-records-table tbody tr").filter({ hasText: longName })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
+  const mobileMachines = await page.evaluate(() => {
+    const read = (selector: string) => {
+      const computed = getComputedStyle(document.querySelector(selector)!);
+      return { font: computed.fontFamily, size: computed.fontSize, weight: computed.fontWeight,
+        padding: computed.padding, color: computed.color, background: computed.backgroundColor };
+    };
+    return { heading: read(".machinery-records-table th"), cell: read(".machinery-records-table td"),
+      view: read(".machine-view-column .btn") };
+  });
+  await page.goto("/work-log");
+  await expect(page.getByRole("heading", { name: "Work Sheet" })).toBeVisible();
+  const mobileWorkSheet = await page.evaluate(() => {
+    const read = (selector: string) => {
+      const computed = getComputedStyle(document.querySelector(selector)!);
+      return { font: computed.fontFamily, size: computed.fontSize, weight: computed.fontWeight,
+        padding: computed.padding, color: computed.color, background: computed.backgroundColor };
+    };
+    return { heading: read(".work-sheet-page .work-value-table th"), cell: read(".work-sheet-page .work-value-table .work-name"),
+      view: read(".work-sheet-page .work-item-open") };
+  });
+  expect(mobileMachines.heading).toMatchObject(mobileWorkSheet.heading);
+  expect(mobileMachines.cell).toMatchObject(mobileWorkSheet.cell);
+  expect(mobileMachines.view).toMatchObject({ font: mobileWorkSheet.view.font,
+    size: mobileWorkSheet.view.size, weight: mobileWorkSheet.view.weight,
+    color: mobileWorkSheet.view.color, background: mobileWorkSheet.view.background });
+  await page.goto("/machinery");
+  await expect(page.getByRole("heading", { name: "Machines", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(page.locator(".machinery-records-table tbody tr").filter({ hasText: longName }).getByRole("button", { name: `View ${longName}` })).toBeVisible();
   expect(await page.locator(".machinery-records-table .table-scroll").evaluate((element) => {

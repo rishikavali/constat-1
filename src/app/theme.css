@@ -1103,7 +1103,7 @@ tbody tr:hover { background: var(--surface-hover); }
   .tracking-shell .machines-page .machines-search > .search-input { max-width: none; }
   .tracking-shell .machines-page .machines-add-action { margin-left: auto; }
   .tracking-shell .machines-page .machinery-records-table table { min-width: 730px; }
-  .tracking-shell .machines-page .machinery-records-table :is(th, td) { padding-inline: 12px; }
+  .tracking-shell .machines-page .machinery-records-table :is(th, td) { padding-inline: 9px; }
   .machine-detail-actions .btn { flex: 1 1 140px; }
   .tracking-shell .machinery-overview { margin-top: 12px; }
   .tracking-shell .machinery-overview-card { padding: 14px 10px 15px; }
@@ -1117,6 +1117,11 @@ tbody tr:hover { background: var(--surface-hover); }
   .tracking-shell .workforce-overview { margin-top: 12px; }
   .tracking-shell .workforce-overview-table { min-width: 580px; }
   .tracking-shell .workforce-overview-table :is(th, td) { padding: 10px 12px; }
+}
+@media (max-width: 600px) {
+  .tracking-shell .machines-page .machinery-records-table :is(th, td) { padding: 9px 5px; font-size: 11px; }
+  .tracking-shell .machines-page .machine-status-badge,
+  .tracking-shell .machines-page .machinery-records-table .machine-view-column .btn { font-size: 11px; }
 }
 :root[data-theme="dark"] .tracking-shell .page-heading-main { display: block; }
 :root[data-theme="dark"] .tracking-shell .page-heading-main > .icon-tile { display: none; }
