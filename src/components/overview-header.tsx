@@ -2,7 +2,7 @@
 
 import { ReportingDateRange } from "./reporting-period";
 import { PageHeading } from "./ui";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, ChevronDown } from "lucide-react";
 
 export function RegisterHeader({ title, description, dateControl }: {
   title: string; description: string; dateControl?: React.ReactNode;
@@ -11,6 +11,7 @@ export function RegisterHeader({ title, description, dateControl }: {
     <PageHeading title={title} description={description} hideIcon
       action={dateControl !== null && <div className="register-date-control">
         {dateControl === undefined ? <><CalendarDays size={16} className="register-native-calendar" aria-hidden="true" />
+          <ChevronDown size={14} className="register-native-chevron" aria-hidden="true" />
           <ReportingDateRange compact summary compactTrigger /></> : dateControl}
       </div>} />
   </header>;

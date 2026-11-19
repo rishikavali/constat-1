@@ -2304,13 +2304,15 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 }
 .register-header .page-heading-main { min-width: 0; }
 .register-date-control { position: relative; margin-inline-start: auto; min-width: 0; max-width: min(50vw, 310px); }
-.register-date-control .register-native-calendar { position: absolute; z-index: 1; right: 84px; top: 11px; pointer-events: none; }
+.register-date-control :is(.register-native-calendar, .register-native-chevron) { position: absolute; z-index: 1; pointer-events: none; }
+.register-date-control .register-native-calendar { right: 84px; top: 11px; }
+.register-date-control .register-native-chevron { right: 10px; top: 12px; }
 .register-date-control .dashboard-date-filter.date-filter {
   display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
   width: auto; max-width: 100%; height: auto; min-height: 38px;
 }
 .register-date-control .dashboard-date-filter.date-filter > select {
-  position: static; flex: none; width: 112px; max-width: 100%; padding-inline-start: 32px;
+  position: static; flex: none; width: 112px; max-width: 100%; padding-inline: 32px 26px; appearance: none;
 }
 .register-date-control .date-filter-details { position: relative; inset: auto; }
 .register-date-control .dashboard-date-filter:not(.is-custom) .date-filter-details {
@@ -2335,10 +2337,12 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .register-toolbar > .btn, .register-toolbar .compact-record-filters > .btn { min-height: 38px; font-size: 12px; font-weight: 550; }
 .register-toolbar > .btn { margin-left: auto; }
 @media (max-width: 700px) {
-  .register-date-control .register-native-calendar { display: none; }
   .register-toolbar .search-input { padding-inline: 8px; }
   .register-toolbar :is(.btn, .search-input) svg { flex-shrink: 0; }
   .register-toolbar .btn { text-align: center; }
+}
+@media (max-width: 650px) {
+  .register-date-control :is(.register-native-calendar, .register-native-chevron) { display: none; }
 }
 
 .workspace-record-row { position: relative; }
