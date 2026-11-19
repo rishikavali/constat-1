@@ -928,8 +928,6 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .table-panel { min-width: 0; max-width: 100%; }
 /* Keep the machine register compact without changing other record pages or its forms. */
 .tracking-shell main:has(> .machines-page) { padding-inline: 28px; }
-.tracking-shell:has(.machines-page) .sidebar :is(.nav-group-page-link, .nav-group-toggle, .nav-link, .sidebar-group-search input) { font-size: 14px; line-height: 20px; font-weight: 400; }
-.tracking-shell:has(.machines-page) .sidebar :is(.nav-group-page-link[aria-current="page"], .nav-link.active) { font-weight: 500; }
 .tracking-shell .machines-page .page-heading { align-items: flex-start; gap: 12px; margin-bottom: 24px; }
 .tracking-shell .machines-page .page-heading h1 { font-size: 24px; line-height: 32px; font-weight: 600; }
 .tracking-shell .machines-page .page-heading p { font-size: 14px; line-height: 20px; font-weight: 400; }
