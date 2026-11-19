@@ -150,10 +150,12 @@ export function RecordDetails({
   row,
   onClose,
   db,
+  actions,
 }: {
   row: Row;
   onClose: () => void;
   db: Database;
+  actions?: React.ReactNode;
 }) {
   const display = useTrackingDisplay();
   if ("material" in row) {
@@ -239,6 +241,7 @@ export function RecordDetails({
           alt="Saved meter photo"
         />
       )}
+      {actions && <div className="machine-detail-actions">{actions}</div>}
     </Modal></RecordDefinitionBoundary>
   );
 }
@@ -274,7 +277,7 @@ export function RecordsPage({
   const [deleteBusy, setDeleteBusy] = useState(false);
   const siteMachineTypes = machineTypesForSite(db.machines, projectId);
   const selectedType =
-    kind !== "transactions" && type && !siteMachineTypes.includes(type)
+    kind === "machines" || (kind !== "transactions" && type && !siteMachineTypes.includes(type))
       ? ""
       : type;
   const [title, description, singular] = materialType
@@ -366,7 +369,7 @@ export function RecordsPage({
       ? [
           {
             title: "Machine",
-            render: (r) => <strong>{(r as Machine).name}</strong>,
+            render: (r) => (r as Machine).name,
           },
           {
             title: "Identification",
@@ -378,7 +381,7 @@ export function RecordsPage({
           },
           {
             title: "Status",
-            render: (r) => <Badge>{(r as Machine).status}</Badge>,
+            render: (r) => <Badge className="machine-status-badge">{(r as Machine).status}</Badge>,
           },
         ]
       : kind === "employees"
@@ -473,7 +476,9 @@ export function RecordsPage({
                   render: (r) => units[(r as MaterialTransaction).material],
                 },
               ];
-  columns.push({ title: "Actions", render: actions });
+  if (kind === "machines") columns.push({ title: "", className: "machine-view-column", render: (row) =>
+    <Button type="button" variant="secondary" aria-label={`View ${(row as Machine).name}`} onClick={() => setView(row)}>View</Button> });
+  else columns.push({ title: "Actions", render: actions });
   return (
     <>
       <PageHeading
@@ -481,7 +486,7 @@ export function RecordsPage({
         description={description}
         action={["diesel", "labour", "transactions"].includes(kind)
           ? <WorkspaceHeaderControls action={!legacyOnly && writable && <Button onClick={add}><Plus size={16} />Add {singular}</Button>} />
-          : !legacyOnly && writable && <Button onClick={add}><Plus size={16} />Add {singular}</Button>}
+          : !legacyOnly && writable && <Button onClick={add}><Plus size={16} />{kind === "machines" ? "Add machine" : `Add ${singular}`}</Button>}
       />
       {steelOnly && (
         <ConsumptionSummary
@@ -492,7 +497,7 @@ export function RecordsPage({
         />
       )}
       <div className="compact-record-controls">
-      <div className="filters compact-record-filters">
+      <div className={`filters compact-record-filters${kind === "machines" ? " machines-search" : ""}`}>
         {steelOnly && (
           <SmartSelect
             aria-label="Filter consumption area"
@@ -526,19 +531,16 @@ export function RecordsPage({
               ))}
           </SmartSelect>
         )}
-        {["machines", "transactions"].includes(kind) && (
+        {kind === "transactions" && (
           <SmartSelect
             aria-label="Filter type"
             value={selectedType}
             onChange={(e) => setTypeFilter({ projectId, type: e.target.value })}
           >
             <option value="">
-              All {kind === "transactions" ? "transactions" : "machine types"}
+              All transactions
             </option>
-            {(kind === "transactions"
-              ? ["Received", "Consumed"]
-              : siteMachineTypes
-            ).map((t) => (
+            {["Received", "Consumed"].map((t) => (
               <option key={t}>{t}</option>
             ))}
           </SmartSelect>
@@ -566,6 +568,8 @@ export function RecordsPage({
         key={`${search}-${from}-${to}-${machine}-${selectedType}-${material}`}
         className={kind === "machines" ? "machinery-records-table" : kind === "diesel" ? "diesel-record-table" : kind === "transactions" ? "tracking-record-table material-record-table" : "tracking-record-table"}
         showAdditionalFields={!(["machines", "diesel"] as Kind[]).includes(kind)}
+        footerOutside={kind === "machines"}
+        recordNoun={kind === "machines" ? "machine" : "record"}
         rows={rows}
         recordList={{
           totalCount: viewableRecordCount(scopedRows, minimumDate),
@@ -589,9 +593,9 @@ export function RecordsPage({
         } : (row) => {
           if (kind === "machines") {
             const entry = row as Machine;
-          return <CompactRecordCard title={entry.name} date={<Badge>{entry.status}</Badge>}
+          return <CompactRecordCard title={entry.name} date={<Badge className="machine-status-badge">{entry.status}</Badge>}
               fields={[{ label: trackingFieldLabel(display, "Identification"), value: entry.identification || "—" }, { label: "Meter unit", value: entry.meterUnit || "—" }, { label: trackingFieldLabel(display, "Machine type"), value: entry.type }]}
-              extra={<TrackingRecordValues record={entry} />} actions={actions(entry)} />;
+              extra={<TrackingRecordValues record={entry} />} actions={<Button type="button" variant="secondary" aria-label={`View ${entry.name}`} onClick={() => setView(entry)}>View</Button>} />;
           }
           if (kind === "employees") {
             const entry = row as TechnicalEmployee;
@@ -620,7 +624,7 @@ export function RecordsPage({
           : undefined}
         action={
           !legacyOnly && writable ? <Button variant="secondary" onClick={add}>
-            Add {singular}
+            {kind === "machines" ? "Add machine" : `Add ${singular}`}
           </Button> : undefined
         }
       />
@@ -685,7 +689,11 @@ export function RecordsPage({
         }
       />
       {view && (
-        <RecordDetails row={view} db={db} onClose={() => setView(null)} />
+        <RecordDetails row={view} db={db} onClose={() => setView(null)}
+          actions={kind === "machines" && writable ? <>
+            <Button type="button" variant="secondary" onClick={() => { setEditing(view); setView(null); }}>Edit machine</Button>
+            <Button type="button" variant="danger" onClick={() => { setDeleting(view); setView(null); }}>Delete machine</Button>
+          </> : undefined} />
       )}
     </>
   );

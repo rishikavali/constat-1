@@ -21,8 +21,8 @@ test("fields stay visually quiet on pointer focus and have a single Tab indicato
     expect(after?.height, route).toBe(before?.height);
   }
   await page.goto("/machinery");
-  await page.getByRole("button", { name: /Actions for Excavator 01/ }).click();
-  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "View Excavator 01" }).click();
+  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Edit machine" }).click();
   const status = page.getByRole("dialog").getByLabel("Status");
   await expect(status).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));

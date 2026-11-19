@@ -282,20 +282,20 @@ test("machinery and employee registry CRUD on a newly created demo site", async 
   await page.getByRole("combobox", { name: "Current project" }).selectOption({ label: "New Tower — Chennai" });
   await navigate(page, "/machinery");
   await page
-    .getByRole("button", { name: "Add Machine", exact: true })
+    .getByRole("button", { name: "Add machine", exact: true })
     .first()
     .click();
   await form(page, { "Machine name": "Test Excavator", "Machine type": "Excavator" });
   await page.getByRole("button", { name: "Save record", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("button", { name: "Actions for Test Excavator" }).click();
-  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "View Test Excavator" }).click();
+  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Edit machine" }).click();
   await form(page, { "Machine name": "Edited Excavator" });
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator("tbody")).toContainText("Edited Excavator");
-  await page.getByRole("button", { name: "Actions for Edited Excavator" }).click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "View Edited Excavator" }).click();
+  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Delete machine" }).click();
   await confirm(page);
   await expect(page.locator(".empty")).toBeVisible();
   await navigate(page, "/employees");

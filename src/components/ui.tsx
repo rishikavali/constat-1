@@ -444,6 +444,8 @@ export function Table<T extends { id: string }>({
   preserveDesktopTable = false,
   recordList,
   showAdditionalFields = true,
+  footerOutside = false,
+  recordNoun = "record",
 }: {
   rows: T[];
   columns: { id?: string; title: string; className?: string; render: (row: T) => React.ReactNode }[];
@@ -457,6 +459,8 @@ export function Table<T extends { id: string }>({
   preserveDesktopTable?: boolean;
   recordList?: RecordListState;
   showAdditionalFields?: boolean;
+  footerOutside?: boolean;
+  recordNoun?: string;
 }) {
   const [page, setPage] = useState(0);
   const display=useTrackingDisplay();
@@ -473,14 +477,26 @@ export function Table<T extends { id: string }>({
       : emptyKind === "entries"
         ? { title: "No entries yet.", description: "Records will appear here when they are added.", action }
         : null;
+  const footer = <div className={clsx("pagination", footerOutside && "table-external-pagination")}>
+    <span>{!footerOutside || count > 1 ? `${current * pageSize + 1}–${Math.min(rows.length, (current + 1) * pageSize)} of ` : ""}{rows.length} {recordNoun}{rows.length === 1 ? "" : "s"}</span>
+    {(!recordList || count > 1) && <div>
+      <Button variant="secondary" aria-label="Previous page" disabled={current === 0} onClick={() => setPage(current - 1)}><ChevronLeft size={16} /></Button>
+      <span>Page {current + 1} of {count}</span>
+      <Button variant="secondary" aria-label="Next page" disabled={current + 1 >= count} onClick={() => setPage(current + 1)}><ChevronRight size={16} /></Button>
+    </div>}
+  </div>;
   if (!rows.length)
     return (
-      <div className={clsx("panel", className)}>
-        <Empty title={recordEmpty?.title ?? empty} description={recordEmpty?.description ?? emptyDescription}
-          action={recordEmpty?.action ?? action} illustration={emptyKind && emptyKind !== "entries" ? undefined : illustration} />
-      </div>
+      <>
+        <div className={clsx("panel", className)}>
+          <Empty title={recordEmpty?.title ?? empty} description={recordEmpty?.description ?? emptyDescription}
+            action={recordEmpty?.action ?? action} illustration={emptyKind && emptyKind !== "entries" ? undefined : illustration} />
+        </div>
+        {footerOutside && <div className="table-external-pagination empty-count">0 {recordNoun}s</div>}
+      </>
     );
   return (
+    <>
     <div className={clsx("panel table-panel", mobileCard && !preserveDesktopTable && "compact-record-table", className)}>
       <div className="table-scroll">
         <table>
@@ -507,34 +523,10 @@ export function Table<T extends { id: string }>({
           <div className="compact-record-card" key={row.id}>{mobileCard(row)}</div>
         )}
       </div>}
-      <div className="pagination">
-        <span>
-          {current * pageSize + 1}–{Math.min(rows.length, (current + 1) * pageSize)} of{" "}
-          {rows.length} records
-        </span>
-        {(!recordList || count > 1) && <div>
-          <Button
-            variant="secondary"
-            aria-label="Previous page"
-            disabled={current === 0}
-            onClick={() => setPage(current - 1)}
-          >
-            <ChevronLeft size={16} />
-          </Button>
-          <span>
-            Page {current + 1} of {count}
-          </span>
-          <Button
-            variant="secondary"
-            aria-label="Next page"
-            disabled={current + 1 >= count}
-            onClick={() => setPage(current + 1)}
-          >
-            <ChevronRight size={16} />
-          </Button>
-        </div>}
-      </div>
+      {!footerOutside && footer}
     </div>
+    {footerOutside && footer}
+    </>
   );
 }
 export function Field({

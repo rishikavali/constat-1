@@ -35,7 +35,7 @@ test("Supabase owner manages isolated machinery across projects and sessions", a
   await createProject(page, `North Bridge ${suffix}`, "North bank");
   await page.goto("/machinery");
   await expect(page.getByText("No entries yet.")).toBeVisible();
-  await page.getByRole("button", { name: "Add Machine" }).first().click();
+  await page.getByRole("button", { name: "Add machine" }).first().click();
   const createDialog = page.getByRole("dialog");
   await createDialog.getByRole("button", { name: "Save record" }).click();
   await expect(createDialog.getByText("This field is required.")).toHaveCount(2);
@@ -74,8 +74,8 @@ test("Supabase owner manages isolated machinery across projects and sessions", a
   await expect(page.getByRole("dialog")).toContainText("NORTH-EX-01");
   await page.getByRole("button", { name: "Close" }).click();
 
-  await page.getByRole("button", { name: "Actions for North Excavator" }).click();
-  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "View North Excavator" }).click();
+  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Edit machine" }).click();
   const editDialog = page.getByRole("dialog");
   await editDialog.getByLabel("Machine name").fill("North Excavator Updated");
   let failedOnce = false;
@@ -106,7 +106,7 @@ test("Supabase owner manages isolated machinery across projects and sessions", a
   await createProject(page, `South Road ${suffix}`, "South section");
   await page.goto("/machinery");
   await expect(page.getByText("No entries yet.")).toBeVisible();
-  await page.getByRole("button", { name: "Add Machine" }).first().click();
+  await page.getByRole("button", { name: "Add machine" }).first().click();
   const southDialog = page.getByRole("dialog");
   await southDialog.getByLabel("Machine name").fill("South Tractor");
   await southDialog.getByLabel("Machine type").fill("Tractor");
@@ -141,8 +141,8 @@ test("Supabase owner manages isolated machinery across projects and sessions", a
   );
   await secondContext.close();
 
-  await page.getByRole("button", { name: "Actions for North Excavator Updated" }).click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "View North Excavator Updated" }).click();
+  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Delete machine" }).click();
   await page.getByRole("button", { name: "Confirm" }).click();
   await expect(page.getByText("No entries yet.")).toBeVisible();
   await page.reload();

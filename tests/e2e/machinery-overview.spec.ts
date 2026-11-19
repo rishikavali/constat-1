@@ -7,14 +7,14 @@ test("Machinery overview shows dated diesel and site machines with their recorde
 
   await page.goto("/machinery");
   await expect(page.getByRole("heading", { name: "Machines", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Add Machine" }).click();
+  await page.getByRole("button", { name: "Add machine" }).click();
   const machineDialog = page.getByRole("dialog", { name: "Add Machine" });
   await machineDialog.getByLabel("Machine name").fill("QA water pump");
   await machineDialog.getByLabel("Machine type").fill("Pump");
   await machineDialog.getByLabel("Meter unit").selectOption("Hours");
   await machineDialog.getByRole("button", { name: "Save record" }).click();
   await expect(machineDialog).toHaveCount(0);
-  await page.getByRole("button", { name: "Add Machine" }).click();
+  await page.getByRole("button", { name: "Add machine" }).click();
   const tipperDialog = page.getByRole("dialog", { name: "Add Machine" });
   await tipperDialog.getByLabel("Machine name").fill("QA tipper");
   await tipperDialog.getByLabel("Machine type").fill("Tipper");

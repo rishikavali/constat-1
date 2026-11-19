@@ -49,7 +49,7 @@ test("registered machine records persist, stay site-scoped, and enforce employee
   await expect(page.getByRole("combobox", { name: "Current project" })).toContainText("QA North");
 
   await page.goto("/machinery");
-  await page.getByRole("button", { name: "Add Machine" }).first().click();
+  await page.getByRole("button", { name: "Add machine" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Machine name").fill("QA Excavator");
   await dialog.getByLabel("Machine type").fill("Excavator");
@@ -61,9 +61,7 @@ test("registered machine records persist, stay site-scoped, and enforce employee
   const row = page.getByRole("row", { name: /QA Excavator/ });
   await row.getByRole("button", { name: "View QA Excavator" }).click();
   await expect(page.getByRole("dialog")).toContainText("QA Excavator");
-  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
-  await row.getByRole("button", { name: "Actions for QA Excavator" }).click();
-  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Edit machine" }).click();
   await page.getByRole("dialog").getByLabel("Machine name").fill("QA Excavator Updated");
   await page.getByRole("dialog").getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("row", { name: /QA Excavator Updated/ })).toBeVisible();
@@ -129,15 +127,15 @@ test("registered machine records persist, stay site-scoped, and enforce employee
   await expect(readerPage).toHaveURL(/\/dashboard$/);
   await readerPage.goto("/machinery");
   await expect(readerPage.getByRole("row", { name: /QA Excavator Updated/ })).toBeVisible();
-  await expect(readerPage.getByRole("button", { name: "Add Machine" })).toHaveCount(0);
+  await expect(readerPage.getByRole("button", { name: "Add machine" })).toHaveCount(0);
   await expect(readerPage.getByRole("button", { name: "Actions for QA Excavator Updated" })).toHaveCount(0);
   await readerPage.getByRole("combobox", { name: "Current project" }).selectOption(secondProject.data!.id);
   await expect(readerPage.getByRole("row", { name: /QA Excavator Updated/ })).toHaveCount(0);
   await readerContext.close();
 
   const updatedRow = page.getByRole("row", { name: /QA Excavator Updated/ });
-  await updatedRow.getByRole("button", { name: "Actions for QA Excavator Updated" }).click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await updatedRow.getByRole("button", { name: "View QA Excavator Updated" }).click();
+  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Delete machine" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Confirm" }).click();
   await expect(page.getByRole("row", { name: /QA Excavator Updated/ })).toHaveCount(0);
   await page.reload();
@@ -155,7 +153,7 @@ test("registered machine records persist, stay site-scoped, and enforce employee
   await expect(completedSite).toContainText("Completed — read-only");
   await completedSite.getByRole("link", { name: "View history" }).click();
   await page.goto("/machinery");
-  await expect(page.getByRole("button", { name: "Add Machine" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add machine" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Open account menu" }).click();
   await page.getByRole("button", { name: "Logout" }).click();

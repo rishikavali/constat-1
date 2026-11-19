@@ -926,6 +926,30 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .tracking-workspace-group { border-radius: 7px; }
 .tracking-shell :not(.panel) > .empty-with-illustration { border: 1px solid var(--border); border-radius: 7px; }
 .tracking-shell .table-panel { min-width: 0; max-width: 100%; }
+/* The machine register has a single purpose: find and open a machine. */
+.tracking-shell .machines-page .page-heading { margin-bottom: 28px; }
+.tracking-shell .machines-page .page-heading h1 { font-size: 30px; }
+.tracking-shell .machines-page .page-heading p { font-size: 14px; }
+.tracking-shell .machines-page .page-heading > .btn { min-height: 48px; padding-inline: 20px; font-size: 14px; }
+.tracking-shell .machines-page .machines-search { margin-bottom: 24px; }
+.tracking-shell .machines-page .machines-search > .search-input { flex: 0 1 420px; width: min(420px, 100%); max-width: 420px; min-height: 48px; }
+.tracking-shell .machines-page .machines-search input { font-size: 14px; }
+.tracking-shell .machines-page .machinery-records-table table { table-layout: fixed; white-space: normal; }
+.tracking-shell .machines-page .machinery-records-table :is(th, td) { padding: 14px 18px; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.tracking-shell .machines-page .machinery-records-table th { color: var(--foreground); font-weight: 600; background: var(--surface-muted); }
+.tracking-shell .machines-page .machinery-records-table tbody td { font-weight: 400; }
+.tracking-shell .machines-page .machinery-records-table :is(th, td):nth-child(1) { width: 28%; }
+.tracking-shell .machines-page .machinery-records-table :is(th, td):nth-child(2) { width: 20%; }
+.tracking-shell .machines-page .machinery-records-table :is(th, td):nth-child(3) { width: 21%; }
+.tracking-shell .machines-page .machinery-records-table :is(th, td):nth-child(4) { width: 18%; }
+.tracking-shell .machines-page .machinery-records-table :is(th, td):nth-child(5) { width: 13%; text-align: center; }
+.tracking-shell .machines-page .machinery-records-table .machine-view-column .btn { width: 98px; max-width: 100%; min-height: 36px; font-size: 13px; }
+.tracking-shell .machines-page .machine-status-badge { justify-content: center; min-width: 98px; min-height: 32px; border: 1px solid #d8d9dc; background: #e5e6e8; color: #303238; font-size: 13px; font-weight: 500; }
+.tracking-shell .machines-page .machine-status-badge > span { display: none; }
+:root[data-theme="dark"] .tracking-shell .machines-page .machine-status-badge { background: #393b3e; border-color: #525458; color: #f3f3f3; }
+.tracking-shell .machines-page .table-external-pagination { border: 0; padding: 14px 0 0; color: var(--muted); font-size: 14px; }
+.machine-detail-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+.machine-detail-actions .btn { min-height: 40px; }
 .tracking-shell .custom-record-table .table-scroll { overflow-x: auto; }
 .tracking-shell .custom-record-table table { width: max-content; min-width: 100%; }
 .tracking-shell .custom-record-table :is(th, td).custom-record-numeric { text-align: right; min-width: 132px; }
@@ -1058,6 +1082,13 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .workforce-overview-empty { padding: 18px 15px; border: 1px solid var(--border); border-radius: 9px; color: var(--muted); font-size: 13px; }
 :root[data-theme="dark"] .tracking-shell :is(.workforce-overview-table thead, .workforce-overview-labour thead) { background: #151515; }
 @media (max-width: 640px) {
+  .tracking-shell .machines-page .page-heading { margin-bottom: 16px; }
+  .tracking-shell .machines-page .page-heading h1 { font-size: 25px; }
+  .tracking-shell .machines-page .page-heading p { font-size: 12px; }
+  .tracking-shell .machines-page .machines-search { margin-bottom: 14px; }
+  .tracking-shell .machines-page .machines-search > .search-input { flex: 1 1 100%; max-width: none; }
+  .tracking-shell .machines-page .compact-record-card .btn { min-height: 44px; min-width: 94px; }
+  .machine-detail-actions .btn { flex: 1 1 140px; }
   .tracking-shell .machinery-overview { gap: 26px; margin-top: 12px; }
   .tracking-shell .machinery-overview-heading { flex-wrap: wrap; margin-bottom: 10px; }
   .tracking-shell .machinery-overview-heading h2 { font-size: 19px; }

@@ -359,7 +359,7 @@ export function AppShell() {
         items: group.items
           .map((item) => ({
             href: item.href,
-            label: item.label,
+            label: item.href === "/machinery" && item.label === "Machinery" ? "Machines" : item.label,
             icon:
               groups
                 .flatMap((original) => original.items)
@@ -796,6 +796,10 @@ export function AppShell() {
               />
               <span className="desktop-breadcrumb">Workspace</span>
               <ChevronRight className="desktop-breadcrumb" size={14} />
+              {pathname === "/machinery" && <>
+                <Link className="desktop-breadcrumb" href="/tracking-groups/Machinery">{navigationGroups.find(group => group.id === "Machinery")?.label ?? "Machinery"}</Link>
+                <ChevronRight className="desktop-breadcrumb" size={14} />
+              </>}
               <strong className="desktop-breadcrumb" title={breadcrumbLabel}>
                 {breadcrumbLabel}
               </strong>

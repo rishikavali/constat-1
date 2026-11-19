@@ -14,7 +14,7 @@ test("mobile tracking directories expose records and actions without clipping", 
   await demo(page);
 
   for (const [path, heading] of [
-    ["/machinery", "Machinery"],
+    ["/machinery", "Machines"],
     ["/employees", "Technical Employees"],
     ["/labour", "Labour Count / Day"],
     ["/fine-aggregate", "Fine Aggregate"],
@@ -22,8 +22,9 @@ test("mobile tracking directories expose records and actions without clipping", 
     await page.goto(path);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     await expect(page.locator(".compact-record-cards .compact-record-card").first()).toBeVisible();
-    await expect(page.locator(".compact-record-card .compact-record-view").first()).toBeVisible();
-    await expect(page.locator(".compact-record-card .compact-record-more").first()).toBeVisible();
+    if (path === "/machinery") await expect(page.locator(".compact-record-card").first().getByRole("button", { name: /^View / })).toBeVisible();
+    else await expect(page.locator(".compact-record-card .compact-record-view").first()).toBeVisible();
+    if (path !== "/machinery") await expect(page.locator(".compact-record-card .compact-record-more").first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 
@@ -65,7 +66,7 @@ test("mobile tracking directories expose records and actions without clipping", 
 test("Machine, Employee and Labour dialogs keep their actual inputs and validation", async ({ page }) => {
   await demo(page);
   await page.goto("/machinery");
-  await page.getByRole("button", { name: "Add Machine" }).first().click();
+  await page.getByRole("button", { name: "Add machine" }).first().click();
   let dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("textbox", { name: "Machine type *" })).toBeVisible();
   await expect(dialog.getByRole("textbox", { name: "Notes" })).toHaveCount(0);

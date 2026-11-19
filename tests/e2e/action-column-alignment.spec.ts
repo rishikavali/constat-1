@@ -40,7 +40,6 @@ test("Actions headings share the button-group axis across record and Settings ta
   await openDemo(page);
   await addDailyWorkFixture(page);
   for (const path of [
-    "/machinery",
     "/work",
     "/custom-tracking/fixture-daily-work-metric",
     "/my-sites",
@@ -76,13 +75,13 @@ test("Actions headings share the button-group axis across record and Settings ta
   }
 
   await page.goto("/machinery");
-  await page.getByRole("button", { name: "Actions for Excavator 01" }).click();
-  await expect(page.getByRole("menuitem", { name: "Edit" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "View Excavator 01" }).click();
+  await expect(page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Edit machine" })).toBeVisible();
+  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Close" }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/machinery");
-  await page.getByRole("button", { name: "Actions for Excavator 01" }).click();
-  await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
+  await page.getByRole("button", { name: "View Excavator 01" }).click();
+  await expect(page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Delete machine" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
