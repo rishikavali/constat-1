@@ -2,7 +2,7 @@
 import { SmartSelect } from "./smart-select";
 
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
-import { CompactRecordActions } from "./compact-record-actions";
+import { RecordViewActions } from "./record-view-actions";
 import { businessDay } from "@/lib/entry-edit-window";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -30,7 +30,7 @@ import { recordFieldColumns, recordedFieldLabel, recordedFields, recordedFieldVa
 import { newId } from "@/lib/id";
 import { useStore } from "./store";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
-import { WorkspaceHeaderControls } from "./overview-header";
+import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { Badge, Button, Field, Modal, ModalDismiss, PageHeading, Table } from "./ui";
 import { TrackingWorkspaceSettings } from "./tracking-workspace";
@@ -463,6 +463,7 @@ export function CustomTrackingPage({
     CustomTrackingEntry | "new" | null
   >(null);
   const [view, setView] = useState<CustomTrackingEntry | null>(null);
+  const viewWindow = useEntryWindow(view ?? undefined, !!view && !readOnly);
   const [archiveTarget, setArchiveTarget] = useState<CustomTrackingEntry | null>(null);
   const [archiveSaving, setArchiveSaving] = useState(false);
   const [archiveError, setArchiveError] = useState("");
@@ -493,6 +494,7 @@ export function CustomTrackingPage({
       await saveOperationalRecord("customTrackingEntries", { ...archiveTarget,
         archivedAt: archiveTarget.archivedAt ? null : new Date().toISOString(), updatedAt: new Date().toISOString() });
       toast.success(archiveTarget.archivedAt ? "Record restored to dropdown choices." : "Record archived. Earlier selections remain readable.");
+      setView(null);
       setArchiveTarget(null);
     } catch (caught) {
       setArchiveError(caught instanceof Error ? caught.message : "Could not update this record.");
@@ -509,19 +511,11 @@ export function CustomTrackingPage({
   if (definition && isCustomMaterial(db, definition)) return <CustomMaterialRecordsPage definition={definition} />;
   return (
     <>
-      {definition && <PageHeading
-        title={definition.name}
-        description={definition.description || "Enter and review this site's records."}
-        action={<WorkspaceHeaderControls action={
-          !readOnly && definition.status === "Active" ? (
-            <Button
-              onClick={() => setEntryEditor("new")}
-            >
-              <Plus size={16} /> Add record
-            </Button>
-          ) : undefined
-        } />}
-      />}
+      {definition && <>
+        <RegisterHeader title={definition.name} description={definition.description || "Enter and review this site's records."} />
+        <RegisterToolbar action={!readOnly && definition.status === "Active" &&
+          <Button onClick={() => setEntryEditor("new")}><Plus size={16} /> Add record</Button>} />
+      </>}
       {!definition ? (
         <TrackingWorkspaceSettings
           key={projectId}
@@ -555,6 +549,7 @@ export function CustomTrackingPage({
             <Table
               className={`custom-record-table${columns.length <= 2 ? " custom-record-table-compact" : ""}`}
               rows={entries}
+              rowView={{ label: row => `View ${definition.name} ${displayDate(row.date)}`, open: setView }}
               recordList={{
                 totalCount: viewableRecordCount(scopedEntries, minimumDate),
                 periodCount: entries.length,
@@ -571,19 +566,10 @@ export function CustomTrackingPage({
                 ...columns.map((column: RecordedField) => ({
                   id: column.key,
                   title: column.heading,
+                  role: column.parameter.dataType === "date" ? "date" as const : "data" as const,
                   className: column.parameter.dataType === "number" ? "custom-record-numeric" : "custom-record-value",
                   render: (row: CustomTrackingEntry) => displayValue(recordedFieldValue(row, definition, column), column.parameter, db, projectId, permittedMetricIds),
                 })),
-                {
-                  id: "record-actions",
-                  title: "Actions",
-                  render: (row: CustomTrackingEntry) => (
-                    <CompactRecordActions name={`${definition.name} ${displayDate(row.date)}`} record={row} onView={() => setView(row)}
-                      onEdit={readOnly ? undefined : () => setEntryEditor(row)}
-                      onArchive={!readOnly && usedAsList && !row.archivedAt ? () => setArchiveTarget(row) : undefined}
-                      onRestore={!readOnly && usedAsList && row.archivedAt ? () => setArchiveTarget(row) : undefined} />
-                  ),
-                },
               ]}
               empty="No records in this period"
               illustration={db.customTrackingEntries.some((row) => row.projectId === projectId && row.definitionId === metricId)
@@ -619,7 +605,12 @@ export function CustomTrackingPage({
               </div>;
             })}
           </dl>
-          <div className="form-actions"><ModalDismiss><Button type="button" variant="secondary">Close</Button></ModalDismiss></div>
+          <RecordViewActions record={view} onClose={() => setView(null)}
+            onEdit={readOnly ? undefined : () => { setEntryEditor(view); setView(null); }}>
+            {!readOnly && !viewWindow.locked && usedAsList && <Button variant="secondary" onClick={() => setArchiveTarget(view)}>
+              {view.archivedAt ? "Restore record" : "Archive record"}
+            </Button>}
+          </RecordViewActions>
         </Modal>
       )}
       {archiveTarget && <Modal open title={archiveTarget.archivedAt ? "Restore record to dropdown choices?" : "Archive record?"}

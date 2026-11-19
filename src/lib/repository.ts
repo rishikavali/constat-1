@@ -343,6 +343,13 @@ export class Repository {
     this.assertRecord(record, collection);
     const oldRecord = this.db[collection].find((r) => r.id === record.id);
     if (oldRecord) this.assertRecord(oldRecord, collection);
+    if (collection === "storeUsage") {
+      const usage = record as RecordFor<"storeUsage">;
+      const previous = oldRecord as RecordFor<"storeUsage"> | undefined;
+      if (usage.used === "No" && ((usage.quantity !== null && usage.quantity !== previous?.quantity) ||
+        (usage.team.trim() && usage.team !== previous?.team) || (usage.workArea.trim() && usage.workArea !== previous?.workArea)))
+        throw new Error("Only previously saved details can be kept for an unused item.");
+    }
     if (collection === "trackingWorkspaces") {
       validateDefaultConfiguration(this.db, record.id, record as RecordFor<"trackingWorkspaces">);
       // Snapshot legacy definitions before any site configuration changes.
@@ -490,6 +497,8 @@ export class Repository {
     if (
       collection === "storeItems" &&
       (next.storeUsage.some((r) => r.storeItemId === id) ||
+        next.defaultTrackingEntries.some((r) => r.projectId === (record as RecordFor<"storeItems">).projectId &&
+          r.metricId === "stores" && r.values.storeItemId === id) ||
         next.issues.some((r) => r.storeItemId === id))
     )
       throw new Error(

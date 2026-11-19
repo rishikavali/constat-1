@@ -431,6 +431,8 @@ export function SearchInput({
     </div>
   );
 }
+type TableColumnRole = "serial" | "date" | "actions" | "data";
+
 export function Table<T extends { id: string }>({
   rows,
   columns,
@@ -446,12 +448,11 @@ export function Table<T extends { id: string }>({
   showAdditionalFields = true,
   footerOutside = false,
   recordNoun = "record",
-  tableHeader,
+  rowView,
   tableFooter,
-  paginationAction,
 }: {
   rows: T[];
-  columns: { id?: string; title: string; className?: string; render: (row: T, index: number) => React.ReactNode }[];
+  columns: { id?: string; title: string; className?: string; role?: TableColumnRole; render: (row: T, index: number) => React.ReactNode }[];
   className?: string;
   empty?: string;
   emptyDescription?: string;
@@ -464,15 +465,19 @@ export function Table<T extends { id: string }>({
   showAdditionalFields?: boolean;
   footerOutside?: boolean;
   recordNoun?: string;
-  tableHeader?: React.ReactNode;
+  rowView?: { label: (row: T) => string; open: (row: T) => void };
   tableFooter?: React.ReactNode;
-  paginationAction?: React.ReactNode;
 }) {
   const [page, setPage] = useState(0);
   const display=useTrackingDisplay();
   const displayedColumns = showAdditionalFields && display && defaultExtraParameters(display.config).length && rows.some(row=>defaultRecordSupports(display,row as unknown as Record<string,unknown>))
-    ? [...columns.filter(c=>c.title!=="Actions"),{id:"tracking-values",title:"Additional fields",className:undefined,render:(row:T)=><TrackingRecordValues record={row as unknown as {trackingValues?:Record<string,string>}}/>},...columns.filter(c=>c.title==="Actions")]
+    ? [...columns.filter(c=>c.title!=="Actions"),{id:"tracking-values",title:"Additional fields",className:undefined,role:"data" as const,render:(row:T)=><TrackingRecordValues record={row as unknown as {trackingValues?:Record<string,string>}}/>},...columns.filter(c=>c.title==="Actions")]
     : columns;
+  const tableColumns = displayedColumns.map(column => ({
+    ...column,
+    role: column.role ?? (column.title === "Sl. No." ? "serial" : column.title === "Date" ? "date" :
+      ["Actions", "View", ""].includes(column.title) ? "actions" : "data"),
+  }));
   const count = Math.ceil(rows.length / pageSize);
   const current = Math.min(page, Math.max(0, count - 1));
   const emptyKind = recordList ? recordListEmptyKind(rows.length, recordList) : null;
@@ -490,7 +495,6 @@ export function Table<T extends { id: string }>({
       <span>Page {current + 1} of {count}</span>
       <Button variant="secondary" aria-label="Next page" disabled={current + 1 >= count} onClick={() => setPage(current + 1)}><ChevronRight size={16} /></Button>
     </div>}
-    {paginationAction}
   </div>;
   if (!rows.length)
     return (
@@ -499,26 +503,29 @@ export function Table<T extends { id: string }>({
           <Empty title={recordEmpty?.title ?? empty} description={recordEmpty?.description ?? emptyDescription}
             action={recordEmpty?.action ?? action} illustration={emptyKind && emptyKind !== "entries" ? undefined : illustration} />
         </div>
-        {footerOutside && <div className="table-external-pagination empty-count"><span>0 {recordNoun}s</span>{paginationAction}</div>}
+        {footerOutside && <div className="table-external-pagination empty-count"><span>0 {recordNoun}s</span></div>}
       </>
     );
   return (
     <>
     <div className={clsx("panel table-panel", mobileCard && !preserveDesktopTable && "compact-record-table", className)}>
       <div className="table-scroll">
-        <table>
-          {tableHeader ?? <thead>
+        <table className="workspace-table">
+          <thead>
             <tr>
-              {displayedColumns.map((c) => (
-                <th key={c.id ?? c.title} className={clsx(c.className, c.title === "Actions" && "table-action-column")}>{trackingFieldLabel(display,c.title)}</th>
+              {tableColumns.map((c) => (
+                <th key={c.id ?? c.title} scope="col" className={clsx(c.className, c.title === "Actions" && "table-action-column")}>{trackingFieldLabel(display,c.title)}</th>
               ))}
             </tr>
-          </thead>}
+          </thead>
           <tbody>
             {rows.slice(current * pageSize, current * pageSize + pageSize).map((row, index) => (
-              <tr key={row.id}>
-                {displayedColumns.map((c) => (
-                  <td key={c.id ?? c.title} className={clsx(c.className, c.title === "Actions" && "table-action-column")}>{c.render(row, current * pageSize + index)}</td>
+              <tr key={row.id} className={rowView && "workspace-record-row"}>
+                {tableColumns.map((c, columnIndex) => (
+                  <td key={c.id ?? c.title} data-table-column={c.role === "data" ? undefined : c.role} className={clsx(c.className, c.title === "Actions" && "table-action-column")}>
+                    {columnIndex === 0 && rowView && <RecordRowTrigger label={rowView.label(row)} onOpen={() => rowView.open(row)} />}
+                    {c.render(row, current * pageSize + index)}
+                  </td>
                 ))}
               </tr>
             ))}
@@ -528,7 +535,10 @@ export function Table<T extends { id: string }>({
       </div>
       {mobileCard && <div className="compact-record-cards">
         {rows.slice(current * pageSize, current * pageSize + pageSize).map((row) =>
-          <div className="compact-record-card" key={row.id}>{mobileCard(row)}</div>
+          <div className={clsx("compact-record-card", rowView && "workspace-record-row")} key={row.id}>
+            {rowView && <RecordRowTrigger label={rowView.label(row)} onOpen={() => rowView.open(row)} />}
+            {mobileCard(row)}
+          </div>
         )}
       </div>}
       {!footerOutside && footer}
@@ -536,6 +546,9 @@ export function Table<T extends { id: string }>({
     {footerOutside && footer}
     </>
   );
+}
+export function RecordRowTrigger({ label, onOpen }: { label: string; onOpen: () => void }) {
+  return <button type="button" className="workspace-record-trigger" aria-label={label} onClick={onOpen} />;
 }
 export function Field({
   label,

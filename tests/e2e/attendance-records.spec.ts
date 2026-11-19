@@ -10,7 +10,8 @@ test("attendance starts with daily records and supports view, mark, edit and can
   await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
   const firstDay = page.locator(".attendance-days-table tbody tr").first();
   await expect(firstDay).toBeVisible();
-  await expect(page.locator(".attendance-days-table th[scope=colgroup]")).toHaveText(["Technical employees", "Non-technical employees"]);
+  await expect(page.locator(".attendance-days-table thead tr")).toHaveCount(1);
+  await expect(page.locator(".attendance-days-table thead th")).toHaveText(["Sl. No.", "Date", "Total present", "Total absent"]);
   await expect(firstDay.locator("td").first()).toHaveText("1");
   await firstDay.getByRole("button", { name: "View record" }).click();
   await expect(page.locator(".attendance-day-view")).toBeVisible();
@@ -32,11 +33,13 @@ test("attendance starts with daily records and supports view, mark, edit and can
   await expect(row).toHaveCount(1);
   const savedCount = await row.locator("td").nth(2).innerText();
   await expect(row.locator("td").nth(3)).toHaveText("0");
-  await row.getByRole("button", { name: "Edit record" }).click();
+  await row.getByRole("button", { name: "View record" }).press("Enter");
+  await page.getByRole("button", { name: "Edit record" }).click();
   await expect(page.getByRole("button", { name: "Mark all present" })).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(row.locator("td").nth(2)).toHaveText(savedCount);
-  await row.getByRole("button", { name: "Edit record" }).click();
+  await row.getByRole("button", { name: "View record" }).press("Enter");
+  await page.getByRole("button", { name: "Edit record" }).click();
   await page.getByRole("group", { name: /Attendance for/ }).first().getByRole("button", { name: "Absent" }).click();
   await page.getByRole("button", { name: "Save attendance" }).click();
   await expect(row).toHaveCount(1);
@@ -47,6 +50,14 @@ test("employee without attendance access cannot open attendance records directly
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Employee" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+  await page.evaluate(() => {
+    const key = "constat.accounts.v1";
+    const accounts = JSON.parse(localStorage.getItem(key)!);
+    const membership = accounts.memberships.find((row: { userId: string }) => row.userId === "user-demo-employee");
+    membership.trackingMetricIds = [];
+    membership.trackingViewMetricIds = ["attendance"];
+    localStorage.setItem(key, JSON.stringify(accounts));
+  });
   await page.goto("/attendance");
   await expect(page.locator(".attendance-days-table tbody tr").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "View record" }).first()).toBeVisible();

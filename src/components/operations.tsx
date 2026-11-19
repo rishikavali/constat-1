@@ -2,32 +2,27 @@
 import { SmartSelect } from "./smart-select";
 import { useTabMotion } from "./interaction-motion";
 import { Suspense, useContext, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
-import { toast } from "sonner";
 import { RecordFor } from "@/lib/models";
 import { fields } from "./form-fields";
-import { inRange, today, number, money, displayDate } from "@/lib/format";
+import { inRange, today, number, displayDate } from "@/lib/format";
 import { operationsStatistics } from "@/lib/operations-statistics";
 import { canWrite } from "@/lib/permissions";
 import { useStore } from "./store";
 import {
   Badge,
   Button,
-  Confirm,
   Modal,
-  PageHeading,
   SearchInput,
   Stat,
   Table,
 } from "./ui";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
-import { WorkspaceHeaderControls } from "./overview-header";
+import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { RecordForm } from "./record-form";
 import { RecordDefinitionBoundary, useLegacyHistory, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
-import { RowActions } from "./records";
 import {
   OperationKind,
   OperationRecord,
@@ -38,14 +33,14 @@ import {
 } from "./operation-config";
 import { OperationChart } from "./operation-charts";
 import { CloudMediaImage } from "./cloud-media";
-import { CompactRecordActions } from "./compact-record-actions";
+import { RecordViewActions } from "./record-view-actions";
 import { SiteReadOnlyContext } from "./site-read-only";
 export function OperationsModule({
   module,
   projectId,
   companyId,
 }: {
-  module: "stores" | "work" | "accounts" | "issues" | "concrete";
+  module: "stores" | "work" | "issues" | "concrete";
   projectId: string;
   companyId: string;
 }) {
@@ -63,12 +58,7 @@ export function OperationsModule({
             { key: "workLogs", label: "Work log" },
             { key: "workActivities", label: "Activity types" },
           ]
-        : module === "accounts"
-          ? [
-              { key: "accounts", label: "Entries" },
-              { key: "accountCategories", label: "Categories" },
-            ]
-          : [{ key: module, label: module }];
+        : [{ key: module, label: module }];
   const [tab, setTab] = useState<OperationKind>(tabs[0].key);
   const activeTab = tabs.some(t => t.key === tab) ? tab : tabs[0].key;
   const tabReadOnly = module === "stores" && trackingMetricIds !== null &&
@@ -112,10 +102,8 @@ function OperationsPage({
   const [filter, setFilter] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<OperationRecord | "new" | null>(null),
     [view, setView] = useState<OperationRecord | null>(null),
-    [deleting, setDeleting] = useState<OperationRecord | null>(null),
     [photo, setPhoto] = useState("");
-  const [deleteBusy, setDeleteBusy] = useState(false);
-  const master = ["storeItems", "workActivities", "accountCategories"].includes(
+  const master = ["storeItems", "workActivities"].includes(
     kind,
   );
   const writable = !readOnly && canWrite(role, kind);
@@ -162,46 +150,21 @@ function OperationsPage({
       ? ["storeItemId", "used"]
       : kind === "workLogs"
         ? ["activityId", "status"]
-        : kind === "accounts"
-          ? ["type", "categoryId", "paymentMode"]
-          : kind === "issues"
-            ? ["type", "severity", "status"]
-            : kind === "concrete"
-              ? ["area"]
-              : ["status"];
-  const columns: { title: string; className?: string; render: (row: OperationRecord) => React.ReactNode }[] = operationColumns(kind, db, setPhoto);
+        : kind === "issues"
+          ? ["type", "severity", "status"]
+          : kind === "concrete"
+            ? ["area"]
+            : ["status"];
+  const columns = operationColumns(kind, db, setPhoto);
   const polishedRecords = kind === "storeUsage" || kind === "issues" || kind === "workLogs";
-  columns.push({
-    title: "Actions",
-    render: (r) => (
-      polishedRecords ? <CompactRecordActions
-        name={kind === "issues" ? `issue ${value(r, "title")}` :
-          kind === "workLogs" ? `work entry ${displayDate(value(r, "date"))}` :
-          `store usage for ${relationName(db, "storeItemId", value(r, "storeItemId"))} on ${displayDate(value(r, "date"))}`}
-        record={r}
-        onView={() => setView(r)}
-        onEdit={writable ? () => setEditing(r) : undefined}
-        onDelete={writable ? () => setDeleting(r) : undefined}
-      /> : <RowActions
-        record={r}
-        onView={() => setView(r)}
-        onEdit={writable ? () => setEditing(r) : undefined}
-        onDelete={writable ? () => setDeleting(r) : undefined}
-      />
-    ),
-  });
+  const recordLabel = (row: OperationRecord) => "title" in row ? row.title : "name" in row ? row.name :
+    `${singular.toLowerCase()} on ${displayDate(row.date)}`;
   const addAction = writable && <Button disabled={legacyOnly && !master} onClick={() => setEditing("new")}><Plus size={16} />Add {singular}</Button>;
   return (
     <>
-      <PageHeading
-        title={title} description={description}
-        action={!master ? <WorkspaceHeaderControls action={addAction} /> : addAction}
-      />
-      {kind === "accounts" && (
-        <p className="period-summary">
-          <Link href="/accounts">Back to Daily Expenses</Link>
-        </p>
-      )}
+      <RegisterHeader title={title} description={description} dateControl={master ? null : undefined} />
+      <RegisterToolbar action={addAction} search={<SearchInput
+        value={search} onChange={setSearch} placeholder={`Search ${title.toLowerCase()}…`} />} />
       {master && !writable && (
         <p className="info-note">
           Employee view: inventory and configuration are read-only. Use the
@@ -250,33 +213,6 @@ function OperationsPage({
           <Stat label="Ongoing" value={s.ongoing} />
         </div>
       )}
-      {kind === "accounts" && (
-        <>
-          <div className="stats-grid three">
-            <Stat
-              label="Expenses"
-              value={money(s.expenses)}
-              detail="Matching filters"
-            />
-            <Stat
-              label="Receipts"
-              value={money(s.receipts)}
-              detail="Matching filters"
-            />
-            <Stat
-              label="Net cash movement"
-              value={money(s.net)}
-              detail="Receipts − expenses"
-            />
-          </div>
-          <p className="period-summary">
-            Today: expenses {money(nowStats.expenses)} · receipts{" "}
-            {money(nowStats.receipts)}. This month: expenses{" "}
-            {money(nowStats.monthlyExpenses)} · receipts{" "}
-            {money(nowStats.monthlyReceipts)}.
-          </p>
-        </>
-      )}
       {kind === "issues" && (
         <div className="stats-grid four">
           <Stat label="Open issues" value={s.open} detail="Matching filters" />
@@ -309,11 +245,6 @@ function OperationsPage({
         </div>
       )}
       <div className={polishedRecords ? "filters polished-operation-filters" : "filters"}>
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder={`Search ${title.toLowerCase()}…`}
-        />
         <div className="operation-filter-fields">
         {filterKeys.map((key) => {
           const f = fields[kind]?.find((f) => f.key === key);
@@ -327,7 +258,7 @@ function OperationsPage({
               value={filter[key] ?? ""}
               onChange={(e) => setFilter({ ...filter, [key]: e.target.value })}
             >
-              <option value="">{kind === "storeUsage" ? (key === "storeItemId" ? "All store items" : "All usage statuses") : kind === "issues" ? ({ type: "All issue types", severity: "All severities", status: "All statuses" } as Record<string, string>)[key] : kind === "workLogs" ? (key === "activityId" ? "All activity types" : "All statuses") : `All ${key === "categoryId" ? "categories" : key === "paymentMode" ? "payment modes" : f?.label.toLowerCase() ?? key}`}</option>
+              <option value="">{kind === "storeUsage" ? (key === "storeItemId" ? "All store items" : "All usage statuses") : kind === "issues" ? ({ type: "All issue types", severity: "All severities", status: "All statuses" } as Record<string, string>)[key] : kind === "workLogs" ? (key === "activityId" ? "All activity types" : "All statuses") : `All ${f?.label.toLowerCase() ?? key}`}</option>
               {options.map((o) => (
                 <option key={o} value={o}>
                   {key.endsWith("Id") ? relationName(db, key, o) : o}
@@ -346,7 +277,8 @@ function OperationsPage({
       <Table
         key={`${search}-${from}-${to}-${JSON.stringify(filter)}`}
         rows={rows}
-        recordList={kind === "accountCategories" ? undefined : {
+        rowView={{ label: row => `View ${recordLabel(row)}`, open: setView }}
+        recordList={{
           totalCount: viewableRecordCount(all, minimumDate),
           periodCount: periodRows.length,
           onClear: () => { setSearch(""); setFilter({}); },
@@ -361,19 +293,12 @@ function OperationsPage({
               <strong>{row.title}</strong>
               <span>{displayDate(row.date)} · {row.severity} · <Badge>{row.status}</Badge></span>
             </div>
-            <CompactRecordActions name={`issue ${row.title}`} record={row} onView={() => setView(row)}
-              onEdit={writable ? () => setEditing(row) : undefined}
-              onDelete={writable ? () => setDeleting(row) : undefined} />
           </div>;
           if (kind === "storeUsage" && "used" in row) return <div className="operation-mobile-row">
             <div className="operation-mobile-row-main">
               <strong>{relationName(db, "storeItemId", row.storeItemId)}</strong>
               <span>{displayDate(row.date)} · Used: {row.used} · Quantity: {storeUsageQuantity(db, String(row.quantity ?? ""), row.storeItemId)}</span>
             </div>
-            <CompactRecordActions name={`store usage for ${relationName(db, "storeItemId", row.storeItemId)} on ${displayDate(row.date)}`}
-              record={row} onView={() => setView(row)}
-              onEdit={writable ? () => setEditing(row) : undefined}
-              onDelete={writable ? () => setDeleting(row) : undefined} />
           </div>;
           return null;
         } : undefined}
@@ -423,16 +348,6 @@ function OperationsPage({
           </div>
         </div>
       )}
-      {kind === "accounts" && (
-        <div className="charts-grid">
-          <OperationChart
-            title="Daily site expenses"
-            data={s.trend}
-            dataKey="expenses"
-            unit="₹"
-          />
-        </div>
-      )}
       {kind === "storeUsage" && (
         <div className="charts-grid">
           <OperationChart
@@ -477,12 +392,6 @@ function OperationsPage({
           description="Saved details for this project."
         >
           <dl className="details">
-            {"entryNumber" in displayedView && (
-              <div>
-                <dt>Entry number</dt>
-                <dd>{displayedView.entryNumber}</dd>
-              </div>
-            )}
             {fields[kind]?.map((f) => {
               const v = value(displayedView, f.key);
               if (f.type === "photo")
@@ -516,6 +425,10 @@ function OperationsPage({
             })}
             <TrackingRecordValues record={displayedView} details/>
           </dl>
+          <RecordViewActions record={displayedView} deleteTitle={`Delete ${recordLabel(displayedView)}?`}
+            onClose={() => { setView(null); setDismissedIssueId(requestedIssueId); }}
+            onEdit={writable ? () => { setView(null); setDismissedIssueId(requestedIssueId); setEditing(displayedView); } : undefined}
+            onDelete={writable ? () => deleteOperationalRecord(kind, displayedView.id) : undefined} />
         </Modal></RecordDefinitionBoundary>
       )}
       {photo && (
@@ -532,28 +445,6 @@ function OperationsPage({
           />
         </Modal>
       )}
-      <Confirm
-        open={!!deleting}
-        onClose={() => setDeleting(null)}
-        title={`Delete ${singular.toLowerCase()}?`}
-        description="This permanently removes the record and recalculates statistics. Referenced inventory and configuration cannot be deleted."
-        busy={deleteBusy}
-        onConfirm={() =>
-          void (async () => {
-            if (!deleting || deleteBusy) return;
-            setDeleteBusy(true);
-            try {
-              await deleteOperationalRecord(kind, deleting.id);
-              setDeleting(null);
-              toast.success("Record deleted.");
-            } catch (e) {
-              toast.error(e instanceof Error ? e.message : "Could not delete.");
-            } finally {
-              setDeleteBusy(false);
-            }
-          })()
-        }
-      />
     </>
   );
 }

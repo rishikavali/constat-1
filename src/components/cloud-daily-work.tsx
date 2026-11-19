@@ -32,9 +32,9 @@ import { OperationsModule } from "./operations";
 import { useEntryWindow } from "./entry-edit-window";
 import { businessDay } from "@/lib/entry-edit-window";
 import { RowActions } from "./records";
-import { CompactRecordActions } from "./compact-record-actions";
+import { RecordViewActions } from "./record-view-actions";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
-import { WorkspaceHeaderControls } from "./overview-header";
+import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useStore } from "./store";
 import {
@@ -44,7 +44,6 @@ import {
   Field,
   Modal,
   ModalDismiss,
-  PageHeading,
   SearchInput,
   Stat,
   Table,
@@ -492,10 +491,14 @@ function WorkLogDetails({
   log,
   activities,
   onClose,
+  onEdit,
+  onDelete,
 }: {
   log: WorkLog;
   activities: WorkActivity[];
   onClose: () => void;
+  onEdit?: () => void;
+  onDelete?: () => Promise<void>;
 }) {
   const activity = activities.find((row) => row.id === log.activityId);
   return (
@@ -513,6 +516,8 @@ function WorkLogDetails({
         <div><dt><TrackingFieldLabel label="Notes"/></dt><dd>{log.notes || "—"}</dd></div>
       <TrackingRecordValues record={log} details/>
       </dl>
+      <RecordViewActions record={log} onClose={onClose} onEdit={onEdit} onDelete={onDelete}
+        deleteTitle={`Delete work entry on ${displayDate(log.date)}?`} />
     </Modal></RecordDefinitionBoundary>
   );
 }
@@ -542,7 +547,6 @@ function SupabaseDailyWorkPage({
   const [deletingActivity, setDeletingActivity] = useState<WorkActivity | null>(
     null,
   );
-  const [deletingLog, setDeletingLog] = useState<WorkLog | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [initializing, setInitializing] = useState(false);
   const readOnly = useStore().readOnly;
@@ -608,24 +612,17 @@ function SupabaseDailyWorkPage({
     setDeleteBusy(false);
   };
 
-  const deleteLog = async () => {
-    if (!deletingLog || deleteBusy) return;
-    setDeleteBusy(true);
+  const deleteLog = async (log: WorkLog) => {
     const result = await supabase
       .from("work_logs")
       .delete()
-      .eq("id", deletingLog.id)
+      .eq("id", log.id)
       .eq("organization_id", companyId)
       .eq("project_id", projectId)
       .select("id")
       .single();
-    if (result.error) toast.error(dailyWorkErrorMessage(result.error));
-    else {
-      setDeletingLog(null);
-      refreshDailyWork();
-      toast.success("Work entry deleted.");
-    }
-    setDeleteBusy(false);
+    if (result.error) throw new Error(dailyWorkErrorMessage(result.error));
+    refreshDailyWork();
   };
 
   return (
@@ -650,22 +647,24 @@ function SupabaseDailyWorkPage({
         </button>
       </div>
       <div className="tab-motion-body">
-      <PageHeading
+      <RegisterHeader
         title={tab === "logs" ? "Daily Work" : "Work Activity Types"}
         description={
           tab === "logs"
             ? "Record the construction work completed or underway on site."
             : "Configure the kinds of work recorded on this site."
         }
-        action={tab === "logs" ? <WorkspaceHeaderControls action={
-          tab === "logs" && !readOnly ? (
+        dateControl={tab === "logs" ? undefined : null}
+      />
+      <RegisterToolbar search={<SearchInput value={search} onChange={setSearch}
+        placeholder={tab === "logs" ? "Search work entries…" : "Search activities…"} />}
+        action={tab === "logs" ? !readOnly && (
             <Button
               onClick={() => setEditingLog("new")} disabled={readOnly || legacyOnly || (loading || !!error || !visibleActivities.some((row) => row.status === "Active"))}
             >
               <Plus size={16} /> Add Work Entry
             </Button>
-          ) : undefined
-        } /> : isAdmin ? (
+          ) : isAdmin ? (
             <Button
               onClick={() => setEditingActivity("new")}
               disabled={loading || !!error}
@@ -713,13 +712,6 @@ function SupabaseDailyWorkPage({
           />
         </div>
       )}
-      <div className="filters daily-work-record-filters">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder={tab === "logs" ? "Search work entries…" : "Search activities…"}
-        />
-      </div>
       {loading || !scoped ? (
         <div className="panel loading" role="status" aria-live="polite">
           <p>Loading Daily Work…</p>
@@ -735,6 +727,7 @@ function SupabaseDailyWorkPage({
           key={`${projectId}-logs-${search}-${from}-${to}`}
           className="daily-work-record-table"
           rows={filteredLogs}
+          rowView={{ label: log => `View work entry ${displayDate(log.date)}`, open: setViewingLog }}
           recordList={{ totalCount: viewableRecordCount(visibleLogs, minimumDate),
             periodCount: visibleLogs.filter((log) => inRange(log.date, from, to)).length,
             onClear: () => setSearch(""), onChangePeriod: openReportingPeriodSelector }}
@@ -755,6 +748,7 @@ function SupabaseDailyWorkPage({
             { title: "Location", render: (log) => log.location || "—" },
             {
               title: "Quantity",
+              className: "numeric-column",
               render: (log) =>
                 log.quantity === null ? "—" : `${number(log.quantity)} ${log.unit}`,
             },
@@ -762,18 +756,6 @@ function SupabaseDailyWorkPage({
             {
               title: "Description",
               render: (log) => <span className="truncate-note">{log.description}</span>,
-            },
-            {
-              title: "Actions",
-              render: (log) => (
-                <CompactRecordActions
-                  name={`work entry ${displayDate(log.date)}`}
-                  record={log}
-                  onView={() => setViewingLog(log)}
-                  onEdit={readOnly ? undefined : () => setEditingLog(log)}
-                  onDelete={readOnly ? undefined : () => setDeletingLog(log)}
-                />
-              ),
             },
           ]}
         />
@@ -828,6 +810,8 @@ function SupabaseDailyWorkPage({
           log={viewingLog}
           activities={visibleActivities}
           onClose={() => setViewingLog(null)}
+          onEdit={readOnly ? undefined : () => { setViewingLog(null); setEditingLog(viewingLog); }}
+          onDelete={readOnly ? undefined : () => deleteLog(viewingLog)}
         />
       )}
       <Confirm
@@ -836,14 +820,6 @@ function SupabaseDailyWorkPage({
         onConfirm={() => void deleteActivity()}
         title="Delete activity type?"
         description="Unused activities can be deleted. If this activity has work history, keep the history and mark the activity inactive instead."
-        busy={deleteBusy}
-      />
-      <Confirm
-        open={!!deletingLog}
-        onClose={() => !deleteBusy && setDeletingLog(null)}
-        onConfirm={() => void deleteLog()}
-        title="Delete work entry?"
-        description="This Daily Work record will be permanently removed."
         busy={deleteBusy}
       />
     </>

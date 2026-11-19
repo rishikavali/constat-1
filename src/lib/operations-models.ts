@@ -40,6 +40,7 @@ export const initialAccountCategories = [
   "Advance",
   "Other",
 ] as const;
+export const storeItemStatuses = ["Active", "Inactive", "Maintenance"] as const;
 export const storeItemSchema = z.object({
   ...projectBase,
   name: required,
@@ -47,28 +48,19 @@ export const storeItemSchema = z.object({
   specification: optional,
   totalQuantity: z.number().finite().min(0).max(1e9),
   unit: required,
-  status: z.enum(activeStatuses),
+  status: z.enum(storeItemStatuses),
   notes: optional,
 });
-export const storeUsageSchema = z
-  .object({
-    ...projectBase,
-    storeItemId: required,
-    date: daySchema,
-    used: z.enum(["Yes", "No"]),
-    quantity: optionalQuantity,
-    team: optional,
-    workArea: optional,
-    notes: optional,
-  })
-  .superRefine((r, ctx) => {
-    if (r.used === "No" && r.quantity !== null)
-      ctx.addIssue({
-        code: "custom",
-        path: ["quantity"],
-        message: "Quantity must be empty when equipment was not used.",
-      });
-  });
+export const storeUsageSchema = z.object({
+  ...projectBase,
+  storeItemId: required,
+  date: daySchema,
+  used: z.enum(["Yes", "No"]),
+  quantity: optionalQuantity,
+  team: optional,
+  workArea: optional,
+  notes: optional,
+});
 export const workActivitySchema = z.object({
   ...projectBase,
   name: required,

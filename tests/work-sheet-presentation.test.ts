@@ -18,7 +18,12 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("@/components/store", () => ({ useStore: () => state }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
-vi.mock("@/components/reporting-period", () => ({ useReportingPeriod: () => ({ from: "", to: "" }), ReportingDateRange: () => null }));
+vi.mock("@/components/reporting-period", () => ({
+  useLinkedReportingPeriod: () => {},
+  useReportingPeriod: () => ({ from: "", to: "", period: { preset: "All time" } }),
+  ReportingDateRange: () => null,
+  openReportingPeriodSelector: () => {},
+}));
 
 const render = () => renderToStaticMarkup(createElement(WorkSheetPage, { projectId: site, onOpenHistory: () => {} }));
 

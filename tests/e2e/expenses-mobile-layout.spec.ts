@@ -25,7 +25,7 @@ test("mobile expense register keeps bills, legacy details and period-filtered to
   await page.goto("/accounts");
   const table = page.locator(".daily-expenses-table");
   await setReportingPreset(page, "All time");
-  await expect(table.locator("thead th")).toHaveText(["Sl. No.", "Date", "Description", "Amount (₹)", "Bill", "Actions"]);
+  await expect(table.locator("thead th")).toHaveText(["Sl. No.", "Date", "Description", "Amount (₹)", "Bill"]);
   await expect(table.locator("tfoot")).toContainText("₹7,800");
   await expect(page.getByRole("tablist")).toHaveCount(0);
   await page.getByRole("button", { name: "Open bill" }).click();
@@ -38,7 +38,7 @@ test("mobile expense register keeps bills, legacy details and period-filtered to
   const details = page.getByRole("dialog", { name: "Expense details" });
   await expect(details).toContainText("LEGACY-02");
   await expect(details.getByRole("img")).toHaveCount(0);
-  await details.getByRole("button", { name: "Close" }).click();
+  await details.locator(".record-view-actions").getByRole("button", { name: "Close" }).click();
   await setReportingPreset(page, "7 days");
   await expect(oldRow).toHaveCount(0);
   await expect(table.locator("tfoot")).toContainText("₹7,600");
@@ -46,7 +46,10 @@ test("mobile expense register keeps bills, legacy details and period-filtered to
   await page.getByRole("textbox", { name: "Search expenses…" }).fill("Old transport");
   await expect(table.locator("tbody td").first()).toHaveText("1");
   await expect(table.locator("tfoot")).toContainText("₹200");
-  await expect(page.getByRole("link", { name: "Account history" })).toHaveAttribute("href", "/accounts/history");
+  await expect(page.getByRole("link", { name: "Account history" })).toHaveCount(0);
+  await page.goto("/accounts/history");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Go to dashboard" })).toBeVisible();
 });
 
 test("recording without categories requires a valid bill and keeps the draft on a bad photo", async ({ page }) => {

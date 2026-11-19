@@ -62,14 +62,14 @@ export function MySitesDirectory({ sites, currentSiteId, isAdmin, onAddSite, add
       <label className="my-sites-search"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search sites" placeholder="Search sites…" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} /></label>
     </div>
     <div className="tab-motion-body" id="my-sites-results" role="tabpanel" aria-labelledby={`my-sites-tab-${tab}`}>
-      {matchingSites.length ? <div className="site-directory"><table>
+      {matchingSites.length ? <div className="site-directory"><table className="workspace-table">
         <thead><tr><th>Site</th><th>Location</th><th>Start date</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>{visibleSites.map((site) => <tr key={site.id}>
           <td className="site-project-cell"><div className="site-project-name"><strong>{site.name}</strong>{currentSiteId === site.id && <span className="site-current-label">Current site</span>}</div>
             {isAdmin && site.status.toLowerCase() === "completed" && <Link href="/dashboard" onClick={() => onSelectSite(site)}>View history</Link>}
           </td>
           <td className="site-location-cell">{site.location}</td>
-          <td className="site-date-cell"><span className="mobile-site-date-label">Start date</span>{site.startDate}</td>
+          <td className="site-date-cell" data-table-column="date"><span className="mobile-site-date-label">Start date</span>{site.startDate}</td>
           {renderManagement(site)}
         </tr>)}</tbody>
       </table></div> : <div className="my-sites-empty" role="status">

@@ -55,7 +55,7 @@ test("saved usage remains usable while the fleet loads and after a fleet error",
     await search.fill("QA mixer");
     await row.getByRole("button", { name: /View QA mixer usage/ }).click();
     await expect(view).toContainText("10 → 18 h");
-    await view.getByRole("button", { name: "Edit usage", exact: true }).click();
+    await view.getByRole("button", { name: "Edit record", exact: true }).click();
     await expect(edit.getByRole("status")).toHaveText("Loading the site fleet…");
     await expect(edit.getByRole("button", { name: "Save changes" })).toHaveCount(0);
     await edit.getByRole("button", { name: "Cancel" }).click();
@@ -72,7 +72,7 @@ test("saved usage remains usable while the fleet loads and after a fleet error",
   await expect(heading.locator("p")).toHaveText(description);
   await page.goto(`/daily-machinery-usage?machineId=${machineId}&period=Custom&from=${day}&to=${day}&viewDate=${day}`);
   await expect(view).toContainText("10 → 18 h");
-  await view.getByRole("button", { name: "Edit usage", exact: true }).click();
+  await view.getByRole("button", { name: "Edit record", exact: true }).click();
   await expect(edit.getByRole("alert")).toContainText("Fleet temporarily unavailable");
   await edit.getByRole("button", { name: "Cancel" }).click();
   await expect(edit).toBeHidden();
@@ -89,7 +89,7 @@ test("saved usage remains usable while the fleet loads and after a fleet error",
   await add.getByRole("button", { name: "Cancel" }).click();
   await expect(add).toBeHidden();
   await row.getByRole("button", { name: /View QA mixer usage/ }).click();
-  await view.getByRole("button", { name: "Edit usage", exact: true }).click();
+  await view.getByRole("button", { name: "Edit record", exact: true }).click();
   await expect(edit.getByRole("combobox", { name: /Machine/ })).toHaveValue(machineId);
   await expect(edit.getByLabel(/Closing meter/)).toHaveValue("18");
 });
@@ -110,8 +110,8 @@ test("the usage register looks the same on direct, sidebar and history navigatio
     const image = await register.screenshot({ animations: "disabled" });
     await testInfo.attach(name, { body: image, contentType: "image/png" });
     const styles = await register.evaluate(element => [
-      ".dashboard-standing-filter-trigger", ".search-input", ".machinery-usage-toolbar .btn",
-      ".table-panel", "th", "td", ".machinery-usage-actions button",
+      ".dashboard-standing-filter-trigger", ".search-input", ".register-toolbar .btn",
+      ".table-panel", "th", "td", ".workspace-record-trigger",
     ].map(selector => {
       const target = element.querySelector(selector)!;
       const style = getComputedStyle(target);

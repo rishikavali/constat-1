@@ -19,7 +19,8 @@ import { savedAttendanceMarks } from "@/lib/attendance-overview";
 import { useStore } from "./store";
 import { attendanceChanged } from "@/lib/unsaved-changes";
 import { Badge, Button, Confirm, Empty, Modal, PageHeading, Stat, Table, UnsavedChangesPrompt } from "./ui";
-import { WorkspaceHeaderControls } from "./overview-header";
+import { RegisterHeader, RegisterToolbar } from "./overview-header";
+import { RecordViewActions } from "./record-view-actions";
 import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
 type AttendancePerson = Pick<TechnicalEmployee, "id" | "name" | "designation" | "employeeType" | "status">;
@@ -89,8 +90,6 @@ export function AttendancePage({ projectId }: { projectId: string }) {
   const selected = attendanceRecords.filter((row) => row.projectId === projectId && row.date === date);
   const filteredPerson = employeeId ? people.find(person => person.id === employeeId) : null;
   const visiblePeople = employeeId ? people.filter(person => person.id === employeeId) : people;
-  const listRows = days.map(day => ({ ...day, groups: attendanceDayGroups(day, visiblePeople, false) }));
-  const viewWindow = useEntryWindow({ date });
   const openMark = (nextDate: string) => {
     setDate(nextDate);
     setOpenedDate(nextDate);
@@ -114,17 +113,17 @@ export function AttendancePage({ projectId }: { projectId: string }) {
     <Link className="btn btn-secondary" href="/employees"><Users size={16} />Manage employees</Link> : null;
   return (
     <div className="attendance-page">
-      <PageHeading
+      {mode === "list" ? <>
+        <RegisterHeader title="Daily Attendance" description="Review and mark attendance for your site team." />
+        <RegisterToolbar search={manageEmployees}
+          action={!readOnly && <Button onClick={() => openMark(businessDay())}><Plus size={16} />Mark attendance</Button>} />
+      </> : <PageHeading
         title="Daily Attendance"
         description="Review and mark attendance for your site team."
-        action={mode === "list" ? <WorkspaceHeaderControls action={<div className="attendance-page-actions">
-          {manageEmployees}
-          {!readOnly && <Button onClick={() => openMark(businessDay())}><Plus size={16} />Mark attendance</Button>}
-        </div>} /> : mode === "view" ? <div className="attendance-page-actions">
+        action={mode === "view" ? <div className="attendance-page-actions">
           <Button variant="secondary" onClick={() => setMode("list")}><ArrowLeft size={16} />Back to records</Button>
-          {!readOnly && !viewWindow.locked && <Button onClick={() => openMark(date)}>Edit attendance</Button>}
         </div> : undefined}
-      />
+      />}
       {employeeId && <div className="attendance-employee-filter" role="status">
         <span>Employee: <strong>{filteredPerson?.name ?? "Saved employee"}</strong></span>
         <Link href="/attendance">Clear employee filter</Link>
@@ -133,7 +132,8 @@ export function AttendancePage({ projectId }: { projectId: string }) {
         <Table
           key={`${projectId}:${employeeId}:${from}:${to}`}
           className="attendance-days-table workforce-register-table work-value-table"
-          rows={listRows}
+          rows={days}
+          rowView={{ label: () => "View record", open: day => openDay(day, "view") }}
           footerOutside
           showAdditionalFields={false}
           recordList={{ totalCount: viewableRecordCount(allDays, minimumDate), periodCount: days.length,
@@ -141,43 +141,19 @@ export function AttendancePage({ projectId }: { projectId: string }) {
           action={!readOnly ? <Button onClick={() => openMark(businessDay())}>Mark attendance</Button> : undefined}
           empty="No attendance recorded for this period."
           emptyDescription="Choose another period or mark attendance for a day."
-          tableHeader={<>
-            <colgroup><col className="attendance-serial-column" /><col className="attendance-date-column" /></colgroup>
-            <colgroup span={2} />
-            <colgroup span={2} />
-            <colgroup><col className="attendance-actions-column" /></colgroup>
-            <thead>
-              <tr>
-                <th scope="col" rowSpan={2}>Sl. No.</th>
-                <th scope="col" rowSpan={2}>Date</th>
-                <th scope="colgroup" colSpan={2}>Technical employees</th>
-                <th scope="colgroup" colSpan={2}>Non-technical employees</th>
-                <th scope="col" rowSpan={2} className="table-action-column">Actions</th>
-              </tr>
-              <tr>
-                <th scope="col" className="work-numeric">Present</th>
-                <th scope="col" className="work-numeric">Absent</th>
-                <th scope="col" className="work-numeric">Present</th>
-                <th scope="col" className="work-numeric">Absent</th>
-              </tr>
-            </thead>
-          </>}
           columns={[
             { title: "Sl. No.", className: "work-serial", render: (_day, index) => index + 1 },
-            { title: "Date", render: (day) => <div>{displayDate(day.date)}
-              {day.groups.unknown.present + day.groups.unknown.absent > 0 &&
-                <small className="attendance-unclassified">{day.present} present · {day.absent} absent overall; classification unavailable for some saved marks</small>}
-            </div> },
-            { id: "technical-present", title: "Present", className: "work-numeric", render: (day) => <strong>{day.groups.technical.present}</strong> },
-            { id: "technical-absent", title: "Absent", className: "work-numeric", render: (day) => day.groups.technical.absent },
-            { id: "non-technical-present", title: "Present", className: "work-numeric", render: (day) => <strong>{day.groups.nonTechnical.present}</strong> },
-            { id: "non-technical-absent", title: "Absent", className: "work-numeric", render: (day) => day.groups.nonTechnical.absent },
-            { title: "Actions", render: (day) => <AttendanceRecordActions date={day.date}
-              onView={() => openDay(day, "view")} onEdit={!readOnly ? () => openDay(day, "mark") : undefined} /> },
+            { title: "Date", render: (day) => displayDate(day.date) },
+            { title: "Total present", className: "work-numeric", render: (day) => day.present },
+            { title: "Total absent", className: "work-numeric", render: (day) => day.absent },
           ]}
         />
       </div>
-      {mode === "view" && (rosterLoading ? <p role="status">Loading attendance details…</p> : rosterError ? <p role="alert">Attendance details could not be loaded: {rosterError} <Button variant="secondary" onClick={() => { setCloudRoster(null); setRosterRequest(value => value + 1); }}>Retry</Button></p> : <AttendanceDayView projectId={projectId} date={date} entries={selected} people={visiblePeople} rosterKnown={fullRoster && !employeeId && date === businessDay()} />)}
+      {mode === "view" && (rosterLoading ? <p role="status">Loading attendance details…</p> : rosterError ? <p role="alert">Attendance details could not be loaded: {rosterError} <Button variant="secondary" onClick={() => { setCloudRoster(null); setRosterRequest(value => value + 1); }}>Retry</Button></p> : <>
+        <AttendanceDayView projectId={projectId} date={date} entries={selected} people={visiblePeople} rosterKnown={fullRoster && !employeeId && date === businessDay()} />
+        <RecordViewActions record={{ date }} onClose={() => setMode("list")}
+          onEdit={!readOnly ? () => openMark(date) : undefined} />
+      </>)}
       {mode === "mark" && <Modal open title={selected.length ? "Edit attendance" : "Mark attendance"} onBeforeClose={beforeMarkClose} onClose={() => setMode("list")} className="attendance-mark-modal">{rosterLoading ? <p role="status">Loading employees…</p> : rosterError ? <p role="alert">Employees could not be loaded: {rosterError} <Button variant="secondary" onClick={() => { setCloudRoster(null); setRosterRequest(value => value + 1); }}>Retry</Button></p> : <DailyAttendance
         key={`${projectId}:${date}`}
         projectId={projectId}
@@ -206,14 +182,6 @@ export function AttendancePage({ projectId }: { projectId: string }) {
         }} />
     </div>
   );
-}
-function AttendanceRecordActions({ date, onView, onEdit }: { date: string; onView: () => void; onEdit?: () => void }) {
-  const { locked, message } = useEntryWindow({ date });
-  return <div className="attendance-record-actions">
-    <button type="button" className="work-item-open" aria-label="View record" onClick={onView}>View</button>
-    {onEdit && <button type="button" className="work-item-open" aria-label="Edit record" disabled={locked} onClick={onEdit}>Edit</button>}
-    {message && <small className="entry-window-notice">{message}</small>}
-  </div>;
 }
 function AttendanceDayView({projectId,date,entries,people,rosterKnown}:{projectId:string;date:string;entries:TechnicalAttendance[];people:AttendancePerson[];rosterKnown:boolean}) {
   const { db } = useStore();

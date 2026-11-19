@@ -121,9 +121,9 @@ describe("Extended V1 operations", () => {
     expect(() => repo.save("storeUsage", { ...entry, quantity: 4 })).toThrow(
       /Only 3/,
     );
-    expect(() =>
-      repo.save("storeUsage", { ...entry, used: "No", quantity: 2 }),
-    ).toThrow();
+    expect(() => repo.save("storeUsage", { ...entry, used: "No", quantity: 1 })).toThrow(/previously saved/);
+    repo.save("storeUsage", { ...entry, used: "No" });
+    expect(repo.getSnapshot().storeUsage).toContainEqual(expect.objectContaining({ id: entry.id, used: "No", quantity: 2 }));
     expect(() =>
       repo.save("storeItems", { ...db.storeItems[0], totalQuantity: 2 }),
     ).toThrow(/Super Admin/);

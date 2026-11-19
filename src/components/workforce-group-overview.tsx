@@ -1,8 +1,6 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { number } from "@/lib/format";
 import { withReportingPeriod, type ReportingPeriod } from "@/lib/reporting-period";
@@ -14,15 +12,10 @@ import { useStore } from "./store";
 import { CloudDomainGate } from "./cloud-domain";
 import { useReportingPeriod } from "./reporting-period";
 import { Button } from "./ui";
+import { SummaryRegisterHeading, SummaryRecordLink } from "./summary-register-link";
 
 type Person = Pick<TechnicalEmployee, "id" | "name" | "employeeType" | "status">;
 type RosterState = { key: string; people: Person[]; error: string };
-
-function SummaryHeading({ id, label, href }: { id: string; label: string; href: string }) {
-  return <h2 id={id} className="workforce-overview-heading">
-    <Link href={href}><span>{label}</span><ChevronRight size={18} aria-hidden="true" /></Link>
-  </h2>;
-}
 
 function EmployeeAttendanceSummary({ projectId, item, from, to, period }: {
   projectId: string; item: GroupMetric; from: string; to: string; period: ReportingPeriod;
@@ -71,18 +64,18 @@ function EmployeeAttendanceSummary({ projectId, item, from, to, period }: {
   }), { present: 0, absent: 0 });
   return <CloudDomainGate domains={["workforce", "customTracking"]}>
     <section className="workforce-overview-card" aria-labelledby="workforce-overview-attendance">
-      <SummaryHeading id="workforce-overview-attendance" label="Employee attendance" href={withReportingPeriod(item.href, period)} />
+      <SummaryRegisterHeading id="workforce-overview-attendance" label="Employee attendance" href={withReportingPeriod(item.href, period)} chevron />
       {!ready ? <p className="workforce-overview-feedback" role="status">Loading employees…</p> : scopedRoster?.error ?
         <div className="workforce-overview-feedback" role="alert">The attendance roster could not be loaded. {scopedRoster.error}
           <Button type="button" variant="secondary" onClick={() => { setRosterState(null); setAttempt(value => value + 1); }}>Retry</Button></div> :
-        <div className="workforce-overview-table-wrap work-value-table"><table className="workforce-overview-table">
+        <div className="workforce-overview-table-wrap work-value-table"><table className="workspace-table workforce-overview-table">
           <colgroup><col /><col /><col /><col /><col /></colgroup>
           <thead><tr><th scope="col">Sl. No.</th><th scope="col">Employee</th><th scope="col">Category</th>
             <th scope="col" className="workforce-overview-days">Present (days)</th>
             <th scope="col" className="workforce-overview-days">Absent (days)</th></tr></thead>
           <tbody>{rows.length ? rows.map((person, index) => <tr key={person.id}>
-            <td className="work-serial">{number(index + 1, 0)}</td>
-            <th scope="row" className="work-name"><Link href={withReportingPeriod(item.href, period, person.id)}>{person.name}</Link></th>
+            <td className="work-serial" data-table-column="serial">{number(index + 1, 0)}</td>
+            <th scope="row" className="work-name"><SummaryRecordLink href={withReportingPeriod(item.href, period, person.id)}>{person.name}</SummaryRecordLink></th>
             <td className="workforce-overview-category">{person.category}</td>
             <td className="workforce-overview-days">{number(person.present, 0)}</td>
             <td className="workforce-overview-days">{number(person.absent, 0)}</td>
@@ -102,7 +95,7 @@ function LabourSummary({ projectId, item, from, to, period }: {
   const summary = useMemo(() => workforceLabourDays(db, projectId, from, to), [db, projectId, from, to]);
   return <CloudDomainGate domains={["workforce", "customTracking"]}>
     <section className="workforce-overview-card" aria-labelledby="workforce-overview-labour">
-      <SummaryHeading id="workforce-overview-labour" label="Labour" href={withReportingPeriod(item.href, period)} />
+      <SummaryRegisterHeading id="workforce-overview-labour" label="Labour" href={withReportingPeriod(item.href, period)} chevron />
       <dl className="workforce-overview-labour-stats">
         <div><dt>Total labour</dt><dd><strong>{number(summary.total, 0)}</strong> <span>{summary.total === 1 ? "person-day" : "person-days"}</span></dd></div>
         <div><dt>Recorded days</dt><dd><strong>{number(summary.recordedDays, 0)}</strong> <span>{summary.recordedDays === 1 ? "day" : "days"}</span></dd></div>

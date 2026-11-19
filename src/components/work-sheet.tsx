@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
 import { customMetricSnapshot, customTrackingDefinitionSchema, customTrackingEntrySchema, entryParameterValues, type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/custom-tracking";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
-import { displayDate, money, number } from "@/lib/format";
+import { displayDate, inRange, money, number } from "@/lib/format";
 import { newId } from "@/lib/id";
 import { canWrite } from "@/lib/permissions";
 import { siteTrackingWorkspace } from "@/lib/tracking-workspace";
@@ -16,50 +16,161 @@ import { visibleWorkItems } from "@/lib/work-item-selection";
 import { setMetricRemoved } from "@/lib/tracking-removal";
 import { workItemCurrentRate, workItemPricedTotalsForRange, workItemTotals, workItemUnit, WORK_QUANTITY, WORK_QUANTITY_NONNEGATIVE_MESSAGE, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
 import { dashboardReportHref, reportLinkedDate } from "@/lib/daily-report-navigation";
-import { CompactRecordActions } from "./compact-record-actions";
+import { RecordViewActions } from "./record-view-actions";
 import { SmartSelect } from "./smart-select";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
-import { WorkspaceHeaderControls } from "./overview-header";
-import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
+import { RegisterHeader, RegisterToolbar } from "./overview-header";
+import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useStore } from "./store";
-import { Button, Field, Modal, PageHeading, Table } from "./ui";
-import { WorkValueTable } from "./work-value-table";
+import { Button, Field, Modal, PageHeading, SearchInput, Table } from "./ui";
 import { MetricForm } from "./custom-tracking";
 
 export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string; onOpenHistory: () => void }) {
-  const { db, role, readOnly, canViewWorkValues, trackingViewMetricIds, trackingMetricIds } = useStore();
+  useLinkedReportingPeriod();
+  const { db, role, readOnly, trackingViewMetricIds, trackingMetricIds } = useStore();
   const params = useSearchParams();
   const router = useRouter();
-  const { from, to } = useReportingPeriod();
+  const period = useReportingPeriod();
+  const linkedDate = reportLinkedDate(params, projectId);
+  const from = linkedDate ?? period.from;
+  const to = linkedDate ?? period.to;
   const [adding, setAdding] = useState(false);
+  const [search, setSearch] = useState("");
+  const [chooser, setChooser] = useState<"record" | "manage" | null>(null);
+  const [chosenId, setChosenId] = useState("");
+  const [managedItem, setManagedItem] = useState<CustomTrackingDefinition | null>(null);
+  const [view, setView] = useState<WorkEntryRow | null>(null);
+  const [editing, setEditing] = useState<{ definition: CustomTrackingDefinition; record?: CustomTrackingEntry } | null>(null);
   const config = defaultMetricConfiguration(db, projectId, "work-log");
   const viewMetricIds = trackingViewMetricIds ?? trackingMetricIds;
   const items = visibleWorkItems(db, projectId, viewMetricIds);
-  const selectedItem = items.find(item => item.definition.id === params.get("item"));
-  const openItem = (id: string) => router.push(`/work-log?item=${encodeURIComponent(id)}`, { scroll: false });
-  const closeItem = () => router.replace("/work-log", { scroll: false });
+  const itemId = params.get("item");
+  const selectedItem = items.find(item => item.definition.id === itemId);
+  const dropFilters = (...keys: string[]) => {
+    const query = new URLSearchParams(params.toString());
+    keys.forEach(key => query.delete(key));
+    router.replace(query.size ? `/work-log?${query}` : "/work-log", { scroll: false });
+  };
   const historical = db.defaultTrackingEntries.filter(entry => entry.projectId === projectId && entry.metricId === "work-log");
   const canViewHistory = viewMetricIds === null || viewMetricIds.includes("work-log");
   const canViewEarlierWork = viewMetricIds === null || viewMetricIds.includes("work");
   const canConfigure = !readOnly && role === "Super Admin";
+  const canRecord = (definition: CustomTrackingDefinition) => !readOnly && canWrite(role, "customTrackingEntries") &&
+    (trackingMetricIds === null || trackingMetricIds.includes(`custom:${definition.id}`));
+  const available = items.filter(item => (!itemId || item.definition.id === itemId) && canRecord(item.definition));
+  const byId = new Map(items.map(item => [item.definition.id, item]));
+  const allRows = db.customTrackingEntries.flatMap(record => {
+    const item = byId.get(record.definitionId);
+    return record.projectId === projectId && item && (!itemId || itemId === record.definitionId) && entryParameterValues(record)[WORK_REMOVED] !== "Yes"
+      ? [{ id: record.id, record, item }] : [];
+  });
+  const periodRows = allRows.filter(({ record }) => inRange(record.date, from, to));
+  const rows = periodRows.filter(({ record, item }) => [item.label, displayDate(record.date), workEntryUnit(record),
+    entryParameterValues(record)[WORK_REMARKS]].some(value => value?.toLowerCase().includes(search.trim().toLowerCase())))
+    .toSorted((a, b) => b.record.date.localeCompare(a.record.date) || b.record.createdAt.localeCompare(a.record.createdAt) || a.id.localeCompare(b.id));
+  const options = chooser === "manage" ? items : available;
+  const openChooser = (kind: "record" | "manage") => {
+    const choices = kind === "record" ? available : selectedItem ? [selectedItem] : items;
+    if (choices.length === 1) {
+      if (kind === "record") setEditing({ definition: choices[0].definition });
+      else setManagedItem(choices[0].definition);
+    } else {
+      setChosenId("");
+      setChooser(kind);
+    }
+  };
+  const rateRequested = canConfigure && params.get("rate") === "1";
   return <div className="work-records-page work-sheet-page">
-    <PageHeading title={config.name} description="Review work executed by item."
-      action={<WorkspaceHeaderControls action={canConfigure && items.length ?
-        <Button onClick={() => setAdding(true)}><Plus size={16} />Add work item</Button> : undefined} />} />
+    <RegisterHeader title={config.name} description="Record and review quantities executed for this site." dateControl={linkedDate ? null : undefined} />
+    <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search work entries…" />}
+      action={available.length > 0 && <Button onClick={() => openChooser("record")}><Plus size={16} />Add entry</Button>} />
+    {itemId && <div className="metric-record-toolbar work-sheet-filter">
+      <span>Work item: <strong>{selectedItem?.label ?? "Unavailable"}</strong></span>
+      <button type="button" className="work-item-open" onClick={() => dropFilters("item", "rate", "unit")}>Show all work items</button>
+    </div>}
+    {linkedDate && <div className="report-linked-date"><span>Daily report · {displayDate(linkedDate)}</span>
+      <Link href={dashboardReportHref(projectId, linkedDate)}>← Daily report</Link>
+      <button type="button" className="work-item-open" onClick={() => dropFilters("reportSite", "reportDate")}>Use usual filters</button>
+    </div>}
     {!items.length ? <div className="panel work-sheet-empty"><strong>No work items yet</strong>
       <p>{canConfigure ? "Add a work item with its description and unit to begin recording quantities." : "A site administrator can add work items here."}</p>
       {canConfigure && <Button variant="secondary" onClick={() => setAdding(true)}>Add work item</Button>}
-    </div> : <div className="work-sheet-summary"><WorkValueTable items={items} entries={db.customTrackingEntries} from={from} to={to}
-      rateEvents={db.workItemRateEvents} canViewValues={canViewWorkValues} canEditRates={canConfigure}
-      quantityHeading="Quantity executed" onOpenItem={openItem} compactWorkSheet /></div>}
+    </div> : <Table key={`${itemId}:${from}:${to}:${search}`} className="work-sheet-register work-value-table"
+      rows={rows} footerOutside showAdditionalFields={false}
+      recordList={{ totalCount: viewableRecordCount(allRows.map(row => row.record), period.minimumDate),
+        periodCount: periodRows.length, onClear: () => setSearch(""), onChangePeriod: openReportingPeriodSelector }}
+      rowView={{ label: ({ item, record }) => `View ${item.label} on ${displayDate(record.date)}`, open: setView }}
+      action={available.length > 0 && <Button variant="secondary" onClick={() => openChooser("record")}>Add entry</Button>}
+      columns={[
+        { title: "Sl. No.", render: (_row, index) => index + 1 },
+        { title: "Date", render: ({ record }) => displayDate(record.date) },
+        { title: "Work item", render: ({ item }) => item.label },
+        { title: "Quantity executed", className: "numeric-column", render: ({ record }) => <strong>{workEntryQuantity(record)}</strong> },
+        { title: "Unit", className: "work-unit", render: ({ record }) => workEntryUnit(record) || "—" },
+      ]} />}
+    {canConfigure && items.length > 0 && <div className="work-sheet-management">
+      <button type="button" className="work-item-open" onClick={() => setAdding(true)}>Add work item</button>
+      <button type="button" className="work-item-open" onClick={() => openChooser("manage")}>Manage work items</button>
+    </div>}
     {canViewHistory && historical.length > 0 && <div className="work-sheet-history-link">
       <button type="button" className="work-sheet-history-action" onClick={onOpenHistory}>Earlier dated sheets</button>
     </div>}
     {canViewEarlierWork && <div className="work-sheet-history-link"><Link href="/work">Earlier Daily Work records</Link></div>}
     {adding && <AddWorkItem projectId={projectId} onClose={() => setAdding(false)} />}
-    {selectedItem && <WorkItemRecordsPage definition={selectedItem.definition} onClose={closeItem} />}
+    {chooser && <Modal open title={chooser === "record" ? "Choose a work item to record" : "Manage work items"} onClose={() => setChooser(null)}>
+      <Field label="Work item" required>
+        <SmartSelect value={chosenId} onChange={event => setChosenId(event.target.value)}>
+          <option value="">Select work item</option>
+          {options.map(item => <option value={item.definition.id} key={item.definition.id}>{item.label}</option>)}
+        </SmartSelect>
+      </Field>
+      <div className="form-actions"><Button variant="secondary" onClick={() => setChooser(null)}>Cancel</Button>
+        <Button disabled={!chosenId} onClick={() => {
+          const item = options.find(option => option.definition.id === chosenId);
+          if (!item) return;
+          if (chooser === "record") setEditing({ definition: item.definition });
+          else setManagedItem(item.definition);
+          setChooser(null);
+        }}>Continue</Button></div>
+    </Modal>}
+    {managedItem && <WorkItemRecordsPage definition={managedItem} onClose={() => setManagedItem(null)} />}
+    {rateRequested && selectedItem && <WorkItemRateEditor definition={selectedItem.definition}
+      entries={db.customTrackingEntries.filter(record => record.definitionId === selectedItem.definition.id && record.projectId === projectId)}
+      requestedUnit={params.get("unit") ?? ""} onClose={() => dropFilters("rate", "unit")} />}
+    {view && <WorkEntryDetails record={view.record} definition={view.item.definition} canEdit={canRecord(view.item.definition)}
+      onClose={() => setView(null)} onEdit={() => { setEditing({ definition: view.item.definition, record: view.record }); setView(null); }} />}
+    {editing && <WorkItemEntryForm definition={editing.definition} entry={editing.record} onClose={() => setEditing(null)} />}
   </div>;
+}
+
+type WorkEntryRow = { id: string; record: CustomTrackingEntry; item: ReturnType<typeof visibleWorkItems>[number] };
+const workEntryUnit = (row: CustomTrackingEntry) => row.definition?.parameters?.find(field => field.id === WORK_QUANTITY)?.unit ?? "";
+const workEntryQuantity = (row: CustomTrackingEntry) => {
+  const value = entryParameterValues(row)[WORK_QUANTITY]?.trim();
+  return value && Number.isFinite(Number(value)) ? number(Number(value)) : "—";
+};
+
+function WorkEntryDetails({ record, definition, canEdit, onClose, onEdit }: {
+  record: CustomTrackingEntry; definition: CustomTrackingDefinition; canEdit: boolean;
+  onClose: () => void; onEdit: () => void;
+}) {
+  const { saveOperationalRecord } = useStore();
+  return <Modal open title={`${definition.name} · ${displayDate(record.date)}`} description="Saved work entry." onClose={onClose}>
+    <dl className="details">
+      <div><dt>Date</dt><dd>{displayDate(record.date)}</dd></div>
+      <div><dt>Quantity executed</dt><dd>{workEntryQuantity(record)} {workEntryUnit(record)}</dd></div>
+      <div><dt>Remarks</dt><dd>{entryParameterValues(record)[WORK_REMARKS] || "—"}</dd></div>
+      {(record.definition?.parameters ?? []).filter(field => ![WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED].includes(field.id))
+        .map(field => <div key={field.id}><dt>{field.name}</dt><dd>{entryParameterValues(record)[field.id] || "—"}
+          {entryParameterValues(record)[field.id] && field.unit ? ` ${field.unit}` : ""}</dd></div>)}
+    </dl>
+    <RecordViewActions record={record} onClose={onClose} onEdit={canEdit ? onEdit : undefined}
+      deleteTitle={`Delete ${definition.name} entry on ${displayDate(record.date)}?`}
+      deleteDescription="The entry will be removed from the cumulative total and retained in saved history."
+      onDelete={canEdit ? async () => { await saveOperationalRecord("customTrackingEntries", { ...record,
+        values: { ...entryParameterValues(record), [WORK_REMOVED]: "Yes" }, updatedAt: new Date().toISOString() }); } : undefined} />
+  </Modal>;
 }
 
 export function AddWorkItem({ projectId, onClose, inline = false }: { projectId: string; onClose: () => void; inline?: boolean }) {
@@ -153,7 +264,6 @@ function WorkItemRecordsContent({ definition, inSheet = false }: { definition: C
   const to = linkedDate ?? periodTo;
   const [editing, setEditing] = useState<CustomTrackingEntry | "new" | null>(null);
   const [view, setView] = useState<CustomTrackingEntry | null>(null);
-  const [removing, setRemoving] = useState<CustomTrackingEntry | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [manualRateOpen, setManualRateOpen] = useState(false);
@@ -177,26 +287,7 @@ function WorkItemRecordsContent({ definition, inSheet = false }: { definition: C
   const priced = canViewWorkValues ? workItemPricedTotalsForRange(definition, db.customTrackingEntries,
     db.workItemRateEvents, from, to) : [];
   if (!canView) return <PageHeading title="Tracking metric unavailable" description="You do not have access to this work item." />;
-  const quantity = (row: CustomTrackingEntry) => {
-    const unit = row.definition?.parameters?.find(field => field.id === WORK_QUANTITY)?.unit ?? "";
-    return `${number(Number(entryParameterValues(row)[WORK_QUANTITY]))}${unit ? ` ${unit}` : ""}`;
-  };
-  const actions = (row: CustomTrackingEntry) => <CompactRecordActions name={`${definition.name} ${displayDate(row.date)}`} record={row}
-    onView={() => setView(row)} onEdit={canEdit ? () => setEditing(row) : undefined} onDelete={canEdit ? () => setRemoving(row) : undefined}
-    portalWithinDialog={inSheet} />;
-  async function remove() {
-    if (!removing || busy) return;
-    setBusy(true); setError("");
-    try { await saveRemoved(); } finally { setBusy(false); }
-  }
-  // Keep a saved snapshot and record ID so removal changes only this entry.
-  async function saveRemoved() {
-    if (!removing) return;
-    try { await saveOperationalRecord("customTrackingEntries", { ...removing,
-      values: { ...entryParameterValues(removing), [WORK_REMOVED]: "Yes" }, updatedAt: new Date().toISOString() });
-      toast.success("Entry removed from the cumulative total."); setRemoving(null);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not remove this entry."); }
-  }
+  const quantity = (row: CustomTrackingEntry) => `${workEntryQuantity(row)} ${workEntryUnit(row)}`.trim();
   const headingActions = canEdit || canConfigureRate ? <div className="work-log-heading-actions">
     {canEdit && <Button onClick={() => setEditing("new")}><Plus size={16} />Add entry</Button>}
     {canConfigureRate && <Button variant="secondary" onClick={() => setManualRateOpen(true)}>{workItemCurrentRate(db.workItemRateEvents, definition.id, workItemUnit(definition)) === undefined ? "Set rate" : "Edit rate"}</Button>}
@@ -204,8 +295,9 @@ function WorkItemRecordsContent({ definition, inSheet = false }: { definition: C
   </div> : undefined;
   return <div className="work-records-page">
     {inSheet ? <div className="work-item-sheet-heading"><h3>Entries</h3>{headingActions}</div> :
-      <PageHeading title={definition.name} description="Record and review quantities for this work item."
-        action={!linkedDate ? <WorkspaceHeaderControls action={headingActions} /> : headingActions} />}
+      <><RegisterHeader title={definition.name} description="Record and review quantities for this work item."
+        dateControl={linkedDate ? null : undefined} />
+        <RegisterToolbar action={headingActions} /></>}
     <div className="metric-record-toolbar">{!inSheet && <Link href="/work-log">Work Sheet</Link>}
       {linkedDate ? <div className="report-linked-date" role="status">
         <span>Daily report · <strong>{displayDate(linkedDate)}</strong></span>
@@ -214,25 +306,20 @@ function WorkItemRecordsContent({ definition, inSheet = false }: { definition: C
       </div> : null}
     </div>
     <Table className="work-records-table" rows={entries} empty={linkedDate ? `No entries for ${displayDate(linkedDate)}.` : "No entries for this period."}
+      rowView={{ label: row => `View ${definition.name} ${displayDate(row.date)}`, open: setView }}
       recordList={linkedDate ? undefined : { totalCount: viewableRecordCount(activeEntries, minimumDate), periodCount: entries.length,
         onClear: () => {}, onChangePeriod: openReportingPeriodSelector }}
       action={!linkedDate && canEdit ? <Button onClick={() => setEditing("new")}>Add entry</Button> : undefined}
       columns={[{ title: "Date", render: row => displayDate(row.date) },
-        { title: "Quantity executed", render: quantity }, { title: "Remarks", render: row => entryParameterValues(row)[WORK_REMARKS] || "—" },
-        { title: "Actions", render: actions }]}
+        { title: "Quantity executed", className: "numeric-column", render: quantity }, { title: "Remarks", render: row => entryParameterValues(row)[WORK_REMARKS] || "—" }]}
       mobileCard={row => <div className="work-record-card"><strong>{displayDate(row.date)}</strong><span>{quantity(row)}</span>
-        <p>{entryParameterValues(row)[WORK_REMARKS] || "—"}</p>{actions(row)}</div>} />
+        <p>{entryParameterValues(row)[WORK_REMARKS] || "—"}</p></div>} />
     {canViewWorkValues && priced.length > 0 && <div className="work-item-valuation"><strong>Recorded value in this period</strong>
       {priced.map((line, index) => <p key={`${line.unit}:${line.rate}:${index}`}><span>{number(line.quantity ?? 0)} {line.unit} · {line.rate === null ? "No rate" : `${money(line.rate)} per unit`}</span>
         <strong>{line.value === null ? "—" : money(line.value)}</strong></p>)}
     </div>}
-    {view && <Modal open title={`${definition.name} · ${displayDate(view.date)}`} description="Saved work entry." onClose={() => setView(null)}>
-      <dl className="details"><div><dt>Date</dt><dd>{displayDate(view.date)}</dd></div><div><dt>Quantity executed</dt><dd>{quantity(view)}</dd></div>
-        <div><dt>Remarks</dt><dd>{entryParameterValues(view)[WORK_REMARKS] || "—"}</dd></div>
-        {(view.definition?.parameters ?? []).filter(field => ![WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED].includes(field.id))
-          .map(field => <div key={field.id}><dt>{field.name}</dt><dd>{entryParameterValues(view)[field.id] || "—"}{entryParameterValues(view)[field.id] && field.unit ? ` ${field.unit}` : ""}</dd></div>)}
-      </dl>
-      <div className="form-actions"><Button variant="secondary" onClick={() => setView(null)}>Close</Button></div></Modal>}
+    {view && <WorkEntryDetails definition={definition} record={view} canEdit={canEdit}
+      onClose={() => setView(null)} onEdit={() => { setEditing(view); setView(null); }} />}
     {editing && <WorkItemEntryForm key={editing === "new" ? "new" : editing.id} definition={definition}
       entry={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     {canConfigureRate && (manualRateOpen || rateRequested) && <WorkItemRateEditor definition={definition}
@@ -260,9 +347,6 @@ function WorkItemRecordsContent({ definition, inSheet = false }: { definition: C
           finally { setBusy(false); }
         }}>{busy ? "Removing…" : "Remove work item"}</Button></div>
     </Modal>}
-    {removing && <Modal open title="Remove entry" description={`Remove the ${displayDate(removing.date)} entry from the cumulative total?`} onClose={() => setRemoving(null)}>
-      <p>The saved record is retained in history.</p>{error && <p className="form-error" role="alert">{error}</p>}
-      <div className="form-actions"><Button variant="secondary" onClick={() => setRemoving(null)}>Cancel</Button><Button disabled={busy} onClick={remove}>{busy ? "Removing…" : "Remove entry"}</Button></div></Modal>}
   </div>;
 }
 

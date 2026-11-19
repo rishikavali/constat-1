@@ -1402,8 +1402,6 @@ td.table-action-column .entry-window-notice {
 .user-management-page .approved-employee-site-filter { margin-left: auto; font-size: 12px; }
 .user-management-page .approved-employee-count { margin-left: 6px; font-size: 12px; }
 .user-management-page .approved-employees-table { border-color: var(--border); }
-.user-management-page .approved-employees-table th { font-size: 11px; }
-.user-management-page .approved-employees-table td { font-size: 12px; }
 .user-management-page .approved-employees-table .cell-sub { font-size: 11px; overflow-wrap: anywhere; }
 .user-management-page .approved-employees-table .btn { min-height: 34px; }
 .user-management-page .approved-employees-table .tracking-action-trigger { min-height: 34px; width: 36px; }
@@ -2452,22 +2450,11 @@ main:has(.dashboard-page) { background: #fff; }
 .dashboard-resource-link:hover { text-decoration: underline; }
 .dashboard-resource-link strong { display: inline-flex; align-items: center; gap: 5px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dashboard-overview :is([aria-labelledby="dashboard-work-executed-title"], [aria-labelledby="dashboard-material-inventory-title"]) .table-scroll { border: 0; border-radius: 0; background: transparent; }
-.dashboard-overview :is([aria-labelledby="dashboard-work-executed-title"], [aria-labelledby="dashboard-material-inventory-title"]) th { background: var(--dashboard-panel); color: var(--foreground); }
-.dashboard-overview :is([aria-labelledby="dashboard-work-executed-title"], [aria-labelledby="dashboard-material-inventory-title"]) tbody tr,
-.dashboard-overview :is([aria-labelledby="dashboard-work-executed-title"], [aria-labelledby="dashboard-material-inventory-title"]) tbody tr:hover { background: var(--dashboard-paper); }
-.dashboard-overview :is([aria-labelledby="dashboard-work-executed-title"], [aria-labelledby="dashboard-material-inventory-title"]) td { border-bottom: 1px solid var(--dashboard-line); }
-.dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] th:nth-child(n+2):nth-child(-n+4),
-.dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] td:nth-child(n+2):nth-child(-n+4) { text-align: right; }
-.dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] td:nth-child(4) strong { font-weight: 700; }
 .work-value-presentation { min-width: 0; }
-.work-value-table { --work-value-cell-padding: 10px 9px; max-width: 100%; }
+.work-value-table { max-width: 100%; }
 .work-value-table table { width: 100%; table-layout: fixed; border-collapse: collapse; white-space: normal; }
-.work-value-table :is(th, td) { padding: var(--work-value-cell-padding); vertical-align: top; border-bottom: 1px solid var(--dashboard-line, var(--border)); font-size: 13px; overflow-wrap: anywhere; }
-.work-value-table :where(thead, tfoot) th { background: var(--dashboard-panel, var(--surface)); text-align: left; font-weight: 600; }
-.work-value-table tbody th { padding: var(--work-value-cell-padding); height: auto; text-align: left; font-weight: 400; color: var(--foreground); }
-.work-value-table tbody tr:last-child th { border-bottom: 0; }
-.work-value-table tfoot th { background: transparent; text-align: right; }
-.work-value-table tfoot :is(th, td) { border-bottom: 0; border-top: 1px solid var(--dashboard-line, var(--border)); padding-top: 14px; }
+.work-value-table :is(th, td) { overflow-wrap: anywhere; }
+.work-value-table tfoot th { text-align: right; }
 .work-value-table .work-col-serial { width: 7%; }
 .work-value-table .work-col-name { width: 45%; }
 .work-value-table .work-col-quantity { width: 23%; }
@@ -2478,7 +2465,6 @@ main:has(.dashboard-page) { background: #fff; }
 .work-value-presentation.is-priced .work-col-quantity { width: 12%; }
 .work-value-presentation.is-priced .work-col-unit { width: 12%; }
 .work-value-presentation.is-priced .work-col-serial { width: 7%; }
-.work-value-table tbody :is(.work-serial, .work-unit) { color: var(--muted); }
 .work-value-table .work-name a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .work-value-table .work-numeric { text-align: right; font-variant-numeric: tabular-nums; }
 .work-value-table :is(.work-numeric, .numeric-column) strong { font-weight: 700; }
@@ -2526,13 +2512,10 @@ main:has(.dashboard-page) { background: #fff; }
   .dashboard-standing-resources > .dashboard-standing-section:first-child { padding: 12px 0; border-left: 0; border-top: 1px solid var(--dashboard-line); }
   .dashboard-standing-resources > .dashboard-standing-section:last-child { padding-bottom: 0; }
   .dashboard-core-stats .dashboard-standing-stat-link .stat { padding: 13px; }
-  .dashboard-overview :is([aria-labelledby="dashboard-work-executed-title"], [aria-labelledby="dashboard-material-inventory-title"]) th,
-  .dashboard-overview :is([aria-labelledby="dashboard-work-executed-title"], [aria-labelledby="dashboard-material-inventory-title"]) td { padding: 10px 5px; }
   .dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] td:first-child { white-space: normal; overflow-wrap: anywhere; }
   .work-value-presentation .work-value-table { display: none; }
   .dashboard-work-value-summary .work-value-table { display: block; }
   .dashboard-work-value-summary .work-value-mobile { display: none; }
-  .dashboard-work-value-summary .work-value-table :is(th, td) { padding: 9px 5px; font-size: 11px; }
   .dashboard-work-value-summary .work-value-table .work-col-serial { width: 10%; }
   .dashboard-work-value-summary .work-value-table .work-col-name { width: 38%; }
   .dashboard-work-value-summary .work-value-table .work-col-quantity { width: 27%; }
@@ -3156,8 +3139,7 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
 .site-directory th:nth-child(3) { width: 18%; }
 .site-directory th:nth-child(4) { width: 22%; }
 .site-directory th:nth-child(5) { width: 16%; }
-.site-directory td { vertical-align: middle; white-space: normal; overflow-wrap: anywhere; padding: 11px 14px; }
-.site-directory tbody tr:last-child td { border-bottom: 0; }
+.site-directory td { white-space: normal; overflow-wrap: anywhere; }
 .site-project-name { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 9px; }
 .site-project-name strong { font-size: 12px; }
 .site-current-label { display: inline-flex; align-items: center; min-height: 21px; padding: 2px 7px; border-radius: 4px; background: var(--surface-muted); color: var(--muted); font-size: 10px; white-space: nowrap; }
@@ -3285,10 +3267,8 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
 .stores-date-label input { min-height: 42px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); color: var(--foreground); font: inherit; }
 .stores-checklist-table { border: 1px solid var(--border); border-radius: 9px; overflow: hidden; background: var(--surface); }
 .stores-checklist-table table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.stores-checklist-table :is(th, td) { padding: 12px 16px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
-.stores-checklist-table tr:last-child :is(th, td) { border-bottom: 0; }
-.stores-checklist-table thead th { background: var(--surface-muted, #f3f3f3); font-size: 12px; font-weight: 600; }
-.stores-checklist-table tbody th { width: 54%; font-size: 14px; font-weight: 500; }
+.stores-checklist-table :is(th, td) { overflow-wrap: anywhere; }
+.stores-checklist-table tbody th { width: 54%; }
 .stores-checklist-table tbody td { width: 46%; }
 .stores-usage-choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .stores-usage-choices button { min-height: 40px; min-width: 88px; padding: 7px 11px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); color: var(--foreground); font: inherit; cursor: pointer; }
@@ -3319,8 +3299,7 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
 @media (max-width: 600px) {
   .stores-checklist-page .page-heading { flex-wrap: wrap; gap: 12px; }
   .stores-heading-actions { width: 100%; justify-content: flex-start; }
-  .stores-checklist-table :is(th, td) { padding: 10px 9px; }
-  .stores-checklist-table tbody th { width: 45%; font-size: 13px; }
+  .stores-checklist-table tbody th { width: 45%; }
   .stores-checklist-table tbody td { width: 55%; }
   .stores-usage-choices { gap: 5px; }
   .stores-usage-choices button { min-width: 72px; min-height: 44px; padding: 6px 7px; font-size: 12px; }
@@ -3328,8 +3307,6 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
   .work-value-mobile-title .work-item-open { min-width: 0; }
   .work-sheet-page .work-value-table { display: block; overflow-x: auto; }
   .work-sheet-page .work-value-table table { min-width: 350px; }
-  :is(.tracking-shell .work-value-table, .attendance-days-table) { --work-value-cell-padding: 9px 5px; }
-  :is(.tracking-shell .work-value-table, .attendance-days-table) :is(th, td) { padding: var(--work-value-cell-padding); font-size: 11px; }
   .work-sheet-page .work-value-table .work-col-serial { width: 11%; }
   .work-sheet-page .work-value-table .work-col-name { width: 42%; }
   .work-sheet-page .work-value-table .work-col-quantity { width: 27%; }
@@ -3342,4 +3319,3 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
   .work-sheet-page .work-value-table th:first-child { white-space: nowrap; }
   .work-sheet-page .work-value-mobile { display: none; }
 }
-:root[data-theme="dark"] .stores-checklist-table thead th { background: #151515; }

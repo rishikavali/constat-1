@@ -40,7 +40,6 @@ vi.mock("../src/components/reporting-period", () => ({
 }));
 import { RecordsPage } from "../src/components/records";
 import { AttendancePage } from "../src/components/attendance";
-import { OperationsModule } from "../src/components/operations";
 import { DailyExpensesPage } from "../src/components/daily-expenses";
 const site = "project-demo",
   photo = "data:image/png;base64,test";
@@ -155,7 +154,8 @@ describe("revised tracking defaults", () => {
       renderToStaticMarkup(createElement(AttendancePage, { projectId: site })),
     );
     expect(attendance).toContain("Daily Attendance");
-    expect(attendance).toContain("Sl. No.DateTechnical employeesNon-technical employeesActionsPresentAbsentPresentAbsent");
+    expect(attendance).toContain("Sl. No.DateTotal presentTotal absent");
+    expect(attendance).not.toContain("Technical employeesNon-technical employees");
     expect(attendance).toContain("Mark attendance");
     expect(attendance).not.toContain("Mark all present");
   });
@@ -237,7 +237,7 @@ describe("revised tracking defaults", () => {
         expect(html).not.toContain(other.notes);
     }
   });
-  it("shows only the selected day's expenses and keeps historical receipts accessible", () => {
+  it("filters Daily Expenses without modifying historical receipts", () => {
     const base = state.db.accounts[0];
     state.db.accounts = [
       {
@@ -265,17 +265,8 @@ describe("revised tracking defaults", () => {
         description: "Older expense",
       },
     ];
-    const render = (expensesOnly: boolean) =>
-      text(
-        renderToString(
-          expensesOnly ? createElement(DailyExpensesPage, { projectId: site, companyId: "company-demo" }) : createElement(OperationsModule, {
-            module: "accounts",
-            projectId: site,
-            companyId: "company-demo",
-          }),
-        ),
-      );
-    const current = render(true);
+    const render = () => text(renderToString(createElement(DailyExpensesPage, { projectId: site, companyId: "company-demo" })));
+    const current = render();
     expect(current).toContain("Total expenses₹350");
     expect(current).toContain("Current expense");
     expect(current).not.toContain("Older expense");
@@ -283,11 +274,11 @@ describe("revised tracking defaults", () => {
     state.reportingFrom = "";
     state.reportingTo = "";
     state.reportingPreset = "All time";
-    const history = render(false);
-    expect(history).toContain("Older expense");
-    expect(history).toContain("Historical receipt");
-    const allExpenses = render(true);
+    const allExpenses = render();
     expect(allExpenses).toContain("Total expenses₹450");
+    expect(allExpenses).toContain("Older expense");
+    expect(allExpenses).not.toContain("Historical receipt");
+    expect(state.db.accounts.find(row => row.id === "receipt")).toMatchObject({ type: "Receipt", amount: 2000 });
     expect(allExpenses).not.toContain("Invalid Date");
   });
   it("keeps retired material history and excludes moved workflows from Site Operations deletion", () => {

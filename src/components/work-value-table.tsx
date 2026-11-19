@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { MouseEvent } from "react";
 import { type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/custom-tracking";
 import { money, number } from "@/lib/format";
 import { workItemCurrentRate, workItemPricedTotalsForRange, workItemTotalsForRange, workItemUnit,
@@ -9,10 +10,16 @@ import { workItemCurrentRate, workItemPricedTotalsForRange, workItemTotalsForRan
 type Item = { id: string; label: string; href: string; definition: CustomTrackingDefinition };
 type Line = { unit: string; quantity: number | null; rate: number | null; value: number | null };
 
-export function WorkValueTable({ items, entries, rateEvents, from = "", to = "", canViewValues, canEditRates, quantityHeading = "Quantity executed", dashboardSummary = false, onOpenItem, compactWorkSheet = false }: {
+function openWorkItemRow(event: MouseEvent<HTMLTableSectionElement>) {
+  if (event.defaultPrevented || !(event.target instanceof Element) || event.target.closest("a, button, input, select")) return;
+  event.currentTarget.querySelector<HTMLAnchorElement>(".work-name a")?.click();
+}
+
+export function WorkValueTable({ items, entries, rateEvents, from = "", to = "", canViewValues, canEditRates, quantityHeading = "Quantity executed", dashboardSummary = false, onOpenItem, compactWorkSheet = false, linkRows = false }: {
   items: Item[]; entries: CustomTrackingEntry[]; rateEvents: WorkItemRateEvent[]; from?: string; to?: string;
   canViewValues: boolean; canEditRates: boolean; quantityHeading?: string; dashboardSummary?: boolean;
   onOpenItem?: (id: string) => void; compactWorkSheet?: boolean;
+  linkRows?: boolean;
 }) {
   const rows = items.map(item => {
     const priced = canViewValues ? workItemPricedTotalsForRange(item.definition, entries, rateEvents, from, to) : [];
@@ -35,19 +42,21 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
 
   const showPriceColumns = canViewValues && !dashboardSummary;
   return <div className={`work-value-presentation${showPriceColumns ? " is-priced" : ""}${dashboardSummary ? " dashboard-work-value-summary" : ""}`}>
-    <div className="table-scroll work-value-table"><table>
+    <div className="table-scroll work-value-table"><table className="workspace-table">
       <colgroup><col className="work-col-serial" /><col className="work-col-name" /><col className="work-col-quantity" />
         <col className="work-col-unit" />{showPriceColumns && <><col className="work-col-rate" /><col className="work-col-value" /></>}</colgroup>
       <thead><tr><th scope="col">Sl. No.</th><th scope="col">Work item</th><th className="work-numeric" scope="col">{quantityHeading}</th>
         <th scope="col">Unit</th>{showPriceColumns && <><th className="work-numeric" scope="col">Rate (₹/unit)</th><th className="work-numeric" scope="col">Value (₹)</th></>}</tr></thead>
-      <tbody>{rows.flatMap(({ item, lines }, itemIndex) => lines.map((line, lineIndex) => <tr key={`${item.id}:${line.unit}:${line.rate}:${lineIndex}`}>
-        {lineIndex === 0 && <><td className="work-serial" rowSpan={lines.length}>{itemIndex + 1}</td>
+      {rows.map(({ item, lines }, itemIndex) => <tbody key={item.id} className={linkRows ? "summary-linked-rows" : undefined}
+        onClick={linkRows ? openWorkItemRow : undefined}>
+        {lines.map((line, lineIndex) => <tr key={`${line.unit}:${line.rate}:${lineIndex}`} data-table-continuation={lineIndex > 0 ? "" : undefined}>
+        {lineIndex === 0 && <><td className="work-serial" data-table-column="serial" rowSpan={lines.length}>{itemIndex + 1}</td>
           <td className="work-name" rowSpan={lines.length}>{itemName(item)}</td></>}
         <td className="work-numeric"><strong>{line.quantity === null ? "—" : number(line.quantity)}</strong></td>
         <td className="work-unit">{line.unit || "—"}</td>
         {showPriceColumns && <><td className="work-numeric">{rateCell(item, line)}</td>
           <td className="work-numeric"><strong>{line.value === null ? "—" : money(line.value)}</strong></td></>}
-      </tr>))}</tbody>
+      </tr>)}</tbody>)}
       {showPriceColumns && !compactWorkSheet && <tfoot><tr><th colSpan={5} scope="row">Total value of work recorded</th>
         <td className="work-numeric"><strong>{pricedLines.length ? money(total) : "—"}</strong></td></tr></tfoot>}
     </table></div>

@@ -7,6 +7,7 @@ import { TrackingOverviewHeader } from "./tracking-overview-header";
 import { TrackingGroupOverview } from "./tracking-group-overview";
 import { MachineryGroupOverview } from "./machinery-group-overview";
 import { WorkforceGroupOverview } from "./workforce-group-overview";
+import { StoresGroupSummary } from "./stores-group-summary";
 import { ReportingPeriodGate } from "./reporting-period";
 
 const defaultDescriptions: Record<string, string> = {
@@ -41,6 +42,8 @@ export function TrackingGroupPage({
       />
     );
 
+  const stores = group.id === "Site Operations" && (trackingViewMetricIds ?? trackingMetricIds)?.includes("stores") !== false
+    ? group.items.find(item => item.id === "stores") : undefined;
   return (
     <>
       <TrackingOverviewHeader
@@ -66,6 +69,10 @@ export function TrackingGroupPage({
             <TrackingGroupOverview projectId={projectId} groupId={group.id}
               items={group.items.filter(item => !["employees", "non-technical-employees", "attendance", "labour"].includes(item.id))}
               empty={null} />}
+        </> : stores ? <>
+          <StoresGroupSummary projectId={projectId} label={stores.label} />
+          <TrackingGroupOverview projectId={projectId} groupId={group.id}
+            items={group.items.filter(item => item.id !== stores.id)} empty={null} />
         </> : <TrackingGroupOverview
           projectId={projectId}
           groupId={group.id}

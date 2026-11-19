@@ -170,8 +170,11 @@ describe("tracking group summaries", () => {
       expect(html).not.toContain("Selected period");
       expect(html).not.toContain("group-overview-note");
       expect(html).not.toContain(" · Latest ");
-      for (const item of groups().find((group) => group.id === id)!.items.filter(item => hasActivitySummary(state.db, site, item.id)))
-        expect(html).toContain(`href="${item.href}${id === "Machinery" || id === "Attendance" ? "?period=Today" : ""}"`);
+      for (const item of groups().find((group) => group.id === id)!.items.filter(item => hasActivitySummary(state.db, site, item.id))) {
+        const href = item.id === "stores" ? "/stores?tab=usage&amp;period=Today"
+          : `${item.href}${id === "Machinery" || id === "Attendance" ? "?period=Today" : ""}`;
+        expect(html).toContain(`href="${href}"`);
+      }
     }
     expect(render("Accounts").match(/class="tracking-workspace-group group-stat-card"/g)).toHaveLength(1);
     expect(render("Materials")).toContain('class="group-overview materials-overview"');
@@ -192,7 +195,8 @@ describe("tracking group summaries", () => {
     expect(machinery).toContain('class="machinery-overview-diesel-totals"');
     expect(machinery).toMatch(/₹[\d,]+/);
     expect(machinery).toContain("Machinery Usage");
-    expect(machinery).toContain("Avg. mileage");
+    expect(machinery).toContain("Total usage");
+    expect(machinery).not.toContain("Avg. mileage");
     expect(machinery.indexOf("Machinery Usage")).toBeLessThan(machinery.indexOf("Diesel Log"));
     expect(machinery).toContain('href="/daily-machinery-usage?period=Today"');
     expect(machinery).toContain('href="/diesel?machineId=machine-1&amp;period=Today"');

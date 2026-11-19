@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
-import { businessDay } from "@/lib/entry-edit-window";
+import { businessDay, entryWindowLocked } from "@/lib/entry-edit-window";
 import { displayDate, inRange, number } from "@/lib/format";
 import { newId } from "@/lib/id";
 import { canWrite } from "@/lib/permissions";
@@ -17,12 +17,13 @@ import {
 } from "@/lib/machinery-usage";
 import { useStore } from "./store";
 import { DashboardStandingDateRange, openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
+import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { SmartSelect } from "./smart-select";
 import { useDailyMachineryFleet } from "./use-daily-machinery-fleet";
-import { Badge, Button, Field, Modal, PageHeading, SearchInput, Table } from "./ui";
+import { Badge, Button, Confirm, Field, Modal, SearchInput, Table } from "./ui";
 
-type DaySheet = { id: string; date: string; rows: ReturnType<typeof machineryUsageEntries>; focusMachineId?: string };
+type DaySheet = { id: string; date: string; rows: ReturnType<typeof machineryUsageEntries>; focusRecordId?: string };
 const unitLabel = (unit: string) => unit === "Hours" ? "h" : unit === "Kilometres" ? "km" : unit;
 const quantityLabel = (value: string) => value !== "" && Number.isFinite(Number(value)) ? number(Number(value)) : "—";
 const blankRow = (): MachineryUsageDraft => ({ machineId: "", machineName: "", status: "Used", method: "Meter readings",
@@ -32,7 +33,7 @@ const usageText = (row: { values: Record<string, string> }) => row.values.status
 
 export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   useLinkedReportingPeriod();
-  const { db, role, readOnly, trackingMetricIds } = useStore();
+  const { db, role, readOnly, trackingMetricIds, deleteOperationalRecord } = useStore();
   const router = useRouter();
   const searchParams = useSearchParams();
   const machineId = searchParams.get("machineId") ?? "";
@@ -47,11 +48,38 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   useEffect(() => { if (!searchParams.get("period") && period.preset === "Today") setPeriod({ preset: "All time" }); }, [period.preset, searchParams, setPeriod]);
   const [view, setView] = useState<DaySheet | null>(null);
   const [editing, setEditing] = useState<{ sheet?: DaySheet; focusMachineId?: string } | null>(null);
+  const [deleting, setDeleting] = useState<VersionedTrackingEntry | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [search, setSearch] = useState("");
   const linkedDateHandled = useRef(false);
-  const viewWindow = useEntryWindow(view?.rows[0]);
+  const focusedRecord = view?.rows.find(row => row.id === view.focusRecordId) ??
+    (view?.rows.length === 1 ? view.rows[0] : undefined);
+  const viewWindow = useEntryWindow(focusedRecord ?? view?.rows[0]);
   const allowedToEdit = !readOnly && canWrite(role, "defaultTrackingEntries") &&
     (trackingMetricIds === null || trackingMetricIds.includes(MACHINERY_USAGE_METRIC));
+  const canDelete = (row: VersionedTrackingEntry) => allowedToEdit && row.projectId === projectId &&
+    (!viewWindow.employee || !entryWindowLocked(row, viewWindow.now));
+  const openDelete = (row: VersionedTrackingEntry) => {
+    setDeleteError("");
+    setDeleting(row);
+  };
+  async function removeUsage() {
+    if (!deleting || deleteBusy) return;
+    setDeleteBusy(true);
+    setDeleteError("");
+    try {
+      if (!canDelete(deleting)) throw new Error("This usage record is read-only.");
+      await deleteOperationalRecord("defaultTrackingEntries", deleting.id);
+      setDeleting(null);
+      setView(null);
+      toast.success("Usage record deleted.");
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Could not delete this usage record. Try again.");
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
   const entries = useMemo(() => machineryUsageEntries(db, projectId), [db, projectId]);
   const sheets = useMemo(() => {
     const days = new Map<string, DaySheet>();
@@ -86,19 +114,17 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
     if (sheet) queueMicrotask(() => setView(sheet));
   }, [sheets]);
   return <div className="daily-machinery-page machinery-register">
-    <PageHeading title={config.name} description="View and record machine usage for this site."
-      action={<DashboardStandingDateRange label="Machinery Usage" />} />
-    <div className="compact-record-controls machinery-usage-toolbar">
-      <div className="filters compact-record-filters">
-        <SearchInput value={search} onChange={setSearch} placeholder="Search records…" />
-      </div>
-      {allowedToEdit && <Button onClick={() => setEditing({})}><Plus size={16} />Record usage</Button>}
-    </div>
+    <RegisterHeader title={config.name} description="View and record machine usage for this site."
+      dateControl={<DashboardStandingDateRange label="Machinery Usage" />} />
+    <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search records…" />}
+      action={allowedToEdit && <Button onClick={() => setEditing({})}><Plus size={16} />Record usage</Button>} />
     {machineId && <div className="machinery-register-filter" role="status">
       <span>Machine: <strong>{entries.find(row => row.values.machineId === machineId && row.values.machineName)?.values.machineName || "Historical machine"}</strong></span>
       <button type="button" onClick={clearMachine}>Clear machine filter</button>
     </div>}
     <Table key={`${search}-${from}-${to}-${machineId}`} className="machinery-usage-records-table machinery-register-table work-value-table" rows={usedRows} showAdditionalFields={false} footerOutside
+      rowView={{ label: row => `View ${row.record.values.machineName || "machine"} usage on ${displayDate(row.sheet.date)}`,
+        open: row => setView({ ...row.sheet, focusRecordId: row.record.id }) }}
       recordList={totalUsedCount ? { totalCount: totalUsedCount,
         periodCount: periodUsedRows.length, onClear: () => { setSearch(""); if (machineId) clearMachine(); },
         onChangePeriod: openReportingPeriodSelector } : undefined} columns={[
@@ -111,9 +137,6 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
         <strong>{quantityLabel(row.record.values.quantity)}</strong>{" "}
         <span className="work-unit">{unitLabel(row.record.values.unit) || "—"}</span>
       </span> },
-      { title: "", className: "machine-view-column", render: row => <div className="machinery-usage-actions">
-        <Button type="button" variant="secondary" onClick={() => setView({ ...row.sheet, focusMachineId: row.record.values.machineId })} aria-label={`View ${row.record.values.machineName || "machine"} usage on ${displayDate(row.sheet.date)}`}>View</Button>
-      </div> },
     ]}
       empty={sheets.length ? "No machines used in this period." : "No machinery usage yet."} />
     {otherDays.length > 0 && <details className="machinery-usage-other-days">
@@ -121,30 +144,47 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
       <ul>{otherDays.map(sheet => <li key={sheet.id}><button type="button" onClick={() => setView(sheet)}>
         {displayDate(sheet.date)} · View day</button></li>)}</ul>
     </details>}
-    {view && <Modal open title={`${config.name} · ${displayDate(view.date)}`} onClose={() => setView(null)} className="machinery-usage-modal">
-      <MachineUsageReadOnly projectId={projectId} date={view.date} />
-      <div className="form-actions"><Button variant="secondary" onClick={() => setView(null)}>Close</Button>
-        {allowedToEdit && !viewWindow.locked && <Button onClick={() => { setView(null); setEditing({ sheet: view, focusMachineId: view.focusMachineId ?? view.rows.find(row => row.values.status === "Used")?.values.machineId ?? view.rows[0]?.values.machineId }); }}>Edit usage</Button>}</div>
+    {view && <Modal open title={`${config.name} · ${displayDate(view.date)}`} onBeforeClose={() => !deleting} onClose={() => setView(null)} className="machinery-usage-modal">
+      <MachineUsageReadOnly projectId={projectId} date={view.date} recordId={view.focusRecordId}
+        showDelete={!view.focusRecordId && view.rows.length > 1 ? canDelete : undefined} onDelete={openDelete} />
+      <div className="form-actions machinery-usage-detail-footer">
+        {focusedRecord && canDelete(focusedRecord) && <Button type="button" variant="secondary" className="machinery-usage-delete"
+          onClick={() => openDelete(focusedRecord)}>Delete record</Button>}
+        <Button variant="secondary" onClick={() => setView(null)}>Close</Button>
+        {allowedToEdit && !viewWindow.locked && <Button onClick={() => { setView(null); setEditing({ sheet: view, focusMachineId: focusedRecord?.values.machineId ?? view.rows.find(row => row.values.status === "Used")?.values.machineId ?? view.rows[0]?.values.machineId }); }}>Edit record</Button>}</div>
     </Modal>}
+    <Confirm open={!!deleting} title={deleting ? `Delete usage for ${deleting.values.machineName || "this machine"} on ${displayDate(deleting.date)}?` : "Delete usage?"}
+      description="This permanently removes the selected usage record." confirmLabel="Delete record" busy={deleteBusy}
+      details={deleteError && <p className="form-error" role="alert">{deleteError}</p>}
+      onConfirm={() => void removeUsage()} onClose={() => { if (!deleteBusy) setDeleting(null); }} />
     {editing && <MachineUsageForm key={`${projectId}:${editing.sheet?.date ?? "new"}`} projectId={projectId}
       sheet={editing.sheet} focusMachineId={editing.focusMachineId} sheets={sheets} fleet={fleet} onClose={() => setEditing(null)}
       onOpenExisting={sheet => { setEditing(null); setView(sheet); }} />}
   </div>;
 }
 
-function MachineUsageReadOnly({ projectId, date }: { projectId: string; date: string }) {
+function MachineUsageReadOnly({ projectId, date, recordId, showDelete, onDelete }: {
+  projectId: string; date: string; recordId?: string; showDelete?: (record: VersionedTrackingEntry) => boolean;
+  onDelete: (record: VersionedTrackingEntry) => void;
+}) {
   const { db } = useStore();
   // Saved entries supply the labels, readings and units for the day.
-  const rows = machineryUsageDrafts(db, projectId, date, []).filter(row => row.saved);
+  const rows = machineryUsageDrafts(db, projectId, date, []).filter(row => row.saved && (!recordId || row.saved.id === recordId));
   const method = (row: MachineryUsageDraft) => row.status === "Used" ? row.method === "Meter readings" ? `${row.opening} → ${row.closing} ${unitLabel(row.unit)}` : "Direct entry" : "—";
-  return <><div className="machinery-usage-scroll"><table className="machinery-usage-table"><thead><tr>
-    <th>Machine</th><th>Status</th><th>Usage</th><th>Method / readings</th><th>Remarks</th>
+  const deleteAction = (row: MachineryUsageDraft) => row.saved && showDelete?.(row.saved)
+    ? <Button type="button" variant="secondary" aria-label={`Delete usage for ${row.machineName}`}
+      onClick={() => onDelete(row.saved!)}>Delete record</Button> : null;
+  const showActions = rows.some(row => row.saved && showDelete?.(row.saved));
+  return <><div className="machinery-usage-scroll"><table className="workspace-table machinery-usage-table"><thead><tr>
+    <th>Machine</th><th>Status</th><th className="numeric-column">Usage</th><th>Method / readings</th><th>Remarks</th>
+    {showActions && <th scope="col">Actions</th>}
   </tr></thead><tbody>{rows.map(row => <tr key={row.machineId}><td>{row.machineName}</td><td>{row.saved ? <Badge>{row.status}</Badge> : row.status}</td>
-    <td>{row.saved ? usageText(row.saved) : "—"}</td>
-    <td>{method(row)}</td><td>{row.remarks || "—"}</td></tr>)}</tbody></table></div>
+    <td className="numeric-column">{row.saved ? usageText(row.saved) : "—"}</td>
+    <td>{method(row)}</td><td>{row.remarks || "—"}</td>{showActions && <td>{deleteAction(row)}</td>}</tr>)}</tbody></table></div>
     <div className="machinery-usage-view-cards">{rows.map(row => <div className="machinery-usage-view-card" key={row.machineId}>
       <strong>{row.machineName}</strong><span>{row.saved ? <Badge>{row.status}</Badge> : row.status}{row.saved && row.status === "Used" ? ` · ${usageText(row.saved)}` : ""}</span>
       {row.status === "Used" && <small>{method(row)}</small>}{row.remarks && <p>{row.remarks}</p>}
+      {deleteAction(row)}
     </div>)}</div></>;
 }
 
@@ -257,7 +297,8 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, sheets, fleet, onC
         </Field>
       </div>
       {duplicate && <div className="machinery-entry-duplicate" role="alert">This machine already has a record for {displayDate(date)}.
-        {duplicateSheet && <button type="button" onClick={() => onOpenExisting({ ...duplicateSheet, focusMachineId: draft.machineId })}>View existing record</button>}</div>}
+        {duplicateSheet && <button type="button" onClick={() => onOpenExisting({ ...duplicateSheet,
+          focusRecordId: duplicateSheet.rows.find(row => row.values.machineId === draft.machineId)?.id })}>View existing record</button>}</div>}
       {draft.saved?.values.method === "Direct entry" && <p className="hint">Saved direct usage: {quantityLabel(draft.saved.values.quantity)} {unitLabel(draft.saved.values.unit)}. Enter meter readings to replace it.</p>}
       {!machines.some(machine => machine.status === "Active") && !sheet && <p className="hint">No active machines. Add machines in Machinery before recording usage.</p>}
       <div className="machinery-form-result" aria-live="polite"><strong>Calculated usage</strong>

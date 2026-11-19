@@ -1,5 +1,5 @@
 import { Database, RecordFor } from "@/lib/models";
-import { displayDate, money, number } from "@/lib/format";
+import { displayDate, number } from "@/lib/format";
 import { Badge } from "./ui";
 import { CloudMediaImage } from "./cloud-media";
 export type OperationKind =
@@ -7,8 +7,6 @@ export type OperationKind =
   | "storeUsage"
   | "workActivities"
   | "workLogs"
-  | "accountCategories"
-  | "accounts"
   | "issues"
   | "concrete";
 export type OperationRecord = RecordFor<OperationKind>;
@@ -33,16 +31,6 @@ export const operationTitles: Record<OperationKind, [string, string, string]> =
       "Daily Work",
       "Record the construction work completed or underway on site.",
       "Work Entry",
-    ],
-    accountCategories: [
-      "Account Categories",
-      "Manage categories for this project’s receipts and expenses.",
-      "Category",
-    ],
-    accounts: [
-      "Site Accounts",
-      "Track site receipts and expenses. Entries are separate from diesel and material logs.",
-      "Account Entry",
     ],
     issues: [
       "Site issues",
@@ -92,6 +80,8 @@ export function operationColumns(
     format?: (v: string, row: OperationRecord) => React.ReactNode,
   ) => ({
     title,
+    className: ["quantity", "totalQuantity"].includes(key) ? "numeric-column" :
+      key === "unit" || key === "defaultUnit" ? "work-unit" : undefined,
     render: (r: OperationRecord) =>
       format ? format(text(key, r), r) : text(key, r) || "—",
   });
@@ -136,7 +126,6 @@ export function operationColumns(
       col("Default unit", "defaultUnit"),
       status,
     ];
-  if (kind === "accountCategories") return [col("Category", "name"), status];
   if (kind === "workLogs")
     return [
       date,
@@ -156,20 +145,6 @@ export function operationColumns(
       col("Consumption area", "area"),
       col("Grade", "grade"),
       col("Pour location", "pourLocation"),
-    ];
-  if (kind === "accounts")
-    return [
-      col("Entry no.", "entryNumber"),
-      date,
-      col("Type", "type"),
-      col("Category", "categoryId", (v) => relationName(db, "categoryId", v)),
-      col("Description", "description", (v) => (
-        <span className="truncate-note">{v}</span>
-      )),
-      col("Amount", "amount", (v) => money(Number(v))),
-      col("Payment", "paymentMode"),
-      col("Paid to / from", "party"),
-      photo,
     ];
   return [
     date,

@@ -136,7 +136,9 @@ export function ReportingPeriodGate({ children }: { children: React.ReactNode })
   );
 }
 
-export function ReportingDateRange({ compact = false, summary = false }: { compact?: boolean; summary?: boolean }) {
+export function ReportingDateRange({ compact = false, summary = false, compactTrigger = false }: {
+  compact?: boolean; summary?: boolean; compactTrigger?: boolean;
+}) {
   const period = useReportingPeriod();
   const selected = selectedReportingRange(period.period, period);
   return <><DateRange
@@ -154,7 +156,7 @@ export function ReportingDateRange({ compact = false, summary = false }: { compa
     includeSiteStart={period.allowSiteStart}
     onReportingPeriodChange={period.setPeriod}
     onChange={() => {}}
-  /><MobileReportingDateRange period={period} selected={selected} /></>;
+  /><MobileReportingDateRange period={period} selected={selected} compactTrigger={compactTrigger} /></>;
 }
 
 export function DashboardStandingDateRange({ label = "Site standing" }: { label?: string }) {
@@ -246,11 +248,12 @@ export function DashboardStandingDateRange({ label = "Site standing" }: { label?
 
 const mobilePresets: ReportingPreset[] = ["Today", "7 days", "30 days", "All time", "Custom"];
 
-function MobileReportingDateRange({ period, selected, presets, showAllTimeDates = false }: {
+function MobileReportingDateRange({ period, selected, presets, showAllTimeDates = false, compactTrigger = false }: {
   period: ReportingContextValue;
   selected: { from: string; to: string };
   presets?: ReportingPreset[];
   showAllTimeDates?: boolean;
+  compactTrigger?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<ReportingPeriod>(period.period);
@@ -287,7 +290,7 @@ function MobileReportingDateRange({ period, selected, presets, showAllTimeDates 
     <button type="button" className="mobile-reporting-trigger" aria-label={`Date range: ${label}`}
       disabled={!period.ready} onClick={openSheet}>
       <CalendarDays size={20} aria-hidden="true" />
-      <span><strong>{period.period.preset}</strong>{dateLabel && <><span className="mobile-reporting-separator"> · </span>{dateLabel}</>}</span>
+      <span><strong>{period.period.preset}</strong>{!compactTrigger && dateLabel && <><span className="mobile-reporting-separator"> · </span>{dateLabel}</>}</span>
       <ChevronDown size={18} aria-hidden="true" />
     </button>
     <Modal open={open} onClose={() => setOpen(false)} title="Date range" description="Choose a reporting period." className={`reporting-date-sheet${presets ? " dashboard-standing-sheet" : ""}`}>

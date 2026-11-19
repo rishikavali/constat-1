@@ -3,7 +3,6 @@ import { SmartSelect } from "./smart-select";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, Pencil, Trash2, Eye, Plus } from "lucide-react";
-import { toast } from "sonner";
 import {
   consumptionAreas,
   Database,
@@ -23,14 +22,12 @@ import { useStore } from "./store";
 import {
   Badge,
   Button,
-  Confirm,
   Modal,
-  PageHeading,
   SearchInput,
   Table,
 } from "./ui";
 import { RecordForm } from "./record-form";
-import { useLegacyHistory, useTrackingDisplay, trackingFieldLabel, renameTrackingText, RecordDefinitionBoundary, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
+import { useLegacyHistory, useTrackingDisplay, RecordDefinitionBoundary, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import { canWrite } from "@/lib/permissions";
 import { ConsumptionSummary } from "./consumption-summary";
 import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
@@ -38,9 +35,8 @@ import { viewableRecordCount } from "@/lib/record-list-state";
 import { CloudMediaImage } from "./cloud-media";
 import { useEntryWindow } from "./entry-edit-window";
 import { machineTypesForSite } from "@/lib/machine-types";
-import { CompactRecordActions } from "./compact-record-actions";
-import { CompactRecordCard } from "./compact-record-card";
-import { WorkspaceHeaderControls } from "./overview-header";
+import { RecordViewActions } from "./record-view-actions";
+import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { MaterialRecordDetails } from "./material-record-details";
 import { defaultExtraParameters } from "@/lib/default-tracking";
 import { recordDefinition } from "@/lib/versioned-tracking";
@@ -202,6 +198,7 @@ export function RecordDetails({
       <MaterialRecordDetails date={materialRow.date} type={materialRow.type} quantity={materialRow.quantity} unit={savedDefinition?.parameters.find((field) => field.id === "quantity")?.unit || units[materialRow.material]}
         supplier={materialRow.supplier} reference={materialRow.reference} notes={materialRow.notes} additional={additional}
         createdAt={materialRow.createdAt} updatedAt={materialRow.updatedAt}/>
+      {actions}
     </Modal></RecordDefinitionBoundary>;
   }
   return (
@@ -271,7 +268,7 @@ export function RecordDetails({
           alt="Saved meter photo"
         />
       )}
-      {actions && <div className="machine-detail-actions">{actions}</div>}
+      {actions}
     </Modal></RecordDefinitionBoundary>
   );
 }
@@ -294,7 +291,6 @@ export function RecordsPage({
   const { db, repo, role, readOnly, deleteOperationalRecord } = useStore();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const display = useTrackingDisplay();
   const workforceRegister = kind === "employees" || kind === "labour";
   const writable = !readOnly && canWrite(role, kind);
   const legacyOnly=useLegacyHistory();
@@ -312,10 +308,7 @@ export function RecordsPage({
   const type = typeFilter.projectId === projectId ? typeFilter.type : "";
   const [material, setMaterial] = useState("");
   const [editing, setEditing] = useState<Row | "new" | null>(null);
-  const [deleting, setDeleting] = useState<Row | null>(null);
   const [view, setView] = useState<Row | null>(null);
-  const detailWindow = useEntryWindow(view && "date" in view ? view : undefined, kind === "diesel");
-  const [deleteBusy, setDeleteBusy] = useState(false);
   const siteMachineTypes = machineTypesForSite(db.machines, projectId);
   const selectedType =
     kind === "machines" || (kind !== "transactions" && type && !siteMachineTypes.includes(type))
@@ -398,15 +391,7 @@ export function RecordsPage({
       const byDate = ("date" in b ? b.date : b.createdAt).localeCompare("date" in a ? a.date : a.createdAt);
       return byDate || (kind === "diesel" ? b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id) : 0);
     });
-  const actions = (r: Row) => (
-    <CompactRecordActions
-      name={"name" in r ? r.name : `${singular.toLowerCase()} ${"date" in r ? displayDate(r.date) : "record"}`}
-      record={r}
-      onView={() => setView(r)}
-      onEdit={writable ? () => setEditing(r) : undefined}
-      onDelete={writable ? () => setDeleting(r) : undefined}
-    />
-  );
+  const recordLabel = (row: Row) => "name" in row ? row.name : `${singular.toLowerCase()} on ${"date" in row ? displayDate(row.date) : "record"}`;
   const columns: { title: string; className?: string; render: (r: Row, index: number) => React.ReactNode }[] =
     kind === "machines"
       ? [
@@ -422,11 +407,12 @@ export function RecordsPage({
           },
           {
             title: "Meter unit",
-            className: "work-unit",
+            className: "work-unit machine-meter-unit-column",
             render: (r) => (r as Machine).meterUnit || "—",
           },
           {
             title: "Status",
+            className: "machine-status-column",
             render: (r) => <Badge>{(r as Machine).status}</Badge>,
           },
         ]
@@ -469,9 +455,7 @@ export function RecordsPage({
                 }] : []),
                 {
                   title: "Type",
-                  render: (r) => (
-                    <Badge className="material-type-badge">{(r as MaterialTransaction).type}</Badge>
-                  ),
+                  render: (r) => (r as MaterialTransaction).type,
                 },
                 {
                   title: "Quantity",
@@ -480,35 +464,29 @@ export function RecordsPage({
                 },
                 {
                   title: "Unit",
+                  className: "work-unit",
                   render: (r) => units[(r as MaterialTransaction).material],
                 },
               ];
-  if (kind === "machines" || kind === "diesel") columns.push({ title: "", className: "machine-view-column", render: (row) =>
-    <Button type="button" variant="secondary" aria-label={kind === "machines" ? `View ${(row as Machine).name}` : `View diesel entry on ${displayDate((row as DieselLog).date)}`} onClick={() => setView(row)}>View</Button> });
-  else columns.push({ title: "Actions", render: actions });
   const tableClass = kind === "machines" ? "machinery-records-table machinery-register-table work-value-table"
     : kind === "diesel" ? "diesel-record-table machinery-register-table work-value-table"
     : workforceRegister ? `workforce-register-table ${kind === "employees" ? "employee-register-table" : "labour-register-table"} work-value-table`
     : "tracking-record-table material-record-table";
+  const addAction = !legacyOnly && writable && <Button className={kind === "machines" ? "machines-add-action" : kind === "diesel" ? "diesel-add-action" : undefined}
+    onClick={add}><Plus size={16} />{kind === "machines" ? "Add machine" : kind === "diesel" ? "Record diesel" : addLabel}</Button>;
   return (
     <div className={kind === "diesel" ? "diesel-page machinery-register" : kind === "machines" ? "machines-page" : workforceRegister ? "workforce-register" : undefined}>
-      <PageHeading
+      <RegisterHeader
         title={title}
         description={description}
-        action={kind === "machines" || kind === "diesel" ? <DashboardStandingDateRange label={kind === "machines" ? "Machines" : "Diesel Log"} /> : ["labour", "transactions"].includes(kind)
-          ? <WorkspaceHeaderControls action={!legacyOnly && writable && <Button onClick={add}><Plus size={16} />{addLabel}</Button>} />
-          : !legacyOnly && writable && <Button onClick={add}><Plus size={16} />{addLabel}</Button>}
+        dateControl={kind === "machines" || kind === "diesel" ? <DashboardStandingDateRange label={kind === "machines" ? "Machines" : "Diesel Log"} />
+          : kind === "employees" ? null : undefined}
       />
-      {steelOnly && (
-        <ConsumptionSummary
-          projectId={projectId}
-          from={from}
-          to={to}
-          area={area}
-        />
-      )}
-      <div className="compact-record-controls">
-      <div className={`filters compact-record-filters${kind === "machines" ? " machines-search" : ""}`}>
+      <RegisterToolbar searchClassName={kind === "machines" ? "machines-search" : undefined}
+        search={<SearchInput value={search} onChange={setSearch}
+          placeholder={kind === "diesel" || kind === "labour" ? "Search records…" : `Search ${title.toLowerCase()}…`} />}
+        action={addAction}
+        filters={kind === "transactions" && <>
         {steelOnly && (
           <SmartSelect
             aria-label="Filter consumption area"
@@ -521,12 +499,7 @@ export function RecordsPage({
             ))}
           </SmartSelect>
         )}
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder={kind === "diesel" || kind === "labour" ? "Search records…" : `Search ${title.toLowerCase()}…`}
-        />
-        {kind === "transactions" && (
+        {
           <SmartSelect
             aria-label="Filter type"
             value={selectedType}
@@ -539,8 +512,8 @@ export function RecordsPage({
               <option key={t}>{t}</option>
             ))}
           </SmartSelect>
-        )}
-        {kind === "transactions" && !steelOnly && !materialType && (
+        }
+        {!steelOnly && !materialType && (
           <SmartSelect
             aria-label="Filter material"
             value={material}
@@ -552,10 +525,8 @@ export function RecordsPage({
             ))}
           </SmartSelect>
         )}
-      </div>
-      {kind === "diesel" && !legacyOnly && writable && <Button className="diesel-add-action" onClick={add}><Plus size={16} />Record diesel</Button>}
-      {kind === "machines" && !legacyOnly && writable && <Button className="machines-add-action" onClick={add}><Plus size={16} />Add machine</Button>}
-      </div>
+        </>} />
+      {steelOnly && <ConsumptionSummary projectId={projectId} from={from} to={to} area={area} />}
       {kind === "diesel" && machine && <div className="machinery-register-filter" role="status">
         <span>Machine: <strong>{machineFor(machine)?.name || "Historical machine"}</strong></span>
         <button type="button" onClick={clearMachine}>Clear machine filter</button>
@@ -581,15 +552,7 @@ export function RecordsPage({
             : ["labour", "transactions"].includes(kind) ? openReportingPeriodSelector : undefined,
         }}
         columns={columns}
-        mobileCard={kind !== "transactions" ? undefined : (row) => {
-          const entry = row as MaterialTransaction;
-          return <CompactRecordCard title={materialType ? displayDate(entry.date) : renameTrackingText(display, entry.material)} date={materialType ? <Badge className="material-type-badge">{entry.type}</Badge> : displayDate(entry.date)} subtitle={materialType ? undefined : <Badge className="material-type-badge">{entry.type}</Badge>}
-            fields={[
-              { label: trackingFieldLabel(display, "Quantity"), value: number(entry.quantity) },
-              { label: "Unit", value: units[entry.material] },
-            ]}
-            extra={<TrackingRecordValues record={entry} />} actions={actions(entry)} />;
-        }}
+        rowView={{ label: row => `View ${recordLabel(row)}`, open: setView }}
         empty={search ? `No matching ${title.toLowerCase()} records` : `No ${title.toLowerCase()} records yet`}
         emptyDescription={search ? "Try a different search or filter." : "Add the first record for this site."}
         illustration={!search && (db[kind] as Row[]).every((row) => row.projectId !== projectId)
@@ -629,47 +592,14 @@ export function RecordsPage({
           onClose={() => setEditing(null)}
         />
       )}
-      <Confirm
-        open={!!deleting}
-        onClose={() => setDeleting(null)}
-        title={`Delete ${singular.toLowerCase()}?`}
-        description={
-          kind === "employees"
-            ? "Employees with attendance history cannot be deleted. Mark them inactive instead to preserve the record."
-            : "This record will be permanently removed and statistics will recalculate."
-        }
-        busy={deleteBusy}
-        onConfirm={() =>
-          void (async () => {
-            if (!deleting || deleteBusy) return;
-            setDeleteBusy(true);
-            try {
-              if (kind === "machines") repo.remove(kind, deleting.id);
-              else await deleteOperationalRecord(kind, deleting.id);
-              setDeleting(null);
-              toast.success("Record deleted.");
-            } catch (e) {
-              const message = e instanceof Error ? e.message : "Delete failed.";
-              toast.error(message);
-              if (kind === "employees" && message.includes("Deactivate")) {
-                setEditing(deleting);
-                setDeleting(null);
-              }
-            } finally {
-              setDeleteBusy(false);
-            }
-          })()
-        }
-      />
       {view && (
         <RecordDetails row={view} db={db} onClose={() => setView(null)}
-          actions={kind === "machines" && writable ? <>
-            <Button type="button" variant="secondary" onClick={() => { setEditing(view); setView(null); }}>Edit machine</Button>
-            <Button type="button" variant="danger" onClick={() => { setDeleting(view); setView(null); }}>Delete machine</Button>
-          </> : kind === "diesel" && writable && !detailWindow.locked ? <>
-            <Button type="button" variant="secondary" onClick={() => { setEditing(view); setView(null); }}>Edit record</Button>
-            <Button type="button" variant="danger" onClick={() => { setDeleting(view); setView(null); }}>Delete record</Button>
-          </> : undefined} />
+          actions={<RecordViewActions record={view} onClose={() => setView(null)} deleteTitle={`Delete ${recordLabel(view)}?`}
+            onEdit={writable ? () => { setEditing(view); setView(null); } : undefined}
+            onDelete={writable ? async () => {
+              if (kind === "machines") repo.remove(kind, view.id);
+              else await deleteOperationalRecord(kind, view.id);
+            } : undefined} />} />
       )}
     </div>
   );

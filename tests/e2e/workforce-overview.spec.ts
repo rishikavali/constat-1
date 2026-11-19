@@ -29,7 +29,7 @@ for (const width of [1440, 390]) {
     await page.addInitScript(() => {
       let previous: string | null | undefined;
       new MutationObserver(() => {
-        const paragraph = document.querySelector(".workforce-overview-page-heading .page-heading p");
+        const paragraph = document.querySelector(".register-header .page-heading p");
         if (paragraph && paragraph.textContent !== previous) {
           previous = paragraph.textContent;
           performance.mark("workforce-description", { detail: previous });
@@ -60,9 +60,9 @@ for (const width of [1440, 390]) {
     }, days);
 
     await page.goto("/work-log");
-    const workSheetStyle = await descriptionStyle(page.locator(".work-sheet-page .page-heading p"), "Review work executed by item.");
+    const workSheetStyle = await descriptionStyle(page.locator(".work-sheet-page .page-heading p"), "Record and review quantities executed for this site.");
     await page.goto(overviewPath);
-    const workforceDescription = page.locator(".workforce-overview-page-heading .page-heading p");
+    const workforceDescription = page.locator(".register-header .page-heading p");
     expect(await descriptionStyle(workforceDescription, description)).toEqual(workSheetStyle);
     expect(await page.evaluate(() => performance.getEntriesByName("workforce-description")
       .map(mark => (mark as PerformanceMark).detail))).toEqual([description]);
@@ -79,7 +79,7 @@ for (const width of [1440, 390]) {
     await expect(body.getByText("Arjun Patel", { exact: true })).toHaveCount(0);
     await expect(footer.getByRole("rowheader")).toHaveText("Total employee-days");
     await expect(footer.getByRole("cell")).toHaveText(["32", "3"]);
-    await expect(body.getByRole("link").first()).toHaveCSS("font-weight", "400");
+    await expect(body.getByRole("link").first()).toHaveCSS("font-weight", "700");
     await expect(body.getByRole("link").first()).toHaveCSS("text-decoration-line", "underline");
     await expect(body.locator(".workforce-overview-days").first()).toHaveCSS("font-weight", "700");
     await expect(footer.getByRole("rowheader")).toHaveCSS("font-weight", "400");
@@ -102,7 +102,7 @@ for (const width of [1440, 390]) {
     await expect(footer.getByRole("cell")).toHaveText(["15", "0"]);
     await expect(stats).toHaveText(["0 person-days", "1 day", "0 people"]);
     const period = `period=Custom&from=${from}&to=${to}`;
-    await body.getByRole("link", { name: "Ananya Reddy" }).click();
+    await body.getByRole("row").filter({ hasText: "Ananya Reddy" }).getByRole("cell").last().click({ force: true });
     await expect(page).toHaveURL(`/attendance?${period}&employeeId=${employeeId}`);
     await expect(page.getByRole("status").filter({ hasText: "Employee:" })).toContainText("Ananya Reddy");
     await page.goBack();
@@ -126,7 +126,7 @@ for (const width of [1440, 390]) {
     await page.evaluate(() => localStorage.setItem("constat.appearance.v1", "dark"));
     await page.goto("/work-log");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    const darkWorkSheetStyle = await descriptionStyle(page.locator(".work-sheet-page .page-heading p"), "Review work executed by item.");
+    const darkWorkSheetStyle = await descriptionStyle(page.locator(".work-sheet-page .page-heading p"), "Record and review quantities executed for this site.");
     await page.goto(overviewPath);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     expect(await descriptionStyle(workforceDescription, description)).toEqual(darkWorkSheetStyle);

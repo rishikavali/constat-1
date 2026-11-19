@@ -25,7 +25,7 @@ test("two machines can be recorded on one date and editing one preserves the oth
 
   const mixer = page.locator(".machinery-usage-records-table tbody tr").filter({ hasText: "Concrete Mixer 01" });
   await mixer.getByRole("button", { name: /View Concrete Mixer 01 usage/ }).click();
-  await page.getByRole("dialog", { name: /Machinery Usage/ }).getByRole("button", { name: "Edit usage" }).click();
+  await page.getByRole("dialog", { name: /Machinery Usage/ }).getByRole("button", { name: "Edit record" }).click();
   const edit = page.getByRole("dialog", { name: "Edit usage" });
   await expect(edit.getByRole("combobox", { name: "Machine" })).toHaveValue(idsBefore[1][0]);
   await edit.getByRole("spinbutton", { name: /Closing meter/ }).fill("688");
@@ -86,4 +86,51 @@ test("configured kilometres carry into the compact mobile usage form", async ({ 
   await page.reload();
   await expect(page.locator(".machinery-usage-records-table")).toContainText("42.5 km");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("a mobile usage row deletes only its own saved record and updates the summary", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.evaluate(() => localStorage.setItem("constat.appearance.v1", "dark"));
+  await page.goto("/daily-machinery-usage");
+  let day = "";
+  for (const [machine, closing] of [["Excavator 01", "10"], ["Concrete Mixer 01", "12"]]) {
+    await page.getByRole("button", { name: "Record usage", exact: true }).click();
+    const form = page.getByRole("dialog", { name: "Record usage" });
+    day = await form.getByLabel("Date").inputValue();
+    await form.getByRole("combobox", { name: "Machine" }).selectOption({ label: machine });
+    const unit = form.getByRole("combobox", { name: "Meter unit" });
+    if (await unit.count()) await unit.selectOption("Hours");
+    await form.getByRole("spinbutton", { name: /Opening meter/ }).fill("5");
+    await form.getByRole("spinbutton", { name: /Closing meter/ }).fill(closing);
+    await form.getByRole("button", { name: "Save usage" }).click();
+    await expect(form).toBeHidden();
+  }
+  await page.goto(`/daily-machinery-usage?viewDate=${day}`);
+  const historical = page.getByRole("dialog", { name: /Machinery Usage ·/ });
+  await expect(historical).toContainText("Concrete Mixer 01");
+  await historical.getByRole("button", { name: "Delete usage for Excavator 01", exact: true }).click();
+  const confirmation = page.getByRole("alertdialog");
+  await expect(confirmation).toContainText("Delete usage for Excavator 01 on");
+  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  await historical.locator(".machinery-usage-detail-footer").getByRole("button", { name: "Close" }).click();
+
+  const register = page.locator(".machinery-usage-records-table");
+  await expect(register.locator("tbody tr")).toHaveCount(2);
+  await register.getByRole("button", { name: /^View Excavator 01 usage/ }).press("Enter");
+  await expect(historical).not.toContainText("Concrete Mixer 01");
+  await historical.getByRole("button", { name: "Delete record" }).click();
+  await confirmation.getByRole("button", { name: "Delete record" }).click();
+  await expect(historical).toBeHidden();
+  await expect(register.locator("tbody tr")).toHaveCount(1);
+  await expect(register).toContainText("7 h");
+  await expect(page.locator(".table-external-pagination")).toContainText("1 record");
+  await page.reload();
+  await expect(register.locator("tbody tr")).toHaveCount(1);
+  await page.goto("/tracking-groups/Machinery");
+  const summary = page.getByRole("region", { name: "Machinery Usage" });
+  await expect(summary).toContainText("7 h");
+  await expect(summary).not.toContainText("Excavator 01");
 });

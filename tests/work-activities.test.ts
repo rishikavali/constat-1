@@ -116,7 +116,7 @@ describe("individual Daily Work activities", () => {
     const html = renderToStaticMarkup(
       createElement(WorkActivitiesPage, { projectId: site }),
     );
-    expect(html).toContain("Open Work Sheet");
+    expect(html).toContain('href="/work-log?period=30+days"');
     expect(html).toContain("Work Diary");
     expect(html).not.toContain("Add work activity");
     expect(html).not.toContain('href="/work"');
@@ -187,8 +187,8 @@ describe("individual Daily Work activities", () => {
     const html = renderToStaticMarkup(
       createElement(WorkActivitiesPage, { projectId: site }),
     );
-    expect(html).toContain('href="/work-log"');
-    expect(html).toContain('href="/daily-work-notes"');
+    expect(html).toContain('href="/work-log?period=30+days"');
+    expect(html).toContain('href="/daily-work-notes?period=30+days"');
     expect(html).not.toContain('href="/custom-tracking/earth"');
     expect(html).not.toContain('href="/custom-tracking/blast"');
   });

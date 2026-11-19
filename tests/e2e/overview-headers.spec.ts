@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { setReportingPreset } from "./helpers";
 
 async function demo(page: import("@playwright/test").Page, role = "Super Admin") {
   await page.goto("/demo-login");
@@ -23,19 +24,19 @@ test("compact overview headers keep date filters and primary actions without gro
   await page.getByRole("button", { name: /^Site standing date range:/ }).click();
   await page.getByRole("menuitem", { name: "30 days" }).click();
   await page.goto("/tracking-groups/Materials");
-  const header = page.locator(".overview-header");
+  const header = page.locator(".register-header");
   await expect(header).toContainText("Materials");
   await expect(header).not.toContainText("Selected period");
   await expect(page.getByRole("combobox", { name: "Date range" })).toHaveValue("Today");
   const geometry = await page.evaluate(() => {
-    const heading = document.querySelector(".overview-header .page-heading")!.getBoundingClientRect();
-    const period = document.querySelector(".overview-header-period")!.getBoundingClientRect();
-    const header = document.querySelector(".overview-header")!.getBoundingClientRect();
+    const heading = document.querySelector(".register-header .page-heading")!.getBoundingClientRect();
+    const period = document.querySelector(".register-date-control select")!.getBoundingClientRect();
+    const header = document.querySelector(".register-toolbar")!.getBoundingClientRect();
     const card = document.querySelector(".group-stat-card")!.getBoundingClientRect();
     return { headingTop: heading.top, periodTop: period.top, gap: card.top - header.bottom };
   });
   expect(Math.abs(geometry.headingTop - geometry.periodTop)).toBeLessThan(20);
-  expect(geometry.gap).toBeGreaterThanOrEqual(19);
+  expect(geometry.gap).toBeGreaterThanOrEqual(12);
   expect(geometry.gap).toBeLessThanOrEqual(25);
   await page.getByRole("button", { name: "About Steel" }).focus();
   await expect(page.getByRole("tooltip")).toContainText("Net movement is received minus consumed");
@@ -44,7 +45,7 @@ test("compact overview headers keep date filters and primary actions without gro
   await expect(header.getByRole("button", { name: /Actions for/ })).toHaveCount(0);
   await expect(header).not.toContainText("Add metric");
   await expect(header).not.toContainText("Manage group");
-  await header.getByRole("button", { name: "Add material", exact: true }).click();
+  await page.locator(".register-toolbar").getByRole("button", { name: "Add material", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Add material", exact: true })).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await page.goto("/dashboard");
@@ -53,35 +54,31 @@ test("compact overview headers keep date filters and primary actions without gro
   await expect(page.getByRole("button", { name: /^Site standing date range: 30 days/ })).toBeVisible();
 });
 
-test("record headers align Add, period and selected dates on desktop and wrap on mobile", async ({ page }) => {
+test("record headers align the date above the primary action and keep search and action together", async ({ page }) => {
   await demo(page);
-  for (const route of ["/diesel", "/accounts"]) {
-    await page.goto(route);
-    const controls = page.locator(".page-heading > .workspace-header-controls");
-    await expect(controls.getByRole("combobox", { name: "Date range" })).toBeVisible();
-    const desktop = await controls.evaluate(element => {
-      const add = element.querySelector(".btn")!.getBoundingClientRect();
-      const period = element.querySelector(".reporting-period-desktop select")!.getBoundingClientRect();
-      const summary = element.querySelector(".date-period-summary")!.getBoundingClientRect();
-      return { ordered: add.right < period.left && period.right < summary.left,
-        aligned: Math.abs(add.top - period.top) < 1, overflow: document.documentElement.scrollWidth > innerWidth };
-    });
-    expect(desktop).toEqual({ ordered: true, aligned: true, overflow: false });
-  }
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("7 days");
-  await expect(page.locator(".page-heading .date-period-summary")).toContainText("–");
-  await page.setViewportSize({ width: 390, height: 844 });
-  for (const route of ["/accounts", "/diesel"]) {
-    await page.goto(route);
-    const mobile = await page.evaluate(() => {
-      const heading = document.querySelector(".page-heading")!.getBoundingClientRect();
-      const trigger = document.querySelector(".page-heading .mobile-reporting-trigger")!.getBoundingClientRect();
-      return { width: trigger.width, aligned: Math.abs(heading.left - trigger.left) < 1,
-        overflow: document.documentElement.scrollWidth > innerWidth };
-    });
-    expect(mobile.width).toBeGreaterThan(300);
-    expect(mobile.aligned).toBe(true);
-    expect(mobile.overflow).toBe(false);
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    for (const route of ["/machinery", "/diesel", "/accounts", "/labour", "/daily-work-notes", "/attendance"]) {
+      await page.goto(route);
+      const toolbar = page.locator(".register-toolbar");
+      await expect(toolbar.getByRole("button", { name: /Add|Record|Mark/ })).toBeVisible();
+      const positions = await page.evaluate(() => {
+        const visible = (selector: string) => [...document.querySelectorAll(selector)]
+          .find(element => element.getBoundingClientRect().width > 1)!.getBoundingClientRect();
+        const heading = visible(".register-header .page-heading-main");
+        const period = visible(".register-date-control :is(select, .mobile-reporting-trigger, .dashboard-standing-filter-trigger)");
+        const left = visible(".register-toolbar .compact-record-filters");
+        const add = visible(".register-toolbar > .btn");
+        return {
+          dateAligned: Math.abs(period.right - add.right) <= 1 && Math.abs(period.top - heading.top) <= 4,
+          rowAligned: Math.abs(left.top - add.top) <= 1 && left.right <= add.left,
+          dateHeight: Math.round(period.height),
+          actionHeight: Math.round(add.height),
+          overflow: document.documentElement.scrollWidth > innerWidth,
+        };
+      });
+      expect(positions, `${route} at ${width}px`).toEqual({ dateAligned: true, rowAligned: true, dateHeight: 38, actionHeight: 38, overflow: false });
+    }
   }
 });
 
@@ -121,23 +118,25 @@ test("standard and custom group headers keep mobile filters without configuratio
   for (const [path, title, add] of pages) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
-    await expect(page.locator(".overview-header")).not.toContainText("Selected period");
-    const header = page.locator(".overview-header");
+    await expect(page.locator(".register-header")).not.toContainText("Selected period");
+    const header = page.locator(".register-header");
     await expect(header.getByRole("button", { name: /Actions for/ })).toHaveCount(0);
     await expect(header).not.toContainText("Add metric");
     await expect(header).not.toContainText("Manage group");
-    if (add) await expect(header.getByRole("button", { name: add, exact: true })).toBeVisible();
-    await page.getByRole("button", { name: /^Date range:/ }).click();
-    await page.getByRole("dialog", { name: "Date range" }).getByRole("radio", { name: "30 days" }).check();
-    await page.getByRole("dialog", { name: "Date range" }).getByRole("button", { name: "Apply" }).click();
+    if (add) await expect(page.locator(".register-toolbar").getByRole("button", { name: add, exact: true })).toBeVisible();
+    if (["Machinery", "Workforce"].includes(title)) {
+      await page.getByRole("button", { name: new RegExp(`^${title} date range:`) }).click();
+      await page.getByRole("menuitem", { name: "30 days" }).click();
+    } else await setReportingPreset(page, "30 days");
     const positions = await page.evaluate(() => {
-      const trigger = document.querySelector(".overview-header .mobile-reporting-trigger")!.getBoundingClientRect();
+      const trigger = document.querySelector(".register-header .dashboard-standing-filter-trigger, .register-header .mobile-reporting-trigger")!.getBoundingClientRect();
       return { width: document.documentElement.scrollWidth, viewport: innerWidth, triggerWidth: trigger.width };
     });
     expect(positions.width).toBeLessThanOrEqual(positions.viewport);
-    expect(positions.triggerWidth).toBeGreaterThan(300);
+    expect(positions.triggerWidth).toBeGreaterThan(80);
+    expect(positions.triggerWidth).toBeLessThan(180);
     if (add) {
-      await header.getByRole("button", { name: add, exact: true }).click();
+      await page.locator(".register-toolbar").getByRole("button", { name: add, exact: true }).click();
       await expect(page.getByRole("dialog", { name: add, exact: true })).toBeVisible();
       await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
     }

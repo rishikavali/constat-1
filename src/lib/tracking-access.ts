@@ -50,12 +50,7 @@ export function toggleTrackingGroup(
 export function pathTrackingMetric(path: string) {
   if (path.startsWith("/custom-tracking/"))
     return `custom:${decodeURIComponent(path.slice(17))}`;
-  return (
-    trackingItems.find(
-      (item) =>
-        item.href === (path === "/accounts/history" ? "/accounts" : path),
-    )?.id ?? null
-  );
+  return trackingItems.find((item) => item.href === path)?.id ?? null;
 }
 
 export function recordTrackingMetric(

@@ -148,7 +148,6 @@ export function AppShell() {
   const { db, ready, error, mode, user, selection, selectWorkspace, role, trackingViewMetricIds, trackingMetricIds } =
     useStore();
   const pathname = usePathname();
-  const activePath = pathname === "/accounts/history" ? "/accounts" : pathname;
   const { companyId: selectedCompany, projectId: selectedProject } = selection;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileViewport, setMobileViewport] = useState(false);
@@ -348,7 +347,7 @@ export function AppShell() {
   }
   const searchValue =
     groupSearch.projectId === projectId ? groupSearch.value : "";
-  const activeGroupId = trackingGroupIdFromPath(activePath);
+  const activeGroupId = trackingGroupIdFromPath(pathname);
   const navigationGroups = [
     { ...groups[0], id: "dashboard" },
     ...visibleTrackingGroups(db, projectId, trackingViewMetricIds ?? trackingMetricIds, role === "Super Admin")
@@ -379,7 +378,7 @@ export function AppShell() {
   }));
   const current = navigationGroups
     .flatMap((g) => g.items)
-    .find((i) => i.href === activePath) ?? navigationGroups.find(
+    .find((i) => i.href === pathname) ?? navigationGroups.find(
       (group) => group.id === activeGroupId,
     );
   const breadcrumbLabel = pathname === "/profile"
@@ -565,17 +564,16 @@ export function AppShell() {
       </CloudDomainGate>
     ) : pathname === "/stores" ? (
       <CloudDomainGate domains={["materials", "customTracking"]}>
-        <StoresChecklistPage key={projectId} projectId={projectId} companyId={companyId} />
+        <StoresChecklistPage key={projectId} projectId={projectId} />
       </CloudDomainGate>
     ) : [
         "/accounts",
-        "/accounts/history",
         "/issues",
         "/concrete",
       ].includes(pathname) ? (
       <CloudDomainGate
         domains={
-          pathname.startsWith("/accounts")
+          pathname === "/accounts"
             ? ["costs"]
             : pathname === "/issues"
               ? ["machinery", "materials", "issues"]
@@ -584,15 +582,7 @@ export function AppShell() {
       >
         {pathname === "/issues" ? <SiteIssuesPage {...props} />
           : pathname === "/accounts" ? <DailyExpensesPage key={projectId} {...props} />
-          : <OperationsModule
-          module={
-            (pathname.startsWith("/accounts")
-              ? "accounts"
-              : pathname.slice(1)) as
-              "stores" | "work" | "accounts" | "issues" | "concrete"
-          }
-          {...props}
-        />}
+          : <OperationsModule module="concrete" {...props} />}
       </CloudDomainGate>
     ) : pathname === "/materials" ? (
       <CloudDomainGate domains={["materials"]}>
@@ -615,19 +605,19 @@ export function AppShell() {
       "/machinery", "/diesel", "/daily-machinery-usage", "/employees", "/non-technical-employees",
       "/labour", "/materials", "/inventory", "/steel", "/cement",
       "/fine-aggregate", "/coarse-aggregate", "/stores", "/work", "/work-log", "/daily-work-notes",
-      "/accounts", "/accounts/history", "/issues", "/concrete",
+      "/accounts", "/issues", "/concrete",
     ].includes(pathname);
   const reportingPage = !!projectId && (pathname === "/dashboard" ||
     pathname.startsWith("/tracking-groups/") ||
     pathname.startsWith("/custom-tracking/") ||
     ["/work-activities", "/work-log", "/attendance", "/daily-work-notes", "/diesel", "/daily-machinery-usage", "/labour", "/materials", "/steel",
       "/cement", "/fine-aggregate", "/coarse-aggregate",
-      "/accounts", "/accounts/history", "/issues", "/concrete"].includes(pathname) ||
+      "/accounts", "/issues", "/concrete", "/stores"].includes(pathname) ||
     (pathname === "/work" && mode === "demo"));
   // Overview headers remain available while their period boundary loads. Their
   // summary sections gate themselves so no provisional dates reach statistics.
   const overviewPage = pathname === "/dashboard" || pathname.startsWith("/tracking-groups/");
-  const displayedContent = reportingPage && !overviewPage ? <ReportingPeriodGate>{content}</ReportingPeriodGate> : content;
+  const displayedContent = reportingPage && !overviewPage && pathname !== "/stores" ? <ReportingPeriodGate>{content}</ReportingPeriodGate> : content;
   return (
     <ReportingPeriodProvider
       key={`${mode}:${user?.id ?? "none"}`}
@@ -679,7 +669,7 @@ export function AppShell() {
                 collapsed={sidebarCollapsed && !mobileViewport}
                 description={"description" in g ? g.description : undefined}
                 href={"href" in g ? g.href : undefined}
-                active={"href" in g && g.href === activePath}
+                active={"href" in g && g.href === pathname}
                 onNavigate={(event) => {
                   if ("href" in g) navigateWorkspace(event, g.href);
                 }}
@@ -701,9 +691,9 @@ export function AppShell() {
                     prefetch={false}
                     onClick={(event) => navigateWorkspace(event, item.href)}
                     className={
-                      activePath === item.href ? "nav-link active" : "nav-link"
+                      pathname === item.href ? "nav-link active" : "nav-link"
                     }
-                    aria-current={activePath === item.href ? "page" : undefined}
+                    aria-current={pathname === item.href ? "page" : undefined}
                   >
                     <item.icon size={18} />
                     <span className="sidebar-motion-label">{item.label}</span>
@@ -798,10 +788,6 @@ export function AppShell() {
               />
               <span className="desktop-breadcrumb">Workspace</span>
               <ChevronRight className="desktop-breadcrumb" size={14} />
-              {pathname === "/machinery" && <>
-                <Link className="desktop-breadcrumb" href="/tracking-groups/Machinery">{navigationGroups.find(group => group.id === "Machinery")?.label ?? "Machinery"}</Link>
-                <ChevronRight className="desktop-breadcrumb" size={14} />
-              </>}
               <strong className="desktop-breadcrumb" title={breadcrumbLabel}>
                 {breadcrumbLabel}
               </strong>

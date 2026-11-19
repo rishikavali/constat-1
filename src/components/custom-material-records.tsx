@@ -9,9 +9,8 @@ import { displayDate, number } from "@/lib/format";
 import { newId } from "@/lib/id";
 import { canWrite } from "@/lib/permissions";
 import { viewableRecordCount } from "@/lib/record-list-state";
-import { CompactRecordActions } from "./compact-record-actions";
-import { CompactRecordCard } from "./compact-record-card";
-import { WorkspaceHeaderControls } from "./overview-header";
+import { RecordViewActions } from "./record-view-actions";
+import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { MaterialEntrySections } from "./material-entry-sections";
 import { MaterialRecordDetails } from "./material-record-details";
@@ -21,7 +20,7 @@ import { inlineDropdownValue, parseDropdownValue } from "@/lib/linked-metric";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { SmartSelect } from "./smart-select";
 import { useStore } from "./store";
-import { Badge, Button, Field, Modal, ModalDismiss, PageHeading, Table } from "./ui";
+import { Button, Field, Modal, ModalDismiss, PageHeading, Table } from "./ui";
 
 export function CustomMaterialRecordsPage({ definition }: { definition: CustomTrackingDefinition }) {
   const { db, role, readOnly, trackingMetricIds, trackingViewMetricIds } = useStore();
@@ -38,31 +37,24 @@ export function CustomMaterialRecordsPage({ definition }: { definition: CustomTr
   const entries = all.filter(row => (!from || row.date >= from) && (!to || row.date <= to))
     .toSorted((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   const stock = customMaterialStock(all, definition);
-  const actions = (row: CustomTrackingEntry) => <CompactRecordActions name={`${definition.name} ${displayDate(row.date)}`} record={row}
-    onView={() => setView(row)} onEdit={writable ? () => setEditing(row) : undefined} />;
   return <>
-    <PageHeading title={definition.name} description="Review receipts, consumption and current stock for this site."
-      action={<WorkspaceHeaderControls action={writable ? <Button onClick={() => setEditing("new")}>Add entry</Button> : undefined} />} />
+    <RegisterHeader title={definition.name} description="Review receipts, consumption and current stock for this site." />
+    <RegisterToolbar action={writable && <Button onClick={() => setEditing("new")}>Add entry</Button>} />
     {stock.length > 0 && <div className="panel compact-versioned-stock"><h2>Stock by recorded unit</h2>
       <p className="hint">All dates. Units remain separate; no conversion is applied.</p>
       {stock.map(row => <p key={row.unit}><strong>{number(row.available, 6)} {row.unit}</strong> available · {number(row.received, 6)} received · {number(row.consumed, 6)} consumed</p>)}
     </div>}
     <h2 className="compact-versioned-heading">Recorded entries</h2>
     <Table key={`${definition.id}:${from}:${to}`} className="tracking-record-table material-record-table" rows={entries}
+      rowView={{ label: row => `View ${definition.name} ${displayDate(row.date)}`, open: setView }}
       recordList={{ totalCount: viewableRecordCount(all, minimumDate), periodCount: entries.length, onClear: () => {}, onChangePeriod: openReportingPeriodSelector }}
       action={writable ? <Button onClick={() => setEditing("new")}>Add entry</Button> : undefined}
       columns={[
         { title: "Date", render: (row) => displayDate(row.date) },
-        { title: "Type", render: (row) => <Badge className="material-type-badge">{entryParameterValues(row).type}</Badge> },
+        { title: "Type", render: (row) => entryParameterValues(row).type },
         { title: "Quantity", className: "numeric-column", render: (row) => number(Number(entryParameterValues(row).quantity), 6) },
-        { title: "Unit", render: (row) => materialEntryUnit(row, definition) },
-        { title: "Actions", render: actions },
+        { title: "Unit", className: "work-unit", render: (row) => materialEntryUnit(row, definition) },
       ]}
-      mobileCard={row => <CompactRecordCard title={definition.name} date={displayDate(row.date)}
-        fields={[{ label: "Type", value: <Badge className="material-type-badge">{entryParameterValues(row).type}</Badge> },
-          { label: "Quantity", value: number(Number(entryParameterValues(row).quantity), 6) },
-          { label: "Unit", value: materialEntryUnit(row, definition) }]}
-        actions={actions(row)} />}
     />
     {editing && <CustomMaterialEntryForm key={editing === "new" ? "new" : editing.id} definition={definition}
       entry={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
@@ -76,7 +68,8 @@ export function CustomMaterialRecordsPage({ definition }: { definition: CustomTr
           .filter(field => !["type", "quantity", "supplier", "reference", "notes"].includes(field.id) && entryParameterValues(view)[field.id]?.trim())
           .map(field => ({ label: recordedFieldLabel(field), value: entryParameterValues(view)[field.id] }))}
         createdAt={view.createdAt} updatedAt={view.updatedAt} />
-      <div className="form-actions"><ModalDismiss><Button type="button" variant="secondary">Close</Button></ModalDismiss></div>
+      <RecordViewActions record={view} onClose={() => setView(null)}
+        onEdit={writable ? () => { setEditing(view); setView(null); } : undefined} />
     </Modal>}
   </>;
 }

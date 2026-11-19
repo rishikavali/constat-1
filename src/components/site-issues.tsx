@@ -9,8 +9,9 @@ import { displayDate, inRange, today } from "@/lib/format";
 import { canWrite } from "@/lib/permissions";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useStore } from "./store";
-import { Badge, Button, Confirm, Field, Modal, PageHeading, SearchInput, Table } from "./ui";
-import { WorkspaceHeaderControls } from "./overview-header";
+import { Badge, Button, Field, Modal, SearchInput, Table } from "./ui";
+import { RecordViewActions } from "./record-view-actions";
+import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { SiteReadOnlyContext } from "./site-read-only";
 import { CloudMediaImage } from "./cloud-media";
@@ -32,7 +33,6 @@ export function SiteIssuesPage({ projectId }: { projectId: string; companyId: st
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<SiteIssue | "new" | null>(null);
   const [viewId, setViewId] = useState<string | null>(null);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const all = db.issues.filter(issue => issue.projectId === projectId);
   const linked = requestedIssueId !== dismissedIssueId ? all.find(issue => issue.id === requestedIssueId) : undefined;
@@ -54,31 +54,20 @@ export function SiteIssuesPage({ projectId }: { projectId: string; companyId: st
     } catch (error) { toast.error(error instanceof Error ? error.message : "Could not resolve issue."); }
     finally { setBusy(false); }
   };
-  const remove = async () => {
-    if (!deleteId || busy) return;
-    setBusy(true);
-    try {
-      await deleteOperationalRecord("issues", deleteId);
-      setDeleteId(null); closeView(); toast.success("Issue deleted.");
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not delete issue."); }
-    finally { setBusy(false); }
-  };
   const status = (issue: SiteIssue) => <Badge className="site-issue-status">{issue.status}</Badge>;
   return <div className="site-issues-page">
-    <PageHeading title="Site issues" description="Report site problems and keep their resolution up to date."
-      action={<WorkspaceHeaderControls action={writable && <Button onClick={() => setEditing("new")}><Plus size={16} />Report issue</Button>} />} />
-    <div className="site-issues-controls">
-      <SearchInput value={search} onChange={setSearch} placeholder="Search site issues…" />
-      <div className="site-issues-tabs" role="tablist" aria-label="Issue status">
+    <RegisterHeader title="Site issues" description="Report site problems and keep their resolution up to date." />
+    <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search site issues…" />}
+      action={writable && <Button onClick={() => setEditing("new")}><Plus size={16} />Report issue</Button>}
+      filters={<div className="site-issues-tabs" role="tablist" aria-label="Issue status">
         {(["All", "Open", "Resolved"] as const).map(name =>
           <button key={name} type="button" role="tab" aria-selected={tab === name} className={tab === name ? "selected" : ""}
             onClick={() => setTab(name)}>{name} <span>{counts[name]}</span></button>)}
-      </div>
-    </div>
+      </div>} />
     <Table key={`${projectId}:${tab}:${search}:${from}:${to}`} rows={rows} className="site-issues-table" showAdditionalFields={false}
+      rowView={{ label: issue => `View ${issue.title}`, open: openView }}
       preserveDesktopTable mobileCard={issue => <div className="site-issue-mobile-row">
         <div><strong>{issue.title}</strong><span>{displayDate(issue.date)} · {status(issue)}</span></div>
-        <Button variant="secondary" onClick={() => openView(issue)} aria-label={`View ${issue.title}`}>View</Button>
       </div>}
       recordList={{ totalCount: viewableRecordCount(all, minimumDate), periodCount: inPeriod.length,
         onClear: () => { setSearch(""); setTab("All"); }, onChangePeriod: openReportingPeriodSelector }}
@@ -86,7 +75,6 @@ export function SiteIssuesPage({ projectId }: { projectId: string; companyId: st
         { title: "Date", render: issue => displayDate(issue.date) },
         { title: "Issue", render: issue => <span className="site-issue-title">{issue.title}</span> },
         { title: "Status", render: status },
-        { title: "View", render: issue => <Button variant="secondary" onClick={() => openView(issue)} aria-label={`View ${issue.title}`}>View</Button> },
       ]}
       empty={tab === "All" ? "No issues yet." : `No ${tab.toLowerCase()} issues in this period.`}
       action={writable && <Button onClick={() => setEditing("new")}>Report issue</Button>}
@@ -108,15 +96,12 @@ export function SiteIssuesPage({ projectId }: { projectId: string; companyId: st
         {view.photo && <div><dt>Saved attachment</dt><dd><CloudMediaImage className="large-photo" path={view.photo} alt={`Attachment for ${view.title}`} /></dd></div>}
         <TrackingRecordValues record={view} details />
       </dl>
-      {writable && <div className="form-actions">
-        <Button variant="secondary" onClick={() => { closeView(); setEditing(view); }}>Edit</Button>
-        {view.status !== "Resolved" && <Button disabled={busy} onClick={() => void resolve(view)}>{busy ? "Saving…" : "Mark resolved"}</Button>}
-        <Button variant="ghost" disabled={busy} onClick={() => setDeleteId(view.id)}>Delete</Button>
-      </div>}
+      <RecordViewActions record={view} onClose={closeView} busy={busy} deleteTitle={`Delete ${view.title}?`}
+        onEdit={writable ? () => { closeView(); setEditing(view); } : undefined}
+        onDelete={writable ? () => deleteOperationalRecord("issues", view.id) : undefined}>
+        {writable && view.status !== "Resolved" && <Button disabled={busy} onClick={() => void resolve(view)}>{busy ? "Saving…" : "Mark resolved"}</Button>}
+      </RecordViewActions>
     </Modal>}
-    <Confirm open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete issue?"
-      description="This permanently removes the issue. Saved attachments and metadata will be removed with it."
-      busy={busy} onConfirm={() => void remove()} />
   </div>;
 }
 

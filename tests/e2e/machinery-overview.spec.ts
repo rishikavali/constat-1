@@ -18,7 +18,6 @@ async function registerTypography(page: Page) {
       heading: "thead th",
       row: "tbody td",
       machineName: "tbody .machine-name-column",
-      view: ".machine-view-column button",
       count: ".table-external-pagination > span",
     };
     return Object.fromEntries(Object.entries(selectors).map(([role, selector]) => {
@@ -73,7 +72,7 @@ test("Machinery overview shows dated diesel and site machines with their recorde
     await expect(usage).toHaveCount(0);
   }
   await expect(page.locator(".machinery-usage-records-table thead th")).toHaveText([
-    "Sl. No.", "Date", "Machine", "Opening meter", "Closing meter", "Usage", "",
+    "Sl. No.", "Date", "Machine", "Opening meter", "Closing meter", "Usage",
   ]);
   await expect(page.locator(".machinery-usage-records-table")).toContainText("18.5 h");
   await expect(page.locator(".machinery-usage-records-table")).toContainText("12 km");
@@ -103,19 +102,17 @@ test("Machinery overview shows dated diesel and site machines with their recorde
   const table = page.getByRole("region", { name: "Machinery Usage" }).getByRole("table");
   const diesel = page.getByRole("region", { name: "Diesel Log" }).getByRole("table");
   await expect(page.getByRole("heading", { name: "Diesel Log", exact: true })).toBeVisible();
-  await expect(table.getByRole("columnheader")).toHaveText(["Sl. No.", "Machine", "Total usage", "Avg. mileage"]);
+  await expect(table.getByRole("columnheader")).toHaveText(["Sl. No.", "Machine", "Total usage"]);
   await expect(diesel.getByRole("columnheader")).toHaveText(["Sl. No.", "Machine", "Total litres", "Total cost"]);
   await expect(table.locator("tbody td:first-child")).toHaveText(["1", "2", "3", "4"]);
   await expect(diesel.locator("tbody td:first-child")).toHaveText(["1", "2"]);
   await expect(page.locator(".machinery-overview-diesel-totals")).toContainText("Total litres");
   await expect(page.locator(".machinery-overview-diesel-totals")).toContainText("Total cost");
   await expect(page.locator(".machinery-overview-diesel-totals")).toContainText("616 L");
-  await expect(table.getByRole("row").filter({ hasText: "Excavator 01" }).getByRole("cell").nth(1)).toHaveText("0 h");
-  await expect(table.getByRole("row").filter({ hasText: "Excavator 01" }).getByRole("cell").last()).toHaveText("—");
-  await expect(table.getByRole("row").filter({ hasText: "Concrete Mixer 01" }).getByRole("cell").nth(1)).toHaveText("18.5 h");
-  await expect(table.getByRole("row").filter({ hasText: "Concrete Mixer 01" }).getByRole("cell").last()).toHaveText("7.57 L/h");
-  await expect(table.getByRole("row").filter({ hasText: "QA water pump" }).getByRole("cell").nth(1)).toHaveText("5 h");
-  await expect(table.getByRole("row").filter({ hasText: "QA tipper" }).getByRole("cell").nth(1)).toHaveText("12 km");
+  await expect(table.getByRole("row").filter({ hasText: "Excavator 01" }).locator("td").last()).toHaveText("0 h");
+  await expect(table.getByRole("row").filter({ hasText: "Concrete Mixer 01" }).locator("td").last()).toHaveText("18.5 h");
+  await expect(table.getByRole("row").filter({ hasText: "QA water pump" }).locator("td").last()).toHaveText("5 h");
+  await expect(table.getByRole("row").filter({ hasText: "QA tipper" }).locator("td").last()).toHaveText("12 km");
   await expect(page.getByRole("button", { name: /Machinery date range: 7 days/ })).toBeVisible();
   await chooseRange(page, "Machinery", "Custom");
   const custom = page.getByRole("dialog", { name: "Custom date range" });
@@ -134,7 +131,7 @@ test("Machinery overview shows dated diesel and site machines with their recorde
   await expect(page).toHaveURL(/\/diesel\?period=7\+days$/);
   await expect(page.getByRole("button", { name: /Diesel Log date range: 7 days/ })).toBeVisible();
   await expect(page.locator(".diesel-record-table thead th")).toHaveText([
-    "Sl. No.", "Date", "Machine", "Quantity", "Amount", "",
+    "Sl. No.", "Date", "Machine", "Quantity", "Amount",
   ]);
   expect(await registerTypography(page)).toEqual(machinesTypography);
   await expect(page.getByText("Diesel by machine")).toHaveCount(0);
@@ -146,7 +143,7 @@ test("Machinery overview shows dated diesel and site machines with their recorde
   await page.getByRole("button", { name: "Clear machine filter" }).click();
   await page.locator(".diesel-record-table tbody tr").first().getByRole("button", { name: /View/ }).click();
   await expect(page.getByRole("dialog", { name: "Record details" })).toContainText(/meter reading/i);
-  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog", { name: "Record details" }).locator(".record-view-actions").getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog", { name: "Record details" })).toHaveCount(0);
   await page.screenshot({ path: "/private/tmp/constat-diesel-log-desktop.png", fullPage: true });
   await page.goto("/tracking-groups/Machinery");
@@ -160,7 +157,7 @@ test("Machinery overview shows dated diesel and site machines with their recorde
 
   await page.goto("/tracking-groups/Machinery");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(table.getByRole("row").filter({ hasText: "Concrete Mixer 01" }).getByRole("cell").nth(1)).toHaveText("18.5 h");
+  await expect(table.getByRole("row").filter({ hasText: "Concrete Mixer 01" }).locator("td").last()).toHaveText("18.5 h");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: "/private/tmp/constat-machinery-overview-mobile.png", fullPage: true });
   for (const [route, name] of [["/machinery", "machines"], ["/diesel", "diesel-log"], ["/daily-machinery-usage", "machinery-usage"]]) {

@@ -1728,6 +1728,7 @@ export function StoreProvider({
         id,
         organizationId,
         projectId,
+        (previous as RecordFor<"defaultTrackingEntries"> | undefined)?.metricId,
       );
       setCloudDomains((current) => ({
         ...current,
@@ -1745,6 +1746,8 @@ export function StoreProvider({
       }));
       if (previous && isMediaCollection(cloudCollection))
         await removePrivateMedia(supabase, mediaPaths(previous as MediaRecord));
+      if (previous && cloudCollection === "defaultTrackingEntries")
+        await removePrivateMedia(supabase, ((previous as RecordFor<"defaultTrackingEntries">).diaryPhotos ?? []).map(photo => photo.path));
     } catch (caught) {
       throw new Error(operationalErrorMessage(caught));
     }

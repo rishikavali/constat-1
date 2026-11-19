@@ -4,87 +4,40 @@ test("Machines directory keeps management in details and remains readable on pho
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await page.goto("/work-log");
-  await expect(page.getByRole("heading", { name: "Work Sheet" })).toBeVisible();
-  const workSheetStyles = await page.evaluate(() => {
-    const style = (selector: string) => {
-      const element = document.querySelector(selector)!;
-      const computed = getComputedStyle(element);
-      return { font: computed.fontFamily, size: computed.fontSize, weight: computed.fontWeight,
-        line: computed.lineHeight, color: computed.color, background: computed.backgroundColor,
-        padding: computed.padding, height: Math.round(element.getBoundingClientRect().height) };
+  await page.goto("/dashboard");
+  const inventory = page.locator('[aria-labelledby="dashboard-material-inventory-title"] table');
+  await expect(inventory).toBeVisible();
+  const tableStyle = (element: Element) => {
+    const cell = (target: Element) => {
+      const style = getComputedStyle(target);
+      return { font: style.fontFamily, size: style.fontSize, weight: style.fontWeight, line: style.lineHeight,
+        padding: style.padding, divider: style.borderBottom, background: style.backgroundColor, color: style.color };
     };
-    return {
-      title: style(".work-sheet-page h1"), subtitle: style(".work-sheet-page .page-heading p"),
-      add: style(".work-sheet-page .workspace-header-controls .btn"),
-      date: style(".work-sheet-page .dashboard-date-filter > select"),
-      heading: style(".work-sheet-page .work-value-table th"),
-      serial: style(".work-sheet-page .work-value-table .work-serial"),
-      cell: style(".work-sheet-page .work-value-table .work-name"),
-      unit: style(".work-sheet-page .work-value-table .work-unit"),
-      link: style(".work-sheet-page .work-item-open"),
-    };
-  });
+    return { heading: cell(element.querySelector("th")!), data: cell(element.querySelector("tbody td:nth-child(2)")!) };
+  };
+  const reference = await inventory.evaluate(tableStyle);
   await page.goto("/machinery");
-
   await expect(page.getByRole("heading", { name: "Machines", exact: true })).toBeVisible();
-  await expect(page.locator(".desktop-breadcrumb")).toContainText(["Workspace", "Machinery", "Machines"]);
+  await expect(page.locator(".desktop-breadcrumb:not(svg)")).toHaveText(["Workspace", "Machines"]);
   await expect(page.getByRole("combobox", { name: "Filter type" })).toHaveCount(0);
-  await expect(page.locator(".machinery-records-table thead tr th")).toHaveText([
-    "Sl. No.", "Machine", "Identification", "Meter unit", "Status", "",
-  ]);
-  await expect(page.locator(".machinery-records-table tbody strong")).toHaveCount(0);
-  await expect(page.locator(".machinery-records-table .badge-green > span").first()).toBeVisible();
-  await expect(page.locator(".machinery-records-table tbody tr").first().getByRole("button", { name: /^View / })).toBeVisible();
-  await expect(page.locator(".machinery-records-table tbody tr").first().getByRole("button", { name: /^Actions for / })).toHaveCount(0);
-  const styles = await page.evaluate(() => {
-    const style = (selector: string) => {
-      const element = document.querySelector(selector)!;
-      const computed = getComputedStyle(element);
-      return { font: computed.fontFamily, size: computed.fontSize, weight: computed.fontWeight,
-        line: computed.lineHeight, color: computed.color, background: computed.backgroundColor,
-        padding: computed.padding, borderWidth: computed.borderTopWidth, decoration: computed.textDecorationLine,
-        height: Math.round(element.getBoundingClientRect().height) };
-    };
-    return {
-      title: style(".machines-page h1"), subtitle: style(".machines-page .page-heading p"),
-      search: style(".machines-page .machines-search input"), add: style(".machines-add-action"),
-      date: style(".machines-page .dashboard-standing-filter-trigger"),
-      heading: style(".machinery-records-table th"), cell: style(".machinery-records-table td"),
-      machineName: style(".machinery-records-table td:nth-child(2)"),
-      unit: style(".machinery-records-table td.work-unit"),
-      badge: style(".machinery-records-table .badge-green"), view: style(".machine-view-column .btn"),
-      count: style(".machines-page .table-external-pagination"),
-      table: style(".machines-page .machinery-records-table"),
-      columnWidths: [...document.querySelectorAll(".machinery-records-table thead th")].map((element) => Math.round(element.getBoundingClientRect().width)),
-    };
-  });
-  expect(styles.title).toMatchObject(workSheetStyles.title);
-  expect(styles.subtitle).toMatchObject(workSheetStyles.subtitle);
-  expect(styles.search).toMatchObject({ size: workSheetStyles.subtitle.size, weight: workSheetStyles.subtitle.weight });
-  expect(styles.add).toMatchObject({ size: workSheetStyles.add.size, weight: workSheetStyles.add.weight, height: workSheetStyles.add.height, padding: workSheetStyles.add.padding });
-  expect(styles.date).toMatchObject({ size: workSheetStyles.date.size, weight: workSheetStyles.date.weight, height: workSheetStyles.date.height });
-  expect(styles.heading).toMatchObject(workSheetStyles.heading);
-  expect(styles.cell).toMatchObject({ ...workSheetStyles.serial, height: styles.cell.height });
-  expect(styles.machineName).toMatchObject({ ...workSheetStyles.cell, height: styles.machineName.height });
-  expect(styles.unit).toMatchObject({ ...workSheetStyles.unit, height: styles.unit.height });
-  expect(styles.badge).toMatchObject({ color: "rgb(20, 91, 50)", background: "rgb(229, 245, 233)", borderWidth: "1px" });
-  expect(styles.view).toMatchObject({ size: workSheetStyles.link.size, weight: workSheetStyles.link.weight,
-    color: workSheetStyles.link.color, background: workSheetStyles.link.background, decoration: "underline" });
-  expect(styles.count).toMatchObject({ size: workSheetStyles.subtitle.size, weight: workSheetStyles.subtitle.weight,
-    color: workSheetStyles.subtitle.color });
-  expect(styles.table.background).toBe("rgba(0, 0, 0, 0)");
-  expect(styles.table.borderWidth).toBe("0px");
-  expect([styles.title, styles.search, styles.add, styles.heading, styles.cell, styles.badge, styles.view].every((value) => value.font === styles.title.font)).toBe(true);
-  const [serialWidth, ...dataWidths] = styles.columnWidths;
+  const table = page.locator(".machinery-records-table table");
+  await expect(table.locator("th")).toHaveText(["Sl. No.", "Machine", "Identification", "Meter unit", "Status"]);
+  await expect(table.locator(".badge-green > span").first()).toBeVisible();
+  await expect(table.locator("tbody .workspace-record-trigger").first()).toBeVisible();
+  const styles = await table.evaluate(tableStyle);
+  expect(styles.heading).toEqual(reference.heading);
+  expect(styles.data).toEqual({ ...reference.data, weight: "700", color: "rgb(0, 0, 0)" });
+  const [serialWidth, ...dataWidths] = await table.locator("th").evaluateAll(headers =>
+    headers.map(header => Math.round(header.getBoundingClientRect().width)));
   expect(serialWidth).toBeLessThan(Math.min(...dataWidths));
   expect(Math.max(...dataWidths) - Math.min(...dataWidths)).toBeLessThanOrEqual(1);
-  const identifications = page.locator(".machinery-records-table :is(th, td):nth-child(3)");
+  const identifications = table.locator(":is(th, td):nth-child(3)");
   const idEdges = await identifications.evaluateAll(cells => cells.map(cell => {
     const style = getComputedStyle(cell);
     return { align: style.textAlign, padding: style.paddingRight, right: cell.getBoundingClientRect().right };
   }));
-  for (const edge of idEdges) expect(edge).toEqual({ ...idEdges[0], align: "right", padding: "9px" });
+  expect(idEdges.every(edge => edge.align === "right" && edge.padding === idEdges[0].padding && edge.right === idEdges[0].right)).toBe(true);
+  for (const cell of await table.locator(":is(th, td):nth-child(4)").all()) await expect(cell).toHaveCSS("text-align", "center");
 
   const longName = "Long named hydraulic excavator used for the north pier foundation";
   await page.getByRole("button", { name: "Add machine" }).click();
@@ -111,8 +64,8 @@ test("Machines directory keeps management in details and remains readable on pho
   await row.getByRole("button", { name: `View ${longName}` }).click();
   const details = page.getByRole("dialog", { name: "Record details" });
   await expect(details).toContainText("QA-EX-42");
-  await expect(details.getByRole("button", { name: "Edit machine" })).toBeVisible();
-  await details.getByRole("button", { name: "Edit machine" }).click();
+  await expect(details.getByRole("button", { name: "Edit record" })).toBeVisible();
+  await details.getByRole("button", { name: "Edit record" }).click();
   const edit = page.getByRole("dialog", { name: "Edit Machine" });
   await edit.getByLabel("Registration / identification").fill("QA-EX-43");
   await edit.getByRole("button", { name: "Save changes" }).click();
@@ -142,33 +95,8 @@ test("Machines directory keeps management in details and remains readable on pho
   await expect(page.locator(".machinery-records-table tbody tr").filter({ hasText: longName })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const mobileMachines = await page.evaluate(() => {
-    const read = (selector: string) => {
-      const computed = getComputedStyle(document.querySelector(selector)!);
-      return { font: computed.fontFamily, size: computed.fontSize, weight: computed.fontWeight,
-        padding: computed.padding, color: computed.color, background: computed.backgroundColor };
-    };
-    return { heading: read(".machinery-records-table th"), cell: read(".machinery-records-table td:nth-child(2)"),
-      view: read(".machine-view-column .btn") };
-  });
-  await page.goto("/work-log");
-  await expect(page.getByRole("heading", { name: "Work Sheet" })).toBeVisible();
-  const mobileWorkSheet = await page.evaluate(() => {
-    const read = (selector: string) => {
-      const computed = getComputedStyle(document.querySelector(selector)!);
-      return { font: computed.fontFamily, size: computed.fontSize, weight: computed.fontWeight,
-        padding: computed.padding, color: computed.color, background: computed.backgroundColor };
-    };
-    return { heading: read(".work-sheet-page .work-value-table th"), cell: read(".work-sheet-page .work-value-table .work-name"),
-      view: read(".work-sheet-page .work-item-open") };
-  });
-  expect(mobileMachines.heading).toEqual(mobileWorkSheet.heading);
-  expect(mobileMachines.cell).toEqual(mobileWorkSheet.cell);
-  expect(mobileMachines.view).toMatchObject({ font: mobileWorkSheet.view.font,
-    size: mobileWorkSheet.view.size, weight: mobileWorkSheet.view.weight,
-    color: mobileWorkSheet.view.color, background: mobileWorkSheet.view.background });
-  await page.goto("/machinery");
-  await expect(page.getByRole("heading", { name: "Machines", exact: true })).toBeVisible();
+  for (const cell of await table.locator(":is(th, td):nth-child(4)").all()) await expect(cell).toHaveCSS("text-align", "center");
+  await expect(table.locator("tbody td:nth-child(2)").first()).toHaveCSS("font-weight", "700");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(page.locator(".machinery-records-table tbody tr").filter({ hasText: longName }).getByRole("button", { name: `View ${longName}` })).toBeVisible();
   expect(await page.locator(".machinery-records-table .table-scroll").evaluate((element) => {
@@ -187,7 +115,7 @@ test("Machines directory keeps management in details and remains readable on pho
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await expect(page.locator(".machinery-records-table th").first()).toHaveCSS("background-color", "rgb(21, 22, 24)");
+  await expect(page.locator(".machinery-records-table th").first()).toHaveCSS("background-color", "rgb(21, 21, 21)");
   await page.screenshot({ path: "/private/tmp/constat-machines-directory-mobile-dark.png", fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: "/private/tmp/constat-machines-directory-desktop-dark.png", fullPage: true });

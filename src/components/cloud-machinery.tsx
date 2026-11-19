@@ -12,7 +12,7 @@ import { canWrite } from "@/lib/permissions";
 import { newId } from "@/lib/id";
 import { defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
 import { DefaultTrackingFields } from "./default-tracking-fields";
-import { useLegacyHistory, useTrackingDisplay, trackingFieldLabel, TrackingDefinitionProvider, RecordDefinitionBoundary, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
+import { useLegacyHistory, TrackingDefinitionProvider, RecordDefinitionBoundary, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import {
   machineFromRow,
   machineryErrorMessage,
@@ -22,16 +22,15 @@ import {
 import { useStore } from "./store";
 import { RecordsPage } from "./records";
 import { DashboardStandingDateRange, useReportingPeriod } from "./reporting-period";
+import { RegisterHeader, RegisterToolbar } from "./overview-header";
+import { RecordViewActions } from "./record-view-actions";
 import { machineAddedInRange } from "@/lib/machine-register";
-import { CompactRecordCard } from "./compact-record-card";
 import {
   Badge,
   Button,
-  Confirm,
   Field,
   Modal,
   ModalDismiss,
-  PageHeading,
   SearchInput,
   Table,
 } from "./ui";
@@ -52,7 +51,7 @@ function MachineDetails({
   machine: Machine;
   onClose: () => void;
   onEdit?: () => void;
-  onDelete?: () => void;
+  onDelete?: () => Promise<void>;
 }) {
   return (
     <RecordDefinitionBoundary record={machine}><Modal
@@ -92,10 +91,7 @@ function MachineDetails({
           <dd>{new Date(machine.updatedAt).toLocaleString("en-IN")}</dd>
         </div>
       </dl>
-      {(onEdit || onDelete) && <div className="machine-detail-actions">
-        {onEdit && <Button type="button" variant="secondary" onClick={onEdit}>Edit machine</Button>}
-        {onDelete && <Button type="button" variant="danger" onClick={onDelete}>Delete machine</Button>}
-      </div>}
+      <RecordViewActions onClose={onClose} onEdit={onEdit} onDelete={onDelete} deleteTitle={`Delete ${machine.name}?`} />
     </Modal></RecordDefinitionBoundary>
   );
 }
@@ -285,7 +281,6 @@ function SupabaseMachineryPage({
   companyId: string;
 }) {
   const { supabase, role, readOnly, cloudDomains, refreshCloudDomain } = useStore();
-  const display = useTrackingDisplay();
   const searchParams = useSearchParams();
   const { from, to, period, setPeriod } = useReportingPeriod();
   useEffect(() => {
@@ -301,8 +296,6 @@ function SupabaseMachineryPage({
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Machine | "new" | null>(null);
   const [viewing, setViewing] = useState<Machine | null>(null);
-  const [deleting, setDeleting] = useState<Machine | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
   const writable = !readOnly && canWrite(role, "machines");
 
   const retryLoad = () => refreshCloudDomain("machinery");
@@ -320,33 +313,25 @@ function SupabaseMachineryPage({
 
   const saveMachine = () => refreshCloudDomain("machinery");
 
-  const deleteMachine = async () => {
-    if (!deleting || deleteBusy) return;
-    setDeleteBusy(true);
+  const deleteMachine = async (machine: Machine) => {
     const result = await supabase
       .from("machines")
       .delete()
-      .eq("id", deleting.id)
+      .eq("id", machine.id)
       .eq("organization_id", companyId)
       .eq("project_id", projectId)
       .select("id")
       .single();
-    if (result.error) {
-      toast.error(machineryErrorMessage(result.error));
-    } else {
-      refreshCloudDomain("machinery");
-      setDeleting(null);
-      toast.success("Record deleted.");
-    }
-    setDeleteBusy(false);
+    if (result.error) throw new Error(machineryErrorMessage(result.error));
+    refreshCloudDomain("machinery");
   };
 
   return (
     <>
-      <PageHeading
+      <RegisterHeader
         title="Machines"
         description="Manage the machines available at this site."
-        action={<DashboardStandingDateRange label="Machines" />}
+        dateControl={<DashboardStandingDateRange label="Machines" />}
       />
       {!writable && (
         <p className="info-note">
@@ -355,20 +340,12 @@ function SupabaseMachineryPage({
             : "You can view machinery assigned to this site. Only a Super Admin can add, edit, or delete machinery."}
         </p>
       )}
-      <div className="compact-record-controls">
-        <div className="filters compact-record-filters machines-search">
-          <SearchInput
-            value={search}
-            onChange={setSearch}
-            placeholder="Search machines…"
-          />
-        </div>
-        {writable && <Button className="machines-add-action"
-          onClick={() => setEditing("new")} disabled={legacyOnly || loading || !!loadError}
-        >
+      <RegisterToolbar searchClassName="machines-search"
+        search={<SearchInput value={search} onChange={setSearch} placeholder="Search machines…" />}
+        action={writable && <Button className="machines-add-action"
+          onClick={() => setEditing("new")} disabled={legacyOnly || loading || !!loadError}>
           <Plus size={16} />Add machine
-        </Button>}
-      </div>
+        </Button>} />
       {loading ? (
         <div className="panel loading" role="status" aria-live="polite">
           <p>Loading machinery…</p>
@@ -389,6 +366,7 @@ function SupabaseMachineryPage({
           footerOutside
           recordNoun="machine"
           rows={rows}
+          rowView={{ label: machine => `View ${machine.name}`, open: setViewing }}
           recordList={{ totalCount: machines.length, periodCount: periodRows.length,
             onClear: () => setSearch(""),
             onChangePeriod: () => document.querySelector<HTMLButtonElement>(".machines-page .dashboard-standing-filter-trigger")?.click() }}
@@ -416,23 +394,15 @@ function SupabaseMachineryPage({
             },
             {
               title: "Meter unit",
-              className: "work-unit",
+              className: "work-unit machine-meter-unit-column",
               render: (machine) => machine.meterUnit || "—",
             },
             {
               title: "Status",
+              className: "machine-status-column",
               render: (machine) => <Badge>{machine.status}</Badge>,
             },
-            {
-              title: "",
-              className: "machine-view-column",
-              render: (machine) => <Button type="button" variant="secondary" aria-label={`View ${machine.name}`} onClick={() => setViewing(machine)}>View</Button>,
-            },
           ]}
-          mobileCard={(machine) => <CompactRecordCard title={machine.name} date={<Badge>{machine.status}</Badge>}
-            fields={[{ label: trackingFieldLabel(display, "Identification"), value: machine.identification || "—" }, { label: "Meter unit", value: machine.meterUnit || "—" }, { label: trackingFieldLabel(display, "Machine type"), value: machine.type }]}
-            extra={<TrackingRecordValues record={machine} />}
-            actions={<Button type="button" variant="secondary" aria-label={`View ${machine.name}`} onClick={() => setViewing(machine)}>View</Button>} />}
         />
       )}
       {editing && (
@@ -447,16 +417,8 @@ function SupabaseMachineryPage({
       {viewing && (
         <MachineDetails machine={viewing} onClose={() => setViewing(null)}
           onEdit={writable ? () => { setViewing(null); setEditing(viewing); } : undefined}
-          onDelete={writable ? () => { setViewing(null); setDeleting(viewing); } : undefined} />
+          onDelete={writable ? () => deleteMachine(viewing) : undefined} />
       )}
-      <Confirm
-        open={!!deleting}
-        onClose={() => !deleteBusy && setDeleting(null)}
-        title="Delete machine?"
-        description="This record will be permanently removed. Machines with related site history cannot be deleted; mark them inactive instead."
-        onConfirm={() => void deleteMachine()}
-        busy={deleteBusy}
-      />
     </>
   );
 }

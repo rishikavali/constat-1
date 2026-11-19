@@ -15,6 +15,7 @@ import { trackingWorkspaceSchema, upgradeTrackingWorkspace } from "@/lib/trackin
 import type { Database } from "./database.types";
 import { trackingValuesFromRow } from "@/lib/default-tracking";
 import { validateWorkItemQuantity } from "@/lib/work-sheet";
+import { MACHINERY_USAGE_METRIC } from "@/lib/machinery-usage";
 
 export type CloudDomain =
   | "machinery"
@@ -57,6 +58,8 @@ type Tables = Database["public"]["Tables"];
 
 const activeStatus = { active: "Active", inactive: "Inactive" } as const;
 const databaseActiveStatus = { Active: "active", Inactive: "inactive" } as const;
+const storeItemStatus = { ...activeStatus, maintenance: "Maintenance" } as const;
+const databaseStoreItemStatus = { ...databaseActiveStatus, Maintenance: "maintenance" } as const;
 const attendanceStatus = { present: "Present", absent: "Absent" } as const;
 const materialKind = {
   steel: "Steel",
@@ -220,7 +223,7 @@ export function storeItemFromRow(
     specification: row.specification ?? "",
     totalQuantity: row.total_quantity,
     unit: row.unit,
-    status: activeStatus[row.status],
+    status: storeItemStatus[row.status],
     notes: row.notes ?? "",
     ...timestamps(row),
   };
@@ -505,7 +508,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
         specification: optional(value.specification),
         total_quantity: value.totalQuantity,
         unit: value.unit.trim(),
-        status: databaseActiveStatus[value.status],
+        status: databaseStoreItemStatus[value.status],
         notes: optional(value.notes),
       };
       const query = exists
@@ -699,9 +702,20 @@ export async function deleteCloudRecord(
   id: string,
   organizationId: string,
   projectId: string,
+  metricId?: string,
 ) {
-  if (collection === "defaultTrackingEntries" || collection === "customTrackingEntries" || collection === "trackingWorkspaces")
+  if (collection === "customTrackingEntries" || collection === "trackingWorkspaces")
     throw new Error("Custom Tracking history cannot be deleted.");
+  if (collection === "defaultTrackingEntries") {
+    if (metricId !== MACHINERY_USAGE_METRIC && metricId !== "daily-work-notes" && metricId !== "stores")
+      throw new Error("This tracking record cannot be deleted.");
+    const { data, error } = await supabase.from("default_tracking_entries").delete()
+      .eq("id", id).eq("organization_id", organizationId).eq("project_id", projectId)
+      .eq("metric_id", metricId).select("id").maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error("This record is unavailable or you no longer have permission to delete it.");
+    return;
+  }
   const result = await supabase
     .from(collectionTable[collection])
     .delete()

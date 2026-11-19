@@ -1,105 +1,200 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { businessDay } from "../../src/lib/entry-edit-window";
+import { displayDate, shiftDay } from "../../src/lib/format";
+import { setReportingPreset } from "./helpers";
 
-async function demo(page: import("@playwright/test").Page) {
+async function demo(page: Page, width = 1440, role = "Super Admin") {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
   await page.goto("/demo-login");
-  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await page.getByRole("button", { name: `Explore as ${role}` }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
-test("Stores saves a partial daily checklist and leaves later items off earlier dates", async ({ page }) => {
-  await demo(page);
+async function addStoreItem(page: Page, name: string, status = "Active") {
+  await page.getByRole("button", { name: "Add item", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Add item" });
+  await dialog.getByLabel("Item name").fill(name);
+  await dialog.getByLabel("Status").selectOption(status);
+  await dialog.getByRole("button", { name: "Add item", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("row", { name: new RegExp(name) })).toContainText(status);
+}
+
+async function recordStoreUsage(page: Page, item: string, used: "Yes" | "No", existing = false) {
+  await page.getByRole("button", { name: "Record usage", exact: true }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Save usage" })).toBeDisabled();
+  await dialog.getByRole("combobox", { name: /^Item/ }).selectOption({ label: item });
+  await expect(dialog).toHaveAccessibleName(existing ? "Edit usage" : "Record usage");
+  if (!existing) await expect(dialog.getByRole("combobox", { name: /^Usage/ })).toHaveValue("");
+  await dialog.getByRole("combobox", { name: /^Usage/ }).selectOption(used);
+  await dialog.getByRole("button", { name: "Save usage" }).click();
+  await expect(dialog).toBeHidden();
+}
+
+test("Stores keeps Items independent of dated Usage, updates a saved mark and totals only recorded dates", async ({ page }) => {
+  await demo(page, 390);
   await page.goto("/stores");
   await expect(page.getByRole("heading", { name: "Stores", level: 1 })).toBeVisible();
-  await expect(page.getByRole("tab", { name: /Inventory|Daily usage/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Add item", exact: true }).first().click();
-  const add = page.getByRole("dialog", { name: "Add item" });
-  await add.getByRole("textbox", { name: /Item name/ }).fill("Checklist pump");
-  await add.getByRole("button", { name: "Add item" }).click();
-  const row = page.getByRole("row", { name: /Checklist pump/ });
-  await expect(row).toBeVisible();
-  await row.getByRole("button", { name: "Used", exact: true }).click();
-  await expect(page.getByText(/Unsaved changes/)).toBeVisible();
-  await page.getByRole("button", { name: "Save usage" }).click();
+  await expect(page.getByRole("tab", { name: "Items" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: /^Date range:/ })).toHaveCount(0);
+  await addStoreItem(page, "QA tile cutter");
+  await addStoreItem(page, "QA idle generator");
+  await addStoreItem(page, "QA maintenance pump", "Maintenance");
+  await page.getByRole("tab", { name: "Usage", exact: true }).click();
+  await setReportingPreset(page, "Today");
+  await recordStoreUsage(page, "QA tile cutter", "No");
+  await recordStoreUsage(page, "QA tile cutter", "Yes", true);
+  await recordStoreUsage(page, "QA idle generator", "No");
   await page.reload();
-  await expect(page.getByRole("row", { name: /Checklist pump/ }).getByRole("button", { name: "Used", exact: true }))
-    .toHaveAttribute("aria-pressed", "true");
-  if (process.env.SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/stores-desktop.png` });
-  const prior = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-  await page.getByRole("textbox", { name: "Store usage date" }).fill(prior);
-  await expect(page.getByRole("row", { name: /Checklist pump/ })).toHaveCount(0);
+  const cutter = page.locator(".stores-usage-table tbody tr").filter({ hasText: "QA tile cutter" });
+  await expect(cutter).toHaveCount(1);
+  await expect(cutter.locator("td").last()).toHaveText("Used");
+  await page.getByPlaceholder("Search usage…").fill("tile cutter");
+  await expect(page.locator(".stores-usage-table tbody tr")).toHaveCount(1);
+  await cutter.getByRole("button", { name: /View usage for QA tile cutter/ }).press("Enter");
+  const details = page.getByRole("dialog");
+  await expect(details).toContainText("Used");
+  await details.getByRole("button", { name: "Delete record" }).click();
+  const confirmation = page.getByRole("alertdialog");
+  await expect(confirmation).toContainText(`QA tile cutter on ${displayDate(businessDay())}`);
+  await confirmation.getByRole("button", { name: "Cancel" }).click();
+  await details.getByRole("button", { name: "Close", exact: true }).last().click();
+  await expect(cutter).toHaveCount(1);
+
+  await page.goto("/tracking-groups/Site%20Operations");
+  const summary = page.locator(".stores-overview-card");
+  await expect(summary.getByRole("columnheader")).toHaveText(["Sl. No.", "Item", "Days used", "Last used"]);
+  const summaryRow = (name: string) => summary.getByRole("row").filter({ hasText: name });
+  await expect(summaryRow("QA tile cutter").getByRole("cell").nth(2)).toHaveText("1");
+  await expect(summaryRow("QA tile cutter").getByRole("cell").nth(3)).toHaveText(displayDate(businessDay()));
+  await expect(summaryRow("QA idle generator").getByRole("cell").nth(2)).toHaveText("0");
+  await expect(summaryRow("QA maintenance pump").getByRole("cell").nth(2)).toHaveText("—");
+  await expect(summary.getByText("Only recorded days are counted.")).toBeVisible();
+  await summaryRow("QA tile cutter").getByRole("cell").last().click({ force: true });
+  await expect(page).toHaveURL(/\/stores\?tab=usage&/);
+  const url = new URL(page.url());
+  expect(url.pathname).toBe("/stores");
+  expect(url.searchParams.get("tab")).toBe("usage");
+  expect(url.searchParams.get("period")).toBe("Today");
+  expect(url.searchParams.get("itemId")).toBeTruthy();
+  await expect(page.locator(".stores-usage-table tbody tr")).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("Work Log shows only two destinations and opens saved item entries inside Work Sheet", async ({ page }) => {
+test("Work Log rolls up date-wise entries and opens the latest five diary records", async ({ page }) => {
   await demo(page);
-  await page.locator('a[href*="/work-log?item=demo-earth-work"]').first().click();
-  await expect(page.getByRole("dialog", { name: "Earth Work" })).toBeVisible();
+  const dates = Array.from({ length: 7 }, (_, index) => shiftDay(businessDay(), -index));
+  await page.evaluate(dates => {
+    const key = "constat.database.v1";
+    const db = JSON.parse(localStorage.getItem(key)!);
+    const entry = db.customTrackingEntries.find((row: { id: string }) => row.id === "demo-earth-work-entry");
+    entry.date = dates[0];
+    for (const [index, quantity, date] of [[1, "3", dates[0]], [2, "6", dates[4]]] as const) {
+      db.customTrackingEntries.push({ ...entry, id: `qa-work-${index}`, date,
+        values: { ...entry.values, work_sheet_quantity: quantity, work_sheet_remarks: `QA entry ${index}` } });
+    }
+    db.workItemRateEvents = [{ id: "qa-rate", projectId: entry.projectId, definitionId: entry.definitionId,
+      unit: "m³", rate: 100, effectiveAt: "2020-01-01T00:00:00.000Z" }];
+    const diary = db.defaultTrackingEntries.find((row: { id: string }) => row.id === "demo-work-diary-entry");
+    diary.date = dates[0];
+    dates.slice(1).forEach((date, index) => db.defaultTrackingEntries.push({
+      ...diary, id: `qa-diary-${index}`, date, values: { ...diary.values, date, works: `Daily QA record ${index + 1}` }, diaryPhotos: [],
+    }));
+    localStorage.setItem(key, JSON.stringify(db));
+  }, dates);
+
   await page.goto("/work-activities");
-  await expect(page.locator(".work-log-overview-cards .group-stat-card")).toHaveCount(2);
-  if (process.env.SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/work-log-desktop.png` });
-  await expect(page.getByRole("button", { name: "Add work item" })).toHaveCount(0);
-  await page.getByRole("link", { name: /Open Work Sheet/ }).click();
-  await page.getByRole("button", { name: "Add work item" }).first().click();
+  await setReportingPreset(page, "All time");
+  const sheet = page.locator(".work-log-summary-card").filter({ has: page.getByRole("heading", { name: "Work Sheet" }) });
+  const diary = page.locator(".work-log-summary-card").filter({ has: page.getByRole("heading", { name: "Work Diary" }) });
+  await expect(sheet.getByRole("row").filter({ hasText: "Earth Work" })).toContainText("21");
+  await expect(sheet.locator("tfoot")).toContainText("₹2,100");
+  await expect(diary.locator("tbody tr")).toHaveCount(5);
+  await expect(diary.locator("tbody tr").last()).toContainText("Daily QA record 4");
+  await expect(diary.getByText("Days recorded", { exact: true }).locator("..")).toContainText("7");
+  await diary.locator("tbody tr").first().locator("td").first().click({ force: true });
+  await expect(page).toHaveURL(/\/daily-work-notes\?entry=demo-work-diary-entry&/);
+  const diaryDetails = page.getByRole("dialog");
+  await expect(diaryDetails).toContainText("Completed excavation for the pier footing.");
+  await expect(diaryDetails.locator("img").first()).toBeVisible();
+  await expect(diaryDetails.getByRole("button", { name: "Edit record" })).toBeVisible();
+  await page.goBack();
+
+  await setReportingPreset(page, "Today");
+  const summaryRow = sheet.getByRole("row").filter({ hasText: "Earth Work" });
+  await expect(summaryRow).toContainText("15");
+  await expect(sheet.locator("tfoot")).toContainText("₹1,500");
+  await expect(diary.locator("tbody tr")).toHaveCount(1);
+  await summaryRow.getByRole("cell").last().click({ force: true });
+  await expect(page).toHaveURL(/\/work-log\?item=demo-earth-work&period=Today/);
+  const register = page.locator(".work-sheet-register");
+  await expect(register.getByRole("columnheader")).toHaveText(["Sl. No.", "Date", "Work item", "Quantity executed", "Unit"]);
+  await expect(register.locator("tbody tr")).toHaveCount(2);
+  const qaRow = register.locator("tbody tr").filter({ has: page.getByRole("cell", { name: "3", exact: true }) });
+  await qaRow.locator("td").last().click({ force: true });
+  const view = page.getByRole("dialog");
+  await expect(view).toContainText("QA entry 1");
+  await view.getByRole("button", { name: "Edit record" }).click();
+  await view.getByRole("spinbutton", { name: /Quantity executed/ }).fill("4.5");
+  await view.getByRole("button", { name: "Save entry" }).click();
+  await expect(view).toBeHidden();
+  await page.reload();
+  const edited = register.locator("tbody tr").filter({ hasText: "4.5" });
+  await expect(edited).toHaveCount(1);
+  await edited.getByRole("button", { name: /View Earth Work/ }).press("Enter");
+  await view.getByRole("button", { name: "Delete record" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete record" }).click();
+  await expect(view).toBeHidden();
+  await expect(register.locator("tbody tr")).toHaveCount(1);
+  await page.reload();
+  await expect(register.locator("tbody tr")).toHaveCount(1);
+  await expect(register).toContainText("12");
+  await page.goto("/work-activities");
+  await expect(sheet.locator("tfoot")).toContainText("₹1,200");
+});
+
+test("mobile Work Sheet adds a work item and records its saved unit", async ({ page }) => {
+  await demo(page, 390);
+  await page.goto("/work-log");
+  await page.getByRole("button", { name: "Add work item", exact: true }).first().click();
   const add = page.getByRole("dialog", { name: "Add work item" });
   await add.getByRole("textbox", { name: /Description of work/ }).fill("QA piling");
   await add.getByRole("combobox", { name: /Unit/ }).click();
-  await add.getByRole("listbox", { name: /Unit/ }).getByRole("option", { name: "m³" }).click();
+  await add.getByRole("listbox", { name: /Unit/ }).getByRole("option", { name: "m³", exact: true }).click();
   await add.getByRole("button", { name: "Save work item" }).click();
-  await expect(page.getByRole("columnheader", { name: "Sl. No." })).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Quantity executed" })).toBeVisible();
-  await page.getByRole("button", { name: "QA piling" }).click();
-  const entries = page.getByRole("dialog", { name: "QA piling" });
-  await expect(entries).toBeVisible();
-  await entries.getByRole("button", { name: "Add entry" }).first().click();
+  await expect(add).toBeHidden();
+  await page.getByRole("button", { name: "Add entry", exact: true }).first().click();
+  const chooser = page.getByRole("dialog", { name: "Choose a work item to record" });
+  await chooser.getByLabel("Work item").selectOption({ label: "QA piling" });
+  await chooser.getByRole("button", { name: "Continue" }).click();
   const entry = page.getByRole("dialog", { name: "Add QA piling entry" });
   await entry.getByRole("spinbutton", { name: /Quantity executed/ }).fill("3.5");
   await entry.getByRole("button", { name: "Save entry" }).click();
+  await expect(entry).toBeHidden();
   await page.reload();
-  await expect(page.getByRole("dialog", { name: "QA piling" })).toContainText("3.5 m³");
-  const itemId = new URL(page.url()).searchParams.get("item");
-  expect(itemId).toBeTruthy();
-  await page.getByRole("dialog", { name: "QA piling" }).getByRole("button", { name: "Close" }).first().click();
-  await expect(page.getByRole("dialog", { name: "QA piling" })).toBeHidden();
-  if (process.env.SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/work-sheet-desktop.png` });
-  await page.goto("/custom-tracking/" + itemId);
-  await expect(page).toHaveURL(/\/work-log\?item=/);
+  const row = page.locator(".work-sheet-register tbody tr").filter({ hasText: "QA piling" });
+  await expect(row.getByRole("cell").nth(3)).toHaveText("3.5");
+  await expect(row.getByRole("cell").nth(4)).toHaveText("m³");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("mobile checklist and Work Sheet keep controls and table within the page", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await demo(page);
-  await page.goto("/stores");
-  await expect(page.getByRole("heading", { name: "Stores", level: 1 })).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Item" })).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Usage" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save usage" })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  if (process.env.SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/stores-mobile.png` });
+test("employee drill-downs keep quantities visible and exclude valuation and item configuration", async ({ page }) => {
+  await demo(page, 390, "Employee");
+  await page.evaluate(() => {
+    const key = "constat.accounts.v1";
+    const accounts = JSON.parse(localStorage.getItem(key)!);
+    const membership = accounts.memberships.find((row: { userId: string }) => row.userId === "user-demo-employee");
+    membership.trackingMetricIds = ["custom:demo-earth-work"];
+    membership.trackingViewMetricIds = ["work-log", "daily-work-notes", "custom:demo-earth-work"];
+    localStorage.setItem(key, JSON.stringify(accounts));
+  });
   await page.goto("/work-activities");
-  await expect(page.locator(".work-log-overview-cards .group-stat-card")).toHaveCount(2);
-  if (process.env.SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/work-log-mobile.png` });
-  await page.getByRole("link", { name: /Open Work Sheet/ }).click();
-  await expect(page.getByRole("columnheader", { name: "Quantity executed" })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  if (process.env.SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/work-sheet-mobile.png` });
-});
-
-test("demo employee keeps permitted work entries without Work Log configuration actions", async ({ page }) => {
-  await demo(page);
-  await page.goto("/data");
-  await page.getByRole("button", { name: "Load Sample Data" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Confirm" }).click();
-  await page.getByRole("button", { name: "Open account menu" }).click();
-  await page.getByRole("button", { name: "Logout" }).click();
-  await page.goto("/demo-login");
-  await page.getByRole("button", { name: "Explore as Employee" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await page.goto("/work-activities");
-  await expect(page.locator(".work-log-overview-cards .group-stat-card")).toHaveCount(2);
-  await expect(page.getByRole("button", { name: "Add work item" })).toHaveCount(0);
-  await page.getByRole("link", { name: /Open Work Sheet/ }).click();
-  await expect(page.getByRole("button", { name: "Earth Work", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Earth Work", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Earth Work" }).getByRole("button", { name: "Add entry" }).first()).toBeVisible();
-  await page.goto("/daily-work-notes");
-  await expect(page.getByRole("button", { name: /Add.*diary/i })).toHaveCount(0);
+  const summary = page.locator(".work-log-summary");
+  await expect(summary.getByRole("heading", { name: "Work Sheet" })).toBeVisible();
+  await expect(summary.getByText("Rate (₹/unit)")).toHaveCount(0);
+  await expect(summary.getByText("Total value of work recorded")).toHaveCount(0);
+  await summary.getByRole("link", { name: "Earth Work", exact: true }).click();
+  await expect(page.locator(".work-sheet-register").getByRole("cell", { name: "Earth Work", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Add work item|Manage work items/ })).toHaveCount(0);
 });

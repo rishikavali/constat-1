@@ -1,7 +1,7 @@
 "use client";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { businessDay } from "@/lib/entry-edit-window";
-import { employeeRegisterColumns, labourRegisterColumns, RowActions } from "./records";
+import { employeeRegisterColumns, labourRegisterColumns } from "./records";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -29,10 +29,10 @@ import { canWrite } from "@/lib/permissions";
 import { defaultTrackingCatalog } from "@/lib/default-tracking";
 import type { Collection } from "@/lib/models";
 import { useStore } from "./store";
-import { Badge, Button, Modal, ModalDismiss, PageHeading, SearchInput, Table } from "./ui";
-import { CompactRecordActions } from "./compact-record-actions";
+import { Badge, Button, Modal, ModalDismiss, RecordRowTrigger, SearchInput, Table } from "./ui";
+import { RecordViewActions } from "./record-view-actions";
 import { CompactRecordCard } from "./compact-record-card";
-import { WorkspaceHeaderControls } from "./overview-header";
+import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { CloudMediaImage } from "./cloud-media";
@@ -113,18 +113,12 @@ export function VersionedTrackingPage({
   const stock = isMaterialMetric(id) ? recordedMaterialStock(db, projectId, id) : [];
   const addLabel = employeeRegister ? "Add employee" : id === "labour" ? "Record labour count" : "Add entry";
   const addAction = writable && <Button onClick={() => setEditing("new")}>{addLabel}</Button>;
-  const workforceActions = { title: "Actions", render: (entry: VersionedTrackingEntry) => <CompactRecordActions
-    name={entry.values.name || `labour count on ${displayDate(entry.date)}`}
-    record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined} /> };
+  const viewLabel = (entry: VersionedTrackingEntry) => `View ${entry.values.name || `${entry.definition.name} on ${displayDate(entry.date)}`}`;
   return (
     <div className={workforceRegister ? "workforce-register" : undefined}>
-      <PageHeading
-        title={config.name}
-        description={config.description}
-        action={compactTarget && dated
-          ? <WorkspaceHeaderControls action={addAction} />
-          : addAction}
-      />
+      <RegisterHeader title={config.name} description={config.description} dateControl={dated ? undefined : null} />
+      <RegisterToolbar action={addAction} search={workforceRegister &&
+        <SearchInput value={search} onChange={setSearch} placeholder={employeeRegister ? `Search ${config.name.toLowerCase()}…` : "Search records…"} />} />
       <p className="hint">
         Each entry retains the fields and units used when it was created.
       </p>
@@ -165,13 +159,11 @@ export function VersionedTrackingPage({
       {compactTarget && dated && from && to && from > to && <p className="error-message">{outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}</p>}
       {compactTarget ? <>
         <h2 className="compact-versioned-heading">Recorded entries</h2>
-        {workforceRegister && <div className="compact-record-controls"><div className="filters compact-record-filters">
-          <SearchInput value={search} onChange={setSearch} placeholder={employeeRegister ? `Search ${config.name.toLowerCase()}…` : "Search records…"} />
-        </div></div>}
         <Table
           key={`${id}-${from}-${to}-${search}`}
           className={`tracking-record-table${isMaterialMetric(id) ? " material-record-table" : ""}${machineryTableStyle}${workforceTableStyle}`}
           rows={visibleEntries}
+          rowView={{ label: viewLabel, open: setView }}
           footerOutside={workforceRegister}
           showAdditionalFields={!workforceRegister}
           recordList={{ totalCount: viewableRecordCount(entries, minimumDate), periodCount: periodEntries.length,
@@ -180,33 +172,26 @@ export function VersionedTrackingPage({
           empty={dated ? "No entries in this period." : "No entries in this configuration yet."}
           columns={isMaterialMetric(id) ? [
             { title: "Date", render: (entry) => displayDate(entry.date) },
-            { title: "Type", render: (entry) => entry.values.type ? <Badge className="material-type-badge">{entry.values.type}</Badge> : "—" },
+            { title: "Type", render: (entry) => entry.values.type || "—" },
             { title: "Quantity", className: "numeric-column", render: (entry) => entry.values.quantity?.trim() ? number(Number(entry.values.quantity)) : "—" },
-            { title: "Unit", render: (entry) => entry.definition.parameters.find((field) => field.id === "quantity")?.unit || "—" },
-            { title: "Actions", render: (entry) => <CompactRecordActions name={`${entry.definition.name} ${displayDate(entry.date)}`} record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined} /> },
-          ] : employeeRegister ? [...employeeRegisterColumns((entry: VersionedTrackingEntry) => entry.values), workforceActions]
-            : id === "labour" ? [...labourRegisterColumns((entry: VersionedTrackingEntry) => ({
+            { title: "Unit", className: "work-unit", render: (entry) => entry.definition.parameters.find((field) => field.id === "quantity")?.unit || "—" },
+          ] : employeeRegister ? employeeRegisterColumns((entry: VersionedTrackingEntry) => entry.values)
+            : id === "labour" ? labourRegisterColumns((entry: VersionedTrackingEntry) => ({
               date: entry.date,
               count: compatibleDailyLabour(entry) ? Number(entry.values.count) : undefined,
               notes: entry.values.notes,
-            })), workforceActions]
+            }))
             : [
             { title: "Date", render: (entry) => displayDate(entry.date) },
             { title: "Recorded values", render: (entry) => <div className="compact-versioned-values">{entry.definition.parameters.map((p) => <div key={p.id}>{p.name}: {p.id === "status" && entry.values[p.id] ? <Badge>{entry.values[p.id]}</Badge> : defaultTrackingValue(entry.values[p.id], p.dataType, p.unit)}</div>)}</div> },
-            { title: "Actions", render: (entry) => <CompactRecordActions name={`${entry.definition.name} ${displayDate(entry.date)}`} record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined} /> },
           ]}
-          mobileCard={workforceRegister ? undefined : (entry) => <CompactRecordCard
+          mobileCard={workforceRegister || isMaterialMetric(id) ? undefined : (entry) => <CompactRecordCard
             title={entry.values.name || entry.definition.name}
             date={displayDate(entry.date)}
-            fields={isMaterialMetric(id) ? [
-              { label: "Type", value: entry.values.type ? <Badge className="material-type-badge">{entry.values.type}</Badge> : "—" },
-              { label: "Quantity", value: entry.values.quantity?.trim() ? number(Number(entry.values.quantity)) : "—" },
-              { label: "Unit", value: entry.definition.parameters.find((field) => field.id === "quantity")?.unit || "—" },
-            ] : entry.definition.parameters.map((p) => ({
+            fields={entry.definition.parameters.map((p) => ({
               label: `${p.name}${p.unit ? ` (${p.unit})` : ""}`,
               value: p.id === "status" && entry.values[p.id] ? <Badge>{entry.values[p.id]}</Badge> : defaultTrackingValue(entry.values[p.id], p.dataType, ""),
             }))}
-            actions={<CompactRecordActions name={`${entry.definition.name} ${displayDate(entry.date)}`} record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined} />}
           />}
         />
       </> : <div className="panel">
@@ -215,20 +200,19 @@ export function VersionedTrackingPage({
           <p className="hint">No entries in this configuration yet.</p>
         ) : (
           <div className={`table-scroll${machineryTableStyle}`}>
-            <table>
+            <table className="workspace-table">
               <thead>
                 <tr>
                   <th>Date</th>
                   <th>Recorded values</th>
-                  <th className="table-action-column">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {entries
                   .toSorted((a, b) => b.date.localeCompare(a.date))
                   .map((entry) => (
-                    <tr key={entry.id}>
-                      <td>{displayDate(entry.date)}</td>
+                    <tr key={entry.id} className="workspace-record-row">
+                      <td data-table-column="date"><RecordRowTrigger label={viewLabel(entry)} onOpen={() => setView(entry)} />{displayDate(entry.date)}</td>
                       <td>
                         {entry.definition.parameters.map((p) => (
                           <div key={p.id}>
@@ -245,9 +229,6 @@ export function VersionedTrackingPage({
                                 )}
                           </div>
                         ))}
-                      </td>
-                      <td className="table-action-column">
-                        <RowActions record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined}/>
                       </td>
                     </tr>
                   ))}
@@ -325,6 +306,8 @@ export function VersionedTrackingPage({
               </div>
             ))}
           </dl>}
+          <RecordViewActions record={view} onClose={() => setView(null)}
+            onEdit={writable ? () => { setEditing(view); setView(null); } : undefined} />
         </Modal>
       )}
     </div>

@@ -22,16 +22,17 @@ export function MaterialInventoryTable({
     (!selectedIds || selectedIds.has(`stock:${materialMetricIds[row.material]}:${row.unit}`)),
   );
   return <div className="panel table-scroll">
-    <table>
+    <table className="workspace-table">
       <thead><tr>
-        <th>Material</th><th>Received</th><th>Consumed</th><th>Available</th><th>Unit</th>
+        <th scope="col">Material</th><th scope="col" className="numeric-column">Received</th><th scope="col" className="numeric-column">Consumed</th>
+        <th scope="col" className="numeric-column">Available</th><th scope="col">Unit</th>
       </tr></thead>
       <tbody>{rows.map(row => <tr key={`${row.material}:${row.unit}`}>
-        <td><strong>{defaultMetricLabel(db, projectId, materialMetricIds[row.material], row.material)}</strong></td>
-        <td>{!recordedOnly || row.received > 0 ? number(row.received) : <span aria-label="No receipt entries">—</span>}</td>
-        <td>{!recordedOnly || row.consumed > 0 ? number(row.consumed) : <span aria-label="No consumption entries">—</span>}</td>
-        <td><strong>{number(row.available)}</strong></td>
-        <td className="muted">{row.unit || "—"}</td>
+        <td>{defaultMetricLabel(db, projectId, materialMetricIds[row.material], row.material)}</td>
+        <td className="numeric-column">{!recordedOnly || row.received > 0 ? number(row.received) : <span aria-label="No receipt entries">—</span>}</td>
+        <td className="numeric-column">{!recordedOnly || row.consumed > 0 ? number(row.consumed) : <span aria-label="No consumption entries">—</span>}</td>
+        <td className="numeric-column"><strong>{number(row.available)}</strong></td>
+        <td className="work-unit">{row.unit || "—"}</td>
       </tr>)}</tbody>
     </table>
   </div>;

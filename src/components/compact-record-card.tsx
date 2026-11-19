@@ -14,7 +14,7 @@ export function CompactRecordCard({
   subtitle?: ReactNode;
   fields: { label: string; value: ReactNode }[];
   attachments?: ReactNode;
-  actions: ReactNode;
+  actions?: ReactNode;
   extra?: ReactNode;
 }) {
   return <>

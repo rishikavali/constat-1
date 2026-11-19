@@ -87,7 +87,8 @@ describe("site employee metric permissions", () => {
   });
   it("maps direct URLs and both record stores without changing historical identities", () => {
     expect(pathTrackingMetric("/custom-tracking/abc")).toBe("custom:abc");
-    expect(pathTrackingMetric("/accounts/history")).toBe("accounts");
+    expect(pathTrackingMetric("/accounts")).toBe("accounts");
+    expect(pathTrackingMetric("/accounts/history")).toBeNull();
     expect(pathTrackingMetric("/labour")).toBe("labour");
     expect(pathTrackingMetric("/dashboard")).toBeNull();
     expect(

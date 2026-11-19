@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { Camera, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
@@ -14,14 +13,14 @@ import { viewableRecordCount } from "@/lib/record-list-state";
 import { daySchema } from "@/lib/schema-fields";
 import { removePrivateMedia, uploadRecordMedia } from "@/lib/supabase/media";
 import { CloudMediaImage } from "./cloud-media";
-import { CompactRecordActions } from "./compact-record-actions";
+import { RecordViewActions } from "./record-view-actions";
 import { useEntryWindow } from "./entry-edit-window";
 import { relationName } from "./operation-config";
-import { WorkspaceHeaderControls } from "./overview-header";
+import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { useStore } from "./store";
 import { RecordDefinitionBoundary, TrackingRecordValues, useLegacyHistory } from "./tracking-display";
-import { Button, Confirm, Field, Modal, ModalDismiss, PageHeading, SearchInput, Table } from "./ui";
+import { Button, Field, Modal, ModalDismiss, SearchInput, Table } from "./ui";
 
 export function DailyExpensesPage({ projectId, companyId }: { projectId: string; companyId: string }) {
   const { db, role, readOnly, deleteOperationalRecord } = useStore();
@@ -31,8 +30,6 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
   const [editing, setEditing] = useState<AccountEntry | "new" | null>(null);
   const [view, setView] = useState<AccountEntry | null>(null);
   const [bill, setBill] = useState("");
-  const [deleting, setDeleting] = useState<AccountEntry | null>(null);
-  const [deletingBusy, setDeletingBusy] = useState(false);
   const writable = !readOnly && canWrite(role, "accounts");
   const canAdd = writable && !legacyOnly;
   const allExpenses = db.accounts.filter(entry => entry.projectId === projectId && entry.type === "Expense");
@@ -48,16 +45,15 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
   const total = rows.reduce((sum, expense) => sum + expense.amount, 0);
   const add = <Button onClick={() => setEditing("new")}><Plus size={16} />Record expense</Button>;
   return <div className="daily-expenses-page">
-    <PageHeading title="Daily Expenses" description="Record and review site expenses."
-      action={<WorkspaceHeaderControls action={canAdd ? add : undefined} />} />
-    <div className="filters daily-expenses-search">
-      <SearchInput value={search} onChange={setSearch} placeholder="Search expenses…" />
-    </div>
+    <RegisterHeader title="Daily Expenses" description="Record and review site expenses." />
+    <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search expenses…" />}
+      action={canAdd ? add : undefined} />
     {outsideBoundary && <p className="error-message">This period is before this site’s reporting start date.</p>}
     <Table
       key={`${projectId}:${from}:${to}:${search}`}
       className="daily-expenses-table work-value-table"
       rows={rows}
+      rowView={{ label: entry => `View expense ${entry.entryNumber}`, open: setView }}
       footerOutside
       showAdditionalFields={false}
       action={canAdd ? add : undefined}
@@ -70,16 +66,12 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
         { title: "Amount (₹)", className: "work-numeric", render: entry => <strong>{money(entry.amount)}</strong> },
         { title: "Bill", render: entry => entry.photo ?
           <button type="button" className="work-item-open" onClick={() => setBill(entry.photo)}>Open bill</button> : "—" },
-        { title: "Actions", render: entry => <CompactRecordActions name={`expense ${entry.entryNumber}`}
-          record={entry} onView={() => setView(entry)}
-          onEdit={writable ? () => setEditing(entry) : undefined} onDelete={writable ? () => setDeleting(entry) : undefined} /> },
       ]}
       tableFooter={<tfoot><tr>
         <th scope="row" colSpan={3}>Total expenses</th>
         <td className="work-numeric">{money(total)}</td>
-        <td colSpan={2} />
+        <td />
       </tr></tfoot>}
-      paginationAction={<Link className="work-item-open daily-expenses-history" href="/accounts/history">Account history →</Link>}
     />
     {editing && <ExpenseEntryForm
       key={editing === "new" ? "new" : editing.id} companyId={companyId} projectId={projectId}
@@ -98,25 +90,13 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
         <TrackingRecordValues record={view} details />
       </dl>
       {view.photo && <CloudMediaImage className="large-photo" path={view.photo} alt="Expense bill" />}
+      <RecordViewActions record={view} onClose={() => setView(null)} deleteTitle={`Delete expense ${view.entryNumber}?`}
+        onEdit={writable ? () => { setEditing(view); setView(null); } : undefined}
+        onDelete={writable ? () => deleteOperationalRecord("accounts", view.id) : undefined} />
     </Modal></RecordDefinitionBoundary>}
     {bill && <Modal open title="Expense bill" onClose={() => setBill("")}>
       <CloudMediaImage className="large-photo" path={bill} alt="Expense bill" />
     </Modal>}
-    <Confirm open={!!deleting} onClose={() => setDeleting(null)} title="Delete expense?"
-      description="The expense will be permanently removed and totals will update." busy={deletingBusy}
-      onConfirm={async () => {
-        if (!deleting || deletingBusy) return;
-        setDeletingBusy(true);
-        try {
-          await deleteOperationalRecord("accounts", deleting.id);
-          setDeleting(null);
-          toast.success("Expense deleted.");
-        } catch (error) {
-          toast.error(error instanceof Error ? error.message : "Could not delete this expense.");
-        } finally {
-          setDeletingBusy(false);
-        }
-      }} />
   </div>;
 }
 
