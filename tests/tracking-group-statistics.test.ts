@@ -187,11 +187,16 @@ describe("tracking group summaries", () => {
 
     const machinery = render("Machinery");
     expect(machinery).not.toContain('href="/machinery"');
-    expect(machinery).toContain("Diesel filled");
-    expect(machinery).toContain("Fuel cost");
-    expect(machinery).toContain('class="machinery-overview-diesel-strip"');
+    expect(machinery).toContain("Total litres");
+    expect(machinery).toContain("Total cost");
+    expect(machinery).toContain('class="machinery-overview-diesel-totals"');
     expect(machinery).toMatch(/₹[\d,]+/);
-    expect(machinery).toContain("Machine usage");
+    expect(machinery).toContain("Machinery Usage");
+    expect(machinery).toContain("Avg. mileage");
+    expect(machinery.indexOf("Machinery Usage")).toBeLessThan(machinery.indexOf("Diesel Log"));
+    expect(machinery).toContain('href="/daily-machinery-usage?machineId=machine-1"');
+    expect(machinery).toContain('href="/diesel?machineId=machine-1"');
+    expect(machinery).not.toContain("View usage records");
     expect(machinery).toContain("No usage recorded");
 
     const workforce = render("Attendance");

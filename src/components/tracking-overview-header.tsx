@@ -4,6 +4,7 @@ import { siteTrackingWorkspace, workspaceTrackingGroups } from "@/lib/tracking-w
 import { OverviewHeader } from "./overview-header";
 import { useStore } from "./store";
 import { AddMaterialButton } from "./add-material";
+import { DashboardStandingDateRange } from "./reporting-period";
 
 export function TrackingOverviewHeader({
   projectId, groupId, title, description,
@@ -13,6 +14,7 @@ export function TrackingOverviewHeader({
   const isMaterials = groupId === "Materials";
   return <>
     <OverviewHeader title={title} description={description} className={isMaterials ? "materials-overview-heading" : ""}
-      action={canManage && isMaterials ? <AddMaterialButton projectId={projectId} /> : undefined} />
+      action={canManage && isMaterials ? <AddMaterialButton projectId={projectId} /> : undefined}
+      periodControl={groupId === "Machinery" ? <DashboardStandingDateRange label="Machinery" /> : undefined} />
   </>;
 }

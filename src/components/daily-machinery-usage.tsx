@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
 import { displayDate, inRange, number } from "@/lib/format";
@@ -19,7 +20,6 @@ import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { SmartSelect } from "./smart-select";
 import { useDailyMachineryFleet } from "./use-daily-machinery-fleet";
 import { Button, Field, Modal, PageHeading, SearchInput, Table } from "./ui";
-import { CompactRecordCard } from "./compact-record-card";
 import { versionedEntryFromRow } from "@/lib/supabase/operations";
 
 type DaySheet = { id: string; date: string; rows: ReturnType<typeof machineryUsageEntries> };
@@ -34,6 +34,14 @@ const usageText = (row: { values: Record<string, string> }) => row.values.status
 
 export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   const { db, role, readOnly, trackingMetricIds } = useStore();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const machineId = searchParams.get("machineId") ?? "";
+  const clearMachine = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("machineId");
+    router.replace(`${url.pathname}${url.search}${url.hash}`);
+  };
   const fleet = useDailyMachineryFleet(projectId);
   const config = defaultMetricConfiguration(db, projectId, MACHINERY_USAGE_METRIC);
   const { from, to, period, setPeriod } = useReportingPeriod();
@@ -41,7 +49,6 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   const [view, setView] = useState<DaySheet | null>(null);
   const [editing, setEditing] = useState<{ sheet?: DaySheet; focusMachineId?: string } | null>(null);
   const [search, setSearch] = useState("");
-  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const linkedDateHandled = useRef(false);
   const viewWindow = useEntryWindow(view?.rows[0]);
   const allowedToEdit = !readOnly && canWrite(role, "defaultTrackingEntries") &&
@@ -57,12 +64,16 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   const visible = sheets.filter(sheet => inRange(sheet.date, from, to));
   const periodUsedRows = visible.flatMap(sheet => sheet.rows.filter(row => row.values.status === "Used")
     .sort((a, b) => (a.values.machineName || "").localeCompare(b.values.machineName || ""))
-    .map(record => ({ id: record.id, sheet, record })));
+    .map(record => ({ id: record.id, sheet, record })))
+    .filter(row => !machineId || row.record.values.machineId === machineId);
   const usedRows = periodUsedRows.filter(row =>
     !search || [row.record.values.machineName, row.record.values.remarks, displayDate(row.sheet.date)]
       .join(" ").toLowerCase().includes(search.trim().toLowerCase()))
-    .sort((a, b) => (sortOrder === "newest" ? -1 : 1) * a.sheet.date.localeCompare(b.sheet.date));
-  const otherDays = visible.filter(sheet => !sheet.rows.some(row => row.values.status === "Used") &&
+    .sort((a, b) => b.sheet.date.localeCompare(a.sheet.date) ||
+      (a.record.values.machineName || "").localeCompare(b.record.values.machineName || "") ||
+      a.id.localeCompare(b.id));
+  const otherDays = visible.filter(sheet => !sheet.rows.some(row => row.values.status === "Used" && (!machineId || row.values.machineId === machineId)) &&
+    (!machineId || sheet.rows.some(row => row.values.machineId === machineId)) &&
     (!search || [displayDate(sheet.date), ...sheet.rows.flatMap(row => [row.values.machineName, row.values.remarks])]
       .join(" ").toLowerCase().includes(search.trim().toLowerCase())));
   const totalUsedCount = machineryUsageEntries(db, projectId).filter(row => row.values.status === "Used").length;
@@ -82,17 +93,19 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   </div>;
   return <div className="daily-machinery-page">
     <PageHeading title={config.name} description="View and record machine usage for this site."
-      action={allowedToEdit ? <Button onClick={() => setEditing({})}>+ Add record</Button> : undefined} />
+      action={<DashboardStandingDateRange label="Machinery Usage" />} />
     <div className="machinery-usage-toolbar">
       <SearchInput value={search} onChange={setSearch} placeholder="Search records…" />
-      <div className="machinery-usage-toolbar-actions"><DashboardStandingDateRange label="Machinery Usage" />
-        <SmartSelect aria-label="Sort machinery usage records" value={sortOrder} onChange={event => setSortOrder(event.target.value as "newest" | "oldest")}>
-          <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
-        </SmartSelect></div>
+      {allowedToEdit && <Button onClick={() => setEditing({})}>+ Record usage</Button>}
     </div>
-    <Table key={`${search}-${from}-${to}-${sortOrder}`} className="machinery-usage-records-table" rows={usedRows} showAdditionalFields={false} footerOutside
+    {machineId && <div className="machinery-register-filter" role="status">
+      <span>Machine: <strong>{fleet.machines.find(machine => machine.id === machineId)?.name ||
+        machineryUsageEntries(db, projectId).find(row => row.values.machineId === machineId)?.values.machineName || "Historical machine"}</strong></span>
+      <button type="button" onClick={clearMachine}>Clear machine filter</button>
+    </div>}
+    <Table key={`${search}-${from}-${to}-${machineId}`} className="machinery-usage-records-table" rows={usedRows} showAdditionalFields={false} footerOutside
       recordList={totalUsedCount ? { totalCount: totalUsedCount,
-        periodCount: periodUsedRows.length, onClear: () => setSearch(""),
+        periodCount: periodUsedRows.length, onClear: () => { setSearch(""); if (machineId) clearMachine(); },
         onChangePeriod: openReportingPeriodSelector } : undefined} columns={[
       { title: "Date", render: row => displayDate(row.sheet.date) },
       { title: "Machine", render: row => row.record.values.machineName || "Historical machine" },
@@ -102,9 +115,7 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
       { title: "", render: row => <div className="machinery-usage-actions">
         <Button type="button" variant="secondary" onClick={() => setView(row.sheet)} aria-label={`View ${row.record.values.machineName || "machine"} usage on ${displayDate(row.sheet.date)}`}>View</Button>
       </div> },
-    ]} mobileCard={row => <CompactRecordCard title={row.record.values.machineName || "Historical machine"}
-      date={displayDate(row.sheet.date)} fields={[{ label: "Opening meter", value: row.record.values.opening === "" ? "—" : number(Number(row.record.values.opening)) }, { label: "Closing meter", value: row.record.values.closing === "" ? "—" : number(Number(row.record.values.closing)) }, { label: "Usage", value: usageText(row.record) }]}
-      actions={<Button type="button" variant="secondary" aria-label={`View ${row.record.values.machineName || "machine"} usage on ${displayDate(row.sheet.date)}`} onClick={() => setView(row.sheet)}>View</Button>} />}
+    ]}
       empty={sheets.length ? "No machines used in this period." : "No machinery usage yet."} />
     {otherDays.length > 0 && <details className="machinery-usage-other-days">
       <summary>Recorded days with no machines marked used ({otherDays.length})</summary>

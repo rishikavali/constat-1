@@ -1,6 +1,7 @@
 "use client";
 import { SmartSelect } from "./smart-select";
 import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, Pencil, Trash2, Eye, Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -264,6 +265,8 @@ export function RecordsPage({
   employeeType?: EmployeeType;
 }) {
   const { db, repo, role, readOnly, deleteOperationalRecord } = useStore();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const display = useTrackingDisplay();
   const writable = !readOnly && canWrite(role, kind);
   const legacyOnly=useLegacyHistory();
@@ -272,7 +275,12 @@ export function RecordsPage({
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const { from, to, outsideBoundary, minimumDate, period, setPeriod } = useReportingPeriod();
   useEffect(() => { if (kind === "diesel" && period.preset === "Today") setPeriod({ preset: "All time" }); }, [kind, period.preset, setPeriod]);
-  const [machine, setMachine] = useState("");
+  const machine = kind === "diesel" ? searchParams.get("machineId") ?? "" : "";
+  const clearMachine = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("machineId");
+    router.replace(`${url.pathname}${url.search}${url.hash}`);
+  };
   const [typeFilter, setTypeFilter] = useState({ projectId, type: "" });
   const type = typeFilter.projectId === projectId ? typeFilter.type : "";
   const [material, setMaterial] = useState("");
@@ -306,7 +314,7 @@ export function RecordsPage({
           ]
         : titles[kind];
   const add = () => setEditing("new");
-  const machineFor = (id: string) => db.machines.find((m) => m.id === id);
+  const machineFor = (id: string) => db.machines.find((m) => m.id === id && m.projectId === projectId);
   const scopedRows = (db[kind] as Row[])
     .filter((r) => r.projectId === projectId)
     .filter(
@@ -544,6 +552,10 @@ export function RecordsPage({
           <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
         </SmartSelect></div>}
       </div>
+      {kind === "diesel" && machine && <div className="machinery-register-filter" role="status">
+        <span>Machine: <strong>{machineFor(machine)?.name || "Historical machine"}</strong></span>
+        <button type="button" onClick={clearMachine}>Clear machine filter</button>
+      </div>}
       {from && to && from > to && (
         <p className="error-message">
           {outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}
@@ -559,7 +571,7 @@ export function RecordsPage({
         recordList={{
           totalCount: viewableRecordCount(scopedRows, minimumDate),
           periodCount: periodRows.length,
-          onClear: () => { setSearch(""); setArea(""); setMachine(""); setTypeFilter({ projectId, type: "" }); setMaterial(""); },
+          onClear: () => { setSearch(""); setArea(""); if (machine) clearMachine(); setTypeFilter({ projectId, type: "" }); setMaterial(""); },
           onChangePeriod: ["diesel", "labour", "transactions"].includes(kind) ? openReportingPeriodSelector : undefined,
         }}
         columns={columns}

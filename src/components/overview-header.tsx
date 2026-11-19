@@ -10,13 +10,13 @@ export function WorkspaceHeaderControls({ action }: { action?: React.ReactNode }
   </div>;
 }
 
-export function OverviewHeader({ title, description, action, showPeriod = true, className = "" }: { title: string; description: string; action?: React.ReactNode; showPeriod?: boolean; className?: string }) {
+export function OverviewHeader({ title, description, action, showPeriod = true, periodControl, className = "" }: { title: string; description: string; action?: React.ReactNode; showPeriod?: boolean; periodControl?: React.ReactNode; className?: string }) {
   return (
     <header className={`overview-header${className ? ` ${className}` : ""}`}>
       <PageHeading title={title} description={description} />
       <div className="overview-header-period workspace-header-controls">
         {action}
-        {showPeriod && <ReportingDateRange compact summary />}
+        {periodControl ?? (showPeriod && <ReportingDateRange compact summary />)}
       </div>
     </header>
   );

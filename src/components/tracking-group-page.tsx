@@ -1,6 +1,6 @@
 "use client";
 
-import { visibleTrackingGroups } from "@/lib/tracking-group-navigation";
+import { hasActivitySummary, visibleTrackingGroups } from "@/lib/tracking-group-navigation";
 import { useStore } from "./store";
 import { Empty } from "./ui";
 import { TrackingOverviewHeader } from "./tracking-overview-header";
@@ -10,7 +10,7 @@ import { WorkforceGroupOverview } from "./workforce-group-overview";
 import { ReportingPeriodGate } from "./reporting-period";
 
 const defaultDescriptions: Record<string, string> = {
-  Machinery: "Review machinery, diesel and daily usage for your site.",
+  Machinery: "Usage and diesel summary.",
   Attendance: "Review people, attendance and labour records for your site.",
   Materials: "Review material movement for your site.",
   Accounts: "Review recorded expenses for your site.",
@@ -48,7 +48,7 @@ export function TrackingGroupPage({
         groupId={group.id}
         title={group.name}
         description={
-          group.description ||
+          (group.id === "Machinery" ? defaultDescriptions.Machinery : group.description) ||
           defaultDescriptions[group.id] ||
           "Review this group's records for your site."
         }
@@ -56,9 +56,9 @@ export function TrackingGroupPage({
       <ReportingPeriodGate>
         {group.id === "Machinery" ? <>
           <MachineryGroupOverview projectId={projectId} items={group.items} />
-          {group.items.some(item => !["machinery", "diesel", "daily-machinery-usage"].includes(item.id)) &&
+          {group.items.some(item => !["machinery", "diesel", "daily-machinery-usage"].includes(item.id) && hasActivitySummary(db, projectId, item.id)) &&
             <TrackingGroupOverview projectId={projectId} groupId={group.id}
-              items={group.items.filter(item => !["machinery", "diesel", "daily-machinery-usage"].includes(item.id))}
+              items={group.items.filter(item => !["machinery", "diesel", "daily-machinery-usage"].includes(item.id) && hasActivitySummary(db, projectId, item.id))}
               empty={null} />}
         </> : group.id === "Attendance" ? <>
           <WorkforceGroupOverview projectId={projectId} items={group.items} />

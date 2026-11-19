@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { money, number } from "@/lib/format";
+import { machineAverageMileage, machineDieselTotals } from "@/lib/machinery-overview";
 import { machineryOverviewRows, machineryUsageTotals } from "@/lib/machinery-usage";
-import { statistics } from "@/lib/statistics";
 import type { GroupMetric } from "@/lib/tracking-group-statistics";
 import { useStore } from "./store";
 import { CloudDomainGate } from "./cloud-domain";
@@ -13,55 +13,93 @@ import { useReportingPeriod } from "./reporting-period";
 import { Button } from "./ui";
 
 const unitLabel = (unit: string) => unit === "Hours" ? "h" : unit === "Kilometres" ? "km" : unit;
+const mileageUnit = (unit: string) => unit === "Hours" ? "L/h" : "Km/L";
+const mileageNumber = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-function DieselSummary({ item, projectId, from, to }: { item: GroupMetric; projectId: string; from: string; to: string }) {
-  const { db } = useStore();
-  const totals = useMemo(() => statistics(db, projectId, from, to), [db, projectId, from, to]);
-  const recorded = db.diesel.some(row => row.projectId === projectId && (!from || row.date >= from) && (!to || row.date <= to));
-  return <CloudDomainGate domains={["customTracking", "machinery"]}>
-    <section className="machinery-overview-section" aria-labelledby="machinery-overview-diesel">
-      <div className="machinery-overview-heading"><h2 id="machinery-overview-diesel">Diesel</h2>
-        <Link href={item.href}>View Diesel Log <span aria-hidden="true">→</span></Link></div>
-      <div className="machinery-overview-diesel-strip">
-        <div><span>Diesel filled</span><strong>{recorded ? `${number(totals.litres)} L` : "—"}</strong></div>
-        <div><span>Fuel cost</span><strong>{recorded ? money(totals.cost) : "—"}</strong></div>
-      </div>
-    </section>
-  </CloudDomainGate>;
+function AlignedMeasure({ value, unit, muted = false }: { value: string; unit?: string; muted?: boolean }) {
+  return <span className={`machinery-overview-measure${muted ? " muted" : ""}`}>
+    <span className="machinery-overview-number">{value}</span>
+    <span className="machinery-overview-unit">{unit ?? ""}</span>
+  </span>;
 }
 
-function MachineUsageSummary({ item, projectId, from, to }: { item: GroupMetric; projectId: string; from: string; to: string }) {
+function MachineUsageSummary({ item, projectId, from, to, showMileage }: {
+  item: GroupMetric; projectId: string; from: string; to: string; showMileage: boolean;
+}) {
   const { db } = useStore();
+  const { setPeriod } = useReportingPeriod();
   const fleet = useDailyMachineryFleet(projectId);
   const totals = useMemo(() => machineryUsageTotals(db, projectId, from, to), [db, projectId, from, to]);
   const rows = useMemo(() => machineryOverviewRows(fleet.machines, totals), [fleet.machines, totals]);
+  const diesel = useMemo(() => showMileage ? machineDieselTotals(db, projectId, from, to) : null,
+    [db, projectId, from, to, showMileage]);
+  const fullHistory = () => setPeriod({ preset: "All time" });
   return <CloudDomainGate domains={["customTracking"]}>
-    <section className="machinery-overview-section" aria-labelledby="machinery-overview-usage">
-      <div className="machinery-overview-heading"><div><h2 id="machinery-overview-usage">Machine usage</h2>
-        <p>Total usage in the selected period.</p></div>
-        <Link href={item.href}>View usage records <span aria-hidden="true">→</span></Link></div>
+    <section className="machinery-overview-card" aria-labelledby="machinery-overview-usage">
+      <h2 id="machinery-overview-usage"><Link href={item.href} onClick={fullHistory}>Machinery Usage</Link></h2>
       {fleet.loading ? <p className="hint" role="status">Loading the site fleet…</p> :
         fleet.error ? <div className="info-note" role="alert">The site fleet could not be loaded. {fleet.error}
           <Button type="button" variant="secondary" onClick={fleet.retry}>Retry</Button></div> :
-        <div className="machinery-overview-table-wrap"><table className="machinery-overview-table">
-          <thead><tr><th scope="col">Machine</th><th scope="col">Usage in selected period</th></tr></thead>
-          <tbody>{rows.length ? rows.map(row => <tr key={row.id}><th scope="row">{row.name}</th>
-            <td>{row.totals.length ? row.totals.map(total => <span className="machinery-overview-quantity" key={total.unit}>
-              <strong>{number(total.quantity)}</strong> <span>{unitLabel(total.unit)}</span>
-            </span>) : <span className="muted">No usage recorded</span>}</td></tr>) :
-            <tr><td colSpan={2} className="machinery-overview-empty">No machines at this site yet.</td></tr>}</tbody>
+        <div className="machinery-overview-table-wrap"><table className="machinery-overview-table machinery-overview-usage-table">
+          <thead><tr><th scope="col">Machine</th><th scope="col">Total usage</th><th scope="col">Avg. mileage</th></tr></thead>
+          <tbody>{rows.length ? rows.map(row => <tr key={row.id}><th scope="row">
+            <Link href={`${item.href}?machineId=${encodeURIComponent(row.id)}`} onClick={fullHistory}>{row.name}</Link></th>
+            <td>{row.totals.length ? row.totals.map(total => <AlignedMeasure key={total.unit}
+              value={number(total.quantity)} unit={unitLabel(total.unit)} />) :
+              <span className="muted">No usage recorded</span>}</td>
+            <td>{row.totals.length ? row.totals.map(total => {
+              const average = machineAverageMileage(total.unit, total.quantity, diesel?.byMachine.get(row.id));
+              return <AlignedMeasure key={total.unit} value={average === null ? "—" : mileageNumber.format(average)}
+                unit={average === null ? "" : mileageUnit(total.unit)} muted={average === null} />;
+            }) : <AlignedMeasure value="—" muted />}</td>
+          </tr>) : <tr><td colSpan={3} className="machinery-overview-empty">No machines at this site yet.</td></tr>}</tbody>
         </table></div>}
     </section>
   </CloudDomainGate>;
 }
 
+function DieselSummary({ item, projectId, from, to }: { item: GroupMetric; projectId: string; from: string; to: string }) {
+  const { db } = useStore();
+  const { setPeriod } = useReportingPeriod();
+  const totals = useMemo(() => machineDieselTotals(db, projectId, from, to), [db, projectId, from, to]);
+  const machines = useMemo(() => {
+    const seen = new Set<string>();
+    const rows = db.machines.filter(row => row.projectId === projectId).map(row => ({ id: row.id, name: row.name }));
+    rows.forEach(row => seen.add(row.id));
+    for (const id of totals.byMachine.keys()) if (!seen.has(id)) rows.push({ id, name: "Historical machine" });
+    return rows;
+  }, [db.machines, projectId, totals]);
+  const fullHistory = () => setPeriod({ preset: "All time" });
+  return <CloudDomainGate domains={["customTracking", "machinery"]}>
+    <section className="machinery-overview-card" aria-labelledby="machinery-overview-diesel">
+      <h2 id="machinery-overview-diesel"><Link href={item.href} onClick={fullHistory}>Diesel Log</Link></h2>
+      <div className="machinery-overview-diesel-totals">
+        <div><span>Total litres</span><strong>{totals.all.records ? `${number(totals.all.litres)} L` : "—"}</strong></div>
+        <div><span>Total cost</span><strong>{totals.all.records && totals.all.cost !== null ? money(totals.all.cost) : "—"}</strong></div>
+      </div>
+      <div className="machinery-overview-table-wrap"><table className="machinery-overview-table machinery-overview-diesel-table">
+        <thead><tr><th scope="col">Machine</th><th scope="col">Total litres</th><th scope="col">Total cost</th></tr></thead>
+        <tbody>{machines.length ? machines.map(machine => {
+          const total = totals.byMachine.get(machine.id);
+          return <tr key={machine.id}><th scope="row"><Link href={`${item.href}?machineId=${encodeURIComponent(machine.id)}`}
+            onClick={fullHistory}>{machine.name}</Link></th>
+            <td><AlignedMeasure value={total?.records ? number(total.litres) : "—"} unit={total?.records ? "L" : ""} muted={!total?.records} /></td>
+            <td className="machinery-overview-money">{total?.records && total.cost !== null ? money(total.cost) : "—"}</td>
+          </tr>;
+        }) : <tr><td colSpan={3} className="machinery-overview-empty">No machines at this site yet.</td></tr>}</tbody>
+      </table></div>
+    </section>
+  </CloudDomainGate>;
+}
+
 export function MachineryGroupOverview({ projectId, items }: { projectId: string; items: GroupMetric[] }) {
-  const { from, to } = useReportingPeriod();
+  const { from, to, period, setPeriod } = useReportingPeriod();
+  useEffect(() => { if (period.preset === "Today") setPeriod({ preset: "All time" }); }, [period.preset, setPeriod]);
   const diesel = items.find(item => item.id === "diesel");
   const usage = items.find(item => item.id === "daily-machinery-usage");
   return <div className="machinery-overview">
     {!diesel && !usage && <p className="hint">No activity summaries available for this group.</p>}
+    {usage && <MachineUsageSummary item={usage} projectId={projectId} from={from} to={to} showMileage={!!diesel} />}
     {diesel && <DieselSummary item={diesel} projectId={projectId} from={from} to={to} />}
-    {usage && <MachineUsageSummary item={usage} projectId={projectId} from={from} to={to} />}
   </div>;
 }
