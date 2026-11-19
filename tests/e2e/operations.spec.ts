@@ -218,55 +218,36 @@ test("site expenses retain numbered entries, receipt photos and corrected totals
 }) => {
   await project(page);
   await go(page, "/accounts");
-  await page.getByRole("tab", { name: "Categories" }).click();
-  await page.getByRole("button", { name: "Add category", exact: false }).first().click();
-  await fill(page, { "Category name": "Diesel" });
-  await save(page);
-  await page.getByRole("tab", { name: "Expenses" }).click();
   await page
-    .getByRole("button", { name: "Add Expense", exact: true })
+    .getByRole("button", { name: "Record expense", exact: true })
     .first()
     .click();
-  await page
-    .getByRole("dialog")
-    .getByLabel("Category", { exact: false })
-    .selectOption({ label: "Diesel" });
   await fill(page, {
     Description: "Test diesel expense",
     Amount: "7600",
-    "Paid to": "Fuel Station",
   });
+  const saveExpense = page.getByRole("dialog").getByRole("button", { name: "Save expense" });
+  await expect(saveExpense).toBeDisabled();
   await page
-    .getByLabel("Bill / receipt photo", { exact: true })
+    .getByLabel("Bill photo", { exact: true })
     .setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: png });
-  await expect(page.getByAltText("Bill / receipt photo preview")).toBeVisible();
-  await save(page);
-  await expect(page.locator("tbody")).toContainText("SITE-0001");
-  await expect(
-    page
-      .locator(".stat")
-      .filter({ hasText: "Total expenses" })
-      .locator("strong"),
-  ).toHaveText("₹7,600");
+  await saveExpense.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "View expense SITE-0001" })).toBeVisible();
+  await expect(page.locator(".daily-expenses-table tfoot")).toContainText("₹7,600");
   await page.reload();
-  await page.getByRole("button", { name: "Preview photo" }).click();
+  await page.getByRole("button", { name: "Open bill" }).click();
   await expect(page.getByRole("dialog").getByRole("img")).toBeVisible();
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.locator("tbody tr").filter({ hasText: "Test diesel expense" }).getByRole("button", { name: /^Actions for / }).click();
   await page.getByRole("menuitem", { name: "Edit" }).click();
   await fill(page, { Amount: "7000" });
-  await save(page, true);
-  await expect(
-    page
-      .locator(".stat")
-      .filter({ hasText: "Total expenses" })
-      .first()
-      .locator("strong"),
-  ).toHaveText("₹7,000");
-  await page.getByLabel("Filter category").selectOption({ label: "All categories" });
-  await page.getByRole("textbox", { name: /Search daily expenses/i }).fill("no-match");
+  await saveExpense.click();
+  await expect(page.locator(".daily-expenses-table tfoot")).toContainText("₹7,000");
+  await expect(page.getByRole("button", { name: "View expense SITE-0001" })).toBeVisible();
+  await page.getByRole("textbox", { name: /Search expenses/i }).fill("no-match");
   await expect(page.locator("tbody tr")).toHaveCount(0);
-  await page.getByRole("textbox", { name: /Search daily expenses/i }).fill("");
+  await page.getByRole("textbox", { name: /Search expenses/i }).fill("");
   await remove(page, "Test diesel expense");
 });
 

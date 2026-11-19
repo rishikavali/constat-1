@@ -463,7 +463,7 @@ function LocalUserManagement() {
           <dt>Email</dt>
           <dd>{view?.email}</dd>
           <dt>Status</dt>
-          <dd>{view?.status}</dd>
+          <dd>{view && <Badge>{view.status}</Badge>}</dd>
           <dt>Requested</dt>
           <dd>{view && date(view.createdAt)}</dd>
           <dt>Approved</dt>

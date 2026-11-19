@@ -81,7 +81,7 @@ function MachineDetails({
         </div>}
         <div>
           <dt><TrackingFieldLabel label="Status"/></dt>
-          <dd>{machine.status}</dd>
+          <dd><Badge>{machine.status}</Badge></dd>
         </div>
         <div>
           <dt><TrackingFieldLabel label="Created at"/></dt>
@@ -384,7 +384,7 @@ function SupabaseMachineryPage({
       ) : (
         <Table
           key={`${projectId}-${search}-${from}-${to}`}
-          className="machinery-records-table machinery-register-table"
+          className="machinery-records-table machinery-register-table work-value-table"
           showAdditionalFields={false}
           footerOutside
           recordNoun="machine"
@@ -404,7 +404,7 @@ function SupabaseMachineryPage({
             </Button> : undefined
           }
           columns={[
-            { title: "Sl. No.", render: (_row, index) => index + 1 },
+            { title: "Sl. No.", className: "work-serial", render: (_row, index) => index + 1 },
             {
               title: "Machine",
               className: "machine-name-column",
@@ -416,11 +416,12 @@ function SupabaseMachineryPage({
             },
             {
               title: "Meter unit",
+              className: "work-unit",
               render: (machine) => machine.meterUnit || "—",
             },
             {
               title: "Status",
-              render: (machine) => <Badge className="machine-status-badge">{machine.status}</Badge>,
+              render: (machine) => <Badge>{machine.status}</Badge>,
             },
             {
               title: "",
@@ -428,7 +429,7 @@ function SupabaseMachineryPage({
               render: (machine) => <Button type="button" variant="secondary" aria-label={`View ${machine.name}`} onClick={() => setViewing(machine)}>View</Button>,
             },
           ]}
-          mobileCard={(machine) => <CompactRecordCard title={machine.name} date={<Badge className="machine-status-badge">{machine.status}</Badge>}
+          mobileCard={(machine) => <CompactRecordCard title={machine.name} date={<Badge>{machine.status}</Badge>}
             fields={[{ label: trackingFieldLabel(display, "Identification"), value: machine.identification || "—" }, { label: "Meter unit", value: machine.meterUnit || "—" }, { label: trackingFieldLabel(display, "Machine type"), value: machine.type }]}
             extra={<TrackingRecordValues record={machine} />}
             actions={<Button type="button" variant="secondary" aria-label={`View ${machine.name}`} onClick={() => setViewing(machine)}>View</Button>} />}

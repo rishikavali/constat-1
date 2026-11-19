@@ -8,8 +8,8 @@ const description = "Attendance and labour summary.";
 async function descriptionStyle(paragraph: Locator, text: string) {
   await expect(paragraph).toHaveText(text);
   return paragraph.evaluate(element => {
-    const { fontFamily, fontSize, fontWeight, lineHeight, color } = getComputedStyle(element);
-    return { fontFamily, fontSize, fontWeight, lineHeight, color };
+    const { fontFamily, fontSize, fontWeight, lineHeight, color, marginTop } = getComputedStyle(element);
+    return { fontFamily, fontSize, fontWeight, lineHeight, color, marginTop };
   });
 }
 
@@ -79,6 +79,11 @@ for (const width of [1440, 390]) {
     await expect(body.getByText("Arjun Patel", { exact: true })).toHaveCount(0);
     await expect(footer.getByRole("rowheader")).toHaveText("Total employee-days");
     await expect(footer.getByRole("cell")).toHaveText(["32", "3"]);
+    await expect(body.getByRole("link").first()).toHaveCSS("font-weight", "400");
+    await expect(body.getByRole("link").first()).toHaveCSS("text-decoration-line", "underline");
+    await expect(body.locator(".workforce-overview-days").first()).toHaveCSS("font-weight", "700");
+    await expect(footer.getByRole("rowheader")).toHaveCSS("font-weight", "400");
+    await expect(footer.getByRole("cell").first()).toHaveCSS("font-weight", "600");
     await expect(labour.locator("dt")).toHaveText(["Total labour", "Recorded days", "Avg. per recorded day"]);
     await expect(stats).toHaveText(["33 person-days", "5 days", "6.6 people"]);
     expect(await stats.evaluateAll(figures => figures.every(figure => {

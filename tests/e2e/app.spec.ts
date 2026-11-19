@@ -165,7 +165,7 @@ test("bulk attendance, labour uniqueness and workforce", async ({ page }) => {
   await expect(todayAttendance).toBeVisible();
   await navigate(page, "/labour");
   await page
-    .getByRole("button", { name: "Add Labour Count / Day", exact: true })
+    .getByRole("button", { name: "Record labour count", exact: true })
     .click();
   await form(page, { "Labourers present": "63" });
   await page.getByRole("button", { name: "Save record", exact: true }).click();
@@ -300,7 +300,7 @@ test("machinery and employee registry CRUD on a newly created demo site", async 
   await expect(page.locator(".empty")).toBeVisible();
   await navigate(page, "/employees");
   await page
-    .getByRole("button", { name: "Add Employee", exact: true })
+    .getByRole("button", { name: "Add employee", exact: true })
     .first()
     .click();
   await form(page, {

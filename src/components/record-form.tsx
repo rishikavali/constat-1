@@ -39,22 +39,18 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
   projectId,
   companyId,
   onClose,
-  onSaved,
   title,
   defaults = {},
   lockedFields = [],
-  compactLayout = false,
 }: {
   collection: K;
   record?: RecordFor<K>;
   projectId: string;
   companyId: string;
   onClose: () => void;
-  onSaved?: () => void;
   title: string;
   defaults?: FormValues;
   lockedFields?: string[];
-  compactLayout?: boolean;
 }) {
   const { db, saveOperationalRecord } = useStore();
   const legacyOnly=useLegacyHistory();
@@ -66,7 +62,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
   const configuredMeterUnit = collection === "diesel"
     ? defaultMetricConfiguration(db, projectId, "diesel").parameters.find((field) => field.id === "meterReading")?.unit ?? ""
     : "";
-  const compactEntry = ["diesel", "machines", "employees", "labour", "transactions"].includes(collection) || (collection === "accounts" && compactLayout);
+  const compactEntry = ["diesel", "machines", "employees", "labour", "transactions"].includes(collection);
   const initial: FormValues = {};
   for (const f of config)
     initial[f.key] =
@@ -232,7 +228,6 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
       );
       toast.success(record ? "Changes saved." : "Record added.");
       onClose();
-      onSaved?.();
     } catch (e) {
       setSaveError(
         e instanceof Error ? e.message : "Could not save this record.",
@@ -339,11 +334,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
         <fieldset className={`form-fields entry-window-fields${compactEntry ? " compact-entry-fields" : ""}`} disabled={window.locked}>
           {collection === "accounts" && (
             <p className="hint">
-              {compactEntry ? <>
-                Entry number {record && "entryNumber" in record ? record.entryNumber : "assigned on save"}. Expenses are entered separately from diesel and material logs.
-              </> : <>
-                Entry number: {record && "entryNumber" in record ? record.entryNumber : "Assigned automatically when saved"}. Site accounts are entered separately from diesel and material logs; they are not added automatically.
-              </>}
+              Entry number: {record && "entryNumber" in record ? record.entryNumber : "Assigned automatically when saved"}. Site accounts are entered separately from diesel and material logs; they are not added automatically.
             </p>
           )}
           {collection === "transactions" ? (

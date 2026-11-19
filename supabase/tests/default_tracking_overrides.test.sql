@@ -11,6 +11,9 @@ declare actor uuid:=gen_random_uuid();diesel_id uuid:=gen_random_uuid();site uui
 begin
  perform set_config('constat.test_employee',actor::text,true);
  perform set_config('constat.test_diesel',diesel_id::text,true);
+ perform set_config('constat.test_expense',gen_random_uuid()::text,true);
+ insert into storage.objects(id,bucket_id,name,owner_id) values(gen_random_uuid(),'constat-private-media',
+   org::text||'/'||site::text||'/accounts/'||current_setting('constat.test_expense')||'/bill.jpg',owner_id::text);
  insert into storage.objects(id,bucket_id,name,owner_id) select gen_random_uuid(),'constat-private-media',org::text||'/'||site::text||'/diesel/'||diesel_id::text||'/'||file,owner_id::text from unnest(array['meter.jpg','bill.jpg']) file;
  insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
  values('00000000-0000-0000-0000-000000000000',actor,'authenticated','authenticated',actor::text||'@example.invalid','',now(),'{"provider":"email","providers":["email"]}',jsonb_build_object('full_name','Rollback employee','username','override_'||substr(actor::text,1,8)),now(),now());
@@ -57,7 +60,9 @@ begin
  insert into public.work_activities(organization_id,project_id,name,default_unit) values(org,site,'Rollback activity','m') returning id into activity;
  insert into public.work_logs(organization_id,project_id,activity_id,record_date,quantity,unit,description,status) values(org,site,activity,day,1,'m','Rollback work','ongoing');
  insert into public.account_categories(organization_id,project_id,name) values(org,site,'Rollback expense category') returning id into category;
- insert into public.account_entries(organization_id,project_id,record_date,entry_type,category_id,description,amount,payment_mode,party) values(org,site,day,'expense',category,'Rollback expense',123,'cash','Fixture');
+ insert into public.account_entries(id,organization_id,project_id,record_date,entry_type,category_id,description,amount,payment_mode,party,photo)
+ values(current_setting('constat.test_expense')::uuid,org,site,day,'expense',category,'Rollback expense',123,'cash','Fixture',
+   org::text||'/'||site::text||'/accounts/'||current_setting('constat.test_expense')||'/bill.jpg');
  insert into public.account_entries(organization_id,project_id,record_date,entry_type,category_id,description,amount,payment_mode,party) values(org,site,day,'receipt',category,'Historical receipt',2000,'cash','Fixture') returning id into receipt;
  insert into public.site_issues(organization_id,project_id,record_date,type,title,description,severity,status) values(org,site,day,'other','Rollback report','Fixture report','high','open');
  extra:='[{"id":"extra_number","name":"Additional number","dataType":"number","unit":"m","required":false,"showOnDashboard":true},{"id":"extra_text","name":"Additional text","dataType":"text","unit":"","required":false,"showOnDashboard":false},{"id":"extra_yes","name":"Additional yes/no","dataType":"yes_no","unit":"","required":false,"showOnDashboard":false},{"id":"extra_date","name":"Additional date","dataType":"date","unit":"","required":false,"showOnDashboard":false}]';

@@ -161,13 +161,13 @@ export async function retryPendingMediaCleanup(
   writeCleanupQueue(allQueued.filter(path => !removed.has(path)));
 }
 
-export async function uploadRecordMedia(
+export async function uploadRecordMedia<T extends Pick<MediaRecord, "id" | "projectId" | "photo"> & { billPhoto?: string }>(
   supabase: Client,
   collection: MediaCollection,
-  record: MediaRecord,
+  record: T,
   organizationId: string,
 ) {
-  const next = { ...record } as MediaRecord;
+  const next = { ...record };
   const uploaded: string[] = [];
   const fields = collection === "diesel" ? ["photo", "billPhoto"] : ["photo"];
   try {

@@ -20,7 +20,7 @@ import { DashboardStandingDateRange, openReportingPeriodSelector, useLinkedRepor
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { SmartSelect } from "./smart-select";
 import { useDailyMachineryFleet } from "./use-daily-machinery-fleet";
-import { Button, Field, Modal, PageHeading, SearchInput, Table } from "./ui";
+import { Badge, Button, Field, Modal, PageHeading, SearchInput, Table } from "./ui";
 
 type DaySheet = { id: string; date: string; rows: ReturnType<typeof machineryUsageEntries>; focusMachineId?: string };
 const unitLabel = (unit: string) => unit === "Hours" ? "h" : unit === "Kilometres" ? "km" : unit;
@@ -98,16 +98,19 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
       <span>Machine: <strong>{entries.find(row => row.values.machineId === machineId && row.values.machineName)?.values.machineName || "Historical machine"}</strong></span>
       <button type="button" onClick={clearMachine}>Clear machine filter</button>
     </div>}
-    <Table key={`${search}-${from}-${to}-${machineId}`} className="machinery-usage-records-table machinery-register-table" rows={usedRows} showAdditionalFields={false} footerOutside
+    <Table key={`${search}-${from}-${to}-${machineId}`} className="machinery-usage-records-table machinery-register-table work-value-table" rows={usedRows} showAdditionalFields={false} footerOutside
       recordList={totalUsedCount ? { totalCount: totalUsedCount,
         periodCount: periodUsedRows.length, onClear: () => { setSearch(""); if (machineId) clearMachine(); },
         onChangePeriod: openReportingPeriodSelector } : undefined} columns={[
-      { title: "Sl. No.", render: (_row, index) => index + 1 },
+      { title: "Sl. No.", className: "work-serial", render: (_row, index) => index + 1 },
       { title: "Date", render: row => displayDate(row.sheet.date) },
       { title: "Machine", className: "machine-name-column", render: row => row.record.values.machineName || "Historical machine" },
       { title: "Opening meter", className: "numeric-column", render: row => row.record.values.opening === "" ? "—" : number(Number(row.record.values.opening)) },
       { title: "Closing meter", className: "numeric-column", render: row => row.record.values.closing === "" ? "—" : number(Number(row.record.values.closing)) },
-      { title: "Usage", className: "numeric-column", render: row => <span className="machinery-register-measure"><span>{quantityLabel(row.record.values.quantity)}</span>{" "}<span>{unitLabel(row.record.values.unit) || "—"}</span></span> },
+      { title: "Usage", className: "numeric-column", render: row => <span className="machinery-register-measure">
+        <strong>{quantityLabel(row.record.values.quantity)}</strong>{" "}
+        <span className="work-unit">{unitLabel(row.record.values.unit) || "—"}</span>
+      </span> },
       { title: "", className: "machine-view-column", render: row => <div className="machinery-usage-actions">
         <Button type="button" variant="secondary" onClick={() => setView({ ...row.sheet, focusMachineId: row.record.values.machineId })} aria-label={`View ${row.record.values.machineName || "machine"} usage on ${displayDate(row.sheet.date)}`}>View</Button>
       </div> },
@@ -136,11 +139,11 @@ function MachineUsageReadOnly({ projectId, date }: { projectId: string; date: st
   const method = (row: MachineryUsageDraft) => row.status === "Used" ? row.method === "Meter readings" ? `${row.opening} → ${row.closing} ${unitLabel(row.unit)}` : "Direct entry" : "—";
   return <><div className="machinery-usage-scroll"><table className="machinery-usage-table"><thead><tr>
     <th>Machine</th><th>Status</th><th>Usage</th><th>Method / readings</th><th>Remarks</th>
-  </tr></thead><tbody>{rows.map(row => <tr key={row.machineId}><td>{row.machineName}</td><td>{row.status}</td>
+  </tr></thead><tbody>{rows.map(row => <tr key={row.machineId}><td>{row.machineName}</td><td>{row.saved ? <Badge>{row.status}</Badge> : row.status}</td>
     <td>{row.saved ? usageText(row.saved) : "—"}</td>
     <td>{method(row)}</td><td>{row.remarks || "—"}</td></tr>)}</tbody></table></div>
     <div className="machinery-usage-view-cards">{rows.map(row => <div className="machinery-usage-view-card" key={row.machineId}>
-      <strong>{row.machineName}</strong><span>{row.status}{row.saved && row.status === "Used" ? ` · ${usageText(row.saved)}` : ""}</span>
+      <strong>{row.machineName}</strong><span>{row.saved ? <Badge>{row.status}</Badge> : row.status}{row.saved && row.status === "Used" ? ` · ${usageText(row.saved)}` : ""}</span>
       {row.status === "Used" && <small>{method(row)}</small>}{row.remarks && <p>{row.remarks}</p>}
     </div>)}</div></>;
 }

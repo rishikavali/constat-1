@@ -24,6 +24,7 @@ import { advanceCustomConfiguration, customEntryDefinition, customMetricSnapshot
 import { validateLinkedDropdownRecord } from "./linked-metric";
 import { validateWorkItemQuantity } from "./work-sheet";
 import { isCustomMaterial, validateCustomMaterialStock } from "./custom-material";
+import { validateNewExpenseBill } from "./operations-models";
 
 export interface StorageAdapter {
   read(): string | null;
@@ -424,6 +425,7 @@ export class Repository {
     if (collection === "accounts") {
       const entry = record as RecordFor<"accounts">;
       const existing = next.accounts.find((r) => r.id === entry.id);
+      validateNewExpenseBill(entry, existing?.type);
       if (existing)
         record = {
           ...entry,

@@ -361,7 +361,7 @@ export function Badge({ children, className }: { children: React.ReactNode; clas
         "badge-red": ["Absent", "Inactive", "Critical"].includes(status),
       }, className)}
     >
-      <span />
+      <span aria-hidden="true" />
       {children}
     </span>
   );
@@ -446,6 +446,9 @@ export function Table<T extends { id: string }>({
   showAdditionalFields = true,
   footerOutside = false,
   recordNoun = "record",
+  tableHeader,
+  tableFooter,
+  paginationAction,
 }: {
   rows: T[];
   columns: { id?: string; title: string; className?: string; render: (row: T, index: number) => React.ReactNode }[];
@@ -461,6 +464,9 @@ export function Table<T extends { id: string }>({
   showAdditionalFields?: boolean;
   footerOutside?: boolean;
   recordNoun?: string;
+  tableHeader?: React.ReactNode;
+  tableFooter?: React.ReactNode;
+  paginationAction?: React.ReactNode;
 }) {
   const [page, setPage] = useState(0);
   const display=useTrackingDisplay();
@@ -484,6 +490,7 @@ export function Table<T extends { id: string }>({
       <span>Page {current + 1} of {count}</span>
       <Button variant="secondary" aria-label="Next page" disabled={current + 1 >= count} onClick={() => setPage(current + 1)}><ChevronRight size={16} /></Button>
     </div>}
+    {paginationAction}
   </div>;
   if (!rows.length)
     return (
@@ -492,7 +499,7 @@ export function Table<T extends { id: string }>({
           <Empty title={recordEmpty?.title ?? empty} description={recordEmpty?.description ?? emptyDescription}
             action={recordEmpty?.action ?? action} illustration={emptyKind && emptyKind !== "entries" ? undefined : illustration} />
         </div>
-        {footerOutside && <div className="table-external-pagination empty-count">0 {recordNoun}s</div>}
+        {footerOutside && <div className="table-external-pagination empty-count"><span>0 {recordNoun}s</span>{paginationAction}</div>}
       </>
     );
   return (
@@ -500,13 +507,13 @@ export function Table<T extends { id: string }>({
     <div className={clsx("panel table-panel", mobileCard && !preserveDesktopTable && "compact-record-table", className)}>
       <div className="table-scroll">
         <table>
-          <thead>
+          {tableHeader ?? <thead>
             <tr>
               {displayedColumns.map((c) => (
                 <th key={c.id ?? c.title} className={clsx(c.className, c.title === "Actions" && "table-action-column")}>{trackingFieldLabel(display,c.title)}</th>
               ))}
             </tr>
-          </thead>
+          </thead>}
           <tbody>
             {rows.slice(current * pageSize, current * pageSize + pageSize).map((row, index) => (
               <tr key={row.id}>
@@ -516,6 +523,7 @@ export function Table<T extends { id: string }>({
               </tr>
             ))}
           </tbody>
+          {tableFooter}
         </table>
       </div>
       {mobileCard && <div className="compact-record-cards">

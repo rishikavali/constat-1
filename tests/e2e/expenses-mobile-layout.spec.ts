@@ -1,103 +1,116 @@
 import { expect, test } from "@playwright/test";
+import { businessDay } from "../../src/lib/entry-edit-window";
+import { shiftDay } from "../../src/lib/format";
 import { setReportingPreset } from "./helpers";
 
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII=", "base64");
+
 test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 });
 
-test("mobile expenses retain the shared period, filters, details and permitted actions", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test("mobile expense register keeps bills, legacy details and period-filtered totals", async ({ page }) => {
+  await page.evaluate(({ latest, older }) => {
+    const key = "constat.database.v1";
+    const db = JSON.parse(localStorage.getItem(key)!);
+    const expense = db.accounts.find((row: { type: string }) => row.type === "Expense");
+    expense.date = latest;
+    db.accounts.push({ ...expense, id: "expense-older", entryNumber: "SITE-0003", date: older,
+      description: "Old transport expense", amount: 200, photo: "", reference: "LEGACY-02" });
+    localStorage.setItem(key, JSON.stringify(db));
+  }, { latest: businessDay(), older: shiftDay(businessDay(), -10) });
   await page.goto("/accounts");
-  const period = page.getByRole("button", { name: /^Date range:/ });
+  const table = page.locator(".daily-expenses-table");
   await setReportingPreset(page, "All time");
-  await expect(page.getByRole("heading", { name: "Daily Expenses" })).toBeVisible();
-  await expect(page.locator(".compact-record-stats")).toContainText("₹7,600");
-  await page.getByRole("button", { name: "Filters" }).click();
-  await page.getByRole("combobox", { name: "Filter Category" }).selectOption({ label: "Diesel" });
-  await expect(page.getByRole("button", { name: /Filters 1 active filters/ })).toBeVisible();
-  await expect(page.locator(".expense-mobile-card")).toHaveCount(1);
-  await expect(page.locator(".expense-mobile-card")).toContainText("1 attachment");
-  await page.getByRole("button", { name: "Clear filters" }).click();
-  await expect(period).toContainText("All time");
-  const card = page.getByRole("button", { name: /View expense SITE-0002: Diesel purchase/ });
-  await card.press("Enter");
-  const detail = page.getByRole("dialog", { name: "Expense details" });
-  await expect(detail).toContainText("SITE-0002");
-  await expect(detail).toContainText("BILL-01");
-  await expect(detail).toContainText("Expense");
-  await expect(detail.getByAltText("Bill / receipt photo")).toBeVisible();
-  await detail.getByRole("button", { name: "Close" }).click();
-  await page.getByRole("button", { name: "Actions for expense SITE-0002" }).click();
-  await expect(page.getByRole("menuitem", { name: "Edit" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await setReportingPreset(page, "30 days");
-  await expect(page.locator(".compact-record-period")).toContainText(/Oct 2026/);
-  for (const width of [390, 320]) {
-    await page.setViewportSize({ width, height: 844 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px overflow`).toBe(true);
-  }
+  await expect(table.locator("thead th")).toHaveText(["Sl. No.", "Date", "Description", "Amount (₹)", "Bill", "Actions"]);
+  await expect(table.locator("tfoot")).toContainText("₹7,800");
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await page.getByRole("button", { name: "Open bill" }).click();
+  const bill = page.getByRole("dialog", { name: "Expense bill" });
+  await expect(bill.getByAltText("Expense bill")).toBeVisible();
+  await bill.getByRole("button", { name: "Close" }).click();
+  const oldRow = table.getByRole("row", { name: /Old transport expense/ });
+  await expect(oldRow.getByRole("cell").nth(4)).toHaveText("—");
+  await oldRow.getByRole("button", { name: "View expense SITE-0003" }).press("Enter");
+  const details = page.getByRole("dialog", { name: "Expense details" });
+  await expect(details).toContainText("LEGACY-02");
+  await expect(details.getByRole("img")).toHaveCount(0);
+  await details.getByRole("button", { name: "Close" }).click();
+  await setReportingPreset(page, "7 days");
+  await expect(oldRow).toHaveCount(0);
+  await expect(table.locator("tfoot")).toContainText("₹7,600");
+  await setReportingPreset(page, "All time");
+  await page.getByRole("textbox", { name: "Search expenses…" }).fill("Old transport");
+  await expect(table.locator("tbody td").first()).toHaveText("1");
+  await expect(table.locator("tfoot")).toContainText("₹200");
+  await expect(page.getByRole("link", { name: "Account history" })).toHaveAttribute("href", "/accounts/history");
 });
 
-test("new sites start without categories and first-category creation returns to expense entry", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/my-sites");
-  await page.getByRole("button", { name: "Add Site", exact: true }).first().click();
-  const project = page.getByRole("dialog");
-  await project.getByRole("textbox", { name: /^(Project|Site) name/ }).fill("Expense category fixture");
-  await project.getByRole("textbox", { name: /^Site location/ }).fill("Demo only");
-  await project.getByRole("button", { name: "Save record" }).click();
-  await page.getByRole("combobox", { name: "Current project" }).selectOption({ label: "Expense category fixture — Demo only" });
+test("recording without categories requires a valid bill and keeps the draft on a bad photo", async ({ page }) => {
+  await page.evaluate(() => {
+    const key = "constat.database.v1";
+    const db = JSON.parse(localStorage.getItem(key)!);
+    db.accounts = [];
+    db.accountCategories = [];
+    localStorage.setItem(key, JSON.stringify(db));
+  });
   await page.goto("/accounts");
-  await page.getByRole("tab", { name: "Categories" }).click();
-  await expect(page.getByRole("heading", { name: "No categories yet" })).toBeVisible();
-  await expect(page.getByText("Create categories that suit your site.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add category" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Record expense" }).first().click();
+  const form = page.getByRole("dialog", { name: "Record expense" });
+  const save = form.getByRole("button", { name: "Save expense" });
+  await expect(form.getByLabel("Date", { exact: false })).toHaveValue(businessDay());
+  await expect(form.locator("input")).toHaveCount(4);
+  await form.getByLabel("Amount (₹)").fill("-1200");
+  await form.getByLabel("Description").fill("Centring crew travel");
+  await expect(save).toBeDisabled();
+  await form.getByLabel("Amount (₹)").fill("1200.50");
+  await expect(save).toBeDisabled();
+  const bill = form.getByLabel("Bill photo", { exact: true });
+  await bill.setInputFiles({ name: "broken.png", mimeType: "image/png", buffer: Buffer.from("bad photo") });
+  await expect(form.getByRole("alert")).toContainText("retry");
+  await expect(form.getByLabel("Amount (₹)")).toHaveValue("1200.50");
+  await expect(form.getByLabel("Description")).toHaveValue("Centring crew travel");
+  await expect(save).toBeDisabled();
+  await bill.setInputFiles({ name: "bill.png", mimeType: "image/png", buffer: png });
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(form).toBeHidden();
   await page.reload();
-  await page.getByRole("tab", { name: "Categories" }).click();
-  await expect(page.getByRole("heading", { name: "No categories yet" })).toBeVisible();
-  await page.getByRole("tab", { name: "Expenses" }).click();
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  const category = page.getByRole("dialog", { name: "Add Category" });
-  await expect(category).toBeVisible();
-  await category.getByLabel("Category name").fill("Travel fixture");
-  await category.getByRole("button", { name: "Save record" }).click();
-  const expense = page.getByRole("dialog", { name: "Add Expense" });
-  await expect(expense).toBeVisible();
-  await expect(expense.getByLabel("Category", { exact: false }).locator("option", { hasText: "Travel fixture" })).toHaveCount(1);
-  await expense.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("tab", { name: "Categories" }).click();
-  await expect(page.locator("tbody")).toContainText("Travel fixture");
-  await page.getByRole("combobox", { name: "Current project" }).selectOption({ label: "Residential Tower — Hyderabad, Telangana" });
-  await expect(page.locator("tbody")).toContainText("Diesel");
+  const row = page.locator(".daily-expenses-table tbody tr").filter({ hasText: "Centring crew travel" });
+  await expect(row).toContainText("₹1,200.5");
+  await row.getByRole("button", { name: "Open bill" }).click();
+  await expect(page.getByRole("dialog").getByAltText("Expense bill")).toBeVisible();
 });
 
-test("long expense text and amounts wrap without overflow in both themes", async ({ page }) => {
+test("long expense descriptions wrap and the footer includes rows on the next page", async ({ page }) => {
   await page.evaluate(() => {
     const key = "constat.database.v1";
     const db = JSON.parse(localStorage.getItem(key)!);
     const expense = db.accounts.find((row: { type: string }) => row.type === "Expense");
-    db.accounts.push({
-      ...expense,
-      id: "fixture-long-expense",
-      entryNumber: "SITE-9090",
-      description: "A very long expense description for replacement parts and transport to the construction site",
-      amount: 999999999,
-    });
+    for (let index = 1; index <= 16; index++) {
+      db.accounts.push({ ...expense, id: `expense-${index}`, entryNumber: `SITE-90${String(index).padStart(2, "0")}`,
+        description: "Replacement equipment and transport to the southern site access road", amount: 125000 });
+    }
     localStorage.setItem(key, JSON.stringify(db));
   });
-  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/accounts");
   await setReportingPreset(page, "All time");
+  await page.getByRole("textbox", { name: "Search expenses…" }).fill("Replacement equipment");
+  const table = page.locator(".daily-expenses-table");
+  await expect(table.locator("tfoot")).toContainText("₹20,00,000");
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(table.locator("tbody td").first()).toHaveText("16");
+  await expect(table.locator("tfoot")).toContainText("₹20,00,000");
   for (const theme of ["Light", "Dark"]) {
     await page.getByRole("button", { name: "Appearance" }).click();
     await page.getByRole("radio", { name: theme }).click();
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
-      await expect(page.getByRole("button", { name: /View expense SITE-9090/ })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${theme} ${width}px overflow`).toBe(true);
+      await expect(table.getByRole("button", { name: /^View expense/ }).first()).toBeVisible();
     }
   }
 });

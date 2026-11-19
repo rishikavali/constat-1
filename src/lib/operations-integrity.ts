@@ -80,7 +80,7 @@ export function validateOperations(db: Database) {
     if (!sameProject(db.workActivities, r.activityId, r.projectId))
       throw new Error("Work activity must belong to the selected project.");
   for (const r of db.accounts)
-    if (!sameProject(db.accountCategories, r.categoryId, r.projectId))
+    if (r.categoryId && !sameProject(db.accountCategories, r.categoryId, r.projectId))
       throw new Error("Account category must belong to the selected project.");
   for (const r of db.issues) {
     if (r.machineId && !sameProject(db.machines, r.machineId, r.projectId))

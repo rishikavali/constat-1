@@ -201,6 +201,7 @@ describe("Extended V1 operations", () => {
     const { repo, db } = setup();
     repo.replace({ ...db, accounts: [] });
     const row = { ...db.accounts[1], id: "new", entryNumber: "MANUAL" };
+    expect(() => repo.save("accounts", { ...row, photo: "" })).toThrow(/Upload a bill photo/);
     repo.save("accounts", row);
     expect(repo.getSnapshot().accounts[0].entryNumber).toBe("SITE-0003");
     repo.save("accounts", {

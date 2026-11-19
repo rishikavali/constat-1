@@ -1,0 +1,246 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Camera, Plus } from "lucide-react";
+import { toast } from "sonner";
+import { businessDay } from "@/lib/entry-edit-window";
+import { displayDate, inRange, money } from "@/lib/format";
+import { newId } from "@/lib/id";
+import { preparePhoto } from "@/lib/images";
+import { accountSchema, validateNewExpenseBill, type AccountEntry } from "@/lib/operations-models";
+import { canWrite } from "@/lib/permissions";
+import { viewableRecordCount } from "@/lib/record-list-state";
+import { daySchema } from "@/lib/schema-fields";
+import { removePrivateMedia, uploadRecordMedia } from "@/lib/supabase/media";
+import { CloudMediaImage } from "./cloud-media";
+import { CompactRecordActions } from "./compact-record-actions";
+import { useEntryWindow } from "./entry-edit-window";
+import { relationName } from "./operation-config";
+import { WorkspaceHeaderControls } from "./overview-header";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
+import { useStore } from "./store";
+import { RecordDefinitionBoundary, TrackingRecordValues, useLegacyHistory } from "./tracking-display";
+import { Button, Confirm, Field, Modal, ModalDismiss, PageHeading, SearchInput, Table } from "./ui";
+
+export function DailyExpensesPage({ projectId, companyId }: { projectId: string; companyId: string }) {
+  const { db, role, readOnly, deleteOperationalRecord } = useStore();
+  const legacyOnly = useLegacyHistory();
+  const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
+  const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState<AccountEntry | "new" | null>(null);
+  const [view, setView] = useState<AccountEntry | null>(null);
+  const [bill, setBill] = useState("");
+  const [deleting, setDeleting] = useState<AccountEntry | null>(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
+  const writable = !readOnly && canWrite(role, "accounts");
+  const canAdd = writable && !legacyOnly;
+  const allExpenses = db.accounts.filter(entry => entry.projectId === projectId && entry.type === "Expense");
+  const periodExpenses = outsideBoundary ? [] : allExpenses.filter(entry => inRange(entry.date, from, to));
+  const term = search.trim().toLowerCase();
+  const rows = periodExpenses.filter(entry => !term || [
+    entry.description, entry.entryNumber, entry.date, displayDate(entry.date), String(entry.amount), money(entry.amount),
+    entry.party, entry.reference, entry.notes, entry.paymentMode,
+    entry.categoryId ? relationName(db, "categoryId", entry.categoryId) : "",
+  ].some(value => value.toLowerCase().includes(term))).toSorted((a, b) =>
+    b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
+  );
+  const total = rows.reduce((sum, expense) => sum + expense.amount, 0);
+  const add = <Button onClick={() => setEditing("new")}><Plus size={16} />Record expense</Button>;
+  return <div className="daily-expenses-page">
+    <PageHeading title="Daily Expenses" description="Record and review site expenses."
+      action={<WorkspaceHeaderControls action={canAdd ? add : undefined} />} />
+    <div className="filters daily-expenses-search">
+      <SearchInput value={search} onChange={setSearch} placeholder="Search expenses…" />
+    </div>
+    {outsideBoundary && <p className="error-message">This period is before this site’s reporting start date.</p>}
+    <Table
+      key={`${projectId}:${from}:${to}:${search}`}
+      className="daily-expenses-table work-value-table"
+      rows={rows}
+      footerOutside
+      showAdditionalFields={false}
+      action={canAdd ? add : undefined}
+      recordList={{ totalCount: viewableRecordCount(allExpenses, minimumDate), periodCount: periodExpenses.length,
+        onClear: () => setSearch(""), onChangePeriod: openReportingPeriodSelector }}
+      columns={[
+        { title: "Sl. No.", className: "work-serial", render: (_row, index) => index + 1 },
+        { title: "Date", render: entry => displayDate(entry.date) },
+        { title: "Description", render: entry => entry.description },
+        { title: "Amount (₹)", className: "work-numeric", render: entry => <strong>{money(entry.amount)}</strong> },
+        { title: "Bill", render: entry => entry.photo ?
+          <button type="button" className="work-item-open" onClick={() => setBill(entry.photo)}>Open bill</button> : "—" },
+        { title: "Actions", render: entry => <CompactRecordActions name={`expense ${entry.entryNumber}`}
+          record={entry} onView={() => setView(entry)}
+          onEdit={writable ? () => setEditing(entry) : undefined} onDelete={writable ? () => setDeleting(entry) : undefined} /> },
+      ]}
+      tableFooter={<tfoot><tr>
+        <th scope="row" colSpan={3}>Total expenses</th>
+        <td className="work-numeric">{money(total)}</td>
+        <td colSpan={2} />
+      </tr></tfoot>}
+      paginationAction={<Link className="work-item-open daily-expenses-history" href="/accounts/history">Account history →</Link>}
+    />
+    {editing && <ExpenseEntryForm
+      key={editing === "new" ? "new" : editing.id} companyId={companyId} projectId={projectId}
+      record={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
+    {view && <RecordDefinitionBoundary record={view}><Modal open title="Expense details" onClose={() => setView(null)}>
+      <dl className="details">
+        <div><dt>Entry number</dt><dd>{view.entryNumber}</dd></div>
+        <div><dt>Date</dt><dd>{displayDate(view.date)}</dd></div>
+        <div><dt>Description</dt><dd>{view.description}</dd></div>
+        <div><dt>Amount (₹)</dt><dd>{money(view.amount)}</dd></div>
+        {view.categoryId && <div><dt>Category</dt><dd>{relationName(db, "categoryId", view.categoryId)}</dd></div>}
+        {view.paymentMode && <div><dt>Payment mode</dt><dd>{view.paymentMode}</dd></div>}
+        {view.party && <div><dt>Paid to</dt><dd>{view.party}</dd></div>}
+        {view.reference && <div><dt>Reference number</dt><dd>{view.reference}</dd></div>}
+        {view.notes && <div><dt>Notes</dt><dd>{view.notes}</dd></div>}
+        <TrackingRecordValues record={view} details />
+      </dl>
+      {view.photo && <CloudMediaImage className="large-photo" path={view.photo} alt="Expense bill" />}
+    </Modal></RecordDefinitionBoundary>}
+    {bill && <Modal open title="Expense bill" onClose={() => setBill("")}>
+      <CloudMediaImage className="large-photo" path={bill} alt="Expense bill" />
+    </Modal>}
+    <Confirm open={!!deleting} onClose={() => setDeleting(null)} title="Delete expense?"
+      description="The expense will be permanently removed and totals will update." busy={deletingBusy}
+      onConfirm={async () => {
+        if (!deleting || deletingBusy) return;
+        setDeletingBusy(true);
+        try {
+          await deleteOperationalRecord("accounts", deleting.id);
+          setDeleting(null);
+          toast.success("Expense deleted.");
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Could not delete this expense.");
+        } finally {
+          setDeletingBusy(false);
+        }
+      }} />
+  </div>;
+}
+
+function ExpenseEntryForm({ record, projectId, companyId, onClose }: {
+  record?: AccountEntry; projectId: string; companyId: string; onClose: () => void;
+}) {
+  const { mode, supabase, saveOperationalRecord } = useStore();
+  const entryWindow = useEntryWindow(record);
+  const [id] = useState(() => record?.id ?? newId());
+  const [date, setDate] = useState(record?.date ?? businessDay());
+  const [amount, setAmount] = useState(record ? String(record.amount) : "");
+  const [description, setDescription] = useState(record?.description ?? "");
+  const [photo, setPhoto] = useState(record?.photo ?? "");
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const mounted = useRef(false);
+  const uploadingNow = useRef(false);
+  const savingNow = useRef(false);
+  const stagedPhoto = useRef("");
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (stagedPhoto.current && !savingNow.current) void removePrivateMedia(supabase, [stagedPhoto.current]);
+    };
+  }, [supabase]);
+
+  const amountNumber = Number(amount);
+  const ready = daySchema.safeParse(date).success && amountNumber > 0 && amountNumber <= 1e9
+    && Boolean(description.trim()) && (!!record || !!photo)
+    && !entryWindow.locked && !entryWindow.isDateLocked(date);
+
+  const draft = (photoValue: string) => {
+    const stamp = new Date().toISOString();
+    return { ...record, id, projectId, date, type: "Expense" as const,
+      entryNumber: record?.entryNumber ?? "AUTO", amount: amountNumber, description, photo: photoValue,
+      createdAt: record?.createdAt ?? stamp, updatedAt: stamp };
+  };
+
+  async function attach(file?: File) {
+    if (!file || uploadingNow.current || savingNow.current) return;
+    uploadingNow.current = true;
+    setUploading(true);
+    setUploadError("");
+    try {
+      const prepared = await preparePhoto(file);
+      if (!mounted.current) return;
+      if (mode !== "supabase") {
+        setPhoto(prepared);
+        return;
+      }
+      const { record: uploaded } = await uploadRecordMedia(supabase, "accounts", { id, projectId, photo: prepared }, companyId);
+      if (!mounted.current) {
+        await removePrivateMedia(supabase, [uploaded.photo]);
+        return;
+      }
+      const prior = stagedPhoto.current;
+      stagedPhoto.current = uploaded.photo;
+      setPhoto(uploaded.photo);
+      if (prior) void removePrivateMedia(supabase, [prior]);
+    } catch {
+      if (mounted.current) setUploadError("Could not upload the bill photo. Choose the photo again to retry.");
+    } finally {
+      uploadingNow.current = false;
+      if (mounted.current) setUploading(false);
+    }
+  }
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!ready || uploadingNow.current || savingNow.current) return;
+    savingNow.current = true;
+    setSaving(true);
+    setSaveError("");
+    try {
+      entryWindow.check(date);
+      const entry = accountSchema.parse(draft(photo));
+      validateNewExpenseBill(entry, record?.type);
+      await saveOperationalRecord("accounts", entry);
+      stagedPhoto.current = "";
+      toast.success(record ? "Expense updated." : "Expense saved.");
+      if (mounted.current) onClose();
+    } catch (error) {
+      if (mounted.current) setSaveError(error instanceof Error ? error.message : "Could not save this expense.");
+      else if (stagedPhoto.current) void removePrivateMedia(supabase, [stagedPhoto.current]);
+    } finally {
+      savingNow.current = false;
+      if (mounted.current) setSaving(false);
+    }
+  }
+
+  return <Modal open title={record ? "Edit expense" : "Record expense"} className="daily-expense-modal"
+    onBeforeClose={() => !savingNow.current && !uploadingNow.current} onClose={onClose}>
+    <form className="record-form daily-expense-form" onSubmit={save}>
+      {entryWindow.messageForDate(date) && <p className="hint" role="status">{entryWindow.messageForDate(date)}</p>}
+      <fieldset className="form-fields entry-window-fields" disabled={entryWindow.locked || saving}>
+        <Field label="Date" required literalLabel>
+          <input type="date" value={date} required {...entryWindow.dateProps} onChange={event => setDate(event.target.value)} />
+        </Field>
+        <Field label="Amount (₹)" required literalLabel>
+          <input type="number" inputMode="decimal" step="any" min="0" max="1000000000" required
+            value={amount} placeholder="Enter amount" onChange={event => setAmount(event.target.value)} />
+        </Field>
+        <Field label="Description" required literalLabel className="daily-expense-wide">
+          <input type="text" value={description} required maxLength={200} onChange={event => setDescription(event.target.value)} />
+        </Field>
+        <Field label="Bill photo" required={!record || !!record.photo} literalLabel className="daily-expense-wide">
+          <span className="daily-expense-upload">
+            <Camera aria-hidden="true" size={17} />
+            <span>{uploading ? "Uploading photo…" : photo ? "Replace bill photo" : "Take or upload photo"}</span>
+            <input aria-label="Bill photo" type="file" accept="image/*" disabled={uploading}
+              onChange={event => { void attach(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
+          </span>
+          {photo && !uploading && <small className="hint" role="status">Bill photo ready</small>}
+          {uploadError && <small className="field-error" role="alert">{uploadError}</small>}
+        </Field>
+      </fieldset>
+      {saveError && <p className="error-message" role="alert">{saveError}</p>}
+      <div className="form-actions">
+        <ModalDismiss><Button type="button" variant="secondary" disabled={saving || uploading}>Cancel</Button></ModalDismiss>
+        <Button type="submit" disabled={!ready || saving || uploading}>{saving ? "Saving…" : "Save expense"}</Button>
+      </div>
+    </form>
+  </Modal>;
+}

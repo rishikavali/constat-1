@@ -240,15 +240,6 @@ tbody tr:hover { background: var(--surface-hover); }
 .error-message, .field-error, .form-error { color: var(--status-red-text); }
 .overlay { background: #0009; }
 
-.badge-green, .site-status-active {
-  color: var(--status-green-text);
-  background: var(--status-green-bg);
-  border-color: var(--status-green-border);
-}
-.badge-green > span, .site-status-active > span { background: var(--status-green-dot); }
-.badge-red { color: var(--status-red-text); background: var(--status-red-bg); border-color: var(--status-red-border); }
-.badge-yellow { color: var(--status-amber-text); background: var(--status-amber-bg); border-color: var(--status-amber-border); }
-
 .account-menu-anchor { position: relative; display: inline-flex; flex: none; }
 .account-dropdown {
   position: absolute;
@@ -652,9 +643,6 @@ tbody tr:hover { background: var(--surface-hover); }
     box-shadow: inset 0 1px 0 var(--illumination-rim), inset 0 0 15px var(--illumination-inner), 0 0 18px var(--illumination-halo);
   }
 }
-:root[data-theme="dark"] :is(.site-status-active,.badge-green) {
-  box-shadow: inset 0 1px 0 #b6ffca2b, inset 0 0 11px #59d98717, 0 0 10px #2c9e5614;
-}
 :root[data-theme="dark"] .module-tabs .selected,
 :root[data-theme="dark"] [role="tab"][aria-selected="true"] {
   background: linear-gradient(180deg, #ffffff0d, #ffffff03);
@@ -744,13 +732,7 @@ tbody tr:hover { background: var(--surface-hover); }
 .attendance-page-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .attendance-page .compact-record-period { margin-bottom: 12px; }
 .attendance-page .compact-record-period .period-label { font-size: 11px; }
-.attendance-page .attendance-days-table .table-scroll { overflow-x: auto; }
-.attendance-page .attendance-days-table .compact-record-cards { display: none; }
-.attendance-days-table th:nth-child(2), .attendance-days-table td:nth-child(2) { border-right: 1px solid var(--border); }
-.attendance-group-count { display: grid; gap: 2px; min-width: 0; }
-.attendance-group-count strong { font-size: 13px; font-weight: 650; white-space: nowrap; }
-.attendance-group-count span { color: var(--muted); font-size: 11px; white-space: nowrap; }
-.attendance-unclassified { margin: 6px 0; color: var(--muted); font-size: 11px; }
+.attendance-unclassified { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
 .attendance-view-group { margin-top: 16px; }
 .attendance-view-group h3 { margin: 0; padding: 9px 12px; background: var(--surface-muted); border-radius: 5px; font-size: 13px; font-weight: 600; }
 .attendance-view-group > .hint { margin: 10px 12px; }
@@ -764,12 +746,12 @@ tbody tr:hover { background: var(--surface-hover); }
 .attendance-view-group-heading h3 { margin: 0; padding: 0; background: none; font-size: 13px; font-weight: 600; }
 .attendance-view-group-heading h3 span { color: var(--muted); font-weight: 400; }
 .attendance-view-group-heading > span { color: var(--muted); font-size: 11px; }
-.attendance-view-status { display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px; min-width: 104px; font-size: 12px; font-weight: 600; }
-.attendance-view-status--unmarked { color: var(--muted); }
+.attendance-view-status { display: inline-flex; align-items: center; gap: 6px; min-width: 104px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .attendance-person-note { margin: 5px 0 0; overflow-wrap: anywhere; font-size: 11px; font-weight: 400; }
 .attendance-day-view > .hint { margin: 4px 0 12px; }
 .attendance-day-person { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--border); }
 .attendance-day-person > div:first-child { display: grid; gap: 2px; }
+.attendance-day-person > .badge { justify-self: start; align-self: start; }
 .attendance-day-person small { color: var(--muted); }
 .attendance-day-person > p { grid-column: 1 / -1; margin: 0; overflow-wrap: anywhere; }
 .attendance-day-person > dl { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 4px 0 0; }
@@ -886,20 +868,8 @@ tbody tr:hover { background: var(--surface-hover); }
   .attendance-page .page-heading p { margin-top: 2px; }
   .attendance-page .page-heading .btn { min-height: 36px; padding-inline: 9px; font-size: 10px; }
   .attendance-page-actions { justify-content: flex-start; width: 100%; }
-  .attendance-page .attendance-days-table .table-scroll { display: none; }
-  .attendance-page .attendance-days-table .compact-record-cards { display: grid; gap: 9px; padding: 10px; }
-  .attendance-page .attendance-days-table .compact-record-card { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); }
-  .attendance-day-card-heading { font-size: 13px; }
-  .attendance-day-card-counts { display: grid; grid-template-columns: minmax(0,1fr); margin: 9px 0; border: 1px solid var(--border); border-radius: 5px; }
-  .attendance-day-card-counts > div { padding: 7px 9px; }
-  .attendance-day-card-counts > div + div { border-top: 1px solid var(--border); }
-  .attendance-day-card-counts > div > strong { display: block; margin-bottom: 4px; font-size: 11px; }
-  .attendance-day-card-counts .attendance-group-count { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: baseline; gap: 8px; }
-  .attendance-day-card-counts .attendance-group-count span { text-align: right; white-space: normal; }
   .attendance-view-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .attendance-view-group-heading { align-items: flex-start; flex-direction: column; }
-  .attendance-day-card-counts + .compact-record-actions { justify-content: stretch; }
-  .attendance-day-card-counts + .compact-record-actions .compact-record-view { flex: 1; }
   .attendance-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
   .attendance-summary .stat { min-height: 62px; padding: 8px 12px; }
   .attendance-summary .stat strong { font-size: 21px; }
@@ -935,31 +905,64 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .machinery-register .compact-record-filters > .search-input { width: 100%; max-width: 320px; min-height: 38px; }
 .tracking-shell .machinery-register .compact-record-filters input { font-size: 12px; line-height: 18px; font-weight: 400; }
 .tracking-shell .machinery-register .compact-record-controls > .btn { flex: none; min-height: 38px; height: 38px; margin-left: auto; font-size: 12px; font-weight: 550; }
-.tracking-shell .machinery-register-table { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
-.tracking-shell .machinery-register-table .table-scroll { overflow-x: auto; border-radius: 0; }
-.tracking-shell .machinery-register-table table,
-.tracking-shell :is(.machinery-overview-table, .workforce-overview-table) { width: 100%; table-layout: fixed; white-space: normal; }
-.tracking-shell :is(.machinery-register-table, .machinery-overview-table, .workforce-overview-table) { --register-table-header: #f3f3f3; --register-table-divider: #dedede; }
-:root[data-theme="dark"] .tracking-shell :is(.machinery-register-table, .machinery-overview-table, .workforce-overview-table) { --register-table-header: #151515; --register-table-divider: #3a3a3a; }
-.tracking-shell :is(.machinery-register-table, .machinery-overview-table, .workforce-overview-table) :is(th, td) { padding: 13px 17px; border-bottom: 1px solid var(--register-table-divider); line-height: 1.5; overflow-wrap: anywhere; }
-.tracking-shell :is(.machinery-register-table, .machinery-overview-table, .workforce-overview-table) :where(thead) th { padding-block: 12px; color: var(--foreground); background: var(--register-table-header); }
+.app-shell :is(.machinery-register-table, .workforce-register-table, .daily-expenses-table).table-panel { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+:root[data-theme="dark"] .app-shell.tracking-shell :is(.machinery-register-table, .workforce-register-table, .daily-expenses-table).table-panel { background: transparent; box-shadow: none; }
+.app-shell :is(.machinery-register-table, .workforce-register-table, .daily-expenses-table) .table-scroll { overflow-x: auto; border-radius: 0; }
 .tracking-shell :is(.machinery-register-table, .machinery-overview-table, .workforce-overview-table) thead th:first-child { width: 4.75rem; white-space: nowrap; }
-.tracking-shell .machinery-register-table :is(th, td) { font-size: 13px; }
-.tracking-shell .machinery-register-table thead th { font-weight: 600; }
-.tracking-shell .machinery-register-table tbody td { background: transparent; font-weight: 400; }
-.tracking-shell .machinery-register-table tbody .machine-name-column { font-weight: 600; }
-.tracking-shell .machinery-register-table tbody tr:hover td { background: var(--surface-hover); }
 .tracking-shell .machinery-register-table .numeric-column { text-align: right; font-variant-numeric: tabular-nums; }
 .tracking-shell .machinery-records-table :is(th, td):nth-child(3) { text-align: right; }
 .tracking-shell .machinery-register-table .machine-view-column,
 .tracking-shell .machinery-records-table :is(th, td):nth-last-child(2) { text-align: center; }
 .tracking-shell .machinery-register-measure { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
-.tracking-shell .machinery-register-table .machine-view-column .btn { position: relative; min-height: 0; width: auto; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--foreground); font-size: 13px; line-height: 1.5; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
-.tracking-shell .machinery-register-table .machine-view-column .btn::before { content: ""; position: absolute; inset: -8px -12px; }
-.tracking-shell .machinery-register-table .machine-view-column .btn:hover { background: transparent; }
-.tracking-shell .machines-page .machine-status-badge { display: inline; min-width: 0; min-height: 0; height: auto; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--muted); font-size: 13px; font-weight: 400; }
-.tracking-shell .machines-page .machine-status-badge > span { display: none; }
-.tracking-shell .machinery-register .table-external-pagination { border: 0; padding: 14px 0 0; color: var(--muted); font-size: 12px; font-weight: 400; }
+.tracking-shell :is(.machinery-register-table .machine-view-column .btn, .versioned-machinery-table .compact-record-view, .workforce-register-table .compact-record-view, .daily-expenses-table .compact-record-view) { position: relative; min-height: 0; width: auto; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--foreground); font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.tracking-shell :is(.machinery-register-table .machine-view-column .btn, .versioned-machinery-table .compact-record-view, .workforce-register-table .compact-record-view, .daily-expenses-table .compact-record-view)::before { content: ""; position: absolute; inset: -8px -6px; }
+.tracking-shell .versioned-machinery-table .compact-record-card-heading strong { font-weight: 400; }
+.app-shell :is(.machinery-register, .workforce-register, .attendance-page, .daily-expenses-page) .table-external-pagination { border: 0; padding: 14px 0 0; color: var(--muted); font-size: 12px; font-weight: 400; }
+.tracking-shell .workforce-register .compact-record-controls { grid-template-columns: minmax(0, 1fr); }
+.workforce-register-table thead tr:first-child th:first-child { width: 8%; white-space: nowrap; }
+.employee-register-table thead th:nth-child(2), .employee-register-table thead th:nth-child(3) { width: 24%; }
+.employee-register-table thead th:nth-child(4) { width: 17%; }
+.employee-register-table thead th:nth-child(5) { width: 13%; }
+.labour-register-table thead th:nth-child(2) { width: 24%; }
+.labour-register-table thead th:nth-child(3) { width: 19%; }
+.labour-register-table thead th:nth-child(4) { width: 29%; }
+.attendance-days-table col.attendance-serial-column { width: 8%; }
+.attendance-days-table col.attendance-date-column { width: 22%; }
+.attendance-days-table col.attendance-actions-column { width: 18%; }
+.attendance-days-table th[scope="colgroup"] { text-align: center; }
+.attendance-days-table th[rowspan] { vertical-align: middle; }
+:is(.workforce-register-table, .daily-expenses-table) :is(th, td).table-action-column { padding-inline: 9px; text-align: left; }
+:is(.workforce-register-table, .daily-expenses-table) :is(.compact-record-actions, .attendance-record-actions) { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+:is(.workforce-register-table, .daily-expenses-table) .entry-window-notice { flex-basis: 100%; margin: 0; text-align: left; }
+:is(.workforce-register-table, .daily-expenses-table) .compact-record-more { position: relative; width: 24px; height: 1.5em; min-height: 0; padding: 0; border: 0; background: transparent; font: inherit; }
+:is(.workforce-register-table, .daily-expenses-table) :is(.compact-record-more, .attendance-record-actions button)::before { content: ""; position: absolute; inset: -8px -5px; }
+.attendance-record-actions button { position: relative; }
+.attendance-record-actions button:disabled { color: var(--muted); text-decoration: none; cursor: default; }
+@media (max-width: 700px) {
+  .employee-register-table table { min-width: 620px; }
+  .attendance-days-table table { min-width: 490px; }
+  .labour-register-table table { min-width: 480px; }
+  :is(.workforce-register-table, .daily-expenses-table) :is(th, td).table-action-column { padding-inline: 5px; }
+}
+.daily-expenses-search .search-input { width: min(340px, 100%); }
+.daily-expenses-table thead th:nth-child(1) { width: 8%; white-space: nowrap; }
+.daily-expenses-table thead th:nth-child(2), .daily-expenses-table thead th:nth-child(4) { width: 16%; }
+.daily-expenses-table thead th:nth-child(5) { width: 11%; }
+.daily-expenses-table thead th:nth-child(6) { width: 14%; }
+.daily-expenses-table tfoot th { text-align: left; font-weight: 400; color: var(--foreground); }
+.daily-expenses-table tfoot td { font-weight: 600; }
+.daily-expenses-page .table-external-pagination { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; }
+.daily-expenses-history { margin-inline-start: auto; }
+.modal.daily-expense-modal { max-width: 600px; }
+.daily-expense-form .form-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.daily-expense-wide { grid-column: 1 / -1; }
+.daily-expense-upload { position: relative; display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--foreground); }
+.daily-expense-upload:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.daily-expense-upload input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+@media (max-width: 700px) {
+  .daily-expenses-table table { min-width: 610px; }
+  .daily-expense-form .form-fields { grid-template-columns: minmax(0, 1fr); }
+}
 .machine-detail-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
 .machine-detail-actions .btn { min-height: 40px; }
 .tracking-shell .custom-record-table .table-scroll { overflow-x: auto; }
@@ -975,7 +978,7 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .daily-work-record-filters > .dashboard-date-filter { margin-left: auto; max-width: 100%; }
 .tracking-shell .table-scroll { overscroll-behavior-inline: contain; }
 .mobile-machine-actions { display: none; }
-.tracking-shell th { height: 32px; padding-block: 8px; font-weight: 600; }
+.tracking-shell th, .attendance-days-table th { height: 32px; padding-block: 8px; font-weight: 600; }
 .tracking-shell td { padding-block: 10px; }
 .tracking-shell .filters { gap: 8px; margin-bottom: 12px; }
 .tracking-shell .polished-operation-filters > .search-input { flex: 1 1 220px; max-width: none; min-width: 150px; min-height: 38px; }
@@ -1040,12 +1043,9 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell :is(.machinery-overview-card, .workforce-overview-card) { min-width: 0; padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); }
 .tracking-shell :is(.machinery-overview-card, .workforce-overview-card) h2 { margin: 0 0 7px; padding-bottom: 10px; border-bottom: 1px solid var(--border); font-size: 16px; font-weight: 600; line-height: 1.3; }
 .tracking-shell .machinery-overview-card h2 a { display: block; }
-.tracking-shell :is(.machinery-overview-card, .workforce-overview-card) a { color: inherit; text-decoration: none; }
-.tracking-shell :is(.machinery-overview-card, .workforce-overview-card) a:hover { text-decoration: underline; }
+.tracking-shell :is(.machinery-overview-card, .workforce-overview-card) h2 a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .tracking-shell :is(.machinery-overview-card, .workforce-overview-card) a:focus-visible { outline: 2px solid var(--foreground); outline-offset: 3px; border-radius: 2px; }
 .tracking-shell :is(.machinery-overview-table-wrap, .workforce-overview-table-wrap) { overflow-x: auto; overscroll-behavior-inline: contain; }
-.tracking-shell .machinery-overview-table thead th { font-weight: 550; }
-.tracking-shell .machinery-overview-table tbody th { color: var(--foreground); font-size: inherit; font-weight: 600; }
 .tracking-shell .machinery-overview-table :is(th, td):nth-child(n + 3) { text-align: right; font-variant-numeric: tabular-nums; }
 .tracking-shell .machinery-overview-table tbody tr:hover { background: transparent; }
 .tracking-shell .machinery-overview-measure { display: grid; grid-template-columns: minmax(0, 1fr) var(--machinery-overview-unit-width, 1.5em); gap: 6px; align-items: baseline; }
@@ -1054,29 +1054,26 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .machinery-overview-missing { grid-column: 1 / -1; }
 .tracking-shell .machinery-overview-unit { text-align: left; white-space: nowrap; }
 .tracking-shell .machinery-overview-table :is(.machinery-overview-number, .machinery-overview-money) { font-weight: 700; }
-.tracking-shell .machinery-overview-identification { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.tracking-shell .machinery-overview-identification { display: block; margin-top: 2px; font: inherit; }
 .tracking-shell .machinery-overview-table .machinery-overview-empty { color: var(--muted); }
 .tracking-shell .machinery-overview-diesel-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 4px 0 12px; padding: 4px 0 8px; }
 .tracking-shell .machinery-overview-diesel-totals > div { display: grid; justify-items: center; align-content: center; gap: 4px; min-width: 0; text-align: center; }
 .tracking-shell .machinery-overview-diesel-totals > div + div { border-left: 1px solid var(--border-strong); }
-.tracking-shell .machinery-overview-diesel-totals span { color: var(--muted); font-size: 13px; }
+.tracking-shell .machinery-overview-diesel-totals span { color: var(--muted); font-size: 13px; font-weight: 400; }
 .tracking-shell .machinery-overview-diesel-totals strong { font-size: 24px; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tracking-shell .machinery-register-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: -6px 0 12px; color: var(--muted); font-size: 13px; }
 .tracking-shell .machinery-register-filter strong { color: var(--foreground); }
 .tracking-shell .machinery-register-filter button { min-height: 36px; border: 0; padding: 0; background: transparent; color: var(--foreground); font: inherit; text-decoration: underline; cursor: pointer; }
 .tracking-shell .machinery-register-filter button:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
-.tracking-shell .workforce-overview-page-heading .page-heading h1 { font-size: 24px; line-height: 32px; font-weight: 600; }
 .tracking-shell .workforce-overview-page-heading .dashboard-standing-filter-trigger { min-height: 38px; height: 38px; font-size: 14px; }
 .tracking-shell .workforce-overview-heading a { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .tracking-shell .workforce-overview-heading svg { flex: none; }
-.tracking-shell .workforce-overview-table { font-size: 13px; }
 .tracking-shell .workforce-overview-table col:nth-child(3) { width: 27%; }
 .tracking-shell .workforce-overview-table col:nth-child(n + 4) { width: 20%; }
-.tracking-shell .workforce-overview-table thead th { font-size: 12px; }
-.tracking-shell .workforce-overview-table tbody th { color: var(--foreground); font-size: inherit; font-weight: 600; }
 .tracking-shell .workforce-overview-table tbody tr:hover { background: transparent; }
-.tracking-shell .workforce-overview-table tbody tr:last-child td { border-bottom: 1px solid var(--register-table-divider); }
-.tracking-shell .workforce-overview-table tfoot :is(th, td) { border-bottom: 0; color: var(--foreground); font-size: inherit; font-weight: 700; }
+.tracking-shell .workforce-overview-table tbody .workforce-overview-days { font-weight: 700; }
+.tracking-shell .workforce-overview-table tfoot th { color: var(--foreground); text-align: left; font-weight: 400; }
+.tracking-shell .workforce-overview-table tfoot td { font-weight: 600; }
 .tracking-shell .workforce-overview-table .workforce-overview-days { text-align: right; font-variant-numeric: tabular-nums; }
 .tracking-shell .workforce-overview-category, .tracking-shell .workforce-overview-empty, .tracking-shell .workforce-overview-empty-note { color: var(--muted); }
 .tracking-shell .workforce-overview-feedback, .tracking-shell .workforce-overview-empty-note { margin: 0; padding: 8px 0 0; font-size: 13px; }
@@ -1097,26 +1094,18 @@ tbody tr:hover { background: var(--surface-hover); }
   .tracking-shell .machinery-register .compact-record-filters > .search-input { max-width: none; }
   .tracking-shell .machinery-register-table table { min-width: 730px; }
   .tracking-shell .machinery-usage-records-table table { min-width: 840px; }
-  .tracking-shell .machinery-register-table :is(th, td) { padding-inline: 9px; }
   .machine-detail-actions .btn { flex: 1 1 140px; }
   .tracking-shell :is(.machinery-overview, .workforce-overview) { margin-top: 12px; }
   .tracking-shell :is(.machinery-overview-card, .workforce-overview-card) { padding: 14px 10px 15px; }
   .tracking-shell .machinery-overview-table { min-width: 20rem; }
   .tracking-shell .machinery-overview-table thead th:first-child { width: 2.9rem; }
   .tracking-shell .machinery-overview-diesel-totals strong { font-size: 19px; }
-  .tracking-shell .workforce-overview-table { font-size: 12px; }
   .tracking-shell .workforce-overview-table thead th:first-child { width: 2.9rem; }
   .tracking-shell .workforce-overview-table col:nth-child(3) { width: 24%; }
   .tracking-shell .workforce-overview-table col:nth-child(n + 4) { width: 19%; }
   .tracking-shell .workforce-overview-labour-stats > div { padding-inline: 4px; }
   .tracking-shell .workforce-overview-labour-stats :is(dt, dd span) { font-size: 12px; }
   .tracking-shell .workforce-overview-labour-stats dd strong { font-size: 19px; }
-}
-@media (max-width: 600px) {
-  .tracking-shell :is(.machinery-register-table, .machinery-overview-table, .workforce-overview-table) :is(th, td) { padding: 10px 5px; }
-  .tracking-shell .machinery-register-table :is(th, td) { font-size: 11px; }
-  .tracking-shell .machines-page .machine-status-badge,
-  .tracking-shell .machinery-register-table .machine-view-column .btn { font-size: 11px; }
 }
 :root[data-theme="dark"] .tracking-shell .page-heading-main { display: block; }
 :root[data-theme="dark"] .tracking-shell .page-heading-main > .icon-tile { display: none; }
@@ -1169,7 +1158,6 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   :root[data-theme="dark"] body:has(.tracking-shell) .modal .record-form > .form-actions {
     background: var(--background);
   }
-  .tracking-shell .machinery-register-table td { vertical-align: top; }
   .tracking-shell .machine-name-cell { min-width: 115px; white-space: normal; }
   .tracking-shell .mobile-machine-actions { display: block; margin-top: 7px; }
   .tracking-shell .mobile-machine-actions summary {

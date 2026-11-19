@@ -4,7 +4,7 @@ import { useTabMotion } from "./interaction-motion";
 import { Suspense, useContext, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Paperclip, Plus, SlidersHorizontal } from "lucide-react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { RecordFor } from "@/lib/models";
 import { fields } from "./form-fields";
@@ -13,6 +13,7 @@ import { operationsStatistics } from "@/lib/operations-statistics";
 import { canWrite } from "@/lib/permissions";
 import { useStore } from "./store";
 import {
+  Badge,
   Button,
   Confirm,
   Modal,
@@ -43,10 +44,8 @@ export function OperationsModule({
   module,
   projectId,
   companyId,
-  expensesOnly = false,
 }: {
   module: "stores" | "work" | "accounts" | "issues" | "concrete";
-  expensesOnly?: boolean;
   projectId: string;
   companyId: string;
 }) {
@@ -66,7 +65,7 @@ export function OperationsModule({
           ]
         : module === "accounts"
           ? [
-              { key: "accounts", label: expensesOnly ? "Expenses" : "Entries" },
+              { key: "accounts", label: "Entries" },
               { key: "accountCategories", label: "Categories" },
             ]
           : [{ key: module, label: module }];
@@ -74,25 +73,6 @@ export function OperationsModule({
   const activeTab = tabs.some(t => t.key === tab) ? tab : tabs[0].key;
   const tabReadOnly = module === "stores" && trackingMetricIds !== null &&
     !trackingMetricIds.includes(activeTab === "storeItems" ? "store-items" : "stores");
-  const [returnToExpense, setReturnToExpense] = useState(false);
-  const [openCategory, setOpenCategory] = useState(false);
-  const [openExpense, setOpenExpense] = useState(false);
-  const startFirstCategory = () => {
-    setReturnToExpense(true);
-    setOpenCategory(true);
-    setTab("accountCategories");
-  };
-  const startExpense = () => {
-    setOpenExpense(true);
-    setTab("accounts");
-  };
-  const categorySaved = () => {
-    if (!returnToExpense) return;
-    setReturnToExpense(false);
-    setOpenCategory(false);
-    setOpenExpense(true);
-    setTab("accounts");
-  };
   const tabsRef = useTabMotion(activeTab);
   const tabsNode = tabs.length > 1 && (
     <div ref={tabsRef} className="module-tabs" role="tablist" aria-label={`${module} sections`}>
@@ -102,22 +82,14 @@ export function OperationsModule({
     </div>
   );
   return (
-    <div className={expensesOnly ? "expenses-page" : undefined}>
-      {!expensesOnly && tabsNode}
+    <div>
+      {tabsNode}
       <SiteReadOnlyContext.Provider value={siteReadOnly || tabReadOnly}><div className="tab-motion-body"><Suspense fallback={<p role="status">Loading records…</p>}>
         <OperationsPage
-          key={`${projectId}:${activeTab}:${expensesOnly}`}
-          expensesOnly={expensesOnly && activeTab === "accounts"}
+          key={`${projectId}:${activeTab}`}
           kind={activeTab}
           projectId={projectId}
           companyId={companyId}
-          tabsNode={expensesOnly ? tabsNode : undefined}
-          expensesModule={expensesOnly}
-          openNew={activeTab === "accountCategories" ? openCategory : openExpense}
-          onFirstCategory={startFirstCategory}
-          onStartExpense={startExpense}
-          onCategorySaved={categorySaved}
-          onCloseNew={() => { setOpenCategory(false); setOpenExpense(false); setReturnToExpense(false); }}
         />
       </Suspense></div></SiteReadOnlyContext.Provider>
     </div>
@@ -127,35 +99,18 @@ function OperationsPage({
   kind,
   projectId,
   companyId,
-  expensesOnly = false,
-  expensesModule = false,
-  tabsNode,
-  openNew = false,
-  onFirstCategory,
-  onStartExpense,
-  onCategorySaved,
-  onCloseNew,
 }: {
   kind: OperationKind;
-  expensesOnly?: boolean;
-  expensesModule?: boolean;
   projectId: string;
   companyId: string;
-  tabsNode?: React.ReactNode;
-  openNew?: boolean;
-  onFirstCategory?: () => void;
-  onStartExpense?: () => void;
-  onCategorySaved?: () => void;
-  onCloseNew?: () => void;
 }) {
   const { db, role, readOnly, deleteOperationalRecord } =
     useStore();
   const legacyOnly=useLegacyHistory();
   const [search, setSearch] = useState("");
-  const [filterPanelOpen, setFilterPanelOpen] = useState(false);
-  const { from, to, period, outsideBoundary, minimumDate } = useReportingPeriod();
+  const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
   const [filter, setFilter] = useState<Record<string, string>>({});
-  const [editing, setEditing] = useState<OperationRecord | "new" | null>(openNew ? "new" : null),
+  const [editing, setEditing] = useState<OperationRecord | "new" | null>(null),
     [view, setView] = useState<OperationRecord | null>(null),
     [deleting, setDeleting] = useState<OperationRecord | null>(null),
     [photo, setPhoto] = useState("");
@@ -164,26 +119,7 @@ function OperationsPage({
     kind,
   );
   const writable = !readOnly && canWrite(role, kind);
-  const hasActiveCategory = db.accountCategories.some(
-    (row) => row.projectId === projectId && row.status === "Active",
-  );
-  const activeFilterCount = Object.values(filter).filter(Boolean).length;
-  const addExpense = () => {
-    if (hasActiveCategory) {
-      if (kind === "accounts") setEditing("new");
-      else onStartExpense?.();
-    } else {
-      onFirstCategory?.();
-      if (kind === "accountCategories") setEditing("new");
-    }
-  };
-  const [title, description, singular] = expensesOnly
-    ? [
-        "Daily Expenses",
-        "Record and review site expenses.",
-        "Expense",
-      ]
-    : operationTitles[kind];
+  const [title, description, singular] = operationTitles[kind];
   const all = db[kind].filter(
     (r) => r.projectId === projectId,
   ) as OperationRecord[];
@@ -197,8 +133,7 @@ function OperationsPage({
   const displayedView = view ?? linkedIssue;
   const value = (row: OperationRecord, key: string) =>
     String((row as unknown as Record<string, unknown>)[key] ?? "");
-  const scopedRows = all.filter((r) => !expensesOnly || ("type" in r && r.type === "Expense"));
-  const periodRows = scopedRows.filter((r) => !("date" in r) || inRange(r.date, from, to));
+  const periodRows = all.filter((r) => !("date" in r) || inRange(r.date, from, to));
   const rows = periodRows
     .filter((r) =>
       Object.entries(filter).every(([k, v]) => !v || value(r, k) === v),
@@ -228,9 +163,7 @@ function OperationsPage({
       : kind === "workLogs"
         ? ["activityId", "status"]
         : kind === "accounts"
-          ? expensesOnly
-            ? ["categoryId", "paymentMode"]
-            : ["type", "categoryId", "paymentMode"]
+          ? ["type", "categoryId", "paymentMode"]
           : kind === "issues"
             ? ["type", "severity", "status"]
             : kind === "concrete"
@@ -238,16 +171,11 @@ function OperationsPage({
               : ["status"];
   const columns: { title: string; className?: string; render: (row: OperationRecord) => React.ReactNode }[] = operationColumns(kind, db, setPhoto);
   const polishedRecords = kind === "storeUsage" || kind === "issues" || kind === "workLogs";
-  if (expensesOnly) {
-    const amount = columns.find((column) => column.title === "Amount");
-    if (amount) amount.className = "numeric-column";
-  }
   columns.push({
     title: "Actions",
     render: (r) => (
-      expensesOnly || polishedRecords ? <CompactRecordActions
-        name={expensesOnly ? `expense ${"entryNumber" in r ? r.entryNumber : "record"}` :
-          kind === "issues" ? `issue ${value(r, "title")}` :
+      polishedRecords ? <CompactRecordActions
+        name={kind === "issues" ? `issue ${value(r, "title")}` :
           kind === "workLogs" ? `work entry ${displayDate(value(r, "date"))}` :
           `store usage for ${relationName(db, "storeItemId", value(r, "storeItemId"))} on ${displayDate(value(r, "date"))}`}
         record={r}
@@ -262,25 +190,14 @@ function OperationsPage({
       />
     ),
   });
-  const addAction = expensesModule ? writable && <Button className="expenses-add-action" disabled={legacyOnly && !master} onClick={addExpense}>
-    <Plus size={16} /><span className="expenses-add-full">Add Expense</span><span className="expenses-add-short">Add</span>
-  </Button> : writable && <Button disabled={legacyOnly && !master} onClick={() => setEditing("new")}><Plus size={16} />Add {singular}</Button>;
+  const addAction = writable && <Button disabled={legacyOnly && !master} onClick={() => setEditing("new")}><Plus size={16} />Add {singular}</Button>;
   return (
     <>
-      {expensesModule && kind === "accountCategories" && <div className="expenses-desktop-heading"><PageHeading
+      <PageHeading
         title={title} description={description}
-        action={writable && all.length > 0 && <Button onClick={() => setEditing("new")}><Plus size={16} />Add Category</Button>}
-      /></div>}
-      {(!expensesModule || kind === "accounts") && <PageHeading
-        title={title} description={description}
-        action={!master || expensesOnly ? <WorkspaceHeaderControls action={addAction} /> : addAction}
-      />}
-      {expensesModule && kind === "accountCategories" && <div className="expenses-mobile-heading"><PageHeading
-        title="Daily Expenses" description="Record and review site expenses."
-        action={writable && <Button className="expenses-add-action" onClick={addExpense}><Plus size={16} /><span>Add</span></Button>}
-      /></div>}
-      {tabsNode}
-      {kind === "accounts" && !expensesOnly && (
+        action={!master ? <WorkspaceHeaderControls action={addAction} /> : addAction}
+      />
+      {kind === "accounts" && (
         <p className="period-summary">
           <Link href="/accounts">Back to Daily Expenses</Link>
         </p>
@@ -333,17 +250,7 @@ function OperationsPage({
           <Stat label="Ongoing" value={s.ongoing} />
         </div>
       )}
-      {expensesOnly && !hasActiveCategory && <p className="expenses-category-hint">Create a category before adding your first expense.</p>}
-      {expensesOnly && (
-        <div className="stats-grid compact-record-stats">
-          <Stat
-            label={`Total expenses · ${period.preset}`}
-            value={money(s.expenses)}
-            detail={period.preset === "All time" ? "All recorded dates · matching filters" : "Selected period · matching filters"}
-          />
-        </div>
-      )}
-      {kind === "accounts" && !expensesOnly && (
+      {kind === "accounts" && (
         <>
           <div className="stats-grid three">
             <Stat
@@ -401,18 +308,13 @@ function OperationsPage({
           />
         </div>
       )}
-      {expensesModule && kind === "accountCategories" && <div className="expenses-categories-heading"><h2>Categories</h2>{all.length > 0 && writable && <Button onClick={() => setEditing("new")}><Plus size={15} />Add category</Button>}</div>}
-      {!(expensesModule && kind === "accountCategories" && !all.length) && <div className={expensesOnly ? "compact-record-controls" : undefined}>
-      <div className={`filters ${expensesOnly ? "expenses-filters compact-record-filters" : polishedRecords ? "polished-operation-filters" : ""}`}>
+      <div className={polishedRecords ? "filters polished-operation-filters" : "filters"}>
         <SearchInput
           value={search}
           onChange={setSearch}
           placeholder={`Search ${title.toLowerCase()}…`}
         />
-        {expensesOnly && <button type="button" className="btn btn-secondary expenses-mobile-filter-trigger" aria-expanded={filterPanelOpen} aria-controls="expenses-filter-panel" onClick={() => setFilterPanelOpen(!filterPanelOpen)}>
-          <SlidersHorizontal size={16} aria-hidden="true" />Filters{activeFilterCount > 0 && <span className="expenses-filter-count" aria-label={`${activeFilterCount} active filters`}>{activeFilterCount}</span>}
-        </button>}
-        <div id={expensesOnly ? "expenses-filter-panel" : undefined} className={expensesOnly ? `expenses-filter-panel${filterPanelOpen ? " is-open" : ""}` : "operation-filter-fields"} aria-label={expensesOnly ? "Expense filters" : undefined}>
+        <div className="operation-filter-fields">
         {filterKeys.map((key) => {
           const f = fields[kind]?.find((f) => f.key === key);
           const options = f?.options ?? [
@@ -434,43 +336,30 @@ function OperationsPage({
             </SmartSelect>
           );
         })}
-        {expensesOnly && activeFilterCount > 0 && <button type="button" className="btn btn-ghost expenses-clear-filters" onClick={() => setFilter({})}>Clear filters</button>}
         </div>
       </div>
-      </div>}
       {from && to && from > to && (
         <p className="error-message">
           {outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}
         </p>
       )}
-      {expensesOnly && <div className="expenses-list-heading"><h2>Expenses</h2><span>{rows.length} {rows.length === 1 ? "record" : "records"}</span></div>}
       <Table
         key={`${search}-${from}-${to}-${JSON.stringify(filter)}`}
         rows={rows}
         recordList={kind === "accountCategories" ? undefined : {
-          totalCount: viewableRecordCount(scopedRows, minimumDate),
+          totalCount: viewableRecordCount(all, minimumDate),
           periodCount: periodRows.length,
           onClear: () => { setSearch(""); setFilter({}); },
           onChangePeriod: master ? undefined : openReportingPeriodSelector,
         }}
         columns={columns}
-        className={expensesOnly ? "expenses-record-table" : kind === "workLogs" ? "daily-work-record-table" : kind === "issues" || kind === "storeUsage" ? "operation-mobile-record-list" : undefined}
+        className={kind === "workLogs" ? "daily-work-record-table" : kind === "issues" || kind === "storeUsage" ? "operation-mobile-record-list" : undefined}
         preserveDesktopTable={kind === "issues" || kind === "storeUsage"}
-        mobileCard={expensesOnly ? (row) => {
-          if (!("entryNumber" in row)) return null;
-          return <div className="expense-mobile-card">
-            <button type="button" className="expense-card-open" aria-label={`View ${row.type.toLowerCase()} ${row.entryNumber}: ${row.description}`} onClick={() => setView(row)}>
-              <span className="expense-card-top"><strong>{row.description || row.type}</strong><strong className="expense-card-amount">{money(row.amount)}</strong></span>
-              <span className="expense-card-meta">{displayDate(row.date)}<span aria-hidden="true"> · </span>{relationName(db, "categoryId", row.categoryId)}<span aria-hidden="true"> · </span>{row.paymentMode}</span>
-              <span className="expense-card-bottom"><span>{row.party}</span>{row.photo && <span className="expense-card-attachment"><Paperclip size={14} aria-hidden="true" />1 attachment</span>}</span>
-            </button>
-            <CompactRecordActions hideView name={`${row.type.toLowerCase()} ${row.entryNumber}`} record={row} onView={() => setView(row)} onEdit={writable ? () => setEditing(row) : undefined} onDelete={writable ? () => setDeleting(row) : undefined} />
-          </div>;
-        } : kind === "issues" || kind === "storeUsage" ? (row) => {
+        mobileCard={kind === "issues" || kind === "storeUsage" ? (row) => {
           if (kind === "issues" && "title" in row) return <div className="operation-mobile-row">
             <div className="operation-mobile-row-main">
               <strong>{row.title}</strong>
-              <span>{displayDate(row.date)} · {row.severity} · {row.status}</span>
+              <span>{displayDate(row.date)} · {row.severity} · <Badge>{row.status}</Badge></span>
             </div>
             <CompactRecordActions name={`issue ${row.title}`} record={row} onView={() => setView(row)}
               onEdit={writable ? () => setEditing(row) : undefined}
@@ -488,15 +377,9 @@ function OperationsPage({
           </div>;
           return null;
         } : undefined}
-        empty={expensesModule && kind === "accountCategories" && !all.length ? "No categories yet" : `No ${title.toLowerCase()} records found.`}
-        emptyDescription={expensesModule && kind === "accountCategories" && !all.length ? "Create categories that suit your site." : undefined}
-        action={
-          expensesModule && kind === "accountCategories" && !all.length && writable ? <Button onClick={() => setEditing("new")}>Add category</Button> :
-          expensesOnly && writable && !legacyOnly ? <Button onClick={addExpense}>Add Expense</Button> :
-          writable && !expensesModule && <Button disabled={legacyOnly && !master} onClick={() => setEditing("new")}>Add {singular}</Button>
-        }
+        empty={`No ${title.toLowerCase()} records found.`}
+        action={writable && <Button disabled={legacyOnly && !master} onClick={() => setEditing("new")}>Add {singular}</Button>}
       />
-      {expensesOnly && <p className="compact-record-history"><Link href="/accounts/history">Account history, including earlier receipts →</Link></p>}
       {kind === "concrete" && (
         <div className="charts-grid">
           <OperationChart
@@ -540,7 +423,7 @@ function OperationsPage({
           </div>
         </div>
       )}
-      {kind === "accounts" && !expensesOnly && (
+      {kind === "accounts" && (
         <div className="charts-grid">
           <OperationChart
             title="Daily site expenses"
@@ -573,8 +456,6 @@ function OperationsPage({
       )}
       {editing && (
         <RecordForm
-          defaults={expensesOnly ? { type: "Expense" } : undefined}
-          lockedFields={expensesOnly ? ["type"] : []}
           collection={kind}
           record={
             editing === "new" ? undefined : (editing as RecordFor<typeof kind>)
@@ -582,9 +463,7 @@ function OperationsPage({
           projectId={projectId}
           companyId={companyId}
           title={`${editing === "new" ? "Add" : "Edit"} ${singular}`}
-          compactLayout={expensesOnly}
-          onSaved={kind === "accountCategories" ? onCategorySaved : undefined}
-          onClose={() => { setEditing(null); onCloseNew?.(); }}
+          onClose={() => setEditing(null)}
         />
       )}
       {displayedView && (
@@ -623,7 +502,8 @@ function OperationsPage({
                 <div key={f.key}>
                   <dt><TrackingFieldLabel label={f.label}/></dt>
                   <dd>
-                    {kind === "storeUsage" && f.key === "quantity"
+                    {f.key === "status" && v ? <Badge>{v}</Badge>
+                      : kind === "storeUsage" && f.key === "quantity"
                       ? storeUsageQuantity(db, v, value(displayedView, "storeItemId"))
                       : f.key.endsWith("Id")
                       ? relationName(db, f.key, v)

@@ -213,7 +213,7 @@ export type Database = {
           entry_created_at: string | null
           tracking_values?: Json
           amount: number
-          category_id: string
+          category_id: string | null
           created_at: string
           created_by: string | null
           description: string
@@ -222,8 +222,8 @@ export type Database = {
           id: string
           notes: string | null
           organization_id: string
-          party: string
-          payment_mode: Database["public"]["Enums"]["payment_mode"]
+          party: string | null
+          payment_mode: Database["public"]["Enums"]["payment_mode"] | null
           photo: string | null
           project_id: string
           record_date: string
@@ -235,7 +235,7 @@ export type Database = {
           entry_created_at?: string | null
           tracking_values?: Json
           amount: number
-          category_id: string
+          category_id?: string | null
           created_at?: string
           created_by?: string | null
           description: string
@@ -244,8 +244,8 @@ export type Database = {
           id?: string
           notes?: string | null
           organization_id: string
-          party: string
-          payment_mode: Database["public"]["Enums"]["payment_mode"]
+          party?: string | null
+          payment_mode?: Database["public"]["Enums"]["payment_mode"] | null
           photo?: string | null
           project_id: string
           record_date: string
@@ -257,7 +257,7 @@ export type Database = {
           entry_created_at?: string | null
           tracking_values?: Json
           amount?: number
-          category_id?: string
+          category_id?: string | null
           created_at?: string
           created_by?: string | null
           description?: string
@@ -266,8 +266,8 @@ export type Database = {
           id?: string
           notes?: string | null
           organization_id?: string
-          party?: string
-          payment_mode?: Database["public"]["Enums"]["payment_mode"]
+          party?: string | null
+          payment_mode?: Database["public"]["Enums"]["payment_mode"] | null
           photo?: string | null
           project_id?: string
           record_date?: string

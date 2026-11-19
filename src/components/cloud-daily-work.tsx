@@ -508,7 +508,7 @@ function WorkLogDetails({
           <dt><TrackingFieldLabel label="Quantity"/></dt>
           <dd>{log.quantity === null ? "—" : `${number(log.quantity)} ${log.unit}`}</dd>
         </div>
-        <div><dt><TrackingFieldLabel label="Status"/></dt><dd>{log.status}</dd></div>
+        <div><dt><TrackingFieldLabel label="Status"/></dt><dd><Badge>{log.status}</Badge></dd></div>
         <div><dt><TrackingFieldLabel label="Description"/></dt><dd>{log.description}</dd></div>
         <div><dt><TrackingFieldLabel label="Notes"/></dt><dd>{log.notes || "—"}</dd></div>
       <TrackingRecordValues record={log} details/>

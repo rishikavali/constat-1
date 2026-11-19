@@ -92,7 +92,7 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await expect(dialog).toHaveCount(0);
 
   await page.goto("/employees");
-  dialog = await openAdd(page, "Add Employee");
+  dialog = await openAdd(page, "Add employee");
   await dialog.getByLabel("Name").fill(uniqueEmployee);
   await dialog.getByLabel("Designation").fill("Site Engineer");
   await dialog.getByLabel("Employee code").fill("ENG-1");
@@ -106,7 +106,7 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await expect(page.getByText(/Attendance saved/)).toBeVisible();
 
   await page.goto("/labour");
-  dialog = await openAdd(page, "Add Labour Count / Day");
+  dialog = await openAdd(page, "Record labour count");
   await dialog.getByLabel("Labourers present").fill("42");
   await dialog.getByRole("button", { name: "Save record" }).click();
   await expect(page.locator("tbody")).toContainText("42");
@@ -174,22 +174,15 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await expect(page.locator("tbody")).toContainText("Yes");
 
   await page.goto("/accounts");
-  await page.getByRole("tab", { name: "Categories" }).click();
-  await expect(page.getByRole("heading", { name: "No categories yet" })).toBeVisible();
-  await page.getByRole("button", { name: "Add category" }).click();
-  dialog = page.getByRole("dialog", { name: "Add Category" });
-  await dialog.getByLabel("Category name").fill("Site Expense");
-  await dialog.getByRole("button", { name: "Save record" }).click();
-  await expect(page.locator("tbody")).toContainText("Site Expense");
-  await page.getByRole("tab", { name: "Expenses" }).click();
-  dialog = await openAdd(page, "Add Expense");
-  await dialog.getByLabel("Category").selectOption({ label: "Site Expense" });
+  dialog = await openAdd(page, "Record expense");
   await dialog.getByLabel("Description").fill(`Site purchase ${suffix}`);
   await dialog.getByLabel("Amount (₹)").fill("1200");
-  await dialog.getByLabel("Payment mode").selectOption("Cash");
-  await dialog.getByLabel("Paid to / received from").fill("Test supplier");
-  await dialog.getByRole("button", { name: "Save record" }).click();
-  await expect(page.locator("tbody")).toContainText("SITE-0001");
+  await expect(dialog.getByRole("button", { name: "Save expense" })).toBeDisabled();
+  await dialog.getByLabel("Bill photo").setInputFiles(photoFixture);
+  await dialog.getByRole("button", { name: "Save expense" }).click();
+  await page.getByRole("button", { name: "View expense SITE-0001" }).click();
+  await expect(page.getByRole("dialog")).toContainText("SITE-0001");
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 
   await page.goto("/diesel");
   dialog = await openAdd(page, "Add Diesel Entry");
@@ -350,7 +343,7 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await login(page, employeeEmail, password);
   await page.goto("/employees");
   await expect(page.getByRole("heading", { name: "Tracking metric unavailable" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add Employee" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add employee" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Edit record" })).toHaveCount(0);
   await page.goto("/labour");
   await page.getByRole("button", { name: /Actions for labour count \/ day/ }).click();

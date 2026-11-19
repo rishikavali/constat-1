@@ -40,6 +40,7 @@ import { AttendancePage } from "./attendance";
 import { DataManagement } from "./management";
 import { OperationsModule } from "./operations";
 import { SiteIssuesPage } from "./site-issues";
+import { DailyExpensesPage } from "./daily-expenses";
 import { StoresChecklistPage } from "./stores-checklist";
 import { AccountMenu } from "./account-menu";
 import { ProfilePage } from "./profile";
@@ -581,8 +582,9 @@ export function AppShell() {
               : ["materials"]
         }
       >
-        {pathname === "/issues" ? <SiteIssuesPage {...props} /> : <OperationsModule
-          expensesOnly={pathname === "/accounts"}
+        {pathname === "/issues" ? <SiteIssuesPage {...props} />
+          : pathname === "/accounts" ? <DailyExpensesPage key={projectId} {...props} />
+          : <OperationsModule
           module={
             (pathname.startsWith("/accounts")
               ? "accounts"

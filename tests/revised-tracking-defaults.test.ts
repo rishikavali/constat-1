@@ -29,16 +29,19 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("../src/components/store", () => ({ useStore: () => state }));
 vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: () => {} }),
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("../src/components/reporting-period", () => ({
   useReportingPeriod: () => ({ from: state.reportingFrom, to: state.reportingTo, period: { preset: state.reportingPreset }, outsideBoundary: false }),
   ReportingDateRange: () => null,
+  useLinkedReportingPeriod: () => {},
   openReportingPeriodSelector: () => {},
 }));
 import { RecordsPage } from "../src/components/records";
 import { AttendancePage } from "../src/components/attendance";
 import { OperationsModule } from "../src/components/operations";
+import { DailyExpensesPage } from "../src/components/daily-expenses";
 const site = "project-demo",
   photo = "data:image/png;base64,test";
 const text = (html: string) => html.replace(/<[^>]+>/g, "");
@@ -152,7 +155,7 @@ describe("revised tracking defaults", () => {
       renderToStaticMarkup(createElement(AttendancePage, { projectId: site })),
     );
     expect(attendance).toContain("Daily Attendance");
-    expect(attendance).toContain("DateTechnical employeesNon-Technical employeesActions");
+    expect(attendance).toContain("Sl. No.DateTechnical employeesNon-technical employeesActionsPresentAbsentPresentAbsent");
     expect(attendance).toContain("Mark attendance");
     expect(attendance).not.toContain("Mark all present");
   });
@@ -265,16 +268,15 @@ describe("revised tracking defaults", () => {
     const render = (expensesOnly: boolean) =>
       text(
         renderToString(
-          createElement(OperationsModule, {
+          expensesOnly ? createElement(DailyExpensesPage, { projectId: site, companyId: "company-demo" }) : createElement(OperationsModule, {
             module: "accounts",
             projectId: site,
             companyId: "company-demo",
-            expensesOnly,
           }),
         ),
       );
     const current = render(true);
-    expect(current).toContain("Total expenses · Today₹350");
+    expect(current).toContain("Total expenses₹350");
     expect(current).toContain("Current expense");
     expect(current).not.toContain("Older expense");
     expect(current).not.toContain("Historical receipt");
@@ -285,8 +287,7 @@ describe("revised tracking defaults", () => {
     expect(history).toContain("Older expense");
     expect(history).toContain("Historical receipt");
     const allExpenses = render(true);
-    expect(allExpenses).toContain("Total expenses · All time₹450");
-    expect(allExpenses).toContain("All recorded dates");
+    expect(allExpenses).toContain("Total expenses₹450");
     expect(allExpenses).not.toContain("Invalid Date");
   });
   it("keeps retired material history and excludes moved workflows from Site Operations deletion", () => {

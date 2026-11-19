@@ -83,6 +83,29 @@ const titles: Record<Kind, [string, string, string]> = {
     "Material Transaction",
   ],
 };
+export function employeeRegisterColumns<T>(employee: (row: T) => { name?: string; designation?: string; code?: string; status?: string }) {
+  return [
+    { title: "Sl. No.", className: "work-serial", render: (_row: T, index: number) => index + 1 },
+    { title: "Name", render: (row: T) => employee(row).name || "—" },
+    { title: "Designation", render: (row: T) => employee(row).designation || "—" },
+    { title: "Employee code", className: "work-numeric", render: (row: T) => employee(row).code || "—" },
+    { title: "Status", render: (row: T) => {
+      const status = employee(row).status;
+      return status ? <Badge>{status}</Badge> : "—";
+    } },
+  ];
+}
+export function labourRegisterColumns<T>(labour: (row: T) => { date: string; count?: number; notes?: string }) {
+  return [
+    { title: "Sl. No.", className: "work-serial", render: (_row: T, index: number) => index + 1 },
+    { title: "Date", render: (row: T) => displayDate(labour(row).date) },
+    { title: "Labourers present", className: "work-numeric", render: (row: T) => {
+      const count = labour(row).count;
+      return count === undefined ? "—" : <strong>{number(count, 0)}</strong>;
+    } },
+    { title: "Notes", render: (row: T) => <span className="truncate-note">{labour(row).notes?.trim() || "—"}</span> },
+  ];
+}
 export function RowActions({
   onView,
   onEdit,
@@ -208,7 +231,9 @@ export function RecordDetails({
             <div key={k}>
               <dt><TrackingFieldLabel label={k.replace(/([A-Z])/g, " $1")}/></dt>
               <dd>
-                {k === "machineId"
+                {k === "status" && typeof v === "string" && v
+                  ? <Badge>{v}</Badge>
+                  : k === "machineId"
                   ? db.machines.find((m) => m.id === v)?.name
                   : k === "date"
                     ? displayDate(String(v))
@@ -270,6 +295,7 @@ export function RecordsPage({
   const router = useRouter();
   const searchParams = useSearchParams();
   const display = useTrackingDisplay();
+  const workforceRegister = kind === "employees" || kind === "labour";
   const writable = !readOnly && canWrite(role, kind);
   const legacyOnly=useLegacyHistory();
   const [area, setArea] = useState("");
@@ -315,6 +341,7 @@ export function RecordsPage({
           ]
         : titles[kind];
   const add = () => setEditing("new");
+  const addLabel = kind === "labour" ? "Record labour count" : kind === "employees" ? "Add employee" : `Add ${singular}`;
   const machineFor = (id: string) => db.machines.find((m) => m.id === id && m.projectId === projectId);
   const scopedRows = (db[kind] as Row[])
     .filter((r) => r.projectId === projectId)
@@ -383,7 +410,7 @@ export function RecordsPage({
   const columns: { title: string; className?: string; render: (r: Row, index: number) => React.ReactNode }[] =
     kind === "machines"
       ? [
-          { title: "Sl. No.", render: (_row, index) => index + 1 },
+          { title: "Sl. No.", className: "work-serial", render: (_row, index) => index + 1 },
           {
             title: "Machine",
             className: "machine-name-column",
@@ -395,57 +422,21 @@ export function RecordsPage({
           },
           {
             title: "Meter unit",
+            className: "work-unit",
             render: (r) => (r as Machine).meterUnit || "—",
           },
           {
             title: "Status",
-            render: (r) => <Badge className="machine-status-badge">{(r as Machine).status}</Badge>,
+            render: (r) => <Badge>{(r as Machine).status}</Badge>,
           },
         ]
       : kind === "employees"
-        ? [
-            {
-              title: "Name",
-              render: (r) => <strong>{(r as TechnicalEmployee).name}</strong>,
-            },
-            {
-              title: "Designation",
-              render: (r) => (r as TechnicalEmployee).designation,
-            },
-            {
-              title: "Employee code",
-              render: (r) => (r as TechnicalEmployee).code || "—",
-            },
-            {
-              title: "Status",
-              render: (r) => <Badge>{(r as TechnicalEmployee).status}</Badge>,
-            },
-          ]
+        ? employeeRegisterColumns((r: Row) => r as TechnicalEmployee)
         : kind === "labour"
-          ? [
-              {
-                title: "Date",
-                render: (r) => displayDate((r as LabourAttendance).date),
-              },
-              {
-                title: "Labourers present",
-                className: "numeric-column",
-                render: (r) => (
-                  <strong>{number((r as LabourAttendance).count, 0)}</strong>
-                ),
-              },
-              {
-                title: "Notes",
-                render: (r) => (
-                  <span className="truncate-note">
-                    {(r as LabourAttendance).notes || "—"}
-                  </span>
-                ),
-              },
-            ]
+          ? labourRegisterColumns((r: Row) => r as LabourAttendance)
           : kind === "diesel"
             ? [
-                { title: "Sl. No.", render: (_row, index) => index + 1 },
+                { title: "Sl. No.", className: "work-serial", render: (_row, index) => index + 1 },
                 {
                   title: "Date",
                   render: (r) => displayDate((r as DieselLog).date),
@@ -454,12 +445,15 @@ export function RecordsPage({
                 {
                   title: "Quantity",
                   className: "numeric-column",
-                  render: (r) => <span className="machinery-register-measure"><span>{number((r as DieselLog).litres)}</span>{" "}<span>L</span></span>,
+                  render: (r) => <span className="machinery-register-measure"><strong>{number((r as DieselLog).litres)}</strong>{" "}<span className="work-unit">L</span></span>,
                 },
                 {
                   title: "Amount",
                   className: "numeric-column",
-                  render: (r) => { const amount = dieselAmount(r as DieselLog); return amount === null ? "—" : money(amount); },
+                  render: (r) => {
+                    const amount = dieselAmount(r as DieselLog);
+                    return amount === null ? "—" : <strong>{money(amount)}</strong>;
+                  },
                 },
               ]
             : [
@@ -492,14 +486,18 @@ export function RecordsPage({
   if (kind === "machines" || kind === "diesel") columns.push({ title: "", className: "machine-view-column", render: (row) =>
     <Button type="button" variant="secondary" aria-label={kind === "machines" ? `View ${(row as Machine).name}` : `View diesel entry on ${displayDate((row as DieselLog).date)}`} onClick={() => setView(row)}>View</Button> });
   else columns.push({ title: "Actions", render: actions });
+  const tableClass = kind === "machines" ? "machinery-records-table machinery-register-table work-value-table"
+    : kind === "diesel" ? "diesel-record-table machinery-register-table work-value-table"
+    : workforceRegister ? `workforce-register-table ${kind === "employees" ? "employee-register-table" : "labour-register-table"} work-value-table`
+    : "tracking-record-table material-record-table";
   return (
-    <div className={kind === "diesel" ? "diesel-page machinery-register" : kind === "machines" ? "machines-page" : undefined}>
+    <div className={kind === "diesel" ? "diesel-page machinery-register" : kind === "machines" ? "machines-page" : workforceRegister ? "workforce-register" : undefined}>
       <PageHeading
         title={title}
         description={description}
         action={kind === "machines" || kind === "diesel" ? <DashboardStandingDateRange label={kind === "machines" ? "Machines" : "Diesel Log"} /> : ["labour", "transactions"].includes(kind)
-          ? <WorkspaceHeaderControls action={!legacyOnly && writable && <Button onClick={add}><Plus size={16} />Add {singular}</Button>} />
-          : !legacyOnly && writable && <Button onClick={add}><Plus size={16} />Add {singular}</Button>}
+          ? <WorkspaceHeaderControls action={!legacyOnly && writable && <Button onClick={add}><Plus size={16} />{addLabel}</Button>} />
+          : !legacyOnly && writable && <Button onClick={add}><Plus size={16} />{addLabel}</Button>}
       />
       {steelOnly && (
         <ConsumptionSummary
@@ -526,7 +524,7 @@ export function RecordsPage({
         <SearchInput
           value={search}
           onChange={setSearch}
-          placeholder={kind === "diesel" ? "Search records…" : `Search ${title.toLowerCase()}…`}
+          placeholder={kind === "diesel" || kind === "labour" ? "Search records…" : `Search ${title.toLowerCase()}…`}
         />
         {kind === "transactions" && (
           <SmartSelect
@@ -569,9 +567,9 @@ export function RecordsPage({
       )}
       <Table
         key={`${search}-${from}-${to}-${machine}-${selectedType}-${material}`}
-        className={kind === "machines" ? "machinery-records-table machinery-register-table" : kind === "diesel" ? "diesel-record-table machinery-register-table" : kind === "transactions" ? "tracking-record-table material-record-table" : "tracking-record-table"}
-        showAdditionalFields={!(["machines", "diesel"] as Kind[]).includes(kind)}
-        footerOutside={kind === "machines" || kind === "diesel"}
+        className={tableClass}
+        showAdditionalFields={kind === "transactions"}
+        footerOutside={kind !== "transactions"}
         recordNoun={kind === "machines" ? "machine" : "record"}
         rows={rows}
         recordList={{
@@ -583,19 +581,7 @@ export function RecordsPage({
             : ["labour", "transactions"].includes(kind) ? openReportingPeriodSelector : undefined,
         }}
         columns={columns}
-        mobileCard={kind === "machines" || kind === "diesel" ? undefined : (row) => {
-          if (kind === "employees") {
-            const entry = row as TechnicalEmployee;
-            return <CompactRecordCard title={entry.name} date={<Badge>{entry.status}</Badge>}
-              fields={[{ label: trackingFieldLabel(display, "Designation"), value: entry.designation }, { label: trackingFieldLabel(display, "Employee code"), value: entry.code || "—" }]}
-              extra={<TrackingRecordValues record={entry} />} actions={actions(entry)} />;
-          }
-          if (kind === "labour") {
-            const entry = row as LabourAttendance;
-            return <CompactRecordCard title={displayDate(entry.date)} date="Labour count"
-              fields={[{ label: trackingFieldLabel(display, "Labourers present"), value: number(entry.count, 0) }, ...(entry.notes ? [{ label: trackingFieldLabel(display, "Notes"), value: entry.notes }] : [])]}
-              extra={<TrackingRecordValues record={entry} />} actions={actions(entry)} />;
-          }
+        mobileCard={kind !== "transactions" ? undefined : (row) => {
           const entry = row as MaterialTransaction;
           return <CompactRecordCard title={materialType ? displayDate(entry.date) : renameTrackingText(display, entry.material)} date={materialType ? <Badge className="material-type-badge">{entry.type}</Badge> : displayDate(entry.date)} subtitle={materialType ? undefined : <Badge className="material-type-badge">{entry.type}</Badge>}
             fields={[
@@ -611,7 +597,7 @@ export function RecordsPage({
           : undefined}
         action={
           !legacyOnly && writable ? <Button variant="secondary" onClick={add}>
-            {kind === "machines" ? "Add machine" : kind === "diesel" ? "Record diesel" : `Add ${singular}`}
+            {kind === "machines" ? "Add machine" : kind === "diesel" ? "Record diesel" : addLabel}
           </Button> : undefined
         }
       />

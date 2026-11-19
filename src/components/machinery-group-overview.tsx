@@ -48,11 +48,11 @@ function MachineUsageSummary({ item, projectId, from, to, period, showMileage }:
       {fleet.loading ? <p className="hint" role="status">Loading the site fleet…</p> :
         fleet.error ? <div className="info-note" role="alert">The site fleet could not be loaded. {fleet.error}
           <Button type="button" variant="secondary" onClick={fleet.retry}>Retry</Button></div> :
-        <div className="machinery-overview-table-wrap"><table className="machinery-overview-table machinery-overview-usage-table">
+        <div className="machinery-overview-table-wrap work-value-table"><table className="machinery-overview-table machinery-overview-usage-table">
           <thead><tr><th scope="col">Sl. No.</th><th scope="col">Machine</th><th scope="col">Total usage</th><th scope="col">Avg. mileage</th></tr></thead>
           <tbody>{rows.length ? rows.map((row, index) => <tr key={row.id}>
-            <td>{index + 1}</td>
-            <th scope="row"><Link href={withReportingPeriod(`${item.href}?machineId=${encodeURIComponent(row.id)}`, period)}><MachineName name={row.name} detail={machineSummaryDisambiguator(row, rows)} /></Link></th>
+            <td className="work-serial">{index + 1}</td>
+            <th scope="row" className="work-name"><Link href={withReportingPeriod(`${item.href}?machineId=${encodeURIComponent(row.id)}`, period)}><MachineName name={row.name} detail={machineSummaryDisambiguator(row, rows)} /></Link></th>
             <td>{row.totals.map(total => <AlignedMeasure key={total.unit}
               value={number(total.quantity)} unit={unitLabel(total.unit)} />)}</td>
             <td>{row.totals.map(total => {
@@ -79,16 +79,16 @@ function DieselSummary({ item, projectId, from, to, period }: { item: GroupMetri
     <section className="machinery-overview-card" aria-labelledby="machinery-overview-diesel">
       <h2 id="machinery-overview-diesel"><Link href={withReportingPeriod(item.href, period)}>Diesel Log</Link></h2>
       <div className="machinery-overview-diesel-totals">
-        <div><span>Total litres</span><strong>{totals.all.records ? `${number(totals.all.litres)} L` : "—"}</strong></div>
+        <div><span>Total litres</span><strong>{totals.all.records ? <>{number(totals.all.litres)} <span>L</span></> : "—"}</strong></div>
         <div><span>Total cost</span><strong>{totals.all.records && totals.all.cost !== null ? money(totals.all.cost) : "—"}</strong></div>
       </div>
-      <div className="machinery-overview-table-wrap"><table className="machinery-overview-table machinery-overview-diesel-table">
+      <div className="machinery-overview-table-wrap work-value-table"><table className="machinery-overview-table machinery-overview-diesel-table">
         <thead><tr><th scope="col">Sl. No.</th><th scope="col">Machine</th><th scope="col">Total litres</th><th scope="col">Total cost</th></tr></thead>
         <tbody>{machines.length ? machines.map((machine, index) => {
           const total = totals.byMachine.get(machine.id);
           return <tr key={machine.id}>
-            <td>{index + 1}</td>
-            <th scope="row"><Link href={withReportingPeriod(`${item.href}?machineId=${encodeURIComponent(machine.id)}`, period)}>
+            <td className="work-serial">{index + 1}</td>
+            <th scope="row" className="work-name"><Link href={withReportingPeriod(`${item.href}?machineId=${encodeURIComponent(machine.id)}`, period)}>
               <MachineName name={machine.name} detail={machineSummaryDisambiguator(machine, machines)} /></Link></th>
             <td><AlignedMeasure value={total?.records ? number(total.litres) : null} unit="L" /></td>
             <td className="machinery-overview-money">{total?.records && total.cost !== null ? money(total.cost) : "—"}</td>

@@ -21,10 +21,11 @@ test("mobile tracking directories expose records and actions without clipping", 
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
-    await expect(page.locator(".compact-record-cards .compact-record-card").first()).toBeVisible();
-    if (path === "/machinery") await expect(page.locator(".compact-record-card").first().getByRole("button", { name: /^View / })).toBeVisible();
-    else await expect(page.locator(".compact-record-card .compact-record-view").first()).toBeVisible();
-    if (path !== "/machinery") await expect(page.locator(".compact-record-card .compact-record-more").first()).toBeVisible();
+    const first = path === "/fine-aggregate" ? page.locator(".compact-record-cards .compact-record-card").first()
+      : page.locator(".work-value-table tbody tr").first();
+    await expect(first).toBeVisible();
+    await expect(first.getByRole("button", { name: /^View / })).toBeVisible();
+    if (path !== "/machinery") await expect(first.getByRole("button", { name: /^Actions for / })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 
@@ -70,13 +71,13 @@ test("Machine, Employee and Labour dialogs keep their actual inputs and validati
   let dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("textbox", { name: "Machine type *" })).toBeVisible();
   await expect(dialog.getByRole("textbox", { name: "Notes" })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Save record" }).click();
+  await dialog.getByRole("button", { name: "Save machine" }).click();
   await expect(dialog.getByRole("alert").first()).toBeVisible();
   await dialog.getByRole("button", { name: "Close" }).click();
 
   for (const path of ["/employees", "/non-technical-employees"]) {
     await page.goto(path);
-    await page.getByRole("button", { name: "Add Employee" }).first().click();
+    await page.getByRole("button", { name: "Add employee" }).first().click();
     dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("textbox", { name: "Designation *" })).toBeVisible();
     await expect(dialog.getByRole("textbox", { name: "Notes" })).toHaveCount(0);
@@ -84,7 +85,7 @@ test("Machine, Employee and Labour dialogs keep their actual inputs and validati
   }
 
   await page.goto("/labour");
-  await page.getByRole("button", { name: "Add Labour Count / Day" }).first().click();
+  await page.getByRole("button", { name: "Record labour count" }).first().click();
   dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("textbox", { name: "Date *" })).toBeVisible();
   await expect(dialog.getByRole("spinbutton", { name: "Labourers present *" })).toBeVisible();

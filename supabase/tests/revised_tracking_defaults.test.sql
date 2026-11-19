@@ -6,6 +6,11 @@ select set_config('constat.test_site', p.id::text, true),
        set_config('constat.test_owner', p.created_by::text, true),
        set_config('request.jwt.claims', jsonb_build_object('sub',p.created_by,'role','authenticated')::text,true)
 from public.projects p where p.name='Staging isolation A — 2026-09-30';
+select set_config('constat.test_expense', gen_random_uuid()::text, true);
+insert into storage.objects(id,bucket_id,name,owner_id)
+select gen_random_uuid(), 'constat-private-media',
+  p.organization_id::text||'/'||p.id::text||'/accounts/'||current_setting('constat.test_expense')||'/bill.jpg',
+  p.created_by::text from public.projects p where p.name='Staging isolation A — 2026-09-30';
 set local role authenticated;
 
 do $$
@@ -73,8 +78,9 @@ begin
 
   perform public.initialize_default_account_categories(site);
   select id into category from public.account_categories where project_id=site and status='active' order by id limit 1;
-  insert into public.account_entries(organization_id,project_id,record_date,entry_type,category_id,description,amount,payment_mode,party)
-    values(org,site,test_day,'expense',category,'Rollback daily expense',350,'cash','Rollback supplier') returning id into expense;
+  insert into public.account_entries(id,organization_id,project_id,record_date,entry_type,category_id,description,amount,payment_mode,party,photo)
+    values(current_setting('constat.test_expense')::uuid,org,site,test_day,'expense',category,'Rollback daily expense',350,'cash','Rollback supplier',
+      org::text||'/'||site::text||'/accounts/'||current_setting('constat.test_expense')||'/bill.jpg') returning id into expense;
   insert into public.account_entries(organization_id,project_id,record_date,entry_type,category_id,description,amount,payment_mode,party)
     values(org,site,test_day,'receipt',category,'Rollback historical receipt',2000,'cash','Rollback customer') returning id into receipt;
   if (select sum(amount) from public.account_entries where id in(expense,receipt) and record_date=test_day and entry_type='expense')<>350

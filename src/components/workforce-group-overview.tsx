@@ -75,14 +75,14 @@ function EmployeeAttendanceSummary({ projectId, item, from, to, period }: {
       {!ready ? <p className="workforce-overview-feedback" role="status">Loading employees…</p> : scopedRoster?.error ?
         <div className="workforce-overview-feedback" role="alert">The attendance roster could not be loaded. {scopedRoster.error}
           <Button type="button" variant="secondary" onClick={() => { setRosterState(null); setAttempt(value => value + 1); }}>Retry</Button></div> :
-        <div className="workforce-overview-table-wrap"><table className="workforce-overview-table">
+        <div className="workforce-overview-table-wrap work-value-table"><table className="workforce-overview-table">
           <colgroup><col /><col /><col /><col /><col /></colgroup>
           <thead><tr><th scope="col">Sl. No.</th><th scope="col">Employee</th><th scope="col">Category</th>
             <th scope="col" className="workforce-overview-days">Present (days)</th>
             <th scope="col" className="workforce-overview-days">Absent (days)</th></tr></thead>
           <tbody>{rows.length ? rows.map((person, index) => <tr key={person.id}>
-            <td>{number(index + 1, 0)}</td>
-            <th scope="row"><Link href={withReportingPeriod(item.href, period, person.id)}>{person.name}</Link></th>
+            <td className="work-serial">{number(index + 1, 0)}</td>
+            <th scope="row" className="work-name"><Link href={withReportingPeriod(item.href, period, person.id)}>{person.name}</Link></th>
             <td className="workforce-overview-category">{person.category}</td>
             <td className="workforce-overview-days">{number(person.present, 0)}</td>
             <td className="workforce-overview-days">{number(person.absent, 0)}</td>

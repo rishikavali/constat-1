@@ -5,7 +5,7 @@ import { projectVersionedEntries, recordDefinition } from "@/lib/versioned-track
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CalendarDays, Check, CheckCircle2, CircleMinus, CircleX, Save, Users, Trash2, Plus, ArrowLeft } from "lucide-react";
+import { CalendarDays, Check, CircleMinus, Save, Users, Trash2, Plus, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { defaultExtraParameters, defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
 import { useLegacyHistory } from "./tracking-display";
@@ -18,9 +18,7 @@ import { attendanceDayGroups, attendanceDays, type AttendanceDay } from "@/lib/a
 import { savedAttendanceMarks } from "@/lib/attendance-overview";
 import { useStore } from "./store";
 import { attendanceChanged } from "@/lib/unsaved-changes";
-import { Button, Confirm, Empty, Modal, PageHeading, Stat, Table, UnsavedChangesPrompt } from "./ui";
-import { RowActions } from "./records";
-import { CompactRecordActions } from "./compact-record-actions";
+import { Badge, Button, Confirm, Empty, Modal, PageHeading, Stat, Table, UnsavedChangesPrompt } from "./ui";
 import { WorkspaceHeaderControls } from "./overview-header";
 import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
@@ -91,6 +89,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
   const selected = attendanceRecords.filter((row) => row.projectId === projectId && row.date === date);
   const filteredPerson = employeeId ? people.find(person => person.id === employeeId) : null;
   const visiblePeople = employeeId ? people.filter(person => person.id === employeeId) : people;
+  const listRows = days.map(day => ({ ...day, groups: attendanceDayGroups(day, visiblePeople, false) }));
   const viewWindow = useEntryWindow({ date });
   const openMark = (nextDate: string) => {
     setDate(nextDate);
@@ -132,32 +131,50 @@ export function AttendancePage({ projectId }: { projectId: string }) {
       </div>}
       <div hidden={mode !== "list"}>
         <Table
-          className="attendance-days-table"
-          rows={days}
+          key={`${projectId}:${employeeId}:${from}:${to}`}
+          className="attendance-days-table workforce-register-table work-value-table"
+          rows={listRows}
+          footerOutside
+          showAdditionalFields={false}
           recordList={{ totalCount: viewableRecordCount(allDays, minimumDate), periodCount: days.length,
             onClear: () => {}, onChangePeriod: openReportingPeriodSelector }}
           action={!readOnly ? <Button onClick={() => openMark(businessDay())}>Mark attendance</Button> : undefined}
           empty="No attendance recorded for this period."
           emptyDescription="Choose another period or mark attendance for a day."
+          tableHeader={<>
+            <colgroup><col className="attendance-serial-column" /><col className="attendance-date-column" /></colgroup>
+            <colgroup span={2} />
+            <colgroup span={2} />
+            <colgroup><col className="attendance-actions-column" /></colgroup>
+            <thead>
+              <tr>
+                <th scope="col" rowSpan={2}>Sl. No.</th>
+                <th scope="col" rowSpan={2}>Date</th>
+                <th scope="colgroup" colSpan={2}>Technical employees</th>
+                <th scope="colgroup" colSpan={2}>Non-technical employees</th>
+                <th scope="col" rowSpan={2} className="table-action-column">Actions</th>
+              </tr>
+              <tr>
+                <th scope="col" className="work-numeric">Present</th>
+                <th scope="col" className="work-numeric">Absent</th>
+                <th scope="col" className="work-numeric">Present</th>
+                <th scope="col" className="work-numeric">Absent</th>
+              </tr>
+            </thead>
+          </>}
           columns={[
+            { title: "Sl. No.", className: "work-serial", render: (_day, index) => index + 1 },
             { title: "Date", render: (day) => <div>{displayDate(day.date)}
-              {attendanceDayGroups(day, people, false).unknown.present + attendanceDayGroups(day, people, false).unknown.absent > 0 &&
+              {day.groups.unknown.present + day.groups.unknown.absent > 0 &&
                 <small className="attendance-unclassified">{day.present} present · {day.absent} absent overall; classification unavailable for some saved marks</small>}
             </div> },
-            { title: "Technical employees", render: (day) => <AttendanceGroupCount summary={attendanceDayGroups(day, visiblePeople, fullRoster && !employeeId && day.date === businessDay()).technical} /> },
-            { title: "Non-Technical employees", render: (day) => <AttendanceGroupCount summary={attendanceDayGroups(day, visiblePeople, fullRoster && !employeeId && day.date === businessDay()).nonTechnical} /> },
-            { title: "Actions", render: (day) => <RowActions record={{date:day.date}} onView={() => openDay(day,"view")} onEdit={!readOnly ? () => openDay(day,"mark") : undefined} /> },
+            { id: "technical-present", title: "Present", className: "work-numeric", render: (day) => <strong>{day.groups.technical.present}</strong> },
+            { id: "technical-absent", title: "Absent", className: "work-numeric", render: (day) => day.groups.technical.absent },
+            { id: "non-technical-present", title: "Present", className: "work-numeric", render: (day) => <strong>{day.groups.nonTechnical.present}</strong> },
+            { id: "non-technical-absent", title: "Absent", className: "work-numeric", render: (day) => day.groups.nonTechnical.absent },
+            { title: "Actions", render: (day) => <AttendanceRecordActions date={day.date}
+              onView={() => openDay(day, "view")} onEdit={!readOnly ? () => openDay(day, "mark") : undefined} /> },
           ]}
-          mobileCard={(day) => <>
-            <div className="attendance-day-card-heading"><strong>{displayDate(day.date)}</strong></div>
-            <div className="attendance-day-card-counts">
-              <div><strong>Technical employees</strong><AttendanceGroupCount summary={attendanceDayGroups(day, visiblePeople, fullRoster && !employeeId && day.date === businessDay()).technical} /></div>
-              <div><strong>Non-Technical employees</strong><AttendanceGroupCount summary={attendanceDayGroups(day, visiblePeople, fullRoster && !employeeId && day.date === businessDay()).nonTechnical} /></div>
-            </div>
-            {attendanceDayGroups(day, people, false).unknown.present + attendanceDayGroups(day, people, false).unknown.absent > 0 &&
-              <p className="attendance-unclassified">{day.present} present · {day.absent} absent overall. Some saved marks have unavailable classification.</p>}
-            <CompactRecordActions name={`attendance for ${displayDate(day.date)}`} record={{date:day.date}} onView={() => openDay(day,"view")} onEdit={!readOnly ? () => openDay(day,"mark") : undefined} />
-          </>}
         />
       </div>
       {mode === "view" && (rosterLoading ? <p role="status">Loading attendance details…</p> : rosterError ? <p role="alert">Attendance details could not be loaded: {rosterError} <Button variant="secondary" onClick={() => { setCloudRoster(null); setRosterRequest(value => value + 1); }}>Retry</Button></p> : <AttendanceDayView projectId={projectId} date={date} entries={selected} people={visiblePeople} rosterKnown={fullRoster && !employeeId && date === businessDay()} />)}
@@ -190,10 +207,12 @@ export function AttendancePage({ projectId }: { projectId: string }) {
     </div>
   );
 }
-function AttendanceGroupCount({ summary }: { summary: { present: number; absent: number; notMarked: number | null } }) {
-  return <div className="attendance-group-count">
-    <strong>{summary.present} present</strong>
-    <span>{summary.absent} absent{summary.notMarked ? ` · ${summary.notMarked} not marked` : ""}</span>
+function AttendanceRecordActions({ date, onView, onEdit }: { date: string; onView: () => void; onEdit?: () => void }) {
+  const { locked, message } = useEntryWindow({ date });
+  return <div className="attendance-record-actions">
+    <button type="button" className="work-item-open" aria-label="View record" onClick={onView}>View</button>
+    {onEdit && <button type="button" className="work-item-open" aria-label="Edit record" disabled={locked} onClick={onEdit}>Edit</button>}
+    {message && <small className="entry-window-notice">{message}</small>}
   </div>;
 }
 function AttendanceDayView({projectId,date,entries,people,rosterKnown}:{projectId:string;date:string;entries:TechnicalAttendance[];people:AttendancePerson[];rosterKnown:boolean}) {
@@ -204,9 +223,6 @@ function AttendanceDayView({projectId,date,entries,people,rosterKnown}:{projectI
   const groups = attendanceDayGroups(day, people, rosterKnown);
   const totalEmployees = rosterKnown ? people.filter(person => person.status === "Active" || entries.some(entry => entry.employeeId === person.id)).length : entries.length;
   const notMarked = (groups.technical.notMarked ?? 0) + (groups.nonTechnical.notMarked ?? 0);
-  const statusIcon = (status: "Present" | "Absent" | undefined) => status === "Present"
-    ? <CheckCircle2 size={15} aria-hidden="true" /> : status === "Absent"
-      ? <CircleX size={15} aria-hidden="true" /> : <CircleMinus size={15} aria-hidden="true" />;
   return <div className="panel attendance-day-view">
     <h2>{displayDate(date)}</h2>
     <dl className="attendance-view-summary">
@@ -227,7 +243,7 @@ function AttendanceDayView({projectId,date,entries,people,rosterKnown}:{projectI
         const definition = entry ? recordDefinition(entry,config) : config;
         return <div className="attendance-day-person" key={person.id}>
           <div><strong>{person.name}</strong><small>{person.designation}</small>{entry?.notes && <p className="attendance-person-note">{entry.notes}</p>}</div>
-          <span className={`attendance-view-status attendance-view-status--${entry?.status?.toLowerCase() ?? "unmarked"}`}>{statusIcon(entry?.status)}{entry?.status ?? "Not marked"}</span>
+          {entry ? <Badge>{entry.status}</Badge> : <span className="attendance-view-status"><CircleMinus size={15} aria-hidden="true" />Not marked</span>}
           {entry && !!defaultExtraParameters(definition).length && <dl>{defaultExtraParameters(definition).map(field => <div key={field.id}><dt>{field.name}{field.unit ? ` (${field.unit})` : ""}</dt><dd>{defaultTrackingValue(entry.trackingValues?.[field.id],field.dataType,"")}</dd></div>)}</dl>}
         </div>;
       })}
@@ -238,7 +254,7 @@ function AttendanceDayView({projectId,date,entries,people,rosterKnown}:{projectI
       <div className="attendance-view-group-heading"><h3>Classification unavailable</h3><span>Saved marks retained</span></div>
       {entries.filter(entry => !employees.has(entry.employeeId)).map(entry => <div className="attendance-day-person" key={entry.id}>
         <div><strong>Employee details unavailable</strong><small>Saved attendance retained</small>{entry.notes && <p className="attendance-person-note">{entry.notes}</p>}</div>
-        <span className={`attendance-view-status attendance-view-status--${entry.status.toLowerCase()}`}>{statusIcon(entry.status)}{entry.status}</span>
+        <Badge>{entry.status}</Badge>
       </div>)}
     </section>}
   </div>;

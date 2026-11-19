@@ -19,7 +19,9 @@ test("Machines directory keeps management in details and remains readable on pho
       add: style(".work-sheet-page .workspace-header-controls .btn"),
       date: style(".work-sheet-page .dashboard-date-filter > select"),
       heading: style(".work-sheet-page .work-value-table th"),
+      serial: style(".work-sheet-page .work-value-table .work-serial"),
       cell: style(".work-sheet-page .work-value-table .work-name"),
+      unit: style(".work-sheet-page .work-value-table .work-unit"),
       link: style(".work-sheet-page .work-item-open"),
     };
   });
@@ -32,7 +34,7 @@ test("Machines directory keeps management in details and remains readable on pho
     "Sl. No.", "Machine", "Identification", "Meter unit", "Status", "",
   ]);
   await expect(page.locator(".machinery-records-table tbody strong")).toHaveCount(0);
-  await expect(page.locator(".machinery-records-table tbody .machine-status-badge > span").first()).toBeHidden();
+  await expect(page.locator(".machinery-records-table .badge-green > span").first()).toBeVisible();
   await expect(page.locator(".machinery-records-table tbody tr").first().getByRole("button", { name: /^View / })).toBeVisible();
   await expect(page.locator(".machinery-records-table tbody tr").first().getByRole("button", { name: /^Actions for / })).toHaveCount(0);
   const styles = await page.evaluate(() => {
@@ -41,7 +43,7 @@ test("Machines directory keeps management in details and remains readable on pho
       const computed = getComputedStyle(element);
       return { font: computed.fontFamily, size: computed.fontSize, weight: computed.fontWeight,
         line: computed.lineHeight, color: computed.color, background: computed.backgroundColor,
-        padding: computed.padding, borderWidth: computed.borderTopWidth,
+        padding: computed.padding, borderWidth: computed.borderTopWidth, decoration: computed.textDecorationLine,
         height: Math.round(element.getBoundingClientRect().height) };
     };
     return {
@@ -50,7 +52,8 @@ test("Machines directory keeps management in details and remains readable on pho
       date: style(".machines-page .dashboard-standing-filter-trigger"),
       heading: style(".machinery-records-table th"), cell: style(".machinery-records-table td"),
       machineName: style(".machinery-records-table td:nth-child(2)"),
-      badge: style(".machine-status-badge"), view: style(".machine-view-column .btn"),
+      unit: style(".machinery-records-table td.work-unit"),
+      badge: style(".machinery-records-table .badge-green"), view: style(".machine-view-column .btn"),
       count: style(".machines-page .table-external-pagination"),
       table: style(".machines-page .machinery-records-table"),
       columnWidths: [...document.querySelectorAll(".machinery-records-table thead th")].map((element) => Math.round(element.getBoundingClientRect().width)),
@@ -61,14 +64,13 @@ test("Machines directory keeps management in details and remains readable on pho
   expect(styles.search).toMatchObject({ size: workSheetStyles.subtitle.size, weight: workSheetStyles.subtitle.weight });
   expect(styles.add).toMatchObject({ size: workSheetStyles.add.size, weight: workSheetStyles.add.weight, height: workSheetStyles.add.height, padding: workSheetStyles.add.padding });
   expect(styles.date).toMatchObject({ size: workSheetStyles.date.size, weight: workSheetStyles.date.weight, height: workSheetStyles.date.height });
-  expect(styles.heading).toMatchObject({ size: workSheetStyles.heading.size, weight: workSheetStyles.heading.weight,
-    line: workSheetStyles.heading.line, background: "rgb(243, 243, 243)", padding: "12px 17px" });
-  expect(styles.cell).toMatchObject({ size: workSheetStyles.cell.size, weight: workSheetStyles.cell.weight,
-    line: workSheetStyles.cell.line, color: workSheetStyles.cell.color, padding: "13px 17px" });
-  expect(styles.machineName.weight).toBe("600");
-  expect(styles.badge).toMatchObject({ size: workSheetStyles.cell.size, weight: workSheetStyles.cell.weight, background: "rgba(0, 0, 0, 0)" });
+  expect(styles.heading).toMatchObject(workSheetStyles.heading);
+  expect(styles.cell).toMatchObject({ ...workSheetStyles.serial, height: styles.cell.height });
+  expect(styles.machineName).toMatchObject({ ...workSheetStyles.cell, height: styles.machineName.height });
+  expect(styles.unit).toMatchObject({ ...workSheetStyles.unit, height: styles.unit.height });
+  expect(styles.badge).toMatchObject({ color: "rgb(20, 91, 50)", background: "rgb(229, 245, 233)", borderWidth: "1px" });
   expect(styles.view).toMatchObject({ size: workSheetStyles.link.size, weight: workSheetStyles.link.weight,
-    color: workSheetStyles.link.color, background: workSheetStyles.link.background });
+    color: workSheetStyles.link.color, background: workSheetStyles.link.background, decoration: "underline" });
   expect(styles.count).toMatchObject({ size: workSheetStyles.subtitle.size, weight: workSheetStyles.subtitle.weight,
     color: workSheetStyles.subtitle.color });
   expect(styles.table.background).toBe("rgba(0, 0, 0, 0)");
@@ -82,7 +84,7 @@ test("Machines directory keeps management in details and remains readable on pho
     const style = getComputedStyle(cell);
     return { align: style.textAlign, padding: style.paddingRight, right: cell.getBoundingClientRect().right };
   }));
-  for (const edge of idEdges) expect(edge).toEqual({ ...idEdges[0], align: "right", padding: "17px" });
+  for (const edge of idEdges) expect(edge).toEqual({ ...idEdges[0], align: "right", padding: "9px" });
 
   const longName = "Long named hydraulic excavator used for the north pier foundation";
   await page.getByRole("button", { name: "Add machine" }).click();
@@ -146,7 +148,7 @@ test("Machines directory keeps management in details and remains readable on pho
       return { font: computed.fontFamily, size: computed.fontSize, weight: computed.fontWeight,
         padding: computed.padding, color: computed.color, background: computed.backgroundColor };
     };
-    return { heading: read(".machinery-records-table th"), cell: read(".machinery-records-table td"),
+    return { heading: read(".machinery-records-table th"), cell: read(".machinery-records-table td:nth-child(2)"),
       view: read(".machine-view-column .btn") };
   });
   await page.goto("/work-log");
@@ -160,8 +162,8 @@ test("Machines directory keeps management in details and remains readable on pho
     return { heading: read(".work-sheet-page .work-value-table th"), cell: read(".work-sheet-page .work-value-table .work-name"),
       view: read(".work-sheet-page .work-item-open") };
   });
-  expect(mobileMachines.heading).toMatchObject({ ...mobileWorkSheet.heading, background: "rgb(243, 243, 243)", padding: "10px 5px", color: styles.heading.color });
-  expect(mobileMachines.cell).toMatchObject({ ...mobileWorkSheet.cell, padding: "10px 5px" });
+  expect(mobileMachines.heading).toEqual(mobileWorkSheet.heading);
+  expect(mobileMachines.cell).toEqual(mobileWorkSheet.cell);
   expect(mobileMachines.view).toMatchObject({ font: mobileWorkSheet.view.font,
     size: mobileWorkSheet.view.size, weight: mobileWorkSheet.view.weight,
     color: mobileWorkSheet.view.color, background: mobileWorkSheet.view.background });
@@ -185,7 +187,7 @@ test("Machines directory keeps management in details and remains readable on pho
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await expect(page.locator(".machinery-records-table th").first()).toHaveCSS("background-color", "rgb(21, 21, 21)");
+  await expect(page.locator(".machinery-records-table th").first()).toHaveCSS("background-color", "rgb(21, 22, 24)");
   await page.screenshot({ path: "/private/tmp/constat-machines-directory-mobile-dark.png", fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: "/private/tmp/constat-machines-directory-desktop-dark.png", fullPage: true });
