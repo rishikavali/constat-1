@@ -570,6 +570,7 @@ export type Database = {
           tracking_values?: Json
           bill_photo: string | null
           cost_per_litre: number
+          total_amount: number | null
           created_at: string
           created_by: string | null
           id: string
@@ -591,6 +592,7 @@ export type Database = {
           tracking_values?: Json
           bill_photo?: string | null
           cost_per_litre: number
+          total_amount?: number | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -612,6 +614,7 @@ export type Database = {
           tracking_values?: Json
           bill_photo?: string | null
           cost_per_litre?: number
+          total_amount?: number | null
           created_at?: string
           created_by?: string | null
           id?: string

@@ -68,7 +68,9 @@ export const dieselSchema = z
     machineId: required,
     date: daySchema,
     litres: positive,
-    costPerLitre: positive,
+    // Retained for historical fills and existing calculations; new entries save a total amount.
+    costPerLitre: z.number().finite().min(0).max(1e9),
+    amount: z.number().finite().min(0, "Amount must be 0 or greater.").max(1e9).nullable().optional(),
     meterReading: z.number().finite().min(0).max(1e12),
     meterUnit: z.string().trim().max(50).optional(),
     photo: photoSchema,

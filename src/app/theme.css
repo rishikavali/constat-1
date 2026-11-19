@@ -1438,6 +1438,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .work-log-setup-note p { margin: 5px 0 12px; color: var(--muted); }
 .work-boq-scroll { max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 7px; }
 .machinery-usage-modal { width: min(900px, calc(100vw - 32px)); }
+.modal.machinery-usage-modal:has(.record-form) { max-width: 900px; }
 .machinery-usage-scroll { max-width: 100%; overflow-x: auto; }
 .machinery-usage-table { width: 100%; min-width: 630px; }
 .machinery-usage-view-cards { display: none; }
@@ -1459,10 +1460,12 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 }
 .tracking-shell .machinery-usage-records-table table { width: 100%; table-layout: fixed; }
 .tracking-shell .machinery-usage-records-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
-.tracking-shell .machinery-usage-records-table :is(th, td):nth-child(1) { width: 22%; }
-.tracking-shell .machinery-usage-records-table :is(th, td):nth-child(2) { width: 39%; }
-.tracking-shell .machinery-usage-records-table :is(th, td):nth-child(3) { width: 17%; text-align: right; font-variant-numeric: tabular-nums; }
-.tracking-shell .machinery-usage-records-table :is(th, td):nth-child(4) { width: 22%; }
+.tracking-shell .machinery-usage-records-table :is(th, td):nth-child(1) { width: 18%; }
+.tracking-shell .machinery-usage-records-table :is(th, td):nth-child(2) { width: 26%; }
+.tracking-shell .machinery-usage-records-table :is(th, td):nth-child(3),
+.tracking-shell .machinery-usage-records-table :is(th, td):nth-child(4) { width: 16%; text-align: right; font-variant-numeric: tabular-nums; }
+.tracking-shell .machinery-usage-records-table :is(th, td):nth-child(5) { width: 15%; text-align: right; font-variant-numeric: tabular-nums; }
+.tracking-shell .machinery-usage-records-table :is(th, td):nth-child(6) { width: 9%; text-align: center; }
 .tracking-shell .machinery-usage-amount span { color: var(--muted); }
 .tracking-shell .machinery-usage-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 .tracking-shell .machinery-usage-actions .btn { min-height: 36px; padding-inline: 12px; }
@@ -1476,7 +1479,8 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .machinery-usage-other-days ul { margin: 8px 0 0; padding-left: 18px; }
 .machinery-usage-other-days button { padding: 5px 0; border: 0; background: none; color: var(--foreground); font: inherit; cursor: pointer; }
 .machinery-usage-other-days button:hover { text-decoration: underline; }
-.machinery-usage-primary { display: grid; grid-template-columns: minmax(0, 2fr) minmax(100px, 1fr) minmax(125px, 1fr); align-items: end; gap: 12px; }
+.machinery-usage-primary { display: grid; grid-template-columns: minmax(180px, 1.5fr) repeat(3, minmax(110px, 1fr)); align-items: end; gap: 12px; }
+.machinery-usage-primary:has(.machinery-usage-unit-field) { grid-template-columns: minmax(160px, 1.5fr) minmax(105px, .8fr) repeat(3, minmax(105px, 1fr)); }
 .machinery-usage-primary .field { min-width: 0; }
 .machinery-usage-static { display: flex; align-items: center; min-height: 42px; padding: 0 11px; border: 1px solid var(--border); border-radius: 6px; color: var(--foreground); }
 .machinery-usage-row-tools { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
@@ -1492,7 +1496,42 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .tracking-shell .machinery-usage-filters > :is(.search-input, .smart-select) { flex: 1 1 100%; }
   .machinery-usage-edit { min-height: 44px; padding-inline: 8px; }
   .machinery-usage-primary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .machinery-usage-primary:has(.machinery-usage-unit-field) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .machinery-usage-primary > :first-child { grid-column: 1 / -1; }
+  .machinery-usage-primary .machinery-usage-unit-field,
+  .machinery-usage-primary .machinery-usage-calculated-field { grid-column: 1 / -1; }
+}
+.tracking-shell .diesel-page .page-heading,
+.tracking-shell .daily-machinery-page .page-heading { margin-bottom: 22px; }
+.tracking-shell .diesel-page .compact-record-controls,
+.tracking-shell .machinery-usage-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 24px; }
+.tracking-shell .diesel-page .compact-record-filters { flex: 1 1 420px; max-width: 420px; }
+.tracking-shell .diesel-page .compact-record-filters > .search-input,
+.tracking-shell .machinery-usage-toolbar > .search-input { width: 100%; min-width: 0; }
+.tracking-shell .diesel-toolbar-actions,
+.tracking-shell .machinery-usage-toolbar-actions { display: flex; align-items: center; gap: 18px; margin-left: auto; }
+.tracking-shell .diesel-toolbar-actions .smart-select,
+.tracking-shell .machinery-usage-toolbar-actions .smart-select { min-width: 136px; }
+.tracking-shell .machinery-usage-toolbar > .search-input { flex: 1 1 420px; max-width: 420px; }
+.tracking-shell .diesel-record-table .table-scroll,
+.tracking-shell .machinery-usage-records-table .table-scroll { border-radius: 8px; }
+.tracking-shell .diesel-record-table table { width: 100%; table-layout: fixed; }
+.tracking-shell .diesel-record-table :is(th, td) { padding: 11px 16px; white-space: normal; overflow-wrap: anywhere; }
+.tracking-shell .diesel-record-table :is(th, td):nth-child(1) { width: 21%; }
+.tracking-shell .diesel-record-table :is(th, td):nth-child(2) { width: 34%; }
+.tracking-shell .diesel-record-table :is(th, td):nth-child(3),
+.tracking-shell .diesel-record-table :is(th, td):nth-child(4) { width: 17%; text-align: right; font-variant-numeric: tabular-nums; }
+.tracking-shell .diesel-record-table :is(th, td):nth-child(5) { width: 11%; text-align: center; }
+.tracking-shell .diesel-record-table .machine-view-column .btn,
+.tracking-shell .machinery-usage-records-table .machinery-usage-actions .btn { min-height: 34px; min-width: 82px; }
+:root[data-theme="dark"] .tracking-shell :is(.diesel-page, .daily-machinery-page) { background: #151515; }
+@media (max-width: 640px) {
+  .tracking-shell .diesel-page .compact-record-controls,
+  .tracking-shell .machinery-usage-toolbar { flex-wrap: wrap; margin-bottom: 16px; }
+  .tracking-shell .diesel-page .compact-record-filters,
+  .tracking-shell .machinery-usage-toolbar > .search-input { flex-basis: 100%; max-width: none; }
+  .tracking-shell .diesel-toolbar-actions,
+  .tracking-shell .machinery-usage-toolbar-actions { width: 100%; justify-content: flex-end; gap: 10px; }
 }
 .work-boq-table { width: 100%; min-width: 610px; border-collapse: collapse; table-layout: fixed; }
 .work-boq-table th, .work-boq-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; white-space: normal; overflow-wrap: anywhere; }

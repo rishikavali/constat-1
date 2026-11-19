@@ -143,7 +143,7 @@ export function ReportingDateRange({ compact = false, summary = false }: { compa
   /><MobileReportingDateRange period={period} selected={selected} /></>;
 }
 
-export function DashboardStandingDateRange() {
+export function DashboardStandingDateRange({ label = "Site standing" }: { label?: string }) {
   const period = useReportingPeriod();
   const selected = selectedReportingRange(period.period, period);
   const [customOpen, setCustomOpen] = useState(false);
@@ -152,7 +152,8 @@ export function DashboardStandingDateRange() {
   const openingCustom = useRef(false);
   const fieldId = useId();
   const fullRange = selected.from && selected.to
-    ? `${displayDate(selected.from)} – ${displayDate(selected.to)}` : "Date range unavailable";
+    ? `${displayDate(selected.from)} – ${displayDate(selected.to)}`
+    : selected.from ? `Since ${displayDate(selected.from)}` : "All recorded dates";
   const compactRange = () => {
     if (period.period.preset !== "Custom") return period.period.preset;
     if (!selected.from || !selected.to) return "Custom";
@@ -183,14 +184,14 @@ export function DashboardStandingDateRange() {
   return <div className="dashboard-standing-period">
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger className="dashboard-standing-filter-trigger" disabled={!period.ready}
-        aria-label={`Site standing date range: ${period.period.preset === "Custom" ? "Custom, " : `${period.period.preset}, `}${fullRange}`}>
+        aria-label={`${label} date range: ${period.period.preset === "Custom" ? "Custom, " : `${period.period.preset}, `}${fullRange}`}>
         <CalendarDays size={16} aria-hidden="true" />
         <span>{compactRange()}</span>
         <ChevronDown size={15} aria-hidden="true" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="dashboard-standing-range-menu" align="end" sideOffset={6} collisionPadding={8}
-          aria-label="Site standing date range"
+          aria-label={`${label} date range`}
           onCloseAutoFocus={(event) => { if (openingCustom.current) { event.preventDefault(); openingCustom.current = false; } }}>
           {(["All time", "7 days", "30 days", "Custom"] as const).map((preset) =>
             <DropdownMenu.Item key={preset} className="dashboard-standing-range-option"
@@ -204,7 +205,7 @@ export function DashboardStandingDateRange() {
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
     <Modal open={customOpen} onClose={() => setCustomOpen(false)} title="Custom date range"
-      description="Choose the dates for Site standing." className="reporting-date-sheet dashboard-standing-sheet dashboard-standing-custom-dialog">
+      description={`Choose the dates for ${label}.`} className="reporting-date-sheet dashboard-standing-sheet dashboard-standing-custom-dialog">
       <div className="reporting-date-custom">
         <div className="reporting-date-field">
           <label htmlFor={`${fieldId}-from`}>From</label>

@@ -3,7 +3,7 @@ import { createSeed } from "../src/lib/seed";
 import { defaultMetricConfiguration } from "../src/lib/default-tracking";
 import { dashboardTotalOptions, visibleDashboardTotalIds } from "../src/lib/dashboard-totals";
 import { siteTrackingWorkspace, workspaceTrackingItems } from "../src/lib/tracking-workspace";
-import { acknowledgeMachineryUsageEntry, machineryOverviewRows, machineryUsageDrafts, machineryUsageForDate, machineryUsageMachines, machineryUsageTotals, machineryUsageUnitIsLocked, machineryUsageValues, pendingMachineryUsageDrafts } from "../src/lib/machinery-usage";
+import { acknowledgeMachineryUsageEntry, calculatedMeterUsage, machineryOverviewRows, machineryUsageDrafts, machineryUsageForDate, machineryUsageMachines, machineryUsageTotals, machineryUsageUnitIsLocked, machineryUsageValues, pendingMachineryUsageDrafts } from "../src/lib/machinery-usage";
 
 const setup = () => {
   const db = createSeed("data:image/png;base64,test");
@@ -14,6 +14,13 @@ const setup = () => {
 };
 
 describe("Machinery Usage", () => {
+  it("calculates decimal meter usage and leaves invalid or incomplete readings blank", () => {
+    expect(calculatedMeterUsage("56", "58.25")).toBe(2.25);
+    expect(calculatedMeterUsage("0", "0")).toBe(0);
+    expect(calculatedMeterUsage("", "58")).toBeNull();
+    expect(calculatedMeterUsage("56", "55")).toBeNull();
+    expect(calculatedMeterUsage("-1", "58")).toBeNull();
+  });
   it("shows every site machine, separates historical units, and distinguishes zero from no usage", () => {
     const { db, site, excavator } = setup();
     const definition = defaultMetricConfiguration(db, site, "daily-machinery-usage");
@@ -52,7 +59,7 @@ describe("Machinery Usage", () => {
     const draft = machineryUsageDrafts(db, site, "2026-11-09")[1];
     expect(() => machineryUsageValues({ ...draft, status: "Used", method: "Direct entry", quantity: "0" }, "2026-11-09")).toThrow(/Choose Hours or Kilometres/);
     expect(machineryUsageValues({ ...draft, status: "Used", method: "Direct entry", unit: "Kilometres", quantity: "0" }, "2026-11-09").quantity).toBe("0");
-    expect(() => machineryUsageValues({ ...draft, status: "Used", unit: "Hours", opening: "1254", closing: "1248" }, "2026-11-09")).toThrow(/Closing reading is below opening/);
+    expect(() => machineryUsageValues({ ...draft, status: "Used", unit: "Hours", opening: "1254", closing: "1248" }, "2026-11-09")).toThrow(/Closing meter must be greater than or equal to opening meter/);
     expect(() => machineryUsageValues({ ...draft, status: "Used", method: "Direct entry", unit: "Hours", quantity: "-1" }, "2026-11-09")).toThrow(/zero or greater/);
   });
 

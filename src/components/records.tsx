@@ -1,6 +1,6 @@
 "use client";
 import { SmartSelect } from "./smart-select";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown, Pencil, Trash2, Eye, Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -44,6 +44,8 @@ import { MaterialRecordDetails } from "./material-record-details";
 import { defaultExtraParameters } from "@/lib/default-tracking";
 import { recordDefinition } from "@/lib/versioned-tracking";
 import { defaultTrackingValue } from "./tracking-display";
+import { dieselAmount } from "@/lib/diesel-amount";
+import { DashboardStandingDateRange } from "./reporting-period";
 import type { TimedEntry } from "@/lib/entry-edit-window";
 type Kind = "machines" | "diesel" | "employees" | "labour" | "transactions";
 type Row =
@@ -60,7 +62,7 @@ const titles: Record<Kind, [string, string, string]> = {
   ],
   diesel: [
     "Diesel Log",
-    "Record diesel filled and its cost.",
+    "View and record diesel entries for this site.",
     "Diesel Entry",
   ],
   employees: [
@@ -197,6 +199,7 @@ export function RecordDetails({
                 "legacyAreaMissing",
                 "trackingValues",
                 "trackingDefinition",
+                ...("litres" in row ? ["costPerLitre", "amount"] : []),
               ].includes(k),
           )
           .map(([k, v]) => (
@@ -217,7 +220,7 @@ export function RecordDetails({
         {"litres" in row && (
           <div>
             <dt>Total cost</dt>
-            <dd>{money(row.litres * row.costPerLitre)}</dd>
+            <dd>{dieselAmount(row) === null ? "—" : money(dieselAmount(row)!)}</dd>
           </div>
         )}
       </dl>
@@ -266,7 +269,9 @@ export function RecordsPage({
   const legacyOnly=useLegacyHistory();
   const [area, setArea] = useState("");
   const [search, setSearch] = useState("");
-  const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
+  const { from, to, outsideBoundary, minimumDate, period, setPeriod } = useReportingPeriod();
+  useEffect(() => { if (kind === "diesel" && period.preset === "Today") setPeriod({ preset: "All time" }); }, [kind, period.preset, setPeriod]);
   const [machine, setMachine] = useState("");
   const [typeFilter, setTypeFilter] = useState({ projectId, type: "" });
   const type = typeFilter.projectId === projectId ? typeFilter.type : "";
@@ -274,6 +279,7 @@ export function RecordsPage({
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [deleting, setDeleting] = useState<Row | null>(null);
   const [view, setView] = useState<Row | null>(null);
+  const detailWindow = useEntryWindow(view && "date" in view ? view : undefined, kind === "diesel");
   const [deleteBusy, setDeleteBusy] = useState(false);
   const siteMachineTypes = machineTypesForSite(db.machines, projectId);
   const selectedType =
@@ -350,11 +356,8 @@ export function RecordsPage({
         ("machineId" in r && machineFor(r.machineId)?.type === selectedType),
     )
     .filter((r) => !material || ("material" in r && r.material === material))
-    .sort((a, b) =>
-      ("date" in b ? b.date : b.createdAt).localeCompare(
-        "date" in a ? a.date : a.createdAt,
-      ),
-    );
+    .sort((a, b) => (sortOrder === "oldest" && kind === "diesel" ? -1 : 1) *
+      ("date" in b ? b.date : b.createdAt).localeCompare("date" in a ? a.date : a.createdAt));
   const actions = (r: Row) => (
     <CompactRecordActions
       name={"name" in r ? r.name : `${singular.toLowerCase()} ${"date" in r ? displayDate(r.date) : "record"}`}
@@ -431,22 +434,16 @@ export function RecordsPage({
                   title: "Date",
                   render: (r) => displayDate((r as DieselLog).date),
                 },
-                { title: "Machine", render: (r) => <strong>{machineFor((r as DieselLog).machineId)?.name || "Historical machine"}</strong> },
+                { title: "Machine", render: (r) => machineFor((r as DieselLog).machineId)?.name || "Historical machine" },
                 {
-                  title: "Diesel filled",
+                  title: "Quantity",
                   className: "numeric-column",
                   render: (r) => `${number((r as DieselLog).litres)} L`,
                 },
                 {
-                  title: "Amount (₹)",
+                  title: "Amount",
                   className: "numeric-column",
-                  render: (r) => (
-                    <strong>
-                      {money(
-                        (r as DieselLog).litres * (r as DieselLog).costPerLitre,
-                      )}
-                    </strong>
-                  ),
+                  render: (r) => { const amount = dieselAmount(r as DieselLog); return amount === null ? "—" : money(amount); },
                 },
               ]
             : [
@@ -476,15 +473,15 @@ export function RecordsPage({
                   render: (r) => units[(r as MaterialTransaction).material],
                 },
               ];
-  if (kind === "machines") columns.push({ title: "", className: "machine-view-column", render: (row) =>
-    <Button type="button" variant="secondary" aria-label={`View ${(row as Machine).name}`} onClick={() => setView(row)}>View</Button> });
+  if (kind === "machines" || kind === "diesel") columns.push({ title: "", className: "machine-view-column", render: (row) =>
+    <Button type="button" variant="secondary" aria-label={kind === "machines" ? `View ${(row as Machine).name}` : `View diesel entry on ${displayDate((row as DieselLog).date)}`} onClick={() => setView(row)}>View</Button> });
   else columns.push({ title: "Actions", render: actions });
   return (
-    <>
+    <div className={kind === "diesel" ? "diesel-page" : undefined}>
       <PageHeading
         title={title}
         description={description}
-        action={["diesel", "labour", "transactions"].includes(kind)
+        action={kind === "diesel" ? !legacyOnly && writable && <Button onClick={add}><Plus size={16} />Add record</Button> : ["labour", "transactions"].includes(kind)
           ? <WorkspaceHeaderControls action={!legacyOnly && writable && <Button onClick={add}><Plus size={16} />Add {singular}</Button>} />
           : !legacyOnly && writable && <Button onClick={add}><Plus size={16} />{kind === "machines" ? "Add machine" : `Add ${singular}`}</Button>}
       />
@@ -513,24 +510,8 @@ export function RecordsPage({
         <SearchInput
           value={search}
           onChange={setSearch}
-          placeholder={kind === "diesel" ? "Search diesel records…" : `Search ${title.toLowerCase()}…`}
+          placeholder={kind === "diesel" ? "Search records…" : `Search ${title.toLowerCase()}…`}
         />
-        {kind === "diesel" && (
-          <SmartSelect
-            aria-label="Filter machine"
-            value={machine}
-            onChange={(e) => setMachine(e.target.value)}
-          >
-            <option value="">All machines</option>
-            {db.machines
-              .filter((m) => m.projectId === projectId)
-              .map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-          </SmartSelect>
-        )}
         {kind === "transactions" && (
           <SmartSelect
             aria-label="Filter type"
@@ -558,6 +539,10 @@ export function RecordsPage({
           </SmartSelect>
         )}
       </div>
+      {kind === "diesel" && <div className="diesel-toolbar-actions"><DashboardStandingDateRange label="Diesel Log" />
+        <SmartSelect aria-label="Sort diesel records" value={sortOrder} onChange={event => setSortOrder(event.target.value as "newest" | "oldest")}>
+          <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
+        </SmartSelect></div>}
       </div>
       {from && to && from > to && (
         <p className="error-message">
@@ -565,10 +550,10 @@ export function RecordsPage({
         </p>
       )}
       <Table
-        key={`${search}-${from}-${to}-${machine}-${selectedType}-${material}`}
+        key={`${search}-${from}-${to}-${machine}-${selectedType}-${material}-${sortOrder}`}
         className={kind === "machines" ? "machinery-records-table" : kind === "diesel" ? "diesel-record-table" : kind === "transactions" ? "tracking-record-table material-record-table" : "tracking-record-table"}
         showAdditionalFields={!(["machines", "diesel"] as Kind[]).includes(kind)}
-        footerOutside={kind === "machines"}
+        footerOutside={kind === "machines" || kind === "diesel"}
         recordNoun={kind === "machines" ? "machine" : "record"}
         rows={rows}
         recordList={{
@@ -585,10 +570,10 @@ export function RecordsPage({
             title={machineName?.name ?? "Unknown machine"}
             date={displayDate(entry.date)}
             fields={[
-              { label: "Diesel filled", value: `${number(entry.litres)} L` },
-              { label: "Amount (₹)", value: money(entry.litres * entry.costPerLitre) },
+              { label: "Quantity", value: `${number(entry.litres)} L` },
+              { label: "Amount", value: dieselAmount(entry) === null ? "—" : money(dieselAmount(entry)!) },
             ]}
-            actions={<CompactRecordActions name={`diesel entry ${displayDate(entry.date)}`} record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined} onDelete={writable ? () => setDeleting(entry) : undefined} />}
+            actions={<Button type="button" variant="secondary" onClick={() => setView(entry)}>View</Button>}
           />;
         } : (row) => {
           if (kind === "machines") {
@@ -624,7 +609,7 @@ export function RecordsPage({
           : undefined}
         action={
           !legacyOnly && writable ? <Button variant="secondary" onClick={add}>
-            {kind === "machines" ? "Add machine" : `Add ${singular}`}
+            {kind === "machines" ? "Add machine" : kind === "diesel" ? "Add record" : `Add ${singular}`}
           </Button> : undefined
         }
       />
@@ -652,7 +637,7 @@ export function RecordsPage({
           projectId={projectId}
           companyId={companyId}
           record={editing === "new" ? undefined : editing}
-          title={`${editing === "new" ? "Add" : "Edit"} ${singular}`}
+          title={kind === "diesel" ? `${editing === "new" ? "Add" : "Edit"} record` : `${editing === "new" ? "Add" : "Edit"} ${singular}`}
           onClose={() => setEditing(null)}
         />
       )}
@@ -693,8 +678,11 @@ export function RecordsPage({
           actions={kind === "machines" && writable ? <>
             <Button type="button" variant="secondary" onClick={() => { setEditing(view); setView(null); }}>Edit machine</Button>
             <Button type="button" variant="danger" onClick={() => { setDeleting(view); setView(null); }}>Delete machine</Button>
+          </> : kind === "diesel" && writable && !detailWindow.locked ? <>
+            <Button type="button" variant="secondary" onClick={() => { setEditing(view); setView(null); }}>Edit record</Button>
+            <Button type="button" variant="danger" onClick={() => { setDeleting(view); setView(null); }}>Delete record</Button>
           </> : undefined} />
       )}
-    </>
+    </div>
   );
 }

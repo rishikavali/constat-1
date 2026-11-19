@@ -340,7 +340,7 @@ export function projectVersionedEntries(
       continue;
     if (
       id === "diesel" &&
-      (Number(values.litres) <= 0 || Number(values.costPerLitre) <= 0)
+      (Number(values.litres) <= 0 || Number(values.costPerLitre) < 0)
     )
       continue;
     Object.assign(values, {

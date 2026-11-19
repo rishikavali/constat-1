@@ -26,6 +26,13 @@ export type MachineryUsageDraft = {
   saved?: VersionedTrackingEntry;
 };
 
+export function calculatedMeterUsage(openingText: string, closingText: string): number | null {
+  if (!openingText.trim() || !closingText.trim()) return null;
+  const opening = Number(openingText), closing = Number(closingText);
+  if (!Number.isFinite(opening) || !Number.isFinite(closing) || opening < 0 || closing < opening) return null;
+  return Math.round((closing - opening) * 1_000_000) / 1_000_000;
+}
+
 export function machineryUsageEntries(db: Database, projectId: string) {
   return db.defaultTrackingEntries.filter(row => row.projectId === projectId && row.metricId === MACHINERY_USAGE_METRIC);
 }
@@ -87,8 +94,8 @@ export function machineryUsageValues(draft: MachineryUsageDraft, date: string): 
   if (draft.method === "Meter readings") {
     const opening = numeric(draft.opening, "Opening reading");
     const closing = numeric(draft.closing, "Closing reading");
-    if (closing < opening) throw new Error(`Closing reading is below opening for ${draft.machineName}. Check the meter or choose Direct entry if it was replaced.`);
-    const quantity = Math.round((closing - opening) * 1_000_000) / 1_000_000;
+    if (closing < opening) throw new Error(`Closing meter must be greater than or equal to opening meter for ${draft.machineName}.`);
+    const quantity = calculatedMeterUsage(String(opening), String(closing))!;
     return { ...common, method: draft.method, unit: draft.unit, opening: String(opening), closing: String(closing), quantity: String(quantity) };
   }
   const quantity = numeric(draft.quantity, "Usage");

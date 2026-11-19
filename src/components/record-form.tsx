@@ -19,12 +19,13 @@ import { TrackingDefinitionProvider, useLegacyHistory } from "./tracking-display
 import { materialEntryPayload } from "@/lib/material-entry";
 import { defaultMetricConfiguration, defaultMetricForRecord, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
 import { DefaultTrackingFields } from "./default-tracking-fields";
-import { today, money, number } from "@/lib/format";
+import { today, number } from "@/lib/format";
 import { displayDate } from "@/lib/format";
 import { dieselEntryMeterUnit, dieselMeterHistory, dieselMeterReadingLabel, lowerMeterReadingWarning, meterUnitPhrase, previousDieselMeterReading } from "@/lib/diesel-meter";
 import type { DieselLog } from "@/lib/models";
 import { newId } from "@/lib/id";
 import { inventory } from "@/lib/statistics";
+import { dieselAmount } from "@/lib/diesel-amount";
 import { useStore } from "./store";
 import { Button, Field, Modal, ModalDismiss } from "./ui";
 import { PhotoUpload } from "./photo-upload";
@@ -80,6 +81,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
     for (const [key, value] of Object.entries(record))
       if (typeof value === "string" || typeof value === "number")
         initial[key] = value;
+  if (collection === "diesel" && record) initial.amount = dieselAmount(record as DieselLog) ?? "";
   const [id] = useState(() => record?.id ?? newId());
   function payload(values: FormValues) {
     const stamp = new Date().toISOString();
@@ -96,6 +98,9 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
       Object.assign(data, projectEntryPayload(data, record as Project | undefined));
     if (collection === "diesel") {
       data.legacyMissingBill = false;
+      const amount = Number(values.amount);
+      const litres = Number(values.litres);
+      data.costPerLitre = Number.isFinite(amount) && Number.isFinite(litres) && litres > 0 ? amount / litres : 0;
       const machineId = String(values.machineId ?? "");
       const machine = db.machines.find((row) => row.projectId === projectId && row.id === machineId);
       data.meterUnit = dieselEntryMeterUnit(machine, configuredMeterUnit, machineId, record as DieselLog | undefined);
@@ -292,6 +297,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
         type={f.type ?? "text"}
         {...(f.key === "date" ? window.dateProps : {})}
         step={f.key === "count" ? "1" : "any"}
+        min={collection === "diesel" && ["litres", "amount"].includes(f.key) ? "0" : undefined}
         placeholder={f.key === "quantity" && collection === "transactions" ? "Enter quantity" : f.placeholder ?? (f.type === "number" ? "0" : undefined)}
         {...register(f.key, { valueAsNumber: f.type === "number" })}
       />
@@ -341,21 +347,6 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
               fields={visibleFields.map((f) => ({ id: f.key, required: !f.optional, node: renderField(f) }))} />
           ) : visibleFields.map(renderField)}
           {metricConfig && <DefaultTrackingFields config={metricConfig} values={trackingValues} onChange={setTrackingValues} isNew={!record}/>}
-          {collection === "diesel" && (
-            <div className="calculation">
-              <span>
-                {number(Number(values.litres) || 0)} L ×{" "}
-                {money(Number(values.costPerLitre) || 0)}/L
-              </span>
-              <strong>
-                {money(
-                  (Number(values.litres) || 0) *
-                    (Number(values.costPerLitre) || 0),
-                )}
-              </strong>
-              <small>Total diesel cost · calculated automatically</small>
-            </div>
-          )}
           {collection === "storeUsage" && (
             <p className="hint">
               Daily usage does not reduce owned inventory.
