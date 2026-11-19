@@ -4,6 +4,25 @@ test("Machines directory keeps management in details and remains readable on pho
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/work-log");
+  await expect(page.getByRole("heading", { name: "Work Sheet" })).toBeVisible();
+  const workSheetStyles = await page.evaluate(() => {
+    const style = (selector: string) => {
+      const element = document.querySelector(selector)!;
+      const computed = getComputedStyle(element);
+      return { font: computed.fontFamily, size: computed.fontSize, weight: computed.fontWeight,
+        line: computed.lineHeight, color: computed.color, background: computed.backgroundColor,
+        padding: computed.padding, height: Math.round(element.getBoundingClientRect().height) };
+    };
+    return {
+      title: style(".work-sheet-page h1"), subtitle: style(".work-sheet-page .page-heading p"),
+      add: style(".work-sheet-page .workspace-header-controls .btn"),
+      date: style(".work-sheet-page .dashboard-date-filter > select"),
+      heading: style(".work-sheet-page .work-value-table th"),
+      cell: style(".work-sheet-page .work-value-table .work-name"),
+      link: style(".work-sheet-page .work-item-open"),
+    };
+  });
   await page.goto("/machinery");
 
   await expect(page.getByRole("heading", { name: "Machines", exact: true })).toBeVisible();
@@ -21,27 +40,39 @@ test("Machines directory keeps management in details and remains readable on pho
       const element = document.querySelector(selector)!;
       const computed = getComputedStyle(element);
       return { font: computed.fontFamily, size: computed.fontSize, weight: computed.fontWeight,
-        height: Math.round(element.getBoundingClientRect().height), background: computed.backgroundColor };
+        line: computed.lineHeight, color: computed.color, background: computed.backgroundColor,
+        padding: computed.padding, border: computed.border,
+        height: Math.round(element.getBoundingClientRect().height) };
     };
     return {
       title: style(".machines-page h1"), subtitle: style(".machines-page .page-heading p"),
       search: style(".machines-page .machines-search input"), add: style(".machines-add-action"),
+      date: style(".machines-page .dashboard-standing-filter-trigger"),
       heading: style(".machinery-records-table th"), cell: style(".machinery-records-table td"),
       badge: style(".machine-status-badge"), view: style(".machine-view-column .btn"),
-      count: style(".machines-page .table-external-pagination"), footer: style("main .page-footer"),
+      count: style(".machines-page .table-external-pagination"),
+      table: style(".machines-page .machinery-records-table"),
       columnWidths: [...document.querySelectorAll(".machinery-records-table thead th")].map((element) => Math.round(element.getBoundingClientRect().width)),
     };
   });
-  expect(styles.title).toMatchObject({ size: "24px", weight: "600", height: 32 });
-  expect(styles.subtitle).toMatchObject({ size: "14px", weight: "400" });
-  expect(styles.search).toMatchObject({ size: "14px", weight: "400" });
-  expect(styles.add).toMatchObject({ size: "13px", weight: "500", height: 38 });
-  expect(styles.heading).toMatchObject({ size: "13px", weight: "500" });
-  expect(styles.cell).toMatchObject({ size: "14px", weight: "400", height: 48 });
-  expect(styles.badge).toMatchObject({ size: "12px", weight: "400", height: 22, background: "rgb(255, 255, 255)" });
-  expect(styles.view).toMatchObject({ size: "13px", weight: "500", height: 30, background: "rgb(255, 255, 255)" });
-  expect(styles.count).toMatchObject({ size: "12px", weight: "400" });
-  expect(styles.footer.size).toBe("11px");
+  expect(styles.title).toMatchObject(workSheetStyles.title);
+  expect(styles.subtitle).toMatchObject(workSheetStyles.subtitle);
+  expect(styles.search).toMatchObject({ size: workSheetStyles.subtitle.size, weight: workSheetStyles.subtitle.weight });
+  expect(styles.add).toMatchObject({ size: workSheetStyles.add.size, weight: workSheetStyles.add.weight, height: workSheetStyles.add.height, padding: workSheetStyles.add.padding });
+  expect(styles.date).toMatchObject({ size: workSheetStyles.date.size, weight: workSheetStyles.date.weight, height: workSheetStyles.date.height });
+  expect(styles.heading).toMatchObject({ size: workSheetStyles.heading.size, weight: workSheetStyles.heading.weight,
+    line: workSheetStyles.heading.line, color: workSheetStyles.heading.color, background: workSheetStyles.heading.background,
+    padding: workSheetStyles.heading.padding });
+  expect(styles.cell).toMatchObject({ size: workSheetStyles.cell.size, weight: workSheetStyles.cell.weight,
+    line: workSheetStyles.cell.line, color: workSheetStyles.cell.color, padding: workSheetStyles.cell.padding });
+  expect(Math.abs(styles.cell.height - workSheetStyles.cell.height)).toBeLessThanOrEqual(1);
+  expect(styles.badge).toMatchObject({ size: workSheetStyles.cell.size, weight: workSheetStyles.cell.weight, background: "rgba(0, 0, 0, 0)" });
+  expect(styles.view).toMatchObject({ size: workSheetStyles.link.size, weight: workSheetStyles.link.weight,
+    color: workSheetStyles.link.color, background: workSheetStyles.link.background });
+  expect(styles.count).toMatchObject({ size: workSheetStyles.subtitle.size, weight: workSheetStyles.subtitle.weight,
+    color: workSheetStyles.subtitle.color });
+  expect(styles.table.background).toBe("rgba(0, 0, 0, 0)");
+  expect(styles.table.border).toBe("0px none rgb(17, 18, 20)");
   expect([styles.title, styles.search, styles.add, styles.heading, styles.cell, styles.badge, styles.view].every((value) => value.font === styles.title.font)).toBe(true);
   expect(Math.max(...styles.columnWidths) - Math.min(...styles.columnWidths)).toBeLessThanOrEqual(1);
 
