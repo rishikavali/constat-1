@@ -404,6 +404,7 @@ function SupabaseMachineryPage({
             </Button> : undefined
           }
           columns={[
+            { title: "Sl. No.", render: (_row, index) => index + 1 },
             {
               title: "Machine",
               render: (machine) => machine.name,

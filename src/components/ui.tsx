@@ -448,7 +448,7 @@ export function Table<T extends { id: string }>({
   recordNoun = "record",
 }: {
   rows: T[];
-  columns: { id?: string; title: string; className?: string; render: (row: T) => React.ReactNode }[];
+  columns: { id?: string; title: string; className?: string; render: (row: T, index: number) => React.ReactNode }[];
   className?: string;
   empty?: string;
   emptyDescription?: string;
@@ -508,10 +508,10 @@ export function Table<T extends { id: string }>({
             </tr>
           </thead>
           <tbody>
-            {rows.slice(current * pageSize, current * pageSize + pageSize).map((row) => (
+            {rows.slice(current * pageSize, current * pageSize + pageSize).map((row, index) => (
               <tr key={row.id}>
                 {displayedColumns.map((c) => (
-                  <td key={c.id ?? c.title} className={clsx(c.className, c.title === "Actions" && "table-action-column")}>{c.render(row)}</td>
+                  <td key={c.id ?? c.title} className={clsx(c.className, c.title === "Actions" && "table-action-column")}>{c.render(row, current * pageSize + index)}</td>
                 ))}
               </tr>
             ))}

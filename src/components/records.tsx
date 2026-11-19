@@ -380,9 +380,10 @@ export function RecordsPage({
       onDelete={writable ? () => setDeleting(r) : undefined}
     />
   );
-  const columns: { title: string; className?: string; render: (r: Row) => React.ReactNode }[] =
+  const columns: { title: string; className?: string; render: (r: Row, index: number) => React.ReactNode }[] =
     kind === "machines"
       ? [
+          { title: "Sl. No.", render: (_row, index) => index + 1 },
           {
             title: "Machine",
             render: (r) => (r as Machine).name,

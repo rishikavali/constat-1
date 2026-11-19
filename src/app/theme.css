@@ -926,7 +926,7 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .tracking-workspace-group { border-radius: 7px; }
 .tracking-shell :not(.panel) > .empty-with-illustration { border: 1px solid var(--border); border-radius: 7px; }
 .tracking-shell .table-panel { min-width: 0; max-width: 100%; }
-/* Match the Work Sheet's open table and type within Machines only. */
+/* Machines directory */
 .tracking-shell .machines-page .page-heading { margin-bottom: 18px; }
 .tracking-shell .machines-page .page-heading > .dashboard-standing-period { margin-left: auto; }
 .tracking-shell .machines-page .dashboard-standing-filter-trigger { min-height: 38px; height: 38px; padding: 6px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); font-size: 12px; font-weight: 400; }
@@ -935,15 +935,18 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .machines-page .machines-search > .search-input { width: 100%; max-width: 320px; min-height: 38px; }
 .tracking-shell .machines-page .machines-search input { font-size: 12px; line-height: 18px; font-weight: 400; }
 .tracking-shell .machines-page .machines-add-action { flex: none; min-height: 38px; height: 38px; margin-left: auto; font-size: 12px; font-weight: 550; }
-.tracking-shell .machines-page .machinery-records-table { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.tracking-shell .machines-page .machinery-records-table { --machine-header: #f3f3f3; --machine-divider: #dedede; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .tracking-shell .machines-page .machinery-records-table .table-scroll { overflow-x: auto; border-radius: 0; }
 .tracking-shell .machines-page .machinery-records-table table { width: 100%; table-layout: fixed; white-space: normal; }
-.tracking-shell .machines-page .machinery-records-table :is(th, td) { width: 20%; padding: 10px 9px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
-.tracking-shell .machines-page .machinery-records-table th { padding-block: 8px; color: var(--text-subtle); font-weight: 600; background: var(--dashboard-panel, var(--surface)); }
+.tracking-shell .machines-page .machinery-records-table :is(th, td) { padding: 13px 17px; border-bottom: 1px solid var(--machine-divider); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.tracking-shell .machines-page .machinery-records-table th { padding-block: 12px; color: var(--foreground); font-weight: 600; background: var(--machine-header); }
 .tracking-shell .machines-page .machinery-records-table tbody td { background: transparent; font-weight: 400; }
 .tracking-shell .machines-page .machinery-records-table tbody tr:hover td { background: var(--surface-hover); }
-.tracking-shell .machines-page .machinery-records-table :is(th, td):nth-child(4),
-.tracking-shell .machines-page .machinery-records-table :is(th, td):nth-child(5) { text-align: center; }
+:root[data-theme="dark"] .machines-page .machinery-records-table { --machine-header: #151515; --machine-divider: #3a3a3a; }
+.tracking-shell .machines-page .machinery-records-table th:first-child { width: 4.75rem; white-space: nowrap; }
+.tracking-shell .machines-page .machinery-records-table td:nth-child(2) { font-weight: 600; }
+.tracking-shell .machines-page .machinery-records-table :is(th, td):nth-child(3) { text-align: right; }
+.tracking-shell .machines-page .machinery-records-table :is(th, td):nth-last-child(-n+2) { text-align: center; }
 .tracking-shell .machines-page .machinery-records-table .machine-view-column .btn { position: relative; min-height: 0; width: auto; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--foreground); font-size: 13px; line-height: 1.5; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
 .tracking-shell .machines-page .machinery-records-table .machine-view-column .btn::before { content: ""; position: absolute; inset: -8px -12px; }
 .tracking-shell .machines-page .machinery-records-table .machine-view-column .btn:hover { background: transparent; }
@@ -1119,7 +1122,7 @@ tbody tr:hover { background: var(--surface-hover); }
   .tracking-shell .workforce-overview-table :is(th, td) { padding: 10px 12px; }
 }
 @media (max-width: 600px) {
-  .tracking-shell .machines-page .machinery-records-table :is(th, td) { padding: 9px 5px; font-size: 11px; }
+  .tracking-shell .machines-page .machinery-records-table :is(th, td) { padding: 10px 5px; font-size: 11px; }
   .tracking-shell .machines-page .machine-status-badge,
   .tracking-shell .machines-page .machinery-records-table .machine-view-column .btn { font-size: 11px; }
 }
