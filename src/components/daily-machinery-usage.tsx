@@ -83,15 +83,16 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
     const sheet = sheets.find(row => row.date === requested);
     if (sheet) queueMicrotask(() => setView(sheet));
   }, [fleet.loading, fleet.error, sheets]);
+  const heading = <PageHeading title={config.name} description="View and record machine usage for this site."
+    action={<DashboardStandingDateRange label="Machinery Usage" />} />;
   if (fleet.loading || fleet.error) return <div className="daily-machinery-page">
-    <PageHeading title={config.name} description={config.description} />
+    {heading}
     {fleet.loading ? <p className="hint" role="status">Loading the site fleet…</p> :
       <div className="info-note" role="alert"><p>The site fleet could not be loaded. {fleet.error}</p>
         <Button variant="secondary" onClick={fleet.retry}>Retry</Button></div>}
   </div>;
   return <div className="daily-machinery-page">
-    <PageHeading title={config.name} description="View and record machine usage for this site."
-      action={<DashboardStandingDateRange label="Machinery Usage" />} />
+    {heading}
     <div className="machinery-usage-toolbar">
       <SearchInput value={search} onChange={setSearch} placeholder="Search records…" />
       {allowedToEdit && <Button onClick={() => setEditing({})}>+ Record usage</Button>}
