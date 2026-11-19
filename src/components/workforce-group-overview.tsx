@@ -65,6 +65,10 @@ function EmployeeAttendanceSummary({ projectId, item, from, to, period }: {
     ...(summary?.nonTechnical ?? []).map(person => ({ ...person, category: "Non-technical" })),
     ...(summary?.unknown ?? []).map(person => ({ ...person, category: "Unavailable" })),
   ].filter(person => person.present + person.absent > 0);
+  const totals = rows.reduce((total, person) => ({
+    present: total.present + person.present,
+    absent: total.absent + person.absent,
+  }), { present: 0, absent: 0 });
   return <CloudDomainGate domains={["workforce", "customTracking"]}>
     <section className="workforce-overview-card" aria-labelledby="workforce-overview-attendance">
       <SummaryHeading id="workforce-overview-attendance" label="Employee attendance" href={withReportingPeriod(item.href, period)} />
@@ -72,13 +76,20 @@ function EmployeeAttendanceSummary({ projectId, item, from, to, period }: {
         <div className="workforce-overview-feedback" role="alert">The attendance roster could not be loaded. {scopedRoster.error}
           <Button type="button" variant="secondary" onClick={() => { setRosterState(null); setAttempt(value => value + 1); }}>Retry</Button></div> :
         <div className="workforce-overview-table-wrap"><table className="workforce-overview-table">
-          <colgroup><col /><col /><col /><col /></colgroup>
-          <thead><tr><th scope="col">Employee</th><th scope="col">Category</th><th scope="col">Present (days)</th><th scope="col">Absent (days)</th></tr></thead>
-          <tbody>{rows.length ? rows.map(person => <tr key={person.id}>
+          <colgroup><col /><col /><col /><col /><col /></colgroup>
+          <thead><tr><th scope="col">Sl. No.</th><th scope="col">Employee</th><th scope="col">Category</th>
+            <th scope="col" className="workforce-overview-days">Present (days)</th>
+            <th scope="col" className="workforce-overview-days">Absent (days)</th></tr></thead>
+          <tbody>{rows.length ? rows.map((person, index) => <tr key={person.id}>
+            <td>{number(index + 1, 0)}</td>
             <th scope="row"><Link href={withReportingPeriod(item.href, period, person.id)}>{person.name}</Link></th>
             <td className="workforce-overview-category">{person.category}</td>
-            <td>{number(person.present, 0)}</td><td>{number(person.absent, 0)}</td>
-          </tr>) : <tr><td className="workforce-overview-empty" colSpan={4}>No attendance recorded in this period.</td></tr>}</tbody>
+            <td className="workforce-overview-days">{number(person.present, 0)}</td>
+            <td className="workforce-overview-days">{number(person.absent, 0)}</td>
+          </tr>) : <tr><td className="workforce-overview-empty" colSpan={5}>No attendance recorded in this period.</td></tr>}</tbody>
+          <tfoot><tr><th scope="row" colSpan={3}>Total employee-days</th>
+            <td className="workforce-overview-days">{number(totals.present, 0)}</td>
+            <td className="workforce-overview-days">{number(totals.absent, 0)}</td></tr></tfoot>
         </table></div>}
     </section>
   </CloudDomainGate>;
@@ -92,11 +103,11 @@ function LabourSummary({ projectId, item, from, to, period }: {
   return <CloudDomainGate domains={["workforce", "customTracking"]}>
     <section className="workforce-overview-card" aria-labelledby="workforce-overview-labour">
       <SummaryHeading id="workforce-overview-labour" label="Labour" href={withReportingPeriod(item.href, period)} />
-      <div className="workforce-overview-labour-scroll"><dl className="workforce-overview-labour-stats">
-        <div><dt>Total labour</dt><dd><strong>{number(summary.total, 0)}</strong><span>person-days</span></dd></div>
-        <div><dt>Recorded days</dt><dd><strong>{number(summary.recordedDays, 0)}</strong><span>days</span></dd></div>
-        <div><dt>Avg. labour per recorded day</dt><dd>{summary.average === null ? <strong>—</strong> : <><strong>{number(Math.round(summary.average * 10) / 10, 1)}</strong><span>people</span></>}</dd></div>
-      </dl></div>
+      <dl className="workforce-overview-labour-stats">
+        <div><dt>Total labour</dt><dd><strong>{number(summary.total, 0)}</strong> <span>{summary.total === 1 ? "person-day" : "person-days"}</span></dd></div>
+        <div><dt>Recorded days</dt><dd><strong>{number(summary.recordedDays, 0)}</strong> <span>{summary.recordedDays === 1 ? "day" : "days"}</span></dd></div>
+        <div><dt>Avg. per recorded day</dt><dd>{summary.average === null ? <strong>—</strong> : <><strong>{number(Math.round(summary.average * 10) / 10, 1)}</strong> <span>people</span></>}</dd></div>
+      </dl>
       {!summary.recordedDays && <p className="workforce-overview-empty-note">No labour records in this period.</p>}
     </section>
   </CloudDomainGate>;

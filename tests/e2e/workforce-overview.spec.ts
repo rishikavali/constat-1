@@ -1,50 +1,130 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { shiftDay, today } from "../../src/lib/format";
+import type { Database } from "../../src/lib/models";
 
-test("Workforce overview groups attendance and totals saved labour days", async ({ page }) => {
-  await page.goto("/demo-login");
-  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+const overviewPath = "/tracking-groups/Attendance";
+const description = "Attendance and labour summary.";
 
-  await page.goto("/non-technical-employees");
-  await page.getByRole("button", { name: "Add Employee" }).first().click();
-  const addEmployee = page.getByRole("dialog", { name: "Add Employee" });
-  await addEmployee.getByLabel("Name").fill("QA labour coordinator");
-  await addEmployee.getByLabel("Designation").fill("Labour coordinator");
-  await addEmployee.getByRole("button", { name: "Save record" }).click();
-  await expect(addEmployee).toHaveCount(0);
+async function descriptionStyle(paragraph: Locator, text: string) {
+  await expect(paragraph).toHaveText(text);
+  return paragraph.evaluate(element => {
+    const { fontFamily, fontSize, fontWeight, lineHeight, color } = getComputedStyle(element);
+    return { fontFamily, fontSize, fontWeight, lineHeight, color };
+  });
+}
 
-  await page.goto("/tracking-groups/Attendance");
-  await expect(page.getByRole("heading", { name: "Employee attendance" })).toBeVisible();
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("7 days");
-  const employeeTable = page.locator(".workforce-overview-table");
-  await expect(employeeTable.getByRole("row", { name: /Technical employees/ })).toBeVisible();
-  await expect(employeeTable.getByRole("row", { name: /Non-technical employees/ })).toBeVisible();
-  await expect(employeeTable.getByRole("row").filter({ hasText: "QA labour coordinator" })).toContainText("0");
-  await expect(employeeTable.getByRole("row").filter({ hasText: "Ravi Kumar" })).toContainText("7");
-  await expect(page.getByText("406 person-days")).toBeVisible();
-  await page.screenshot({ path: "/private/tmp/constat-workforce-overview-desktop.png", fullPage: true });
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("Today");
-  await expect(employeeTable.getByRole("row").filter({ hasText: "Ravi Kumar" })).toContainText("1");
-  await expect(page.getByText("63 workers")).toBeVisible();
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("7 days");
+async function chooseCustomPeriod(page: Page, from: string, to: string) {
+  await page.getByRole("button", { name: /^Workforce date range:/ }).click();
+  await page.getByRole("menuitem", { name: "Custom", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Custom date range" });
+  await dialog.getByLabel("From").fill(from);
+  await dialog.getByLabel("To").fill(to);
+  await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
 
-  await page.reload();
-  await expect(employeeTable.getByRole("row").filter({ hasText: "QA labour coordinator" })).toBeVisible();
-  await page.getByRole("link", { name: /View attendance/ }).click();
-  await expect(page).toHaveURL(/\/attendance$/);
-  await page.goBack();
-  await page.getByRole("link", { name: /View labour records/ }).click();
-  await expect(page).toHaveURL(/\/labour$/);
+for (const width of [1440, 390]) {
+  test(`Workforce matches Work Sheet typography and carries filtered summaries at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    await page.addInitScript(() => {
+      let previous: string | null | undefined;
+      new MutationObserver(() => {
+        const paragraph = document.querySelector(".workforce-overview-page-heading .page-heading p");
+        if (paragraph && paragraph.textContent !== previous) {
+          previous = paragraph.textContent;
+          performance.mark("workforce-description", { detail: previous });
+        }
+      }).observe(document, { subtree: true, childList: true, characterData: true });
+    });
+    await page.goto("/demo-login");
+    await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
 
-  await page.goto("/tracking-groups/Attendance");
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: "/private/tmp/constat-workforce-overview-mobile.png", fullPage: true });
-  await page.evaluate(() => localStorage.setItem("constat.appearance.v1", "dark"));
-  await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: "/private/tmp/constat-workforce-overview-mobile-dark.png", fullPage: true });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.screenshot({ path: "/private/tmp/constat-workforce-overview-desktop-dark.png", fullPage: true });
-});
+    const days = Array.from({ length: 7 }, (_, index) => shiftDay(today(), index - 7));
+    const employeeId = await page.evaluate(days => {
+      const key = "constat.database.v1";
+      const db: Database = JSON.parse(localStorage.getItem(key)!);
+      const employees = db.employees.slice(0, 5);
+      employees.forEach((employee, index) => {
+        employee.employeeType = index < 2 ? "Technical" : "Non-Technical";
+      });
+      db.attendance = days.flatMap((date, dayIndex) => employees.map((employee, index) => ({
+        ...db.attendance[0], id: `attendance-${date}-${employee.id}`, date,
+        employeeId: employee.id, status: dayIndex === 0 && index >= 2 ? "Absent" : "Present",
+      })));
+      db.labour = [9, 8, 8, 8, 0].map((count, index) => ({
+        ...db.labour[0], id: `labour-${days[index]}`, date: days[index], count,
+      }));
+      localStorage.setItem(key, JSON.stringify(db));
+      return employees[1].id;
+    }, days);
+
+    await page.goto("/work-log");
+    const workSheetStyle = await descriptionStyle(page.locator(".work-sheet-page .page-heading p"), "Review work executed by item.");
+    await page.goto(overviewPath);
+    const workforceDescription = page.locator(".workforce-overview-page-heading .page-heading p");
+    expect(await descriptionStyle(workforceDescription, description)).toEqual(workSheetStyle);
+    expect(await page.evaluate(() => performance.getEntriesByName("workforce-description")
+      .map(mark => (mark as PerformanceMark).detail))).toEqual([description]);
+
+    const attendance = page.getByRole("region", { name: "Employee attendance" });
+    const table = attendance.getByRole("table");
+    const body = table.locator("tbody");
+    const footer = table.locator("tfoot");
+    const labour = page.getByRole("region", { name: "Labour", exact: true });
+    const stats = labour.locator("dd");
+    await expect(table.getByRole("columnheader")).toHaveText(["Sl. No.", "Employee", "Category", "Present (days)", "Absent (days)"]);
+    await expect(body.locator("td:first-child")).toHaveText(["1", "2", "3", "4", "5"]);
+    await expect(body.locator(".workforce-overview-category")).toHaveText(["Technical", "Technical", "Non-technical", "Non-technical", "Non-technical"]);
+    await expect(body.getByText("Arjun Patel", { exact: true })).toHaveCount(0);
+    await expect(footer.getByRole("rowheader")).toHaveText("Total employee-days");
+    await expect(footer.getByRole("cell")).toHaveText(["32", "3"]);
+    await expect(labour.locator("dt")).toHaveText(["Total labour", "Recorded days", "Avg. per recorded day"]);
+    await expect(stats).toHaveText(["33 person-days", "5 days", "6.6 people"]);
+    expect(await stats.evaluateAll(figures => figures.every(figure => {
+      const [value, unit] = figure.children;
+      return unit.getBoundingClientRect().top < value.getBoundingClientRect().bottom;
+    }))).toBe(true);
+    await expect(table.getByRole("columnheader", { name: "Present (days)" })).toHaveCSS("text-align", "right");
+    await expect(footer.getByRole("cell").last()).toHaveCSS("text-align", "right");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const screenshot = testInfo.outputPath("workforce.png");
+    await page.screenshot({ path: screenshot, fullPage: true, animations: "disabled" });
+    await testInfo.attach(`workforce-${width}`, { path: screenshot, contentType: "image/png" });
+
+    const from = days[4], to = days[6];
+    await chooseCustomPeriod(page, from, to);
+    await expect(footer.getByRole("cell")).toHaveText(["15", "0"]);
+    await expect(stats).toHaveText(["0 person-days", "1 day", "0 people"]);
+    const period = `period=Custom&from=${from}&to=${to}`;
+    await body.getByRole("link", { name: "Ananya Reddy" }).click();
+    await expect(page).toHaveURL(`/attendance?${period}&employeeId=${employeeId}`);
+    await expect(page.getByRole("status").filter({ hasText: "Employee:" })).toContainText("Ananya Reddy");
+    await page.goBack();
+    await attendance.getByRole("link", { name: "Employee attendance" }).click();
+    await expect(page).toHaveURL(`/attendance?${period}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Daily Attendance" })).toBeVisible();
+    await page.goBack();
+    await labour.getByRole("link", { name: "Labour", exact: true }).click();
+    await expect(page).toHaveURL(`/labour?${period}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Labour Count / Day" })).toBeVisible();
+    await page.goBack();
+
+    await chooseCustomPeriod(page, today(), today());
+    await expect(table).toContainText("No attendance recorded in this period.");
+    await expect(footer.getByRole("cell")).toHaveText(["0", "0"]);
+    await expect(stats).toHaveText(["0 person-days", "0 days", "—"]);
+    await page.reload();
+    await expect(stats).toHaveText(["0 person-days", "0 days", "—"]);
+    expect(await descriptionStyle(workforceDescription, description)).toEqual(workSheetStyle);
+
+    await page.evaluate(() => localStorage.setItem("constat.appearance.v1", "dark"));
+    await page.goto("/work-log");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const darkWorkSheetStyle = await descriptionStyle(page.locator(".work-sheet-page .page-heading p"), "Review work executed by item.");
+    await page.goto(overviewPath);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    expect(await descriptionStyle(workforceDescription, description)).toEqual(darkWorkSheetStyle);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
