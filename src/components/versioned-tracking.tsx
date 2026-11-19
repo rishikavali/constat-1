@@ -3,6 +3,7 @@ import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { businessDay } from "@/lib/entry-edit-window";
 import { RowActions } from "./records";
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
   defaultMetricConfiguration,
@@ -63,6 +64,7 @@ export function VersionedTrackingPage({
   projectId: string;
   legacy: React.ReactNode;
 }) {
+  const searchParams = useSearchParams();
   const { db, role, readOnly } = useStore(),
     config = defaultMetricConfiguration(db, projectId, id);
   const entries = db.defaultTrackingEntries.filter(
@@ -84,6 +86,9 @@ export function VersionedTrackingPage({
   const compactTarget = compactTrackingIds.has(id);
   const dated = datedTrackingIds.has(id);
   const visibleEntries = entries.filter((entry) => !dated || inRange(entry.date, from, to)).toSorted((a, b) => b.date.localeCompare(a.date));
+  // The dedicated attendance view combines standard and configured marks for
+  // one employee, including the latest saved update for each date.
+  if (id === "attendance" && searchParams.get("employeeId")) return legacy;
   if (
     !flexibleTemplate(config) &&
     !entries.length &&

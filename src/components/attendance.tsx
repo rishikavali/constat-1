@@ -1,7 +1,7 @@
 "use client";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { businessDay, entryTimeError, entryWindowLocked } from "@/lib/entry-edit-window";
-import { recordDefinition } from "@/lib/versioned-tracking";
+import { projectVersionedEntries, recordDefinition } from "@/lib/versioned-tracking";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -79,7 +79,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
   const rosterError = needsRoster && storeMode === "supabase" && cloudRoster?.scope === rosterScope ? cloudRoster.error : "";
   const people: AttendancePerson[] = needsRoster
     ? storeMode === "supabase" ? cloudRoster?.scope === rosterScope ? cloudRoster.people : [] : repo.attendanceRoster(projectId)
-    : db.employees.filter(employee => employee.projectId === projectId);
+    : (employeeId ? projectVersionedEntries(db).employees : db.employees).filter(employee => employee.projectId === projectId);
   const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
   const attendanceRecords = employeeId
     ? savedAttendanceMarks(db, projectId, "", "").entries.filter(row => row.employeeId === employeeId)
