@@ -1,58 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { createLocalOwnerFixture } from "./local-owner-fixture";
 
-test("Machinery Usage keeps its heading while the registered fleet loads or fails", async ({ page }) => {
-  await createLocalOwnerFixture(page, "Fleet navigation QA");
-  const description = "View and record machine usage for this site.";
-  const heading = page.locator(".daily-machinery-page .page-heading");
-  const request = "**/rest/v1/rpc/daily_usage_fleet";
-  let release!: () => void;
-  const pending = new Promise<void>(resolve => { release = resolve; });
-  await page.route(request, async route => {
-    await pending;
-    await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ message: "Fleet temporarily unavailable" }) });
-  });
-  try {
-    await page.goto("/daily-machinery-usage");
-    await expect(page.getByText("Loading the site fleet…")).toBeVisible();
-    expect(await heading.locator("h1").innerText()).toBe("Machinery Usage");
-    expect(await heading.locator("p").innerText()).toBe(description);
-  } finally {
-    release();
-  }
-  await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
-  await expect(heading.locator("p")).toHaveText(description);
-  await page.unroute(request);
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(page.getByRole("button", { name: /Record usage/ })).toBeVisible();
-  await expect(heading.locator("p")).toHaveText(description);
-  const sidebar = page.locator("#workspace-sidebar");
-  await sidebar.getByRole("button", { name: "Expand Machinery" }).click();
-  const machines = sidebar.getByRole("link", { name: "Machines", exact: true });
-  const usage = sidebar.getByRole("link", { name: "Machinery Usage", exact: true });
-  await machines.click();
-  let finishFleet!: () => void;
-  const delayed = new Promise<void>(resolve => { finishFleet = resolve; });
-  await page.route(request, async route => {
-    await delayed;
-    await route.fulfill({ json: [] });
-  });
-  try {
-    await usage.click();
-    await expect(page.getByText("Loading the site fleet…")).toBeVisible();
-    await expect(heading.locator("p")).toHaveText(description);
-    await machines.click();
-  } finally {
-    finishFleet();
-  }
-  await expect(page.locator(".machines-page .page-heading p")).toHaveText("Manage the machines available at this site.");
-  await usage.click();
-  await expect(page.getByRole("button", { name: /Record usage/ })).toBeVisible();
-  await expect(heading.locator("p")).toHaveText(description);
-});
-
-test("the usage register looks the same on direct, sidebar and history navigation", async ({ page }, testInfo) => {
-  await createLocalOwnerFixture(page, "Fleet register QA");
+async function saveUsageFixture(page: Page, daysAgo = 0) {
   await page.goto("/machinery");
   await page.getByRole("button", { name: "Add machine", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
@@ -63,11 +12,91 @@ test("the usage register looks the same on direct, sidebar and history navigatio
   await expect(dialog).toBeHidden();
   await page.goto("/daily-machinery-usage");
   await page.getByRole("button", { name: "Record usage" }).click();
-  await dialog.getByRole("combobox", { name: /Machine/ }).selectOption({ label: "QA mixer" });
+  const date = dialog.getByLabel("Date", { exact: false });
+  const earlier = new Date(`${await date.inputValue()}T12:00:00Z`);
+  earlier.setUTCDate(earlier.getUTCDate() - daysAgo);
+  const day = earlier.toISOString().slice(0, 10);
+  await date.fill(day);
+  const picker = dialog.getByRole("combobox", { name: /Machine/ });
+  const machineId = await picker.selectOption({ label: "QA mixer" });
   await dialog.getByLabel(/Opening meter/).fill("10");
   await dialog.getByLabel(/Closing meter/).fill("18");
   await dialog.getByRole("button", { name: "Save usage" }).click();
   await expect(dialog).toBeHidden();
+  await expect(page.locator(".machinery-usage-records-table")).toContainText("8 h");
+  return { day, machineId: machineId[0] };
+}
+
+test("saved usage remains usable while the fleet loads and after a fleet error", async ({ page }) => {
+  await createLocalOwnerFixture(page, "Fleet navigation QA");
+  const { day, machineId } = await saveUsageFixture(page, 1);
+  const description = "View and record machine usage for this site.";
+  const heading = page.locator(".daily-machinery-page .page-heading");
+  const row = page.locator(".machinery-usage-records-table").getByRole("row", { name: /QA mixer/ });
+  const view = page.getByRole("dialog", { name: /Machinery Usage ·/ });
+  const add = page.getByRole("dialog", { name: "Record usage", exact: true });
+  const edit = page.getByRole("dialog", { name: "Edit usage", exact: true });
+  const request = "**/rest/v1/rpc/daily_usage_fleet";
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route(request, async route => {
+    await pending;
+    await route.fulfill({ status: 503, json: { message: "Fleet temporarily unavailable" } });
+  });
+  const fleetStarted = page.waitForRequest(request);
+  try {
+    await page.goto("/daily-machinery-usage?period=All+time");
+    await fleetStarted;
+    await expect(row).toContainText("8 h");
+    await expect(heading.locator("p")).toHaveText(description);
+    const search = page.getByPlaceholder("Search records…");
+    await search.fill("unmatched machine");
+    await expect(page.getByText("No matching records")).toBeVisible();
+    await search.fill("QA mixer");
+    await row.getByRole("button", { name: /View QA mixer usage/ }).click();
+    await expect(view).toContainText("10 → 18 h");
+    await view.getByRole("button", { name: "Edit usage", exact: true }).click();
+    await expect(edit.getByRole("status")).toHaveText("Loading the site fleet…");
+    await expect(edit.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+    await edit.getByRole("button", { name: "Cancel" }).click();
+    await expect(edit).toBeHidden();
+    await page.getByRole("button", { name: "Record usage", exact: true }).click();
+    await expect(add.getByRole("status")).toHaveText("Loading the site fleet…");
+  } finally {
+    release();
+  }
+  await expect(add.getByRole("alert")).toContainText("Fleet temporarily unavailable");
+  await add.getByRole("button", { name: "Cancel" }).click();
+  await expect(add).toBeHidden();
+  await expect(row).toContainText("8 h");
+  await expect(heading.locator("p")).toHaveText(description);
+  await page.goto(`/daily-machinery-usage?machineId=${machineId}&period=Custom&from=${day}&to=${day}&viewDate=${day}`);
+  await expect(view).toContainText("10 → 18 h");
+  await view.getByRole("button", { name: "Edit usage", exact: true }).click();
+  await expect(edit.getByRole("alert")).toContainText("Fleet temporarily unavailable");
+  await edit.getByRole("button", { name: "Cancel" }).click();
+  await expect(edit).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Machinery Usage date range: Custom,/ })).toBeVisible();
+  await expect(page.locator(".machinery-register-filter")).toContainText("QA mixer");
+  await expect(row).toContainText("8 h");
+  await page.getByRole("button", { name: "Record usage", exact: true }).click();
+  await expect(add.getByRole("alert")).toContainText("Fleet temporarily unavailable");
+  await page.unroute(request);
+  await add.getByRole("button", { name: "Retry", exact: true }).click();
+  const picker = add.getByRole("combobox", { name: /Machine/ });
+  await picker.selectOption({ label: "QA mixer" });
+  await expect(picker).toHaveValue(machineId);
+  await add.getByRole("button", { name: "Cancel" }).click();
+  await expect(add).toBeHidden();
+  await row.getByRole("button", { name: /View QA mixer usage/ }).click();
+  await view.getByRole("button", { name: "Edit usage", exact: true }).click();
+  await expect(edit.getByRole("combobox", { name: /Machine/ })).toHaveValue(machineId);
+  await expect(edit.getByLabel(/Closing meter/)).toHaveValue("18");
+});
+
+test("the usage register looks the same on direct, sidebar and history navigation", async ({ page }, testInfo) => {
+  await createLocalOwnerFixture(page, "Fleet register QA");
+  await saveUsageFixture(page);
 
   const register = page.locator(".daily-machinery-page");
   const sidebar = page.locator("#workspace-sidebar");
