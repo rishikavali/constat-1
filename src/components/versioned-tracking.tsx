@@ -39,6 +39,7 @@ import { DefaultTrackingFields } from "./default-tracking-fields";
 import { MaterialStockPreview } from "./material-stock-preview";
 import { MaterialRecordDetails } from "./material-record-details";
 import { dieselMeterHistory, dieselMeterReadingLabel, explicitDieselMeterUnit, lowerMeterReadingWarning, meterUnitPhrase, previousDieselMeterReading } from "@/lib/diesel-meter";
+import { calculatedDieselAmount } from "@/lib/diesel-amount";
 import { number } from "@/lib/format";
 import {
   defaultTrackingValue,
@@ -349,6 +350,8 @@ function VersionedEntryForm({
   const enteredReading = values.meterReading?.trim() ?? "";
   const validReading = /^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$/.test(enteredReading);
   const meterWarning = lowerMeterReadingWarning(validReading ? Number(enteredReading) : NaN, meterUnit, previousMeter);
+  const dieselTotal = id === "diesel" && values.costPerLitre?.trim()
+    ? calculatedDieselAmount(Number(values.litres), Number(values.costPerLitre)) : null;
   const compactTarget = compactTrackingIds.has(id);
   const materialLayout = isMaterialMetric(id);
   const quantityField = materialLayout ? definition.parameters.find((field) => field.id === "quantity" && field.dataType === "number") : undefined;
@@ -415,11 +418,11 @@ function VersionedEntryForm({
     <Modal
       open
       onClose={onClose}
-      title={`${record ? "Edit" : "Add"} ${definition.name}`}
-      description={record ? "This record keeps its original fields and units." : "Saved changes apply only to this site."}
-      className={materialLayout ? "compact-entry-modal material-entry-modal" : compactTarget ? "compact-entry-modal" : undefined}
+      title={id === "diesel" ? record ? "Edit diesel entry" : "Record diesel" : `${record ? "Edit" : "Add"} ${definition.name}`}
+      description={id === "diesel" || id === "machinery" ? "* Required" : record ? "This record keeps its original fields and units." : "Saved changes apply only to this site."}
+      className={materialLayout ? "compact-entry-modal material-entry-modal" : compactTarget ? `compact-entry-modal${id === "diesel" || id === "machinery" ? " machinery-entry-modal" : ""}` : undefined}
     >
-      <form className={`record-form${compactTarget ? " compact-entry-form" : ""}${materialLayout ? " compact-entry-form--material" : ""}${materialLayout && values.type === "Consumed" ? " compact-entry-form--consumed" : ""}`} onSubmit={save}>
+      <form className={`record-form${compactTarget ? " compact-entry-form" : ""}${id === "diesel" || id === "machinery" ? ` machinery-entry-form machinery-entry-form--${id}` : ""}${materialLayout ? " compact-entry-form--material" : ""}${materialLayout && values.type === "Consumed" ? " compact-entry-form--consumed" : ""}`} onSubmit={save}>
         <EntryWindowNotice record={record} date={workDate}/>
         <fieldset className={`metric-form-fields form-fields${compactTarget ? " compact-entry-fields" : ""}`} disabled={saving || window.locked}>
           <DefaultTrackingFields
@@ -428,18 +431,24 @@ function VersionedEntryForm({
             workDateProps={window.dateProps}
             config={{
               ...definition,
-              parameters: effectiveEntryParameters(definition, values),
+              parameters: effectiveEntryParameters(definition, values).filter(p =>
+                id !== "diesel" || !["photo", "billPhoto", "notes"].includes(p.id)),
             }}
             values={values}
             onChange={setValues}
             isNew
             materialEntry={materialLayout && supportsStock}
-            labelOverrides={id === "diesel" && meterReadingField
-              ? { meterReading: dieselMeterReadingLabel(meterReadingField.name, meterUnit) }
+            labelOverrides={id === "diesel"
+              ? { litres: "Quantity (L)", costPerLitre: "Rate (₹/L)",
+                  ...(meterReadingField ? { meterReading: dieselMeterReadingLabel(meterReadingField.name, meterUnit) } : {}) }
               : materialLayout ? { type: "Transaction type" } : undefined}
             afterField={afterField}
           />
         </fieldset>
+        {id === "diesel" && <div className="machinery-form-result" aria-live="polite">
+          <div><strong>Total amount</strong>{dieselTotal !== null && <small>{number(Number(values.litres))} L × ₹{number(Number(values.costPerLitre))}/L</small>}</div>
+          <output>{dieselTotal === null ? "—" : `₹${number(dieselTotal, 2)}`}</output>
+        </div>}
         {error && (
           <p role="alert" className="form-error">
             {error}
@@ -454,7 +463,7 @@ function VersionedEntryForm({
             Cancel
           </Button></ModalDismiss>
           <Button type="submit" disabled={window.locked || window.isDateLocked(workDate) || saving || busyCount > 0}>
-            {saving ? "Saving…" : "Save record"}
+            {saving ? "Saving…" : record ? "Save changes" : id === "diesel" ? "Save diesel" : id === "machinery" ? "Save machine" : "Save record"}
           </Button>
         </div>
       </form>

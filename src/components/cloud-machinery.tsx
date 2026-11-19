@@ -183,12 +183,13 @@ function MachineForm({
     <TrackingDefinitionProvider config={config}><Modal
       open
       onClose={onClose}
-      title={`${machine ? "Edit" : "Add"} Machine`}
-      className="compact-entry-modal"
+      title={machine ? "Edit machine" : "Add machine"}
+      description="* Required"
+      className="compact-entry-modal machinery-entry-modal"
     >
-      <form className="record-form compact-entry-form compact-entry-form--machines" onSubmit={submit} noValidate>
+      <form className="record-form compact-entry-form compact-entry-form--machines machinery-entry-form" onSubmit={submit} noValidate>
         <div className="form-fields compact-entry-fields">
-          <Field label="Machine name" required error={errors.name?.message}>
+          <Field className="entry-field-name" label="Machine name" required error={errors.name?.message}>
             <input
               aria-invalid={!!errors.name}
               placeholder="e.g. Excavator 01"
@@ -229,18 +230,18 @@ function MachineForm({
               })}
             />
           </Field>
-          <Field label="Status" required error={errors.status?.message}>
-            <SmartSelect {...register("status")}>
-              {statuses.map((status) => (
-                <option key={status}>{status}</option>
-              ))}
-            </SmartSelect>
-          </Field>
           <Field label="Meter unit" error={errors.meterUnit?.message}>
             <SmartSelect {...register("meterUnit")}>
               <option value="">Not set</option>
               <option value="Hours">Hours</option>
               <option value="Kilometres">Kilometres</option>
+            </SmartSelect>
+          </Field>
+          <Field label="Status" required error={errors.status?.message}>
+            <SmartSelect {...register("status")}>
+              {statuses.map((status) => (
+                <option key={status}>{status}</option>
+              ))}
             </SmartSelect>
           </Field>
           <DefaultTrackingFields config={config} values={trackingValues} onChange={setTrackingValues} isNew={!machine}/>
@@ -262,10 +263,10 @@ function MachineForm({
             {saving || isSubmitting
               ? machine
                 ? "Saving changes…"
-                : "Saving record…"
+                : "Saving machine…"
               : machine
                 ? "Save changes"
-                : "Save record"}
+                : "Save machine"}
           </Button>
         </div>
       </form>

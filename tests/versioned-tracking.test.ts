@@ -281,6 +281,19 @@ for (const id of Object.keys(defaultTrackingCatalog) as DefaultMetricId[])
     ).toEqual(defaultTrackingCatalog[id].parameters);
   });
 
+describe("Diesel versioned forms without photo inputs", () => {
+  it("accepts a required-rate entry without photos and rejects a negative rate", () => {
+    const { repo, site } = setup();
+    const config = defaultMetricConfiguration(repo.getSnapshot(), site, "diesel");
+    const values = { date: "2026-10-14", machineId: repo.getSnapshot().machines[0].id,
+      litres: "45", costPerLitre: "95", meterReading: "1248" };
+    expect(() => validateVersionedValues(config, values)).not.toThrow();
+    repo.save("defaultTrackingEntries", entry(site, config, values, "no-photo-diesel"));
+    expect(repo.getSnapshot().defaultTrackingEntries.find(row => row.id === "no-photo-diesel")?.values).toMatchObject(values);
+    expect(() => validateVersionedValues(config, { ...values, costPerLitre: "-1" })).toThrow(/Rate/);
+  });
+});
+
 it("material inventory keeps historical units separate and hides disabled stock calculations", () => {
   const { repo, site } = setup();
   const bags = configure(repo, site, "cement", (c) => c);

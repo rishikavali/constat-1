@@ -174,9 +174,20 @@ export function validateVersionedValues(
     const count = Number(values.count);
     if (!Number.isInteger(count) || count < 0 || count > 100000) throw new Error("Daily labour count must be a whole number from 0 to 100000.");
   }
+  if (config.id === "diesel") {
+    for (const [id, label, allowZero] of [["litres", "Quantity", false], ["costPerLitre", "Rate", true], ["meterReading", "Meter reading", true]] as const) {
+      if (!config.parameters.some(p => p.id === id && p.dataType === "number")) continue;
+      const raw = values[id]?.trim();
+      if (!raw) continue;
+      const value = Number(raw);
+      if (!Number.isFinite(value) || value < 0 || !allowZero && value === 0)
+        throw new Error(`${label} must be ${allowZero ? "0 or greater" : "greater than 0"}.`);
+    }
+  }
   for (const p of effectiveEntryParameters(config, values)) {
     const value = values[p.id]?.trim() ?? "";
-    if (!value && p.required) throw new Error(`${p.name} is required.`);
+    if (!value && p.required && !(config.id === "diesel" && ["photo", "billPhoto"].includes(p.id)))
+      throw new Error(`${p.name} is required.`);
     if (value) {
       if (
         value.length > 2000 &&

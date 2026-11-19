@@ -25,7 +25,7 @@ import { dieselEntryMeterUnit, dieselMeterHistory, dieselMeterReadingLabel, lowe
 import type { DieselLog } from "@/lib/models";
 import { newId } from "@/lib/id";
 import { inventory } from "@/lib/statistics";
-import { dieselAmount } from "@/lib/diesel-amount";
+import { calculatedDieselAmount, dieselAmount, dieselDisplayRate } from "@/lib/diesel-amount";
 import { useStore } from "./store";
 import { Button, Field, Modal, ModalDismiss } from "./ui";
 import { PhotoUpload } from "./photo-upload";
@@ -81,7 +81,10 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
     for (const [key, value] of Object.entries(record))
       if (typeof value === "string" || typeof value === "number")
         initial[key] = value;
-  if (collection === "diesel" && record) initial.amount = dieselAmount(record as DieselLog) ?? "";
+  if (collection === "diesel" && record) {
+    initial.costPerLitre = dieselDisplayRate(record as DieselLog) ?? "";
+    initial.amount = dieselAmount(record as DieselLog) ?? "";
+  }
   const [id] = useState(() => record?.id ?? newId());
   function payload(values: FormValues) {
     const stamp = new Date().toISOString();
@@ -97,10 +100,15 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
     if (collection === "projects")
       Object.assign(data, projectEntryPayload(data, record as Project | undefined));
     if (collection === "diesel") {
-      data.legacyMissingBill = false;
-      const amount = Number(values.amount);
-      const litres = Number(values.litres);
-      data.costPerLitre = Number.isFinite(amount) && Number.isFinite(litres) && litres > 0 ? amount / litres : 0;
+      const original = record as DieselLog | undefined;
+      const litres = Number(values.litres), rate = Number(values.costPerLitre);
+      const calculated = calculatedDieselAmount(litres, rate);
+      data.amount = original && litres === original.litres && rate === dieselDisplayRate(original)
+        ? original.amount : calculated;
+      data.photo = original?.photo ?? "";
+      data.billPhoto = original?.billPhoto ?? "";
+      data.legacyMissingBill = original?.legacyMissingBill ?? false;
+      data.notes = original?.notes ?? "";
       const machineId = String(values.machineId ?? "");
       const machine = db.machines.find((row) => row.projectId === projectId && row.id === machineId);
       data.meterUnit = dieselEntryMeterUnit(machine, configuredMeterUnit, machineId, record as DieselLog | undefined);
@@ -155,6 +163,9 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
     ? previousDieselMeterReading(dieselMeterHistory(db), projectId, selectedMachineId, String(values.date ?? ""), dieselRecord?.id)
     : undefined;
   const meterWarning = lowerMeterReadingWarning(values.meterReading, meterUnit, previousMeter);
+  const calculatedAmount = collection === "diesel" && String(values.costPerLitre ?? "").trim()
+    ? calculatedDieselAmount(Number(values.litres), Number(values.costPerLitre))
+    : null;
   const material = values.material as MaterialType;
   const materialBalance = collection === "transactions" && material
     ? inventory(db, projectId).find((row) => row.material === material)?.available ?? 0
@@ -298,7 +309,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
         type={f.type ?? "text"}
         {...(f.key === "date" ? window.dateProps : {})}
         step={f.key === "count" ? "1" : "any"}
-        min={collection === "diesel" && ["litres", "amount"].includes(f.key) ? "0" : undefined}
+        min={collection === "diesel" && ["litres", "costPerLitre", "meterReading"].includes(f.key) ? "0" : undefined}
         placeholder={f.key === "quantity" && collection === "transactions" ? "Enter quantity" : f.placeholder ?? (f.type === "number" ? "0" : undefined)}
         {...register(f.key, { valueAsNumber: f.type === "number" })}
       />
@@ -322,8 +333,8 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
   </Field>
   );
   const content = (
-    <Modal open onClose={onClose} title={title} description={compactEntry ? "Required fields are marked with an asterisk." : undefined} className={collection === "transactions" ? "compact-entry-modal material-entry-modal" : compactEntry ? "compact-entry-modal" : undefined}>
-      <form className={`record-form${compactEntry ? ` compact-entry-form compact-entry-form--${collection}` : ""}${collection === "transactions" && values.type === "Consumed" ? " compact-entry-form--consumed" : ""}`} onSubmit={submit} noValidate>
+    <Modal open onClose={onClose} title={collection === "diesel" ? record ? "Edit diesel" : "Record diesel" : collection === "machines" ? record ? "Edit machine" : "Add machine" : title} description={collection === "diesel" || collection === "machines" ? "* Required" : compactEntry ? "Required fields are marked with an asterisk." : undefined} className={collection === "transactions" ? "compact-entry-modal material-entry-modal" : compactEntry ? `compact-entry-modal${collection === "diesel" || collection === "machines" ? " machinery-entry-modal" : ""}` : undefined}>
+      <form className={`record-form${compactEntry ? ` compact-entry-form compact-entry-form--${collection}` : ""}${collection === "diesel" || collection === "machines" ? " machinery-entry-form" : ""}${collection === "transactions" && values.type === "Consumed" ? " compact-entry-form--consumed" : ""}`} onSubmit={submit} noValidate>
         {entryNotice && <p className="hint" role="status">{entryNotice}</p>}
         <fieldset className={`form-fields entry-window-fields${compactEntry ? " compact-entry-fields" : ""}`} disabled={window.locked}>
           {collection === "accounts" && (
@@ -335,18 +346,14 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
               </>}
             </p>
           )}
-          {record &&
-            "legacyMissingBill" in record &&
-            record.legacyMissingBill && (
-              <p className="info-note">
-                This older record has a missing bill. Complete the required
-                field before saving changes.
-              </p>
-            )}
           {collection === "transactions" ? (
             <MaterialEntrySections type={String(values.type ?? "")}
               fields={visibleFields.map((f) => ({ id: f.key, required: !f.optional, node: renderField(f) }))} />
           ) : visibleFields.map(renderField)}
+          {collection === "diesel" && <div className="machinery-form-result" aria-live="polite">
+            <div><strong>Total amount</strong>{calculatedAmount !== null && <small>{number(Number(values.litres))} L × ₹{number(Number(values.costPerLitre))}/L</small>}</div>
+            <output>{calculatedAmount === null ? "—" : `₹${number(calculatedAmount, 2)}`}</output>
+          </div>}
           {metricConfig && <DefaultTrackingFields config={metricConfig} values={trackingValues} onChange={setTrackingValues} isNew={!record}/>}
           {collection === "storeUsage" && (
             <p className="hint">
@@ -366,7 +373,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
             Cancel
           </Button></ModalDismiss>
           <Button type="submit" disabled={window.locked || window.isDateLocked(String(values.date ?? "")) || busyCount > 0 || isSubmitting}>
-            {isSubmitting ? "Saving…" : record ? "Save changes" : "Save record"}
+            {isSubmitting ? "Saving…" : record ? "Save changes" : collection === "diesel" ? "Save diesel" : collection === "machines" ? "Save machine" : "Save record"}
           </Button>
         </div>
       </form>

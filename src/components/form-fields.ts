@@ -70,10 +70,8 @@ export const fields: Partial<Record<Collection, Config[]>> = {
     { key: "date", label: "Date", type: "date" },
     { key: "machineId", label: "Machine", type: "select" },
     { key: "litres", label: "Quantity (L)", type: "number" },
-    { key: "amount", label: "Amount (₹)", type: "number" },
+    { key: "costPerLitre", label: "Rate (₹/L)", type: "number" },
     { key: "meterReading", label: "Meter reading", type: "number" },
-    { key: "photo", label: "Meter photo", type: "photo" },
-    { key: "billPhoto", label: "Diesel bill photo", type: "photo" },
   ],
   employees: [
     { key: "employeeType", label: "Employee type", type: "select", options: employeeTypes },

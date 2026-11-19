@@ -2263,3 +2263,36 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .registration-intro p { margin-top: 10px; line-height: 1.5; }
   .registration-progress { margin-bottom: 14px; }
 }
+/* Compact Machinery forms share the same field grid and footer in both save paths. */
+.tracking-shell .modal.machinery-entry-modal { max-width: 620px; padding: 24px; border-radius: 8px; border-color: var(--border); box-shadow: 0 16px 44px #0002; }
+.machinery-entry-modal .modal-heading { margin-bottom: 18px; }
+.machinery-entry-modal .modal-heading h2 { font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+.machinery-entry-modal .modal-heading p { font-size: 12px; margin-top: 4px; }
+.machinery-entry-form :is(.compact-entry-fields, .machinery-entry-fields) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
+.machinery-entry-form .field { min-width: 0; gap: 6px; font-size: 13px; font-weight: 500; }
+.machinery-entry-form .field :is(input, select, .smart-select) { min-width: 0; min-height: 40px; font-size: 14px; }
+.machinery-entry-form .entry-field-name,
+.machinery-entry-form .entry-field-meterReading,
+.machinery-entry-form .machinery-entry-unit { grid-column: 1 / -1; }
+.machinery-entry-form .compact-entry-fields > .machinery-form-result { grid-column: 1 / -1; }
+.machinery-entry-form input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+.machinery-entry-form input[type="number"]::-webkit-inner-spin-button,
+.machinery-entry-form input[type="number"]::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.machinery-form-result { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; padding: 16px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); font-size: 14px; }
+.machinery-form-result > div { display: grid; gap: 3px; min-width: 0; }
+.machinery-form-result strong { font-weight: 600; }
+.machinery-form-result small { color: var(--muted); font-size: 12px; }
+.machinery-form-result output { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.machinery-entry-form > .form-actions { margin-top: 0; padding-top: 16px; border-top: 0; }
+.machinery-entry-form:not(:has(.machinery-form-result)) > .form-actions { margin-top: 18px; border-top: 1px solid var(--border); }
+.machinery-entry-error { color: var(--status-red-text); font-size: 12px; line-height: 1.4; }
+.machinery-entry-duplicate { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; font-size: 12px; color: var(--muted); }
+.machinery-entry-duplicate button { border: 0; background: none; color: var(--foreground); padding: 0; text-decoration: underline; cursor: pointer; }
+@media (max-width: 640px) {
+  .tracking-shell .modal.machinery-entry-modal { width: calc(100% - 24px); padding: 18px; }
+  .machinery-entry-form :is(.compact-entry-fields, .machinery-entry-fields) { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .machinery-entry-form .field :is(input, select, .smart-select) { font-size: 16px; min-height: 42px; }
+  .machinery-entry-form .entry-field-name,
+  .machinery-entry-form .entry-field-meterReading,
+  .machinery-entry-form .machinery-entry-unit { grid-column: auto; }
+}

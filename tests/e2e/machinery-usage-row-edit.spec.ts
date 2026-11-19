@@ -1,150 +1,89 @@
 import { expect, test } from "@playwright/test";
 
-test("editing one machine from the usage list preserves the other machine and its record", async ({ page }) => {
+test("two machines can be recorded on one date and editing one preserves the other", async ({ page }) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/daily-machinery-usage");
 
-  await page.getByRole("button", { name: "Record usage" }).click();
-  let dialog = page.getByRole("dialog", { name: "Record usage" });
-  await dialog.getByRole("combobox", { name: "Machine 1", exact: true }).selectOption({ label: "Excavator 01" });
-  await dialog.getByRole("spinbutton", { name: "Excavator 01 usage" }).fill("2");
-  await dialog.getByRole("combobox", { name: "Excavator 01 meter unit" }).selectOption("Hours");
-  await dialog.getByRole("button", { name: "+ Add machine" }).click();
-  await dialog.getByRole("combobox", { name: "Machine 2", exact: true }).selectOption({ label: "Concrete Mixer 01" });
-  await dialog.getByRole("spinbutton", { name: "Concrete Mixer 01 usage" }).fill("3");
-  await dialog.getByRole("combobox", { name: "Concrete Mixer 01 meter unit" }).selectOption("Hours");
-  await dialog.getByRole("button", { name: "Save usage" }).click();
-  await expect(dialog).toHaveCount(0);
+  for (const [name, opening, closing] of [["Excavator 01", "1240", "1248"], ["Concrete Mixer 01", "680", "686"]]) {
+    await page.getByRole("button", { name: /Record usage/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Record usage" });
+    await dialog.getByRole("combobox", { name: "Machine" }).selectOption({ label: name });
+    await dialog.getByRole("combobox", { name: "Meter unit" }).selectOption("Hours");
+    await dialog.getByRole("spinbutton", { name: /Opening meter/ }).fill(opening);
+    await dialog.getByRole("spinbutton", { name: /Closing meter/ }).fill(closing);
+    await expect(dialog.locator(".machinery-form-result output")).toHaveText(`${Number(closing) - Number(opening)} h`);
+    await dialog.getByRole("button", { name: "Save usage" }).click();
+    await expect(dialog).toHaveCount(0);
+  }
 
-  const table = page.locator(".machinery-usage-records-table");
-  const excavator = table.getByRole("row").filter({ hasText: "Excavator 01" });
-  const mixer = table.getByRole("row").filter({ hasText: "Concrete Mixer 01" });
-  await expect(excavator.locator("td").nth(2)).toHaveText("2 h");
-  await expect(mixer.locator("td").nth(2)).toHaveText("3 h");
-  const before = await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!)
-    .defaultTrackingEntries.filter((entry: { metricId: string }) => entry.metricId === "daily-machinery-usage")
-    .map((entry: { id: string; values: { machineId: string } }) => [entry.values.machineId, entry.id]));
-  expect(before).toHaveLength(2);
+  const idsBefore = await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!)
+    .defaultTrackingEntries.filter((row: { metricId: string }) => row.metricId === "daily-machinery-usage")
+    .map((row: { id: string; values: { machineId: string } }) => [row.values.machineId, row.id]));
+  expect(idsBefore).toHaveLength(2);
 
-  await excavator.getByRole("button", { name: /Edit Excavator 01 usage/ }).click();
-  dialog = page.getByRole("dialog", { name: "Edit usage" });
-  await expect(dialog.getByRole("button", { name: "+ Add machine" })).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: "Save usage" })).toBeDisabled();
-  const excavatorInput = dialog.getByRole("spinbutton", { name: "Excavator 01 usage" });
-  await expect(excavatorInput).toHaveValue("2");
-  await expect(excavatorInput).toBeFocused();
-  await expect(dialog.getByRole("spinbutton", { name: "Concrete Mixer 01 usage" })).toHaveValue("3");
-  await excavatorInput.fill("5");
-  await dialog.getByRole("button", { name: "Save usage" }).click();
-  await expect(dialog).toHaveCount(0);
+  const mixer = page.locator(".machinery-usage-records-table tbody tr").filter({ hasText: "Concrete Mixer 01" });
+  await mixer.getByRole("button", { name: /View Concrete Mixer 01 usage/ }).click();
+  await page.getByRole("dialog", { name: /Machinery Usage/ }).getByRole("button", { name: "Edit usage" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit usage" });
+  await expect(edit.getByRole("combobox", { name: "Machine" })).toHaveValue(idsBefore[1][0]);
+  await edit.getByRole("spinbutton", { name: /Closing meter/ }).fill("688");
+  await expect(edit.locator(".machinery-form-result output")).toHaveText("8 h");
+  await edit.getByRole("button", { name: "Save changes" }).click();
   await page.reload();
-  await expect(excavator.locator("td").nth(2)).toHaveText("5 h");
-  await expect(mixer.locator("td").nth(2)).toHaveText("3 h");
 
+  const rows = page.locator(".machinery-usage-records-table tbody tr");
+  await expect(rows.filter({ hasText: "Excavator 01" })).toContainText("8 h");
+  await expect(rows.filter({ hasText: "Concrete Mixer 01" })).toContainText("8 h");
+  const idsAfter = await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!)
+    .defaultTrackingEntries.filter((row: { metricId: string }) => row.metricId === "daily-machinery-usage")
+    .map((row: { id: string; values: { machineId: string } }) => [row.values.machineId, row.id]));
+  expect(idsAfter).toEqual(idsBefore);
+});
+
+test("negative usage is rejected and unknown units require an explicit choice", async ({ page }) => {
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/daily-machinery-usage");
+  await page.getByRole("button", { name: /Record usage/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Record usage" });
+  await dialog.getByRole("combobox", { name: "Machine" }).selectOption({ label: "Excavator 01" });
+  await expect(dialog.getByRole("combobox", { name: "Meter unit" })).toBeVisible();
+  await dialog.getByRole("combobox", { name: "Meter unit" }).selectOption("Hours");
+  await dialog.getByRole("spinbutton", { name: /Opening meter/ }).fill("58");
+  await dialog.getByRole("spinbutton", { name: /Closing meter/ }).fill("56");
+  await expect(dialog.getByText(/Closing meter must be greater/)).toBeVisible();
+  await expect(dialog.locator(".machinery-form-result output")).toHaveText("—");
+  await dialog.getByRole("button", { name: "Save usage" }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("spinbutton", { name: /Closing meter/ }).fill("58.25");
+  await expect(dialog.locator(".machinery-form-result output")).toHaveText("0.25 h");
+});
+
+test("configured kilometres carry into the compact mobile usage form", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const mobileMixer = table.locator(".compact-record-card").filter({ hasText: "Concrete Mixer 01" });
-  await expect(mobileMixer.getByRole("button", { name: /Edit Concrete Mixer 01 usage/ })).toBeVisible();
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/machinery");
+  await page.getByRole("button", { name: "Add machine" }).click();
+  const machine = page.getByRole("dialog", { name: "Add machine" });
+  await machine.getByRole("textbox", { name: /Machine name/ }).fill("QA tipper");
+  await machine.getByRole("textbox", { name: /Machine type/ }).fill("Tipper");
+  await machine.getByRole("combobox", { name: /Meter unit/ }).selectOption("Kilometres");
+  await machine.getByRole("button", { name: "Save machine" }).click();
+  await page.goto("/daily-machinery-usage");
+  await page.getByRole("button", { name: /Record usage/ }).click();
+  const usage = page.getByRole("dialog", { name: "Record usage" });
+  await usage.getByRole("combobox", { name: "Machine" }).selectOption({ label: "QA tipper" });
+  await expect(usage.getByRole("combobox", { name: "Meter unit" })).toHaveCount(0);
+  await usage.getByRole("spinbutton", { name: "Opening meter (km)" }).fill("12560");
+  await usage.getByRole("spinbutton", { name: "Closing meter (km)" }).fill("12602.5");
+  await expect(usage.locator(".machinery-form-result output")).toHaveText("42.5 km");
+  await usage.getByRole("button", { name: "Save usage" }).click();
+  await page.reload();
+  await expect(page.locator(".machinery-usage-records-table")).toContainText("42.5 km");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await mobileMixer.getByRole("button", { name: /Edit Concrete Mixer 01 usage/ }).click();
-  dialog = page.getByRole("dialog", { name: "Edit usage" });
-  const mixerInput = dialog.getByRole("spinbutton", { name: "Concrete Mixer 01 usage" });
-  await expect(mixerInput).toBeFocused();
-  await mixerInput.fill("4");
-  await dialog.getByRole("button", { name: "Save usage" }).click();
-  await expect(dialog).toHaveCount(0);
-  await page.reload();
-  await expect(table.locator(".compact-record-card").filter({ hasText: "Excavator 01" })).toContainText("5 h");
-  await expect(table.locator(".compact-record-card").filter({ hasText: "Concrete Mixer 01" })).toContainText("4 h");
-  const after = await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!)
-    .defaultTrackingEntries.filter((entry: { metricId: string }) => entry.metricId === "daily-machinery-usage")
-    .map((entry: { id: string; values: { machineId: string } }) => [entry.values.machineId, entry.id]));
-  expect(after).toEqual(before);
-});
-
-test("the fleet form offers each active machine once and ignores one untouched blank row", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/demo-login");
-  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await page.goto("/daily-machinery-usage");
-  await page.getByRole("button", { name: "Record usage" }).click();
-  const dialog = page.getByRole("dialog", { name: "Record usage" });
-  const addMachine = dialog.getByRole("button", { name: "+ Add machine" });
-  const save = dialog.getByRole("button", { name: "Save usage" });
-  await expect(save).toBeDisabled();
-  await addMachine.click();
-  await expect(dialog.locator(".machinery-usage-row")).toHaveCount(1);
-  await expect(dialog.getByRole("combobox", { name: "Machine 1", exact: true })).toBeFocused();
-  await dialog.getByRole("button", { name: "Remove machine" }).click();
-  await expect(dialog.locator(".machinery-usage-row")).toHaveCount(0);
-  await expect(save).toBeDisabled();
-  await addMachine.click();
-  await dialog.getByRole("combobox", { name: "Machine 1", exact: true }).selectOption({ label: "Excavator 01" });
-  await dialog.getByRole("spinbutton", { name: "Excavator 01 usage" }).fill("2");
-  await dialog.getByRole("combobox", { name: "Excavator 01 meter unit" }).selectOption("Hours");
-  await addMachine.click();
-  await expect(dialog.locator(".machinery-usage-row")).toHaveCount(2);
-  await expect(dialog.getByRole("combobox", { name: "Machine 2", exact: true })).toBeFocused();
-  await dialog.getByRole("combobox", { name: "Machine 2", exact: true }).selectOption({ label: "Concrete Mixer 01" });
-  await dialog.getByRole("spinbutton", { name: "Concrete Mixer 01 usage" }).fill("3");
-  await dialog.getByRole("combobox", { name: "Concrete Mixer 01 meter unit" }).selectOption("Hours");
-  await expect(addMachine).toHaveCount(0);
-
-  await dialog.locator(".machinery-usage-row").nth(1).getByRole("button", { name: "Remove machine" }).click();
-  await expect(addMachine).toBeVisible();
-  await addMachine.click();
-  await dialog.getByRole("combobox", { name: "Machine 2", exact: true }).selectOption({ label: "Concrete Mixer 01" });
-  await dialog.getByRole("spinbutton", { name: "Concrete Mixer 01 usage" }).fill("4");
-  await dialog.getByRole("combobox", { name: "Concrete Mixer 01 meter unit" }).selectOption("Hours");
-  await expect(addMachine).toHaveCount(0);
-  await save.click();
-  await expect(dialog).toHaveCount(0);
-  await page.reload();
-  const table = page.locator(".machinery-usage-records-table");
-  await expect(table.locator(".compact-record-card").filter({ hasText: "Excavator 01" })).toContainText("2 h");
-  await expect(table.locator(".compact-record-card").filter({ hasText: "Concrete Mixer 01" })).toContainText("4 h");
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!)
-    .defaultTrackingEntries.filter((entry: { metricId: string }) => entry.metricId === "daily-machinery-usage").length)).toBe(2);
-});
-
-test("saving a selected machine ignores an untouched extra picker", async ({ page }) => {
-  await page.goto("/demo-login");
-  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await page.goto("/daily-machinery-usage");
-  await page.getByRole("button", { name: "Record usage" }).click();
-  const dialog = page.getByRole("dialog", { name: "Record usage" });
-  await dialog.getByRole("combobox", { name: "Machine 1", exact: true }).selectOption({ label: "Excavator 01" });
-  await dialog.getByRole("spinbutton", { name: "Excavator 01 usage" }).fill("2");
-  await dialog.getByRole("combobox", { name: "Excavator 01 meter unit" }).selectOption("Hours");
-  await dialog.getByRole("button", { name: "+ Add machine" }).click();
-  await expect(dialog.locator(".machinery-usage-row")).toHaveCount(2);
-  await dialog.getByRole("button", { name: "Save usage" }).click();
-  await expect(dialog).toHaveCount(0);
-  await page.reload();
-  await expect(page.locator(".machinery-usage-records-table tbody tr")).toHaveCount(1);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!)
-    .defaultTrackingEntries.filter((entry: { metricId: string }) => entry.metricId === "daily-machinery-usage").length)).toBe(1);
-});
-
-test("a site with no active machines has no blank picker or enabled save", async ({ page }) => {
-  await page.goto("/demo-login");
-  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await page.evaluate(() => {
-    const key = "constat.database.v1";
-    const db = JSON.parse(localStorage.getItem(key)!);
-    db.machines.forEach((machine: { status: string }) => { machine.status = "Inactive"; });
-    localStorage.setItem(key, JSON.stringify(db));
-  });
-  await page.reload();
-  await page.goto("/daily-machinery-usage");
-  await page.getByRole("button", { name: "Record usage" }).click();
-  const dialog = page.getByRole("dialog", { name: "Record usage" });
-  await expect(dialog.getByText("No active machines. Add machines in Machinery before recording usage.")).toBeVisible();
-  await expect(dialog.locator(".machinery-usage-row")).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: "+ Add machine" })).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: "Save usage" })).toBeDisabled();
 });

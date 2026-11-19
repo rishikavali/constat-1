@@ -19,7 +19,6 @@ import {
   base,
   projectBase,
   daySchema,
-  photoSchema,
   optionalPhoto,
   consumptionAreas,
 } from "./schema-fields";
@@ -68,23 +67,15 @@ export const dieselSchema = z
     machineId: required,
     date: daySchema,
     litres: positive,
-    // Retained for historical fills and existing calculations; new entries save a total amount.
+    // Retained for historical fills and existing calculations; new entries supply a rate.
     costPerLitre: z.number().finite().min(0).max(1e9),
     amount: z.number().finite().min(0, "Amount must be 0 or greater.").max(1e9).nullable().optional(),
     meterReading: z.number().finite().min(0).max(1e12),
     meterUnit: z.string().trim().max(50).optional(),
-    photo: photoSchema,
+    photo: optionalPhoto,
     billPhoto: optionalPhoto,
     legacyMissingBill: z.boolean().default(false),
     notes: optional,
-  })
-  .superRefine((r, ctx) => {
-    if (!r.billPhoto && !r.legacyMissingBill)
-      ctx.addIssue({
-        code: "custom",
-        path: ["billPhoto"],
-        message: "Upload the diesel bill photo.",
-      });
   });
 export const employeeTypes = ["Technical", "Non-Technical"] as const;
 export type EmployeeType = (typeof employeeTypes)[number];
