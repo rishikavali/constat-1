@@ -47,6 +47,7 @@ import { recordDefinition } from "@/lib/versioned-tracking";
 import { defaultTrackingValue } from "./tracking-display";
 import { dieselAmount } from "@/lib/diesel-amount";
 import { DashboardStandingDateRange } from "./reporting-period";
+import { machineAddedInRange } from "@/lib/machine-register";
 import type { TimedEntry } from "@/lib/entry-edit-window";
 type Kind = "machines" | "diesel" | "employees" | "labour" | "transactions";
 type Row =
@@ -274,7 +275,7 @@ export function RecordsPage({
   const [search, setSearch] = useState("");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const { from, to, outsideBoundary, minimumDate, period, setPeriod } = useReportingPeriod();
-  useEffect(() => { if (kind === "diesel" && period.preset === "Today") setPeriod({ preset: "All time" }); }, [kind, period.preset, setPeriod]);
+  useEffect(() => { if ((kind === "diesel" || kind === "machines") && period.preset === "Today") setPeriod({ preset: "All time" }); }, [kind, period.preset, setPeriod]);
   const machine = kind === "diesel" ? searchParams.get("machineId") ?? "" : "";
   const clearMachine = () => {
     const url = new URL(window.location.href);
@@ -330,7 +331,9 @@ export function RecordsPage({
         !steelOnly ||
         ("material" in r && r.material === "Steel" && r.type === "Consumed"),
     );
-  const periodRows = scopedRows.filter((r) => !("date" in r) || inRange(r.date, from, to));
+  const periodRows = scopedRows.filter((r) => kind === "machines"
+    ? machineAddedInRange(r.createdAt, from, to)
+    : !("date" in r) || inRange(r.date, from, to));
   const rows = periodRows
     .filter((r) => !area || ("area" in r && r.area === area))
     .filter(
@@ -485,13 +488,13 @@ export function RecordsPage({
     <Button type="button" variant="secondary" aria-label={kind === "machines" ? `View ${(row as Machine).name}` : `View diesel entry on ${displayDate((row as DieselLog).date)}`} onClick={() => setView(row)}>View</Button> });
   else columns.push({ title: "Actions", render: actions });
   return (
-    <div className={kind === "diesel" ? "diesel-page" : undefined}>
+    <div className={kind === "diesel" ? "diesel-page" : kind === "machines" ? "machines-page" : undefined}>
       <PageHeading
         title={title}
         description={description}
-        action={kind === "diesel" ? !legacyOnly && writable && <Button onClick={add}><Plus size={16} />Add record</Button> : ["labour", "transactions"].includes(kind)
+        action={kind === "machines" ? <DashboardStandingDateRange label="Machines" /> : kind === "diesel" ? !legacyOnly && writable && <Button onClick={add}><Plus size={16} />Add record</Button> : ["labour", "transactions"].includes(kind)
           ? <WorkspaceHeaderControls action={!legacyOnly && writable && <Button onClick={add}><Plus size={16} />Add {singular}</Button>} />
-          : !legacyOnly && writable && <Button onClick={add}><Plus size={16} />{kind === "machines" ? "Add machine" : `Add ${singular}`}</Button>}
+          : !legacyOnly && writable && <Button onClick={add}><Plus size={16} />Add {singular}</Button>}
       />
       {steelOnly && (
         <ConsumptionSummary
@@ -551,6 +554,7 @@ export function RecordsPage({
         <SmartSelect aria-label="Sort diesel records" value={sortOrder} onChange={event => setSortOrder(event.target.value as "newest" | "oldest")}>
           <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
         </SmartSelect></div>}
+      {kind === "machines" && !legacyOnly && writable && <Button className="machines-add-action" onClick={add}><Plus size={16} />Add machine</Button>}
       </div>
       {kind === "diesel" && machine && <div className="machinery-register-filter" role="status">
         <span>Machine: <strong>{machineFor(machine)?.name || "Historical machine"}</strong></span>
@@ -572,10 +576,12 @@ export function RecordsPage({
           totalCount: viewableRecordCount(scopedRows, minimumDate),
           periodCount: periodRows.length,
           onClear: () => { setSearch(""); setArea(""); if (machine) clearMachine(); setTypeFilter({ projectId, type: "" }); setMaterial(""); },
-          onChangePeriod: ["diesel", "labour", "transactions"].includes(kind) ? openReportingPeriodSelector : undefined,
+          onChangePeriod: kind === "machines"
+            ? () => document.querySelector<HTMLButtonElement>(".machines-page .dashboard-standing-filter-trigger")?.click()
+            : ["diesel", "labour", "transactions"].includes(kind) ? openReportingPeriodSelector : undefined,
         }}
         columns={columns}
-        mobileCard={kind === "diesel" ? (row) => {
+        mobileCard={kind === "machines" ? undefined : kind === "diesel" ? (row) => {
           const entry = row as DieselLog;
           const machineName = machineFor(entry.machineId);
           return <CompactRecordCard
@@ -588,12 +594,6 @@ export function RecordsPage({
             actions={<Button type="button" variant="secondary" onClick={() => setView(entry)}>View</Button>}
           />;
         } : (row) => {
-          if (kind === "machines") {
-            const entry = row as Machine;
-          return <CompactRecordCard title={entry.name} date={<Badge className="machine-status-badge">{entry.status}</Badge>}
-              fields={[{ label: trackingFieldLabel(display, "Identification"), value: entry.identification || "—" }, { label: "Meter unit", value: entry.meterUnit || "—" }, { label: trackingFieldLabel(display, "Machine type"), value: entry.type }]}
-              extra={<TrackingRecordValues record={entry} />} actions={<Button type="button" variant="secondary" aria-label={`View ${entry.name}`} onClick={() => setView(entry)}>View</Button>} />;
-          }
           if (kind === "employees") {
             const entry = row as TechnicalEmployee;
             return <CompactRecordCard title={entry.name} date={<Badge>{entry.status}</Badge>}
