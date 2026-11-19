@@ -384,7 +384,7 @@ function SupabaseMachineryPage({
       ) : (
         <Table
           key={`${projectId}-${search}-${from}-${to}`}
-          className="machinery-records-table"
+          className="machinery-records-table machinery-register-table"
           showAdditionalFields={false}
           footerOutside
           recordNoun="machine"
@@ -407,6 +407,7 @@ function SupabaseMachineryPage({
             { title: "Sl. No.", render: (_row, index) => index + 1 },
             {
               title: "Machine",
+              className: "machine-name-column",
               render: (machine) => machine.name,
             },
             {
@@ -467,7 +468,7 @@ export function MachineryPage({
   companyId: string;
 }) {
   const { mode } = useStore();
-  return <div className="machines-page">{mode === "supabase" ? (
+  return <div className="machines-page machinery-register">{mode === "supabase" ? (
     <SupabaseMachineryPage projectId={projectId} companyId={companyId} />
   ) : (
     <RecordsPage kind="machines" projectId={projectId} companyId={companyId} />

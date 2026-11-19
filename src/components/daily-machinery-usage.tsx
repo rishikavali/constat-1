@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
 import { displayDate, inRange, number } from "@/lib/format";
@@ -85,33 +86,36 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   }, [fleet.loading, fleet.error, sheets]);
   const heading = <PageHeading title={config.name} description="View and record machine usage for this site."
     action={<DashboardStandingDateRange label="Machinery Usage" />} />;
-  if (fleet.loading || fleet.error) return <div className="daily-machinery-page">
+  if (fleet.loading || fleet.error) return <div className="daily-machinery-page machinery-register">
     {heading}
     {fleet.loading ? <p className="hint" role="status">Loading the site fleet…</p> :
       <div className="info-note" role="alert"><p>The site fleet could not be loaded. {fleet.error}</p>
         <Button variant="secondary" onClick={fleet.retry}>Retry</Button></div>}
   </div>;
-  return <div className="daily-machinery-page">
+  return <div className="daily-machinery-page machinery-register">
     {heading}
-    <div className="machinery-usage-toolbar">
-      <SearchInput value={search} onChange={setSearch} placeholder="Search records…" />
-      {allowedToEdit && <Button onClick={() => setEditing({})}>+ Record usage</Button>}
+    <div className="compact-record-controls machinery-usage-toolbar">
+      <div className="filters compact-record-filters">
+        <SearchInput value={search} onChange={setSearch} placeholder="Search records…" />
+      </div>
+      {allowedToEdit && <Button onClick={() => setEditing({})}><Plus size={16} />Record usage</Button>}
     </div>
     {machineId && <div className="machinery-register-filter" role="status">
       <span>Machine: <strong>{fleet.machines.find(machine => machine.id === machineId)?.name ||
         machineryUsageEntries(db, projectId).find(row => row.values.machineId === machineId)?.values.machineName || "Historical machine"}</strong></span>
       <button type="button" onClick={clearMachine}>Clear machine filter</button>
     </div>}
-    <Table key={`${search}-${from}-${to}-${machineId}`} className="machinery-usage-records-table" rows={usedRows} showAdditionalFields={false} footerOutside
+    <Table key={`${search}-${from}-${to}-${machineId}`} className="machinery-usage-records-table machinery-register-table" rows={usedRows} showAdditionalFields={false} footerOutside
       recordList={totalUsedCount ? { totalCount: totalUsedCount,
         periodCount: periodUsedRows.length, onClear: () => { setSearch(""); if (machineId) clearMachine(); },
         onChangePeriod: openReportingPeriodSelector } : undefined} columns={[
+      { title: "Sl. No.", render: (_row, index) => index + 1 },
       { title: "Date", render: row => displayDate(row.sheet.date) },
-      { title: "Machine", render: row => row.record.values.machineName || "Historical machine" },
+      { title: "Machine", className: "machine-name-column", render: row => row.record.values.machineName || "Historical machine" },
       { title: "Opening meter", className: "numeric-column", render: row => row.record.values.opening === "" ? "—" : number(Number(row.record.values.opening)) },
       { title: "Closing meter", className: "numeric-column", render: row => row.record.values.closing === "" ? "—" : number(Number(row.record.values.closing)) },
-      { title: "Usage", className: "numeric-column", render: row => <span className="machinery-usage-amount"><strong>{quantityLabel(row.record.values.quantity)}</strong> <span>{unitLabel(row.record.values.unit) || "—"}</span></span> },
-      { title: "", render: row => <div className="machinery-usage-actions">
+      { title: "Usage", className: "numeric-column", render: row => <span className="machinery-register-measure"><span>{quantityLabel(row.record.values.quantity)}</span>{" "}<span>{unitLabel(row.record.values.unit) || "—"}</span></span> },
+      { title: "", className: "machine-view-column", render: row => <div className="machinery-usage-actions">
         <Button type="button" variant="secondary" onClick={() => setView({ ...row.sheet, focusMachineId: row.record.values.machineId })} aria-label={`View ${row.record.values.machineName || "machine"} usage on ${displayDate(row.sheet.date)}`}>View</Button>
       </div> },
     ]}

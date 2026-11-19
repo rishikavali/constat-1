@@ -386,6 +386,7 @@ export function RecordsPage({
           { title: "Sl. No.", render: (_row, index) => index + 1 },
           {
             title: "Machine",
+            className: "machine-name-column",
             render: (r) => (r as Machine).name,
           },
           {
@@ -444,15 +445,16 @@ export function RecordsPage({
             ]
           : kind === "diesel"
             ? [
+                { title: "Sl. No.", render: (_row, index) => index + 1 },
                 {
                   title: "Date",
                   render: (r) => displayDate((r as DieselLog).date),
                 },
-                { title: "Machine", render: (r) => machineFor((r as DieselLog).machineId)?.name || "Historical machine" },
+                { title: "Machine", className: "machine-name-column", render: (r) => machineFor((r as DieselLog).machineId)?.name || "Historical machine" },
                 {
                   title: "Quantity",
                   className: "numeric-column",
-                  render: (r) => <span className="diesel-quantity"><span>{number((r as DieselLog).litres)}</span><span>L</span></span>,
+                  render: (r) => <span className="machinery-register-measure"><span>{number((r as DieselLog).litres)}</span>{" "}<span>L</span></span>,
                 },
                 {
                   title: "Amount",
@@ -491,7 +493,7 @@ export function RecordsPage({
     <Button type="button" variant="secondary" aria-label={kind === "machines" ? `View ${(row as Machine).name}` : `View diesel entry on ${displayDate((row as DieselLog).date)}`} onClick={() => setView(row)}>View</Button> });
   else columns.push({ title: "Actions", render: actions });
   return (
-    <div className={kind === "diesel" ? "diesel-page" : kind === "machines" ? "machines-page" : undefined}>
+    <div className={kind === "diesel" ? "diesel-page machinery-register" : kind === "machines" ? "machines-page" : undefined}>
       <PageHeading
         title={title}
         description={description}
@@ -567,7 +569,7 @@ export function RecordsPage({
       )}
       <Table
         key={`${search}-${from}-${to}-${machine}-${selectedType}-${material}`}
-        className={kind === "machines" ? "machinery-records-table" : kind === "diesel" ? "diesel-record-table" : kind === "transactions" ? "tracking-record-table material-record-table" : "tracking-record-table"}
+        className={kind === "machines" ? "machinery-records-table machinery-register-table" : kind === "diesel" ? "diesel-record-table machinery-register-table" : kind === "transactions" ? "tracking-record-table material-record-table" : "tracking-record-table"}
         showAdditionalFields={!(["machines", "diesel"] as Kind[]).includes(kind)}
         footerOutside={kind === "machines" || kind === "diesel"}
         recordNoun={kind === "machines" ? "machine" : "record"}
