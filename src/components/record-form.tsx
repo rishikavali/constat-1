@@ -186,12 +186,13 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
       )
       .map((r) => ({
         id: r.id,
-        name:
-          r.name +
-          ("specification" in r && r.specification
-            ? ` · ${r.specification}`
-            : "") +
-          (r.status !== "Active" ? ` · ${r.status}` : ""),
+        name: collection === "diesel" && key === "machineId"
+          ? r.name
+          : r.name +
+            ("specification" in r && r.specification
+              ? ` · ${r.specification}`
+              : "") +
+            (r.status !== "Active" ? ` · ${r.status}` : ""),
       }));
   };
   const submit = handleSubmit(async (values) => {

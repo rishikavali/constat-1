@@ -1516,35 +1516,50 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 }
 .tracking-shell .diesel-page .page-heading,
 .tracking-shell .daily-machinery-page .page-heading { margin-bottom: 22px; }
+.tracking-shell .diesel-page .page-heading { align-items: flex-start; }
+.tracking-shell .diesel-page .page-heading h1 { font-size: 24px; line-height: 32px; font-weight: 600; }
+.tracking-shell .diesel-page .page-heading p { font-size: 14px; }
+.tracking-shell .diesel-page .page-heading > .dashboard-standing-period { margin-left: auto; }
+.tracking-shell .diesel-page .dashboard-standing-filter-trigger { min-height: 38px; height: 38px; font-size: 14px; }
 .tracking-shell .diesel-page .compact-record-controls,
-.tracking-shell .machinery-usage-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 24px; }
-.tracking-shell .diesel-page .compact-record-filters { flex: 1 1 420px; max-width: 420px; }
+.tracking-shell .machinery-usage-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 22px; }
+.tracking-shell .diesel-page .compact-record-filters { flex: 0 1 360px; min-width: 0; max-width: 360px; }
 .tracking-shell .diesel-page .compact-record-filters > .search-input,
 .tracking-shell .machinery-usage-toolbar > .search-input { width: 100%; min-width: 0; }
-.tracking-shell .diesel-toolbar-actions,
 .tracking-shell .machinery-usage-toolbar-actions { display: flex; align-items: center; gap: 18px; margin-left: auto; }
-.tracking-shell .diesel-toolbar-actions .smart-select,
 .tracking-shell .machinery-usage-toolbar-actions .smart-select { min-width: 136px; }
+.tracking-shell .diesel-page .compact-record-filters > .search-input { min-height: 38px; }
+.tracking-shell .diesel-page .compact-record-filters input { font-size: 14px; }
+.tracking-shell .diesel-page .diesel-add-action { flex: none; min-height: 38px; height: 38px; margin-left: auto; padding-inline: 16px; font-size: 14px; }
 .tracking-shell .machinery-usage-toolbar > .search-input { flex: 1 1 420px; max-width: 420px; }
 .tracking-shell .machinery-usage-toolbar > .btn { flex: none; margin-left: auto; }
 .tracking-shell .daily-machinery-page .page-heading > .dashboard-standing-period { margin-left: auto; }
 .tracking-shell .diesel-record-table .table-scroll,
 .tracking-shell .machinery-usage-records-table .table-scroll { border-radius: 8px; }
-.tracking-shell .diesel-record-table table { width: 100%; table-layout: fixed; }
-.tracking-shell .diesel-record-table :is(th, td) { padding: 11px 16px; white-space: normal; overflow-wrap: anywhere; }
-.tracking-shell .diesel-record-table :is(th, td):nth-child(1) { width: 21%; }
-.tracking-shell .diesel-record-table :is(th, td):nth-child(2) { width: 34%; }
+.tracking-shell .diesel-record-table .table-scroll { overflow-x: auto; }
+.tracking-shell .diesel-record-table table { width: 100%; table-layout: fixed; white-space: normal; }
+.tracking-shell .diesel-record-table :is(th, td) { width: 20%; padding: 10px 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.tracking-shell .diesel-record-table th { color: var(--foreground); font-size: 13px; font-weight: 600; background: var(--surface-muted); }
+.tracking-shell .diesel-record-table tbody tr { height: 50px; }
+.tracking-shell .diesel-record-table tbody td { font-size: 14px; font-weight: 400; }
 .tracking-shell .diesel-record-table :is(th, td):nth-child(3),
-.tracking-shell .diesel-record-table :is(th, td):nth-child(4) { width: 17%; text-align: right; font-variant-numeric: tabular-nums; }
-.tracking-shell .diesel-record-table :is(th, td):nth-child(5) { width: 11%; text-align: center; }
-.tracking-shell .diesel-record-table .machine-view-column .btn,
+.tracking-shell .diesel-record-table :is(th, td):nth-child(4) { text-align: right; font-variant-numeric: tabular-nums; }
+.tracking-shell .diesel-record-table :is(th, td):nth-child(5) { text-align: center; }
+.tracking-shell .diesel-record-table .machine-view-column .btn { width: 82px; max-width: 100%; min-height: 30px; height: 30px; font-size: 13px; }
+.tracking-shell .diesel-record-table .diesel-quantity { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tracking-shell .diesel-page .table-external-pagination { border: 0; padding: 14px 0 0; color: var(--muted); font-size: 13px; }
 .tracking-shell .machinery-usage-records-table .machinery-usage-actions .btn { min-height: 34px; min-width: 82px; }
-:root[data-theme="dark"] .tracking-shell :is(.diesel-page, .daily-machinery-page) { background: #151515; }
+.compact-entry-form--diesel .compact-entry-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+:root[data-theme="dark"] .tracking-shell .daily-machinery-page { background: #151515; }
+:root[data-theme="dark"] .tracking-shell .diesel-record-table th { background: #151515; }
 @media (max-width: 640px) {
   .tracking-shell .diesel-page .compact-record-controls,
   .tracking-shell .machinery-usage-toolbar { flex-wrap: wrap; margin-bottom: 16px; }
   .tracking-shell .diesel-page .compact-record-filters,
   .tracking-shell .machinery-usage-toolbar > .search-input { flex-basis: 100%; max-width: none; }
+  .tracking-shell .diesel-page .diesel-add-action { margin-left: auto; }
+  .tracking-shell .diesel-record-table table { min-width: 730px; }
+  .tracking-shell .diesel-record-table :is(th, td) { padding-inline: 12px; }
   .tracking-shell .machinery-usage-records-table table { min-width: 840px; }
   .tracking-shell .diesel-toolbar-actions,
   .tracking-shell .machinery-usage-toolbar-actions { width: 100%; justify-content: flex-end; gap: 10px; }
