@@ -11,7 +11,7 @@ import { ReportingPeriodGate } from "./reporting-period";
 
 const defaultDescriptions: Record<string, string> = {
   Machinery: "Usage and diesel summary.",
-  Attendance: "Review people, attendance and labour records for your site.",
+  Attendance: "Attendance and labour summary.",
   Materials: "Review material movement for your site.",
   Accounts: "Review recorded expenses for your site.",
   "Site Operations": "Review stores and site issues for your site.",
@@ -48,7 +48,7 @@ export function TrackingGroupPage({
         groupId={group.id}
         title={group.name}
         description={
-          (group.id === "Machinery" ? defaultDescriptions.Machinery : group.description) ||
+          (["Machinery", "Attendance"].includes(group.id) ? defaultDescriptions[group.id] : group.description) ||
           defaultDescriptions[group.id] ||
           "Review this group's records for your site."
         }

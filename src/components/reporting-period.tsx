@@ -3,9 +3,10 @@
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { CalendarDays, Check, ChevronDown } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { dashboardPresetRange, dateInputError, isCalendarDay } from "@/lib/dashboard-date-range";
 import { displayDate, shortDate } from "@/lib/format";
-import { dashboardStandingRange, defaultDashboardStandingPeriod, defaultReportingPeriod, mobileReportingLabel, parseDashboardStandingPeriod, parseReportingPeriod, reportingRange, selectedReportingRange, type ReportingPeriod, type ReportingPreset } from "@/lib/reporting-period";
+import { dashboardStandingRange, defaultDashboardStandingPeriod, defaultReportingPeriod, linkedReportingPeriod, mobileReportingLabel, parseDashboardStandingPeriod, parseReportingPeriod, reportingRange, selectedReportingRange, type ReportingPeriod, type ReportingPreset } from "@/lib/reporting-period";
 import { useKolkataToday, useSiteDateBoundary } from "./site-date-boundary";
 import { DateRange } from "./filters";
 import { Button, Modal } from "./ui";
@@ -95,6 +96,19 @@ export function useReportingPeriod() {
   const value = useContext(ReportingContext);
   if (!value) throw new Error("Reporting period unavailable.");
   return value;
+}
+
+export function useLinkedReportingPeriod(enabled = true) {
+  const params = useSearchParams();
+  const { setPeriod } = useReportingPeriod();
+  const preset = params.get("period");
+  const from = params.get("from");
+  const to = params.get("to");
+  useEffect(() => {
+    if (!enabled || !preset) return;
+    const linked = linkedReportingPeriod({ get: (name) => name === "period" ? preset : name === "from" ? from : name === "to" ? to : null });
+    if (linked) setPeriod(linked);
+  }, [enabled, preset, from, to, setPeriod]);
 }
 
 export function openReportingPeriodSelector() {

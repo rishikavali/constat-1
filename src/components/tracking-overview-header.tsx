@@ -12,9 +12,10 @@ export function TrackingOverviewHeader({
   const { db, role, readOnly } = useStore();
   const canManage = role === "Super Admin" && !readOnly && workspaceTrackingGroups(siteTrackingWorkspace(db, projectId)).some((group) => group.id === groupId && !group.hidden);
   const isMaterials = groupId === "Materials";
+  const compactPeriod = groupId === "Machinery" || groupId === "Attendance";
   return <>
-    <OverviewHeader title={title} description={description} className={isMaterials ? "materials-overview-heading" : ""}
+    <OverviewHeader title={title} description={description} className={isMaterials ? "materials-overview-heading" : groupId === "Attendance" ? "workforce-overview-page-heading" : ""}
       action={canManage && isMaterials ? <AddMaterialButton projectId={projectId} /> : undefined}
-      periodControl={groupId === "Machinery" ? <DashboardStandingDateRange label="Machinery" /> : undefined} />
+      periodControl={compactPeriod ? <DashboardStandingDateRange label={groupId === "Machinery" ? "Machinery" : "Workforce"} /> : undefined} />
   </>;
 }

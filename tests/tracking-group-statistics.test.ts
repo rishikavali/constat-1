@@ -171,7 +171,7 @@ describe("tracking group summaries", () => {
       expect(html).not.toContain("group-overview-note");
       expect(html).not.toContain(" · Latest ");
       for (const item of groups().find((group) => group.id === id)!.items.filter(item => hasActivitySummary(state.db, site, item.id)))
-        expect(html).toContain(`href="${item.href}"`);
+        expect(html).toContain(`href="${item.href}${id === "Machinery" || id === "Attendance" ? "?period=Today" : ""}"`);
     }
     expect(render("Accounts").match(/class="tracking-workspace-group group-stat-card"/g)).toHaveLength(1);
     expect(render("Materials")).toContain('class="group-overview materials-overview"');
@@ -194,20 +194,20 @@ describe("tracking group summaries", () => {
     expect(machinery).toContain("Machinery Usage");
     expect(machinery).toContain("Avg. mileage");
     expect(machinery.indexOf("Machinery Usage")).toBeLessThan(machinery.indexOf("Diesel Log"));
-    expect(machinery).toContain('href="/daily-machinery-usage?machineId=machine-1"');
-    expect(machinery).toContain('href="/diesel?machineId=machine-1"');
+    expect(machinery).toContain('href="/daily-machinery-usage?period=Today"');
+    expect(machinery).toContain('href="/diesel?machineId=machine-1&amp;period=Today"');
     expect(machinery).not.toContain("View usage records");
-    expect(machinery).toContain("No usage recorded");
+    expect(machinery).toContain("No usage recorded in this period.");
 
     const workforce = render("Attendance");
     expect(workforce).toContain("Employee attendance");
-    expect(workforce).toContain("Technical employees");
-    expect(workforce).toContain("Non-technical employees");
-    expect(workforce).toContain("View labour records");
+    expect(workforce).toContain("Technical");
+    expect(workforce).toContain('href="/labour?period=Today"');
+    expect(workforce).not.toContain("View labour records");
     expect(workforce).not.toContain('href="/employees"');
     expect(workforce).toContain("Present (days)");
     expect(workforce).toContain("Absent (days)");
-    expect(workforce).toContain("0 workers");
+    expect(workforce).toContain("person-days");
 
     expect(card(render("Accounts"), "/accounts")).toMatch(/₹[\d,]+/);
     expect(card(render("Accounts"), "/accounts")).toContain("group-stat-values--1");
@@ -235,7 +235,7 @@ describe("tracking group summaries", () => {
     state.db.attendance = [];
     expect(workforceAttendanceRows(state.db, site, now, now, state.db.employees).technical.every(row => row.present === 0 && row.absent === 0)).toBe(true);
     state.db.employees = [];
-    expect(render("Attendance")).toContain("No employees in this group.");
+    expect(render("Attendance")).toContain("No attendance recorded in this period.");
   });
 
   it("counts an unmarked configured employee alongside marked standard employees", () => {
@@ -252,8 +252,8 @@ describe("tracking group summaries", () => {
     });
 
     const workforce = render("Attendance");
-    expect(workforce).toContain("Site helper");
-    expect(workforce).toContain("Non-technical employees");
+    expect(workforce).not.toContain("Site helper");
+    expect(workforce).toContain("Category");
     expect(workforceAttendanceRows(state.db, site, now, now,
       [...state.db.employees, { ...state.db.employees[0], id: "configured-employee", name: "Site helper", employeeType: "Non-Technical", status: "Active" }]
     ).nonTechnical[0]).toMatchObject({ present: 0, absent: 0 });
@@ -305,7 +305,8 @@ describe("tracking group summaries", () => {
     state.trackingMetricIds = [];
     state.trackingViewMetricIds = ["attendance"];
     expect(workforceAttendanceRows(state.db, site, now, now, []).unknown).toMatchObject([{ present: 1, absent: 0 }]);
-    expect(render("Attendance")).toContain("Classification unavailable for saved marks");
+    expect(render("Attendance")).toContain("Employee details unavailable");
+    expect(render("Attendance")).toContain("Unavailable");
     expect(attendanceDayOverview(state.db, site, older, false, now)).toMatchObject({
       present: 0, absent: 1, eligible: null,
     });

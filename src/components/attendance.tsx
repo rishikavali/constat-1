@@ -4,6 +4,7 @@ import { businessDay, entryTimeError, entryWindowLocked } from "@/lib/entry-edit
 import { recordDefinition } from "@/lib/versioned-tracking";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { CalendarDays, Check, CheckCircle2, CircleMinus, CircleX, Save, Users, Trash2, Plus, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { defaultExtraParameters, defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
@@ -14,16 +15,20 @@ import { employeeTypeOf, type TechnicalAttendance, type TechnicalEmployee } from
 import { createClient } from "@/lib/supabase/client";
 import { displayDate } from "@/lib/format";
 import { attendanceDayGroups, attendanceDays, type AttendanceDay } from "@/lib/attendance-days";
+import { savedAttendanceMarks } from "@/lib/attendance-overview";
 import { useStore } from "./store";
 import { attendanceChanged } from "@/lib/unsaved-changes";
 import { Button, Confirm, Empty, Modal, PageHeading, Stat, Table, UnsavedChangesPrompt } from "./ui";
 import { RowActions } from "./records";
 import { CompactRecordActions } from "./compact-record-actions";
 import { WorkspaceHeaderControls } from "./overview-header";
-import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
 type AttendancePerson = Pick<TechnicalEmployee, "id" | "name" | "designation" | "employeeType" | "status">;
 export function AttendancePage({ projectId }: { projectId: string }) {
+  useLinkedReportingPeriod();
+  const searchParams = useSearchParams();
+  const employeeId = searchParams.get("employeeId") ?? "";
   const [date, setDate] = useState(businessDay());
   const [mode, setMode] = useState<"list" | "view" | "mark">("list");
   const [openedDate, setOpenedDate] = useState(date);
@@ -76,11 +81,16 @@ export function AttendancePage({ projectId }: { projectId: string }) {
     ? storeMode === "supabase" ? cloudRoster?.scope === rosterScope ? cloudRoster.people : [] : repo.attendanceRoster(projectId)
     : db.employees.filter(employee => employee.projectId === projectId);
   const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
-  const allDays = attendanceDays(db.attendance, projectId, "", "");
-  const days = attendanceDays(db.attendance, projectId, from, to, outsideBoundary);
+  const attendanceRecords = employeeId
+    ? savedAttendanceMarks(db, projectId, "", "").entries.filter(row => row.employeeId === employeeId)
+    : db.attendance;
+  const allDays = attendanceDays(attendanceRecords, projectId, "", "");
+  const days = attendanceDays(attendanceRecords, projectId, from, to, outsideBoundary);
   const fullRoster = !rosterLoading && !rosterError && (role !== "Employee" ||
     Boolean(trackingViewMetricIds?.includes("employees") && trackingViewMetricIds?.includes("non-technical-employees")));
-  const selected = db.attendance.filter((row) => row.projectId === projectId && row.date === date);
+  const selected = attendanceRecords.filter((row) => row.projectId === projectId && row.date === date);
+  const filteredPerson = employeeId ? people.find(person => person.id === employeeId) : null;
+  const visiblePeople = employeeId ? people.filter(person => person.id === employeeId) : people;
   const viewWindow = useEntryWindow({ date });
   const openMark = (nextDate: string) => {
     setDate(nextDate);
@@ -116,6 +126,10 @@ export function AttendancePage({ projectId }: { projectId: string }) {
           {!readOnly && !viewWindow.locked && <Button onClick={() => openMark(date)}>Edit attendance</Button>}
         </div> : undefined}
       />
+      {employeeId && <div className="attendance-employee-filter" role="status">
+        <span>Employee: <strong>{filteredPerson?.name ?? "Saved employee"}</strong></span>
+        <Link href="/attendance">Clear employee filter</Link>
+      </div>}
       <div hidden={mode !== "list"}>
         <Table
           className="attendance-days-table"
@@ -130,15 +144,15 @@ export function AttendancePage({ projectId }: { projectId: string }) {
               {attendanceDayGroups(day, people, false).unknown.present + attendanceDayGroups(day, people, false).unknown.absent > 0 &&
                 <small className="attendance-unclassified">{day.present} present · {day.absent} absent overall; classification unavailable for some saved marks</small>}
             </div> },
-            { title: "Technical employees", render: (day) => <AttendanceGroupCount summary={attendanceDayGroups(day, people, fullRoster && day.date === businessDay()).technical} /> },
-            { title: "Non-Technical employees", render: (day) => <AttendanceGroupCount summary={attendanceDayGroups(day, people, fullRoster && day.date === businessDay()).nonTechnical} /> },
+            { title: "Technical employees", render: (day) => <AttendanceGroupCount summary={attendanceDayGroups(day, visiblePeople, fullRoster && !employeeId && day.date === businessDay()).technical} /> },
+            { title: "Non-Technical employees", render: (day) => <AttendanceGroupCount summary={attendanceDayGroups(day, visiblePeople, fullRoster && !employeeId && day.date === businessDay()).nonTechnical} /> },
             { title: "Actions", render: (day) => <RowActions record={{date:day.date}} onView={() => openDay(day,"view")} onEdit={!readOnly ? () => openDay(day,"mark") : undefined} /> },
           ]}
           mobileCard={(day) => <>
             <div className="attendance-day-card-heading"><strong>{displayDate(day.date)}</strong></div>
             <div className="attendance-day-card-counts">
-              <div><strong>Technical employees</strong><AttendanceGroupCount summary={attendanceDayGroups(day, people, fullRoster && day.date === businessDay()).technical} /></div>
-              <div><strong>Non-Technical employees</strong><AttendanceGroupCount summary={attendanceDayGroups(day, people, fullRoster && day.date === businessDay()).nonTechnical} /></div>
+              <div><strong>Technical employees</strong><AttendanceGroupCount summary={attendanceDayGroups(day, visiblePeople, fullRoster && !employeeId && day.date === businessDay()).technical} /></div>
+              <div><strong>Non-Technical employees</strong><AttendanceGroupCount summary={attendanceDayGroups(day, visiblePeople, fullRoster && !employeeId && day.date === businessDay()).nonTechnical} /></div>
             </div>
             {attendanceDayGroups(day, people, false).unknown.present + attendanceDayGroups(day, people, false).unknown.absent > 0 &&
               <p className="attendance-unclassified">{day.present} present · {day.absent} absent overall. Some saved marks have unavailable classification.</p>}
@@ -146,7 +160,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
           </>}
         />
       </div>
-      {mode === "view" && (rosterLoading ? <p role="status">Loading attendance details…</p> : rosterError ? <p role="alert">Attendance details could not be loaded: {rosterError} <Button variant="secondary" onClick={() => { setCloudRoster(null); setRosterRequest(value => value + 1); }}>Retry</Button></p> : <AttendanceDayView projectId={projectId} date={date} entries={selected} people={people} rosterKnown={fullRoster && date === businessDay()} />)}
+      {mode === "view" && (rosterLoading ? <p role="status">Loading attendance details…</p> : rosterError ? <p role="alert">Attendance details could not be loaded: {rosterError} <Button variant="secondary" onClick={() => { setCloudRoster(null); setRosterRequest(value => value + 1); }}>Retry</Button></p> : <AttendanceDayView projectId={projectId} date={date} entries={selected} people={visiblePeople} rosterKnown={fullRoster && !employeeId && date === businessDay()} />)}
       {mode === "mark" && <Modal open title={selected.length ? "Edit attendance" : "Mark attendance"} onBeforeClose={beforeMarkClose} onClose={() => setMode("list")} className="attendance-mark-modal">{rosterLoading ? <p role="status">Loading employees…</p> : rosterError ? <p role="alert">Employees could not be loaded: {rosterError} <Button variant="secondary" onClick={() => { setCloudRoster(null); setRosterRequest(value => value + 1); }}>Retry</Button></p> : <DailyAttendance
         key={`${projectId}:${date}`}
         projectId={projectId}

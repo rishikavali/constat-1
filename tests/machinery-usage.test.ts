@@ -41,6 +41,7 @@ describe("Machinery Usage", () => {
     const bothDays = machineryOverviewRows(fleet, machineryUsageTotals(db, site, "2026-11-08", "2026-11-10"));
     expect(bothDays.find(row => row.id === excavator.id)?.totals.map(total => [total.quantity, total.unit])).toEqual([[3, "Hours"], [2, "Kilometres"]]);
     expect(bothDays).toHaveLength(fleet.length);
+    expect(machineryOverviewRows([...fleet, { ...fleet[0] }], machineryUsageTotals(db, site, "2026-11-08", "2026-11-10"))).toHaveLength(fleet.length);
     const newMachine = { ...fleet[0], id: "new-machine", name: "New pump" };
     expect(machineryOverviewRows([...fleet, newMachine], []).at(-1)).toMatchObject({ name: "New pump", totals: [] });
   });

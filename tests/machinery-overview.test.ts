@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createSeed } from "../src/lib/seed";
-import { machineAverageMileage, machineDieselTotals } from "../src/lib/machinery-overview";
+import { compareMachineSummary, machineAverageMileage, machineDieselTotals, machineSummaryDisambiguator } from "../src/lib/machinery-overview";
 
 describe("Machinery group summary", () => {
   it("aggregates each machine independently within the selected site and period", () => {
@@ -24,6 +24,7 @@ describe("Machinery group summary", () => {
 
   it("uses period totals for both mileage formulas and handles missing or zero denominators", () => {
     const diesel = { machineId: "machine-a", litres: 85, cost: 0, records: 2 };
+    expect(machineAverageMileage("Hours", 5, { ...diesel, litres: 100, cost: 10300 })).toBe(20);
     expect(machineAverageMileage("Hours", 15, diesel)).toBeCloseTo(85 / 15);
     expect(machineAverageMileage("Kilometres", 42, { ...diesel, litres: 20 })).toBe(2.1);
     expect(machineAverageMileage("Hours", 0, diesel)).toBeNull();
@@ -44,5 +45,26 @@ describe("Machinery group summary", () => {
     expect(summary.byMachine.get("a")?.cost).toBe(0);
     expect(summary.byMachine.get("b")?.cost).toBeNull();
     expect(summary.all.cost).toBeNull();
+  });
+
+  it("orders matching names by identification then stable ID without merging them", () => {
+    const machines = [
+      { id: "b", name: "Schwing", identification: "MX-02" },
+      { id: "c", name: "excavator", identification: "EX-01" },
+      { id: "a", name: "Schwing", identification: "MX-01" },
+      { id: "d", name: "Schwing", identification: "MX-01" },
+    ];
+    expect(machines.sort(compareMachineSummary).map(machine => machine.id)).toEqual(["c", "a", "d", "b"]);
+  });
+
+  it("distinguishes separate machines even when their names and identifications match", () => {
+    const machines = [
+      { id: "46d3ed39-1abb", name: "Schwing", identification: "TG13Z0873" },
+      { id: "9d9dffb3-ac50", name: "Schwing", identification: "TG13Z0873" },
+      { id: "other", name: "Excavator", identification: "EX-01" },
+    ];
+    expect(machineSummaryDisambiguator(machines[0], machines)).toBe("TG13Z0873 · ID 46d3ed39");
+    expect(machineSummaryDisambiguator(machines[1], machines)).toBe("TG13Z0873 · ID 9d9dffb3");
+    expect(machineSummaryDisambiguator(machines[2], machines)).toBeNull();
   });
 });

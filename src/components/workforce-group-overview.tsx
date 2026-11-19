@@ -1,23 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { displayDate, number } from "@/lib/format";
+import { number } from "@/lib/format";
+import { withReportingPeriod, type ReportingPeriod } from "@/lib/reporting-period";
 import { workforceAttendanceRows, workforceLabourDays } from "@/lib/workforce-overview";
 import { projectVersionedEntries } from "@/lib/versioned-tracking";
 import type { GroupMetric } from "@/lib/tracking-group-statistics";
 import type { TechnicalEmployee } from "@/lib/models";
 import { useStore } from "./store";
 import { CloudDomainGate } from "./cloud-domain";
-import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
-import { Table, Button } from "./ui";
+import { useReportingPeriod } from "./reporting-period";
+import { Button } from "./ui";
 
 type Person = Pick<TechnicalEmployee, "id" | "name" | "employeeType" | "status">;
 type RosterState = { key: string; people: Person[]; error: string };
 
-function EmployeeAttendanceSummary({ projectId, item, from, to }: {
-  projectId: string; item: GroupMetric; from: string; to: string;
+function SummaryHeading({ id, label, href }: { id: string; label: string; href: string }) {
+  return <h2 id={id} className="workforce-overview-heading">
+    <Link href={href}><span>{label}</span><ChevronRight size={18} aria-hidden="true" /></Link>
+  </h2>;
+}
+
+function EmployeeAttendanceSummary({ projectId, item, from, to, period }: {
+  projectId: string; item: GroupMetric; from: string; to: string; period: ReportingPeriod;
 }) {
   const { db, mode, role, repo, workspace, trackingViewMetricIds } = useStore();
   const needsLimitedRoster = role === "Employee" &&
@@ -52,65 +60,56 @@ function EmployeeAttendanceSummary({ projectId, item, from, to }: {
   const summary = useMemo(() => ready && !scopedRoster?.error
     ? workforceAttendanceRows(db, projectId, from, to, people)
     : null, [db, projectId, from, to, people, ready, scopedRoster?.error]);
-  const groups = [
-    { label: "Technical employees", rows: summary?.technical ?? [] },
-    { label: "Non-technical employees", rows: summary?.nonTechnical ?? [] },
-  ];
+  const rows = [
+    ...(summary?.technical ?? []).map(person => ({ ...person, category: "Technical" })),
+    ...(summary?.nonTechnical ?? []).map(person => ({ ...person, category: "Non-technical" })),
+    ...(summary?.unknown ?? []).map(person => ({ ...person, category: "Unavailable" })),
+  ].filter(person => person.present + person.absent > 0);
   return <CloudDomainGate domains={["workforce", "customTracking"]}>
-    <section className="workforce-overview-section" aria-labelledby="workforce-overview-attendance">
-      <div className="workforce-overview-heading"><h2 id="workforce-overview-attendance">Employee attendance</h2>
-        <Link href={item.href}>View attendance <span aria-hidden="true">→</span></Link></div>
-      {!ready ? <p className="hint" role="status">Loading employees…</p> : scopedRoster?.error ?
-        <div className="info-note" role="alert">The attendance roster could not be loaded. {scopedRoster.error}
+    <section className="workforce-overview-card" aria-labelledby="workforce-overview-attendance">
+      <SummaryHeading id="workforce-overview-attendance" label="Employee attendance" href={withReportingPeriod(item.href, period)} />
+      {!ready ? <p className="workforce-overview-feedback" role="status">Loading employees…</p> : scopedRoster?.error ?
+        <div className="workforce-overview-feedback" role="alert">The attendance roster could not be loaded. {scopedRoster.error}
           <Button type="button" variant="secondary" onClick={() => { setRosterState(null); setAttempt(value => value + 1); }}>Retry</Button></div> :
         <div className="workforce-overview-table-wrap"><table className="workforce-overview-table">
-          <thead><tr><th scope="col">Employee</th><th scope="col">Present (days)</th><th scope="col">Absent (days)</th></tr></thead>
-          <tbody>{groups.map(group => <Fragment key={group.label}>
-            <tr className="workforce-overview-group-row" key={`${group.label}:heading`}><th scope="rowgroup" colSpan={3}>{group.label}</th></tr>
-            {group.rows.length ? group.rows.map(person => <tr key={person.id}><th scope="row">{person.name}</th>
-              <td>{number(person.present, 0)}</td><td>{number(person.absent, 0)}</td></tr>) :
-              <tr className="workforce-overview-empty-group" key={`${group.label}:empty`}><td colSpan={3}>No employees in this group.</td></tr>}
-          </Fragment>)}
-          {summary?.unknown.length ? <>
-            <tr className="workforce-overview-group-row"><th scope="rowgroup" colSpan={3}>Classification unavailable for saved marks</th></tr>
-            {summary.unknown.map(person => <tr key={person.id}><th scope="row">{person.name}</th>
-              <td>{number(person.present, 0)}</td><td>{number(person.absent, 0)}</td></tr>)}
-          </> : null}</tbody>
+          <colgroup><col /><col /><col /><col /></colgroup>
+          <thead><tr><th scope="col">Employee</th><th scope="col">Category</th><th scope="col">Present (days)</th><th scope="col">Absent (days)</th></tr></thead>
+          <tbody>{rows.length ? rows.map(person => <tr key={person.id}>
+            <th scope="row"><Link href={withReportingPeriod(item.href, period, person.id)}>{person.name}</Link></th>
+            <td className="workforce-overview-category">{person.category}</td>
+            <td>{number(person.present, 0)}</td><td>{number(person.absent, 0)}</td>
+          </tr>) : <tr><td className="workforce-overview-empty" colSpan={4}>No attendance recorded in this period.</td></tr>}</tbody>
         </table></div>}
     </section>
   </CloudDomainGate>;
 }
 
-function LabourSummary({ projectId, item, from, to, multiDay }: {
-  projectId: string; item: GroupMetric; from: string; to: string; multiDay: boolean;
+function LabourSummary({ projectId, item, from, to, period }: {
+  projectId: string; item: GroupMetric; from: string; to: string; period: ReportingPeriod;
 }) {
   const { db } = useStore();
   const summary = useMemo(() => workforceLabourDays(db, projectId, from, to), [db, projectId, from, to]);
   return <CloudDomainGate domains={["workforce", "customTracking"]}>
-    <section className="workforce-overview-section" aria-labelledby="workforce-overview-labour">
-      <div className="workforce-overview-heading"><h2 id="workforce-overview-labour">Labour</h2>
-        <Link href={item.href}>View labour records <span aria-hidden="true">→</span></Link></div>
-      {summary.rows.length ? <>
-        <Table className="workforce-overview-labour" rows={summary.rows} pageSize={15} showAdditionalFields={false}
-          recordList={{ totalCount: summary.rows.length, periodCount: summary.rows.length,
-            onClear: () => {}, onChangePeriod: openReportingPeriodSelector }}
-          columns={[{ title: "Date", render: row => displayDate(row.date) },
-            { title: "Labour count", className: "numeric-column", render: row => number(row.count, 0) }]} />
-        <div className="workforce-overview-labour-total"><strong>Total for selected period</strong>
-          <strong>{number(summary.total, 0)} {multiDay ? "person-days" : summary.total === 1 ? "worker" : "workers"}</strong></div>
-      </> : <div className="workforce-overview-empty">No labour records in this period.</div>}
+    <section className="workforce-overview-card" aria-labelledby="workforce-overview-labour">
+      <SummaryHeading id="workforce-overview-labour" label="Labour" href={withReportingPeriod(item.href, period)} />
+      <div className="workforce-overview-labour-scroll"><dl className="workforce-overview-labour-stats">
+        <div><dt>Total labour</dt><dd><strong>{number(summary.total, 0)}</strong><span>person-days</span></dd></div>
+        <div><dt>Recorded days</dt><dd><strong>{number(summary.recordedDays, 0)}</strong><span>days</span></dd></div>
+        <div><dt>Avg. labour per recorded day</dt><dd>{summary.average === null ? <strong>—</strong> : <><strong>{number(Math.round(summary.average * 10) / 10, 1)}</strong><span>people</span></>}</dd></div>
+      </dl></div>
+      {!summary.recordedDays && <p className="workforce-overview-empty-note">No labour records in this period.</p>}
     </section>
   </CloudDomainGate>;
 }
 
 export function WorkforceGroupOverview({ projectId, items }: { projectId: string; items: GroupMetric[] }) {
-  const { from, to, period, outsideBoundary } = useReportingPeriod();
+  const { from, to, period, setPeriod, outsideBoundary } = useReportingPeriod();
+  useEffect(() => { if (period.preset === "Today") setPeriod({ preset: "All time" }); }, [period.preset, setPeriod]);
   const attendance = items.find(item => item.id === "attendance");
   const labour = items.find(item => item.id === "labour");
-  const multiDay = period.preset === "All time" || from !== to;
   return <div className="workforce-overview">
     {!attendance && !labour && <p className="hint">No activity summaries available for this group.</p>}
-    {attendance && <EmployeeAttendanceSummary projectId={projectId} item={attendance} from={outsideBoundary ? "9999-12-31" : from} to={to} />}
-    {labour && <LabourSummary projectId={projectId} item={labour} from={outsideBoundary ? "9999-12-31" : from} to={to} multiDay={multiDay} />}
+    {attendance && <EmployeeAttendanceSummary projectId={projectId} item={attendance} from={outsideBoundary ? "9999-12-31" : from} to={to} period={period} />}
+    {labour && <LabourSummary projectId={projectId} item={labour} from={outsideBoundary ? "9999-12-31" : from} to={to} period={period} />}
   </div>;
 }

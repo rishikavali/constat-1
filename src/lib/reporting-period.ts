@@ -7,6 +7,33 @@ export type ReportingPeriod = { preset: ReportingPreset; from?: string; to?: str
 export const defaultReportingPeriod: ReportingPeriod = { preset: "Today" };
 export const defaultDashboardStandingPeriod: ReportingPeriod = { preset: "All time" };
 
+export function linkedReportingPeriod(params: Pick<URLSearchParams, "get">): ReportingPeriod | null {
+  const preset = params.get("period");
+  if (!preset) return null;
+  if (preset === "Custom") {
+    const from = params.get("from");
+    const to = params.get("to");
+    return from && to && isCalendarDay(from) && isCalendarDay(to) && from <= to
+      ? { preset, from, to } : null;
+  }
+  return ["Today", "7 days", "30 days", "All time"].includes(preset)
+    ? { preset: preset as ReportingPreset } : null;
+}
+
+export function withReportingPeriod(href: string, period: ReportingPeriod, employeeId?: string) {
+  const url = new URL(href, "https://constat.invalid");
+  url.searchParams.set("period", period.preset);
+  if (period.preset === "Custom") {
+    url.searchParams.set("from", period.from ?? "");
+    url.searchParams.set("to", period.to ?? "");
+  } else {
+    url.searchParams.delete("from");
+    url.searchParams.delete("to");
+  }
+  if (employeeId) url.searchParams.set("employeeId", employeeId);
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
 export function parseDashboardStandingPeriod(value: string | null): ReportingPeriod {
   if (!value) return defaultDashboardStandingPeriod;
   try {

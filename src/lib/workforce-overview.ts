@@ -36,5 +36,6 @@ export function workforceLabourDays(db: Database, site: string, from: string, to
   }
   const rows = [...days.entries()].map(([date, count]) => ({ id: date, date, count }))
     .sort((a, b) => b.date.localeCompare(a.date));
-  return { rows, total: rows.reduce((sum, row) => sum + row.count, 0) };
+  const total = rows.reduce((sum, row) => sum + row.count, 0);
+  return { rows, total, recordedDays: rows.length, average: rows.length ? total / rows.length : null };
 }

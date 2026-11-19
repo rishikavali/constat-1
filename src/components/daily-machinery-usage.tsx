@@ -15,7 +15,7 @@ import {
   type MachineryUsageDraft, type MachineryUsageMachine, type MachineryUsageUnit,
 } from "@/lib/machinery-usage";
 import { useStore } from "./store";
-import { DashboardStandingDateRange, openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
+import { DashboardStandingDateRange, openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { SmartSelect } from "./smart-select";
 import { useDailyMachineryFleet } from "./use-daily-machinery-fleet";
@@ -33,6 +33,7 @@ const usageText = (row: { values: Record<string, string> }) => row.values.status
   `${quantityLabel(row.values.quantity)} ${unitLabel(row.values.unit)}`.trim();
 
 export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
+  useLinkedReportingPeriod();
   const { db, role, readOnly, trackingMetricIds } = useStore();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -45,7 +46,7 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   const fleet = useDailyMachineryFleet(projectId);
   const config = defaultMetricConfiguration(db, projectId, MACHINERY_USAGE_METRIC);
   const { from, to, period, setPeriod } = useReportingPeriod();
-  useEffect(() => { if (period.preset === "Today") setPeriod({ preset: "All time" }); }, [period.preset, setPeriod]);
+  useEffect(() => { if (!searchParams.get("period") && period.preset === "Today") setPeriod({ preset: "All time" }); }, [period.preset, searchParams, setPeriod]);
   const [view, setView] = useState<DaySheet | null>(null);
   const [editing, setEditing] = useState<{ sheet?: DaySheet; focusMachineId?: string } | null>(null);
   const [search, setSearch] = useState("");

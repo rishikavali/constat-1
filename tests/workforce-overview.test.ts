@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSeed } from "../src/lib/seed";
 import { workforceAttendanceRows, workforceLabourDays } from "../src/lib/workforce-overview";
+import { linkedReportingPeriod, withReportingPeriod } from "../src/lib/reporting-period";
 
 describe("Workforce overview", () => {
   it("groups current and historical people by saved classification and counts updated marks once per date", () => {
@@ -35,11 +36,22 @@ describe("Workforce overview", () => {
       { ...db.labour[0], id: "other-site", projectId: "other-site", date: "2026-11-18", count: 100 },
     ];
     expect(workforceLabourDays(db, site, "2026-11-17", "2026-11-18")).toMatchObject({
-      rows: [{ date: "2026-11-18", count: 0 }, { date: "2026-11-17", count: 7 }], total: 7,
+      rows: [{ date: "2026-11-18", count: 0 }, { date: "2026-11-17", count: 7 }], total: 7, recordedDays: 2, average: 3.5,
     });
     expect(workforceLabourDays(db, site, "2026-11-18", "2026-11-18")).toMatchObject({
-      rows: [{ date: "2026-11-18", count: 0 }], total: 0,
+      rows: [{ date: "2026-11-18", count: 0 }], total: 0, recordedDays: 1, average: 0,
     });
-    expect(workforceLabourDays(db, site, "2026-11-16", "2026-11-16")).toMatchObject({ rows: [], total: 0 });
+    expect(workforceLabourDays(db, site, "2026-11-16", "2026-11-16")).toMatchObject({ rows: [], total: 0, recordedDays: 0, average: null });
+  });
+
+  it("averages only recorded labour dates and carries a custom period with a stable employee ID", () => {
+    const db = createSeed("data:image/png;base64,test");
+    const site = db.projects[0].id;
+    db.labour = [9, 8, 8, 8, 0].map((count, index) => ({ ...db.labour[0], id: `day-${index}`,
+      projectId: site, date: `2026-11-${String(index + 1).padStart(2, "0")}`, count }));
+    expect(workforceLabourDays(db, site, "2026-11-01", "2026-11-05")).toMatchObject({ total: 33, recordedDays: 5, average: 6.6 });
+    const href = withReportingPeriod("/attendance", { preset: "Custom", from: "2026-11-01", to: "2026-11-05" }, "employee-id");
+    expect(href).toBe("/attendance?period=Custom&from=2026-11-01&to=2026-11-05&employeeId=employee-id");
+    expect(linkedReportingPeriod(new URLSearchParams(href.split("?")[1]))).toEqual({ preset: "Custom", from: "2026-11-01", to: "2026-11-05" });
   });
 });

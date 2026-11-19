@@ -33,7 +33,7 @@ import { RecordForm } from "./record-form";
 import { useLegacyHistory, useTrackingDisplay, trackingFieldLabel, renameTrackingText, RecordDefinitionBoundary, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import { canWrite } from "@/lib/permissions";
 import { ConsumptionSummary } from "./consumption-summary";
-import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { CloudMediaImage } from "./cloud-media";
 import { useEntryWindow } from "./entry-edit-window";
@@ -265,6 +265,7 @@ export function RecordsPage({
   materialType?: MaterialType;
   employeeType?: EmployeeType;
 }) {
+  useLinkedReportingPeriod(kind === "labour" || kind === "diesel");
   const { db, repo, role, readOnly, deleteOperationalRecord } = useStore();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -274,7 +275,7 @@ export function RecordsPage({
   const [area, setArea] = useState("");
   const [search, setSearch] = useState("");
   const { from, to, outsideBoundary, minimumDate, period, setPeriod } = useReportingPeriod();
-  useEffect(() => { if ((kind === "diesel" || kind === "machines") && period.preset === "Today") setPeriod({ preset: "All time" }); }, [kind, period.preset, setPeriod]);
+  useEffect(() => { if ((kind === "diesel" || kind === "machines") && !searchParams.get("period") && period.preset === "Today") setPeriod({ preset: "All time" }); }, [kind, period.preset, searchParams, setPeriod]);
   const machine = kind === "diesel" ? searchParams.get("machineId") ?? "" : "";
   const clearMachine = () => {
     const url = new URL(window.location.href);
