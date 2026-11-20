@@ -2145,6 +2145,8 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .project-bar .company-display { flex-basis: 100%; max-width: none; }
   .project-bar .company-display strong { line-height: 1.35; }
   .project-bar .mobile-project-control .smart-select { width: 100%; max-width: none; }
+  /* WebKit includes the transparent select's option text in page overflow. */
+  .project-bar .mobile-project-control .smart-select.has-display-value > select { overflow: hidden; }
   .project-bar .mobile-project-control .smart-select-display { min-height: 36px; padding: 8px 24px 8px 0; color: var(--foreground); font-size: 12px; font-weight: 550; line-height: 20px; }
   .app-shell .access-tabs:not(.my-sites-tab-toolbar) {
     display: grid;

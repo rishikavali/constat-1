@@ -56,4 +56,12 @@ test("workspace header keeps saved company and site labels readable across site 
   await expect(mobileSite).toHaveText("HLB-PRED — Nakkapally");
   await page.reload();
   await expect(mobileSite).toHaveText("HLB-PRED — Nakkapally");
+
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.locator(".project-bar").getByRole("combobox", { name: "Current project" }).click();
+  await longOption.click({ position: { x: 12, y: 10 } });
+  await expect(mobileSite).toHaveText(/Very long project name/);
+  await page.reload();
+  await expect(mobileSite).toHaveText(/Very long project name/);
+  expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth))).toBe(320);
 });

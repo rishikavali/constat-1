@@ -128,13 +128,23 @@ test("standard and custom group headers keep mobile filters without configuratio
       await page.getByRole("button", { name: new RegExp(`^${title} date range:`) }).click();
       await page.getByRole("menuitem", { name: "30 days" }).click();
     } else await setReportingPreset(page, "30 days");
-    const positions = await page.evaluate(() => {
-      const trigger = document.querySelector(".register-header .dashboard-standing-filter-trigger, .register-header .mobile-reporting-trigger")!.getBoundingClientRect();
-      return { width: document.documentElement.scrollWidth, viewport: innerWidth, triggerWidth: trigger.width };
-    });
-    expect(positions.width).toBeLessThanOrEqual(positions.viewport);
-    expect(positions.triggerWidth).toBeGreaterThan(80);
-    expect(positions.triggerWidth).toBeLessThan(180);
+    const dateTrigger = header.locator(".dashboard-standing-filter-trigger, .mobile-reporting-trigger");
+    for (const theme of ["Light", "Dark"]) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole("button", { name: "Appearance" }).click();
+      await page.getByRole("radio", { name: theme }).click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        const pageWidth = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
+        expect(pageWidth, `${title} ${theme} ${width}px page overflow`).toBeLessThanOrEqual(width);
+        await expect(dateTrigger).toBeVisible();
+        const trigger = (await dateTrigger.boundingBox())!;
+        expect(trigger.width).toBeGreaterThan(80);
+        expect(trigger.width).toBeLessThan(180);
+        expect(trigger.x + trigger.width).toBeLessThanOrEqual(width);
+      }
+    }
     if (add) {
       await page.locator(".register-toolbar").getByRole("button", { name: add, exact: true }).click();
       await expect(page.getByRole("dialog", { name: add, exact: true })).toBeVisible();
@@ -142,8 +152,6 @@ test("standard and custom group headers keep mobile filters without configuratio
     }
   }
   await expect(page.getByRole("button", { name: /^Date range: 30 days/ })).toBeVisible();
-  await page.setViewportSize({ width: 320, height: 844 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test("employees cannot open tracking configuration from overviews", async ({ page }) => {

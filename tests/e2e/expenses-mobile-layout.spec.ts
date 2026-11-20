@@ -108,11 +108,21 @@ test("long expense descriptions wrap and the footer includes rows on the next pa
   await expect(table.locator("tbody td").first()).toHaveText("16");
   await expect(table.locator("tfoot")).toContainText("₹20,00,000");
   for (const theme of ["Light", "Dark"]) {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: "Appearance" }).click();
     await page.getByRole("radio", { name: theme }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${theme} ${width}px overflow`).toBe(true);
+      const scrollLeft = await table.locator(".table-scroll").evaluate(element => {
+        element.scrollLeft = element.scrollWidth;
+        const position = element.scrollLeft;
+        element.scrollLeft = 0;
+        return position;
+      });
+      expect(scrollLeft, `${theme} ${width}px expense table should scroll`).toBeGreaterThan(0);
+      const pageWidth = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
+      expect(pageWidth, `${theme} ${width}px page overflow`).toBeLessThanOrEqual(width);
       await expect(table.getByRole("button", { name: /^View expense/ }).first()).toBeVisible();
     }
   }
