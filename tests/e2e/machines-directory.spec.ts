@@ -4,18 +4,18 @@ test("Machines directory keeps management in details and remains readable on pho
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await page.goto("/dashboard");
-  const inventory = page.locator('[aria-labelledby="dashboard-material-inventory-title"] table');
-  await expect(inventory).toBeVisible();
+  await page.goto("/tracking-groups/Machinery");
+  const summary = page.locator(".machinery-overview-diesel-table");
+  await expect(summary).toBeVisible();
   const tableStyle = (element: Element) => {
     const cell = (target: Element) => {
       const style = getComputedStyle(target);
-      return { font: style.fontFamily, size: style.fontSize, weight: style.fontWeight, line: style.lineHeight,
+      return { font: style.fontFamily, size: style.fontSize, weight: style.fontWeight, line: style.lineHeight, spacing: style.letterSpacing,
         padding: style.padding, divider: style.borderBottom, background: style.backgroundColor, color: style.color };
     };
-    return { heading: cell(element.querySelector("th")!), data: cell(element.querySelector("tbody td:nth-child(2)")!) };
+    return { heading: cell(element.querySelector("th")!), data: cell(element.querySelector("tbody tr > :nth-child(2)")!) };
   };
-  const reference = await inventory.evaluate(tableStyle);
+  const reference = await summary.evaluate(tableStyle);
   await page.goto("/machinery");
   await expect(page.getByRole("heading", { name: "Machines", exact: true })).toBeVisible();
   await expect(page.locator(".desktop-breadcrumb:not(svg)")).toHaveText(["Workspace", "Machines"]);
@@ -25,10 +25,10 @@ test("Machines directory keeps management in details and remains readable on pho
   await expect(table.locator(".badge-green > span").first()).toBeVisible();
   await expect(table.locator("tbody .workspace-record-trigger").first()).toBeVisible();
   const styles = await table.evaluate(tableStyle);
-  expect(styles.heading).toMatchObject({ font: reference.heading.font, size: "16px", weight: "700", line: "24px",
-    padding: "12px 16px", background: "rgb(241, 242, 243)", color: "rgb(17, 18, 20)" });
-  expect(styles.data).toMatchObject({ font: reference.data.font, size: "14px", weight: "700", line: "22px",
-    padding: "12px 16px", color: "rgb(17, 18, 20)" });
+  expect(styles.heading).toEqual({ ...reference.heading, weight: "700",
+    divider: styles.data.divider, background: "rgb(241, 242, 243)", color: "rgb(17, 18, 20)" });
+  expect(styles.data).toMatchObject({ font: reference.data.font, size: reference.data.size, weight: "700",
+    line: reference.data.line, spacing: reference.data.spacing, padding: reference.data.padding, color: "rgb(17, 18, 20)" });
   const [serialWidth, ...dataWidths] = await table.locator("th").evaluateAll(headers =>
     headers.map(header => Math.round(header.getBoundingClientRect().width)));
   expect(serialWidth).toBeLessThan(Math.min(...dataWidths));

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { Database } from "../../src/lib/models";
 import { setReportingPreset } from "./helpers";
 
@@ -36,6 +36,7 @@ async function openDemo(page: Page) {
     const db: Database = JSON.parse(localStorage.getItem(key)!);
     const projectId = db.projects[0].id;
     const stamp = new Date().toISOString();
+    db.employees.find(employee => employee.projectId === projectId)!.employeeType = "Non-Technical";
     const textField = (id: string, name: string, required = false) =>
       ({ id, name, required, dataType: "text" as const, unit: "", showOnDashboard: false });
     const base = { projectId, createdAt: stamp, updatedAt: stamp, status: "Active" as const,
@@ -56,6 +57,65 @@ async function openDemo(page: Page) {
     );
     localStorage.setItem(key, JSON.stringify(db));
   });
+  await page.goto("/daily-machinery-usage");
+  await page.getByRole("button", { name: "Record usage", exact: true }).click();
+  const usage = page.getByRole("dialog", { name: "Record usage", exact: true });
+  await usage.getByRole("combobox", { name: "Machine" }).selectOption({ label: "Excavator 01" });
+  await usage.getByRole("combobox", { name: "Meter unit" }).selectOption("Hours");
+  await usage.getByRole("spinbutton", { name: /Opening meter/ }).fill("10");
+  await usage.getByRole("spinbutton", { name: /Closing meter/ }).fill("15");
+  await usage.getByRole("button", { name: "Save usage" }).click();
+  await expect(usage).toBeHidden();
+  await expect(page.getByRole("button", { name: /^View Excavator 01 usage/ })).toBeVisible();
+}
+
+function pageHeadingStyles(header: Locator) {
+  return header.evaluate(element => {
+    const styles = (selector: string) => {
+      const { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, color, marginTop } =
+        getComputedStyle(element.querySelector(selector)!);
+      return { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, color, marginTop };
+    };
+    return {
+      title: styles("h1"),
+      description: styles(".page-heading-copy p"),
+      label: styles(".workspace-page-label"),
+    };
+  });
+}
+
+function textStyles(cells: Locator) {
+  return cells.evaluateAll(elements => elements.map(element => {
+    const css = getComputedStyle(element);
+    return {
+      size: [css.fontFamily, css.fontSize, css.lineHeight, css.letterSpacing],
+      padding: css.padding,
+      weight: css.fontWeight,
+      color: css.color,
+    };
+  }));
+}
+
+async function summaryTypography(page: Page) {
+  const summaries = [
+    ["/tracking-groups/Machinery", ".machinery-overview-diesel-table"],
+    ["/tracking-groups/Attendance", ".workforce-overview-table"],
+  ];
+  const styles = [];
+  for (const [path, selector] of summaries) {
+    await page.goto(path);
+    await setReportingPreset(page, "All time");
+    const table = page.locator(selector);
+    const serial = table.locator('tbody [data-table-column="serial"]').first();
+    await expect(serial).toBeVisible();
+    styles.push({
+      heading: await pageHeadingStyles(page.locator(".group-summary-page .register-header")),
+      column: (await textStyles(table.locator("thead th").first()))[0],
+      serial: (await textStyles(serial))[0],
+    });
+  }
+  expect(styles[1]).toEqual(styles[0]);
+  return styles[0];
 }
 
 for (const width of [1440, 390, 320]) {
@@ -68,7 +128,7 @@ for (const width of [1440, 390, 320]) {
         await page.getByRole("radio", { name: theme, exact: true }).click();
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
 
-        let reference: string[][] | undefined;
+        const reference = await summaryTypography(page);
         for (const [path, action, hasDates] of registers) {
           await page.goto(path);
           const header = page.locator(".register-header").filter({ visible: true });
@@ -94,29 +154,35 @@ for (const width of [1440, 390, 320]) {
             expect(Math.abs(dateBox.x + dateBox.width - primaryBox.x - primaryBox.width), path).toBeLessThan(1);
           }
           if (width === 1440) expect(searchBox.width, path).toBe(320);
-          const typography = await header.locator("h1, .page-heading-copy p").evaluateAll(elements =>
-            elements.map(element => {
-              const css = getComputedStyle(element);
-              return [css.fontFamily, css.fontSize, css.fontWeight, css.lineHeight, css.color, css.marginTop];
-            }));
-          reference ??= typography;
-          expect(typography, path).toEqual(reference);
-          expect(typography.map(text => text.slice(1, 4)), path).toEqual(width === 1440
-            ? [["30px", "700", "38px"], ["16px", "400", "24px"]]
-            : [["23px", "700", "30px"], ["13px", "400", "19px"]]);
+          expect(await pageHeadingStyles(header), path).toEqual(reference.heading);
           const frame = page.locator(".record-table-frame").first();
           await expect(frame, path).toBeVisible();
           await expect(frame, path).toHaveCSS("border-radius", "10px");
           await expect(frame, path).toHaveCSS("border-top-width", "1px");
-          await expect(frame.locator(":scope > .pagination"), path).toHaveCSS("font-size", "13px");
+          const [count] = await textStyles(frame.locator(":scope > .pagination > span"));
+          expect(count, path).toMatchObject({ size: reference.serial.size, weight: "400", color: reference.heading.description.color });
+
           const table = frame.getByRole("table");
-          if (await table.count()) {
-            await expect(table.locator("thead th").first(), path).toHaveText("Sl. No.");
-            await expect(table.locator("thead th").first(), path).toHaveCSS("font-weight", "700");
-            await expect(table.locator("thead th").first(), path).toHaveCSS("font-size", width === 1440 ? "16px" : "14px");
-            await expect(table.locator("thead th").first(), path).toHaveCSS("background-color", theme === "Light" ? "rgb(241, 242, 243)" : "rgb(21, 22, 24)");
-            await expect(table.locator("tbody td").first(), path).toHaveCSS("font-size", width === 1440 ? "14px" : "13px");
-            await expect(table.getByRole("columnheader", { name: "Actions", exact: true }), path).toHaveCount(0);
+          const headings = table.getByRole("columnheader");
+          await expect(headings.first(), path).toHaveText("Sl. No.");
+          const headingStyles = await textStyles(headings);
+          for (const style of headingStyles) expect(style, path).toMatchObject({
+            size: reference.column.size, padding: reference.column.padding, weight: "700", color: reference.heading.title.color,
+          });
+          await expect(headings.first(), path).toHaveCSS("background-color", theme === "Light" ? "rgb(241, 242, 243)" : "rgb(21, 22, 24)");
+          await expect(table.getByRole("columnheader", { name: "Actions", exact: true }), path).toHaveCount(0);
+
+          const row = table.locator("tbody tr").first();
+          await expect(row, path).toBeVisible();
+          for (const cell of await textStyles(row.locator("td"))) {
+            expect(cell, path).toMatchObject({ size: reference.serial.size, padding: reference.serial.padding });
+          }
+          for (const cell of await textStyles(row.locator('td:is([data-table-column="serial"], [data-table-column="date"])'))) {
+            expect(cell.weight, path).toBe("400");
+          }
+          await expect(row.locator("td:not([data-table-column])").first(), path).toHaveCSS("font-weight", "700");
+          for (const value of await textStyles(row.locator(".work-unit, td:not([data-table-column]) strong"))) {
+            expect(value.size, path).toEqual(reference.serial.size);
           }
 
           if (path.startsWith("/stores")) {

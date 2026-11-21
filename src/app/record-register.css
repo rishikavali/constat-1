@@ -1,19 +1,6 @@
 /* Register chrome and framed tables are separate from summary and dashboard styles. */
 #main-content:has(.records-heading) { background: var(--background); }
 
-#main-content .records-heading .page-heading h1 {
-  color: var(--foreground);
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 38px;
-}
-#main-content .records-heading .page-heading p {
-  margin-block: 3px 0;
-  color: var(--muted);
-  font-size: 16px;
-  font-weight: 400;
-  line-height: 24px;
-}
 #main-content .records-heading .register-date-control button,
 #main-content:has(.records-heading) .register-toolbar :is(.search-input input, .btn, .module-tabs button, .site-issues-tabs button, select) {
   font-size: 14px;
@@ -71,20 +58,16 @@
   --table-divider: var(--border);
   --table-muted: var(--muted);
   --table-emphasis: var(--foreground);
-  --table-header-padding: 12px 16px;
-  --table-body-padding: 12px 16px;
   width: 100%;
   font-family: inherit;
-  font-size: 14px;
-  line-height: 22px;
 }
 #main-content .record-table-frame thead th, .record-table-frame thead th {
   padding: var(--table-header-padding);
   background: var(--register-header-surface);
   color: var(--foreground);
-  font-size: 16px;
+  font-size: inherit;
   font-weight: 700;
-  line-height: 24px;
+  line-height: inherit;
 }
 #main-content .record-table-frame :is(tbody, tfoot) > tr > :is(th, td),
 .record-table-frame :is(tbody, tfoot) > tr > :is(th, td) {
@@ -114,22 +97,15 @@
   color: var(--muted);
   font-size: 13px;
   font-weight: 400;
-  line-height: 20px;
+  line-height: 1.5;
 }
 
 @media (max-width: 700px) {
-  #main-content .records-heading .page-heading h1 { font-size: 23px; line-height: 30px; }
-  #main-content .records-heading .page-heading p { font-size: 13px; line-height: 19px; }
   #main-content .records-heading .register-date-control button,
   #main-content:has(.records-heading) .register-toolbar :is(.btn, .module-tabs button, .site-issues-tabs button, select) { font-size: 13px; }
   #main-content .record-table-frame .workspace-table, .record-table-frame .workspace-table {
-    --table-header-padding: 10px 10px;
-    --table-body-padding: 10px 10px;
     min-width: 100%;
-    font-size: 13px;
-    line-height: 20px;
   }
-  #main-content .record-table-frame thead th, .record-table-frame thead th { font-size: 14px; line-height: 20px; }
   .record-table-frame thead th[data-table-column="serial"] { width: 3.75rem; }
   #main-content .record-table-frame .workspace-table:has(thead th:nth-child(4)) { min-width: 340px; }
   #main-content .record-table-frame .workspace-table:has(thead th:nth-child(5)) { min-width: 430px; }

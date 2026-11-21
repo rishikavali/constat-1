@@ -1706,7 +1706,6 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 @media (max-width: 700px) {
   .tracking-shell .expenses-page .page-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 7px; }
   .tracking-shell .expenses-page .page-heading-main { min-width: 0; }
-  .tracking-shell .expenses-page .page-heading h1 { font-size: 25px; line-height: 1.15; }
   .tracking-shell .expenses-page .page-heading > .expenses-add-action { width: auto; min-height: 36px; padding-inline: 11px; white-space: nowrap; }
   .expenses-add-full { display: none; }
   .expenses-add-short { display: inline; }
@@ -2383,13 +2382,16 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .group-summary-card .hint { overflow-wrap: anywhere; }
 .group-summary-card .attendance-day-summary strong { font-size: 19px; }
 .group-summary-card .attendance-day-summary p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+/* Share the compact summary table type scale and cell spacing with registers. */
+:is(.group-summary-page .group-summary-card, .record-table-frame) .workspace-table {
+  --table-header-padding: 8px 12px;
+  --table-body-padding: 9px 12px;
+  font-size: 13px;
+}
 .group-summary-page .group-summary-card .workspace-table {
   --table-paper: var(--surface);
   --table-header: transparent;
   --table-divider: var(--border-strong);
-  --table-header-padding: 8px 12px;
-  --table-body-padding: 9px 12px;
-  font-size: 13px;
 }
 .group-summary-card .workspace-table > thead > tr > th {
   background: transparent;
