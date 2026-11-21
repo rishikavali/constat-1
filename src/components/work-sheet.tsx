@@ -288,16 +288,17 @@ function WorkItemRecordsContent({ definition, inSheet = false }: { definition: C
     db.workItemRateEvents, from, to) : [];
   if (!canView) return <PageHeading title="Tracking metric unavailable" description="You do not have access to this work item." />;
   const quantity = (row: CustomTrackingEntry) => `${workEntryQuantity(row)} ${workEntryUnit(row)}`.trim();
-  const headingActions = canEdit || canConfigureRate ? <div className="work-log-heading-actions">
-    {canEdit && <Button onClick={() => setEditing("new")}><Plus size={16} />Add entry</Button>}
-    {canConfigureRate && <Button variant="secondary" onClick={() => setManualRateOpen(true)}>{workItemCurrentRate(db.workItemRateEvents, definition.id, workItemUnit(definition)) === undefined ? "Set rate" : "Edit rate"}</Button>}
-    {canConfigureRate && <Button variant="secondary" onClick={() => setEditingFields(true)}>Edit fields</Button>}
-  </div> : undefined;
+  const addEntry = canEdit && <Button onClick={() => setEditing("new")}><Plus size={16} />Add entry</Button>;
+  const management = canConfigureRate && <>
+    <Button variant="secondary" onClick={() => setManualRateOpen(true)}>{workItemCurrentRate(db.workItemRateEvents, definition.id, workItemUnit(definition)) === undefined ? "Set rate" : "Edit rate"}</Button>
+    <Button variant="secondary" onClick={() => setEditingFields(true)}>Edit fields</Button>
+  </>;
   return <div className="work-records-page">
-    {inSheet ? <div className="work-item-sheet-heading"><h3>Entries</h3>{headingActions}</div> :
+    {inSheet ? <div className="work-item-sheet-heading"><h3>Entries</h3>
+      {(canEdit || canConfigureRate) && <div className="work-log-heading-actions">{management}{addEntry}</div>}</div> :
       <><RegisterHeader title={definition.name} description="Record and review quantities for this work item."
         dateControl={linkedDate ? null : undefined} />
-        <RegisterToolbar action={headingActions} /></>}
+        <RegisterToolbar action={addEntry} secondaryActions={management} /></>}
     <div className="metric-record-toolbar">{!inSheet && <Link href="/work-log">Work Sheet</Link>}
       {linkedDate ? <div className="report-linked-date" role="status">
         <span>Daily report · <strong>{displayDate(linkedDate)}</strong></span>

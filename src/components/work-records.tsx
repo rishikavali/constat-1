@@ -15,7 +15,7 @@ import { useStore } from "./store";
 import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
-import { Button, Field, Modal, PageHeading, SearchInput, Table, UnsavedChangesPrompt } from "./ui";
+import { Button, Field, Modal, SearchInput, Table, UnsavedChangesPrompt } from "./ui";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { RecordViewActions } from "./record-view-actions";
 import { DefaultTrackingFields } from "./default-tracking-fields";
@@ -74,9 +74,9 @@ function LegacyWorkLogPage({ projectId }: { projectId: string }) {
     (!query || sheet.lines.some(line => [line.values.description, line.values.unit, line.values.remarks]
       .some(value => (value ?? "").toLocaleLowerCase().includes(query.toLocaleLowerCase())))));
   return <div className="work-records-page work-log-page">
-    <PageHeading title="Earlier dated sheets" description="Saved BOQ sheets retain their original descriptions, quantities, units and remarks." />
+    <RegisterHeader title="Earlier dated sheets" description="Saved BOQ sheets retain their original descriptions, quantities, units and remarks." dateControl={null} />
+    <RegisterToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="Search earlier sheets" />} />
     {error && <p className="form-error" role="alert">{error}</p>}
-    <div className="work-record-filters"><SearchInput value={query} onChange={setQuery} placeholder="Search earlier sheets" /></div>
     <Table className="work-records-table" rows={visible} empty={loading ? "Loading earlier sheets…" : "No earlier dated sheets."}
       rowView={{ label: sheet => `View ${config.name} for ${displayDate(sheet.date)}`, open: setView }}
       columns={[

@@ -1,3 +1,4 @@
+import { setReportingPreset } from "./helpers";
 import { expect, test } from "@playwright/test";
 
 test("attendance starts with daily records and supports view, mark, edit and cancel", async ({ page }) => {
@@ -7,7 +8,7 @@ test("attendance starts with daily records and supports view, mark, edit and can
   await page.goto("/attendance");
   await expect(page.getByRole("button", { name: "Mark attendance" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Mark all present" })).toHaveCount(0);
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
+  await setReportingPreset(page, "All time");
   const firstDay = page.locator(".attendance-days-table tbody tr").first();
   await expect(firstDay).toBeVisible();
   await expect(page.locator(".attendance-days-table thead tr")).toHaveCount(1);

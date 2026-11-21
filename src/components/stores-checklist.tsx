@@ -108,15 +108,20 @@ export function StoresChecklistPage({ projectId }: { projectId: string }) {
     <RegisterHeader title="Stores" description="Manage store items and record their daily usage."
       dateControl={tab === "usage" ? undefined : null} />
     {!canViewItems && !canViewUsage ? <Empty title="Stores unavailable" description="Ask your site administrator for access." /> : <>
-      <div className="module-tabs stores-register-tabs" role="tablist" aria-label="Stores sections">
-        {canViewItems && <button type="button" role="tab" aria-selected={tab === "items"} className={tab === "items" ? "selected" : ""}
-          onClick={() => changeTab("items")}>Items</button>}
-        {canViewUsage && <button type="button" role="tab" aria-selected={tab === "usage"} className={tab === "usage" ? "selected" : ""}
-          onClick={() => changeTab("usage")}>Usage</button>}
-      </div>
+      <RegisterToolbar
+        search={tab === "items" ? <SearchInput value={itemSearch} onChange={setItemSearch} placeholder="Search items…" />
+          : <SearchInput value={usageSearch} onChange={setUsageSearch} placeholder="Search usage…" />}
+        searchAside={<div className="module-tabs register-toolbar-toggle" role="tablist" aria-label="Stores sections">
+          {canViewItems && <button type="button" role="tab" aria-selected={tab === "items"} className={tab === "items" ? "selected" : ""}
+            onClick={() => changeTab("items")}>Items</button>}
+          {canViewUsage && <button type="button" role="tab" aria-selected={tab === "usage"} className={tab === "usage" ? "selected" : ""}
+            onClick={() => changeTab("usage")}>Usage</button>}
+        </div>}
+        action={tab === "items"
+          ? canManageItems && <Button onClick={() => setItemEditor("new")}><Plus size={16} />Add item</Button>
+          : canSaveUsage && <Button onClick={() => setUsageEditor("new")}><Plus size={16} />Record usage</Button>}
+      />
       {tab === "items" ? <>
-        <RegisterToolbar search={<SearchInput value={itemSearch} onChange={setItemSearch} placeholder="Search items…" />}
-          action={canManageItems && <Button onClick={() => setItemEditor("new")}><Plus size={16} />Add item</Button>} />
         <Table key={itemSearch} className="stores-items-table work-value-table" rows={itemRows} footerOutside recordNoun="item" showAdditionalFields={false}
           recordList={{ totalCount: items.length, periodCount: items.length, onClear: () => setItemSearch("") }}
           rowView={{ label: item => `View ${item.name}`, open: setViewItem }}
@@ -126,8 +131,6 @@ export function StoresChecklistPage({ projectId }: { projectId: string }) {
             { title: "Status", render: item => <Badge>{item.status}</Badge> },
           ]} />
       </> : <ReportingPeriodGate>
-        <RegisterToolbar search={<SearchInput value={usageSearch} onChange={setUsageSearch} placeholder="Search usage…" />}
-          action={canSaveUsage && <Button onClick={() => setUsageEditor("new")}><Plus size={16} />Record usage</Button>} />
         {selectedItemName && <div className="metric-record-toolbar">
           <span>Item: <strong>{selectedItemName}</strong></span>
           <Link href={withReportingPeriod("/stores?tab=usage", currentPeriod.period)}>Show all items</Link>

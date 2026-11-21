@@ -12,7 +12,7 @@ import { useStore } from "./store";
 import { Badge, Button, Field, Modal, SearchInput, Table } from "./ui";
 import { RecordViewActions } from "./record-view-actions";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
-import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
 import { SiteReadOnlyContext } from "./site-read-only";
 import { CloudMediaImage } from "./cloud-media";
 import { TrackingRecordValues, useLegacyHistory } from "./tracking-display";
@@ -22,6 +22,7 @@ type IssueTab = "All" | "Open" | "Resolved";
 const issueTab = (issue: SiteIssue) => issue.status === "Resolved" ? "Resolved" : "Open";
 
 export function SiteIssuesPage({ projectId }: { projectId: string; companyId: string }) {
+  useLinkedReportingPeriod();
   const { db, role, readOnly, saveOperationalRecord, deleteOperationalRecord } = useStore();
   const siteReadOnly = useContext(SiteReadOnlyContext);
   const legacyOnly = useLegacyHistory();

@@ -340,7 +340,7 @@ function SupabaseMachineryPage({
             : "You can view machinery assigned to this site. Only a Super Admin can add, edit, or delete machinery."}
         </p>
       )}
-      <RegisterToolbar searchClassName="machines-search"
+      <RegisterToolbar
         search={<SearchInput value={search} onChange={setSearch} placeholder="Search machines…" />}
         action={writable && <Button className="machines-add-action"
           onClick={() => setEditing("new")} disabled={legacyOnly || loading || !!loadError}>

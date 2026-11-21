@@ -1,3 +1,4 @@
+import { setReportingPreset } from "./helpers";
 import { expect, test, type Page } from "@playwright/test";
 import { kolkataDay } from "@/lib/dashboard-date-range";
 import { shiftDay } from "@/lib/format";
@@ -83,13 +84,7 @@ for (const { name, width, height } of [
   await five.getByRole("button", { name: "Show less" }).click();
   await expect(five.locator("dt")).toHaveCount(3);
 
-  if (name === "desktop") await page.getByRole("combobox", { name: "Date range" }).selectOption("7 days");
-  else {
-    await page.getByRole("button", { name: /^Date range:/ }).click();
-    const sheet = page.getByRole("dialog", { name: "Date range" });
-    await sheet.getByRole("radio", { name: "7 days" }).check();
-    await sheet.getByRole("button", { name: "Apply" }).click();
-  }
+  await setReportingPreset(page, "7 days");
   await expect(five.locator("dd").first()).toHaveText("15 m³");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await five.getByRole("link", { name: "View records for Five totals" }).click();

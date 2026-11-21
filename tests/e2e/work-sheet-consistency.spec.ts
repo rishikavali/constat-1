@@ -1,3 +1,4 @@
+import { setReportingPreset } from "./helpers";
 import { expect, test } from "@playwright/test";
 
 test("Work Sheet rows and sidebar share active work items while setup stays out of overview summaries", async ({ page }) => {
@@ -36,7 +37,7 @@ test("Work Sheet rows and sidebar share active work items while setup stays out 
   await expect(page.getByRole("heading", { name: "QA foundation work" })).toBeVisible();
 
   await page.goto("/work-activities");
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("Today");
+  await setReportingPreset(page, "Today");
   await expect(sheetCard).toHaveCount(0);
   await page.reload();
   await expect(sheetCard).toHaveCount(0);

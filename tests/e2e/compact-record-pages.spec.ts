@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { businessDay } from "../../src/lib/entry-edit-window";
 import { shiftDay } from "../../src/lib/format";
-import { setReportingPreset } from "./helpers";
+import { setReportingPreset, reportingDateTrigger } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/demo-login");
@@ -11,8 +11,8 @@ test.beforeEach(async ({ page }) => {
 
 test("Expenses use the shared period for totals without changing entry dates", async ({ page }) => {
   await page.goto("/accounts");
-  const period = page.getByRole("combobox", { name: "Date range" });
-  await period.selectOption("All time");
+  const period = reportingDateTrigger(page);
+  await setReportingPreset(page, "All time");
   await expect(page.locator(".daily-expenses-table tfoot")).toContainText("Total expenses");
   await expect(page.locator(".daily-expenses-table tfoot")).toContainText("₹7,600");
   await expect(page.locator(".daily-expenses-table")).not.toContainText("Invalid Date");
@@ -22,8 +22,8 @@ test("Expenses use the shared period for totals without changing entry dates", a
   await page.getByRole("button", { name: "View expense SITE-0002" }).click();
   await expect(page.getByRole("dialog")).toContainText("Diesel purchase");
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
-  await period.selectOption("Today");
-  await expect(period).toHaveValue("Today");
+  await setReportingPreset(page, "Today");
+  await expect(period).toHaveText("Today");
   await expect(page.locator("main")).not.toContainText("Invalid Date");
 });
 

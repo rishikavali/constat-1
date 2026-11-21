@@ -27,10 +27,10 @@ test("compact overview headers keep date filters and primary actions without gro
   const header = page.locator(".register-header");
   await expect(header).toContainText("Materials");
   await expect(header).not.toContainText("Selected period");
-  await expect(page.getByRole("combobox", { name: "Date range" })).toHaveValue("Today");
+  await expect(page.getByRole("button", { name: /^Date range: Today/ })).toBeVisible();
   const geometry = await page.evaluate(() => {
     const heading = document.querySelector(".register-header .page-heading")!.getBoundingClientRect();
-    const period = document.querySelector(".register-date-control select")!.getBoundingClientRect();
+    const period = document.querySelector(".register-date-control button")!.getBoundingClientRect();
     const header = document.querySelector(".register-toolbar")!.getBoundingClientRect();
     const card = document.querySelector(".group-stat-card")!.getBoundingClientRect();
     return { headingTop: heading.top, periodTop: period.top, gap: card.top - header.bottom };
@@ -66,9 +66,9 @@ test("record headers align the date above the primary action and keep search and
         const visible = (selector: string) => [...document.querySelectorAll(selector)]
           .find(element => element.getBoundingClientRect().width > 1)!.getBoundingClientRect();
         const heading = visible(".register-header .page-heading-main");
-        const period = visible(".register-date-control :is(select, .mobile-reporting-trigger, .dashboard-standing-filter-trigger)");
-        const left = visible(".register-toolbar .compact-record-filters");
-        const add = visible(".register-toolbar > .btn");
+        const period = visible(".register-date-control .dashboard-standing-filter-trigger");
+        const left = visible(".register-toolbar-search");
+        const add = visible(".register-toolbar-actions > .btn");
         return {
           dateAligned: Math.abs(period.right - add.right) <= 1 && Math.abs(period.top - heading.top) <= 4,
           rowAligned: Math.abs(left.top - add.top) <= 1 && left.right <= add.left,
@@ -128,7 +128,7 @@ test("standard and custom group headers keep mobile filters without configuratio
       await page.getByRole("button", { name: new RegExp(`^${title} date range:`) }).click();
       await page.getByRole("menuitem", { name: "30 days" }).click();
     } else await setReportingPreset(page, "30 days");
-    const dateTrigger = header.locator(".dashboard-standing-filter-trigger, .mobile-reporting-trigger");
+    const dateTrigger = header.locator(".dashboard-standing-filter-trigger");
     for (const theme of ["Light", "Dark"]) {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.getByRole("button", { name: "Appearance" }).click();

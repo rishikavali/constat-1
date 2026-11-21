@@ -1,3 +1,4 @@
+import { setReportingPreset } from "./helpers";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -278,7 +279,7 @@ test("existing Diesel Log keeps its configured fields and saved record details",
   await expect(fields.getByLabel("Field name").first()).toHaveValue("Date");
   await fields.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("link", { name: "Diesel Log Activity" }).click();
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
+  await setReportingPreset(page, "All time");
   await expect(page.locator(".diesel-record-table")).toContainText("Excavator 01");
   await page.getByRole("button", { name: /View diesel entry/ }).first().click();
   await expect(page.getByRole("dialog")).toContainText("Total cost");

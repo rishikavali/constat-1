@@ -27,7 +27,7 @@ function StoresSummaryTable({ projectId, label }: { projectId: string; label: st
     usage.set(record.storeItemId, item);
   }
   const items = lookup.items.toSorted((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-  return <section className="work-log-summary-card stores-overview-card" aria-labelledby="stores-summary-heading">
+  return <section className="work-log-summary-card site-operations-summary-card" aria-labelledby="stores-summary-heading">
     <SummaryRegisterHeading id="stores-summary-heading" label={label} href={withReportingPeriod("/stores?tab=usage", period)} chevron />
     {lookup.loading ? <p role="status">Loading store items…</p> : lookup.error ?
       <p role="alert">Store items could not be loaded. <Button variant="secondary" onClick={lookup.retry}>Retry</Button></p> :

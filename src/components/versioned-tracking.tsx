@@ -33,7 +33,7 @@ import { Badge, Button, Modal, ModalDismiss, RecordRowTrigger, SearchInput, Tabl
 import { RecordViewActions } from "./record-view-actions";
 import { CompactRecordCard } from "./compact-record-card";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
-import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { CloudMediaImage } from "./cloud-media";
 import { DefaultTrackingFields } from "./default-tracking-fields";
@@ -53,7 +53,7 @@ const compactTrackingIds = new Set<DefaultMetricId>([
   "steel", "cement", "fine-aggregate", "coarse-aggregate",
 ]);
 const datedTrackingIds = new Set<DefaultMetricId>([
-  "labour", "steel", "cement", "fine-aggregate", "coarse-aggregate",
+  "labour", "steel", "cement", "fine-aggregate", "coarse-aggregate", "diesel", "attendance", "accounts", "issues", "work",
 ]);
 const isMaterialMetric = (id: DefaultMetricId) => defaultTrackingCatalog[id].collection === "transactions";
 
@@ -67,6 +67,7 @@ export function VersionedTrackingPage({
   legacy: React.ReactNode;
 }) {
   const searchParams = useSearchParams();
+  useLinkedReportingPeriod(id === "issues");
   const [search, setSearch] = useState("");
   const { db, role, readOnly } = useStore(),
     config = defaultMetricConfiguration(db, projectId, id);
@@ -84,7 +85,11 @@ export function VersionedTrackingPage({
   const [editing, setEditing] = useState<VersionedTrackingEntry | "new" | null>(
       null,
     ),
-    [view, setView] = useState<VersionedTrackingEntry | null>(null);
+    [viewedEntry, setView] = useState<VersionedTrackingEntry | null>(null);
+  const issueLink = id === "issues" ? searchParams.get("issue") : null;
+  const [dismissedIssue, setDismissedIssue] = useState<string | null>(null);
+  const view = viewedEntry ?? (issueLink && issueLink !== dismissedIssue ? entries.find(entry => entry.id === issueLink) : undefined);
+  const closeView = () => { setView(null); setDismissedIssue(issueLink); };
   const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
   const compactTarget = compactTrackingIds.has(id);
   const dated = datedTrackingIds.has(id);
@@ -94,7 +99,8 @@ export function VersionedTrackingPage({
   const machineryTableStyle = id === "machinery" || id === "diesel" ? " work-value-table versioned-machinery-table" : "";
   const periodEntries = entries.filter((entry) => !dated || inRange(entry.date, from, to));
   const visibleEntries = periodEntries
-    .filter(entry => !search || Object.values(entry.values).some(value => value.toLowerCase().includes(search.toLowerCase())))
+    .filter(entry => !search || [entry.date, displayDate(entry.date), ...Object.values(entry.values)]
+      .some(value => value.toLowerCase().includes(search.trim().toLowerCase())))
     .toSorted((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
   // The dedicated attendance view combines standard and configured marks for
   // one employee, including the latest saved update for each date.
@@ -117,8 +123,7 @@ export function VersionedTrackingPage({
   return (
     <div className={workforceRegister ? "workforce-register" : undefined}>
       <RegisterHeader title={config.name} description={config.description} dateControl={dated ? undefined : null} />
-      <RegisterToolbar action={addAction} search={workforceRegister &&
-        <SearchInput value={search} onChange={setSearch} placeholder={employeeRegister ? `Search ${config.name.toLowerCase()}…` : "Search records…"} />} />
+      <RegisterToolbar action={addAction} search={<SearchInput value={search} onChange={setSearch} placeholder={employeeRegister ? `Search ${config.name.toLowerCase()}…` : "Search records…"} />} />
       <p className="hint">
         Each entry retains the fields and units used when it was created.
       </p>
@@ -196,8 +201,8 @@ export function VersionedTrackingPage({
         />
       </> : <div className="panel">
         <h2>Recorded entries</h2>
-        {!entries.length ? (
-          <p className="hint">No entries in this configuration yet.</p>
+        {!visibleEntries.length ? (
+          <p className="hint">{search ? "No matching records." : "No entries in this period."}</p>
         ) : (
           <div className={`table-scroll${machineryTableStyle}`}>
             <table className="workspace-table">
@@ -208,9 +213,7 @@ export function VersionedTrackingPage({
                 </tr>
               </thead>
               <tbody>
-                {entries
-                  .toSorted((a, b) => b.date.localeCompare(a.date))
-                  .map((entry) => (
+                {visibleEntries.map((entry) => (
                     <tr key={entry.id} className="workspace-record-row">
                       <td data-table-column="date"><RecordRowTrigger label={viewLabel(entry)} onOpen={() => setView(entry)} />{displayDate(entry.date)}</td>
                       <td>
@@ -263,10 +266,10 @@ export function VersionedTrackingPage({
       {view && (
         <Modal
           open
-          title={isMaterialMetric(id) ? `${view.definition.name} entry` : view.definition.name}
+          title={isMaterialMetric(id) ? `${view.definition.name} entry` : id === "issues" ? view.values.title || view.definition.name : view.definition.name}
           description={isMaterialMetric(id) ? "Saved material details." : undefined}
           className={isMaterialMetric(id) ? "material-detail-modal" : undefined}
-          onClose={() => setView(null)}
+          onClose={closeView}
         >
           {isMaterialMetric(id) ? <MaterialRecordDetails
             date={view.values.date || view.date}
@@ -306,8 +309,8 @@ export function VersionedTrackingPage({
               </div>
             ))}
           </dl>}
-          <RecordViewActions record={view} onClose={() => setView(null)}
-            onEdit={writable ? () => { setEditing(view); setView(null); } : undefined} />
+          <RecordViewActions record={view} onClose={closeView}
+            onEdit={writable ? () => { setEditing(view); closeView(); } : undefined} />
         </Modal>
       )}
     </div>

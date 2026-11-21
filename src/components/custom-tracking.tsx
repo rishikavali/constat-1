@@ -32,7 +32,7 @@ import { useStore } from "./store";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { viewableRecordCount } from "@/lib/record-list-state";
-import { Badge, Button, Field, Modal, ModalDismiss, PageHeading, Table } from "./ui";
+import { Badge, Button, Field, Modal, ModalDismiss, PageHeading, SearchInput, Table } from "./ui";
 import { TrackingWorkspaceSettings } from "./tracking-workspace";
 import { invalidTrackingField, MetricParametersEditor, newParameter } from "./tracking-parameters";
 import { isWorkItem } from "@/lib/work-sheet";
@@ -463,6 +463,7 @@ export function CustomTrackingPage({
     CustomTrackingEntry | "new" | null
   >(null);
   const [view, setView] = useState<CustomTrackingEntry | null>(null);
+  const [search, setSearch] = useState("");
   const viewWindow = useEntryWindow(view ?? undefined, !!view && !readOnly);
   const [archiveTarget, setArchiveTarget] = useState<CustomTrackingEntry | null>(null);
   const [archiveSaving, setArchiveSaving] = useState(false);
@@ -477,13 +478,18 @@ export function CustomTrackingPage({
         row.projectId === projectId &&
         row.definitionId === metricId,
     );
-  const entries = scopedEntries
+  const periodEntries = scopedEntries
     .filter((row) => (!from || row.date >= from) && (!to || row.date <= to))
     .sort(
       (a, b) =>
         b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
     );
-  const columns = definition ? recordFieldColumns(definition, entries) : [];
+  const columns = definition ? recordFieldColumns(definition, periodEntries) : [];
+  const term = search.trim().toLowerCase();
+  const entries = term && definition ? periodEntries.filter(row =>
+    [row.date, displayDate(row.date), ...columns.map(column =>
+      displayValue(recordedFieldValue(row, definition, column), column.parameter, db, projectId, permittedMetricIds))]
+      .some(value => typeof value === "string" && value.toLowerCase().includes(term))) : periodEntries;
   const usedAsList = db.customTrackingDefinitions.some(row => row.projectId === projectId &&
     metricParameters(row).some(field => field.dataType === "dropdown" && field.sourceMetricId === `custom:${metricId}`));
   async function toggleArchive() {
@@ -513,7 +519,8 @@ export function CustomTrackingPage({
     <>
       {definition && <>
         <RegisterHeader title={definition.name} description={definition.description || "Enter and review this site's records."} />
-        <RegisterToolbar action={!readOnly && definition.status === "Active" &&
+        <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} />}
+          action={!readOnly && definition.status === "Active" &&
           <Button onClick={() => setEntryEditor("new")}><Plus size={16} /> Add record</Button>} />
       </>}
       {!definition ? (
@@ -540,20 +547,15 @@ export function CustomTrackingPage({
             className="tracking-section"
             aria-label={`${definition.name} recorded values`}
           >
-            <div className="section-heading">
-              <h2>Recorded values</h2>
-              <span>
-                {entries.length} {entries.length === 1 ? "record" : "records"}
-              </span>
-            </div>
             <Table
+              key={`${metricId}:${from}:${to}:${search}`}
               className={`custom-record-table${columns.length <= 2 ? " custom-record-table-compact" : ""}`}
               rows={entries}
               rowView={{ label: row => `View ${definition.name} ${displayDate(row.date)}`, open: setView }}
               recordList={{
                 totalCount: viewableRecordCount(scopedEntries, minimumDate),
-                periodCount: entries.length,
-                onClear: () => {},
+                periodCount: periodEntries.length,
+                onClear: () => setSearch(""),
                 onChangePeriod: openReportingPeriodSelector,
               }}
               action={!readOnly && definition.status === "Active" ? <Button onClick={() => setEntryEditor("new")}>Add record</Button> : undefined}

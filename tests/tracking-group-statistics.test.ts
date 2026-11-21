@@ -172,7 +172,7 @@ describe("tracking group summaries", () => {
       expect(html).not.toContain(" · Latest ");
       for (const item of groups().find((group) => group.id === id)!.items.filter(item => hasActivitySummary(state.db, site, item.id))) {
         const href = item.id === "stores" ? "/stores?tab=usage&amp;period=Today"
-          : `${item.href}${id === "Machinery" || id === "Attendance" ? "?period=Today" : ""}`;
+          : `${item.href}${id === "Machinery" || id === "Attendance" || item.id === "issues" ? "?period=Today" : ""}`;
         expect(html).toContain(`href="${href}"`);
       }
     }
@@ -216,9 +216,11 @@ describe("tracking group summaries", () => {
     expect(card(render("Accounts"), "/accounts")).toMatch(/₹[\d,]+/);
     expect(card(render("Accounts"), "/accounts")).toContain("group-stat-values--1");
     const operations = render("Site Operations");
-    expect(operations).toContain("unresolved means those reports remain open");
-    expect(operations).toContain('aria-label="About Site issues"');
-    expect(card(operations, "/issues")).toContain("Still unresolved");
+    expect(operations).toContain("<strong>2</strong> recorded");
+    expect(operations).toContain("<strong>2</strong> unresolved");
+    expect(operations).toContain("Time open");
+    expect(operations).toContain("Hydraulic pressure dropped");
+    expect(operations).not.toContain(">Severity<");
   });
 
   it("shows single-day completion only with a known, permitted roster", () => {
@@ -609,7 +611,7 @@ describe("tracking group summaries", () => {
     expect(customCard).toContain("<dt>Hours</dt>");
     expect(customCard).toContain("group-stat-values--2");
     expect(customCard).not.toContain("Net movement");
-    expect(html.match(/aria-label="Date range"/g)).toHaveLength(1);
+    expect(html.match(/aria-label="Date range:/g)).toHaveLength(1);
   });
   it("refreshes names, placement, visibility, Active state and grants without changing records", () => {
     const d = addCustom();

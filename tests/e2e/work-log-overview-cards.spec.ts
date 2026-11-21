@@ -1,3 +1,4 @@
+import { setReportingPreset } from "./helpers";
 import { expect, test } from "@playwright/test";
 
 test("Work Log keeps two cards while Work Sheet totals saved items by period", async ({ page }) => {
@@ -30,7 +31,7 @@ test("Work Log keeps two cards while Work Sheet totals saved items by period", a
     await entry.getByRole("button", { name: "Save entry" }).click();
   }
   await details.getByRole("button", { name: "Close" }).first().click();
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
+  await setReportingPreset(page, "All time");
   await expect(page.getByRole("row", { name: /Piling/ })).toContainText("20");
   await page.reload();
   await expect(page.getByRole("row", { name: /Piling/ })).toContainText("20");

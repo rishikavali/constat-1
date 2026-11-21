@@ -1,3 +1,4 @@
+import { setReportingPreset } from "./helpers";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -34,9 +35,7 @@ test("mobile tracking directories expose records and actions without clipping", 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto("/fine-aggregate");
 
-  await page.getByRole("button", { name: /^Date range:/ }).click();
-  await page.getByRole("dialog", { name: "Date range" }).getByRole("radio", { name: "All time" }).check();
-  await page.getByRole("dialog", { name: "Date range" }).getByRole("button", { name: "Apply" }).click();
+  await setReportingPreset(page, "All time");
   await expect(page.getByRole("button", { name: "Date range: All time" })).toBeVisible();
   await expect(page.locator(".compact-record-card")).toHaveCount(2);
   await page.getByRole("textbox", { name: "Search fine aggregate…" }).fill("no-such-record");

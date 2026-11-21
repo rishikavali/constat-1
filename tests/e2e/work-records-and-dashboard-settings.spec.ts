@@ -1,3 +1,4 @@
+import { setReportingPreset } from "./helpers";
 import { expect, test } from "@playwright/test";
 import { shiftDay, today } from "../../src/lib/format";
 
@@ -46,7 +47,7 @@ test("Work Sheet creates one metric and totals dated entries without a period li
   await page.reload();
   await expect(page.getByRole("row", { name: /Cast pier cap.*8 m³/ })).toBeVisible();
   await page.getByRole("link", { name: "Cast pier cap" }).first().click();
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
+  await setReportingPreset(page, "All time");
   await page.getByRole("button", { name: /View Cast pier cap/ }).first().click();
   await expect(page.getByRole("dialog")).toContainText("m³");
   await page.getByRole("button", { name: "Close" }).last().click();

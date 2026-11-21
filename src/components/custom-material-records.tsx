@@ -20,12 +20,13 @@ import { inlineDropdownValue, parseDropdownValue } from "@/lib/linked-metric";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { SmartSelect } from "./smart-select";
 import { useStore } from "./store";
-import { Button, Field, Modal, ModalDismiss, PageHeading, Table } from "./ui";
+import { Button, Field, Modal, ModalDismiss, PageHeading, SearchInput, Table } from "./ui";
 
 export function CustomMaterialRecordsPage({ definition }: { definition: CustomTrackingDefinition }) {
   const { db, role, readOnly, trackingMetricIds, trackingViewMetricIds } = useStore();
   const [editing, setEditing] = useState<CustomTrackingEntry | "new" | null>(null);
   const [view, setView] = useState<CustomTrackingEntry | null>(null);
+  const [search, setSearch] = useState("");
   const { from, to, minimumDate } = useReportingPeriod();
   const key = `custom:${definition.id}`;
   const viewIds = trackingViewMetricIds ?? trackingMetricIds;
@@ -34,20 +35,24 @@ export function CustomMaterialRecordsPage({ definition }: { definition: CustomTr
     (trackingMetricIds === null || trackingMetricIds.includes(key));
   if (!canView) return <PageHeading title="Material unavailable" description="You do not have access to this material." />;
   const all = db.customTrackingEntries.filter(row => row.projectId === definition.projectId && row.definitionId === definition.id && !row.archivedAt);
-  const entries = all.filter(row => (!from || row.date >= from) && (!to || row.date <= to))
+  const periodEntries = all.filter(row => (!from || row.date >= from) && (!to || row.date <= to))
     .toSorted((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+  const term = search.trim().toLowerCase();
+  const entries = periodEntries.filter(row => !term || [row.date, displayDate(row.date), materialEntryUnit(row, definition),
+    ...Object.values(entryParameterValues(row))].some(value => value.toLowerCase().includes(term)));
   const stock = customMaterialStock(all, definition);
   return <>
     <RegisterHeader title={definition.name} description="Review receipts, consumption and current stock for this site." />
-    <RegisterToolbar action={writable && <Button onClick={() => setEditing("new")}>Add entry</Button>} />
+    <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search material records…" />}
+      action={writable && <Button onClick={() => setEditing("new")}>Add entry</Button>} />
     {stock.length > 0 && <div className="panel compact-versioned-stock"><h2>Stock by recorded unit</h2>
       <p className="hint">All dates. Units remain separate; no conversion is applied.</p>
       {stock.map(row => <p key={row.unit}><strong>{number(row.available, 6)} {row.unit}</strong> available · {number(row.received, 6)} received · {number(row.consumed, 6)} consumed</p>)}
     </div>}
     <h2 className="compact-versioned-heading">Recorded entries</h2>
-    <Table key={`${definition.id}:${from}:${to}`} className="tracking-record-table material-record-table" rows={entries}
+    <Table key={`${definition.id}:${from}:${to}:${search}`} className="tracking-record-table material-record-table" rows={entries}
       rowView={{ label: row => `View ${definition.name} ${displayDate(row.date)}`, open: setView }}
-      recordList={{ totalCount: viewableRecordCount(all, minimumDate), periodCount: entries.length, onClear: () => {}, onChangePeriod: openReportingPeriodSelector }}
+      recordList={{ totalCount: viewableRecordCount(all, minimumDate), periodCount: periodEntries.length, onClear: () => setSearch(""), onChangePeriod: openReportingPeriodSelector }}
       action={writable ? <Button onClick={() => setEditing("new")}>Add entry</Button> : undefined}
       columns={[
         { title: "Date", render: (row) => displayDate(row.date) },

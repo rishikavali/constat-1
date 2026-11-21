@@ -1,3 +1,4 @@
+import { setReportingPreset } from "./helpers";
 import { expect, test } from "@playwright/test";
 
 test("linked list picks and reopens the item name without a date or ID", async ({ page }) => {
@@ -40,7 +41,7 @@ test("linked list picks and reopens the item name without a date or ID", async (
     localStorage.setItem(key, JSON.stringify(db));
   });
   await page.goto("/custom-tracking/22222222-2222-4222-8222-222222222222");
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
+  await setReportingPreset(page, "All time");
   const existing = page.locator(".custom-record-table tbody tr").filter({ hasText: "3" });
   await expect(existing).toContainText("P1");
   await expect(existing).not.toContainText("Nov 2026 · 33333333");

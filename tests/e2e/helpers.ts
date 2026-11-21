@@ -30,16 +30,12 @@ export async function login(
   }
 }
 
+export function reportingDateTrigger(page: Page) {
+  return page.locator(".register-date-control").getByRole("button", { name: /date range:/i });
+}
+
 export async function setReportingPreset(page: Page, preset: "Today" | "7 days" | "30 days" | "All time" | "Custom") {
-  const mobile = page.getByRole("button", { name: /^Date range:/ });
-  if ((page.viewportSize()?.width ?? 1440) <= 650) {
-    await mobile.waitFor({ state: "visible" });
-    await mobile.click();
-    const sheet = page.getByRole("dialog", { name: "Date range" });
-    await sheet.getByRole("radio", { name: preset, exact: true }).check();
-    if (preset !== "Custom") await sheet.getByRole("button", { name: "Apply" }).click();
-    return sheet;
-  }
-  await page.getByRole("combobox", { name: "Date range" }).selectOption(preset);
-  return null;
+  await reportingDateTrigger(page).click();
+  await page.getByRole("menuitem", { name: preset, exact: true }).click();
+  return preset === "Custom" ? page.getByRole("dialog", { name: "Custom date range" }) : null;
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { setReportingPreset } from "./helpers";
+import { setReportingPreset, reportingDateTrigger } from "./helpers";
 
 test("configured columns, historical units, View, Edit and shared period stay usable at 390px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -76,9 +76,9 @@ test("earlier Daily Work records use compact actions and date selection", async 
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Work Log", exact: true }).click();
   await page.getByRole("link", { name: "Earlier Daily Work records" }).click();
-  const period = page.getByRole("combobox", { name: "Date range" });
+  const period = reportingDateTrigger(page);
   await expect(period).toBeVisible();
-  await period.selectOption("All time");
+  await setReportingPreset(page, "All time");
   await expect(page.getByRole("combobox", { name: "Filter Activity type" })).toContainText("All activity types");
   await expect(page.getByRole("combobox", { name: "Filter Status" })).toContainText("All statuses");
   const row = page.locator(".daily-work-record-table tbody tr").first();

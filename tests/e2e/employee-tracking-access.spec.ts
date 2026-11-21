@@ -1,3 +1,4 @@
+import { setReportingPreset } from "./helpers";
 import { expect, test } from "@playwright/test";
 
 test("three tracking levels control record navigation and actions after refresh", async ({ page }) => {
@@ -26,7 +27,7 @@ test("three tracking levels control record navigation and actions after refresh"
   await page.goto("/attendance");
   await expect(page.getByRole("heading", { name: "Daily Attendance" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Mark attendance" })).toHaveCount(0);
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
+  await setReportingPreset(page, "All time");
   await page.locator(".attendance-days-table tbody tr").first().getByRole("button", { name: "View record" }).click();
   await expect(page.locator(".attendance-day-view")).toBeVisible();
   await expect(page.locator(".attendance-day-person").first()).not.toContainText("Employee details unavailable");

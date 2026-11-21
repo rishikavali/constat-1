@@ -482,7 +482,7 @@ export function RecordsPage({
         dateControl={kind === "machines" || kind === "diesel" ? <DashboardStandingDateRange label={kind === "machines" ? "Machines" : "Diesel Log"} />
           : kind === "employees" ? null : undefined}
       />
-      <RegisterToolbar searchClassName={kind === "machines" ? "machines-search" : undefined}
+      <RegisterToolbar
         search={<SearchInput value={search} onChange={setSearch}
           placeholder={kind === "diesel" || kind === "labour" ? "Search records…" : `Search ${title.toLowerCase()}…`} />}
         action={addAction}
@@ -547,9 +547,7 @@ export function RecordsPage({
           totalCount: viewableRecordCount(scopedRows, minimumDate),
           periodCount: periodRows.length,
           onClear: () => { setSearch(""); setArea(""); if (machine) clearMachine(); setTypeFilter({ projectId, type: "" }); setMaterial(""); },
-          onChangePeriod: kind === "machines" || kind === "diesel"
-            ? () => document.querySelector<HTMLButtonElement>(`.${kind === "machines" ? "machines-page" : "diesel-page"} .dashboard-standing-filter-trigger`)?.click()
-            : ["labour", "transactions"].includes(kind) ? openReportingPeriodSelector : undefined,
+          onChangePeriod: kind === "employees" ? undefined : openReportingPeriodSelector,
         }}
         columns={columns}
         rowView={{ label: row => `View ${recordLabel(row)}`, open: setView }}

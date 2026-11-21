@@ -117,8 +117,8 @@ test("Machinery overview shows dated diesel and site machines with their recorde
   await chooseRange(page, "Machinery", "Custom");
   const custom = page.getByRole("dialog", { name: "Custom date range" });
   const selectedDay = await page.evaluate(() => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }));
-  await custom.getByLabel("From").fill(selectedDay);
-  await custom.getByLabel("To").fill(selectedDay);
+  await custom.getByLabel("From", { exact: true }).fill(selectedDay);
+  await custom.getByLabel("To", { exact: true }).fill(selectedDay);
   await custom.getByRole("button", { name: "Apply" }).click();
   await expect(page.locator(".machinery-overview-diesel-totals")).toContainText("112 L");
   await expect(table.getByRole("row").filter({ hasText: "QA water pump" })).toHaveCount(0);

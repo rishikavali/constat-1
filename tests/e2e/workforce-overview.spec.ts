@@ -17,8 +17,8 @@ async function chooseCustomPeriod(page: Page, from: string, to: string) {
   await page.getByRole("button", { name: /^Workforce date range:/ }).click();
   await page.getByRole("menuitem", { name: "Custom", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Custom date range" });
-  await dialog.getByLabel("From").fill(from);
-  await dialog.getByLabel("To").fill(to);
+  await dialog.getByLabel("From", { exact: true }).fill(from);
+  await dialog.getByLabel("To", { exact: true }).fill(to);
   await dialog.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(dialog).toBeHidden();
 }

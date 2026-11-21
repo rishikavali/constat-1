@@ -1,5 +1,5 @@
 import { test, expect, Page } from "@playwright/test";
-import { login } from "./helpers";
+import { login, setReportingPreset } from "./helpers";
 test.beforeEach(async ({ page }) => {
   await login(page);
 });
@@ -324,6 +324,6 @@ test("machinery and employee registry CRUD on a newly created demo site", async 
   await confirm(page);
   await expect(page.getByText("Employees with attendance history cannot be deleted. Mark them inactive instead to preserve the record.")).toBeVisible();
   await navigate(page, "/attendance");
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
+  await setReportingPreset(page, "All time");
   await expect(page.locator(".attendance-days-table tbody tr").first()).toBeVisible();
 });

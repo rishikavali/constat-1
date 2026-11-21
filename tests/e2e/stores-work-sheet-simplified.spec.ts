@@ -63,7 +63,7 @@ test("Stores keeps Items independent of dated Usage, updates a saved mark and to
   await expect(cutter).toHaveCount(1);
 
   await page.goto("/tracking-groups/Site%20Operations");
-  const summary = page.locator(".stores-overview-card");
+  const summary = page.locator("section[aria-labelledby=stores-summary-heading]");
   await expect(summary.getByRole("columnheader")).toHaveText(["Sl. No.", "Item", "Days used", "Last used"]);
   const summaryRow = (name: string) => summary.getByRole("row").filter({ hasText: name });
   await expect(summaryRow("QA tile cutter").getByRole("cell").nth(2)).toHaveText("1");
