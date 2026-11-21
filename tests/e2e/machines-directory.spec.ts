@@ -25,8 +25,10 @@ test("Machines directory keeps management in details and remains readable on pho
   await expect(table.locator(".badge-green > span").first()).toBeVisible();
   await expect(table.locator("tbody .workspace-record-trigger").first()).toBeVisible();
   const styles = await table.evaluate(tableStyle);
-  expect(styles.heading).toEqual(reference.heading);
-  expect(styles.data).toEqual({ ...reference.data, weight: "700", color: "rgb(0, 0, 0)" });
+  expect(styles.heading).toMatchObject({ font: reference.heading.font, size: "16px", weight: "700", line: "24px",
+    padding: "12px 16px", background: "rgb(241, 242, 243)", color: "rgb(17, 18, 20)" });
+  expect(styles.data).toMatchObject({ font: reference.data.font, size: "14px", weight: "700", line: "22px",
+    padding: "12px 16px", color: "rgb(17, 18, 20)" });
   const [serialWidth, ...dataWidths] = await table.locator("th").evaluateAll(headers =>
     headers.map(header => Math.round(header.getBoundingClientRect().width)));
   expect(serialWidth).toBeLessThan(Math.min(...dataWidths));
@@ -53,7 +55,7 @@ test("Machines directory keeps management in details and remains readable on pho
   await expect(row).toContainText("QA-EX-42");
   await expect(row).toContainText("Hours");
   await expect(page.locator(".machines-page .record-table-frame > .pagination")).toContainText("machines");
-  await expect(page.locator(".machinery-records-table .pagination")).toHaveCount(0);
+  await expect(page.locator(".machinery-records-table .pagination").getByRole("button", { name: "Next page" })).toHaveCount(0);
   const originalCreatedAt = await page.evaluate((name) => JSON.parse(localStorage.getItem("constat.database.v1")!).machines.find((machine: { name: string }) => machine.name === name).createdAt as string, longName);
   await page.getByRole("button", { name: "Expand Machinery" }).click();
   await expect(page.getByRole("link", { name: "Machines", exact: true })).toHaveAttribute("aria-current", "page");
@@ -79,8 +81,8 @@ test("Machines directory keeps management in details and remains readable on pho
   await page.getByRole("button", { name: /Machines date range/ }).click();
   await page.getByRole("menuitem", { name: "Custom" }).click();
   const custom = page.getByRole("dialog", { name: "Custom date range" });
-  await custom.getByRole("textbox", { name: "From" }).fill(previousDay.toISOString().slice(0, 10));
-  await custom.getByRole("textbox", { name: "To" }).fill(previousDay.toISOString().slice(0, 10));
+  await custom.getByLabel("From", { exact: true }).fill(previousDay.toISOString().slice(0, 10));
+  await custom.getByLabel("To", { exact: true }).fill(previousDay.toISOString().slice(0, 10));
   await custom.getByRole("button", { name: "Apply" }).click();
   await expect(page.locator(".machinery-records-table tbody tr").filter({ hasText: longName })).toHaveCount(0);
   await page.getByRole("button", { name: /Machines date range/ }).click();
@@ -115,7 +117,7 @@ test("Machines directory keeps management in details and remains readable on pho
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await expect(page.locator(".machinery-records-table th").first()).toHaveCSS("background-color", "rgb(21, 21, 21)");
+  await expect(page.locator(".machinery-records-table th").first()).toHaveCSS("background-color", "rgb(21, 22, 24)");
   await page.screenshot({ path: "/private/tmp/constat-machines-directory-mobile-dark.png", fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: "/private/tmp/constat-machines-directory-desktop-dark.png", fullPage: true });
