@@ -143,6 +143,9 @@ test("Machinery overview shows dated diesel and site machines with their recorde
   await expect(page).toHaveURL(`/diesel?machineId=${excavatorId}&period=7+days`);
   await expect(page.locator(".diesel-record-table tbody tr")).toHaveCount(7);
   await page.getByRole("button", { name: "Clear machine filter" }).click();
+  await expect(page).toHaveURL(/\/diesel\?period=7\+days$/);
+  await expect(page.getByRole("button", { name: "Clear machine filter" })).toHaveCount(0);
+  await expect(page.locator(".diesel-record-table tbody")).toContainText("Concrete Mixer 01");
   await page.locator(".diesel-record-table tbody tr").first().getByRole("button", { name: /View/ }).click();
   await expect(page.getByRole("dialog", { name: "Record details" })).toContainText(/meter reading/i);
   await page.getByRole("dialog", { name: "Record details" }).locator(".record-view-actions").getByRole("button", { name: "Close" }).click();
