@@ -122,7 +122,7 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
       <span>Machine: <strong>{entries.find(row => row.values.machineId === machineId && row.values.machineName)?.values.machineName || "Historical machine"}</strong></span>
       <button type="button" onClick={clearMachine}>Clear machine filter</button>
     </div>}
-    <Table key={`${search}-${from}-${to}-${machineId}`} className="machinery-usage-records-table machinery-register-table work-value-table" rows={usedRows} showAdditionalFields={false} footerOutside
+    <Table register key={`${search}-${from}-${to}-${machineId}`} className="machinery-usage-records-table machinery-register-table work-value-table" rows={usedRows} showAdditionalFields={false}
       rowView={{ label: row => `View ${row.record.values.machineName || "machine"} usage on ${displayDate(row.sheet.date)}`,
         open: row => setView({ ...row.sheet, focusRecordId: row.record.id }) }}
       recordList={totalUsedCount ? { totalCount: totalUsedCount,

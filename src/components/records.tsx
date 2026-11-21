@@ -34,7 +34,6 @@ import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeri
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { CloudMediaImage } from "./cloud-media";
 import { useEntryWindow } from "./entry-edit-window";
-import { machineTypesForSite } from "@/lib/machine-types";
 import { RecordViewActions } from "./record-view-actions";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { MaterialRecordDetails } from "./material-record-details";
@@ -287,7 +286,7 @@ export function RecordsPage({
   materialType?: MaterialType;
   employeeType?: EmployeeType;
 }) {
-  useLinkedReportingPeriod(kind === "labour" || kind === "diesel");
+  useLinkedReportingPeriod(kind !== "employees");
   const { db, repo, role, readOnly, deleteOperationalRecord } = useStore();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -304,16 +303,9 @@ export function RecordsPage({
     url.searchParams.delete("machineId");
     router.replace(`${url.pathname}${url.search}${url.hash}`);
   };
-  const [typeFilter, setTypeFilter] = useState({ projectId, type: "" });
-  const type = typeFilter.projectId === projectId ? typeFilter.type : "";
   const [material, setMaterial] = useState("");
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [view, setView] = useState<Row | null>(null);
-  const siteMachineTypes = machineTypesForSite(db.machines, projectId);
-  const selectedType =
-    kind === "machines" || (kind !== "transactions" && type && !siteMachineTypes.includes(type))
-      ? ""
-      : type;
   const [title, description, singular] = materialType
     ? [
         materialType,
@@ -380,12 +372,6 @@ export function RecordsPage({
             .includes(search.toLowerCase())),
     )
     .filter((r) => !machine || ("machineId" in r && r.machineId === machine))
-    .filter(
-      (r) =>
-        !selectedType ||
-        ("type" in r && r.type === selectedType) ||
-        ("machineId" in r && machineFor(r.machineId)?.type === selectedType),
-    )
     .filter((r) => !material || ("material" in r && r.material === material))
     .sort((a, b) => {
       const byDate = ("date" in b ? b.date : b.createdAt).localeCompare("date" in a ? a.date : a.createdAt);
@@ -460,7 +446,7 @@ export function RecordsPage({
                 {
                   title: "Quantity",
                   className: "numeric-column",
-                  render: (r) => number((r as MaterialTransaction).quantity),
+                  render: (r) => <strong>{number((r as MaterialTransaction).quantity)}</strong>,
                 },
                 {
                   title: "Unit",
@@ -486,7 +472,7 @@ export function RecordsPage({
         search={<SearchInput value={search} onChange={setSearch}
           placeholder={kind === "diesel" || kind === "labour" ? "Search records…" : `Search ${title.toLowerCase()}…`} />}
         action={addAction}
-        filters={kind === "transactions" && <>
+        searchAside={kind === "transactions" && <>
         {steelOnly && (
           <SmartSelect
             aria-label="Filter consumption area"
@@ -499,20 +485,6 @@ export function RecordsPage({
             ))}
           </SmartSelect>
         )}
-        {
-          <SmartSelect
-            aria-label="Filter type"
-            value={selectedType}
-            onChange={(e) => setTypeFilter({ projectId, type: e.target.value })}
-          >
-            <option value="">
-              All transactions
-            </option>
-            {["Received", "Consumed"].map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </SmartSelect>
-        }
         {!steelOnly && !materialType && (
           <SmartSelect
             aria-label="Filter material"
@@ -537,16 +509,15 @@ export function RecordsPage({
         </p>
       )}
       <Table
-        key={`${search}-${from}-${to}-${machine}-${selectedType}-${material}`}
+        key={`${search}-${from}-${to}-${machine}-${area}-${material}`}
         className={tableClass}
         showAdditionalFields={kind === "transactions"}
-        footerOutside={kind !== "transactions"}
         recordNoun={kind === "machines" ? "machine" : "record"}
         rows={rows}
         recordList={{
           totalCount: viewableRecordCount(scopedRows, minimumDate),
           periodCount: periodRows.length,
-          onClear: () => { setSearch(""); setArea(""); if (machine) clearMachine(); setTypeFilter({ projectId, type: "" }); setMaterial(""); },
+          onClear: () => { setSearch(""); setArea(""); if (machine) clearMachine(); setMaterial(""); },
           onChangePeriod: kind === "employees" ? undefined : openReportingPeriodSelector,
         }}
         columns={columns}

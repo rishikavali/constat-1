@@ -29,7 +29,7 @@ import { displayDate, number } from "@/lib/format";
 import { recordFieldColumns, recordedFieldLabel, recordedFields, recordedFieldValue, type RecordedField } from "@/lib/custom-record-presentation";
 import { newId } from "@/lib/id";
 import { useStore } from "./store";
-import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { Badge, Button, Field, Modal, ModalDismiss, PageHeading, SearchInput, Table } from "./ui";
@@ -453,6 +453,7 @@ export function CustomTrackingPage({
   projectId: string;
   metricId?: string;
 }) {
+  useLinkedReportingPeriod(Boolean(metricId));
   const { db, role, readOnly, trackingViewMetricIds, trackingMetricIds, saveOperationalRecord } = useStore();
   const permittedMetricIds = trackingViewMetricIds ?? trackingMetricIds;
   const [editor, setEditor] = useState<{

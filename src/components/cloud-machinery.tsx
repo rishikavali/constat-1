@@ -363,7 +363,6 @@ function SupabaseMachineryPage({
           key={`${projectId}-${search}-${from}-${to}`}
           className="machinery-records-table machinery-register-table work-value-table"
           showAdditionalFields={false}
-          footerOutside
           recordNoun="machine"
           rows={rows}
           rowView={{ label: machine => `View ${machine.name}`, open: setViewing }}

@@ -126,7 +126,7 @@ test("a mobile usage row deletes only its own saved record and updates the summa
   await expect(historical).toBeHidden();
   await expect(register.locator("tbody tr")).toHaveCount(1);
   await expect(register).toContainText("7 h");
-  await expect(page.locator(".table-external-pagination")).toContainText("1 record");
+  await expect(page.locator(".record-table-frame > .pagination")).toContainText("1 record");
   await page.reload();
   await expect(register.locator("tbody tr")).toHaveCount(1);
   await page.goto("/tracking-groups/Machinery");

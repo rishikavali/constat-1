@@ -3,11 +3,12 @@
 import { ReportingDateRange } from "./reporting-period";
 import { PageHeading } from "./ui";
 
-export function RegisterHeader({ title, description, dateControl }: {
-  title: string; description: string; dateControl?: React.ReactNode;
+export function RegisterHeader({ title, description, dateControl, summary = false }: {
+  title: string; description: string; dateControl?: React.ReactNode; summary?: boolean;
 }) {
-  return <header className="register-header">
+  return <header className={summary ? "register-header" : "register-header records-heading"}>
     <PageHeading title={title} description={description} hideIcon
+      titleLabel={<span className="workspace-page-label">{summary ? "Summary" : "Records"}</span>}
       action={dateControl !== null && <div className="register-date-control">
         {dateControl === undefined ? <ReportingDateRange /> : dateControl}
       </div>} />

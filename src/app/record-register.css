@@ -1,0 +1,138 @@
+/* Register chrome and framed tables are separate from summary and dashboard styles. */
+#main-content:has(.records-heading) { background: var(--background); }
+
+#main-content .records-heading .page-heading h1 {
+  color: var(--foreground);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 38px;
+}
+#main-content .records-heading .page-heading p {
+  margin-block: 3px 0;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+}
+#main-content .records-heading .register-date-control button,
+#main-content:has(.records-heading) .register-toolbar :is(.search-input input, .btn, .module-tabs button, .site-issues-tabs button, select) {
+  font-size: 14px;
+}
+#main-content:has(.records-heading) .register-toolbar {
+  margin-bottom: 18px;
+}
+#main-content:has(.records-heading) .register-toolbar-actions > .btn {
+  line-height: 20px;
+  padding-block: 8px;
+}
+#main-content:has(.records-heading) .register-toolbar :is(.module-tabs, .site-issues-tabs) {
+  align-self: center;
+  max-width: 100%;
+  margin: 0;
+  padding-block: 0;
+  border: 0;
+}
+#main-content:has(.records-heading) .register-toolbar :is(.module-tabs, .site-issues-tabs) button {
+  min-height: 38px;
+  white-space: nowrap;
+}
+.register-toolbar .operation-filter-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.register-toolbar :is(.operation-filter-fields, .smart-select) { max-width: 100%; }
+.register-stock-summary, .register-supporting-content { margin-top: 16px; }
+#main-content:has(.records-heading) .tracking-section:has(.record-table-frame) { margin-top: 0; }
+
+.record-table-frame { --register-header-surface: #f1f2f3; }
+:root[data-theme="dark"] .record-table-frame { --register-header-surface: var(--surface); }
+#main-content .record-table-frame.panel, .record-table-frame.panel {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--background);
+  box-shadow: none;
+}
+#main-content .record-table-frame > .table-scroll, .record-table-frame > .table-scroll {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border-radius: 9px 9px 0 0;
+}
+.record-table-frame > .table-scroll:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+#main-content .record-table-frame .workspace-table, .record-table-frame .workspace-table {
+  --table-paper: var(--background);
+  --table-header: var(--register-header-surface);
+  --table-divider: var(--border);
+  --table-muted: var(--muted);
+  --table-emphasis: var(--foreground);
+  --table-header-padding: 12px 16px;
+  --table-body-padding: 12px 16px;
+  width: 100%;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 22px;
+}
+#main-content .record-table-frame thead th, .record-table-frame thead th {
+  padding: var(--table-header-padding);
+  background: var(--register-header-surface);
+  color: var(--foreground);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 24px;
+}
+#main-content .record-table-frame :is(tbody, tfoot) > tr > :is(th, td),
+.record-table-frame :is(tbody, tfoot) > tr > :is(th, td) {
+  padding: var(--table-body-padding);
+  font-size: inherit;
+  line-height: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.record-table-frame thead th[data-table-column="serial"] { width: 5rem; white-space: nowrap; }
+.record-table-frame tbody :is([data-table-column="date"], [data-table-column="serial"]) { font-weight: 400; }
+.record-table-frame tbody .workspace-record-row .work-unit { font-weight: 400; }
+.record-table-frame .workspace-table tbody tr:last-child > :is(th, td) { border-bottom: 0; }
+.record-table-frame .workspace-table tfoot th[scope="row"] { font-weight: 400; }
+.record-table-frame .workspace-table tfoot td, .record-table-frame .workspace-table tfoot td strong { font-weight: 600; }
+.record-table-frame .workspace-table tbody .workspace-record-row:focus-within { background: var(--surface-hover); }
+@media (hover: hover) {
+  .record-table-frame .workspace-table tbody .workspace-record-row:hover { background: var(--surface-hover); }
+}
+#main-content .record-table-frame > .pagination, .record-table-frame > .pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+@media (max-width: 700px) {
+  #main-content .records-heading .page-heading h1 { font-size: 23px; line-height: 30px; }
+  #main-content .records-heading .page-heading p { font-size: 13px; line-height: 19px; }
+  #main-content .records-heading .register-date-control button,
+  #main-content:has(.records-heading) .register-toolbar :is(.btn, .module-tabs button, .site-issues-tabs button, select) { font-size: 13px; }
+  #main-content .record-table-frame .workspace-table, .record-table-frame .workspace-table {
+    --table-header-padding: 10px 10px;
+    --table-body-padding: 10px 10px;
+    min-width: 100%;
+    font-size: 13px;
+    line-height: 20px;
+  }
+  #main-content .record-table-frame thead th, .record-table-frame thead th { font-size: 14px; line-height: 20px; }
+  .record-table-frame thead th[data-table-column="serial"] { width: 3.75rem; }
+  #main-content .record-table-frame .workspace-table:has(thead th:nth-child(4)) { min-width: 340px; }
+  #main-content .record-table-frame .workspace-table:has(thead th:nth-child(5)) { min-width: 430px; }
+  #main-content .record-table-frame .workspace-table:has(thead th:nth-child(6)) { min-width: 590px; }
+  #main-content .record-table-frame > .pagination, .record-table-frame > .pagination { padding: 8px 10px; }
+}

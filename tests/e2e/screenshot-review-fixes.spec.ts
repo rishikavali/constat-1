@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import type { Database } from "../../src/lib/models";
 import { displayDate, shiftDay, today } from "../../src/lib/format";
@@ -42,6 +42,11 @@ async function applyRange(page: Page, from: string, to: string) {
 
 async function expectViewportFit(page: Page, width: number) {
   expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth))).toBe(width);
+}
+
+async function expectIssueCounts(card: Locator, recorded: string, unresolved: string) {
+  await expect(card.locator("dt")).toHaveText(["Recorded issues", "Unresolved issues"]);
+  await expect(card.locator("dd")).toHaveText([recorded, unresolved]);
 }
 
 for (const width of [1440, 390, 320]) {
@@ -136,8 +141,7 @@ for (const width of [1440, 390, 320]) {
           return [css.padding, css.border, css.borderRadius];
         };
         expect(await issues.evaluate(style)).toEqual(await stores.evaluate(style));
-        await expect(issues).toContainText("3 recorded");
-        await expect(issues).toContainText("2 unresolved");
+        await expectIssueCounts(issues, "3", "2");
         await expect(issues.locator("thead th")).toHaveText(["Issue", "Reported", "Time open"]);
         await expect(issues.locator("tbody tr")).toHaveText([
           new RegExp(`${f.todayIssue}.*${displayDate(dates[0])}.*Today`),
@@ -153,8 +157,7 @@ for (const width of [1440, 390, 320]) {
 
         await page.goto("/tracking-groups/Site%20Operations");
         await applyRange(page, dates[1], dates[1]);
-        await expect(issues).toContainText("1 recorded");
-        await expect(issues).toContainText("0 unresolved");
+        await expectIssueCounts(issues, "1", "0");
         await expect(issues).toContainText("No open issues.");
         await issues.getByRole("link", { name: "Site issues", exact: true }).click();
         await expect(page).toHaveURL(/\/issues\?/);
@@ -192,8 +195,7 @@ test("Site Operations retains and opens issues saved under an older field config
   await page.goto("/tracking-groups/Site%20Operations");
   await applyRange(page, original.date, original.date);
   const issues = page.locator("section[aria-labelledby=site-issues-summary-heading]");
-  await expect(issues).toContainText("1 recorded");
-  await expect(issues).toContainText("1 unresolved");
+  await expectIssueCounts(issues, "1", "1");
   await issues.getByRole("link", { name: title, exact: true }).click();
   const details = page.getByRole("dialog", { name: title, exact: true });
   await expect(details).toContainText(original.description);

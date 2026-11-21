@@ -11,7 +11,7 @@ import { CloudDomainGate } from "./cloud-domain";
 import { useDailyMachineryFleet } from "./use-daily-machinery-fleet";
 import { useReportingPeriod } from "./reporting-period";
 import { Button } from "./ui";
-import { SummaryRegisterHeading, SummaryRecordLink } from "./summary-register-link";
+import { SummaryFigures, SummaryMeasure, SummaryRecordLink, SummarySection } from "./summary-register-link";
 
 const unitLabel = (unit: string) => unit === "Hours" ? "h" : unit === "Kilometres" ? "km" : unit;
 
@@ -38,12 +38,22 @@ function MachineUsageSummary({ item, projectId, from, to, period }: {
     .filter(row => row.totals.length > 0)
     .map(row => ({ ...row, identification: db.machines.find(machine => machine.projectId === projectId && machine.id === row.id)?.identification }))
     .sort(compareMachineSummary), [fleet.machines, totals, db.machines, projectId]);
+  const usageByUnit = new Map<string, number>();
+  for (const { unit, quantity } of totals) {
+    usageByUnit.set(unit, (usageByUnit.get(unit) ?? 0) + quantity);
+  }
   return <CloudDomainGate domains={["customTracking"]}>
-    <section className="machinery-overview-card" aria-labelledby="machinery-overview-usage">
-      <SummaryRegisterHeading id="machinery-overview-usage" label="Machinery Usage" href={withReportingPeriod(item.href, period)} />
+    <SummarySection className="machinery-overview-card" id="machinery-overview-usage"
+      label="Machinery Usage" href={withReportingPeriod(item.href, period)}>
       {fleet.loading ? <p className="hint" role="status">Loading the site fleet…</p> :
         fleet.error ? <div className="info-note" role="alert">The site fleet could not be loaded. {fleet.error}
           <Button type="button" variant="secondary" onClick={fleet.retry}>Retry</Button></div> :
+        <>
+        <SummaryFigures figures={[
+          { label: "Recorded usage", value: usageByUnit.size ? [...usageByUnit].map(([unit, quantity]) =>
+            <SummaryMeasure key={unit} value={number(quantity)} unit={unitLabel(unit)} />) : <SummaryMeasure value="—" /> },
+          { label: "Machines used", value: <SummaryMeasure value={number(rows.length, 0)} /> },
+        ]} />
         <div className="machinery-overview-table-wrap work-value-table"><table className="workspace-table machinery-overview-table machinery-overview-usage-table">
           <thead><tr><th scope="col">Sl. No.</th><th scope="col">Machine</th><th scope="col">Total usage</th></tr></thead>
           <tbody>{rows.length ? rows.map((row, index) => <tr key={row.id}>
@@ -52,8 +62,9 @@ function MachineUsageSummary({ item, projectId, from, to, period }: {
             <td>{row.totals.map(total => <AlignedMeasure key={total.unit}
               value={number(total.quantity)} unit={unitLabel(total.unit)} />)}</td>
           </tr>) : <tr><td colSpan={3} className="machinery-overview-empty">No usage recorded in this period.</td></tr>}</tbody>
-        </table></div>}
-    </section>
+        </table></div>
+        </>}
+    </SummarySection>
   </CloudDomainGate>;
 }
 
@@ -67,12 +78,12 @@ function DieselSummary({ item, projectId, from, to, period }: { item: GroupMetri
     }).sort(compareMachineSummary);
   }, [db.machines, projectId, totals]);
   return <CloudDomainGate domains={["customTracking", "machinery"]}>
-    <section className="machinery-overview-card" aria-labelledby="machinery-overview-diesel">
-      <SummaryRegisterHeading id="machinery-overview-diesel" label="Diesel Log" href={withReportingPeriod(item.href, period)} />
-      <div className="machinery-overview-diesel-totals">
-        <div><span>Total litres</span><strong>{totals.all.records ? <>{number(totals.all.litres)} <span>L</span></> : "—"}</strong></div>
-        <div><span>Total cost</span><strong>{totals.all.records && totals.all.cost !== null ? money(totals.all.cost) : "—"}</strong></div>
-      </div>
+    <SummarySection className="machinery-overview-card" id="machinery-overview-diesel"
+      label="Diesel Log" href={withReportingPeriod(item.href, period)}>
+      <SummaryFigures className="machinery-overview-diesel-totals" figures={[
+        { label: "Total litres", value: totals.all.records ? <SummaryMeasure value={number(totals.all.litres)} unit="L" /> : <SummaryMeasure value="—" /> },
+        { label: "Total cost", value: <SummaryMeasure value={totals.all.records && totals.all.cost !== null ? money(totals.all.cost) : "—"} /> },
+      ]} />
       <div className="machinery-overview-table-wrap work-value-table"><table className="workspace-table machinery-overview-table machinery-overview-diesel-table">
         <thead><tr><th scope="col">Sl. No.</th><th scope="col">Machine</th><th scope="col">Total litres</th><th scope="col">Total cost</th></tr></thead>
         <tbody>{machines.length ? machines.map((machine, index) => {
@@ -86,7 +97,7 @@ function DieselSummary({ item, projectId, from, to, period }: { item: GroupMetri
           </tr>;
         }) : <tr><td colSpan={4} className="machinery-overview-empty">No diesel recorded in this period.</td></tr>}</tbody>
       </table></div>
-    </section>
+    </SummarySection>
   </CloudDomainGate>;
 }
 

@@ -142,7 +142,6 @@ export function AttendancePage({ projectId }: { projectId: string }) {
           rows={days}
           rowView={{ label: day => employeeId ? `View attendance for ${employeeName} on ${displayDate(day.date)}` : "View record",
             open: day => openDay(day, "view") }}
-          footerOutside
           showAdditionalFields={false}
           recordList={{ totalCount: viewableRecordCount(allDays, minimumDate), periodCount: periodDays.length,
             onClear: () => setSearch(""), onChangePeriod: openReportingPeriodSelector }}

@@ -6,7 +6,7 @@ import { withReportingPeriod } from "@/lib/reporting-period";
 import { savedStoreUsage } from "@/lib/store-checklist";
 import { useReportingPeriod } from "./reporting-period";
 import { useStoreChecklistItems } from "./stores-checklist";
-import { SummaryRecordLink, SummaryRegisterHeading } from "./summary-register-link";
+import { SummaryRecordLink, SummarySection } from "./summary-register-link";
 import { Button } from "./ui";
 import { useStore } from "./store";
 import { CloudDomainGate } from "./cloud-domain";
@@ -27,8 +27,7 @@ function StoresSummaryTable({ projectId, label }: { projectId: string; label: st
     usage.set(record.storeItemId, item);
   }
   const items = lookup.items.toSorted((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-  return <section className="work-log-summary-card site-operations-summary-card" aria-labelledby="stores-summary-heading">
-    <SummaryRegisterHeading id="stores-summary-heading" label={label} href={withReportingPeriod("/stores?tab=usage", period)} chevron />
+  return <SummarySection id="stores-summary-heading" label={label} href={withReportingPeriod("/stores?tab=usage", period)}>
     {lookup.loading ? <p role="status">Loading store items…</p> : lookup.error ?
       <p role="alert">Store items could not be loaded. <Button variant="secondary" onClick={lookup.retry}>Retry</Button></p> :
       !items.length ? <p className="hint">No store items for this site.</p> :
@@ -46,5 +45,5 @@ function StoresSummaryTable({ projectId, label }: { projectId: string; label: st
           })}</tbody>
         </table></div>}
     <p className="hint stores-summary-note">Only recorded days are counted.</p>
-  </section>;
+  </SummarySection>;
 }

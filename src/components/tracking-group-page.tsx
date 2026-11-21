@@ -47,7 +47,7 @@ export function TrackingGroupPage({
     ? group.items.find(item => item.id === "stores") : undefined;
   const issues = group.id === "Site Operations" ? group.items.find(item => item.id === "issues") : undefined;
   return (
-    <>
+    <div className="group-summary-page">
       <TrackingOverviewHeader
         projectId={projectId}
         groupId={group.id}
@@ -58,7 +58,7 @@ export function TrackingGroupPage({
           "Review this group's records for your site."
         }
       />
-      <ReportingPeriodGate>
+      <div className="group-summary-sections"><ReportingPeriodGate>
         {group.id === "Machinery" ? <>
           <MachineryGroupOverview projectId={projectId} items={group.items} />
           {group.items.some(item => !["machinery", "diesel", "daily-machinery-usage"].includes(item.id) && hasActivitySummary(db, projectId, item.id)) &&
@@ -90,7 +90,7 @@ export function TrackingGroupPage({
             />
           }
         />}
-      </ReportingPeriodGate>
-    </>
+      </ReportingPeriodGate></div>
+    </div>
   );
 }

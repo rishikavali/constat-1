@@ -24,7 +24,7 @@ async function chooseCustomPeriod(page: Page, from: string, to: string) {
 }
 
 for (const width of [1440, 390]) {
-  test(`Workforce matches Work Sheet typography and carries filtered summaries at ${width}px`, async ({ page }, testInfo) => {
+  test(`Workforce matches the group summary typography and carries filtered summaries at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
     await page.addInitScript(() => {
       let previous: string | null | undefined;
@@ -59,11 +59,11 @@ for (const width of [1440, 390]) {
       return employees[1].id;
     }, days);
 
-    await page.goto("/work-log");
-    const workSheetStyle = await descriptionStyle(page.locator(".work-sheet-page .page-heading p"), "Record and review quantities executed for this site.");
+    await page.goto("/tracking-groups/Machinery");
+    const summaryStyle = await descriptionStyle(page.locator(".group-summary-page .page-heading p"), "Usage and diesel summary.");
     await page.goto(overviewPath);
     const workforceDescription = page.locator(".register-header .page-heading p");
-    expect(await descriptionStyle(workforceDescription, description)).toEqual(workSheetStyle);
+    expect(await descriptionStyle(workforceDescription, description)).toEqual(summaryStyle);
     expect(await page.evaluate(() => performance.getEntriesByName("workforce-description")
       .map(mark => (mark as PerformanceMark).detail))).toEqual([description]);
 
@@ -80,14 +80,14 @@ for (const width of [1440, 390]) {
     await expect(footer.getByRole("rowheader")).toHaveText("Total employee-days");
     await expect(footer.getByRole("cell")).toHaveText(["32", "3"]);
     await expect(body.getByRole("link").first()).toHaveCSS("font-weight", "700");
-    await expect(body.getByRole("link").first()).toHaveCSS("text-decoration-line", "underline");
+    await expect(body.getByRole("link").first()).toHaveCSS("text-decoration-line", "none");
     await expect(body.locator(".workforce-overview-days").first()).toHaveCSS("font-weight", "700");
     await expect(footer.getByRole("rowheader")).toHaveCSS("font-weight", "400");
     await expect(footer.getByRole("cell").first()).toHaveCSS("font-weight", "600");
     await expect(labour.locator("dt")).toHaveText(["Total labour", "Recorded days", "Avg. per recorded day"]);
     await expect(stats).toHaveText(["33 person-days", "5 days", "6.6 people"]);
     expect(await stats.evaluateAll(figures => figures.every(figure => {
-      const [value, unit] = figure.children;
+      const [value, unit] = figure.querySelector(".summary-measure")!.children;
       return unit.getBoundingClientRect().top < value.getBoundingClientRect().bottom;
     }))).toBe(true);
     await expect(table.getByRole("columnheader", { name: "Present (days)" })).toHaveCSS("text-align", "right");
@@ -121,15 +121,15 @@ for (const width of [1440, 390]) {
     await expect(stats).toHaveText(["0 person-days", "0 days", "—"]);
     await page.reload();
     await expect(stats).toHaveText(["0 person-days", "0 days", "—"]);
-    expect(await descriptionStyle(workforceDescription, description)).toEqual(workSheetStyle);
+    expect(await descriptionStyle(workforceDescription, description)).toEqual(summaryStyle);
 
     await page.evaluate(() => localStorage.setItem("constat.appearance.v1", "dark"));
-    await page.goto("/work-log");
+    await page.goto("/tracking-groups/Machinery");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    const darkWorkSheetStyle = await descriptionStyle(page.locator(".work-sheet-page .page-heading p"), "Record and review quantities executed for this site.");
+    const darkSummaryStyle = await descriptionStyle(page.locator(".group-summary-page .page-heading p"), "Usage and diesel summary.");
     await page.goto(overviewPath);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    expect(await descriptionStyle(workforceDescription, description)).toEqual(darkWorkSheetStyle);
+    expect(await descriptionStyle(workforceDescription, description)).toEqual(darkSummaryStyle);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }

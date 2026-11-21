@@ -77,14 +77,12 @@ function LegacyWorkLogPage({ projectId }: { projectId: string }) {
     <RegisterHeader title="Earlier dated sheets" description="Saved BOQ sheets retain their original descriptions, quantities, units and remarks." dateControl={null} />
     <RegisterToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="Search earlier sheets" />} />
     {error && <p className="form-error" role="alert">{error}</p>}
-    <Table className="work-records-table" rows={visible} empty={loading ? "Loading earlier sheets…" : "No earlier dated sheets."}
+    <Table register key={query} className="work-records-table" rows={visible} empty={loading ? "Loading earlier sheets…" : "No earlier dated sheets."}
       rowView={{ label: sheet => `View ${config.name} for ${displayDate(sheet.date)}`, open: setView }}
       columns={[
         { title: "Date", render: sheet => displayDate(sheet.date) },
         { title: "Work items", render: sheet => <span className="work-preview">{sheet.lines.map(line => line.values.description).join(" · ")}</span> },
-      ]}
-      mobileCard={sheet => <div className="work-record-card"><strong>{displayDate(sheet.date)}</strong>
-        <p>{sheet.lines.map(line => line.values.description).join(" · ")}</p></div>} />
+      ]} />
     {view && <Modal open title={`${config.name} · ${displayDate(view.date)}`} description="Saved work sheet." className="work-entry-modal" onClose={() => setView(null)}>
       <WorkBoqSheet lines={view.lines} />
       <RecordViewActions record={view.lines[0]} onClose={() => setView(null)}
@@ -234,7 +232,7 @@ function WorkDiaryPage({ projectId }: { projectId: string }) {
     <RegisterHeader title={config.name} description={config.description} />
     <RegisterToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="Search daily notes" />}
       action={addNote} />
-    <Table key={`${from}:${to}:${query}`} className="work-diary-table work-value-table" rows={visible} footerOutside empty="No daily notes for this period."
+    <Table key={`${from}:${to}:${query}`} className="work-diary-table work-value-table" rows={visible} empty="No daily notes for this period."
       showAdditionalFields={false}
       rowView={{ label: row => `View Work Diary for ${displayDate(row.date)}`, open: setSelectedEntry }}
       recordList={{ totalCount: viewableRecordCount(entries, minimumDate), periodCount: periodEntries.length,

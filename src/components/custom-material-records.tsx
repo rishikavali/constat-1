@@ -45,11 +45,6 @@ export function CustomMaterialRecordsPage({ definition }: { definition: CustomTr
     <RegisterHeader title={definition.name} description="Review receipts, consumption and current stock for this site." />
     <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search material records…" />}
       action={writable && <Button onClick={() => setEditing("new")}>Add entry</Button>} />
-    {stock.length > 0 && <div className="panel compact-versioned-stock"><h2>Stock by recorded unit</h2>
-      <p className="hint">All dates. Units remain separate; no conversion is applied.</p>
-      {stock.map(row => <p key={row.unit}><strong>{number(row.available, 6)} {row.unit}</strong> available · {number(row.received, 6)} received · {number(row.consumed, 6)} consumed</p>)}
-    </div>}
-    <h2 className="compact-versioned-heading">Recorded entries</h2>
     <Table key={`${definition.id}:${from}:${to}:${search}`} className="tracking-record-table material-record-table" rows={entries}
       rowView={{ label: row => `View ${definition.name} ${displayDate(row.date)}`, open: setView }}
       recordList={{ totalCount: viewableRecordCount(all, minimumDate), periodCount: periodEntries.length, onClear: () => setSearch(""), onChangePeriod: openReportingPeriodSelector }}
@@ -57,10 +52,14 @@ export function CustomMaterialRecordsPage({ definition }: { definition: CustomTr
       columns={[
         { title: "Date", render: (row) => displayDate(row.date) },
         { title: "Type", render: (row) => entryParameterValues(row).type },
-        { title: "Quantity", className: "numeric-column", render: (row) => number(Number(entryParameterValues(row).quantity), 6) },
+        { title: "Quantity", className: "numeric-column", render: (row) => <strong>{number(Number(entryParameterValues(row).quantity), 6)}</strong> },
         { title: "Unit", className: "work-unit", render: (row) => materialEntryUnit(row, definition) },
       ]}
     />
+    {stock.length > 0 && <div className="panel compact-versioned-stock register-stock-summary"><h2>Stock by recorded unit</h2>
+      <p className="hint">All dates. Units remain separate; no conversion is applied.</p>
+      {stock.map(row => <p key={row.unit}><strong>{number(row.available, 6)} {row.unit}</strong> available · {number(row.received, 6)} received · {number(row.consumed, 6)} consumed</p>)}
+    </div>}
     {editing && <CustomMaterialEntryForm key={editing === "new" ? "new" : editing.id} definition={definition}
       entry={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     {view && <Modal open title={`${view.definition?.name ?? definition.name} entry`} description="Saved material details."

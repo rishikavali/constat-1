@@ -74,6 +74,7 @@ for (const width of [1440, 390, 320]) {
           const header = page.locator(".register-header").filter({ visible: true });
           const toolbar = page.locator(".register-toolbar").filter({ visible: true });
           await expect(header.getByRole("heading", { level: 1 }), path).toBeVisible();
+          await expect(header.getByText("Records", { exact: true }), path).toBeVisible();
           const search = toolbar.getByRole("textbox");
           const primary = toolbar.getByRole("button", { name: action, exact: true });
           await expect(search, path).toBeVisible();
@@ -82,8 +83,10 @@ for (const width of [1440, 390, 320]) {
           const primaryBox = (await primary.boundingBox())!;
           const date = header.getByRole("button", { name: /date range:/i });
           await expect(date, path).toHaveCount(hasDates ? 1 : 0);
-          const rowWrap = path.startsWith("/stores") && width === 320;
-          if (!rowWrap) expect(Math.abs(searchBox.y + searchBox.height / 2 - primaryBox.y - primaryBox.height / 2), path).toBeLessThan(1);
+          const inlineFilters = path.startsWith("/stores") || ["/issues", "/materials", "/work", "/concrete"].includes(path);
+          const mayWrap = inlineFilters && width !== 1440;
+          if (!mayWrap) expect(Math.abs(searchBox.y + searchBox.height / 2 - primaryBox.y - primaryBox.height / 2), path).toBeLessThan(1);
+          else expect(primaryBox.y + primaryBox.height, path).toBeGreaterThanOrEqual(searchBox.y + searchBox.height);
           expect(searchBox.height, path).toBe(38);
           expect(primaryBox.height, path).toBeGreaterThanOrEqual(38);
           if (hasDates) {
@@ -98,6 +101,23 @@ for (const width of [1440, 390, 320]) {
             }));
           reference ??= typography;
           expect(typography, path).toEqual(reference);
+          expect(typography.map(text => text.slice(1, 4)), path).toEqual(width === 1440
+            ? [["30px", "700", "38px"], ["16px", "400", "24px"]]
+            : [["23px", "700", "30px"], ["13px", "400", "19px"]]);
+          const frame = page.locator(".record-table-frame").first();
+          await expect(frame, path).toBeVisible();
+          await expect(frame, path).toHaveCSS("border-radius", "10px");
+          await expect(frame, path).toHaveCSS("border-top-width", "1px");
+          await expect(frame.locator(":scope > .pagination"), path).toHaveCSS("font-size", "13px");
+          const table = frame.getByRole("table");
+          if (await table.count()) {
+            await expect(table.locator("thead th").first(), path).toHaveText("Sl. No.");
+            await expect(table.locator("thead th").first(), path).toHaveCSS("font-weight", "700");
+            await expect(table.locator("thead th").first(), path).toHaveCSS("font-size", width === 1440 ? "16px" : "14px");
+            await expect(table.locator("thead th").first(), path).toHaveCSS("background-color", theme === "Light" ? "rgb(241, 242, 243)" : "rgb(21, 22, 24)");
+            await expect(table.locator("tbody td").first(), path).toHaveCSS("font-size", width === 1440 ? "14px" : "13px");
+            await expect(table.getByRole("columnheader", { name: "Actions", exact: true }), path).toHaveCount(0);
+          }
 
           if (path.startsWith("/stores")) {
             const toggle = toolbar.getByRole("tablist", { name: "Stores sections" });

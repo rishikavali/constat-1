@@ -317,20 +317,26 @@ export function PageHeading({
   title,
   description,
   action,
+  titleLabel,
   hideIcon = false,
 }: {
   title: string;
   description: string;
   action?: React.ReactNode;
+  titleLabel?: React.ReactNode;
   hideIcon?: boolean;
 }) {
   const display=useTrackingDisplay();
+  const heading = <h1>{display?.overridden ? display.config.name : title}</h1>;
   return (
     <div className={`page-heading${hideIcon ? " page-heading-no-icon" : ""}`}>
       <div className="page-heading-main">
         <IconTile>{headingIcon(title)}</IconTile>
         <div className="page-heading-copy">
-          <h1>{display?.overridden?display.config.name:title}</h1>
+          {titleLabel ? <div className="page-heading-title">
+            {heading}
+            {titleLabel}
+          </div> : heading}
           <p>{display?.overridden?display.config.description||description:description}</p>
         </div>
       </div>
@@ -442,11 +448,9 @@ export function Table<T extends { id: string }>({
   action,
   illustration,
   pageSize = 15,
-  mobileCard,
-  preserveDesktopTable = false,
   recordList,
   showAdditionalFields = true,
-  footerOutside = false,
+  register = false,
   recordNoun = "record",
   rowView,
   tableFooter,
@@ -459,25 +463,28 @@ export function Table<T extends { id: string }>({
   action?: React.ReactNode;
   illustration?: EmptyIllustrationKind;
   pageSize?: number;
-  mobileCard?: (row: T) => React.ReactNode;
-  preserveDesktopTable?: boolean;
   recordList?: RecordListState;
   showAdditionalFields?: boolean;
-  footerOutside?: boolean;
+  register?: boolean;
   recordNoun?: string;
   rowView?: { label: (row: T) => string; open: (row: T) => void };
   tableFooter?: React.ReactNode;
 }) {
   const [page, setPage] = useState(0);
+  const recordRegister = register || Boolean(recordList);
   const display=useTrackingDisplay();
   const displayedColumns = showAdditionalFields && display && defaultExtraParameters(display.config).length && rows.some(row=>defaultRecordSupports(display,row as unknown as Record<string,unknown>))
     ? [...columns.filter(c=>c.title!=="Actions"),{id:"tracking-values",title:"Additional fields",className:undefined,role:"data" as const,render:(row:T)=><TrackingRecordValues record={row as unknown as {trackingValues?:Record<string,string>}}/>},...columns.filter(c=>c.title==="Actions")]
     : columns;
-  const tableColumns = displayedColumns.map(column => ({
+  const declaredColumns = displayedColumns.map(column => ({
     ...column,
     role: column.role ?? (column.title === "Sl. No." ? "serial" : column.title === "Date" ? "date" :
       ["Actions", "View", ""].includes(column.title) ? "actions" : "data"),
   }));
+  const tableColumns = recordRegister && !declaredColumns.some(column => column.role === "serial")
+    ? [{ id: "record-serial", title: "Sl. No.", className: "work-serial", role: "serial" as const,
+      render: (_row: T, index: number) => index + 1 }, ...declaredColumns]
+    : declaredColumns;
   const count = Math.ceil(rows.length / pageSize);
   const current = Math.min(page, Math.max(0, count - 1));
   const emptyKind = recordList ? recordListEmptyKind(rows.length, recordList) : null;
@@ -488,9 +495,9 @@ export function Table<T extends { id: string }>({
       : emptyKind === "entries"
         ? { title: "No entries yet.", description: "Records will appear here when they are added.", action }
         : null;
-  const footer = <div className={clsx("pagination", footerOutside && "table-external-pagination")}>
-    <span>{!footerOutside || count > 1 ? `${current * pageSize + 1}–${Math.min(rows.length, (current + 1) * pageSize)} of ` : ""}{rows.length} {recordNoun}{rows.length === 1 ? "" : "s"}</span>
-    {(!recordList || count > 1) && <div>
+  const footer = <div className="pagination">
+    <span>{count > 1 || !recordRegister ? `${current * pageSize + 1}–${Math.min(rows.length, (current + 1) * pageSize)} of ` : ""}{rows.length} {recordNoun}{rows.length === 1 ? "" : "s"}</span>
+    {(!recordRegister || count > 1) && <div>
       <Button variant="secondary" aria-label="Previous page" disabled={current === 0} onClick={() => setPage(current - 1)}><ChevronLeft size={16} /></Button>
       <span>Page {current + 1} of {count}</span>
       <Button variant="secondary" aria-label="Next page" disabled={current + 1 >= count} onClick={() => setPage(current + 1)}><ChevronRight size={16} /></Button>
@@ -498,23 +505,22 @@ export function Table<T extends { id: string }>({
   </div>;
   if (!rows.length)
     return (
-      <>
-        <div className={clsx("panel", className)}>
-          <Empty title={recordEmpty?.title ?? empty} description={recordEmpty?.description ?? emptyDescription}
-            action={recordEmpty?.action ?? action} illustration={emptyKind && emptyKind !== "entries" ? undefined : illustration} />
-        </div>
-        {footerOutside && <div className="table-external-pagination empty-count"><span>0 {recordNoun}s</span></div>}
-      </>
+      <div className={clsx("panel", recordRegister && "record-table-frame", className)}>
+        <Empty title={recordEmpty?.title ?? empty} description={recordEmpty?.description ?? emptyDescription}
+          action={recordEmpty?.action ?? action} illustration={emptyKind && emptyKind !== "entries" ? undefined : illustration} />
+        {recordRegister && footer}
+      </div>
     );
   return (
-    <>
-    <div className={clsx("panel table-panel", mobileCard && !preserveDesktopTable && "compact-record-table", className)}>
-      <div className="table-scroll">
+    <div className={clsx("panel table-panel", recordRegister && "record-table-frame", className)}>
+      <div className="table-scroll" tabIndex={recordRegister ? 0 : undefined}
+        role={recordRegister ? "region" : undefined} aria-label={recordRegister ? "Records table" : undefined}>
         <table className="workspace-table">
           <thead>
             <tr>
               {tableColumns.map((c) => (
-                <th key={c.id ?? c.title} scope="col" className={clsx(c.className, c.title === "Actions" && "table-action-column")}>{trackingFieldLabel(display,c.title)}</th>
+                <th key={c.id ?? c.title} scope="col" data-table-column={c.role === "data" ? undefined : c.role}
+                  className={clsx(c.className, c.title === "Actions" && "table-action-column")}>{trackingFieldLabel(display,c.title)}</th>
               ))}
             </tr>
           </thead>
@@ -533,18 +539,8 @@ export function Table<T extends { id: string }>({
           {tableFooter}
         </table>
       </div>
-      {mobileCard && <div className="compact-record-cards">
-        {rows.slice(current * pageSize, current * pageSize + pageSize).map((row) =>
-          <div className={clsx("compact-record-card", rowView && "workspace-record-row")} key={row.id}>
-            {rowView && <RecordRowTrigger label={rowView.label(row)} onOpen={() => rowView.open(row)} />}
-            {mobileCard(row)}
-          </div>
-        )}
-      </div>}
-      {!footerOutside && footer}
+      {footer}
     </div>
-    {footerOutside && footer}
-    </>
   );
 }
 export function RecordRowTrigger({ label, onOpen }: { label: string; onOpen: () => void }) {

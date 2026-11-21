@@ -88,7 +88,7 @@ export function operationColumns(
   const date = col("Date", "date", (v) => displayDate(v));
   const status = col("Status", "status", (v) => <Badge>{v}</Badge>);
   const quantity = col("Quantity", "quantity", (v) =>
-    v ? number(Number(v)) : "—",
+    v ? <strong>{number(Number(v))}</strong> : "—",
   );
   const photo = col("Photo", "photo", (v) =>
     v ? (
@@ -107,7 +107,7 @@ export function operationColumns(
     return [
       col("Item", "name"),
       col("Specification", "specification"),
-      col("Owned", "totalQuantity", (v) => number(Number(v))),
+      col("Owned", "totalQuantity", (v) => <strong>{number(Number(v))}</strong>),
       col("Unit", "unit"),
       status,
     ];
@@ -141,7 +141,7 @@ export function operationColumns(
   if (kind === "concrete")
     return [
       date,
-      col("Concrete", "quantity", (v) => `${number(Number(v))} m³`),
+      col("Concrete", "quantity", (v) => <><strong>{number(Number(v))}</strong>{" "}<span className="work-unit">m³</span></>),
       col("Consumption area", "area"),
       col("Grade", "grade"),
       col("Pour location", "pourLocation"),

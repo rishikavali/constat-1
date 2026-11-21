@@ -31,7 +31,6 @@ import {
 import { OperationsModule } from "./operations";
 import { useEntryWindow } from "./entry-edit-window";
 import { businessDay } from "@/lib/entry-edit-window";
-import { RowActions } from "./records";
 import { RecordViewActions } from "./record-view-actions";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
@@ -40,7 +39,6 @@ import { useStore } from "./store";
 import {
   Badge,
   Button,
-  Confirm,
   Field,
   Modal,
   ModalDismiss,
@@ -544,10 +542,7 @@ function SupabaseDailyWorkPage({
   >(null);
   const [editingLog, setEditingLog] = useState<WorkLog | "new" | null>(null);
   const [viewingLog, setViewingLog] = useState<WorkLog | null>(null);
-  const [deletingActivity, setDeletingActivity] = useState<WorkActivity | null>(
-    null,
-  );
-  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [viewingActivity, setViewingActivity] = useState<WorkActivity | null>(null);
   const [initializing, setInitializing] = useState(false);
   const readOnly = useStore().readOnly;
   const { from, to, minimumDate } = useReportingPeriod();
@@ -592,24 +587,17 @@ function SupabaseDailyWorkPage({
     setInitializing(false);
   };
 
-  const deleteActivity = async () => {
-    if (!deletingActivity || deleteBusy) return;
-    setDeleteBusy(true);
+  const deleteActivity = async (activity: WorkActivity) => {
     const result = await supabase
       .from("work_activities")
       .delete()
-      .eq("id", deletingActivity.id)
+      .eq("id", activity.id)
       .eq("organization_id", companyId)
       .eq("project_id", projectId)
       .select("id")
       .single();
-    if (result.error) toast.error(dailyWorkErrorMessage(result.error));
-    else {
-      setDeletingActivity(null);
-      refreshDailyWork();
-      toast.success("Unused activity deleted.");
-    }
-    setDeleteBusy(false);
+    if (result.error) throw new Error(dailyWorkErrorMessage(result.error));
+    refreshDailyWork();
   };
 
   const deleteLog = async (log: WorkLog) => {
@@ -627,6 +615,19 @@ function SupabaseDailyWorkPage({
 
   return (
     <>
+      <div className="tab-motion-body">
+      <RegisterHeader
+        title={tab === "logs" ? "Daily Work" : "Work Activity Types"}
+        description={
+          tab === "logs"
+            ? "Record the construction work completed or underway on site."
+            : "Configure the kinds of work recorded on this site."
+        }
+        dateControl={tab === "logs" ? undefined : null}
+      />
+      <RegisterToolbar search={<SearchInput value={search} onChange={setSearch}
+        placeholder={tab === "logs" ? "Search work entries…" : "Search activities…"} />}
+        searchAside={
       <div ref={tabsRef} className="module-tabs" role="tablist" aria-label="Daily Work sections">
         <span className="tab-motion-indicator" aria-hidden="true" />
         <button
@@ -646,18 +647,7 @@ function SupabaseDailyWorkPage({
           Activity types
         </button>
       </div>
-      <div className="tab-motion-body">
-      <RegisterHeader
-        title={tab === "logs" ? "Daily Work" : "Work Activity Types"}
-        description={
-          tab === "logs"
-            ? "Record the construction work completed or underway on site."
-            : "Configure the kinds of work recorded on this site."
         }
-        dateControl={tab === "logs" ? undefined : null}
-      />
-      <RegisterToolbar search={<SearchInput value={search} onChange={setSearch}
-        placeholder={tab === "logs" ? "Search work entries…" : "Search activities…"} />}
         action={tab === "logs" ? !readOnly && (
             <Button
               onClick={() => setEditingLog("new")} disabled={readOnly || legacyOnly || (loading || !!error || !visibleActivities.some((row) => row.status === "Active"))}
@@ -690,26 +680,6 @@ function SupabaseDailyWorkPage({
             {initializing ? "Loading defaults…" : "Load default work activities"}
           </Button>
           <p>Adds Earthwork and Blasting only. You can also create custom activities.</p>
-        </div>
-      )}
-      {tab === "logs" && !loading && !error && (
-        <div className="stats-grid four">
-          <Stat label="Entries today" value={todayLogs.length} detail="Selected site · today" />
-          <Stat
-            label="Completed today"
-            value={todayLogs.filter((row) => row.status === "Completed").length}
-            detail="Work marked completed"
-          />
-          <Stat
-            label="Ongoing today"
-            value={todayLogs.filter((row) => row.status === "Ongoing").length}
-            detail="Work still underway"
-          />
-          <Stat
-            label="Activity types"
-            value={visibleActivities.filter((row) => row.status === "Active").length}
-            detail="Active configuration"
-          />
         </div>
       )}
       {loading || !scoped ? (
@@ -750,7 +720,7 @@ function SupabaseDailyWorkPage({
               title: "Quantity",
               className: "numeric-column",
               render: (log) =>
-                log.quantity === null ? "—" : `${number(log.quantity)} ${log.unit}`,
+                log.quantity === null ? "—" : <><strong>{number(log.quantity)}</strong>{" "}<span className="work-unit">{log.unit}</span></>,
             },
             { title: "Status", render: (log) => <Badge>{log.status}</Badge> },
             {
@@ -762,7 +732,9 @@ function SupabaseDailyWorkPage({
       ) : (
         <Table
           key={`${projectId}-activities-${search}`}
+          register
           rows={filteredActivities}
+          rowView={{ label: activity => `View ${activity.name}`, open: setViewingActivity }}
           empty={search ? "No matching work activities" : "No work activity types yet"}
           emptyDescription={search ? "Try a different search." : "Set up an activity before recording work."}
           illustration={!search && !visibleActivities.length ? "work" : undefined}
@@ -771,17 +743,28 @@ function SupabaseDailyWorkPage({
             { title: "Activity", render: (activity) => <strong>{activity.name}</strong> },
             { title: "Default unit", render: (activity) => activity.defaultUnit || "—" },
             { title: "Status", render: (activity) => <Badge>{activity.status}</Badge> },
-            {
-              title: "Actions",
-              render: (activity) => (
-                <RowActions
-                  onEdit={isAdmin ? () => setEditingActivity(activity) : undefined}
-                  onDelete={isAdmin ? () => setDeletingActivity(activity) : undefined}
-                />
-              ),
-            },
           ]}
         />
+      )}
+      {tab === "logs" && !loading && !error && (
+        <div className="stats-grid four register-supporting-content">
+          <Stat label="Entries today" value={todayLogs.length} detail="Selected site · today" />
+          <Stat
+            label="Completed today"
+            value={todayLogs.filter((row) => row.status === "Completed").length}
+            detail="Work marked completed"
+          />
+          <Stat
+            label="Ongoing today"
+            value={todayLogs.filter((row) => row.status === "Ongoing").length}
+            detail="Work still underway"
+          />
+          <Stat
+            label="Activity types"
+            value={visibleActivities.filter((row) => row.status === "Active").length}
+            detail="Active configuration"
+          />
+        </div>
       )}
       </div>
       {editingActivity && (
@@ -814,14 +797,17 @@ function SupabaseDailyWorkPage({
           onDelete={readOnly ? undefined : () => deleteLog(viewingLog)}
         />
       )}
-      <Confirm
-        open={!!deletingActivity}
-        onClose={() => !deleteBusy && setDeletingActivity(null)}
-        onConfirm={() => void deleteActivity()}
-        title="Delete activity type?"
-        description="Unused activities can be deleted. If this activity has work history, keep the history and mark the activity inactive instead."
-        busy={deleteBusy}
-      />
+      {viewingActivity && <Modal open title={viewingActivity.name} onClose={() => setViewingActivity(null)}>
+        <dl className="details">
+          <div><dt>Status</dt><dd><Badge>{viewingActivity.status}</Badge></dd></div>
+          {viewingActivity.defaultUnit && <div><dt>Default unit</dt><dd>{viewingActivity.defaultUnit}</dd></div>}
+        </dl>
+        <RecordViewActions onClose={() => setViewingActivity(null)}
+          onEdit={isAdmin ? () => { setEditingActivity(viewingActivity); setViewingActivity(null); } : undefined}
+          onDelete={isAdmin ? () => deleteActivity(viewingActivity) : undefined}
+          deleteTitle={`Delete ${viewingActivity.name}?`}
+          deleteDescription="Unused activities can be deleted. If this activity has work history, mark it inactive to keep the history." />
+      </Modal>}
     </>
   );
 }

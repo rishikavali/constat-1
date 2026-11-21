@@ -86,7 +86,9 @@ const renderWithPeriod = (groupId: string, period: ReportingPeriod) => {
   finally { vi.unstubAllGlobals(); }
 };
 const card = (html: string, href: string) =>
-  html.match(new RegExp(`<a[^>]*href="${href}"[^>]*>(.*?)<\\/a>`))?.[1] ?? "";
+  [...html.matchAll(/<section class="group-summary-card[^"]*"[^>]*>(.*?)<\/section>/gs)]
+    .find(([, content]) => content.includes(`href="${href}?period=`))?.[1] ?? "";
+const visibleText = (html: string) => html.replace(/<[^>]+>/g, "");
 const custom = (id: string, unit = "m³"): CustomTrackingDefinition => ({
   id,
   projectId: site,
@@ -166,17 +168,18 @@ describe("tracking group summaries", () => {
   it("uses the compact overview and one date toolbar for all remaining default groups", () => {
     for (const id of ["Machinery", "Attendance", "Accounts", "Site Operations"]) {
       const html = render(id);
-      expect(html).toContain(id === "Machinery" ? 'class="machinery-overview"' : id === "Attendance" ? 'class="workforce-overview"' : 'class="group-overview"');
+      expect(html).toContain('class="group-summary-page"');
+      expect(html).toContain('class="workspace-page-label">Summary');
       expect(html).not.toContain("Selected period");
       expect(html).not.toContain("group-overview-note");
       expect(html).not.toContain(" · Latest ");
       for (const item of groups().find((group) => group.id === id)!.items.filter(item => hasActivitySummary(state.db, site, item.id))) {
         const href = item.id === "stores" ? "/stores?tab=usage&amp;period=Today"
-          : `${item.href}${id === "Machinery" || id === "Attendance" || item.id === "issues" ? "?period=Today" : ""}`;
+          : `${item.href}?period=Today`;
         expect(html).toContain(`href="${href}"`);
       }
     }
-    expect(render("Accounts").match(/class="tracking-workspace-group group-stat-card"/g)).toHaveLength(1);
+    expect(render("Accounts").match(/class="group-summary-card group-stat-card"/g)).toHaveLength(1);
     expect(render("Materials")).toContain('class="group-overview materials-overview"');
   });
 
@@ -192,7 +195,7 @@ describe("tracking group summaries", () => {
     expect(machinery).not.toContain('href="/machinery"');
     expect(machinery).toContain("Total litres");
     expect(machinery).toContain("Total cost");
-    expect(machinery).toContain('class="machinery-overview-diesel-totals"');
+    expect(machinery).toContain('class="summary-figures machinery-overview-diesel-totals"');
     expect(machinery).toMatch(/₹[\d,]+/);
     expect(machinery).toContain("Machinery Usage");
     expect(machinery).toContain("Total usage");
@@ -214,10 +217,10 @@ describe("tracking group summaries", () => {
     expect(workforce).toContain("person-days");
 
     expect(card(render("Accounts"), "/accounts")).toMatch(/₹[\d,]+/);
-    expect(card(render("Accounts"), "/accounts")).toContain("group-stat-values--1");
+    expect(card(render("Accounts"), "/accounts")).toContain('data-columns="1"');
     const operations = render("Site Operations");
-    expect(operations).toContain("<strong>2</strong> recorded");
-    expect(operations).toContain("<strong>2</strong> unresolved");
+    expect(operations).toContain("<dt>Recorded issues</dt><dd><span class=\"summary-measure\"><strong>2</strong>");
+    expect(operations).toContain("<dt>Unresolved issues</dt><dd><span class=\"summary-measure\"><strong>2</strong>");
     expect(operations).toContain("Time open");
     expect(operations).toContain("Hydraulic pressure dropped");
     expect(operations).not.toContain(">Severity<");
@@ -392,8 +395,8 @@ describe("tracking group summaries", () => {
     });
     const html = render("quality");
     expect(html).toContain("Quality checks");
-    expect(html.match(/class="tracking-workspace-group group-stat-card"/g)).toHaveLength(1);
-    expect(html).toContain("<dt>Records</dt><dd><span class=\"custom-total-unit-line\">1</span></dd>");
+    expect(html.match(/class="group-summary-card group-stat-card"/g)).toHaveLength(1);
+    expect(visibleText(card(html, "/custom-tracking/note"))).toContain("Records1");
     expect(card(html, "/custom-tracking/note")).toContain("View records");
     expect(html).not.toContain("Received");
     expect(render("empty")).toContain("No active metrics in this group");
@@ -509,15 +512,15 @@ describe("tracking group summaries", () => {
     );
     const html = render("new-group");
     expect(html.match(/<dt>Quantity<\/dt>/g)).toHaveLength(1);
-    expect(html).toContain("30 kg");
-    expect(html).toContain("20 m³");
+    expect(visibleText(html)).toContain("30 kg");
+    expect(visibleText(html)).toContain("20 m³");
     current.parameters.forEach((p) => (p.showOnDashboard = false));
     expect(summary("custom:earthwork")).toMatchObject({
       count: 2,
       latest: now,
       values: [],
     });
-    expect(render("new-group")).toContain("<dt>Records</dt><dd><span class=\"custom-total-unit-line\">2</span></dd>");
+    expect(visibleText(card(render("new-group"), "/custom-tracking/earthwork"))).toContain("Records2");
   });
   it("keeps preloaded material versions separated by unit and does not reinterpret historical quantities", () => {
     state.db.transactions = [];
@@ -557,11 +560,11 @@ describe("tracking group summaries", () => {
     );
     expect(summary("cement").count).toBe(2);
     expect(summary("cement", now, now, "other-site").count).toBe(0);
-    const card = render("Materials").match(/<a[^>]*href="\/cement"[^>]*>(.*?)<\/a>/)?.[1];
-    expect(card).toContain("20 bags");
-    expect(card).toContain("30 kg");
-    expect(card).toContain("+20 bags");
-    expect(card).toContain("+30 kg");
+    const figures = visibleText(card(render("Materials"), "/cement"));
+    expect(figures).toContain("20 bags");
+    expect(figures).toContain("30 kg");
+    expect(figures).toContain("+20 bags");
+    expect(figures).toContain("+30 kg");
   });
   it("shows Materials-only empty, saved-zero, renamed and custom cards without inventing movement", () => {
     state.db.transactions = [];
@@ -596,20 +599,20 @@ describe("tracking group summaries", () => {
       customItems: [{ definitionId: definition.id, group: "Materials", hidden: false }],
     }];
     const html = render("Materials");
-    const cementCard = html.match(/<a[^>]*href="\/cement"[^>]*>(.*?)<\/a>/)?.[1];
-    const steelCard = html.match(/<a[^>]*href="\/steel"[^>]*>(.*?)<\/a>/)?.[1];
-    const customCard = html.match(/<a[^>]*href="\/custom-tracking\/moisture"[^>]*>(.*?)<\/a>/)?.[1];
-    expect(cementCard).toContain("<h3>Binder</h3>");
-    expect(cementCard).toContain("0 bags");
-    expect(cementCard).toContain("group-stat-values--3");
+    const cementCard = card(html, "/cement");
+    const steelCard = card(html, "/steel");
+    const customCard = card(html, "/custom-tracking/moisture");
+    expect(cementCard).toContain('href="/cement?period=Today">Binder');
+    expect(visibleText(cementCard)).toContain("0 bags");
+    expect(cementCard).toContain('data-columns="3"');
     expect(cementCard).not.toContain("Received (bags)");
     expect(cementCard).not.toContain("No records for this period.");
     expect(steelCard).toContain("No records for this period.");
     expect(steelCard).not.toContain("<dl");
-    expect(customCard).toContain("<h3>Moisture reading</h3>");
+    expect(customCard).toContain('href="/custom-tracking/moisture?period=Today">Moisture reading');
     expect(customCard).toContain("Quantity (m³)");
     expect(customCard).toContain("<dt>Hours</dt>");
-    expect(customCard).toContain("group-stat-values--2");
+    expect(customCard).toContain('data-columns="2"');
     expect(customCard).not.toContain("Net movement");
     expect(html.match(/aria-label="Date range:/g)).toHaveLength(1);
   });
@@ -694,7 +697,7 @@ describe("tracking group summaries", () => {
     state.cloudDomains.materials.error = "";
     state.readOnly = true;
     html = render("Materials");
-    expect(html).toContain('href="/cement"');
+    expect(html).toContain('href="/cement?period=Today"');
     expect(html).not.toContain("Selected period");
   });
 });

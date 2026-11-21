@@ -17,12 +17,13 @@ import { RecordViewActions } from "./record-view-actions";
 import { useEntryWindow } from "./entry-edit-window";
 import { relationName } from "./operation-config";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
-import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
 import { useStore } from "./store";
 import { RecordDefinitionBoundary, TrackingRecordValues, useLegacyHistory } from "./tracking-display";
 import { Button, Field, Modal, ModalDismiss, SearchInput, Table } from "./ui";
 
 export function DailyExpensesPage({ projectId, companyId }: { projectId: string; companyId: string }) {
+  useLinkedReportingPeriod();
   const { db, role, readOnly, deleteOperationalRecord } = useStore();
   const legacyOnly = useLegacyHistory();
   const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
@@ -54,7 +55,6 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
       className="daily-expenses-table work-value-table"
       rows={rows}
       rowView={{ label: entry => `View expense ${entry.entryNumber}`, open: setView }}
-      footerOutside
       showAdditionalFields={false}
       action={canAdd ? add : undefined}
       recordList={{ totalCount: viewableRecordCount(allExpenses, minimumDate), periodCount: periodExpenses.length,

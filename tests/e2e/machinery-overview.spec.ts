@@ -13,12 +13,12 @@ async function registerTypography(page: Page) {
       title: ".page-heading h1",
       description: ".page-heading p",
       period: ".dashboard-standing-filter-trigger",
-      search: ".compact-record-filters input",
-      recordAction: ".compact-record-controls > button",
+      search: ".register-toolbar-search input",
+      recordAction: ".register-toolbar-actions > button",
       heading: "thead th",
       row: "tbody td",
       machineName: "tbody .machine-name-column",
-      count: ".table-external-pagination > span",
+      count: ".record-table-frame > .pagination > span",
     };
     return Object.fromEntries(Object.entries(selectors).map(([role, selector]) => {
       const { fontFamily, fontSize, fontWeight, lineHeight } = getComputedStyle(element.querySelector(selector)!);
@@ -99,7 +99,8 @@ test("Machinery overview shows dated diesel and site machines with their recorde
   await page.screenshot({ path: "/private/tmp/constat-machinery-usage-desktop.png", fullPage: true });
 
   await page.goto("/tracking-groups/Machinery");
-  const table = page.getByRole("region", { name: "Machinery Usage" }).getByRole("table");
+  const usageSection = page.getByRole("region", { name: "Machinery Usage" });
+  const table = usageSection.getByRole("table");
   const diesel = page.getByRole("region", { name: "Diesel Log" }).getByRole("table");
   await expect(page.getByRole("heading", { name: "Diesel Log", exact: true })).toBeVisible();
   await expect(table.getByRole("columnheader")).toHaveText(["Sl. No.", "Machine", "Total usage"]);
@@ -113,6 +114,7 @@ test("Machinery overview shows dated diesel and site machines with their recorde
   await expect(table.getByRole("row").filter({ hasText: "Concrete Mixer 01" }).locator("td").last()).toHaveText("18.5 h");
   await expect(table.getByRole("row").filter({ hasText: "QA water pump" }).locator("td").last()).toHaveText("5 h");
   await expect(table.getByRole("row").filter({ hasText: "QA tipper" }).locator("td").last()).toHaveText("12 km");
+  await expect(usageSection.locator(".summary-figures .summary-measure")).toHaveText(["23.5 h", "12 km", "4"]);
   await expect(page.getByRole("button", { name: /Machinery date range: 7 days/ })).toBeVisible();
   await chooseRange(page, "Machinery", "Custom");
   const custom = page.getByRole("dialog", { name: "Custom date range" });

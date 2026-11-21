@@ -5,6 +5,7 @@ import { useId, useMemo, useState } from "react";
 import { number } from "@/lib/format";
 import { attendanceDayOverview, attendancePeriodOverview } from "@/lib/attendance-overview";
 import { recordedFieldLabel } from "@/lib/custom-record-presentation";
+import { withReportingPeriod, type ReportingPeriod } from "@/lib/reporting-period";
 import {
   activeGroupMetrics,
   groupMetricStatistics,
@@ -18,6 +19,7 @@ import { useReportingPeriod } from "./reporting-period";
 import { hasActivitySummary } from "@/lib/tracking-group-navigation";
 import { isWorkItem, workItemSummaryForRange, workItemUnit } from "@/lib/work-sheet";
 import { OverviewInfo } from "./overview-info";
+import { SummaryFigures, SummaryMeasure, SummarySection } from "./summary-register-link";
 
 const materialMetricIds = new Set([
   "steel",
@@ -42,26 +44,25 @@ function groupedCardTotals(values: MetricStatistic[]): CardTotal[] {
   return [...grouped.values()];
 }
 
+function StatisticMeasure({ value, unit, positiveSign = false }: {
+  value: number | null; unit: string; positiveSign?: boolean;
+}) {
+  if (value === null) return <span className="summary-figure-empty">No values</span>;
+  const amount = `${positiveSign ? "+" : ""}${number(value)}`;
+  return unit === "₹" ? <SummaryMeasure value={`₹${amount}`} />
+    : unit === "%" ? <SummaryMeasure value={`${amount}%`} />
+    : <SummaryMeasure value={amount} unit={unit} />;
+}
+
 function CustomStatisticValues({ totals }: { totals: CardTotal[] }) {
-  return (
-    <dl className={`group-stat-values group-stat-values--${Math.min(totals.length, 3)} custom-group-stat-values`}>
-      {totals.map((total) => {
-        const recorded = total.values.filter((value) => value.value !== null);
-        return (
-          <div key={total.key}>
-            <dt>{total.label}</dt>
-            <dd>{recorded.length ? recorded.map((value) => (
-              <span className="custom-total-unit-line" key={value.key}>
-                {value.unit === "₹" ? `₹${number(value.value!)}`
-                  : value.unit === "%" ? `${number(value.value!)}%`
-                    : `${number(value.value!)}${value.unit ? ` ${value.unit}` : ""}`}
-              </span>
-            )) : <span className="muted">No values</span>}</dd>
-          </div>
-        );
-      })}
-    </dl>
-  );
+  return <SummaryFigures className="summary-figures-custom" figures={totals.map(total => {
+    const recorded = total.values.filter(value => value.value !== null);
+    return {
+      id: total.key, label: total.label, value: recorded.length
+        ? recorded.map(value => <StatisticMeasure key={value.key} value={value.value} unit={value.unit} />)
+        : <span className="summary-figure-empty">No values</span>,
+    };
+  })} />;
 }
 
 function presentedValues(item: GroupMetric, values: MetricStatistic[], multiDay: boolean) {
@@ -139,32 +140,13 @@ function StatisticValues({
       : value.value === 1 && value.unit === "person-days"
         ? "person-day"
         : value.unit;
-  return (
-    <dl className={`group-stat-values group-stat-values--${Math.min(values.length, 3)}`}>
-      {values.map((value) => (
-        <div key={value.key}>
-          <dt>
-            {!inlineUnits && !movementUnits
-              ? recordedFieldLabel({ name: value.label, unit: value.unit })
-              : value.label}
-          </dt>
-          <dd>
-            {value.value === null ? (
-              <span className="muted">No values</span>
-            ) : (
-              movementUnits
-                ? `${value.key.startsWith("net:") && value.value > 0 ? "+" : ""}${number(value.value)}${value.unit ? ` ${value.unit}` : ""}`
-                : inlineUnits && value.unit === "₹"
-                  ? `₹${number(value.value)}`
-                  : inlineUnits && value.unit === "%"
-                    ? `${number(value.value)}%`
-                    : `${number(value.value)}${inlineUnits && value.unit ? ` ${valueUnit(value)}` : ""}`
-            )}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
+  const unitsBesideValues = inlineUnits || movementUnits;
+  return <SummaryFigures figures={values.map(value => ({
+    id: value.key,
+    label: unitsBesideValues ? value.label : recordedFieldLabel({ name: value.label, unit: value.unit }),
+    value: <StatisticMeasure value={value.value} unit={unitsBesideValues ? valueUnit(value) : ""}
+      positiveSign={movementUnits && value.key.startsWith("net:") && (value.value ?? 0) > 0} />,
+  }))} />;
 }
 
 function MetricCard({
@@ -175,6 +157,7 @@ function MetricCard({
   multiDay,
   attendanceDay,
   workItemSummary,
+  period,
 }: {
   item: GroupMetric;
   summary: Summary;
@@ -183,6 +166,7 @@ function MetricCard({
   multiDay: boolean;
   attendanceDay?: ReturnType<typeof attendanceDayOverview>;
   workItemSummary?: WorkItemSummary;
+  period: ReportingPeriod;
 }) {
   const [expanded, setExpanded] = useState(false);
   const totalsId = useId();
@@ -197,11 +181,12 @@ function MetricCard({
       : { rows: [], other: summary.values };
   const guidance = cardGuidance(item, summary, multiDay);
   const customTotals = customGroup ? groupedCardTotals(summary.values) : [];
+  const href = withReportingPeriod(item.href, period);
   return (
-    <div className="tracking-workspace-group group-stat-card">
+    <SummarySection className="group-stat-card" label={item.label} href={href}
+      headingAction={guidance ? <OverviewInfo label={item.label}>{guidance}</OverviewInfo> : undefined}>
       {customGroup ? (
         <>
-          <h3>{item.label}</h3>
           {customTotals.length ? (
             !summary.count ? (
               <p className="hint">No records for this period.</p>
@@ -222,15 +207,12 @@ function MetricCard({
               {expanded ? "Show less" : `Show ${customTotals.length - 3} more totals`}
             </button>
           )}
-          <Link className="group-stat-records custom-group-records-link" href={item.href}
+          <Link className="summary-compact-action" href={href}
             aria-label={`View records for ${item.label}`}>
             View records <span aria-hidden="true">→</span>
           </Link>
         </>
-      ) : (
-      <Link className="group-stat-link" href={item.href}>
-      <h3>{item.label}</h3>
-      {materialCard ? (
+      ) : materialCard ? (
         !summary.count ? (
           <p className="hint">{summary.note === "No transactions yet." ? summary.note : "No records for this period."}</p>
         ) : (
@@ -272,20 +254,11 @@ function MetricCard({
       ) : item.id === "work-log" ? (
         <StatisticValues values={summary.values} inlineUnits />
       ) : workItemSummary ? (
-        <dl className="group-stat-values group-stat-values--2">
-          <div>
-            <dt>Quantity executed</dt>
-            <dd>{workItemSummary.totals.length ? workItemSummary.totals.map(({ unit, quantity }) => (
-              <span className="work-item-quantity-line" key={unit}>
-                {number(quantity)}{unit ? ` ${unit}` : ""}
-              </span>
-            )) : <>0{workItemSummary.configuredUnit ? ` ${workItemSummary.configuredUnit}` : ""}</>}</dd>
-          </div>
-          <div>
-            <dt>Records</dt>
-            <dd>{number(workItemSummary.records, 0)}</dd>
-          </div>
-        </dl>
+        <SummaryFigures figures={[
+          { label: "Quantity executed", value: workItemSummary.totals.length ? workItemSummary.totals.map(({ unit, quantity }) =>
+            <SummaryMeasure key={unit} value={number(quantity)} unit={unit} />) : <SummaryMeasure value={0} unit={workItemSummary.configuredUnit} /> },
+          { label: "Records", value: <SummaryMeasure value={number(workItemSummary.records, 0)} /> },
+        ]} />
       ) : !summary.count ? (
         <p className="hint">No records for this period.</p>
       ) : (
@@ -302,13 +275,7 @@ function MetricCard({
           )}
         </>
       )}
-      <span className="group-stat-records">
-        {item.id === "work-log" ? "Open Work Sheet" : item.id === "daily-work-notes" ? "Open Work Diary" : "View records"} <span aria-hidden="true">→</span>
-      </span>
-      </Link>
-      )}
-      {guidance && <OverviewInfo label={item.label}>{guidance}</OverviewInfo>}
-    </div>
+    </SummarySection>
   );
 }
 
@@ -362,10 +329,11 @@ export function TrackingGroupOverview({
     }),
     [active, db, projectId, from, to, multiDay, trackingViewMetricIds, trackingMetricIds],
   );
+  if (!active.length && empty == null) return null;
   const content = (
     <>
       {active.length ? (
-        <div className="tracking-workspace-groups group-summary-grid">
+        <div className="group-summary-grid">
           {summaries.map(({ item, summary, workItemSummary }) => (
             <CloudDomainGate key={item.id} domains={metricSummaryDomains(item)}>
               <MetricCard
@@ -375,6 +343,7 @@ export function TrackingGroupOverview({
                 materials={materials}
                 customGroup={customGroup}
                 multiDay={multiDay}
+                period={period}
                 attendanceDay={item.id === "attendance" && !multiDay
                   ? attendanceDayOverview(
                       db,

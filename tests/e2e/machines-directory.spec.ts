@@ -52,7 +52,7 @@ test("Machines directory keeps management in details and remains readable on pho
   const row = page.locator(".machinery-records-table tbody tr").filter({ hasText: longName });
   await expect(row).toContainText("QA-EX-42");
   await expect(row).toContainText("Hours");
-  await expect(page.locator(".machines-page .table-external-pagination")).toContainText("machines");
+  await expect(page.locator(".machines-page .record-table-frame > .pagination")).toContainText("machines");
   await expect(page.locator(".machinery-records-table .pagination")).toHaveCount(0);
   const originalCreatedAt = await page.evaluate((name) => JSON.parse(localStorage.getItem("constat.database.v1")!).machines.find((machine: { name: string }) => machine.name === name).createdAt as string, longName);
   await page.getByRole("button", { name: "Expand Machinery" }).click();

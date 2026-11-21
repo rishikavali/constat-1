@@ -14,7 +14,7 @@ export function TrackingOverviewHeader({
   const isMaterials = groupId === "Materials";
   const compactPeriod = groupId === "Machinery" || groupId === "Attendance";
   return <>
-    <RegisterHeader title={title} description={description}
+    <RegisterHeader title={title} description={description} summary
       dateControl={compactPeriod ? <DashboardStandingDateRange label={groupId === "Machinery" ? "Machinery" : "Workforce"} /> : undefined} />
     <RegisterToolbar action={canManage && isMaterials && <AddMaterialButton projectId={projectId} />} />
   </>;

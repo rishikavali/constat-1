@@ -122,7 +122,7 @@ export function StoresChecklistPage({ projectId }: { projectId: string }) {
           : canSaveUsage && <Button onClick={() => setUsageEditor("new")}><Plus size={16} />Record usage</Button>}
       />
       {tab === "items" ? <>
-        <Table key={itemSearch} className="stores-items-table work-value-table" rows={itemRows} footerOutside recordNoun="item" showAdditionalFields={false}
+        <Table key={itemSearch} className="stores-items-table work-value-table" rows={itemRows} recordNoun="item" showAdditionalFields={false}
           recordList={{ totalCount: items.length, periodCount: items.length, onClear: () => setItemSearch("") }}
           rowView={{ label: item => `View ${item.name}`, open: setViewItem }}
           columns={[
@@ -136,7 +136,7 @@ export function StoresChecklistPage({ projectId }: { projectId: string }) {
           <Link href={withReportingPeriod("/stores?tab=usage", currentPeriod.period)}>Show all items</Link>
         </div>}
         <Table key={`${currentPeriod.from}:${currentPeriod.to}:${itemFilter}:${usageSearch}`} className="stores-usage-table work-value-table" rows={usageRows}
-          footerOutside showAdditionalFields={false}
+          showAdditionalFields={false}
           recordList={{ totalCount: scopedUsage.length, periodCount: periodRows.length, onClear: () => setUsageSearch(""), onChangePeriod: openReportingPeriodSelector }}
           rowView={{ label: row => `View usage for ${usageTitle(row)}`, open: setViewUsage }}
           columns={[

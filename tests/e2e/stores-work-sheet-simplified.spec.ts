@@ -106,8 +106,8 @@ test("Work Log rolls up date-wise entries and opens the latest five diary record
 
   await page.goto("/work-activities");
   await setReportingPreset(page, "All time");
-  const sheet = page.locator(".work-log-summary-card").filter({ has: page.getByRole("heading", { name: "Work Sheet" }) });
-  const diary = page.locator(".work-log-summary-card").filter({ has: page.getByRole("heading", { name: "Work Diary" }) });
+  const sheet = page.getByRole("region", { name: "Work Sheet", exact: true });
+  const diary = page.getByRole("region", { name: "Work Diary", exact: true });
   await expect(sheet.getByRole("row").filter({ hasText: "Earth Work" })).toContainText("21");
   await expect(sheet.locator("tfoot")).toContainText("₹2,100");
   await expect(diary.locator("tbody tr")).toHaveCount(5);
@@ -197,4 +197,21 @@ test("employee drill-downs keep quantities visible and exclude valuation and ite
   await summary.getByRole("link", { name: "Earth Work", exact: true }).click();
   await expect(page.locator(".work-sheet-register").getByRole("cell", { name: "Earth Work", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Add work item|Manage work items/ })).toHaveCount(0);
+});
+
+test("a summary rate control opens the authorized rate editor with the selected period", async ({ page }) => {
+  await demo(page);
+  await page.goto("/work-activities");
+  await setReportingPreset(page, "7 days");
+  const sheet = page.getByRole("region", { name: "Work Sheet", exact: true });
+  const action = sheet.getByRole("link", { name: "Set rate", exact: true }).first();
+  await expect(action).toHaveCSS("text-decoration-line", "none");
+  await action.click();
+  await expect(page.getByRole("dialog", { name: "Set rate · Earth Work", exact: true })).toBeVisible();
+  const params = new URL(page.url()).searchParams;
+  expect(params.get("item")).toBe("demo-earth-work");
+  expect(params.get("period")).toBe("7 days");
+  expect(params.get("rate")).toBe("1");
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

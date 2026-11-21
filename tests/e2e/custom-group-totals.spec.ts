@@ -88,6 +88,6 @@ for (const { name, width, height } of [
   await expect(five.locator("dd").first()).toHaveText("15 m³");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await five.getByRole("link", { name: "View records for Five totals" }).click();
-  await expect(page).toHaveURL(/\/custom-tracking\/qa-five$/);
+  await expect(page).toHaveURL(/\/custom-tracking\/qa-five\?period=7\+days$/);
   await expect(page.getByRole("heading", { name: "Five totals", level: 1 })).toBeVisible();
 });

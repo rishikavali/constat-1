@@ -73,11 +73,11 @@ export function OperationsModule({
   );
   return (
     <div>
-      {tabsNode}
       <SiteReadOnlyContext.Provider value={siteReadOnly || tabReadOnly}><div className="tab-motion-body"><Suspense fallback={<p role="status">Loading records…</p>}>
         <OperationsPage
           key={`${projectId}:${activeTab}`}
           kind={activeTab}
+          tabs={tabsNode}
           projectId={projectId}
           companyId={companyId}
         />
@@ -87,10 +87,12 @@ export function OperationsModule({
 }
 function OperationsPage({
   kind,
+  tabs,
   projectId,
   companyId,
 }: {
   kind: OperationKind;
+  tabs?: React.ReactNode;
   projectId: string;
   companyId: string;
 }) {
@@ -156,7 +158,6 @@ function OperationsPage({
             ? ["area"]
             : ["status"];
   const columns = operationColumns(kind, db, setPhoto);
-  const polishedRecords = kind === "storeUsage" || kind === "issues" || kind === "workLogs";
   const recordLabel = (row: OperationRecord) => "title" in row ? row.title : "name" in row ? row.name :
     `${singular.toLowerCase()} on ${displayDate(row.date)}`;
   const addAction = writable && <Button disabled={legacyOnly && !master} onClick={() => setEditing("new")}><Plus size={16} />Add {singular}</Button>;
@@ -164,7 +165,30 @@ function OperationsPage({
     <>
       <RegisterHeader title={title} description={description} dateControl={master ? null : undefined} />
       <RegisterToolbar action={addAction} search={<SearchInput
-        value={search} onChange={setSearch} placeholder={`Search ${title.toLowerCase()}…`} />} />
+        value={search} onChange={setSearch} placeholder={`Search ${title.toLowerCase()}…`} />}
+        searchAside={<>{tabs}{filterKeys.length > 0 && <div className="operation-filter-fields">
+        {filterKeys.map((key) => {
+          const f = fields[kind]?.find((f) => f.key === key);
+          const options = f?.options ?? [
+            ...new Set(all.map((r) => value(r, key)).filter(Boolean)),
+          ];
+          return (
+            <SmartSelect
+              key={key}
+              aria-label={`Filter ${f?.label ?? key}`}
+              value={filter[key] ?? ""}
+              onChange={(e) => setFilter({ ...filter, [key]: e.target.value })}
+            >
+              <option value="">{kind === "storeUsage" ? (key === "storeItemId" ? "All store items" : "All usage statuses") : kind === "issues" ? ({ type: "All issue types", severity: "All severities", status: "All statuses" } as Record<string, string>)[key] : kind === "workLogs" ? (key === "activityId" ? "All activity types" : "All statuses") : `All ${f?.label.toLowerCase() ?? key}`}</option>
+              {options.map((o) => (
+                <option key={o} value={o}>
+                  {key.endsWith("Id") ? relationName(db, key, o) : o}
+                </option>
+              ))}
+            </SmartSelect>
+          );
+        })}
+        </div>}</>} />
       {master && !writable && (
         <p className="info-note">
           Employee view: inventory and configuration are read-only. Use the
@@ -178,6 +202,27 @@ function OperationsPage({
             <p>Create an activity type to begin recording daily work.</p>
           </div>
         )}
+      {from && to && from > to && (
+        <p className="error-message">
+          {outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}
+        </p>
+      )}
+      <Table
+        key={`${search}-${from}-${to}-${JSON.stringify(filter)}`}
+        rows={rows}
+        rowView={{ label: row => `View ${recordLabel(row)}`, open: setView }}
+        recordList={{
+          totalCount: viewableRecordCount(all, minimumDate),
+          periodCount: periodRows.length,
+          onClear: () => { setSearch(""); setFilter({}); },
+          onChangePeriod: master ? undefined : openReportingPeriodSelector,
+        }}
+        columns={columns}
+        className={kind === "workLogs" ? "daily-work-record-table" : kind === "issues" || kind === "storeUsage" ? "operation-mobile-record-list" : undefined}
+        empty={`No ${title.toLowerCase()} records found.`}
+        action={writable && <Button disabled={legacyOnly && !master} onClick={() => setEditing("new")}>Add {singular}</Button>}
+      />
+      <div className="register-supporting-content">
       {kind === "storeUsage" && (
         <div className="stats-grid four">
           <Stat
@@ -244,67 +289,7 @@ function OperationsPage({
           />
         </div>
       )}
-      <div className={polishedRecords ? "filters polished-operation-filters" : "filters"}>
-        <div className="operation-filter-fields">
-        {filterKeys.map((key) => {
-          const f = fields[kind]?.find((f) => f.key === key);
-          const options = f?.options ?? [
-            ...new Set(all.map((r) => value(r, key)).filter(Boolean)),
-          ];
-          return (
-            <SmartSelect
-              key={key}
-              aria-label={`Filter ${f?.label ?? key}`}
-              value={filter[key] ?? ""}
-              onChange={(e) => setFilter({ ...filter, [key]: e.target.value })}
-            >
-              <option value="">{kind === "storeUsage" ? (key === "storeItemId" ? "All store items" : "All usage statuses") : kind === "issues" ? ({ type: "All issue types", severity: "All severities", status: "All statuses" } as Record<string, string>)[key] : kind === "workLogs" ? (key === "activityId" ? "All activity types" : "All statuses") : `All ${f?.label.toLowerCase() ?? key}`}</option>
-              {options.map((o) => (
-                <option key={o} value={o}>
-                  {key.endsWith("Id") ? relationName(db, key, o) : o}
-                </option>
-              ))}
-            </SmartSelect>
-          );
-        })}
-        </div>
       </div>
-      {from && to && from > to && (
-        <p className="error-message">
-          {outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}
-        </p>
-      )}
-      <Table
-        key={`${search}-${from}-${to}-${JSON.stringify(filter)}`}
-        rows={rows}
-        rowView={{ label: row => `View ${recordLabel(row)}`, open: setView }}
-        recordList={{
-          totalCount: viewableRecordCount(all, minimumDate),
-          periodCount: periodRows.length,
-          onClear: () => { setSearch(""); setFilter({}); },
-          onChangePeriod: master ? undefined : openReportingPeriodSelector,
-        }}
-        columns={columns}
-        className={kind === "workLogs" ? "daily-work-record-table" : kind === "issues" || kind === "storeUsage" ? "operation-mobile-record-list" : undefined}
-        preserveDesktopTable={kind === "issues" || kind === "storeUsage"}
-        mobileCard={kind === "issues" || kind === "storeUsage" ? (row) => {
-          if (kind === "issues" && "title" in row) return <div className="operation-mobile-row">
-            <div className="operation-mobile-row-main">
-              <strong>{row.title}</strong>
-              <span>{displayDate(row.date)} · {row.severity} · <Badge>{row.status}</Badge></span>
-            </div>
-          </div>;
-          if (kind === "storeUsage" && "used" in row) return <div className="operation-mobile-row">
-            <div className="operation-mobile-row-main">
-              <strong>{relationName(db, "storeItemId", row.storeItemId)}</strong>
-              <span>{displayDate(row.date)} · Used: {row.used} · Quantity: {storeUsageQuantity(db, String(row.quantity ?? ""), row.storeItemId)}</span>
-            </div>
-          </div>;
-          return null;
-        } : undefined}
-        empty={`No ${title.toLowerCase()} records found.`}
-        action={writable && <Button disabled={legacyOnly && !master} onClick={() => setEditing("new")}>Add {singular}</Button>}
-      />
       {kind === "concrete" && (
         <div className="charts-grid">
           <OperationChart

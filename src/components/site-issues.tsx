@@ -60,16 +60,13 @@ export function SiteIssuesPage({ projectId }: { projectId: string; companyId: st
     <RegisterHeader title="Site issues" description="Report site problems and keep their resolution up to date." />
     <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search site issues…" />}
       action={writable && <Button onClick={() => setEditing("new")}><Plus size={16} />Report issue</Button>}
-      filters={<div className="site-issues-tabs" role="tablist" aria-label="Issue status">
+      searchAside={<div className="site-issues-tabs" role="tablist" aria-label="Issue status">
         {(["All", "Open", "Resolved"] as const).map(name =>
           <button key={name} type="button" role="tab" aria-selected={tab === name} className={tab === name ? "selected" : ""}
             onClick={() => setTab(name)}>{name} <span>{counts[name]}</span></button>)}
       </div>} />
     <Table key={`${projectId}:${tab}:${search}:${from}:${to}`} rows={rows} className="site-issues-table" showAdditionalFields={false}
       rowView={{ label: issue => `View ${issue.title}`, open: openView }}
-      preserveDesktopTable mobileCard={issue => <div className="site-issue-mobile-row">
-        <div><strong>{issue.title}</strong><span>{displayDate(issue.date)} · {status(issue)}</span></div>
-      </div>}
       recordList={{ totalCount: viewableRecordCount(all, minimumDate), periodCount: inPeriod.length,
         onClear: () => { setSearch(""); setTab("All"); }, onChangePeriod: openReportingPeriodSelector }}
       columns={[

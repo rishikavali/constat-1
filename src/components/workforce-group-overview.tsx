@@ -12,7 +12,7 @@ import { useStore } from "./store";
 import { CloudDomainGate } from "./cloud-domain";
 import { useReportingPeriod } from "./reporting-period";
 import { Button } from "./ui";
-import { SummaryRegisterHeading, SummaryRecordLink } from "./summary-register-link";
+import { SummaryFigures, SummaryMeasure, SummaryRecordLink, SummarySection } from "./summary-register-link";
 
 type Person = Pick<TechnicalEmployee, "id" | "name" | "employeeType" | "status">;
 type RosterState = { key: string; people: Person[]; error: string };
@@ -63,8 +63,8 @@ function EmployeeAttendanceSummary({ projectId, item, from, to, period }: {
     absent: total.absent + person.absent,
   }), { present: 0, absent: 0 });
   return <CloudDomainGate domains={["workforce", "customTracking"]}>
-    <section className="workforce-overview-card" aria-labelledby="workforce-overview-attendance">
-      <SummaryRegisterHeading id="workforce-overview-attendance" label="Employee attendance" href={withReportingPeriod(item.href, period)} chevron />
+    <SummarySection className="workforce-overview-card" id="workforce-overview-attendance"
+      label="Employee attendance" href={withReportingPeriod(item.href, period)}>
       {!ready ? <p className="workforce-overview-feedback" role="status">Loading employees…</p> : scopedRoster?.error ?
         <div className="workforce-overview-feedback" role="alert">The attendance roster could not be loaded. {scopedRoster.error}
           <Button type="button" variant="secondary" onClick={() => { setRosterState(null); setAttempt(value => value + 1); }}>Retry</Button></div> :
@@ -84,7 +84,7 @@ function EmployeeAttendanceSummary({ projectId, item, from, to, period }: {
             <td className="workforce-overview-days">{number(totals.present, 0)}</td>
             <td className="workforce-overview-days">{number(totals.absent, 0)}</td></tr></tfoot>
         </table></div>}
-    </section>
+    </SummarySection>
   </CloudDomainGate>;
 }
 
@@ -94,15 +94,16 @@ function LabourSummary({ projectId, item, from, to, period }: {
   const { db } = useStore();
   const summary = useMemo(() => workforceLabourDays(db, projectId, from, to), [db, projectId, from, to]);
   return <CloudDomainGate domains={["workforce", "customTracking"]}>
-    <section className="workforce-overview-card" aria-labelledby="workforce-overview-labour">
-      <SummaryRegisterHeading id="workforce-overview-labour" label="Labour" href={withReportingPeriod(item.href, period)} chevron />
-      <dl className="workforce-overview-labour-stats">
-        <div><dt>Total labour</dt><dd><strong>{number(summary.total, 0)}</strong> <span>{summary.total === 1 ? "person-day" : "person-days"}</span></dd></div>
-        <div><dt>Recorded days</dt><dd><strong>{number(summary.recordedDays, 0)}</strong> <span>{summary.recordedDays === 1 ? "day" : "days"}</span></dd></div>
-        <div><dt>Avg. per recorded day</dt><dd>{summary.average === null ? <strong>—</strong> : <><strong>{number(Math.round(summary.average * 10) / 10, 1)}</strong> <span>people</span></>}</dd></div>
-      </dl>
+    <SummarySection className="workforce-overview-card" id="workforce-overview-labour"
+      label="Labour" href={withReportingPeriod(item.href, period)}>
+      <SummaryFigures className="workforce-overview-labour-stats" figures={[
+        { label: "Total labour", value: <SummaryMeasure value={number(summary.total, 0)} unit={summary.total === 1 ? "person-day" : "person-days"} /> },
+        { label: "Recorded days", value: <SummaryMeasure value={number(summary.recordedDays, 0)} unit={summary.recordedDays === 1 ? "day" : "days"} /> },
+        { label: "Avg. per recorded day", value: summary.average === null ? <SummaryMeasure value="—" />
+          : <SummaryMeasure value={number(Math.round(summary.average * 10) / 10, 1)} unit="people" /> },
+      ]} />
       {!summary.recordedDays && <p className="workforce-overview-empty-note">No labour records in this period.</p>}
-    </section>
+    </SummarySection>
   </CloudDomainGate>;
 }
 

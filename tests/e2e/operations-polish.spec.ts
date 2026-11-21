@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 test("Site issues reports, filters, edits, and resolves without a photo field", async ({ page }) => {
   await page.goto("/issues");
   await expect(page.getByRole("heading", { name: "Site issues" })).toBeVisible();
-  await expect(page.locator(".site-issues-table thead th")).toHaveText(["Date", "Issue", "Status", "View"]);
+  await expect(page.locator(".site-issues-table thead th")).toHaveText(["Sl. No.", "Date", "Issue", "Status"]);
   await expect(page.getByRole("tab", { name: /Open/ })).toContainText("1");
   await page.screenshot({ path: "/private/tmp/constat-site-issues-list.png", fullPage: true });
   await page.getByRole("tab", { name: /Open/ }).click();
@@ -35,7 +35,7 @@ test("Site issues reports, filters, edits, and resolves without a photo field", 
   await row.getByRole("button", { name: "View Loose handrail" }).click();
   await expect(page.getByRole("dialog", { name: "Loose handrail" })).toContainText("East stairwell");
   await page.getByRole("dialog", { name: "Loose handrail" }).getByRole("button", { name: "Mark resolved" }).click();
-  await page.getByRole("dialog", { name: "Loose handrail" }).getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog", { name: "Loose handrail" }).locator(".record-view-actions").getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.locator(".site-issues-table tbody tr").filter({ hasText: "Loose handrail" })).toHaveCount(0);
   await page.getByRole("tab", { name: /Resolved/ }).click();
   await expect(page.locator(".site-issues-table tbody tr").filter({ hasText: "Loose handrail" })).toHaveCount(1);

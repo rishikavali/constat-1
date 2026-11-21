@@ -97,7 +97,7 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
       <p>{canConfigure ? "Add a work item with its description and unit to begin recording quantities." : "A site administrator can add work items here."}</p>
       {canConfigure && <Button variant="secondary" onClick={() => setAdding(true)}>Add work item</Button>}
     </div> : <Table key={`${itemId}:${from}:${to}:${search}`} className="work-sheet-register work-value-table"
-      rows={rows} footerOutside showAdditionalFields={false}
+      rows={rows} showAdditionalFields={false}
       recordList={{ totalCount: viewableRecordCount(allRows.map(row => row.record), period.minimumDate),
         periodCount: periodRows.length, onClear: () => setSearch(""), onChangePeriod: openReportingPeriodSelector }}
       rowView={{ label: ({ item, record }) => `View ${item.label} on ${displayDate(record.date)}`, open: setView }}
@@ -287,7 +287,6 @@ function WorkItemRecordsContent({ definition, inSheet = false }: { definition: C
   const priced = canViewWorkValues ? workItemPricedTotalsForRange(definition, db.customTrackingEntries,
     db.workItemRateEvents, from, to) : [];
   if (!canView) return <PageHeading title="Tracking metric unavailable" description="You do not have access to this work item." />;
-  const quantity = (row: CustomTrackingEntry) => `${workEntryQuantity(row)} ${workEntryUnit(row)}`.trim();
   const addEntry = canEdit && <Button onClick={() => setEditing("new")}><Plus size={16} />Add entry</Button>;
   const management = canConfigureRate && <>
     <Button variant="secondary" onClick={() => setManualRateOpen(true)}>{workItemCurrentRate(db.workItemRateEvents, definition.id, workItemUnit(definition)) === undefined ? "Set rate" : "Edit rate"}</Button>
@@ -306,15 +305,15 @@ function WorkItemRecordsContent({ definition, inSheet = false }: { definition: C
         <Link href={`/work-log?item=${encodeURIComponent(definition.id)}`}>Use usual filters</Link>
       </div> : null}
     </div>
-    <Table className="work-records-table" rows={entries} empty={linkedDate ? `No entries for ${displayDate(linkedDate)}.` : "No entries for this period."}
+    <Table register className="work-records-table" rows={entries} empty={linkedDate ? `No entries for ${displayDate(linkedDate)}.` : "No entries for this period."}
       rowView={{ label: row => `View ${definition.name} ${displayDate(row.date)}`, open: setView }}
       recordList={linkedDate ? undefined : { totalCount: viewableRecordCount(activeEntries, minimumDate), periodCount: entries.length,
         onClear: () => {}, onChangePeriod: openReportingPeriodSelector }}
       action={!linkedDate && canEdit ? <Button onClick={() => setEditing("new")}>Add entry</Button> : undefined}
       columns={[{ title: "Date", render: row => displayDate(row.date) },
-        { title: "Quantity executed", className: "numeric-column", render: quantity }, { title: "Remarks", render: row => entryParameterValues(row)[WORK_REMARKS] || "—" }]}
-      mobileCard={row => <div className="work-record-card"><strong>{displayDate(row.date)}</strong><span>{quantity(row)}</span>
-        <p>{entryParameterValues(row)[WORK_REMARKS] || "—"}</p></div>} />
+        { title: "Quantity executed", className: "numeric-column", render: row =>
+          <><strong>{workEntryQuantity(row)}</strong>{" "}<span className="work-unit">{workEntryUnit(row)}</span></> },
+        { title: "Remarks", render: row => entryParameterValues(row)[WORK_REMARKS] || "—" }]} />
     {canViewWorkValues && priced.length > 0 && <div className="work-item-valuation"><strong>Recorded value in this period</strong>
       {priced.map((line, index) => <p key={`${line.unit}:${line.rate}:${index}`}><span>{number(line.quantity ?? 0)} {line.unit} · {line.rate === null ? "No rate" : `${money(line.rate)} per unit`}</span>
         <strong>{line.value === null ? "—" : money(line.value)}</strong></p>)}

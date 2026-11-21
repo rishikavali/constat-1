@@ -905,7 +905,6 @@ tbody tr:hover { background: var(--surface-hover); }
 .machinery-records-table :is(.machine-meter-unit-column, .machine-status-column) { text-align: center; }
 .tracking-shell .machinery-register-measure { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .tracking-shell .versioned-machinery-table .compact-record-card-heading strong { font-weight: 400; }
-.app-shell :is(.machinery-register, .workforce-register, .attendance-page, .daily-expenses-page) .table-external-pagination { border: 0; padding: 14px 0 0; color: var(--muted); font-size: 12px; font-weight: 400; }
 .workforce-register-table thead tr:first-child th:first-child { width: 8%; white-space: nowrap; }
 .employee-register-table thead th:nth-child(2), .employee-register-table thead th:nth-child(3) { width: 24%; }
 .employee-register-table thead th:nth-child(4) { width: 17%; }
@@ -933,7 +932,6 @@ tbody tr:hover { background: var(--surface-hover); }
 .daily-expenses-table thead th:nth-child(6) { width: 14%; }
 .daily-expenses-table tfoot th { text-align: left; font-weight: 400; color: var(--foreground); }
 .daily-expenses-table tfoot td { font-weight: 600; }
-.daily-expenses-page .table-external-pagination { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; }
 .modal.daily-expense-modal { max-width: 600px; }
 .daily-expense-form .form-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .daily-expense-wide { grid-column: 1 / -1; }
@@ -978,47 +976,6 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .module-tabs button { min-height: 34px; padding: 7px 12px; border: 0; border-radius: 5px; }
 .tracking-shell .module-tabs .selected { background: var(--strong-surface); color: var(--on-strong-surface); }
 .tracking-shell .tracking-section { margin-top: 18px; }
-.tracking-shell .group-summary-grid { gap: 10px; margin-bottom: 14px; }
-/* Group overviews share the approved Materials spacing and card rhythm. */
-.tracking-shell .group-overview .group-summary-grid { gap: 16px; }
-.tracking-shell .group-overview .group-stat-card { padding: 15px 17px; background: var(--background); }
-.tracking-shell .group-overview .group-stat-card h3 { margin-bottom: 11px; font-size: 16px; line-height: 1.35; }
-.tracking-shell .group-overview .group-stat-link > .hint { margin: 0; color: var(--muted); font-size: 13px; }
-.tracking-shell .group-overview .group-stat-records { padding-top: 16px; color: var(--muted); font-size: 12px; font-weight: 500; }
-.tracking-shell .material-movement-row + .material-movement-row { margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--border); }
-.tracking-shell .material-movement-unit { display: block; margin-bottom: 6px; color: var(--muted); font-size: 11px; }
-.tracking-shell .group-overview .group-stat-values { display: grid; gap: 10px 0; margin: 0; }
-.tracking-shell .group-overview .group-stat-values--1 { grid-template-columns: minmax(0, 1fr); }
-.tracking-shell .group-overview .group-stat-values--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.tracking-shell .group-overview .group-stat-values--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.tracking-shell .group-overview .group-stat-values > div { min-width: 0; padding-right: 12px; }
-.tracking-shell .group-overview .group-stat-values--2 > div:nth-child(2n),
-.tracking-shell .group-overview .group-stat-values--3 > div:not(:nth-child(3n + 1)) { padding-left: 16px; border-left: 1px solid var(--border-strong); }
-.tracking-shell .group-overview .group-stat-values dt { color: var(--muted); font-size: 11px; line-height: 1.35; }
-.tracking-shell .group-overview .group-stat-values dd { margin: 4px 0 0; font-size: 20px; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
-.tracking-shell .group-overview .group-stat-values dd .muted { font-size: 12px; font-weight: 400; }
-.tracking-shell .group-overview .custom-total-unit-line { display: block; }
-.tracking-shell .group-overview .custom-total-unit-line + .custom-total-unit-line { margin-top: 5px; }
-.tracking-shell .group-overview .custom-group-totals-toggle {
-  align-self: flex-start; min-height: 36px; margin-top: 9px; padding: 4px 0;
-  border: 0; background: transparent; color: var(--muted); font: inherit;
-  font-size: 12px; font-weight: 500; cursor: pointer;
-}
-.tracking-shell .group-overview .custom-group-totals-toggle:hover { color: var(--foreground); }
-.tracking-shell .group-overview .custom-group-totals-toggle:focus-visible,
-.tracking-shell .group-overview .custom-group-records-link:focus-visible { outline: 2px solid var(--foreground); outline-offset: 3px; }
-.tracking-shell .group-overview .custom-group-records-link { display: inline-flex; align-self: flex-start; gap: 4px; text-decoration: none; }
-.tracking-shell .group-overview .custom-group-records-link:hover { color: var(--foreground); text-decoration: underline; }
-.tracking-shell .group-overview .work-item-quantity-line { display: block; }
-.tracking-shell .group-overview .work-item-quantity-line + .work-item-quantity-line { margin-top: 5px; }
-.tracking-shell .group-overview .attendance-day-summary strong { display: block; font-size: 20px; line-height: 1.2; }
-.tracking-shell .group-overview .attendance-day-summary p { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
-.tracking-shell .group-overview .group-stat-link:has(.material-movement-row) > .group-stat-values { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }
-.tracking-shell :is(.machinery-overview, .workforce-overview) { display: grid; gap: 24px; margin: 20px 0 24px; }
-.tracking-shell :is(.machinery-overview-card, .workforce-overview-card) { min-width: 0; padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); }
-.tracking-shell :is(.machinery-overview-card, .workforce-overview-card) h2 { margin: 0 0 7px; padding-bottom: 10px; border-bottom: 1px solid var(--border); font-size: 16px; font-weight: 600; line-height: 1.3; }
-.tracking-shell :is(.machinery-overview-card, .workforce-overview-card) h2 a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-.tracking-shell :is(.machinery-overview-card, .workforce-overview-card) a:focus-visible { outline: 2px solid var(--foreground); outline-offset: 3px; border-radius: 2px; }
 .tracking-shell :is(.machinery-overview-table-wrap, .workforce-overview-table-wrap) { overflow-x: auto; overscroll-behavior-inline: contain; }
 .tracking-shell .machinery-overview-table :is(th, td):nth-child(n + 3) { text-align: right; font-variant-numeric: tabular-nums; }
 .tracking-shell .machinery-overview-measure { display: grid; grid-template-columns: minmax(0, 1fr) var(--machinery-overview-unit-width, 1.5em); gap: 6px; align-items: baseline; }
@@ -1029,26 +986,11 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .machinery-overview-table :is(.machinery-overview-number, .machinery-overview-money) { font-weight: 700; }
 .tracking-shell .machinery-overview-identification { display: block; margin-top: 2px; color: var(--table-muted); font-size: inherit; font-weight: 400; }
 .tracking-shell .machinery-overview-table .machinery-overview-empty { color: var(--muted); }
-.tracking-shell .machinery-overview-diesel-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 4px 0 12px; padding: 4px 0 8px; }
-.tracking-shell .machinery-overview-diesel-totals > div { display: grid; justify-items: center; align-content: center; gap: 4px; min-width: 0; text-align: center; }
-.tracking-shell .machinery-overview-diesel-totals > div + div { border-left: 1px solid var(--border-strong); }
-.tracking-shell .machinery-overview-diesel-totals span { color: var(--muted); font-size: 13px; font-weight: 400; }
-.tracking-shell .machinery-overview-diesel-totals strong { font-size: 24px; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tracking-shell .machinery-register-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: -6px 0 12px; color: var(--muted); font-size: 13px; }
 .tracking-shell .machinery-register-filter strong { color: var(--foreground); }
 .tracking-shell .machinery-register-filter button { min-height: 36px; border: 0; padding: 0; background: transparent; color: var(--foreground); font: inherit; text-decoration: underline; cursor: pointer; }
 .tracking-shell .machinery-register-filter button:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
 .tracking-shell .workforce-overview-page-heading .dashboard-standing-filter-trigger { min-height: 38px; height: 38px; font-size: 14px; }
-.summary-register-heading, .workspace-table tr:has(.summary-record-link) { position: relative; }
-.summary-register-heading a { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.summary-register-heading svg { flex: none; }
-:is(.summary-register-heading a, .summary-record-link)::after { content: ""; position: absolute; inset: 0; }
-:is(.summary-register-heading a, .summary-record-link):focus-visible::after { outline: 1px solid var(--foreground); outline-offset: -2px; }
-.workspace-table tr:has(.summary-record-link) :is(a:not(.summary-record-link), button, input, select) { position: relative; z-index: 1; }
-:is(.summary-register-heading, .workspace-table tbody tr:has(.summary-record-link)):focus-within { background: var(--table-header, var(--surface-hover)); }
-@media (hover: hover) {
-  :is(.summary-register-heading, .workspace-table tbody tr:has(.summary-record-link)):hover { background: var(--table-header, var(--surface-hover)); cursor: pointer; }
-}
 .tracking-shell .workforce-overview-table col:nth-child(3) { width: 27%; }
 .tracking-shell .workforce-overview-table col:nth-child(n + 4) { width: 20%; }
 .tracking-shell .workforce-overview-table tbody .workforce-overview-days { font-weight: 700; }
@@ -1057,13 +999,6 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .workforce-overview-table .workforce-overview-days { text-align: right; font-variant-numeric: tabular-nums; }
 .tracking-shell .workforce-overview-category, .tracking-shell .workforce-overview-empty, .tracking-shell .workforce-overview-empty-note { color: var(--muted); }
 .tracking-shell .workforce-overview-feedback, .tracking-shell .workforce-overview-empty-note { margin: 0; padding: 8px 0 0; font-size: 13px; }
-.tracking-shell .workforce-overview-labour-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding-block: 10px 4px; }
-.tracking-shell .workforce-overview-labour-stats > div { display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 8px; min-width: 0; padding-inline: 6px; text-align: center; }
-.tracking-shell .workforce-overview-labour-stats > div + div { border-inline-start: 1px solid var(--border-strong); }
-.tracking-shell .workforce-overview-labour-stats :is(dt, dd span) { color: var(--muted); font-size: 13px; }
-.tracking-shell .workforce-overview-labour-stats dt { line-height: 1.3; }
-.tracking-shell .workforce-overview-labour-stats dd { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 0 6px; margin: 0; }
-.tracking-shell .workforce-overview-labour-stats dd strong { font-size: 24px; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
 .attendance-page .attendance-employee-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 12px; color: var(--muted); font-size: 13px; }
 .attendance-page .attendance-employee-filter strong { color: var(--foreground); }
 .attendance-page .attendance-employee-filter a {
@@ -1074,17 +1009,11 @@ tbody tr:hover { background: var(--surface-hover); }
   .tracking-shell .machinery-register-table table { min-width: 730px; }
   .tracking-shell .machinery-usage-records-table table { min-width: 840px; }
   .machine-detail-actions .btn { flex: 1 1 140px; }
-  .tracking-shell :is(.machinery-overview, .workforce-overview) { margin-top: 12px; }
-  .tracking-shell :is(.machinery-overview-card, .workforce-overview-card) { padding: 14px 10px 15px; }
   .tracking-shell .machinery-overview-table { min-width: 20rem; }
   .tracking-shell .machinery-overview-table thead th:first-child { width: 2.9rem; }
-  .tracking-shell .machinery-overview-diesel-totals strong { font-size: 19px; }
   .tracking-shell .workforce-overview-table thead th:first-child { width: 2.9rem; }
   .tracking-shell .workforce-overview-table col:nth-child(3) { width: 24%; }
   .tracking-shell .workforce-overview-table col:nth-child(n + 4) { width: 19%; }
-  .tracking-shell .workforce-overview-labour-stats > div { padding-inline: 4px; }
-  .tracking-shell .workforce-overview-labour-stats :is(dt, dd span) { font-size: 12px; }
-  .tracking-shell .workforce-overview-labour-stats dd strong { font-size: 19px; }
 }
 :root[data-theme="dark"] .tracking-shell .page-heading-main { display: block; }
 :root[data-theme="dark"] .tracking-shell .page-heading-main > .icon-tile { display: none; }
@@ -1188,17 +1117,6 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .tracking-shell .module-tabs { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
   .tracking-shell .module-tabs button { flex: none; }
   .tracking-shell .tracking-workspace-groups { grid-template-columns: 1fr; }
-  .tracking-shell .group-overview .group-stat-card { padding: 14px; }
-  .tracking-shell .group-overview .group-summary-grid { gap: 10px; }
-  .tracking-shell .group-overview .group-stat-values > div { padding-right: 7px; }
-  .tracking-shell .group-overview .group-stat-values--2 > div:nth-child(2n),
-  .tracking-shell .group-overview .group-stat-values--3 > div:not(:nth-child(3n + 1)) { padding-left: 10px; }
-  .tracking-shell .group-overview .group-stat-values--3 > div { padding-right: 0; }
-  .tracking-shell .group-overview .group-stat-values--3 > div:not(:nth-child(3n + 1)) { padding-left: 6px; }
-  .tracking-shell .group-overview .group-stat-values dd { font-size: 18px; }
-  .tracking-shell .group-overview .group-stat-values.custom-group-stat-values:not(.group-stat-values--1) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tracking-shell .group-overview .group-stat-values.custom-group-stat-values > div { padding-left: 0; padding-right: 8px; border-left: 0; }
-  .tracking-shell .group-overview .group-stat-values.custom-group-stat-values > div:nth-child(2n) { padding-left: 12px; padding-right: 0; border-left: 1px solid var(--border-strong); }
   body:has(.tracking-shell) .modal:not(.tracking-access-modal) {
     top: var(--dialog-visible-center-y, 50%);
     left: var(--dialog-visible-center-x, 50%);
@@ -1362,7 +1280,6 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .work-diary-table th:nth-child(2) { width: 22%; }
 .work-diary-table th:last-child { width: 12%; }
 .work-diary-table .compact-record-actions { flex-wrap: wrap; min-width: 0; }
-.work-diary-page .table-external-pagination { padding: 14px 0 0; border: 0; }
 @media (max-width: 680px) {
   .work-diary-table th:first-child { width: 3rem; }
   .work-diary-table th:last-child { width: 4rem; }
@@ -1971,16 +1888,6 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .tracking-shell .tracking-overview-menu-trigger:hover { background: var(--surface-hover); }
 .tracking-shell .tracking-overview-menu-trigger:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
 .tracking-shell .tracking-accordion[id^="manage-group-"] { scroll-margin-top: 80px; }
-.tracking-shell .group-overview .group-stat-card { position: relative; }
-.tracking-shell .group-overview .group-stat-link {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-}
-.tracking-shell .group-overview .group-stat-card:has(.overview-info) h3 { padding-right: 27px; }
 .tracking-shell .overview-info { position: absolute; top: 13px; right: 13px; z-index: 2; }
 .tracking-shell .overview-info-trigger {
   display: grid;
@@ -2319,26 +2226,18 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .record-view-actions { flex-wrap: wrap; }
 .record-view-actions .record-view-delete { margin-inline-end: auto; min-height: 34px; padding: 5px 10px; }
 
-.work-log-summary { display: grid; gap: 24px; margin: 20px 0 24px; }
-.work-log-summary-card { min-width: 0; padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); }
-.tracking-shell .work-log-summary-card h2 { margin: 0 0 7px; padding-bottom: 10px; border-bottom: 1px solid var(--border); font-size: 16px; font-weight: 600; line-height: 1.3; }
-.work-log-summary-card h2 a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .work-log-summary .work-value-table { display: block; }
 .work-log-summary :is(.work-value-mobile, .work-value-mobile-footer) { display: none; }
 .work-log-diary-preview th:first-child { width: 23%; }
 .work-log-diary-preview .summary-record-link > span {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
-.workspace-table .summary-linked-rows:focus-within tr { background: var(--table-header); }
-.workspace-table .summary-linked-rows .work-name a:focus-visible { outline: 1px solid var(--foreground); outline-offset: 3px; }
-@media (hover: hover) { .workspace-table .summary-linked-rows:hover tr { background: var(--table-header); cursor: pointer; } }
 .work-sheet-register th:first-child { width: 4.75rem; white-space: nowrap; }
 .work-sheet-register th:nth-child(2) { width: 20%; }
 .work-sheet-register th:nth-child(4) { width: 20%; }
 .work-sheet-register th:nth-child(5) { width: 15%; }
 .work-sheet-management, .work-sheet-filter { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; }
 @media (max-width: 680px) {
-  .work-log-summary-card { padding: 14px 10px; }
   .work-log-summary .is-priced table { min-width: 620px; }
   .work-log-diary-preview th:first-child { width: 29%; }
   .work-sheet-register th:first-child { width: 3rem; }
@@ -2356,15 +2255,185 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .register-toolbar:has(.register-toolbar-toggle) .register-toolbar-search { flex-basis: 85px; }
   .register-toolbar .register-toolbar-toggle button { padding-inline: 7px; }
 }
-.site-operations-summary-card { margin: 20px 0; }
-.site-issues-summary-counts { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 10px 0; font-size: 13px; color: var(--muted); }
-.site-issues-summary-counts strong { color: var(--foreground); }
 :is(.stores-items-table, .stores-usage-table, .stores-summary-table) th:first-child { width: 4.75rem; white-space: nowrap; }
 .stores-summary-table td, .stores-summary-table th { white-space: normal; }
 .stores-summary-table th:nth-child(3) { width: 20%; }
 .stores-summary-table th:nth-child(4) { width: 25%; }
 .stores-summary-note { margin: 12px 0 0; }
-.stores-register .table-external-pagination { padding: 14px 0 0; border: 0; }
 @media (max-width: 680px) {
   :is(.stores-items-table, .stores-usage-table, .stores-summary-table) th:first-child { width: 3rem; }
+}
+
+/* Summary surfaces and tables apply only inside a group overview. */
+#main-content:has(> .group-summary-page) { background: var(--surface-muted); }
+.group-summary-page { --summary-gap: 18px; min-width: 0; }
+.page-heading-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+.page-heading-title h1 { overflow-wrap: anywhere; }
+.workspace-page-label {
+  padding: 3px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.group-summary-page .register-date-control .dashboard-standing-filter-trigger { background: var(--surface); }
+.group-summary-page :is(.group-summary-sections, .machinery-overview, .workforce-overview, .group-summary-grid) {
+  display: grid;
+  gap: var(--summary-gap);
+  min-width: 0;
+}
+.group-summary-page .group-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.group-summary-page .group-summary-grid > :only-child { grid-column: 1 / -1; }
+.group-summary-page .group-summary-card {
+  min-width: 0;
+  padding: 10px 16px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.group-summary-card .summary-section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border-strong);
+}
+.group-summary-card .summary-register-heading {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--foreground);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.summary-register-heading a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  gap: 10px;
+  padding: 6px 4px;
+  border-radius: 4px;
+}
+.summary-register-heading svg { flex: none; }
+.tracking-shell .summary-section-header .overview-info { position: relative; inset: auto; }
+.group-summary-page .group-summary-card :is(a:any-link, a:hover, .custom-group-totals-toggle) { color: inherit; text-decoration: none; }
+.group-summary-card :is(a, button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.group-summary-card :is(.summary-register-heading a, .summary-compact-action):focus-visible { background: var(--surface-hover); }
+.group-summary-card :is(.summary-compact-action, .custom-group-totals-toggle, a.work-rate-link) {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.group-summary-card :is(.summary-compact-action, .custom-group-totals-toggle) { margin-top: 8px; }
+.group-summary-card .work-rate-link { white-space: nowrap; }
+.group-summary-card .summary-figures {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 12px;
+  margin: 0;
+  padding-block: 11px;
+}
+.group-summary-card .summary-figures[data-columns="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.group-summary-card .summary-figures[data-columns="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.group-summary-card .summary-figures:has(+ div table) { border-bottom: 1px solid var(--border-strong); }
+.group-summary-card .summary-figures > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding-inline: 8px;
+  text-align: center;
+}
+.group-summary-card .summary-figures[data-columns="2"] > div:nth-child(2n),
+.group-summary-card .summary-figures[data-columns="3"] > div:where(:not(:nth-child(3n + 1))) { border-inline-start: 1px solid var(--border-strong); }
+.summary-figures dt { color: var(--muted); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.summary-figures dd { align-self: start; margin: 0; line-height: 1.25; }
+.summary-measure {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 5px;
+  color: var(--table-emphasis, var(--foreground));
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.summary-measure + .summary-measure { margin-top: 3px; }
+.summary-measure strong { font-size: 23px; font-weight: 700; }
+.summary-measure > span, .summary-figure-empty { color: var(--muted); font-size: 13px; font-weight: 400; }
+.group-summary-card .material-movement-row + .material-movement-row,
+.group-summary-card .material-movement-row + .summary-figures { border-top: 1px solid var(--border); }
+.group-summary-card .material-movement-unit { display: block; margin: 7px 0 0; color: var(--muted); font-size: 12px; }
+.group-summary-card .hint { overflow-wrap: anywhere; }
+.group-summary-card .attendance-day-summary strong { font-size: 19px; }
+.group-summary-card .attendance-day-summary p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+.group-summary-page .group-summary-card .workspace-table {
+  --table-paper: var(--surface);
+  --table-header: transparent;
+  --table-divider: var(--border-strong);
+  --table-header-padding: 8px 12px;
+  --table-body-padding: 9px 12px;
+  font-size: 13px;
+}
+.group-summary-card .workspace-table > thead > tr > th {
+  background: transparent;
+  color: var(--muted);
+  font-size: inherit;
+  font-weight: 600;
+}
+.group-summary-card .workspace-table:has(.summary-row-chevron) > :is(thead, tbody) > tr > :last-child:not([colspan]) { padding-inline-end: 26px; }
+.group-summary-card .workspace-table tr:has(.summary-record-link) { position: relative; }
+.group-summary-card .summary-record-link::after { content: ""; position: absolute; inset: 0; }
+.group-summary-card .summary-record-link:focus-visible::after { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.group-summary-card .summary-row-chevron {
+  position: absolute;
+  inset-inline-end: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--muted);
+}
+.group-summary-card .workspace-table tbody tr:has(.summary-record-link) :is(a:not(.summary-record-link), button, input, select) {
+  position: relative;
+  z-index: 1;
+}
+.group-summary-card .workspace-table tbody tr:has(.summary-record-link):focus-within,
+.group-summary-card .workspace-table .summary-linked-rows:focus-within tr {
+  background: var(--surface-hover);
+}
+@media (hover: hover) {
+  .group-summary-card .summary-register-heading a:hover,
+  .group-summary-card :is(.summary-compact-action, .custom-group-totals-toggle, .work-rate-link):hover { background: var(--surface-hover); }
+  .group-summary-card .workspace-table tbody :is(tr:has(.summary-record-link):hover, .summary-linked-rows:hover tr) {
+    background: var(--surface-hover);
+    cursor: pointer;
+  }
+}
+@media (max-width: 700px) {
+  .group-summary-page { --summary-gap: 12px; }
+  .group-summary-page .group-summary-grid { grid-template-columns: minmax(0, 1fr); }
+  .group-summary-page .group-summary-card { padding: 8px 10px 12px; }
+  .group-summary-card .workspace-table { --table-header-padding: 8px 6px; --table-body-padding: 8px 6px; font-size: 11px; }
+  .group-summary-card .summary-figures > div { padding-inline: 4px; }
+  .group-summary-card .summary-measure strong { font-size: 19px; }
+  .summary-figures dt, .summary-measure > span { font-size: 12px; }
+  .group-summary-card .summary-figures-custom[data-columns="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .group-summary-card .summary-figures-custom[data-columns="3"] > div { border-inline-start: 0; }
+  .group-summary-card .summary-figures-custom[data-columns="3"] > div:nth-child(2n) { border-inline-start: 1px solid var(--border-strong); }
 }
