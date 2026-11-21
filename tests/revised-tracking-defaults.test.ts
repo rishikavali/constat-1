@@ -228,8 +228,8 @@ describe("revised tracking defaults", () => {
           }),
         ),
       );
-      expect(html).toContain(`${material}Record dated`);
-      expect(html).toContain(unit);
+      expect(html).toContain(`${material}RecordsRecord dated ${material.toLowerCase()} receipts and consumption in ${unit}.`);
+      expect(html).toContain(`Received10${unit}`);
       expect(html).not.toContain(`Only ${material}`);
       for (const other of state.db.transactions.filter(
         (row) => row.material !== material,

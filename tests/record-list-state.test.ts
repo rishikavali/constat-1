@@ -42,13 +42,14 @@ describe("shared record-list states", () => {
 
   it("keeps the count but hides inactive arrows for a single-page list", () => {
     const onePage = renderList(1, 1, [{ id: "saved" }]);
-    expect(onePage).toContain("1–1 of 1 records");
+    expect(onePage).toContain('<div class="pagination"><span>1 record</span></div>');
     expect(onePage).not.toContain("Previous page");
     expect(onePage).not.toContain("Next page");
     const twoPages = renderToStaticMarkup(createElement(Table, {
       rows: [{ id: "a" }, { id: "b" }], columns, pageSize: 1,
       recordList: { totalCount: 2, periodCount: 2, onClear: noop },
     }));
+    expect(twoPages).toContain("1–1 of 2 records");
     expect(twoPages).toContain("Previous page");
     expect(twoPages).toContain("Next page");
   });
