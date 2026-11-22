@@ -33,7 +33,7 @@
 .register-stock-summary, .register-supporting-content { margin-top: 16px; }
 #main-content:has(.records-heading) .tracking-section:has(.record-table-frame) { margin-top: 0; }
 
-.record-table-frame { --register-header-surface: #f1f2f3; }
+.record-table-frame { --register-header-surface: var(--surface-pale); }
 :root[data-theme="dark"] .record-table-frame { --register-header-surface: var(--surface); }
 #main-content .record-table-frame.panel, .record-table-frame.panel {
   min-width: 0;

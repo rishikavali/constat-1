@@ -56,7 +56,10 @@ for (const width of [1440, 390, 320]) {
           await expect(heading, path).toBeVisible();
           await expect(summary.getByText("Summary", { exact: true })).toBeVisible();
           await setReportingPreset(page, "All time");
-          await expect(page.locator("#main-content")).toHaveCSS("background-color", theme === "Light" ? "rgb(247, 247, 248)" : "rgb(11, 12, 14)");
+          const main = page.locator("#main-content");
+          await expect(main).toHaveCSS("background-color", theme === "Light" ? "rgb(242, 242, 242)" : "rgb(11, 12, 14)");
+          await expect(main).toHaveCSS("background-image", "none");
+          await expect(main).toHaveCSS("opacity", "1");
           const card = summary.getByRole("region", { name: section, exact: true });
           await expect(card).toHaveCSS("background-color", theme === "Light" ? "rgb(255, 255, 255)" : "rgb(21, 22, 24)");
           await expect(card).toHaveCSS("border-radius", "10px");
@@ -80,7 +83,7 @@ for (const width of [1440, 390, 320]) {
           await expect(page.locator(".records-heading").first().getByText("Records", { exact: true })).toBeVisible();
           await expect(page.locator("#main-content")).toHaveCSS("background-color", theme === "Light" ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)");
           const headers = page.locator(".record-table-frame thead th");
-          if (await headers.count()) await expect(headers.first()).toHaveCSS("background-color", theme === "Light" ? "rgb(241, 242, 243)" : "rgb(21, 22, 24)");
+          if (await headers.count()) await expect(headers.first()).toHaveCSS("background-color", theme === "Light" ? "rgb(242, 242, 242)" : "rgb(21, 22, 24)");
         }
       });
     }

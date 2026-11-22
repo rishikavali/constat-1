@@ -170,7 +170,7 @@ for (const width of [1440, 390, 320]) {
           for (const style of headingStyles) expect(style, path).toMatchObject({
             size: reference.column.size, padding: reference.column.padding, weight: "700", color: reference.heading.title.color,
           });
-          await expect(headings.first(), path).toHaveCSS("background-color", theme === "Light" ? "rgb(241, 242, 243)" : "rgb(21, 22, 24)");
+          await expect(headings.first(), path).toHaveCSS("background-color", theme === "Light" ? "rgb(242, 242, 242)" : "rgb(21, 22, 24)");
           await expect(table.getByRole("columnheader", { name: "Actions", exact: true }), path).toHaveCount(0);
 
           const row = table.locator("tbody tr").first();

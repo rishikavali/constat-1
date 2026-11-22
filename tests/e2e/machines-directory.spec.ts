@@ -26,7 +26,7 @@ test("Machines directory keeps management in details and remains readable on pho
   await expect(table.locator("tbody .workspace-record-trigger").first()).toBeVisible();
   const styles = await table.evaluate(tableStyle);
   expect(styles.heading).toEqual({ ...reference.heading, weight: "700",
-    divider: styles.data.divider, background: "rgb(241, 242, 243)", color: "rgb(17, 18, 20)" });
+    divider: styles.data.divider, background: "rgb(242, 242, 242)", color: "rgb(17, 18, 20)" });
   expect(styles.data).toMatchObject({ font: reference.data.font, size: reference.data.size, weight: "700",
     line: reference.data.line, spacing: reference.data.spacing, padding: reference.data.padding, color: "rgb(17, 18, 20)" });
   const [serialWidth, ...dataWidths] = await table.locator("th").evaluateAll(headers =>
@@ -64,7 +64,7 @@ test("Machines directory keeps management in details and remains readable on pho
   await page.screenshot({ path: "/private/tmp/constat-machines-directory-desktop.png", fullPage: true });
 
   await row.getByRole("button", { name: `View ${longName}` }).click();
-  const details = page.getByRole("dialog", { name: "Record details" });
+  const details = page.getByRole("dialog", { name: longName, exact: true });
   await expect(details).toContainText("QA-EX-42");
   await expect(details.getByRole("button", { name: "Edit record" })).toBeVisible();
   await details.getByRole("button", { name: "Edit record" }).click();
