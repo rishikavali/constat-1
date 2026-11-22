@@ -89,6 +89,8 @@ test("Work Log rolls up date-wise entries and opens the latest five diary record
     const key = "constat.database.v1";
     const db = JSON.parse(localStorage.getItem(key)!);
     const entry = db.customTrackingEntries.find((row: { id: string }) => row.id === "demo-earth-work-entry");
+    db.customTrackingEntries = [entry];
+    db.defaultTrackingEntries = db.defaultTrackingEntries.filter((row: { id: string }) => row.id !== "demo-prior-diary-entry");
     entry.date = dates[0];
     for (const [index, quantity, date] of [[1, "3", dates[0]], [2, "6", dates[4]]] as const) {
       db.customTrackingEntries.push({ ...entry, id: `qa-work-${index}`, date,
@@ -157,7 +159,8 @@ test("Work Log rolls up date-wise entries and opens the latest five diary record
 test("mobile Work Sheet adds a work item and records its saved unit", async ({ page }) => {
   await demo(page, 390);
   await page.goto("/work-log");
-  await page.getByRole("button", { name: "Add work item", exact: true }).first().click();
+  await page.getByRole("button", { name: "Manage work items", exact: true }).click();
+  await page.getByRole("dialog", { name: "Manage work items" }).getByRole("button", { name: "Add work item", exact: true }).click();
   const add = page.getByRole("dialog", { name: "Add work item" });
   await add.getByRole("textbox", { name: /Description of work/ }).fill("QA piling");
   await add.getByRole("combobox", { name: /Unit/ }).click();

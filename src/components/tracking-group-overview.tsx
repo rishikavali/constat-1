@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { useId, useMemo, useState } from "react";
-import { number } from "@/lib/format";
+import { displayDate, money, number } from "@/lib/format";
+import { expensesInPeriod } from "@/lib/expense-register";
+import { projectVersionedEntries } from "@/lib/versioned-tracking";
 import { attendanceDayOverview, attendancePeriodOverview } from "@/lib/attendance-overview";
 import { recordedFieldLabel } from "@/lib/custom-record-presentation";
 import { withReportingPeriod, type ReportingPeriod } from "@/lib/reporting-period";
 import {
   activeGroupMetrics,
   groupMetricStatistics,
+  materialClosingStock,
   metricSummaryDomains,
   type GroupMetric,
   type MetricStatistic,
@@ -19,7 +22,7 @@ import { useReportingPeriod } from "./reporting-period";
 import { hasActivitySummary } from "@/lib/tracking-group-navigation";
 import { isWorkItem, workItemSummaryForRange, workItemUnit } from "@/lib/work-sheet";
 import { OverviewInfo } from "./overview-info";
-import { SummaryFigures, SummaryMeasure, SummarySection } from "./summary-register-link";
+import { SummaryFigures, SummaryMeasure, SummaryRecordLink, SummarySection } from "./summary-register-link";
 
 const materialMetricIds = new Set([
   "steel",
@@ -149,6 +152,25 @@ function StatisticValues({
   }))} />;
 }
 
+function ExpenseSummary({ href, period, expenses }: {
+  href: string; period: ReportingPeriod; expenses: ReturnType<typeof expensesInPeriod>;
+}) {
+  const total = expenses.reduce((sum, expense) => sum + expense.amount, 0);
+  return <>
+    <SummaryFigures figures={[{ label: "Total expenses", value: <SummaryMeasure value={money(total)} /> }]} />
+    {expenses.length ? <div className="table-scroll">
+      <table className="workspace-table">
+        <thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col" className="numeric-column">Amount</th></tr></thead>
+        <tbody>{expenses.slice(0, 5).map(expense => <tr key={expense.id}>
+          <td>{displayDate(expense.date)}</td>
+          <td><SummaryRecordLink href={withReportingPeriod(`${href}?expense=${encodeURIComponent(expense.id)}`, period)}>{expense.description}</SummaryRecordLink></td>
+          <td className="numeric-column"><strong>{money(expense.amount)}</strong></td>
+        </tr>)}</tbody>
+      </table>
+    </div> : <p className="hint">No expenses recorded in this period.</p>}
+  </>;
+}
+
 function MetricCard({
   item,
   summary,
@@ -157,6 +179,9 @@ function MetricCard({
   multiDay,
   attendanceDay,
   workItemSummary,
+  expenses,
+  closingStock,
+  stockDate,
   period,
 }: {
   item: GroupMetric;
@@ -166,6 +191,9 @@ function MetricCard({
   multiDay: boolean;
   attendanceDay?: ReturnType<typeof attendanceDayOverview>;
   workItemSummary?: WorkItemSummary;
+  expenses?: ReturnType<typeof expensesInPeriod>;
+  closingStock?: ReturnType<typeof materialClosingStock>;
+  stockDate: string;
   period: ReportingPeriod;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -185,7 +213,13 @@ function MetricCard({
   return (
     <SummarySection className="group-stat-card" label={item.label} href={href}
       headingAction={guidance ? <OverviewInfo label={item.label}>{guidance}</OverviewInfo> : undefined}>
-      {customGroup ? (
+      {expenses ? (
+        <>
+          <ExpenseSummary href={item.href} period={period} expenses={expenses} />
+          {summary.values.some(value => value.key !== "amount") &&
+            <StatisticValues values={summary.values.filter(value => value.key !== "amount")} inlineUnits />}
+        </>
+      ) : customGroup ? (
         <>
           {customTotals.length ? (
             !summary.count ? (
@@ -213,7 +247,8 @@ function MetricCard({
           </Link>
         </>
       ) : materialCard ? (
-        !summary.count ? (
+        <>
+        {!summary.count ? (
           <p className="hint">{summary.note === "No transactions yet." ? summary.note : "No records for this period."}</p>
         ) : (
           <>
@@ -237,7 +272,14 @@ function MetricCard({
               <p className="hint">Records available for this period.</p>
             )}
           </>
-        )
+        )}
+        {!!closingStock?.length && <SummaryFigures className="material-closing-stock" figures={[{
+          label: `Stock as of ${displayDate(stockDate)}`,
+          value: closingStock.map(({ unit, balance }) => balance === null
+            ? <span key={unit} className="summary-figure-empty">Unavailable{unit ? ` · ${unit}` : ""}</span>
+            : <StatisticMeasure key={unit} value={balance} unit={unit} />),
+        }]} />}
+        </>
       ) : attendanceDay ? (
         <div className="attendance-day-summary">
           {attendanceDay.eligible === 0 ? (
@@ -291,7 +333,8 @@ export function TrackingGroupOverview({
   groupId: string;
 }) {
   const { db, role, trackingViewMetricIds, trackingMetricIds } = useStore();
-  const { from, to, period } = useReportingPeriod();
+  const { from, to, now, minimumDate, period } = useReportingPeriod();
+  const stockDate = to || now;
   const multiDay = period.preset === "All time" || from !== to;
   const materials = groupId === "Materials";
   const customGroup = !standardGroupIds.has(groupId);
@@ -307,7 +350,9 @@ export function TrackingGroupOverview({
       const summary = workItemSummary
         ? { values: [], count: workItemSummary.records, latest: "", note: "" }
         : groupMetricStatistics(db, projectId, item, from, to, trackingViewMetricIds ?? trackingMetricIds);
-      if (item.id !== "attendance" || !multiDay) return { item, summary, workItemSummary };
+      const expenses = item.id === "accounts" ? expensesInPeriod(projectVersionedEntries(db).accounts, projectId, from, to) : undefined;
+      const closingStock = materials ? materialClosingStock(db, projectId, item, stockDate, minimumDate) : undefined;
+      if (item.id !== "attendance" || !multiDay) return { item, summary, workItemSummary, expenses, closingStock };
       const attendance = attendancePeriodOverview(db, projectId, from, to);
       const standard: MetricStatistic[] = attendance.marked ? [
         { key: "present", label: "Present", unit: "", value: attendance.present },
@@ -327,19 +372,22 @@ export function TrackingGroupOverview({
         },
       };
     }),
-    [active, db, projectId, from, to, multiDay, trackingViewMetricIds, trackingMetricIds],
+    [active, db, projectId, from, to, multiDay, trackingViewMetricIds, trackingMetricIds, materials, stockDate, minimumDate],
   );
   if (!active.length && empty == null) return null;
   const content = (
     <>
       {active.length ? (
         <div className="group-summary-grid">
-          {summaries.map(({ item, summary, workItemSummary }) => (
+          {summaries.map(({ item, summary, workItemSummary, expenses, closingStock }) => (
             <CloudDomainGate key={item.id} domains={metricSummaryDomains(item)}>
               <MetricCard
                 item={item}
                 summary={summary}
                 workItemSummary={workItemSummary}
+                expenses={expenses}
+                closingStock={closingStock}
+                stockDate={stockDate}
                 materials={materials}
                 customGroup={customGroup}
                 multiDay={multiDay}

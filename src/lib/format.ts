@@ -7,20 +7,27 @@ export function today() {
   return businessDay();
 }
 export function shiftDay(day: string, offset: number) {
-  const d = new Date(day + "T12:00:00");
-  d.setDate(d.getDate() + offset);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const d = new Date(day + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + offset);
+  return d.toISOString().slice(0, 10);
 }
 export const displayDate = (day: string) =>
-  new Date(day + "T12:00:00").toLocaleDateString("en-IN", {
+  new Date(day + "T00:00:00Z").toLocaleDateString("en-IN", {
+    timeZone: "UTC",
     day: "numeric",
     month: "short",
     year: "numeric",
   });
 export const shortDate = (day: string) =>
-  new Date(day + "T12:00:00").toLocaleDateString("en-IN", {
+  new Date(day + "T00:00:00Z").toLocaleDateString("en-IN", {
+    timeZone: "UTC",
     day: "numeric",
     month: "short",
+  });
+export const displayTimestamp = (value: string) =>
+  new Date(value).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric",
+    hour: "numeric", minute: "2-digit",
   });
 export const inRange = (day: string, from: string, to: string) =>
   (!from || day >= from) && (!to || day <= to);

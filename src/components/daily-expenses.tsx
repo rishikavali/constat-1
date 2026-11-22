@@ -1,10 +1,13 @@
 "use client";
 
+import { DateInput } from "./date-input";
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Camera, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
-import { displayDate, inRange, money } from "@/lib/format";
+import { displayDate, money } from "@/lib/format";
+import { expensesInPeriod } from "@/lib/expense-register";
 import { newId } from "@/lib/id";
 import { preparePhoto } from "@/lib/images";
 import { accountSchema, validateNewExpenseBill, type AccountEntry } from "@/lib/operations-models";
@@ -29,20 +32,22 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
   const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<AccountEntry | "new" | null>(null);
-  const [view, setView] = useState<AccountEntry | null>(null);
+  const requestedExpenseId = useSearchParams().get("expense");
+  const [viewId, setViewId] = useState<string | null>(null);
+  const [dismissedExpenseId, setDismissedExpenseId] = useState<string | null>(null);
   const [bill, setBill] = useState("");
   const writable = !readOnly && canWrite(role, "accounts");
   const canAdd = writable && !legacyOnly;
-  const allExpenses = db.accounts.filter(entry => entry.projectId === projectId && entry.type === "Expense");
-  const periodExpenses = outsideBoundary ? [] : allExpenses.filter(entry => inRange(entry.date, from, to));
+  const allExpenses = expensesInPeriod(db.accounts, projectId);
+  const view = allExpenses.find(entry => entry.id === (viewId ?? (requestedExpenseId !== dismissedExpenseId ? requestedExpenseId : null)));
+  const closeView = () => { setViewId(null); setDismissedExpenseId(requestedExpenseId); };
+  const periodExpenses = outsideBoundary ? [] : expensesInPeriod(allExpenses, projectId, from, to);
   const term = search.trim().toLowerCase();
   const rows = periodExpenses.filter(entry => !term || [
     entry.description, entry.entryNumber, entry.date, displayDate(entry.date), String(entry.amount), money(entry.amount),
     entry.party, entry.reference, entry.notes, entry.paymentMode,
     entry.categoryId ? relationName(db, "categoryId", entry.categoryId) : "",
-  ].some(value => value.toLowerCase().includes(term))).toSorted((a, b) =>
-    b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
-  );
+  ].some(value => value?.toLowerCase().includes(term)));
   const total = rows.reduce((sum, expense) => sum + expense.amount, 0);
   const add = <Button onClick={() => setEditing("new")}><Plus size={16} />Record expense</Button>;
   return <div className="daily-expenses-page">
@@ -54,7 +59,7 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
       key={`${projectId}:${from}:${to}:${search}`}
       className="daily-expenses-table work-value-table"
       rows={rows}
-      rowView={{ label: entry => `View expense ${entry.entryNumber}`, open: setView }}
+      rowView={{ label: entry => `View expense ${entry.entryNumber}`, open: entry => setViewId(entry.id) }}
       showAdditionalFields={false}
       action={canAdd ? add : undefined}
       recordList={{ totalCount: viewableRecordCount(allExpenses, minimumDate), periodCount: periodExpenses.length,
@@ -76,12 +81,12 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
     {editing && <ExpenseEntryForm
       key={editing === "new" ? "new" : editing.id} companyId={companyId} projectId={projectId}
       record={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
-    {view && <RecordDefinitionBoundary record={view}><Modal open title="Expense details" onClose={() => setView(null)}>
+    {view && <RecordDefinitionBoundary record={view}><Modal open title={`Expense · ${displayDate(view.date)}`} onClose={closeView}>
       <dl className="details">
-        <div><dt>Entry number</dt><dd>{view.entryNumber}</dd></div>
-        <div><dt>Date</dt><dd>{displayDate(view.date)}</dd></div>
         <div><dt>Description</dt><dd>{view.description}</dd></div>
-        <div><dt>Amount (₹)</dt><dd>{money(view.amount)}</dd></div>
+        <div><dt>Date</dt><dd>{displayDate(view.date)}</dd></div>
+        <div><dt>Amount</dt><dd>{money(view.amount)}</dd></div>
+        <div><dt>Entry number</dt><dd>{view.entryNumber}</dd></div>
         {view.categoryId && <div><dt>Category</dt><dd>{relationName(db, "categoryId", view.categoryId)}</dd></div>}
         {view.paymentMode && <div><dt>Payment mode</dt><dd>{view.paymentMode}</dd></div>}
         {view.party && <div><dt>Paid to</dt><dd>{view.party}</dd></div>}
@@ -90,8 +95,8 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
         <TrackingRecordValues record={view} details />
       </dl>
       {view.photo && <CloudMediaImage className="large-photo" path={view.photo} alt="Expense bill" />}
-      <RecordViewActions record={view} onClose={() => setView(null)} deleteTitle={`Delete expense ${view.entryNumber}?`}
-        onEdit={writable ? () => { setEditing(view); setView(null); } : undefined}
+      <RecordViewActions record={view} onClose={closeView} deleteTitle={`Delete expense ${view.entryNumber}?`}
+        onEdit={writable ? () => { setEditing(view); closeView(); } : undefined}
         onDelete={writable ? () => deleteOperationalRecord("accounts", view.id) : undefined} />
     </Modal></RecordDefinitionBoundary>}
     {bill && <Modal open title="Expense bill" onClose={() => setBill("")}>
@@ -196,7 +201,7 @@ function ExpenseEntryForm({ record, projectId, companyId, onClose }: {
       {entryWindow.messageForDate(date) && <p className="hint" role="status">{entryWindow.messageForDate(date)}</p>}
       <fieldset className="form-fields entry-window-fields" disabled={entryWindow.locked || saving}>
         <Field label="Date" required literalLabel>
-          <input type="date" value={date} required {...entryWindow.dateProps} onChange={event => setDate(event.target.value)} />
+          <DateInput value={date} required {...entryWindow.dateProps} onChange={setDate} />
         </Field>
         <Field label="Amount (₹)" required literalLabel>
           <input type="number" inputMode="decimal" step="any" min="0" max="1000000000" required

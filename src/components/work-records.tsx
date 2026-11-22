@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "./date-input";
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Camera, ImagePlus, Plus, Trash2 } from "lucide-react";
@@ -157,10 +158,8 @@ function WorkLogForm({ projectId, entries, types, sheet, onClose, onViewExisting
     description="Record quantities against configured work types for one date." onClose={onClose}>
     <form className="record-form work-entry-form" onSubmit={save}>
       <EntryWindowNotice record={sheet?.lines[0]} date={date} />
-      <Field label="Date" required><input type="date" value={date} required readOnly={!!sheet}
-        {...(sheet ? {} : entryWindow.dateProps)} onChange={event => {
-          const next = event.target.value; setDate(next); setDrafts(draftsFor(next, entries, types)); setError("");
-        }} /></Field>
+      <Field label="Date" required><DateInput value={date} required {...entryWindow.dateProps} readOnly={!!sheet || entryWindow.dateProps.readOnly}
+        onChange={next => { setDate(next); setDrafts(draftsFor(next, entries, types)); setError(""); }} /></Field>
       {existing && <div className="info-note" role="alert"><p>A work sheet already exists for {displayDate(date)}.</p>
         <Button type="button" variant="secondary" onClick={() => onViewExisting(existing)}>View existing sheet</Button>
         {!entryWindow.locked && !entryWindow.isDateLocked(date) && <Button type="button" variant="secondary" onClick={() => onEditExisting(existing)}>Edit existing sheet</Button>}
@@ -346,7 +345,7 @@ function WorkDiaryForm({ projectId, entries, record, onClose, onOpenExisting }: 
     description="Record the works completed on this date.">
     <form className="record-form work-entry-form" onSubmit={save}>
       <EntryWindowNotice record={record} date={date} />
-      <Field label="Date" required><input type="date" value={date} required {...entryWindow.dateProps} onChange={event => setDate(event.target.value)} /></Field>
+      <Field label="Date" required><DateInput value={date} required {...entryWindow.dateProps} onChange={setDate} /></Field>
       <div className="work-entry-lines"><strong>Works executed</strong>
         {lines.map((line, index) => <div className="work-entry-line" key={index}>
           <Field label={`Work ${index + 1}`} required><textarea value={line} required maxLength={2000}

@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "./date-input";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -161,7 +162,7 @@ export function StoresChecklistPage({ projectId }: { projectId: string }) {
       </dl>
       {canViewUsage && <Link className="work-item-open" onClick={() => setViewItem(null)}
         href={withReportingPeriod(`/stores?tab=usage&itemId=${encodeURIComponent(viewItem.id)}`, currentPeriod.period)}>View usage history</Link>}
-      <RecordViewActions onClose={() => setViewItem(null)} deleteTitle={`Delete ${viewItem.name}?`}
+      <RecordViewActions record={viewItem} onClose={() => setViewItem(null)} deleteTitle={`Delete ${viewItem.name}?`}
         deleteDescription="Items with saved usage history are protected. You can change their status instead."
         onEdit={canManageItems ? () => { setItemEditor(viewItem); setViewItem(null); } : undefined}
         onDelete={canManageItems ? async () => { await deleteOperationalRecord("storeItems", viewItem.id); lookup.retry(); } : undefined} />
@@ -190,7 +191,7 @@ export function StoresChecklistPage({ projectId }: { projectId: string }) {
     </Modal>}
     {olderRecord && <Modal open title={`Store record · ${displayDate(olderRecord.date)}`} onClose={() => setOlderRecord(null)}>
       <dl className="details">{olderRecord.definition.parameters.map(field => <div key={field.id}><dt>{field.name}</dt><dd>{olderRecord.values[field.id] || "—"}</dd></div>)}</dl>
-      <RecordViewActions onClose={() => setOlderRecord(null)} />
+      <RecordViewActions record={olderRecord} onClose={() => setOlderRecord(null)} />
     </Modal>}
   </div>;
 }
@@ -278,8 +279,8 @@ function StoreUsageForm({ projectId, lookup, usage, initialItemId, existing, onC
   }
   return <Modal open title={prior ? "Edit usage" : "Record usage"} onClose={onClose} onBeforeClose={checkClose}>
     <form className="record-form" onSubmit={submit}>
-      <Field label="Date" required><input type="date" required value={date} {...entryWindow.dateProps} readOnly={!!existing || entryWindow.dateProps.readOnly}
-        onChange={event => { setDate(event.target.value); setDraft(""); }} /></Field>
+      <Field label="Date" required><DateInput required value={date} {...entryWindow.dateProps} readOnly={!!existing || entryWindow.dateProps.readOnly}
+        onChange={day => { setDate(day); setDraft(""); }} /></Field>
       <Field label="Item" required><SmartSelect value={itemId} disabled={!!existing || lookup.loading || !!lookup.error} onChange={event => {
         setItemId(event.target.value); setDraft("");
       }}>

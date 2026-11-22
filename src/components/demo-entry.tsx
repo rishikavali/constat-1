@@ -19,7 +19,7 @@ const roles = [
   {
     role: "employee" as const,
     title: "Employee",
-    description: "See how your team records and updates daily work.",
+    description: "Record quantities in Work Sheet and review site activity.",
     button: "Explore as Employee",
     Icon: HardHat,
   },

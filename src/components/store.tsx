@@ -846,7 +846,8 @@ export function StoreProvider({
     const unsubscribeLocal = auth.subscribe(() => repo.refreshAccess());
     const initialize = async () => {
       try {
-        freshDemoSeedRef.current = !repo.hydrate(() => createDemoSeed(samplePhoto(), samplePhoto("bill")));
+        const hasSavedDemo = repo.hydrate(() => createDemoSeed(samplePhoto(), samplePhoto("bill")));
+        if (!hasSavedDemo) freshDemoSeedRef.current = true;
       } catch (caught) {
         if (active)
           setError(

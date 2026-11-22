@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "./date-input";
 import { SmartSelect } from "./smart-select";
 import { useEntryWindow } from "./entry-edit-window";
 import { businessDay, timedEntryCollections } from "@/lib/entry-edit-window";
@@ -298,11 +299,14 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
           setBusyCount((n) => n + (busy ? 1 : -1))
         }
       />
+    ) : f.type === "date" ? (
+      <DateInput required={!f.optional} {...window.dateProps} value={String(values[f.key] ?? "")}
+        error={errors[f.key]?.message as string | undefined}
+        onChange={day => setValue(f.key, day, { shouldDirty: true, shouldValidate: true })} />
     ) : (
       <input
         aria-invalid={!!errors[f.key]}
         type={f.type ?? "text"}
-        {...(f.key === "date" ? window.dateProps : {})}
         step={f.key === "count" ? "1" : "any"}
         min={collection === "diesel" && ["litres", "costPerLitre", "meterReading"].includes(f.key) ? "0" : undefined}
         placeholder={f.key === "quantity" && collection === "transactions" ? "Enter quantity" : f.placeholder ?? (f.type === "number" ? "0" : undefined)}

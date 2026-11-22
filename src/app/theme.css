@@ -118,11 +118,11 @@ a:focus-visible,
   outline-offset: 1px;
 }
 :root[data-field-focus="keyboard"] .smart-select:focus-within,
-:root[data-field-focus="keyboard"] :is(.search-input, .help-search, .approved-employee-search, .my-sites-search, .tracking-workspace-search, .sidebar-group-search, .daily-report-date-picker, .attendance-date-control, .date-readable-control, .upload-box):focus-within {
+:root[data-field-focus="keyboard"] :is(.search-input, .help-search, .approved-employee-search, .my-sites-search, .tracking-workspace-search, .sidebar-group-search, .daily-report-date-picker, .date-readable-control, .upload-box):focus-within {
   outline: 1px solid var(--focus-ring);
   outline-offset: 1px;
 }
-:root[data-field-focus="keyboard"] :is(.smart-select, .search-input, .help-search, .approved-employee-search, .my-sites-search, .tracking-workspace-search, .sidebar-group-search, .daily-report-date-picker, .attendance-date-control, .date-readable-control, .upload-box) :is(input, select, textarea):focus {
+:root[data-field-focus="keyboard"] :is(.smart-select, .search-input, .help-search, .approved-employee-search, .my-sites-search, .tracking-workspace-search, .sidebar-group-search, .daily-report-date-picker, .date-readable-control, .upload-box) :is(input, select, textarea):focus {
   outline: none;
 }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--foreground); }
@@ -775,35 +775,8 @@ tbody tr:hover { background: var(--surface-hover); }
   padding: 9px 14px;
   border-bottom: 1px solid var(--border);
 }
-.attendance-date-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 36px;
-  max-width: 100%;
-  padding: 0 9px;
-  border: 1px solid var(--border-strong);
-  border-radius: 7px;
-  color: var(--muted);
-  background: var(--background);
-}
-.attendance-date-control input,
-.attendance-date-control input:focus {
-  width: 124px;
-  min-width: 0;
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  box-shadow: none;
-  background: transparent;
-  color: var(--foreground);
-  font-size: 12px;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-}
-.attendance-date-control input::-webkit-calendar-picker-indicator { cursor: pointer; }
+.attendance-date-field { width: 145px; max-width: 100%; }
+.attendance-date-field .reporting-date-input > input { min-height: 36px; }
 .attendance-header-status { flex: 1; margin: 0; color: var(--muted); font-size: 11px; text-align: right; }
 .attendance-header-status:empty { display: none; }
 .attendance-header > .btn { min-height: 36px; margin-left: auto; font-size: 11px; }
@@ -1685,7 +1658,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .material-record-disclosure > summary { cursor: pointer; padding: 11px 0; font-size: 12px; font-weight: 500; }
 .material-record-disclosure > summary:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
 .material-record-disclosure .details { margin: 0; }
-.material-record-history { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.record-timestamps { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 @media (max-width: 600px) {
   .compact-entry-form--transactions .compact-entry-fields,
   .compact-entry-form--material .compact-entry-fields { grid-template-columns: minmax(0, 1fr); }
@@ -1970,16 +1943,17 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .reporting-date-custom { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .reporting-date-field { display: grid; align-content: start; gap: 5px; min-width: 0; }
 .reporting-date-field label { font-size: 12px; color: var(--muted); }
-.reporting-date-input { position: relative; min-width: 0; }
+.reporting-date-input { display: block; position: relative; min-width: 0; }
 .reporting-date-input > input {
-  width: 100%; min-width: 0; min-height: 44px; padding-inline: 8px 40px;
+  width: 100%; min-width: 0; min-height: 44px; padding-inline: 8px;
   background: var(--background); color: var(--foreground); font-size: 16px;
 }
+.reporting-date-input[data-calendar] > input { padding-inline-end: 40px; }
 .reporting-date-calendar {
   display: grid; place-items: center; position: absolute; inset: 2px 2px 2px auto;
   width: 36px; border-radius: 5px;
 }
-.reporting-date-calendar:focus-within { outline: 1px solid var(--focus-ring); }
+:root[data-field-focus="keyboard"] .reporting-date-calendar:focus-within { outline: 1px solid var(--focus-ring); }
 .reporting-date-calendar > input {
   position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; min-height: 0;
   padding: 0; opacity: 0; overflow: hidden; cursor: pointer;
@@ -2209,6 +2183,19 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   }
   .register-toolbar-actions > .btn { min-width: 0; white-space: normal; }
 }
+@media (max-width: 700px) {
+  .work-sheet-page .register-toolbar:has(.register-toolbar-actions > .btn + .btn) {
+    flex-wrap: nowrap;
+    column-gap: 8px;
+  }
+  .work-sheet-page .register-toolbar:has(.register-toolbar-actions > .btn + .btn) .register-toolbar-actions {
+    max-width: 65%;
+    flex-wrap: nowrap;
+  }
+  .work-sheet-page .register-toolbar-actions > .btn { min-width: 0; padding-inline: 8px; }
+  .work-sheet-page .register-toolbar-actions > .btn-secondary { white-space: normal; }
+  .work-sheet-page .register-toolbar-actions > .btn-primary { white-space: nowrap; }
+}
 .workspace-record-row { position: relative; }
 .workspace-record-trigger {
   position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%;
@@ -2235,7 +2222,8 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .work-sheet-register th:nth-child(2) { width: 20%; }
 .work-sheet-register th:nth-child(4) { width: 20%; }
 .work-sheet-register th:nth-child(5) { width: 15%; }
-.work-sheet-management, .work-sheet-filter { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; }
+.work-item-manager-add { margin-inline-end: auto; }
+.work-sheet-filter { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; }
 @media (max-width: 680px) {
   .work-log-summary .is-priced table { min-width: 620px; }
   .work-log-diary-preview th:first-child { width: 29%; }
@@ -2378,6 +2366,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .summary-measure > span, .summary-figure-empty { color: var(--muted); font-size: 13px; font-weight: 400; }
 .group-summary-card .material-movement-row + .material-movement-row,
 .group-summary-card .material-movement-row + .summary-figures { border-top: 1px solid var(--border); }
+.group-summary-card .material-closing-stock { border-top: 1px solid var(--border); }
 .group-summary-card .material-movement-unit { display: block; margin: 7px 0 0; color: var(--muted); font-size: 12px; }
 .group-summary-card .hint { overflow-wrap: anywhere; }
 .group-summary-card .attendance-day-summary strong { font-size: 19px; }

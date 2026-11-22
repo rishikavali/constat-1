@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 const includedFeatures = [
   "Machinery, workforce and material tracking",
-  "Daily work, site costs and issue records",
+  "Work Log, Accounts and Site Operations",
   "Dashboard statistics and summaries",
   "Custom site-specific tracking parameters",
   "Super Admin and employee access",

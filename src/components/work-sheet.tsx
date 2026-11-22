@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "./date-input";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -55,6 +56,8 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
   const historical = db.defaultTrackingEntries.filter(entry => entry.projectId === projectId && entry.metricId === "work-log");
   const canViewHistory = viewMetricIds === null || viewMetricIds.includes("work-log");
   const canViewEarlierWork = viewMetricIds === null || viewMetricIds.includes("work");
+  const hasEarlierWork = db.workLogs.some(entry => entry.projectId === projectId) ||
+    db.defaultTrackingEntries.some(entry => entry.projectId === projectId && entry.metricId === "work");
   const canConfigure = !readOnly && role === "Super Admin";
   const canRecord = (definition: CustomTrackingDefinition) => !readOnly && canWrite(role, "customTrackingEntries") &&
     (trackingMetricIds === null || trackingMetricIds.includes(`custom:${definition.id}`));
@@ -71,19 +74,18 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
     .toSorted((a, b) => b.record.date.localeCompare(a.record.date) || b.record.createdAt.localeCompare(a.record.createdAt) || a.id.localeCompare(b.id));
   const options = chooser === "manage" ? items : available;
   const openChooser = (kind: "record" | "manage") => {
-    const choices = kind === "record" ? available : selectedItem ? [selectedItem] : items;
-    if (choices.length === 1) {
-      if (kind === "record") setEditing({ definition: choices[0].definition });
-      else setManagedItem(choices[0].definition);
-    } else {
-      setChosenId("");
-      setChooser(kind);
+    if (kind === "record" && available.length === 1) {
+      setEditing({ definition: available[0].definition });
+      return;
     }
+    setChosenId(kind === "manage" ? selectedItem?.definition.id ?? (items.length === 1 ? items[0].definition.id : "") : "");
+    setChooser(kind);
   };
   const rateRequested = canConfigure && params.get("rate") === "1";
   return <div className="work-records-page work-sheet-page">
     <RegisterHeader title={config.name} description="Record and review quantities executed for this site." dateControl={linkedDate ? null : undefined} />
     <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search work entries…" />}
+      secondaryActions={canConfigure && <Button variant="secondary" onClick={() => openChooser("manage")}>Manage work items</Button>}
       action={available.length > 0 && <Button onClick={() => openChooser("record")}><Plus size={16} />Add entry</Button>} />
     {itemId && <div className="metric-record-toolbar work-sheet-filter">
       <span>Work item: <strong>{selectedItem?.label ?? "Unavailable"}</strong></span>
@@ -95,7 +97,6 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
     </div>}
     {!items.length ? <div className="panel work-sheet-empty"><strong>No work items yet</strong>
       <p>{canConfigure ? "Add a work item with its description and unit to begin recording quantities." : "A site administrator can add work items here."}</p>
-      {canConfigure && <Button variant="secondary" onClick={() => setAdding(true)}>Add work item</Button>}
     </div> : <Table key={`${itemId}:${from}:${to}:${search}`} className="work-sheet-register work-value-table"
       rows={rows} showAdditionalFields={false}
       recordList={{ totalCount: viewableRecordCount(allRows.map(row => row.record), period.minimumDate),
@@ -109,30 +110,29 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
         { title: "Quantity executed", className: "numeric-column", render: ({ record }) => <strong>{workEntryQuantity(record)}</strong> },
         { title: "Unit", className: "work-unit", render: ({ record }) => workEntryUnit(record) || "—" },
       ]} />}
-    {canConfigure && items.length > 0 && <div className="work-sheet-management">
-      <button type="button" className="work-item-open" onClick={() => setAdding(true)}>Add work item</button>
-      <button type="button" className="work-item-open" onClick={() => openChooser("manage")}>Manage work items</button>
-    </div>}
     {canViewHistory && historical.length > 0 && <div className="work-sheet-history-link">
       <button type="button" className="work-sheet-history-action" onClick={onOpenHistory}>Earlier dated sheets</button>
     </div>}
-    {canViewEarlierWork && <div className="work-sheet-history-link"><Link href="/work">Earlier Daily Work records</Link></div>}
+    {canViewEarlierWork && hasEarlierWork && <div className="work-sheet-history-link"><Link href="/work">Earlier Daily Work records</Link></div>}
     {adding && <AddWorkItem projectId={projectId} onClose={() => setAdding(false)} />}
     {chooser && <Modal open title={chooser === "record" ? "Choose a work item to record" : "Manage work items"} onClose={() => setChooser(null)}>
-      <Field label="Work item" required>
+      {options.length > 0 ? <Field label="Work item" required>
         <SmartSelect value={chosenId} onChange={event => setChosenId(event.target.value)}>
           <option value="">Select work item</option>
           {options.map(item => <option value={item.definition.id} key={item.definition.id}>{item.label}</option>)}
         </SmartSelect>
-      </Field>
-      <div className="form-actions"><Button variant="secondary" onClick={() => setChooser(null)}>Cancel</Button>
-        <Button disabled={!chosenId} onClick={() => {
+      </Field> : <p className="hint">No work items yet.</p>}
+      <div className="form-actions record-view-actions">
+        {chooser === "manage" && <Button type="button" variant="secondary" className="work-item-manager-add"
+          onClick={() => { setChooser(null); setAdding(true); }}><Plus size={16} />Add work item</Button>}
+        <Button variant="secondary" onClick={() => setChooser(null)}>Cancel</Button>
+        {options.length > 0 && <Button disabled={!chosenId} onClick={() => {
           const item = options.find(option => option.definition.id === chosenId);
           if (!item) return;
           if (chooser === "record") setEditing({ definition: item.definition });
           else setManagedItem(item.definition);
           setChooser(null);
-        }}>Continue</Button></div>
+        }}>{chooser === "manage" ? "Open work item" : "Continue"}</Button>}</div>
     </Modal>}
     {managedItem && <WorkItemRecordsPage definition={managedItem} onClose={() => setManagedItem(null)} />}
     {rateRequested && selectedItem && <WorkItemRateEditor definition={selectedItem.definition}
@@ -433,7 +433,7 @@ function WorkItemEntryForm({ definition, entry, onClose }: { definition: CustomT
   return <Modal open title={entry ? `Edit ${definition.name} entry` : `Add ${definition.name} entry`} description="Record the quantity executed on one date." onClose={onClose}>
     <form className="record-form" onSubmit={submit} noValidate><EntryWindowNotice record={entry} date={date} />
       <fieldset disabled={busy || window.locked} className="metric-form-fields">
-        <Field label="Date" required><input type="date" required {...window.dateProps} value={date} onChange={e => setDate(e.target.value)} /></Field>
+        <Field label="Date" required><DateInput required {...window.dateProps} value={date} onChange={setDate} /></Field>
         <Field label={`Quantity executed${unit ? ` (${unit})` : ""}`} required error={quantityError}><input type="number" min={0} step="any" required aria-invalid={!!quantityError} value={quantity} onChange={e => setQuantity(e.target.value)} /></Field>
         <Field label="Remarks"><textarea rows={3} maxLength={2000} value={remarks} onChange={e => setRemarks(e.target.value)} /></Field>
       </fieldset>{error && <p className="form-error" role="alert">{error}</p>}

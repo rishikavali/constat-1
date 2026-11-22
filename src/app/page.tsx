@@ -23,16 +23,16 @@ const features = [
   [Fuel, "Machinery", "Track diesel and machine records."],
   [Users, "Workforce", "Record employees and labour."],
   [Package, "Materials", "Know what came in and what was used."],
-  [Wallet, "Site Costs", "Track basic site expenses."],
-  [Hammer, "Daily Work", "Record daily construction activity."],
-  [CircleAlert, "Issues", "Report breakdowns and problems."],
+  [Wallet, "Accounts", "Record and review site expenses."],
+  [Hammer, "Work Log", "Record quantities in Work Sheet and site notes in Work Diary."],
+  [CircleAlert, "Site Operations", "Record store usage and follow up on site issues."],
 ] as const;
 
 const sampleDashboardStats = [
   [Fuel, "Diesel filled", "184 L", "Sample day"],
   [Users, "Total workforce", "42", "11 technical · 31 labour"],
   [Hammer, "Work activities", "8", "5 completed · 3 ongoing"],
-  [CircleAlert, "Open site issues", "2", "1 high priority"],
+  [CircleAlert, "Open site issues", "2", "Awaiting resolution"],
 ] as const;
 
 export default function Landing() {

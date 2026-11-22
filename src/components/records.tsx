@@ -38,7 +38,7 @@ import { RecordViewActions } from "./record-view-actions";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { MaterialRecordDetails } from "./material-record-details";
 import { defaultExtraParameters } from "@/lib/default-tracking";
-import { recordDefinition } from "@/lib/versioned-tracking";
+import { projectVersionedEntries, recordDefinition } from "@/lib/versioned-tracking";
 import { defaultTrackingValue } from "./tracking-display";
 import { dieselAmount } from "@/lib/diesel-amount";
 import { DashboardStandingDateRange } from "./reporting-period";
@@ -195,82 +195,52 @@ export function RecordDetails({
     ];
     return <RecordDefinitionBoundary record={materialRow}><Modal open onClose={onClose} title={`${materialRow.material} entry`} description="Saved material details." className="material-detail-modal">
       <MaterialRecordDetails date={materialRow.date} type={materialRow.type} quantity={materialRow.quantity} unit={savedDefinition?.parameters.find((field) => field.id === "quantity")?.unit || units[materialRow.material]}
-        supplier={materialRow.supplier} reference={materialRow.reference} notes={materialRow.notes} additional={additional}
-        createdAt={materialRow.createdAt} updatedAt={materialRow.updatedAt}/>
+        supplier={materialRow.supplier} reference={materialRow.reference} notes={materialRow.notes} additional={additional} />
       {actions}
     </Modal></RecordDefinitionBoundary>;
   }
-  return (
-    <RecordDefinitionBoundary record={row}><Modal
-      open
-      onClose={onClose}
-      title="Record details"
-      description="Saved details for this project."
-    >
-      <dl className="details">
-        {Object.entries(row)
-          .filter(
-            ([k]) =>
-              ![
-                "id",
-                "projectId",
-                "photo",
-                "billPhoto",
-                "legacyMissingBill",
-                "legacyAreaMissing",
-                "trackingValues",
-                "trackingDefinition",
-                ...("litres" in row ? ["costPerLitre", "amount"] : []),
-              ].includes(k),
-          )
-          .map(([k, v]) => (
-            <div key={k}>
-              <dt><TrackingFieldLabel label={k.replace(/([A-Z])/g, " $1")}/></dt>
-              <dd>
-                {k === "status" && typeof v === "string" && v
-                  ? <Badge>{v}</Badge>
-                  : k === "machineId"
-                  ? db.machines.find((m) => m.id === v)?.name
-                  : k === "date"
-                    ? displayDate(String(v))
-                    : k.endsWith("At")
-                      ? new Date(String(v)).toLocaleString("en-IN")
-                      : String(v) || "—"}
-              </dd>
-            </div>
-          ))}
-        <TrackingRecordValues record={row} details/>
-        {"litres" in row && (
-          <div>
-            <dt>Total cost</dt>
-            <dd>{dieselAmount(row) === null ? "—" : money(dieselAmount(row)!)}</dd>
-          </div>
-        )}
-      </dl>
-      {"billPhoto" in row &&
-        (row.billPhoto ? (
-          <>
-            <h2>Diesel bill</h2>
-            <CloudMediaImage
-              className="large-photo"
-              path={row.billPhoto}
-              alt="Diesel bill"
-            />
-          </>
-        ) : (
-          <p className="hint">Bill missing on this older record.</p>
-        ))}
-      {"photo" in row && (
-        <CloudMediaImage
-          className="large-photo"
-          path={row.photo}
-          alt="Saved meter photo"
-        />
-      )}
-      {actions}
-    </Modal></RecordDefinitionBoundary>
-  );
+  const diesel = "litres" in row ? row : undefined;
+  const machineName = diesel && (projectVersionedEntries(db).machines.find(machine =>
+    machine.projectId === diesel.projectId && machine.id === diesel.machineId)?.name || "Historical machine");
+  const title = diesel ? `Diesel entry · ${displayDate(diesel.date)}`
+    : "name" in row ? row.name : `Labour count · ${displayDate(row.date)}`;
+  const amount = diesel ? dieselAmount(diesel) : null;
+  const meterUnit = diesel?.meterUnit === "Hours" ? "h" : diesel?.meterUnit === "Kilometres" ? "km" : diesel?.meterUnit;
+  return <RecordDefinitionBoundary record={row}><Modal open onClose={onClose} title={title}>
+    <dl className="details">
+      {diesel && <>
+        <div><dt>Machine</dt><dd><strong>{machineName}</strong></dd></div>
+        <div><dt>Date</dt><dd>{displayDate(diesel.date)}</dd></div>
+        <div><dt>Diesel filled</dt><dd>{number(diesel.litres, 6)} L</dd></div>
+        <div><dt>Total cost</dt><dd>{amount === null ? "—" : money(amount)}</dd></div>
+        {Number.isFinite(diesel.costPerLitre) && <div><dt>Rate per litre</dt><dd>{money(diesel.costPerLitre)}/L</dd></div>}
+        <div><dt>Meter reading</dt><dd>{number(diesel.meterReading, 6)}{meterUnit ? ` ${meterUnit}` : ""}</dd></div>
+        {diesel.notes && <div><dt>Notes</dt><dd>{diesel.notes}</dd></div>}
+      </>}
+      {"identification" in row && <>
+        <div><dt><TrackingFieldLabel label="Type" /></dt><dd>{row.type}</dd></div>
+        <div><dt><TrackingFieldLabel label="Identification" /></dt><dd>{row.identification || "—"}</dd></div>
+        {row.meterUnit && <div><dt>Meter unit</dt><dd>{row.meterUnit}</dd></div>}
+      </>}
+      {"designation" in row && <>
+        <div><dt><TrackingFieldLabel label="Designation" /></dt><dd>{row.designation}</dd></div>
+        <div><dt>Employee code</dt><dd>{row.code || "—"}</dd></div>
+        <div><dt>Employee type</dt><dd>{employeeTypeOf(row)}</dd></div>
+      </>}
+      {"status" in row && <div><dt>Status</dt><dd><Badge>{row.status}</Badge></dd></div>}
+      {"count" in row && <>
+        <div><dt>Date</dt><dd>{displayDate(row.date)}</dd></div>
+        <div><dt>Labourers present</dt><dd>{number(row.count, 0)}</dd></div>
+        {row.notes && <div><dt>Notes</dt><dd>{row.notes}</dd></div>}
+      </>}
+      <TrackingRecordValues record={row} details />
+      {diesel?.billPhoto && <div><dt>Diesel bill</dt><dd><CloudMediaImage className="large-photo" path={diesel.billPhoto} alt="Diesel bill" /></dd></div>}
+      {diesel?.photo && <div><dt>Meter photo</dt><dd><CloudMediaImage className="large-photo" path={diesel.photo} alt="Saved meter photo" /></dd></div>}
+    </dl>
+    {actions}
+  </Modal></RecordDefinitionBoundary>;
 }
+
 export function RecordsPage({
   kind,
   projectId,

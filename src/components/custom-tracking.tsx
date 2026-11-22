@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "./date-input";
 import { SmartSelect } from "./smart-select";
 
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
@@ -333,13 +334,7 @@ function EntryForm({
         <EntryWindowNotice record={entry} date={date}/>
         <fieldset disabled={saving || window.locked} className="metric-form-fields">
           <Field label="Record date" required>
-            <input
-              type="date"
-              {...window.dateProps}
-              required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
+            <DateInput label="Record date" {...window.dateProps} required value={date} onChange={setDate} />
           </Field>
           {orderedEntryFields.map((p) => (
             <Field
@@ -401,10 +396,12 @@ function EntryForm({
                     setValues({ ...values, [p.id]: e.target.value })
                   }
                 />
+              ) : p.dataType === "date" ? (
+                <DateInput label={recordedFieldLabel(p)} required={p.required} value={values[p.id] ?? ""} onChange={day => setValues({ ...values, [p.id]: day })} />
               ) : (
                 <input
-                  type={p.dataType === "number" ? "number" : "date"}
-                  step={p.dataType === "number" ? "any" : undefined}
+                  type="number"
+                  step="any"
                   required={p.required}
                   value={values[p.id] ?? ""}
                   onChange={(e) =>
@@ -597,14 +594,18 @@ export function CustomTrackingPage({
         />
       )}
       {definition && view && (
-        <Modal open title={`${view.definition?.name ?? definition.name} record details`} description="Saved details for this site." onClose={() => setView(null)}>
+        <Modal open title={definition.metricRole === "register"
+          ? recordedFields(view, definition).filter(field => field.dataType === "text")
+            .map(field => entryParameterValues(view)[field.id]).find(value => value?.trim()) || definition.name
+          : `${view.definition?.name ?? definition.name} · ${displayDate(view.date)}`} onClose={() => setView(null)}>
           <dl className="details custom-record-details">
             <div><dt>Record date</dt><dd>{displayDate(view.date)}</dd></div>
             {recordedFields(view, definition).map((parameter) => {
               const value = entryParameterValues(view)[parameter.id];
               return <div key={parameter.id}>
                 <dt>{recordedFieldLabel(parameter)}</dt>
-                <dd>{displayValue(value === undefined || value.trim() === "" ? undefined : value, parameter, db, projectId, permittedMetricIds)}</dd>
+                <dd>{displayValue(value === undefined || value.trim() === "" ? undefined : value, parameter, db, projectId, permittedMetricIds)}
+                  {value?.trim() && parameter.dataType === "number" && parameter.unit ? ` ${parameter.unit}` : ""}</dd>
               </div>;
             })}
           </dl>

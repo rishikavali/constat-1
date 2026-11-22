@@ -17,6 +17,7 @@ import {
   configuredMaterialInventory,
   legacyMetricRecords,
   projectVersionedEntries,
+  recordedMaterialStock,
   versionedNumericSummaries,
 } from "./versioned-tracking";
 import { visibleTrackingGroups } from "./tracking-group-navigation";
@@ -56,6 +57,27 @@ export function metricSummaryDomains(item: GroupMetric): CloudDomain[] {
         ? "workforce"
         : collectionDomain[collection as keyof typeof collectionDomain];
   return domain ? ["customTracking", domain] : ["customTracking"];
+}
+
+/** Period movement and closing stock intentionally use different date windows. */
+export function materialClosingStock(db: Database, site: string, item: GroupMetric, end: string, minimum: string | null) {
+  if (!end || (minimum && end < minimum)) return [];
+  const definition = item.id.startsWith("custom:") ? db.customTrackingDefinitions.find(row =>
+    row.projectId === site && row.id === item.id.slice(7)) : undefined;
+  const builtIn = Object.values(materialMetricIds).find(id => id === item.id);
+  const fields = definition && isCustomMaterial(db, definition) ? definition.parameters
+    : builtIn ? defaultMetricConfiguration(db, site, builtIn).parameters : undefined;
+  const quantity = fields?.find(field => field.id === "quantity" && field.dataType === "number");
+  const supportsStock = quantity && fields?.some(field => field.id === "type" && field.dataType === "text");
+  if (!supportsStock) return [];
+  const closing = definition ? customMaterialStock(db.customTrackingEntries, definition, "", end)
+    : builtIn ? recordedMaterialStock(db, site, builtIn, end) : [];
+  const units = new Set([quantity.unit, ...closing.map(row => row.unit)]);
+  const byUnit = new Map(closing.map(row => [row.unit, row.available]));
+  return [...units].map(unit => {
+    const balance = byUnit.get(unit);
+    return { unit, balance: balance !== undefined && balance >= -1e-6 ? Math.max(0, balance) : null };
+  });
 }
 
 function recordDay(record: { createdAt: string; date?: unknown }) {
@@ -157,7 +179,7 @@ export function groupMetricStatistics(
     } else if (id === "labour") {
       add("count", "Labour count", stats.labourers, "people");
     } else if (id === "accounts") {
-      add("amount", "Expenses", operations.expenses, "₹");
+      add("amount", "Total expenses", operations.expenses, "₹");
     } else if (id === "stores") {
       add("used", "Used entries", operations.used);
       add("notUsed", "Not used entries", operations.notUsed);

@@ -1,13 +1,26 @@
 "use client";
 
+import { displayTimestamp } from "@/lib/format";
 import type { TimedEntry } from "@/lib/entry-edit-window";
 import { useEntryWindow } from "./entry-edit-window";
 import { Button, Confirm } from "./ui";
 import { useState } from "react";
 import { toast } from "sonner";
 
+type RecordAudit = TimedEntry & { updatedAt?: string };
+
+export function RecordTimestamps({ record }: { record?: RecordAudit }) {
+  const created = record?.entryCreatedAt || record?.createdAt;
+  const updated = record?.updatedAt;
+  if (!created && !updated) return null;
+  return <div className="record-timestamps">
+    {created && <span>Created {displayTimestamp(created)}</span>}
+    {updated && Date.parse(updated) !== Date.parse(created ?? "") && <span>Last updated {displayTimestamp(updated)}</span>}
+  </div>;
+}
+
 export function RecordViewActions({ record, onClose, onEdit, onDelete, deleteTitle, deleteDescription, children, busy = false }: {
-  record?: TimedEntry;
+  record?: RecordAudit;
   onClose: () => void;
   onEdit?: () => void;
   onDelete?: () => Promise<void>;
@@ -38,6 +51,7 @@ export function RecordViewActions({ record, onClose, onEdit, onDelete, deleteTit
   }
 
   return <>
+    <RecordTimestamps record={record} />
     <div className="form-actions record-view-actions">
       {onDelete && !entryWindow.locked && <Button type="button" variant="secondary" className="record-view-delete"
         disabled={busy || deleting} onClick={() => { setError(""); setConfirming(true); }}>Delete record</Button>}

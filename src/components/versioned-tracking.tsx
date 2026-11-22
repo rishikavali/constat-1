@@ -19,17 +19,19 @@ import {
   flexibleTemplate,
   legacyMetricRecords,
   recordDefinition,
+  projectVersionedEntries,
   trackingConsequences,
   validateVersionedValues,
   type VersionedTrackingEntry,
 } from "@/lib/versioned-tracking";
 import { newId } from "@/lib/id";
-import { displayDate, inRange } from "@/lib/format";
+import { displayDate, inRange, money } from "@/lib/format";
 import { canWrite } from "@/lib/permissions";
 import { defaultTrackingCatalog } from "@/lib/default-tracking";
 import type { Collection } from "@/lib/models";
 import { useStore } from "./store";
 import { Badge, Button, Modal, ModalDismiss, SearchInput, Table } from "./ui";
+import { relationName } from "./operation-config";
 import { RecordViewActions } from "./record-view-actions";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
@@ -39,7 +41,7 @@ import { DefaultTrackingFields } from "./default-tracking-fields";
 import { MaterialStockPreview } from "./material-stock-preview";
 import { MaterialRecordDetails } from "./material-record-details";
 import { dieselMeterHistory, dieselMeterReadingLabel, explicitDieselMeterUnit, lowerMeterReadingWarning, meterUnitPhrase, previousDieselMeterReading } from "@/lib/diesel-meter";
-import { calculatedDieselAmount } from "@/lib/diesel-amount";
+import { calculatedDieselAmount, dieselAmount } from "@/lib/diesel-amount";
 import { number } from "@/lib/format";
 import {
   defaultTrackingValue,
@@ -85,10 +87,10 @@ export function VersionedTrackingPage({
       null,
     ),
     [viewedEntry, setView] = useState<VersionedTrackingEntry | null>(null);
-  const issueLink = id === "issues" ? searchParams.get("issue") : null;
-  const [dismissedIssue, setDismissedIssue] = useState<string | null>(null);
-  const view = viewedEntry ?? (issueLink && issueLink !== dismissedIssue ? entries.find(entry => entry.id === issueLink) : undefined);
-  const closeView = () => { setView(null); setDismissedIssue(issueLink); };
+  const recordLink = id === "issues" ? searchParams.get("issue") : id === "accounts" ? searchParams.get("expense") : null;
+  const [dismissedRecord, setDismissedRecord] = useState<string | null>(null);
+  const view = viewedEntry ?? (recordLink && recordLink !== dismissedRecord ? entries.find(entry => entry.id === recordLink) : undefined);
+  const closeView = () => { setView(null); setDismissedRecord(recordLink); };
   const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
   const compactTarget = compactTrackingIds.has(id);
   const dated = datedTrackingIds.has(id);
@@ -104,6 +106,7 @@ export function VersionedTrackingPage({
   // The dedicated attendance view combines standard and configured marks for
   // one employee, including the latest saved update for each date.
   if (id === "attendance" && searchParams.get("employeeId")) return legacy;
+  if (recordLink && old.some(record => record.id === recordLink)) return legacy;
   if (
     !flexibleTemplate(config) &&
     !entries.length &&
@@ -118,6 +121,14 @@ export function VersionedTrackingPage({
   const stock = isMaterialMetric(id) ? recordedMaterialStock(db, projectId, id) : [];
   const addLabel = employeeRegister ? "Add employee" : id === "labour" ? "Record labour count" : "Add entry";
   const addAction = writable && <Button onClick={() => setEditing("new")}>{addLabel}</Button>;
+  const detailDb = view ? projectVersionedEntries(db) : db;
+  const detailTitle = view && (isMaterialMetric(id) ? `${view.definition.name} entry`
+    : id === "diesel" ? `Diesel entry · ${displayDate(view.date)}`
+    : view.values.title || view.values.name || (dated ? `${view.definition.name} · ${displayDate(view.date)}` : view.definition.name));
+  const totalDieselCost = id === "diesel" && view?.values.litres?.trim() ? dieselAmount({
+    litres: Number(view.values.litres),
+    costPerLitre: view.values.costPerLitre?.trim() ? Number(view.values.costPerLitre) : null,
+  }) : null;
   const viewLabel = (entry: VersionedTrackingEntry) => `View ${entry.values.name || `${entry.definition.name} on ${displayDate(entry.date)}`}`;
   return (
     <div className={workforceRegister ? "workforce-register" : undefined}>
@@ -221,7 +232,7 @@ export function VersionedTrackingPage({
       {view && (
         <Modal
           open
-          title={isMaterialMetric(id) ? `${view.definition.name} entry` : id === "issues" ? view.values.title || view.definition.name : view.definition.name}
+          title={detailTitle || view.definition.name}
           description={isMaterialMetric(id) ? "Saved material details." : undefined}
           className={isMaterialMetric(id) ? "material-detail-modal" : undefined}
           onClose={closeView}
@@ -238,31 +249,30 @@ export function VersionedTrackingPage({
               label: field.name,
               value: defaultTrackingValue(view.values[field.id], field.dataType, field.unit ?? ""),
             }))}
-            createdAt={view.createdAt}
-            updatedAt={view.updatedAt}
           /> : <dl className="details">
-            {view.definition.parameters.map((p) => (
-              <div key={p.id}>
-                <dt>
-                  {p.name}
-                  {p.unit ? ` (${p.unit})` : ""}
-                </dt>
-                <dd>
-                  {id === "diesel" &&
-                  ["photo", "billPhoto"].includes(p.id) &&
-                  p.dataType === "text" &&
-                  view.values[p.id] ? (
-                    <CloudMediaImage
-                      path={view.values[p.id]}
-                      alt={p.name}
-                      className="detail-photo"
-                    />
-                  ) : (
-                    p.id === "status" && view.values[p.id] ? <Badge>{view.values[p.id]}</Badge> : defaultTrackingValue(view.values[p.id], p.dataType, "")
-                  )}
-                </dd>
-              </div>
-            ))}
+            {id === "diesel" && view.values.machineId && <div><dt>Machine</dt>
+              <dd><strong>{relationName(detailDb, "machineId", view.values.machineId, projectId)}</strong></dd></div>}
+            {totalDieselCost !== null && <div><dt>Total cost</dt><dd>{money(totalDieselCost)}</dd></div>}
+            {view.definition.parameters.filter(p => !(id === "issues" && p.id === "severity")
+              && !(id === "diesel" && p.id === "machineId")).map(p => {
+              const value = view.values[p.id];
+              const attachment = (id === "diesel" && ["photo", "billPhoto"].includes(p.id)) ||
+                (["accounts", "issues"].includes(id) && p.id === "photo");
+              if (attachment && !value) return null;
+              const related = ["machineId", "employeeId", "storeItemId", "activityId", "categoryId"].includes(p.id);
+              const meterUnit = view.meterUnit || explicitDieselMeterUnit(p.unit);
+              const savedUnit = id === "diesel" && p.id === "meterReading"
+                ? meterUnit === "Hours" ? "h" : meterUnit === "Kilometres" ? "km" : meterUnit
+                : p.unit;
+              return <div key={p.id}>
+                <dt>{p.name}</dt>
+                <dd>{attachment ? <CloudMediaImage path={value} alt={p.name} className="detail-photo" />
+                  : p.id === "status" && value ? <Badge>{value}</Badge>
+                  : related ? relationName(detailDb, p.id, value, projectId)
+                  : p.dataType === "number" && savedUnit === "₹" && value?.trim() ? money(Number(value))
+                  : defaultTrackingValue(value, p.dataType, savedUnit)}</dd>
+              </div>;
+            })}
           </dl>}
           <RecordViewActions record={view} onClose={closeView}
             onEdit={writable ? () => { setEditing(view); closeView(); } : undefined} />

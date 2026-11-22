@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "./date-input";
 import { SmartSelect } from "./smart-select";
 import type { DefaultMetricOverride } from "@/lib/tracking-workspace";
 import {
@@ -136,17 +137,13 @@ export function DefaultTrackingFields({
               value={values[p.id] ?? ""}
               onChange={(e) => onChange({ ...values, [p.id]: e.target.value })}
             />
+          ) : p.dataType === "date" ? (
+            <DateInput label={p.name} {...(all && p.id === "date" ? workDateProps : {})} required={isNew && p.required} value={values[p.id] ?? ""}
+              onChange={day => onChange({ ...values, [p.id]: day })} />
           ) : (
             <input
-              type={
-                p.dataType === "number"
-                  ? "number"
-                  : p.dataType === "date"
-                    ? "date"
-                    : "text"
-              }
+              type={p.dataType === "number" ? "number" : "text"}
               step={p.dataType === "number" ? "any" : undefined}
-              {...(all && p.id === "date" && p.dataType === "date" ? workDateProps : {})}
               maxLength={2000}
               placeholder={materialEntry && p.id === "quantity" ? "Enter quantity" : undefined}
               required={isNew && p.required}

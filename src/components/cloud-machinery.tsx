@@ -57,15 +57,9 @@ function MachineDetails({
     <RecordDefinitionBoundary record={machine}><Modal
       open
       onClose={onClose}
-      title="Record details"
-      description="Saved details for this project."
+      title={machine.name}
     >
       <dl className="details">
-        <TrackingRecordValues record={machine} details/>
-        <div>
-          <dt><TrackingFieldLabel label="Machine"/></dt>
-          <dd>{machine.name}</dd>
-        </div>
         <div>
           <dt><TrackingFieldLabel label="Type"/></dt>
           <dd>{machine.type}</dd>
@@ -82,16 +76,9 @@ function MachineDetails({
           <dt><TrackingFieldLabel label="Status"/></dt>
           <dd><Badge>{machine.status}</Badge></dd>
         </div>
-        <div>
-          <dt><TrackingFieldLabel label="Created at"/></dt>
-          <dd>{new Date(machine.createdAt).toLocaleString("en-IN")}</dd>
-        </div>
-        <div>
-          <dt><TrackingFieldLabel label="Updated at"/></dt>
-          <dd>{new Date(machine.updatedAt).toLocaleString("en-IN")}</dd>
-        </div>
+        <TrackingRecordValues record={machine} details/>
       </dl>
-      <RecordViewActions onClose={onClose} onEdit={onEdit} onDelete={onDelete} deleteTitle={`Delete ${machine.name}?`} />
+      <RecordViewActions record={machine} onClose={onClose} onEdit={onEdit} onDelete={onDelete} deleteTitle={`Delete ${machine.name}?`} />
     </Modal></RecordDefinitionBoundary>
   );
 }

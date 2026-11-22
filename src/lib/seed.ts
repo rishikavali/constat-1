@@ -3,6 +3,8 @@ import { Database, emptyDatabase } from "./models";
 import { shiftDay, today } from "./format";
 import { customMetricSnapshot, type CustomTrackingDefinition } from "./custom-tracking";
 import { defaultMetricConfiguration } from "./default-tracking";
+import { machineryUsageValues } from "./machinery-usage";
+import { calculatedDieselAmount } from "./diesel-amount";
 import { DEMO_EARTH_WORK_ID, DEMO_PROJECT_ID } from "./demo-sample";
 import { siteTrackingWorkspace } from "./tracking-workspace";
 import { WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED } from "./work-sheet";
@@ -340,8 +342,77 @@ export function createDemoSeed(photo: string, billPhoto: string = photo): Databa
   const db = createSeed(photo, billPhoto);
   const projectId = DEMO_PROJECT_ID;
   const sampleDay = db.labour.find(row => row.id === "labour-0")?.date ?? today();
-  const stamp = new Date().toISOString();
-  const base = (id: string) => ({ id, createdAt: stamp, updatedAt: stamp });
+  const base = (id: string, day = sampleDay) => {
+    const stamp = `${day}T02:30:00.000Z`;
+    return { id, createdAt: stamp, updatedAt: stamp };
+  };
+  const dayAgo = (days: number) => shiftDay(sampleDay, -days);
+  // Use real record dates for the demo history while leaving the shared test seed unchanged.
+  for (const rows of [db.labour, db.attendance, db.diesel, db.transactions, db.storeUsage, db.workLogs, db.concrete, db.accounts, db.issues]) {
+    for (const row of rows) Object.assign(row, base(row.id, row.date));
+  }
+  for (const rows of [db.machines, db.employees, db.storeItems, db.workActivities, db.accountCategories]) {
+    for (const row of rows) Object.assign(row, base(row.id, dayAgo(12)));
+  }
+  db.machines.forEach(machine => { machine.meterUnit = machine.id === "machine-3" ? "Kilometres" : "Hours"; });
+  db.employees.forEach((employee, index) => { employee.employeeType = index < 4 ? "Technical" : "Non-Technical"; });
+
+  const usageDefinition = defaultMetricConfiguration(db, projectId, "daily-machinery-usage");
+  for (const fill of db.diesel) {
+    const machine = db.machines.find(row => row.id === fill.machineId)!;
+    fill.meterUnit = machine.meterUnit;
+    fill.amount = calculatedDieselAmount(fill.litres, fill.costPerLitre);
+    // Attach only the photos that illustrate this particular reading and receipt.
+    if (fill.id !== "diesel-0-1") { fill.photo = ""; fill.billPhoto = ""; }
+    if (fill.date === sampleDay && machine.id === "machine-1") continue;
+    const worked = machine.id === "machine-1" ? 8 : 5;
+    db.defaultTrackingEntries.push({
+      ...base(`demo-usage-${fill.id}`, fill.date), projectId, date: fill.date,
+      metricId: "daily-machinery-usage", definition: usageDefinition,
+      values: machineryUsageValues({
+        machineId: machine.id, machineName: machine.name, status: "Used", method: "Meter readings",
+        unit: "Hours", configuredUnit: "Hours", opening: String(fill.meterReading - worked),
+        closing: String(fill.meterReading), quantity: "", remarks: "",
+      }, fill.date),
+    });
+  }
+  const tractor = db.machines[2];
+  const haulDay = dayAgo(2);
+  db.defaultTrackingEntries.push({
+    ...base("demo-tractor-usage", haulDay), projectId, date: haulDay,
+    metricId: "daily-machinery-usage", definition: usageDefinition,
+    values: machineryUsageValues({
+      machineId: tractor.id, machineName: tractor.name, status: "Used", method: "Meter readings",
+      unit: "Kilometres", configuredUnit: "Kilometres", opening: "2311", closing: "2349.5",
+      quantity: "", remarks: "Aggregate deliveries from the supplier yard.",
+    }, haulDay),
+  });
+  db.diesel.push({
+    ...base("demo-tractor-diesel", haulDay), projectId, date: haulDay, machineId: tractor.id, meterUnit: "Kilometres",
+    litres: 15, costPerLitre: 95, amount: 1425, meterReading: 2349.5,
+    photo: "", billPhoto: "", legacyMissingBill: false, notes: "Refuelled after aggregate deliveries.",
+  });
+  const expenseExamples = [
+    ["Transport for formwork panels", 2400, 1],
+    ["Replacement pump hose and fittings", 680, 3],
+    ["Gloves and safety goggles", 1750, 5],
+  ] as const;
+  expenseExamples.forEach(([description, amount, days], index) => {
+    const date = dayAgo(days);
+    db.accounts.push({
+      ...base(`demo-expense-${index}`, date), projectId, date, type: "Expense", description, amount,
+      entryNumber: `SITE-000${index + 3}`, categoryId: "", paymentMode: "Cash", party: "", reference: "", photo: "", notes: "",
+    });
+  });
+  db.projects[0].nextAccountNumber = db.accounts.length + 1;
+  db.issues[0].severity = "";
+  const repaired = dayAgo(1);
+  db.issues.push({
+    ...db.issues[0], ...base("demo-issue-resolved", dayAgo(4)), date: dayAgo(4), title: "Leaking pump hose",
+    description: "The pump hose leaked at the coupling.", status: "Resolved", machineId: "", storeItemId: "store-pump",
+    resolutionNotes: "Replaced the gasket and tested the pump.", resolvedDate: repaired,
+    updatedAt: `${repaired}T05:30:00.000Z`,
+  });
   const earthWork: CustomTrackingDefinition = {
     ...base(DEMO_EARTH_WORK_ID), projectId, name: "Earth Work", description: "",
     status: "Active", dataType: "text", unit: "", showOnDashboard: false,
@@ -361,6 +432,14 @@ export function createDemoSeed(photo: string, billPhoto: string = photo): Databa
     definition: customMetricSnapshot(earthWork), date: sampleDay, value: "",
     values: { [WORK_QUANTITY]: "12", [WORK_REMARKS]: "Pier footing excavation.", [WORK_REMOVED]: "No" },
   });
+  for (const [days, quantity, remarks] of [[2, "19.5", "Excavated the east footing trench."], [4, "8", "Cleared the ramp to the foundation works."]] as const) {
+    const date = dayAgo(days);
+    db.customTrackingEntries.push({
+      ...base(`demo-earth-work-${days}`, date), projectId, definitionId: earthWork.id,
+      definition: customMetricSnapshot(earthWork), date, value: "",
+      values: { [WORK_QUANTITY]: quantity, [WORK_REMARKS]: remarks, [WORK_REMOVED]: "No" },
+    });
+  }
   db.defaultTrackingEntries.push({
     ...base("demo-work-diary-entry"), projectId, metricId: "daily-work-notes",
     definition: defaultMetricConfiguration(db, projectId, "daily-work-notes"), date: sampleDay,
@@ -370,6 +449,12 @@ export function createDemoSeed(photo: string, billPhoto: string = photo): Databa
       path: "/images/demo-earth-work.jpg",
       caption: "Pier footing excavation · illustrative demo photo",
     }],
+  });
+  const priorDiaryDay = dayAgo(3);
+  db.defaultTrackingEntries.push({
+    ...base("demo-prior-diary-entry", priorDiaryDay), projectId, metricId: "daily-work-notes",
+    definition: defaultMetricConfiguration(db, projectId, "daily-work-notes"), date: priorDiaryDay,
+    values: { date: priorDiaryDay, works: "Set out the next two footings.", remarks: "Checked levels with the site engineer." },
   });
   return db;
 }

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { displayDate, today } from "../../src/lib/format";
 import type { Database } from "../../src/lib/models";
 import { setReportingPreset } from "./helpers";
 
@@ -61,12 +62,12 @@ async function openDemo(page: Page) {
   await page.getByRole("button", { name: "Record usage", exact: true }).click();
   const usage = page.getByRole("dialog", { name: "Record usage", exact: true });
   await usage.getByRole("combobox", { name: "Machine" }).selectOption({ label: "Excavator 01" });
-  await usage.getByRole("combobox", { name: "Meter unit" }).selectOption("Hours");
+  await expect(usage.getByLabel(/Opening meter \(h\)/)).toBeVisible();
   await usage.getByRole("spinbutton", { name: /Opening meter/ }).fill("10");
   await usage.getByRole("spinbutton", { name: /Closing meter/ }).fill("15");
   await usage.getByRole("button", { name: "Save usage" }).click();
   await expect(usage).toBeHidden();
-  await expect(page.getByRole("button", { name: /^View Excavator 01 usage/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: `View Excavator 01 usage on ${displayDate(today())}`, exact: true })).toBeVisible();
 }
 
 function pageHeadingStyles(header: Locator) {

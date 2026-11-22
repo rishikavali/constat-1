@@ -373,11 +373,11 @@ function OperationsPage({
             setView(null);
             setDismissedIssueId(requestedIssueId);
           }}
-          title={`${singular} details`}
-          description="Saved details for this project."
+          title={"name" in displayedView ? displayedView.name
+            : "title" in displayedView ? displayedView.title : `${singular} · ${displayDate(displayedView.date)}`}
         >
           <dl className="details">
-            {fields[kind]?.map((f) => {
+            {fields[kind]?.filter(field => kind !== "issues" || field.key !== "severity").map((f) => {
               const v = value(displayedView, f.key);
               if (f.type === "photo")
                 return v ? (
@@ -400,7 +400,7 @@ function OperationsPage({
                       : kind === "storeUsage" && f.key === "quantity"
                       ? storeUsageQuantity(db, v, value(displayedView, "storeItemId"))
                       : f.key.endsWith("Id")
-                      ? relationName(db, f.key, v)
+                      ? relationName(db, f.key, v, projectId)
                       : f.type === "date" && v
                         ? displayDate(v)
                         : v || "—"}

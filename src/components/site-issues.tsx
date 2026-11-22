@@ -1,11 +1,12 @@
 "use client";
 
+import { DateInput } from "./date-input";
 import { useContext, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { issueSchema, type SiteIssue } from "@/lib/operations-models";
-import { displayDate, inRange, today } from "@/lib/format";
+import { displayDate, displayTimestamp, inRange, today } from "@/lib/format";
 import { canWrite } from "@/lib/permissions";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useStore } from "./store";
@@ -85,8 +86,8 @@ export function SiteIssuesPage({ projectId }: { projectId: string; companyId: st
         <div><dt>Date</dt><dd>{displayDate(view.date)}</dd></div>
         {view.reportedBy && <div><dt>Reported by</dt><dd>{view.reportedBy}</dd></div>}
         {view.description && <div><dt>Details</dt><dd className="site-issue-long-text">{view.description}</dd></div>}
-        {view.status === "Resolved" && <div><dt>Resolved</dt><dd>{view.resolvedAt ? new Date(view.resolvedAt).toLocaleString("en-IN") : view.resolvedDate ? displayDate(view.resolvedDate) : "Resolved"}</dd></div>}
-        {([ ["Type", view.type], ["Severity", view.severity], ["Time", view.time], ["Location", view.location],
+        {view.status === "Resolved" && <div><dt>Resolved</dt><dd>{view.resolvedAt ? displayTimestamp(view.resolvedAt) : view.resolvedDate ? displayDate(view.resolvedDate) : "Resolved"}</dd></div>}
+        {([ ["Type", view.type], ["Time", view.time], ["Location", view.location],
           ["Related machine", view.machineId ? relationName(db, "machineId", view.machineId) : ""],
           ["Related store item", view.storeItemId ? relationName(db, "storeItemId", view.storeItemId) : ""],
           ["Resolution notes", view.resolutionNotes] ] as const).filter(([, value]) => !!value).map(([label, value]) =>
@@ -127,7 +128,7 @@ function IssueForm({ record, projectId, onClose }: { record?: SiteIssue; project
   };
   return <Modal open onClose={onClose} title={record ? "Edit issue" : "Report issue"} description="" className="site-issue-form-modal">
     <form className="record-form site-issue-form" onSubmit={save}>
-      <Field label="Date" required><input type="date" required value={date} onChange={event => setDate(event.target.value)} /></Field>
+      <Field label="Date" required><DateInput required value={date} onChange={setDate} /></Field>
       <Field label="Issue" required><input required maxLength={200} value={title} onChange={event => setTitle(event.target.value)} /></Field>
       <Field label="Details" ><textarea rows={3} maxLength={2000} value={description} onChange={event => setDescription(event.target.value)} /></Field>
       {error && <p className="field-error" role="alert">{error}</p>}

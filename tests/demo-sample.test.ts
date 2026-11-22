@@ -5,6 +5,9 @@ import { dailyReport } from "@/lib/daily-report";
 import { DEMO_EARTH_WORK_ID, DEMO_PROJECT_ID } from "@/lib/demo-sample";
 import { Repository, type StorageAdapter } from "@/lib/repository";
 import { createDemoSeed, createSeed } from "@/lib/seed";
+import { today } from "@/lib/format";
+import { dieselAmount } from "@/lib/diesel-amount";
+import { machineryUsageEntries } from "@/lib/machinery-usage";
 import { visibleWorkItems } from "@/lib/work-item-selection";
 import { WORK_QUANTITY } from "@/lib/work-sheet";
 
@@ -22,7 +25,8 @@ describe("browser-local sample day", () => {
     const date = db.labour.find(row => row.id === "labour-0")!.date;
     const item = visibleWorkItems(db, DEMO_PROJECT_ID, null);
     expect(item.map(row => row.label)).toEqual(["Earth Work"]);
-    expect(db.customTrackingEntries.filter(row => row.definitionId === DEMO_EARTH_WORK_ID)).toHaveLength(1);
+    expect(db.customTrackingEntries.filter(row => row.definitionId === DEMO_EARTH_WORK_ID && row.date === date)).toHaveLength(1);
+    expect(db.customTrackingEntries.some(row => row.definitionId === DEMO_EARTH_WORK_ID && row.date < date)).toBe(true);
     const report = dailyReport(db, DEMO_PROJECT_ID, date, null);
     expect(report.attendance).not.toBeNull();
     expect(report.labour).not.toBeNull();
@@ -36,6 +40,24 @@ describe("browser-local sample day", () => {
       path: "/images/demo-earth-work.jpg", caption: expect.stringContaining("illustrative demo photo"),
     })]);
     expect(existsSync("public/images/demo-earth-work.jpg")).toBe(true);
+  });
+
+  it("keeps the recent demo examples and their recorded units consistent", () => {
+    const db = createDemoSeed(photo);
+    const todayInKolkata = today();
+    expect(db.diesel.every(fill => fill.meterUnit === db.machines.find(machine => machine.id === fill.machineId)?.meterUnit &&
+      fill.amount === dieselAmount({ ...fill, amount: null }))).toBe(true);
+    const usage = machineryUsageEntries(db, DEMO_PROJECT_ID);
+    expect(usage.some(row => row.date === todayInKolkata)).toBe(true);
+    expect(usage.some(row => row.date < todayInKolkata)).toBe(true);
+    for (const record of usage) {
+      expect(db.diesel.some(fill => fill.date === record.date && fill.machineId === record.values.machineId)).toBe(true);
+      expect(Number(record.values.quantity)).toBe(Number(record.values.closing) - Number(record.values.opening));
+      expect(record.date <= todayInKolkata).toBe(true);
+    }
+    expect(new Set(usage.map(row => row.values.unit))).toEqual(new Set(["Hours", "Kilometres"]));
+    expect(db.issues.map(issue => issue.status)).toEqual(["Open", "Resolved"]);
+    expect(db.issues.every(issue => !issue.severity)).toBe(true);
   });
 
   it("gives only the sample employee Earth Work editing and permitted read access, without resetting saved grants on login", async () => {

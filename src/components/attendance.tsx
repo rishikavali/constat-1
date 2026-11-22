@@ -1,24 +1,26 @@
 "use client";
+import { DateInput } from "./date-input";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { businessDay, entryTimeError, entryWindowLocked } from "@/lib/entry-edit-window";
-import { projectVersionedEntries, recordDefinition } from "@/lib/versioned-tracking";
+import { projectVersionedEntries, recordDefinition, validateVersionedValues } from "@/lib/versioned-tracking";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CalendarDays, Check, CircleMinus, Save, Trash2, Plus, ArrowLeft } from "lucide-react";
+import { Check, CircleMinus, Save, Trash2, Plus, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { defaultExtraParameters, defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
 import { useLegacyHistory } from "./tracking-display";
 import { DefaultTrackingFields } from "./default-tracking-fields";
-import { TrackingFieldLabel, defaultTrackingValue } from "./tracking-display";
+import { defaultTrackingValue } from "./tracking-display";
 import { employeeTypeOf, type TechnicalAttendance, type TechnicalEmployee } from "@/lib/models";
 import { createClient } from "@/lib/supabase/client";
 import { displayDate } from "@/lib/format";
+import { canWrite } from "@/lib/permissions";
 import { attendanceDayGroups, attendanceDays, type AttendanceDay } from "@/lib/attendance-days";
 import { savedAttendanceMarks } from "@/lib/attendance-overview";
 import { useStore } from "./store";
 import { attendanceChanged } from "@/lib/unsaved-changes";
-import { Badge, Button, Confirm, Empty, Modal, PageHeading, SearchInput, Stat, Table, UnsavedChangesPrompt } from "./ui";
+import { Badge, Button, Confirm, Empty, Field, Modal, PageHeading, SearchInput, Stat, Table, UnsavedChangesPrompt } from "./ui";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { RecordViewActions } from "./record-view-actions";
 import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
@@ -30,6 +32,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
   const searchParams = useSearchParams();
   const employeeId = searchParams.get("employeeId") ?? "";
   const [date, setDate] = useState(businessDay());
+  const [individualDate, setIndividualDate] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [mode, setMode] = useState<"list" | "view" | "mark">("list");
   const [openedDate, setOpenedDate] = useState(date);
@@ -40,13 +43,13 @@ export function AttendancePage({ projectId }: { projectId: string }) {
     const requested = new URLSearchParams(window.location.search).get("viewDate");
     if (requested && /^\d{4}-\d{2}-\d{2}$/.test(requested)) {
       queueMicrotask(() => {
-        setDate(requested);
-        setMode("view");
+        if (employeeId) setIndividualDate(requested);
+        else { setDate(requested); setMode("view"); }
       });
     }
-  }, []);
+  }, [employeeId]);
   useEffect(() => { window.scrollTo(0, 0); }, [mode]);
-  const { db, readOnly, role, mode: storeMode, repo, workspace, trackingViewMetricIds } = useStore();
+  const { db, readOnly, role, mode: storeMode, repo, workspace, trackingViewMetricIds, trackingMetricIds } = useStore();
   const needsRoster = role === "Employee" &&
     !(trackingViewMetricIds?.includes("employees") && trackingViewMetricIds?.includes("non-technical-employees"));
   const [rosterRequest, setRosterRequest] = useState(0);
@@ -98,7 +101,11 @@ export function AttendancePage({ projectId }: { projectId: string }) {
     Boolean(trackingViewMetricIds?.includes("employees") && trackingViewMetricIds?.includes("non-technical-employees")));
   const selected = attendanceRecords.filter(row => row.projectId === projectId && row.date === date &&
     (!employeeId || row.employeeId === employeeId));
-  const visiblePeople = employeeId ? people.filter(person => person.id === employeeId) : people;
+  const canEdit = !readOnly && canWrite(role, "attendance") &&
+    (trackingMetricIds == null || trackingMetricIds.includes("attendance"));
+  const individualMark = employeeId && individualDate && validEmployee
+    ? attendanceRecords.find(row => row.projectId === projectId && row.employeeId === employeeId && row.date === individualDate)
+    : undefined;
   const openMark = (nextDate: string) => {
     setDate(nextDate);
     setOpenedDate(nextDate);
@@ -116,6 +123,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
   const requestMarkClose = () => { if (beforeMarkClose()) setMode("list"); };
   const openDay = (day: AttendanceDay, nextMode: "view" | "mark") => {
     if (nextMode === "mark") openMark(day.date);
+    else if (employeeId) setIndividualDate(day.date);
     else { setDate(day.date); setMode(nextMode); }
   };
   return (
@@ -123,7 +131,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
       {mode === "list" ? <>
         <RegisterHeader title="Daily Attendance" description="Review and mark attendance for your site team." />
         <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search attendance…" />}
-          action={!readOnly && <Button onClick={() => openMark(businessDay())}><Plus size={16} />Mark attendance</Button>} />
+          action={canEdit && <Button onClick={() => openMark(businessDay())}><Plus size={16} />Mark attendance</Button>} />
       </> : <PageHeading
         title="Daily Attendance"
         description="Review and mark attendance for your site team."
@@ -145,7 +153,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
           showAdditionalFields={false}
           recordList={{ totalCount: viewableRecordCount(allDays, minimumDate), periodCount: periodDays.length,
             onClear: () => setSearch(""), onChangePeriod: openReportingPeriodSelector }}
-          action={!readOnly ? <Button onClick={() => openMark(businessDay())}>Mark attendance</Button> : undefined}
+          action={canEdit ? <Button onClick={() => openMark(businessDay())}>Mark attendance</Button> : undefined}
           empty="No attendance recorded for this period."
           emptyDescription="Choose another period or mark attendance for a day."
           columns={[
@@ -162,14 +170,15 @@ export function AttendancePage({ projectId }: { projectId: string }) {
         />
       </div>
       {mode === "view" && (rosterLoading ? <p role="status">Loading attendance details…</p> : rosterError ? <p role="alert">Attendance details could not be loaded: {rosterError} <Button variant="secondary" onClick={() => { setCloudRoster(null); setRosterRequest(value => value + 1); }}>Retry</Button></p> : <>
-        {employeeId && !selected.length ? <div className="panel attendance-day-view">
-          <h2>{displayDate(date)}</h2>
-          <Badge>Not recorded</Badge>
-        </div> : <AttendanceDayView projectId={projectId} date={date} entries={selected} people={visiblePeople}
-          rosterKnown={fullRoster && !employeeId && date === businessDay()} />}
+        <AttendanceDayView projectId={projectId} date={date} entries={selected} people={people}
+          rosterKnown={fullRoster && date === businessDay()} />
         <RecordViewActions record={{ date }} onClose={() => setMode("list")}
-          onEdit={!readOnly ? () => openMark(date) : undefined} />
+          onEdit={canEdit ? () => openMark(date) : undefined} />
       </>)}
+      {individualDate && employeeId && validEmployee && <IndividualAttendanceRecord
+        key={`${projectId}:${employeeId}:${individualDate}`}
+        date={individualDate} employeeName={employeeName} entry={individualMark} editable={canEdit}
+        onClose={() => setIndividualDate(null)} />}
       {mode === "mark" && <Modal open title={selected.length ? "Edit attendance" : "Mark attendance"} onBeforeClose={beforeMarkClose} onClose={() => setMode("list")} className="attendance-mark-modal">{rosterLoading ? <p role="status">Loading employees…</p> : rosterError ? <p role="alert">Employees could not be loaded: {rosterError} <Button variant="secondary" onClick={() => { setCloudRoster(null); setRosterRequest(value => value + 1); }}>Retry</Button></p> : <DailyAttendance
         key={`${projectId}:${date}`}
         projectId={projectId}
@@ -179,16 +188,11 @@ export function AttendancePage({ projectId }: { projectId: string }) {
         onCancel={requestMarkClose}
         onDirtyChange={setMarkDirty}
         onBusyChange={setMarkBusy}
-        dateControl={<label className="attendance-date-control">
-          <CalendarDays size={16} aria-hidden="true" />
-          <span className="visually-hidden"><TrackingFieldLabel label="Attendance date" /></span>
-          <input aria-label="Attendance date" type="date" required value={date} onChange={(event) => {
-            if (event.target.value && event.target.value !== date) {
-              if (markDirty) setPendingDismiss({ kind: "date", date: event.target.value });
-              else setDate(event.target.value);
-            }
-          }} />
-        </label>}
+        dateControl={<div className="attendance-date-field"><DateInput label="Attendance date" required value={date} onChange={next => {
+          if (!next || next === date) return;
+          if (markDirty) setPendingDismiss({ kind: "date", date: next });
+          else setDate(next);
+        }} /></div>}
       />}</Modal>}
       <UnsavedChangesPrompt open={pendingDismiss !== null} onStay={() => setPendingDismiss(null)}
         onDiscard={() => {
@@ -199,6 +203,86 @@ export function AttendancePage({ projectId }: { projectId: string }) {
     </div>
   );
 }
+function IndividualAttendanceRecord({ date, employeeName, entry, editable, onClose }: {
+  date: string; employeeName: string; entry?: TechnicalAttendance; editable: boolean; onClose: () => void;
+}) {
+  const { db, saveOperationalRecord, deleteOperationalRecord } = useStore();
+  const [editing, setEditing] = useState(false);
+  const [status, setStatus] = useState(entry?.status ?? "Present");
+  const [notes, setNotes] = useState(entry?.notes ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const window = useEntryWindow(entry, !!entry && editable);
+  const title = `${employeeName} · ${displayDate(date)}`;
+  const versioned = entry?.versionedEntryId
+    ? db.defaultTrackingEntries.find(row => row.id === entry.versionedEntryId && row.projectId === entry.projectId && row.metricId === "attendance")
+    : undefined;
+  const definition = entry && recordDefinition(entry, defaultMetricConfiguration(db, entry.projectId, "attendance"));
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (!entry || !editable || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      window.check(entry.date);
+      const updatedAt = new Date().toISOString();
+      if (entry.versionedEntryId) {
+        if (!versioned) throw new Error("This attendance mark is no longer available.");
+        const hasNotes = versioned.definition.parameters.some(field => field.id === "notes" && field.dataType === "text");
+        const values = { ...versioned.values, status, ...(hasNotes ? { notes: notes.trim() } : {}) };
+        validateVersionedValues(versioned.definition, values);
+        await saveOperationalRecord("defaultTrackingEntries", { ...versioned, values, updatedAt });
+      } else {
+        await saveOperationalRecord("attendance", { ...entry, status, notes: notes.trim(), updatedAt });
+      }
+      toast.success("Attendance updated.");
+      setEditing(false);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not save attendance.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (editing && entry) return <Modal open title={`Edit attendance · ${employeeName}`} description={displayDate(date)}
+    onClose={() => setEditing(false)} onBeforeClose={() => !saving}>
+    <form className="record-form" onSubmit={save}>
+      <EntryWindowNotice record={entry} date={date} />
+      <fieldset disabled={window.locked || saving} className="metric-form-fields">
+        <Field label="Attendance" required>
+          <select required value={status} onChange={event => setStatus(event.target.value === "Absent" ? "Absent" : "Present")}>
+            <option>Present</option><option>Absent</option>
+          </select>
+        </Field>
+        {(!versioned || versioned.definition.parameters.some(field => field.id === "notes" && field.dataType === "text")) &&
+          <Field label="Notes"><textarea rows={2} maxLength={2000} value={notes} onChange={event => setNotes(event.target.value)} /></Field>}
+      </fieldset>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="form-actions">
+        <Button type="button" variant="secondary" disabled={saving} onClick={() => setEditing(false)}>Cancel</Button>
+        <Button type="submit" disabled={saving || window.locked}>{saving ? "Saving…" : "Save changes"}</Button>
+      </div>
+    </form>
+  </Modal>;
+
+  return <Modal open title={title} description="Saved attendance for this employee." onClose={onClose}>
+    <dl className="details">
+      <div><dt>Employee</dt><dd>{employeeName}</dd></div>
+      <div><dt>Date</dt><dd>{displayDate(date)}</dd></div>
+      <div><dt>Attendance</dt><dd><Badge>{entry?.status ?? "Not recorded"}</Badge></dd></div>
+      {entry?.notes && <div><dt>Notes</dt><dd>{entry.notes}</dd></div>}
+      {entry && definition && defaultExtraParameters(definition).map(field => (
+        <div key={field.id}><dt>{field.name}</dt><dd>{defaultTrackingValue(versioned?.values[field.id] ?? entry.trackingValues?.[field.id], field.dataType, field.unit)}</dd></div>
+      ))}
+    </dl>
+    <RecordViewActions record={entry} onClose={onClose}
+      onEdit={entry && editable ? () => { setStatus(entry.status); setNotes(entry.notes ?? ""); setError(""); setEditing(true); } : undefined}
+      onDelete={entry && editable ? () => deleteOperationalRecord(entry.versionedEntryId ? "defaultTrackingEntries" : "attendance", entry.versionedEntryId ?? entry.id) : undefined}
+      deleteTitle={`Delete attendance for ${employeeName} on ${displayDate(date)}?`} />
+  </Modal>;
+}
+
 function AttendanceDayView({projectId,date,entries,people,rosterKnown}:{projectId:string;date:string;entries:TechnicalAttendance[];people:AttendancePerson[];rosterKnown:boolean}) {
   const { db } = useStore();
   const employees = new Map(people.map(e => [e.id,e]));

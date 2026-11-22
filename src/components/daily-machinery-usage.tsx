@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "./date-input";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
@@ -18,6 +19,7 @@ import {
 import { useStore } from "./store";
 import { DashboardStandingDateRange, openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
+import { RecordTimestamps } from "./record-view-actions";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { SmartSelect } from "./smart-select";
 import { useDailyMachineryFleet } from "./use-daily-machinery-fleet";
@@ -147,6 +149,7 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
     {view && <Modal open title={`${config.name} · ${displayDate(view.date)}`} onBeforeClose={() => !deleting} onClose={() => setView(null)} className="machinery-usage-modal">
       <MachineUsageReadOnly projectId={projectId} date={view.date} recordId={view.focusRecordId}
         showDelete={!view.focusRecordId && view.rows.length > 1 ? canDelete : undefined} onDelete={openDelete} />
+      <RecordTimestamps record={focusedRecord} />
       <div className="form-actions machinery-usage-detail-footer">
         {focusedRecord && canDelete(focusedRecord) && <Button type="button" variant="secondary" className="machinery-usage-delete"
           onClick={() => openDelete(focusedRecord)}>Delete record</Button>}
@@ -269,9 +272,8 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, sheets, fleet, onC
     </> : <form onSubmit={save} className="record-form machinery-entry-form">
       <EntryWindowNotice record={draft.saved} date={date} />
       <div className="machinery-entry-fields">
-        <Field label="Date" required><input type="date" value={date} required readOnly={!!sheet}
-          {...(sheet ? {} : entryWindow.dateProps)}
-          onChange={event => { setDate(event.target.value); setDraft(blankRow()); pendingId.current = newId(); setError(""); }} /></Field>
+        <Field label="Date" required><DateInput value={date} required {...entryWindow.dateProps} readOnly={!!sheet || entryWindow.dateProps.readOnly}
+          onChange={day => { setDate(day); setDraft(blankRow()); pendingId.current = newId(); setError(""); }} /></Field>
         <Field label="Machine" required><SmartSelect value={draft.machineId} disabled={!!sheet}
           onChange={event => {
             const selected = available.find(machine => machine.machineId === event.target.value);

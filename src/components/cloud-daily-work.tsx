@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "./date-input";
 import { SmartSelect } from "./smart-select";
 import { useTabMotion } from "./interaction-motion";
 import { recordDefinition } from "@/lib/versioned-tracking";
@@ -373,7 +374,8 @@ function WorkLogForm({
         {entryNotice && <p className="hint" role="status">{entryNotice}</p>}
         <fieldset className="form-fields entry-window-fields" disabled={window.locked}>
           <Field label="Date" required error={errors.date?.message}>
-            <input type="date" {...window.dateProps} {...register("date", { required: true })} />
+            <DateInput required {...window.dateProps} value={workDate ?? ""}
+              onChange={day => setValue("date", day, { shouldDirty: true, shouldValidate: true })} />
           </Field>
           <Field label="Activity" required error={errors.activityId?.message}>
             <SmartSelect

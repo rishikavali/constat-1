@@ -600,6 +600,7 @@ export function recordedMaterialStock(
   db: Database,
   site: string,
   id: DefaultMetricId,
+  through = "",
 ) {
   if (!["steel", "cement", "fine-aggregate", "coarse-aggregate"].includes(id))
     return [];
@@ -608,7 +609,7 @@ export function recordedMaterialStock(
     { unit: string; received: number; consumed: number; count: number }
   >();
   const add = (unit: string, type: string, quantity: number) => {
-    if (!["Received", "Consumed"].includes(type)) return;
+    if (!["Received", "Consumed"].includes(type) || !Number.isFinite(quantity) || quantity < 0) return;
     const group = groups.get(unit) ?? {
       unit,
       received: 0,
@@ -620,15 +621,17 @@ export function recordedMaterialStock(
     groups.set(unit, group);
   };
   for (const row of legacyMetricRecords(db, site, id)) {
-    const r = row as unknown as { type: string; quantity: number };
-    add(
-      coreParameters(id).find((p) => p.id === "quantity")!.unit,
-      r.type,
-      r.quantity,
-    );
+    if ("quantity" in row && "type" in row && "date" in row && typeof row.quantity === "number" &&
+        typeof row.type === "string" && (!through || String(row.date) <= through)) {
+      const saved = recordDefinition(row, defaultMetricConfiguration(db, site, id));
+      const unit = row.trackingDefinition
+        ? saved.parameters.find(p => p.id === "quantity" && p.dataType === "number")?.unit
+        : coreParameters(id).find(p => p.id === "quantity")?.unit;
+      if (unit !== undefined) add(unit, row.type, row.quantity);
+    }
   }
   for (const entry of db.defaultTrackingEntries.filter(
-    (e) => e.projectId === site && e.metricId === id,
+    (e) => e.projectId === site && e.metricId === id && (!through || e.date <= through),
   )) {
     const p = entry.definition.parameters.find(
       (p) => p.id === "quantity" && p.dataType === "number",

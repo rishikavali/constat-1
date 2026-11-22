@@ -32,13 +32,13 @@ export type CloudCollection = Exclude<
   | "machines"
   | "workActivities"
   | "workLogs"
-  | "attendance"
   | "workItemRateEvents"
 >;
 
 export const collectionDomain: Record<CloudCollection, CloudDomain> = {
   diesel: "costs",
   employees: "workforce",
+  attendance: "workforce",
   labour: "workforce",
   transactions: "materials",
   storeItems: "materials",
@@ -464,6 +464,15 @@ export async function saveCloudRecord<K extends CloudCollection>(
         : supabase.from("technical_employees").insert(payload);
       return employeeFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
     }
+    case "attendance": {
+      if (!exists) throw new Error("Mark new attendance using the daily attendance form.");
+      const value = record as RecordFor<"attendance">;
+      const result = await supabase.from("technical_attendance")
+        .update({ status: value.status === "Present" ? "present" : "absent", notes: optional(value.notes) })
+        .eq("id", value.id).eq("organization_id", organizationId).eq("project_id", value.projectId)
+        .select("*").single();
+      return attendanceFromRow(await resultOrThrow(result)) as RecordFor<K>;
+    }
     case "labour": {
       const value = record as RecordFor<"labour">;
       const payload = {
@@ -681,6 +690,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
 
 const collectionTable = {
   employees: "technical_employees",
+  attendance: "technical_attendance",
   labour: "labour_attendance",
   transactions: "material_transactions",
   storeItems: "store_items",
@@ -707,7 +717,7 @@ export async function deleteCloudRecord(
   if (collection === "customTrackingEntries" || collection === "trackingWorkspaces")
     throw new Error("Custom Tracking history cannot be deleted.");
   if (collection === "defaultTrackingEntries") {
-    if (metricId !== MACHINERY_USAGE_METRIC && metricId !== "daily-work-notes" && metricId !== "stores")
+    if (metricId !== MACHINERY_USAGE_METRIC && metricId !== "daily-work-notes" && metricId !== "stores" && metricId !== "attendance")
       throw new Error("This tracking record cannot be deleted.");
     const { data, error } = await supabase.from("default_tracking_entries").delete()
       .eq("id", id).eq("organization_id", organizationId).eq("project_id", projectId)

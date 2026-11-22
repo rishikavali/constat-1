@@ -18,7 +18,7 @@ test("machine and diesel compact forms save without photos and persist calculate
   await expect(page.locator(".machinery-records-table")).toContainText("QA compact pump");
   await page.locator(".machinery-records-table tbody tr").filter({ hasText: "QA compact pump" })
     .getByRole("button", { name: /View/ }).click();
-  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Edit machine" }).click();
+  await page.getByRole("dialog", { name: "QA compact pump" }).getByRole("button", { name: "Edit record" }).click();
   const machineEdit = page.getByRole("dialog", { name: "Edit machine" });
   await machineEdit.getByRole("textbox", { name: /Registration \/ identification/ }).fill("QA-01");
   await machineEdit.getByRole("button", { name: "Save changes" }).click();
@@ -40,7 +40,7 @@ test("machine and diesel compact forms save without photos and persist calculate
   await expect(row).toContainText("₹4,275");
   await page.setViewportSize({ width: 390, height: 844 });
   await row.getByRole("button", { name: /View/ }).click();
-  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Edit record" }).click();
+  await page.getByRole("dialog", { name: /Diesel entry ·/ }).getByRole("button", { name: "Edit record" }).click();
   const dieselEdit = page.getByRole("dialog", { name: "Edit diesel" });
   await expect(dieselEdit.getByRole("spinbutton", { name: /Rate/ })).toHaveValue("95");
   await dieselEdit.getByRole("spinbutton", { name: /Rate/ }).fill("100");

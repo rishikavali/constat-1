@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { businessDay } from "../../src/lib/entry-edit-window";
-import { shiftDay } from "../../src/lib/format";
+import { displayDate, shiftDay } from "../../src/lib/format";
 import { setReportingPreset } from "./helpers";
 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII=", "base64");
@@ -16,7 +16,8 @@ test("mobile expense register keeps bills, legacy details and period-filtered to
   await page.evaluate(({ latest, older }) => {
     const key = "constat.database.v1";
     const db = JSON.parse(localStorage.getItem(key)!);
-    const expense = db.accounts.find((row: { type: string }) => row.type === "Expense");
+    const expense = db.accounts.find((row: { id: string }) => row.id === "account-expense");
+    db.accounts = [expense];
     expense.date = latest;
     db.accounts.push({ ...expense, id: "expense-older", entryNumber: "SITE-0003", date: older,
       description: "Old transport expense", amount: 200, photo: "", reference: "LEGACY-02" });
@@ -35,7 +36,7 @@ test("mobile expense register keeps bills, legacy details and period-filtered to
   const oldRow = table.getByRole("row", { name: /Old transport expense/ });
   await expect(oldRow.getByRole("cell").nth(4)).toHaveText("—");
   await oldRow.getByRole("button", { name: "View expense SITE-0003" }).press("Enter");
-  const details = page.getByRole("dialog", { name: "Expense details" });
+  const details = page.getByRole("dialog", { name: /^Expense ·/ });
   await expect(details).toContainText("LEGACY-02");
   await expect(details.getByRole("img")).toHaveCount(0);
   await details.locator(".record-view-actions").getByRole("button", { name: "Close" }).click();
@@ -64,8 +65,8 @@ test("recording without categories requires a valid bill and keeps the draft on 
   await page.getByRole("button", { name: "Record expense" }).first().click();
   const form = page.getByRole("dialog", { name: "Record expense" });
   const save = form.getByRole("button", { name: "Save expense" });
-  await expect(form.getByLabel("Date", { exact: false })).toHaveValue(businessDay());
-  await expect(form.locator("input")).toHaveCount(4);
+  await expect(form.getByRole("textbox", { name: /^Date/ })).toHaveValue(displayDate(businessDay()));
+  await expect(form.locator("fieldset .field")).toHaveCount(4);
   await form.getByLabel("Amount (₹)").fill("-1200");
   await form.getByLabel("Description").fill("Centring crew travel");
   await expect(save).toBeDisabled();

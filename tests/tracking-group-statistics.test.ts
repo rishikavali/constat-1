@@ -5,7 +5,7 @@ import { createSeed } from "@/lib/seed";
 import { kolkataDay } from "@/lib/dashboard-date-range";
 import { attendanceDayOverview, attendancePeriodOverview } from "@/lib/attendance-overview";
 import { workforceAttendanceRows } from "@/lib/workforce-overview";
-import { shiftDay } from "@/lib/format";
+import { displayDate, shiftDay } from "@/lib/format";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
 import {
   customMetricSummaries,
@@ -608,7 +608,9 @@ describe("tracking group summaries", () => {
     expect(cementCard).not.toContain("Received (bags)");
     expect(cementCard).not.toContain("No records for this period.");
     expect(steelCard).toContain("No records for this period.");
-    expect(steelCard).not.toContain("<dl");
+    expect(steelCard).not.toContain("<dt>Received</dt>");
+    expect(visibleText(steelCard)).toContain("Unavailable · tonnes");
+    expect(visibleText(cementCard)).toContain(`Stock as of ${displayDate(now)}0 bags`);
     expect(customCard).toContain('href="/custom-tracking/moisture?period=Today">Moisture reading');
     expect(customCard).toContain("Quantity (m³)");
     expect(customCard).toContain("<dt>Hours</dt>");

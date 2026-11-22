@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "./date-input";
 import { useState } from "react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
@@ -70,8 +71,7 @@ export function CustomMaterialRecordsPage({ definition }: { definition: CustomTr
         notes={entryParameterValues(view).notes}
         additional={(view.definition?.parameters ?? definition.parameters ?? [])
           .filter(field => !["type", "quantity", "supplier", "reference", "notes"].includes(field.id) && entryParameterValues(view)[field.id]?.trim())
-          .map(field => ({ label: recordedFieldLabel(field), value: entryParameterValues(view)[field.id] }))}
-        createdAt={view.createdAt} updatedAt={view.updatedAt} />
+          .map(field => ({ label: recordedFieldLabel(field), value: entryParameterValues(view)[field.id] }))} />
       <RecordViewActions record={view} onClose={() => setView(null)}
         onEdit={writable ? () => { setEditing(view); setView(null); } : undefined} />
     </Modal>}
@@ -115,7 +115,7 @@ function CustomMaterialEntryForm({ definition, entry, onClose }: {
     finally { setSaving(false); }
   }
   const fields = [
-    { id: "date", node: <Field label="Date" required><input type="date" required {...window.dateProps} value={date} onChange={event => setDate(event.target.value)} /></Field> },
+    { id: "date", node: <Field label="Date" required><DateInput required {...window.dateProps} value={date} onChange={setDate} /></Field> },
     { id: "type", node: <Field label="Transaction type" required><SmartSelect value={values.type ?? "Received"} onChange={event => update("type", event.target.value)}><option value="Received">Received</option><option value="Consumed">Consumed</option></SmartSelect></Field> },
     { id: "quantity", node: <Field label={`Quantity${unit ? ` (${unit})` : ""}`} required><input type="number" inputMode="decimal" min="0.000001" step="any" required placeholder="Enter quantity" value={values.quantity ?? ""} onChange={event => update("quantity", event.target.value)} />
       <MaterialStockPreview available={available} draft={values.type === "Consumed" ? values.quantity : undefined} savedContribution={oldContribution} unit={unit} maximum={1e12} /></Field> },
@@ -134,7 +134,8 @@ function CustomMaterialEntryForm({ definition, entry, onClose }: {
                 ? values[field.id] : inlineDropdownValue(choice)}>{choice.label}</option>;
             })}
           </SmartSelect>
-          : <input type={field.dataType === "number" ? "number" : "date"} step={field.dataType === "number" ? "any" : undefined}
+          : field.dataType === "date" ? <DateInput label={recordedFieldLabel(field)} required={field.required} value={values[field.id] ?? ""} onChange={day => update(field.id, day)} />
+          : <input type="number" step="any"
             required={field.required} value={values[field.id] ?? ""} onChange={event => update(field.id, event.target.value)} />}
       </Field> })),
   ];

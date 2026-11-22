@@ -43,7 +43,7 @@ export const operationTitles: Record<OperationKind, [string, string, string]> =
       "Concrete Entry",
     ],
   };
-export function relationName(db: Database, key: string, value: string) {
+export function relationName(db: Database, key: string, value: string, projectId?: string) {
   const rows =
     key === "storeItemId"
       ? db.storeItems
@@ -53,14 +53,14 @@ export function relationName(db: Database, key: string, value: string) {
           ? db.accountCategories
           : key === "machineId"
             ? db.machines
-            : [];
-  const found = rows.find((r) => r.id === value);
+            : key === "employeeId" ? db.employees : [];
+  const found = rows.find((r) => r.id === value && (!projectId || r.projectId === projectId));
   return found
     ? found.name +
         ("specification" in found && found.specification
           ? ` · ${found.specification}`
           : "")
-    : value || "—";
+    : projectId && value ? "Saved selection unavailable" : value || "—";
 }
 export function storeUsageQuantity(db: Database, quantity: string, storeItemId: string) {
   if (quantity === "") return "—";

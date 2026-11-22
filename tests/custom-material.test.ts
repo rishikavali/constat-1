@@ -3,8 +3,9 @@ import { createSeed } from "@/lib/seed";
 import { Repository } from "@/lib/repository";
 import { customMetricSnapshot, type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/custom-tracking";
 import { customMaterialStock, isCustomMaterial } from "@/lib/custom-material";
+import { siteTrackingWorkspace } from "@/lib/tracking-workspace";
 import { visibleTrackingGroups } from "@/lib/tracking-group-navigation";
-import { groupMetricStatistics } from "@/lib/tracking-group-statistics";
+import { groupMetricStatistics, materialClosingStock } from "@/lib/tracking-group-statistics";
 
 const site = "project-demo";
 const stamp = "2026-11-18T08:00:00.000Z";
@@ -27,6 +28,30 @@ const entry = (id: string, type: string, quantity: string, date: string): Custom
 });
 
 describe("site-created material tracking", () => {
+  it("uses prior movements for closing stock, keeping historical units and zero balances separate", () => {
+    const db = createSeed("data:image/png;base64,test");
+    db.customTrackingDefinitions.push(material);
+    db.trackingWorkspaces.push({ ...siteTrackingWorkspace(db, site), customItems: [{ definitionId: material.id, group: "Materials" }] });
+    const kilograms = { ...material, parameters: material.parameters!.map(field =>
+      field.id === "quantity" ? { ...field, unit: "kg" } : field) };
+    db.customTrackingEntries.push(
+      entry("opening", "Received", "15", "2026-11-01"),
+      entry("consumption", "Consumed", "4", "2026-11-17"),
+      { ...entry("kg-received", "Received", "5", "2026-11-17"), definition: customMetricSnapshot(kilograms) },
+      { ...entry("kg-used", "Consumed", "5", "2026-11-18"), definition: customMetricSnapshot(kilograms) },
+      entry("future", "Received", "10", "2026-11-19"),
+      { ...entry("other-site-receipt", "Received", "500", "2026-11-18"), projectId: "other-site" },
+    );
+    const item = visibleTrackingGroups(db, site, null, true).flatMap(group => group.items)
+      .find(metric => metric.id === `custom:${material.id}`)!;
+    expect(groupMetricStatistics(db, site, item, "2026-11-18", "2026-11-18").values)
+      .toContainEqual({ key: "net:kg", label: "Net movement", unit: "kg", value: -5 });
+    expect(materialClosingStock(db, site, item, "2026-11-18", "2026-11-01"))
+      .toEqual([{ unit: "running ft", balance: 11 }, { unit: "kg", balance: 0 }]);
+    expect(materialClosingStock(db, site, item, "2026-11-18", "2026-11-19")).toEqual([]);
+    expect(materialClosingStock(db, site, item, "2026-10-31", null)).toEqual([{ unit: "running ft", balance: null }]);
+  });
+
   it("persists the sidebar item, period summaries, receipts, consumption, and site isolation", () => {
     let saved: string | null = null;
     const repo = new Repository({ read: () => saved, write: value => { saved = value; } });
