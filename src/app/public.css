@@ -1983,100 +1983,6 @@
   font-weight: 650;
   text-align: right;
 }
-.light-features {
-  padding-block: 48px;
-  background: #f7f7f5;
-}
-.light-feature-grid {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: start;
-  justify-items: center;
-  gap: 56px 36px;
-  overflow: hidden;
-  padding: 64px 38px 46px;
-  background-image: url("/images/constat-feature-bridge-background.png");
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: cover;
-}
-.light-feature-grid article {
-  position: relative;
-  z-index: 1;
-  width: min(100%, 324px);
-  align-self: start;
-  padding: 32px 22px 19px;
-  background: #fff;
-  box-shadow: 0 8px 22px rgba(17, 17, 17, 0.12);
-}
-.light-feature-icon-area {
-  position: absolute;
-  top: -20px;
-  left: 22px;
-  z-index: 2;
-  width: 40px;
-  height: 40px;
-}
-.light-feature-icon-tile {
-  position: relative;
-  z-index: 3;
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #deded9;
-  background: #fff;
-  box-shadow: 0 7px 18px rgba(17, 17, 17, 0.17);
-  transform: translateY(-1px);
-  transition:
-    transform 180ms ease,
-    box-shadow 180ms ease;
-}
-.light-feature-icon-tile svg {
-  color: #555;
-}
-@media (hover: hover) and (pointer: fine) {
-  .light-feature-grid article:hover .light-feature-icon-tile {
-    transform: translateY(-4px);
-    box-shadow: 0 10px 24px rgba(17, 17, 17, 0.21);
-  }
-}
-.light-feature-grid h3 {
-  margin-bottom: 10px;
-}
-.light-feature-grid p {
-  color: #666;
-  font-size: 13px;
-  line-height: 1.7;
-}
-.custom-tracking-note {
-  display: flex;
-  grid-column: 1 / -1;
-  align-items: center;
-  justify-self: center;
-  gap: 28px;
-  width: fit-content;
-  max-width: 100%;
-  margin-top: 0;
-  padding: 20px 24px;
-  border-top: 1px solid #d8d8d3;
-  border-bottom: 1px solid #d8d8d3;
-  background: #242424;
-}
-.custom-tracking-note h3 {
-  margin: 0;
-  flex: 0 0 auto;
-  font-size: 14px;
-  color: #fff;
-}
-.custom-tracking-note p {
-  color: #d5d5d2;
-  font-size: 13px;
-  line-height: 1.65;
-}
 .light-benefits {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2799,11 +2705,6 @@
   .sample-dashboard-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .light-feature-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 52px 26px;
-    padding: 60px 26px 42px;
-  }
   .start-now {
     grid-template-columns: 1fr;
     gap: 28px;
@@ -2850,9 +2751,6 @@
     align-items: stretch;
     gap: 42px;
     padding: 12px 7% 55px;
-  }
-  .light-features {
-    padding-block: 36px;
   }
   .public-pricing-intro {
     padding-top: 24px;
@@ -2993,26 +2891,6 @@
   .sample-dashboard-details > section {
     padding: 18px 16px;
   }
-  .light-feature-grid {
-    grid-template-columns: 1fr;
-    gap: 48px;
-    padding: 56px 18px 38px;
-  }
-  .light-feature-grid article {
-    padding: 32px 20px 18px;
-  }
-  .light-feature-icon-area {
-    left: 20px;
-  }
-  .light-feature-grid h3 {
-    font-size: 15px;
-  }
-  .custom-tracking-note {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 18px;
-  }
   .light-benefits,
   .product-view {
     grid-template-columns: 1fr;
@@ -3103,21 +2981,9 @@
   }
 }
 
-@media (max-width: 420px) {
-  .light-feature-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .hero-construction-visual > .hero-rotation-image {
     transition: none;
-  }
-  .light-feature-icon-tile {
-    transition: none;
-  }
-  .light-feature-grid article:hover .light-feature-icon-tile {
-    transform: none;
   }
 }
 
@@ -3264,46 +3130,8 @@
     max-width: clamp(720px, 47.6vw, 1200px);
     margin-bottom: clamp(38px, 2.5vw, 64px);
   }
-  .landing-page .light-features {
-    padding-block: clamp(48px, 3.2vw, 80px);
-  }
-  .landing-page .light-feature-grid {
-    gap: clamp(56px, 3.7vw, 95px) clamp(36px, 2.4vw, 62px);
-    padding: clamp(64px, 4.2vw, 108px) clamp(38px, 2.5vw, 64px)
-      clamp(46px, 3vw, 78px);
-  }
-  .landing-page .light-feature-grid article {
-    width: min(100%, clamp(324px, 21.5vw, 550px));
-    padding: clamp(32px, 2.1vw, 54px) clamp(22px, 1.45vw, 37px)
-      clamp(19px, 1.25vw, 32px);
-  }
-  .landing-page .light-feature-icon-area,
-  .landing-page .light-feature-icon-tile {
-    width: clamp(40px, 2.65vw, 68px);
-    height: clamp(40px, 2.65vw, 68px);
-  }
-  .landing-page .light-feature-icon-area {
-    top: clamp(-34px, -1.32vw, -20px);
-    left: clamp(22px, 1.45vw, 37px);
-  }
-  .landing-page .light-feature-icon-tile svg {
-    width: clamp(20px, 1.32vw, 34px);
-    height: clamp(20px, 1.32vw, 34px);
-  }
-  .landing-page .light-feature-grid h3,
   .landing-page .how-constat-steps h3 {
     font-size: clamp(17px, 1.12vw, 29px);
-  }
-  .landing-page .light-feature-grid p,
-  .landing-page .custom-tracking-note p {
-    font-size: clamp(13px, 0.86vw, 22px);
-  }
-  .landing-page .custom-tracking-note h3 {
-    font-size: clamp(14px, 0.93vw, 24px);
-  }
-  .landing-page .custom-tracking-note {
-    gap: clamp(28px, 1.85vw, 47px);
-    padding: clamp(20px, 1.32vw, 34px) clamp(24px, 1.6vw, 41px);
   }
   .landing-page .how-constat-steps li {
     padding: clamp(28px, 1.85vw, 47px);

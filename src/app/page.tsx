@@ -6,11 +6,10 @@ import {
   CircleAlert,
   Fuel,
   Hammer,
-  Package,
   Users,
-  Wallet,
 } from "lucide-react";
 import { HeroGraphic } from "@/components/hero-graphic";
+import { LandingFeatureExplorer } from "@/components/landing-feature-explorer";
 import { LandingNav } from "@/components/landing-nav";
 import { PublicBrand } from "@/components/public-brand";
 import { PolicyLinks } from "@/components/policy-links";
@@ -18,15 +17,6 @@ import { PolicyLinks } from "@/components/policy-links";
 export const metadata: Metadata = {
   title: "ConStat — Construction Operations Tracker",
 };
-
-const features = [
-  [Fuel, "Machinery", "Track diesel and machine records."],
-  [Users, "Workforce", "Record employees and labour."],
-  [Package, "Materials", "Know what came in and what was used."],
-  [Wallet, "Accounts", "Record and review site expenses."],
-  [Hammer, "Work Log", "Record quantities in Work Sheet and site notes in Work Diary."],
-  [CircleAlert, "Site Operations", "Record store usage and follow up on site issues."],
-] as const;
 
 const sampleDashboardStats = [
   [Fuel, "Diesel filled", "184 L", "Sample day"],
@@ -64,32 +54,7 @@ export default function Landing() {
           <HeroGraphic priority />
         </section>
 
-        <section id="features" className="landing-section light-features">
-          <div className="light-section-heading">
-            <span className="eyebrow">WHAT CONSTAT TRACKS</span>
-            <h2>Everything happening on site. One place.</h2>
-          </div>
-          <div className="light-feature-grid">
-            {features.map(([Icon, title, copy]) => (
-              <article key={title}>
-                <div className="light-feature-icon-area" aria-hidden="true">
-                  <span className="light-feature-icon-tile">
-                    <Icon size={22} strokeWidth={1.6} />
-                  </span>
-                </div>
-                <h3>{title}</h3>
-                <p>{copy}</p>
-              </article>
-            ))}
-            <div className="custom-tracking-note">
-              <h3>Manage Tracking Metrics</h3>
-              <p>
-                Every site works differently. Add site-specific parameters and
-                choose which numeric totals appear on your dashboard.
-              </p>
-            </div>
-          </div>
-        </section>
+        <LandingFeatureExplorer />
 
         <section
           className="landing-section how-constat"
