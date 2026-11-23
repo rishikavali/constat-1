@@ -300,7 +300,7 @@ test("machinery and employee registry CRUD on a newly created demo site", async 
   await expect(page.locator(".empty")).toBeVisible();
   await navigate(page, "/employees");
   await page
-    .getByRole("button", { name: "Add employee", exact: true })
+    .getByRole("button", { name: "Add technical employee", exact: true })
     .first()
     .click();
   await form(page, {
@@ -309,20 +309,21 @@ test("machinery and employee registry CRUD on a newly created demo site", async 
   });
   await page.getByRole("button", { name: "Save record", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("button", { name: "Actions for Test Engineer" }).click();
-  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "View Test Engineer" }).click();
+  const employee = page.getByRole("dialog", { name: "Test Engineer" });
+  await employee.getByRole("button", { name: "Edit record" }).click();
   await form(page, { Designation: "Senior Quality Specialist" });
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await employee.locator(".record-view-actions").getByRole("button", { name: "Close" }).click();
   await navigate(page, "/attendance");
   await page.getByRole("button", { name: "Mark attendance", exact: true }).first().click();
   await page.getByRole("button", { name: "Mark all present" }).click();
   await page.getByRole("button", { name: "Save attendance" }).click();
   await navigate(page, "/employees");
-  await page.getByRole("button", { name: "Actions for Test Engineer" }).click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "View Test Engineer" }).click();
+  await employee.getByRole("button", { name: "Delete record" }).click();
   await confirm(page);
-  await expect(page.getByText("Employees with attendance history cannot be deleted. Mark them inactive instead to preserve the record.")).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toContainText("This employee has attendance history. Mark the employee inactive to keep those records.");
   await navigate(page, "/attendance");
   await setReportingPreset(page, "All time");
   await expect(page.locator(".attendance-days-table tbody tr").first()).toBeVisible();

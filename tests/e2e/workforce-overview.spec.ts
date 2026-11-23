@@ -73,7 +73,7 @@ for (const width of [1440, 390]) {
     const footer = table.locator("tfoot");
     const labour = page.getByRole("region", { name: "Labour", exact: true });
     const stats = labour.locator("dd");
-    await expect(table.getByRole("columnheader")).toHaveText(["Sl. No.", "Employee", "Category", "Present (days)", "Absent (days)"]);
+    await expect(table.getByRole("columnheader")).toHaveText(["Sl. No.", "Employee", "Designation", "Category", "Present (days)", "Absent (days)"]);
     await expect(body.locator("td:first-child")).toHaveText(["1", "2", "3", "4", "5"]);
     await expect(body.locator(".workforce-overview-category")).toHaveText(["Technical", "Technical", "Non-technical", "Non-technical", "Non-technical"]);
     await expect(body.getByText("Arjun Patel", { exact: true })).toHaveCount(0);

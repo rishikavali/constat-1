@@ -211,7 +211,9 @@ describe("tracking group summaries", () => {
     expect(workforce).toContain("Technical");
     expect(workforce).toContain('href="/labour?period=Today"');
     expect(workforce).not.toContain("View labour records");
-    expect(workforce).not.toContain('href="/employees"');
+    expect(workforce).toContain('href="/employees">Current active employees');
+    expect(workforce).toContain('href="/employees?category=technical&amp;status=active"');
+    expect(workforce).toContain("Current roster · independent of selected period");
     expect(workforce).toContain("Present (days)");
     expect(workforce).toContain("Absent (days)");
     expect(workforce).toContain("person-days");

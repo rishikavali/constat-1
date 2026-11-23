@@ -25,6 +25,8 @@ const state = vi.hoisted(() => ({
   reportingFrom: "",
   reportingTo: "",
   reportingPreset: "Today",
+  trackingMetricIds: null as string[] | null,
+  trackingViewMetricIds: null as string[] | null,
   workspace: { authUser: null },
 }));
 vi.mock("../src/components/store", () => ({ useStore: () => state }));
@@ -39,6 +41,7 @@ vi.mock("../src/components/reporting-period", () => ({
   openReportingPeriodSelector: () => {},
 }));
 import { RecordsPage } from "../src/components/records";
+import { EmployeesPage } from "../src/components/employees";
 import { AttendancePage } from "../src/components/attendance";
 import { DailyExpensesPage } from "../src/components/daily-expenses";
 const site = "project-demo",
@@ -47,6 +50,8 @@ const text = (html: string) => html.replace(/<[^>]+>/g, "");
 beforeEach(() => {
   state.db = createSeed(photo);
   state.role = "Super Admin";
+  state.trackingMetricIds = null;
+  state.trackingViewMetricIds = null;
   state.reportingFrom = today();
   state.reportingTo = today();
   state.reportingPreset = "Today";
@@ -128,28 +133,20 @@ describe("revised tracking defaults", () => {
     expect(restored.hiddenGroups).toEqual([]);
     expect(restored.customItems[0].hidden).toBe(true);
   });
-  it("keeps technical and non-technical employee lists separate while attendance opens on daily records", () => {
+  it("shows the employee categories in separate tables on one page and attendance in daily records", () => {
     state.db.employees[0].name = "Technical fixture";
     state.db.employees[1] = {
       ...state.db.employees[1],
       name: "Nontechnical fixture",
       employeeType: "Non-Technical",
     };
-    const render = (employeeType: "Technical" | "Non-Technical") =>
-      text(
-        renderToStaticMarkup(
-          createElement(RecordsPage, {
-            kind: "employees",
-            projectId: site,
-            companyId: "company-demo",
-            employeeType,
-          }),
-        ),
-      );
-    expect(render("Technical")).toContain("Technical fixture");
-    expect(render("Technical")).not.toContain("Nontechnical fixture");
-    expect(render("Non-Technical")).toContain("Nontechnical fixture");
-    expect(render("Non-Technical")).not.toContain("Technical fixture");
+    const html = renderToStaticMarkup(createElement(EmployeesPage, { projectId: site, companyId: "company-demo" }));
+    const tables = html.match(/<table[\s\S]*?<\/table>/g) ?? [];
+    expect(tables).toHaveLength(2);
+    expect(tables[0]).toContain("Technical fixture");
+    expect(tables[0]).not.toContain("Nontechnical fixture");
+    expect(tables[1]).toContain("Nontechnical fixture");
+    expect(tables[1]).not.toContain("Technical fixture");
     const attendance = text(
       renderToStaticMarkup(createElement(AttendancePage, { projectId: site })),
     );
@@ -158,6 +155,19 @@ describe("revised tracking defaults", () => {
     expect(attendance).not.toContain("Technical employeesNon-technical employees");
     expect(attendance).toContain("Mark attendance");
     expect(attendance).not.toContain("Mark all present");
+  });
+  it("keeps a non-technical view grant separate from access to the technical register", () => {
+    state.db.employees[0].name = "Technical fixture";
+    state.db.employees[1].name = "Nontechnical fixture";
+    state.db.employees[1].employeeType = "Non-Technical";
+    state.role = "Employee";
+    state.trackingMetricIds = [];
+    state.trackingViewMetricIds = ["non-technical-employees"];
+    const html = renderToStaticMarkup(createElement(EmployeesPage, { projectId: site, companyId: "company-demo" }));
+    expect(html).toContain("Nontechnical fixture");
+    expect(html).not.toContain("Technical fixture");
+    expect(html).not.toContain("Add technical employee");
+    expect(html).not.toContain("Add non-technical employee");
   });
   it("preserves old employee classification, saves both types on one day and retains a saved zero labour count", () => {
     const r = repo(),

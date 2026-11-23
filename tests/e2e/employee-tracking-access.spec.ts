@@ -19,6 +19,7 @@ test("three tracking levels control record navigation and actions after refresh"
   await access.getByRole("button", { name: "Save tracking access" }).click();
   await page.getByRole("button", { name: "Open account menu" }).click();
   await page.getByRole("button", { name: "Logout" }).click();
+  await expect(page).toHaveURL(/\/login$/);
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Employee" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -30,7 +31,7 @@ test("three tracking levels control record navigation and actions after refresh"
   await setReportingPreset(page, "All time");
   await page.locator(".attendance-days-table tbody tr").first().getByRole("button", { name: "View record" }).click();
   await expect(page.locator(".attendance-day-view")).toBeVisible();
-  await expect(page.locator(".attendance-day-person").first()).not.toContainText("Employee details unavailable");
+  await expect(page.locator(".attendance-employee-table tbody tr").first()).not.toContainText("Employee details unavailable");
   await expect(page.getByRole("button", { name: "Edit record" })).toHaveCount(0);
   await page.goto("/work-log");
   await expect(page.getByRole("heading", { name: "Work Sheet" })).toBeVisible();
@@ -56,13 +57,14 @@ test("attendance edit can use its roster without Employees metric access", async
   await access.getByRole("button", { name: "Save tracking access" }).click();
   await page.getByRole("button", { name: "Open account menu" }).click();
   await page.getByRole("button", { name: "Logout" }).click();
+  await expect(page).toHaveURL(/\/login$/);
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Employee" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/attendance");
   await expect(page.getByRole("heading", { name: "Daily Attendance" })).toBeVisible();
   await page.getByRole("button", { name: "Mark attendance" }).click();
-  await expect(page.locator(".attendance-row").first()).toBeVisible();
+  await expect(page.locator(".attendance-employee-table tbody tr").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Mark all present" })).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
 });

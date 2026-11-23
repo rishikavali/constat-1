@@ -92,7 +92,7 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await expect(dialog).toHaveCount(0);
 
   await page.goto("/employees");
-  dialog = await openAdd(page, "Add employee");
+  dialog = await openAdd(page, "Add technical employee");
   await dialog.getByLabel("Name").fill(uniqueEmployee);
   await dialog.getByLabel("Designation").fill("Site Engineer");
   await dialog.getByLabel("Employee code").fill("ENG-1");
@@ -343,7 +343,7 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await login(page, employeeEmail, password);
   await page.goto("/employees");
   await expect(page.getByRole("heading", { name: "Tracking metric unavailable" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add employee" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Add (non-)?technical employee$/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Edit record" })).toHaveCount(0);
   await page.goto("/labour");
   await page.getByRole("button", { name: /Actions for labour count \/ day/ }).click();

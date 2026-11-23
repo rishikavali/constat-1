@@ -1,7 +1,7 @@
 "use client";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { businessDay } from "@/lib/entry-edit-window";
-import { employeeRegisterColumns, labourRegisterColumns } from "./records";
+import { labourRegisterColumns } from "./records";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -28,7 +28,7 @@ import { newId } from "@/lib/id";
 import { displayDate, inRange, money } from "@/lib/format";
 import { canWrite } from "@/lib/permissions";
 import { defaultTrackingCatalog } from "@/lib/default-tracking";
-import type { Collection } from "@/lib/models";
+import type { Collection, EmployeeType } from "@/lib/models";
 import { useStore } from "./store";
 import { Badge, Button, Modal, ModalDismiss, SearchInput, Table } from "./ui";
 import { relationName } from "./operation-config";
@@ -101,9 +101,8 @@ export function VersionedTrackingPage({
   const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
   const compactTarget = compactTrackingIds.has(id);
   const dated = datedTrackingIds.has(id);
-  const employeeRegister = id === "employees" || id === "non-technical-employees";
-  const workforceRegister = employeeRegister || id === "labour";
-  const workforceTableStyle = workforceRegister ? ` work-value-table workforce-register-table ${employeeRegister ? "employee-register-table" : "labour-register-table"}` : "";
+  const workforceRegister = id === "labour";
+  const workforceTableStyle = workforceRegister ? " work-value-table workforce-register-table labour-register-table" : "";
   const machineryTableStyle = id === "machinery" || id === "diesel" ? " work-value-table versioned-machinery-table" : "";
   const periodEntries = entries.filter(entry => (!dated || inRange(entry.date, from, to)) &&
     (!machineIdFilter || entry.values.machineId === machineIdFilter));
@@ -127,7 +126,7 @@ export function VersionedTrackingPage({
   ) && (trackingMetricIds === null || trackingMetricIds.includes(id));
   const consequences = trackingConsequences(config);
   const stock = isMaterialMetric(id) ? recordedMaterialStock(db, projectId, id) : [];
-  const addLabel = employeeRegister ? "Add employee" : id === "labour" ? "Record labour count" : "Add entry";
+  const addLabel = id === "labour" ? "Record labour count" : "Add entry";
   const addAction = writable && <Button onClick={() => setEditing("new")}>{addLabel}</Button>;
   const detailDb = view ? projectVersionedEntries(db) : db;
   const detailTitle = view && (isMaterialMetric(id) ? `${view.definition.name} entry`
@@ -141,7 +140,7 @@ export function VersionedTrackingPage({
   return (
     <div className={workforceRegister ? "workforce-register" : undefined}>
       <RegisterHeader title={config.name} description={config.description} dateControl={dated ? undefined : null} />
-      <RegisterToolbar action={addAction} search={<SearchInput value={search} onChange={setSearch} placeholder={employeeRegister ? `Search ${config.name.toLowerCase()}…` : "Search records…"} />} />
+      <RegisterToolbar action={addAction} search={<SearchInput value={search} onChange={setSearch} placeholder="Search records…" />} />
       {machineIdFilter && <div className="machinery-register-filter">
         <span>Machine: <strong>{relationName(db, "machineId", machineIdFilter, projectId)}</strong></span>
         <button className="text-link" type="button" onClick={removeMachineFilter}>Clear filter</button>
@@ -163,8 +162,7 @@ export function VersionedTrackingPage({
           { title: "Quantity", className: "numeric-column", render: (entry) =>
             entry.values.quantity?.trim() ? <strong>{number(Number(entry.values.quantity))}</strong> : "—" },
           { title: "Unit", className: "work-unit", render: (entry) => entry.definition.parameters.find((field) => field.id === "quantity")?.unit || "—" },
-        ] : employeeRegister ? employeeRegisterColumns((entry: VersionedTrackingEntry) => entry.values)
-          : id === "labour" ? labourRegisterColumns((entry: VersionedTrackingEntry) => ({
+        ] : id === "labour" ? labourRegisterColumns((entry: VersionedTrackingEntry) => ({
             date: entry.date,
             count: compatibleDailyLabour(entry) ? Number(entry.values.count) : undefined,
             notes: entry.values.notes,
@@ -294,17 +292,21 @@ export function VersionedTrackingPage({
     </div>
   );
 }
-function VersionedEntryForm({
+export function VersionedEntryForm({
   id,
   projectId,
   record,
   initialDate,
+  title,
+  employeeType,
   onClose,
 }: {
   id: DefaultMetricId;
   projectId: string;
   record?: VersionedTrackingEntry;
   initialDate?: string;
+  title?: string;
+  employeeType?: EmployeeType;
   onClose: () => void;
 }) {
   const { db, saveOperationalRecord } = useStore();
@@ -321,6 +323,8 @@ function VersionedEntryForm({
               .map((p) => [p.id, initialDate ?? businessDay()]),
           ),
           ...(isMaterialMetric(id) && definition.parameters.some((p) => p.id === "type") ? { type: "Received" } : {}),
+          ...(employeeType && definition.parameters.some(p => p.id === "employeeType" && p.dataType === "text") ? { employeeType } : {}),
+          ...(employeeType && definition.parameters.some(p => p.id === "status" && p.dataType === "text") ? { status: "Active" } : {}),
         },
     ),
     [error, setError] = useState(""),
@@ -409,7 +413,7 @@ function VersionedEntryForm({
     <Modal
       open
       onClose={onClose}
-      title={id === "diesel" ? record ? "Edit diesel entry" : "Record diesel" : `${record ? "Edit" : "Add"} ${definition.name}`}
+      title={title ?? (id === "diesel" ? record ? "Edit diesel entry" : "Record diesel" : `${record ? "Edit" : "Add"} ${definition.name}`)}
       description={id === "diesel" || id === "machinery" ? "* Required" : record ? "This record keeps its original fields and units." : "Saved changes apply only to this site."}
       className={materialLayout ? "compact-entry-modal material-entry-modal" : compactTarget ? `compact-entry-modal${id === "diesel" || id === "machinery" ? " machinery-entry-modal" : ""}` : undefined}
     >
@@ -423,7 +427,8 @@ function VersionedEntryForm({
             config={{
               ...definition,
               parameters: effectiveEntryParameters(definition, values).filter(p =>
-                id !== "diesel" || !["photo", "billPhoto", "notes"].includes(p.id)),
+                (id !== "diesel" || !["photo", "billPhoto", "notes"].includes(p.id)) &&
+                !(employeeType && p.id === "employeeType" && p.dataType === "text" && values.employeeType)),
             }}
             values={values}
             onChange={setValues}

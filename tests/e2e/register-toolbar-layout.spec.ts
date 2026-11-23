@@ -7,8 +7,7 @@ const registers = [
   ["/machinery", "Add machine", true],
   ["/daily-machinery-usage", "Record usage", true],
   ["/diesel", "Record diesel", true],
-  ["/employees", "Add employee", false],
-  ["/non-technical-employees", "Add employee", false],
+  ["/employees", "Add technical employee", false],
   ["/attendance", "Mark attendance", true],
   ["/labour", "Record labour count", true],
   ["/steel", "Add Steel Entry", true],
@@ -137,7 +136,8 @@ for (const width of [1440, 390, 320]) {
           await expect(header.getByRole("heading", { level: 1 }), path).toBeVisible();
           await expect(header.getByText("Records", { exact: true }), path).toBeVisible();
           const search = toolbar.getByRole("textbox");
-          const primary = toolbar.getByRole("button", { name: action, exact: true });
+          const employees = path === "/employees";
+          const primary = (employees ? page.locator(".employee-register-heading") : toolbar).getByRole("button", { name: action, exact: true });
           await expect(search, path).toBeVisible();
           await expect(primary, path).toBeVisible();
           const searchBox = (await toolbar.locator(".search-input").boundingBox())!;
@@ -146,7 +146,15 @@ for (const width of [1440, 390, 320]) {
           await expect(date, path).toHaveCount(hasDates ? 1 : 0);
           const inlineFilters = path.startsWith("/stores") || ["/issues", "/materials", "/work", "/concrete"].includes(path);
           const mayWrap = inlineFilters && width !== 1440;
-          if (!mayWrap) expect(Math.abs(searchBox.y + searchBox.height / 2 - primaryBox.y - primaryBox.height / 2), path).toBeLessThan(1);
+          if (employees) {
+            expect(primaryBox.y, path).toBeGreaterThan(searchBox.y + searchBox.height);
+            for (const heading of await page.locator(".employee-register-heading").all()) {
+              const title = (await heading.getByRole("heading").boundingBox())!;
+              const action = (await heading.getByRole("button").boundingBox())!;
+              expect(action.x, path).toBeGreaterThan(title.x);
+              expect(Math.abs(title.y + title.height / 2 - action.y - action.height / 2), path).toBeLessThan(1);
+            }
+          } else if (!mayWrap) expect(Math.abs(searchBox.y + searchBox.height / 2 - primaryBox.y - primaryBox.height / 2), path).toBeLessThan(1);
           else expect(primaryBox.y + primaryBox.height, path).toBeGreaterThanOrEqual(searchBox.y + searchBox.height);
           expect(searchBox.height, path).toBe(38);
           expect(primaryBox.height, path).toBeGreaterThanOrEqual(38);

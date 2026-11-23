@@ -37,6 +37,7 @@ import { Dashboard, InventoryPage } from "./dashboard";
 import { RegisterReportProvider } from "./report-export";
 import { DashboardTotalsPage } from "./dashboard-totals-page";
 import { RecordsPage } from "./records";
+import { EmployeesPage } from "./employees";
 import { AttendancePage } from "./attendance";
 import { DataManagement } from "./management";
 import { OperationsModule } from "./operations";
@@ -60,6 +61,7 @@ import { CloudBillingGate } from "./cloud-billing-gate";
 import { SidebarGroup } from "./sidebar-group";
 import { TrackingEntryGate } from "./tracking-access";
 import { trackingGroupIdFromPath, visibleTrackingGroups } from "@/lib/tracking-group-navigation";
+import { employeeRegisters } from "@/lib/employee-register";
 import { visibleWorkItems } from "@/lib/work-item-selection";
 import { searchSidebarGroups, trackingSearchEmptyMessage } from "@/lib/sidebar-search";
 import {
@@ -101,12 +103,7 @@ const groups = [
   {
     label: "WORKFORCE",
     items: [
-      { href: "/employees", label: "Technical Employees", icon: Users },
-      {
-        href: "/non-technical-employees",
-        label: "Non-Technical Employees",
-        icon: Users,
-      },
+      { href: "/employees", label: "Employees", icon: Users },
       { href: "/attendance", label: "Daily Attendance", icon: ClipboardCheck },
       { href: "/labour", label: "Labour Count / Day", icon: HardHat },
     ],
@@ -149,6 +146,7 @@ export function AppShell() {
   const { db, ready, error, mode, user, selection, selectWorkspace, role, trackingViewMetricIds, trackingMetricIds } =
     useStore();
   const pathname = usePathname();
+  const employeesPage = pathname === "/employees" || pathname === "/non-technical-employees";
   const { companyId: selectedCompany, projectId: selectedProject } = selection;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileViewport, setMobileViewport] = useState(false);
@@ -349,16 +347,22 @@ export function AppShell() {
   const searchValue =
     groupSearch.projectId === projectId ? groupSearch.value : "";
   const activeGroupId = trackingGroupIdFromPath(pathname);
+  const trackingGroups = visibleTrackingGroups(db, projectId, trackingViewMetricIds ?? trackingMetricIds, role === "Super Admin");
+  const isEmployeeRegister = (item: { id: string }) => employeeRegisters.some(register => register.id === item.id);
+  const employeeGroups = trackingGroups.filter(group => group.items.some(isEmployeeRegister));
+  const employeesGroup = employeeGroups.find(group => group.id === "Attendance") ?? employeeGroups[0];
+  const employeesEntry = employeesGroup?.items.find(isEmployeeRegister);
   const navigationGroups = [
     { ...groups[0], id: "dashboard" },
-    ...visibleTrackingGroups(db, projectId, trackingViewMetricIds ?? trackingMetricIds, role === "Super Admin")
+    ...trackingGroups
       .map((group) => ({
         id: group.id,
         label: group.name,
         description: group.description,
         href: group.href,
         items: group.items
-          .map((item) => ({
+          .filter(item => !isEmployeeRegister(item) || item === employeesEntry)
+          .map((item) => item === employeesEntry ? { href: "/employees", label: "Employees", icon: Users } : ({
             href: item.href,
             label: item.href === "/machinery" && item.label === "Machinery" ? "Machines" : item.label,
             icon:
@@ -382,7 +386,7 @@ export function AppShell() {
     .find((i) => i.href === pathname) ?? navigationGroups.find(
       (group) => group.id === activeGroupId,
     );
-  const breadcrumbLabel = pathname === "/profile"
+  const breadcrumbLabel = employeesPage ? "Employees" : pathname === "/profile"
     ? "Profile"
     : pathname === "/help" || pathname.startsWith("/help/")
       ? "Help"
@@ -527,18 +531,9 @@ export function AppShell() {
       </CloudDomainGate>
     ) : pathname === "/work" ? (
       <DailyWorkPage key={projectId} {...props} />
-    ) : ["/employees", "/non-technical-employees"].includes(pathname) ? (
-      <CloudDomainGate domains={["workforce"]}>
-        <RecordsPage
-          key={`${projectId}:${pathname}`}
-          kind="employees"
-          employeeType={
-            pathname === "/non-technical-employees"
-              ? "Non-Technical"
-              : "Technical"
-          }
-          {...props}
-        />
+    ) : employeesPage ? (
+      <CloudDomainGate domains={["workforce", "customTracking"]}>
+        <EmployeesPage {...props} legacyNonTechnical={pathname === "/non-technical-employees"} />
       </CloudDomainGate>
     ) : pathname === "/labour" ? (
       <CloudDomainGate domains={["workforce"]}>
@@ -595,7 +590,7 @@ export function AppShell() {
         action={<Link href="/dashboard">Go to dashboard</Link>}
       />
     );
-  const selectedTemplate = trackingItems.find(item=>item.href===pathname&&!("retired" in item)&&!["work-log","daily-work-notes","daily-machinery-usage"].includes(item.id));
+  const selectedTemplate = !employeesPage && trackingItems.find(item=>item.href===pathname&&!("retired" in item)&&!["work-log","daily-work-notes","daily-machinery-usage"].includes(item.id));
   const content = selectedTemplate && selectedTemplate.id !== "stores" && projectId ? <CloudDomainGate domains={["customTracking"]}>
     {selectedTemplate.id === "work" && <div className="metric-record-toolbar"><Link href="/work-activities">Work activities</Link><span>Earlier Daily Work records · original history and fields</span></div>}
     <VersionedTrackingPage key={`${projectId}:${selectedTemplate.id}`} id={selectedTemplate.id as import("@/lib/default-tracking").DefaultMetricId} projectId={projectId} legacy={baseContent}/></CloudDomainGate> : baseContent;
@@ -627,6 +622,12 @@ export function AppShell() {
   const displayedContent = registerPage && reportProject
     ? <RegisterReportProvider key={`${projectId}:${pathname}`} site={siteLabel(reportProject)}>{periodContent}</RegisterReportProvider>
     : periodContent;
+  // Employees checks both metric grants separately inside its two registers.
+  const metricContent = employeesPage ? displayedContent : (
+    <TrackingEntryGate key={pathname} path={pathname}>
+      <TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{displayedContent}</TrackingDisplayProvider>
+    </TrackingEntryGate>
+  );
   return (
     <ReportingPeriodProvider
       key={`${mode}:${user?.id ?? "none"}`}
@@ -700,9 +701,9 @@ export function AppShell() {
                     prefetch={false}
                     onClick={(event) => navigateWorkspace(event, item.href)}
                     className={
-                      pathname === item.href ? "nav-link active" : "nav-link"
+                      (employeesPage ? "/employees" : pathname) === item.href ? "nav-link active" : "nav-link"
                     }
-                    aria-current={pathname === item.href ? "page" : undefined}
+                    aria-current={(employeesPage ? "/employees" : pathname) === item.href ? "page" : undefined}
                   >
                     <item.icon size={18} />
                     <span className="sidebar-motion-label">{item.label}</span>
@@ -848,10 +849,10 @@ export function AppShell() {
           projectId &&
           !["/users", "/my-sites", "/profile", "/data", "/help"].includes(pathname) && !pathname.startsWith("/help/") ? (
             <CloudBillingGate key={projectId} projectId={projectId}>
-              <TrackingEntryGate key={pathname} path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{displayedContent}</TrackingDisplayProvider></TrackingEntryGate>
+              {metricContent}
             </CloudBillingGate>
           ) : (
-            <TrackingEntryGate key={pathname} path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{displayedContent}</TrackingDisplayProvider></TrackingEntryGate>
+            metricContent
           )}
           <footer className="page-footer">
             <span>ConStat · Construction Operations Tracker</span>

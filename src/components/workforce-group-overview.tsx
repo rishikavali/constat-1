@@ -1,20 +1,22 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { number } from "@/lib/format";
 import { withReportingPeriod, type ReportingPeriod } from "@/lib/reporting-period";
 import { workforceAttendanceRows, workforceLabourDays } from "@/lib/workforce-overview";
 import { projectVersionedEntries } from "@/lib/versioned-tracking";
+import { employeeRegisterRows, employeeRegisters, visibleEmployeeRegisters, type EmployeeRegister } from "@/lib/employee-register";
 import type { GroupMetric } from "@/lib/tracking-group-statistics";
 import type { TechnicalEmployee } from "@/lib/models";
 import { useStore } from "./store";
 import { CloudDomainGate } from "./cloud-domain";
-import { useReportingPeriod } from "./reporting-period";
+import { ReportingPeriodGate, useReportingPeriod } from "./reporting-period";
 import { Button } from "./ui";
 import { SummaryFigures, SummaryMeasure, SummaryRecordLink, SummarySection } from "./summary-register-link";
 
-type Person = Pick<TechnicalEmployee, "id" | "name" | "employeeType" | "status">;
+type Person = Pick<TechnicalEmployee, "id" | "name" | "designation" | "employeeType" | "status">;
 type RosterState = { key: string; people: Person[]; error: string };
 
 function EmployeeAttendanceSummary({ projectId, item, from, to, period }: {
@@ -34,7 +36,7 @@ function EmployeeAttendanceSummary({ projectId, item, from, to, period }: {
         const { data, error } = await createClient().rpc("attendance_employee_roster", { target_project_id: projectId });
         if (!current) return;
         setRosterState({ key, error: error?.message ?? "", people: (data ?? []).map(row => ({
-          id: row.id, name: row.name, status: row.status === "active" ? "Active" : "Inactive",
+          id: row.id, name: row.name, designation: row.designation, status: row.status === "active" ? "Active" : "Inactive",
           employeeType: row.employee_type === "non_technical" ? "Non-Technical" : "Technical",
         })) });
       } catch (error) {
@@ -68,19 +70,21 @@ function EmployeeAttendanceSummary({ projectId, item, from, to, period }: {
       {!ready ? <p className="workforce-overview-feedback" role="status">Loading employees…</p> : scopedRoster?.error ?
         <div className="workforce-overview-feedback" role="alert">The attendance roster could not be loaded. {scopedRoster.error}
           <Button type="button" variant="secondary" onClick={() => { setRosterState(null); setAttempt(value => value + 1); }}>Retry</Button></div> :
-        <div className="workforce-overview-table-wrap work-value-table"><table className="workspace-table workforce-overview-table">
-          <colgroup><col /><col /><col /><col /><col /></colgroup>
-          <thead><tr><th scope="col">Sl. No.</th><th scope="col">Employee</th><th scope="col">Category</th>
+        <div className="workforce-overview-table-wrap work-value-table" role="region" aria-label="Attendance totals by employee" tabIndex={0}>
+          <table className="workspace-table workforce-overview-table">
+          <colgroup><col /><col /><col /><col /><col /><col /></colgroup>
+          <thead><tr><th scope="col">Sl. No.</th><th scope="col">Employee</th><th scope="col">Designation</th><th scope="col">Category</th>
             <th scope="col" className="workforce-overview-days">Present (days)</th>
             <th scope="col" className="workforce-overview-days">Absent (days)</th></tr></thead>
           <tbody>{rows.length ? rows.map((person, index) => <tr key={person.id}>
             <td className="work-serial" data-table-column="serial">{number(index + 1, 0)}</td>
             <th scope="row" className="work-name"><SummaryRecordLink href={withReportingPeriod(item.href, period, person.id)}>{person.name}</SummaryRecordLink></th>
+            <td>{person.designation?.trim() || "—"}</td>
             <td className="workforce-overview-category">{person.category}</td>
             <td className="workforce-overview-days">{number(person.present, 0)}</td>
             <td className="workforce-overview-days">{number(person.absent, 0)}</td>
-          </tr>) : <tr><td className="workforce-overview-empty" colSpan={5}>No attendance recorded in this period.</td></tr>}</tbody>
-          <tfoot><tr><th scope="row" colSpan={3}>Total employee-days</th>
+          </tr>) : <tr><td className="workforce-overview-empty" colSpan={6}>No attendance recorded in this period.</td></tr>}</tbody>
+          <tfoot><tr><th scope="row" colSpan={4}>Total employee-days</th>
             <td className="workforce-overview-days">{number(totals.present, 0)}</td>
             <td className="workforce-overview-days">{number(totals.absent, 0)}</td></tr></tfoot>
         </table></div>}
@@ -107,14 +111,42 @@ function LabourSummary({ projectId, item, from, to, period }: {
   </CloudDomainGate>;
 }
 
+function CurrentActiveEmployees({ projectId, visible }: { projectId: string; visible: EmployeeRegister[] }) {
+  const { db } = useStore();
+  const activeIds = new Set<string>();
+  const figures = employeeRegisters.map(register => {
+    if (!visible.includes(register)) return { label: register.heading, value: <SummaryMeasure value="—" /> };
+    const rows = employeeRegisterRows(db, projectId, register).filter(row => row.values.status === "Active");
+    for (const row of rows) activeIds.add(row.id);
+    return {
+      label: register.heading,
+      value: <Link className="workforce-active-count" href={`/employees?category=${register.category}&status=active`}
+        aria-label={`View active ${register.heading.toLowerCase()}`}><SummaryMeasure value={number(rows.length, 0)} /></Link>,
+    };
+  });
+  return <SummarySection className="workforce-overview-card" id="workforce-overview-current-employees"
+    label="Current active employees" href="/employees">
+    <SummaryFigures className="workforce-active-figures"
+      figures={[...figures, { label: "Total active employees", value: <SummaryMeasure value={number(activeIds.size, 0)} /> }]} />
+    <p className="workforce-overview-empty-note">Current roster · independent of selected period</p>
+  </SummarySection>;
+}
+
 export function WorkforceGroupOverview({ projectId, items }: { projectId: string; items: GroupMetric[] }) {
+  const { db, trackingViewMetricIds, trackingMetricIds } = useStore();
   const { from, to, period, setPeriod, outsideBoundary } = useReportingPeriod();
   useEffect(() => { if (period.preset === "Today") setPeriod({ preset: "All time" }); }, [period.preset, setPeriod]);
   const attendance = items.find(item => item.id === "attendance");
   const labour = items.find(item => item.id === "labour");
+  const visible = visibleEmployeeRegisters(db, projectId, trackingViewMetricIds ?? trackingMetricIds);
   return <div className="workforce-overview">
-    {!attendance && !labour && <p className="hint">No activity summaries available for this group.</p>}
-    {attendance && <EmployeeAttendanceSummary projectId={projectId} item={attendance} from={outsideBoundary ? "9999-12-31" : from} to={to} period={period} />}
-    {labour && <LabourSummary projectId={projectId} item={labour} from={outsideBoundary ? "9999-12-31" : from} to={to} period={period} />}
+    {!attendance && !labour && !visible.length && <p className="hint">No activity summaries available for this group.</p>}
+    {(attendance || labour) && <ReportingPeriodGate>
+      {attendance && <EmployeeAttendanceSummary projectId={projectId} item={attendance} from={outsideBoundary ? "9999-12-31" : from} to={to} period={period} />}
+      {labour && <LabourSummary projectId={projectId} item={labour} from={outsideBoundary ? "9999-12-31" : from} to={to} period={period} />}
+    </ReportingPeriodGate>}
+    {visible.length > 0 && <CloudDomainGate domains={["workforce", "customTracking"]}>
+      <CurrentActiveEmployees projectId={projectId} visible={visible} />
+    </CloudDomainGate>}
   </div>;
 }

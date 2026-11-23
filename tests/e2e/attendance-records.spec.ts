@@ -16,7 +16,7 @@ test("attendance starts with daily records and supports view, mark, edit and can
   await expect(firstDay.locator("td").first()).toHaveText("1");
   await firstDay.getByRole("button", { name: "View record" }).click();
   await expect(page.locator(".attendance-day-view")).toBeVisible();
-  await expect(page.locator(".attendance-day-person").first()).toBeVisible();
+  await expect(page.locator(".attendance-employee-table tbody tr").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Mark all present" })).toHaveCount(0);
   await page.getByRole("button", { name: "Back to records" }).click();
 

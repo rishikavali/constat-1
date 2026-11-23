@@ -6,7 +6,7 @@ import { projectVersionedEntries, recordDefinition, validateVersionedValues } fr
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, CircleMinus, Save, Trash2, Plus, ArrowLeft } from "lucide-react";
+import { Check, Save, Trash2, Plus, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { defaultExtraParameters, defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
 import { useLegacyHistory } from "./tracking-display";
@@ -16,7 +16,7 @@ import { employeeTypeOf, type TechnicalAttendance, type TechnicalEmployee } from
 import { createClient } from "@/lib/supabase/client";
 import { displayDate } from "@/lib/format";
 import { canWrite } from "@/lib/permissions";
-import { attendanceDayGroups, attendanceDays, type AttendanceDay } from "@/lib/attendance-days";
+import { attendanceDays, type AttendanceDay } from "@/lib/attendance-days";
 import { savedAttendanceMarks } from "@/lib/attendance-overview";
 import { useStore } from "./store";
 import { attendanceChanged } from "@/lib/unsaved-changes";
@@ -28,6 +28,35 @@ import { viewableRecordCount } from "@/lib/record-list-state";
 import { useReportEntryLink } from "./report-entry-link";
 import { withReportingPeriod } from "@/lib/reporting-period";
 type AttendancePerson = Pick<TechnicalEmployee, "id" | "name" | "designation" | "employeeType" | "status">;
+type AttendanceTablePerson = Pick<AttendancePerson, "id" | "name" | "designation" | "employeeType"> & { unavailable?: boolean };
+
+function attendancePersonOrder(a: AttendancePerson, b: AttendancePerson) {
+  return Number(employeeTypeOf(a) === "Non-Technical") - Number(employeeTypeOf(b) === "Non-Technical") ||
+    a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+}
+
+function AttendanceEmployeeTable({ people, attendance, notes }: {
+  people: AttendanceTablePerson[];
+  attendance: (person: AttendanceTablePerson) => React.ReactNode;
+  notes: (person: AttendanceTablePerson) => React.ReactNode;
+}) {
+  return <div className="table-scroll attendance-employee-table-scroll" role="region" aria-label="Employee attendance" tabIndex={0}>
+    <table className="workspace-table attendance-employee-table">
+      <thead><tr>{["Sl. No.", "Employee", "Designation", "Category", "Attendance", "Notes"].map(label =>
+        <th key={label} scope="col">{label}</th>)}</tr></thead>
+      <tbody>{people.map((person, index) => <tr key={person.id}>
+        <td data-table-column="serial">{index + 1}</td>
+        <th scope="row">{person.name}</th>
+        <td>{person.designation || "—"}</td>
+        <td className="table-secondary">{person.unavailable ? "Unavailable" :
+          employeeTypeOf(person) === "Technical" ? "Technical" : "Non-technical"}</td>
+        <td>{attendance(person)}</td>
+        <td>{notes(person)}</td>
+      </tr>)}</tbody>
+    </table>
+  </div>;
+}
+
 export function AttendancePage({ projectId }: { projectId: string }) {
   const searchParams = useSearchParams();
   const employeeId = searchParams.get("employeeId") ?? "";
@@ -100,8 +129,8 @@ export function AttendancePage({ projectId }: { projectId: string }) {
     .some(text => text.toLowerCase().includes(query))) : periodDays;
   const fullRoster = !rosterLoading && !rosterError && (role !== "Employee" ||
     Boolean(trackingViewMetricIds?.includes("employees") && trackingViewMetricIds?.includes("non-technical-employees")));
-  const selected = attendanceRecords.filter(row => row.projectId === projectId && row.date === date &&
-    (!employeeId || row.employeeId === employeeId));
+  const selected = (allDays.find(day => day.date === date)?.entries ?? []).filter(row =>
+    !employeeId || row.employeeId === employeeId);
   const canEdit = !readOnly && canWrite(role, "attendance") &&
     (trackingMetricIds == null || trackingMetricIds.includes("attendance"));
   const mode = canEdit && request.date && localMode === "list" ? "mark" : localMode;
@@ -289,46 +318,35 @@ function IndividualAttendanceRecord({ date, employeeName, entry, editable, onClo
 
 function AttendanceDayView({projectId,date,entries,people,rosterKnown}:{projectId:string;date:string;entries:TechnicalAttendance[];people:AttendancePerson[];rosterKnown:boolean}) {
   const { db } = useStore();
-  const employees = new Map(people.map(e => [e.id,e]));
-  const config = defaultMetricConfiguration(db,projectId,"attendance");
-  const day: AttendanceDay = { id: date, date, entries, present: entries.filter(entry => entry.status === "Present").length, absent: entries.filter(entry => entry.status === "Absent").length };
-  const groups = attendanceDayGroups(day, people, rosterKnown);
-  const totalEmployees = rosterKnown ? people.filter(person => person.status === "Active" || entries.some(entry => entry.employeeId === person.id)).length : entries.length;
-  const notMarked = (groups.technical.notMarked ?? 0) + (groups.nonTechnical.notMarked ?? 0);
+  const marks = new Map(entries.map(entry => [entry.employeeId, entry]));
+  const knownPeople = people.filter(person => marks.has(person.id) || (rosterKnown && person.status === "Active"))
+    .sort(attendancePersonOrder);
+  const knownIds = new Set(knownPeople.map(person => person.id));
+  const employees: AttendanceTablePerson[] = [...knownPeople, ...entries.filter(entry => !knownIds.has(entry.employeeId)).map(entry => ({
+    id: entry.employeeId, name: "Employee details unavailable", designation: "", unavailable: true,
+  }))];
+  const present = entries.filter(entry => entry.status === "Present").length;
+  const absent = entries.filter(entry => entry.status === "Absent").length;
+  const config = defaultMetricConfiguration(db, projectId, "attendance");
   return <div className="panel attendance-day-view">
     <h2>{displayDate(date)}</h2>
     <dl className="attendance-view-summary">
-      <div><dt>Employees</dt><dd>{totalEmployees}</dd></div><div><dt>Present</dt><dd>{day.present}</dd></div>
-      <div><dt>Absent</dt><dd>{day.absent}</dd></div>
-      {rosterKnown && <div><dt>Not marked</dt><dd>{notMarked}</dd></div>}
+      <div><dt>Employees</dt><dd>{employees.length}</dd></div><div><dt>Present</dt><dd>{present}</dd></div>
+      <div><dt>Absent</dt><dd>{absent}</dd></div>
+      {rosterKnown && <div><dt>Not marked</dt><dd>{employees.length - entries.length}</dd></div>}
     </dl>
-    {(["Technical", "Non-Technical"] as const).map(group => {
-      const members = people.filter(person => employeeTypeOf(person) === group &&
-        (entries.some(entry => entry.employeeId === person.id) || (rosterKnown && person.status === "Active")))
-        .sort((a, b) => a.name.localeCompare(b.name));
-      const summary = group === "Technical" ? groups.technical : groups.nonTechnical;
-      return <section className="attendance-view-group" key={group}>
-      <div className="attendance-view-group-heading"><h3>{group === "Technical" ? "Technical employees" : "Non-Technical employees"} <span>({members.length})</span></h3>
-        <span>{summary.present} present · {summary.absent} absent{summary.notMarked ? ` · ${summary.notMarked} not marked` : ""}</span></div>
-      {members.map(person => {
-        const entry = entries.find(row => row.employeeId === person.id);
-        const definition = entry ? recordDefinition(entry,config) : config;
-        return <div className="attendance-day-person" key={person.id}>
-          <div><strong>{person.name}</strong><small>{person.designation}</small>{entry?.notes && <p className="attendance-person-note">{entry.notes}</p>}</div>
-          {entry ? <Badge>{entry.status}</Badge> : <span className="attendance-view-status"><CircleMinus size={15} aria-hidden="true" />Not marked</span>}
-          {entry && !!defaultExtraParameters(definition).length && <dl>{defaultExtraParameters(definition).map(field => <div key={field.id}><dt>{field.name}{field.unit ? ` (${field.unit})` : ""}</dt><dd>{defaultTrackingValue(entry.trackingValues?.[field.id],field.dataType,"")}</dd></div>)}</dl>}
-        </div>;
-      })}
-      {!members.length && <p className="hint">No employees in this group.</p>}
-    </section>;
-    })}
-    {entries.some(entry => !employees.has(entry.employeeId)) && <section className="attendance-view-group">
-      <div className="attendance-view-group-heading"><h3>Classification unavailable</h3><span>Saved marks retained</span></div>
-      {entries.filter(entry => !employees.has(entry.employeeId)).map(entry => <div className="attendance-day-person" key={entry.id}>
-        <div><strong>Employee details unavailable</strong><small>Saved attendance retained</small>{entry.notes && <p className="attendance-person-note">{entry.notes}</p>}</div>
-        <Badge>{entry.status}</Badge>
-      </div>)}
-    </section>}
+    <AttendanceEmployeeTable people={employees} attendance={person => <Badge>{marks.get(person.id)?.status ?? "Not marked"}</Badge>}
+      notes={person => {
+        const entry = marks.get(person.id);
+        const fields = entry ? defaultExtraParameters(recordDefinition(entry, config)) : [];
+        return <>
+          <span className="attendance-person-note">{entry?.notes || "—"}</span>
+          {fields.length > 0 && <dl className="attendance-saved-fields">{fields.map(field =>
+            <div key={field.id}><dt>{field.name}{field.unit ? ` (${field.unit})` : ""}</dt>
+              <dd>{defaultTrackingValue(entry?.trackingValues?.[field.id], field.dataType, "")}</dd></div>
+          )}</dl>}
+        </>;
+      }} />
   </div>;
 }
 function DailyAttendance({
@@ -371,11 +389,7 @@ function DailyAttendance({
       (e) =>
         (savedOnly ? saved.some(r=>r.employeeId===e.id) : (e.status === "Active" || saved.some((r) => r.employeeId === e.id))),
     )
-    .sort(
-      (a, b) =>
-        employeeTypeOf(a).localeCompare(employeeTypeOf(b)) * -1 ||
-        a.name.localeCompare(b.name),
-    );
+    .sort(attendancePersonOrder);
   const rowLocked = (id: string) => {
     if (readOnly) return true;
     if (!window.employee) return false;
@@ -477,34 +491,7 @@ function DailyAttendance({
             Mark all present
           </Button>
         </div>
-        {(["Technical", "Non-Technical"] as const).map(group => {
-          const members = employees.filter(employee => employeeTypeOf(employee) === group);
-          const markedInGroup = members.filter(employee => get(employee.id)?.status).length;
-          return <section className="attendance-form-group" key={group}>
-            <div className="attendance-group-heading"><h3>{group === "Technical" ? "Technical employees" : "Non-Technical employees"}</h3><span>{members.length} {members.length === 1 ? "employee" : "employees"} · {markedInGroup} of {members.length} marked</span></div>
-            <div className="attendance-columns" aria-hidden="true"><span>Employee</span><span>Attendance</span><span>Notes</span></div>
-            {members.length === 0 && <p className="attendance-empty-group">No employees in this group.</p>}
-            {members.map((e) => (
-          <div className="attendance-row" key={e.id}>
-            <div className="person">
-              <span className="avatar">
-                {e.name
-                  .split(" ")
-                  .map((n) => n[0])
-                  .slice(0, 2)
-                  .join("")}
-              </span>
-              <div>
-                <strong>{e.name}</strong>
-                <small>
-                  {e.designation}
-                  {e.status === "Inactive" ? " · Inactive" : ""}
-                </small>
-                <EntryWindowNotice record={saved.find(row => row.employeeId === e.id)} date={date}/>
-              </div>
-            </div>
-
-            <div className="attendance-controls">
+        <AttendanceEmployeeTable people={employees} attendance={e => <>
               <div
                 className="attendance-toggle"
                 role="group"
@@ -513,9 +500,10 @@ function DailyAttendance({
                 {(["Present", "Absent"] as const).map((status) => (
                   <button
                     key={status}
+                    type="button"
                     disabled={rowLocked(e.id)}
                     aria-pressed={get(e.id)?.status === status}
-                    className={get(e.id)?.status === status ? "selected" : ""}
+                    data-attendance-status={status.toLowerCase()}
                     onClick={() => setDraft(current => {
                       if (!saved.some(row => row.employeeId === e.id) && get(e.id)?.status === status) {
                         const next = { ...current }; delete next[e.id]; return next;
@@ -527,35 +515,27 @@ function DailyAttendance({
                   </button>
                 ))}
               </div>
-              <input
-                disabled={rowLocked(e.id)}
-                aria-label={`Notes for ${e.name}`}
-                placeholder="Add a note…"
-                value={get(e.id)?.notes ?? ""}
-                maxLength={2000}
-                onChange={(ev) => {
+              <EntryWindowNotice record={saved.find(row => row.employeeId === e.id)} date={date} />
+          </>} notes={e => {
+            const original = saved.find(row => row.employeeId === e.id);
+            const definition = recordDefinition(original ?? {}, config);
+            return <>
+              <input disabled={rowLocked(e.id)} aria-label={`Notes for ${e.name}`} placeholder="Add a note…"
+                value={get(e.id)?.notes ?? ""} maxLength={2000} onChange={event => {
                   const current = get(e.id);
-                  if (!current) {
-                    toast.error("Choose Present or Absent first.");
-                    return;
-                  }
-                  setDraft({
-                    ...draft,
-                    [e.id]: { ...current, status: current.status, notes: ev.target.value },
-                  });
-                }}
-              />
-            </div>
-            <fieldset disabled={rowLocked(e.id)} className="attendance-additional-fields" style={{border:0, padding:0, margin:0}}>
-              <DefaultTrackingFields config={recordDefinition(saved.find(row=>row.employeeId===e.id)??{},config)} prefix={`${e.name} · `} values={get(e.id)?.trackingValues??{}} isNew={!saved.some(row=>row.employeeId===e.id)} onChange={values=>{
-                const current=get(e.id);if(!current){toast.error("Choose Present or Absent first.");return;}
-                setDraft({...draft,[e.id]:{...current,status:current.status,notes:current.notes,trackingValues:values}});
-              }}/>
-            </fieldset>
-          </div>
-            ))}
-          </section>;
-        })}
+                  if (!current) { toast.error("Choose Present or Absent first."); return; }
+                  const notes = event.target.value;
+                  setDraft(previous => ({ ...previous, [e.id]: { ...current, notes } }));
+                }} />
+              {defaultExtraParameters(definition).length > 0 && <fieldset disabled={rowLocked(e.id)} className="attendance-additional-fields">
+                <DefaultTrackingFields config={definition} prefix={`${e.name} · `} values={get(e.id)?.trackingValues ?? {}} isNew={!original} onChange={values => {
+                  const current = get(e.id);
+                  if (!current) { toast.error("Choose Present or Absent first."); return; }
+                  setDraft(previous => ({ ...previous, [e.id]: { ...current, trackingValues: values } }));
+                }} />
+              </fieldset>}
+            </>;
+          }} />
         <div className="attendance-footer">
           <span className="attendance-marked-count">{marked} of {employees.length} marked</span>
           {saved.length > 0 && (

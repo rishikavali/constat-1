@@ -46,6 +46,9 @@ export function TrackingGroupPage({
   const stores = group.id === "Site Operations" && (trackingViewMetricIds ?? trackingMetricIds)?.includes("stores") !== false
     ? group.items.find(item => item.id === "stores") : undefined;
   const issues = group.id === "Site Operations" ? group.items.find(item => item.id === "issues") : undefined;
+  const otherWorkforceItems = group.id === "Attendance"
+    ? group.items.filter(item => !["employees", "non-technical-employees", "attendance", "labour"].includes(item.id))
+    : [];
   return (
     <div className="group-summary-page">
       <TrackingOverviewHeader
@@ -58,20 +61,17 @@ export function TrackingGroupPage({
           "Review this group's records for your site."
         }
       />
-      <div className="group-summary-sections"><ReportingPeriodGate>
+      <div className="group-summary-sections">
+        {group.id === "Attendance" && <WorkforceGroupOverview projectId={projectId} items={group.items} />}
+        {(group.id !== "Attendance" || otherWorkforceItems.length > 0) && <ReportingPeriodGate>
         {group.id === "Machinery" ? <>
           <MachineryGroupOverview projectId={projectId} items={group.items} />
           {group.items.some(item => !["machinery", "diesel", "daily-machinery-usage"].includes(item.id) && hasActivitySummary(db, projectId, item.id)) &&
             <TrackingGroupOverview projectId={projectId} groupId={group.id}
               items={group.items.filter(item => !["machinery", "diesel", "daily-machinery-usage"].includes(item.id) && hasActivitySummary(db, projectId, item.id))}
               empty={null} />}
-        </> : group.id === "Attendance" ? <>
-          <WorkforceGroupOverview projectId={projectId} items={group.items} />
-          {group.items.some(item => !["employees", "non-technical-employees", "attendance", "labour"].includes(item.id)) &&
-            <TrackingGroupOverview projectId={projectId} groupId={group.id}
-              items={group.items.filter(item => !["employees", "non-technical-employees", "attendance", "labour"].includes(item.id))}
-              empty={null} />}
-        </> : stores || issues ? <>
+        </> : group.id === "Attendance" ? <TrackingGroupOverview projectId={projectId} groupId={group.id}
+          items={otherWorkforceItems} empty={null} /> : stores || issues ? <>
           {stores && <StoresGroupSummary projectId={projectId} label={stores.label} />}
           {issues && <SiteIssuesGroupSummary projectId={projectId} item={issues} />}
           <TrackingGroupOverview projectId={projectId} groupId={group.id}
@@ -90,7 +90,8 @@ export function TrackingGroupPage({
             />
           }
         />}
-      </ReportingPeriodGate></div>
+        </ReportingPeriodGate>}
+      </div>
     </div>
   );
 }
