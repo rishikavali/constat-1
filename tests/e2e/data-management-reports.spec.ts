@@ -36,6 +36,11 @@ test("reports configure inside Settings and stay within the viewport in both the
       await page.getByRole("combobox", { name: "Work item" }).selectOption("demo-earth-work");
       await expect(preview).toContainText(/\d+\.?\d* m³/);
       await expect(preview).toContainText("Residential Tower");
+      const searchFits = await page.getByRole("textbox", { name: "Search report records" }).evaluate(input => {
+        const box = input.closest(".search-input")!;
+        return box.getBoundingClientRect().right <= box.parentElement!.getBoundingClientRect().right + 0.5;
+      });
+      expect(searchFits, `Search should fit its column at ${width}px in ${theme} mode`).toBe(true);
       const range = page.getByRole("button", { name: /Report date range/ });
       await range.click();
       await page.getByRole("menuitem", { name: "7 days", exact: true }).click();

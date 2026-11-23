@@ -2402,6 +2402,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   margin: 0;
 }
 .site-report-controls > *, .site-report-preview dl > div { min-width: 0; }
+.site-report-controls .search-input { min-width: 0; max-width: none; }
 .site-report-control-label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
 .site-report-date .dashboard-standing-filter-trigger { max-width: 100%; }
 .site-report-date .dashboard-standing-filter-trigger span { white-space: normal; text-align: left; }
