@@ -4,7 +4,7 @@ import { DateInput } from "./date-input";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus } from "lucide-react";
+import { ListChecks, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
 import { displayDate, inRange } from "@/lib/format";
@@ -17,10 +17,11 @@ import { useEntryWindow } from "./entry-edit-window";
 import { Badge, Button, Empty, Field, Modal, SearchInput, Table, UnsavedChangesPrompt } from "./ui";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { SmartSelect } from "./smart-select";
+import { DailyBatchEntry } from "./daily-batch-entry";
 import { RecordViewActions } from "./record-view-actions";
 import { storeItemStatuses } from "@/lib/operations-models";
 import { withReportingPeriod } from "@/lib/reporting-period";
-import { openReportingPeriodSelector, ReportingPeriodGate, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, ReportingPeriodGate, useReportingPeriod } from "./reporting-period";
 
 type StoreItem = RecordFor<"storeItems">;
 type Usage = RecordFor<"storeUsage">;
@@ -67,6 +68,7 @@ export function StoresChecklistPage({ projectId }: { projectId: string }) {
   const [itemSearch, setItemSearch] = useState("");
   const [usageSearch, setUsageSearch] = useState("");
   const [itemEditor, setItemEditor] = useState<StoreItem | "new" | null>(null);
+  const [batch, setBatch] = useState(false);
   const [usageEditor, setUsageEditor] = useState<Usage | "new" | null>(null);
   const [viewItem, setViewItem] = useState<StoreItem | null>(null);
   const [viewUsage, setViewUsage] = useState<Usage | null>(null);
@@ -79,7 +81,6 @@ export function StoresChecklistPage({ projectId }: { projectId: string }) {
   const canSaveUsage = canViewUsage && !readOnly && (trackingMetricIds === null || trackingMetricIds.includes("stores"));
   const canManageItems = canViewItems && !readOnly && (role === "Super Admin" || trackingMetricIds?.includes("store-items"));
   const tab = canViewUsage && (params.get("tab") === "usage" || !canViewItems) ? "usage" : "items";
-  useLinkedReportingPeriod(tab === "usage");
 
   function changeTab(next: "items" | "usage") {
     const query = new URLSearchParams(params.toString());
@@ -118,12 +119,13 @@ export function StoresChecklistPage({ projectId }: { projectId: string }) {
           {canViewUsage && <button type="button" role="tab" aria-selected={tab === "usage"} className={tab === "usage" ? "selected" : ""}
             onClick={() => changeTab("usage")}>Usage</button>}
         </div>}
+        secondaryActions={tab === "usage" && canSaveUsage && <Button variant="secondary" className="register-compress-secondary" aria-label="Daily batch" onClick={() => setBatch(true)}><ListChecks size={15} aria-hidden="true" /><span>Daily batch</span></Button>}
         action={tab === "items"
           ? canManageItems && <Button onClick={() => setItemEditor("new")}><Plus size={16} />Add item</Button>
           : canSaveUsage && <Button onClick={() => setUsageEditor("new")}><Plus size={16} />Record usage</Button>}
       />
       {tab === "items" ? <>
-        <Table key={itemSearch} className="stores-items-table work-value-table" rows={itemRows} recordNoun="item" showAdditionalFields={false}
+        <Table key={itemSearch} className="stores-items-table work-value-table" rows={itemRows} report={{ title: "Stores · Items", period: "All items" }} recordNoun="item" showAdditionalFields={false}
           recordList={{ totalCount: items.length, periodCount: items.length, onClear: () => setItemSearch("") }}
           rowView={{ label: item => `View ${item.name}`, open: setViewItem }}
           columns={[
@@ -136,7 +138,7 @@ export function StoresChecklistPage({ projectId }: { projectId: string }) {
           <span>Item: <strong>{selectedItemName}</strong></span>
           <Link href={withReportingPeriod("/stores?tab=usage", currentPeriod.period)}>Show all items</Link>
         </div>}
-        <Table key={`${currentPeriod.from}:${currentPeriod.to}:${itemFilter}:${usageSearch}`} className="stores-usage-table work-value-table" rows={usageRows}
+        <Table key={`${currentPeriod.from}:${currentPeriod.to}:${itemFilter}:${usageSearch}`} className="stores-usage-table work-value-table" rows={usageRows} report={{ title: "Stores · Usage" }}
           showAdditionalFields={false}
           recordList={{ totalCount: scopedUsage.length, periodCount: periodRows.length, onClear: () => setUsageSearch(""), onChangePeriod: openReportingPeriodSelector }}
           rowView={{ label: row => `View usage for ${usageTitle(row)}`, open: setViewUsage }}
@@ -150,9 +152,10 @@ export function StoresChecklistPage({ projectId }: { projectId: string }) {
       </ReportingPeriodGate>}
     </>}
     {itemEditor && <StoreItemForm projectId={projectId} existing={itemEditor === "new" ? undefined : itemEditor} onClose={closeItemEditor} />}
+    {batch && canSaveUsage && <StoreUsageBatch projectId={projectId} lookup={lookup} usage={allUsage} onClose={() => setBatch(false)} />}
     {usageEditor && <StoreUsageForm projectId={projectId} lookup={lookup} usage={allUsage} initialItemId={itemFilter}
       existing={usageEditor === "new" ? undefined : usageEditor} onClose={() => setUsageEditor(null)} />}
-    {viewItem && <Modal open title={viewItem.name} onClose={() => setViewItem(null)}>
+    {viewItem && <Modal open title={viewItem.name} description={null} onClose={() => setViewItem(null)}>
       <dl className="details">
         <div><dt>Status</dt><dd><Badge>{viewItem.status}</Badge></dd></div>
         {viewItem.category && <div><dt>Category</dt><dd>{viewItem.category}</dd></div>}
@@ -189,7 +192,7 @@ export function StoresChecklistPage({ projectId }: { projectId: string }) {
         columns={[{ title: "Date", render: row => displayDate(row.date) },
           { title: "Record", render: row => row.values.storeItemId ? nameOf(row.values.storeItemId) : "Store record" }]} />
     </Modal>}
-    {olderRecord && <Modal open title={`Store record · ${displayDate(olderRecord.date)}`} onClose={() => setOlderRecord(null)}>
+    {olderRecord && <Modal open title={`Store record · ${displayDate(olderRecord.date)}`} description={null} onClose={() => setOlderRecord(null)}>
       <dl className="details">{olderRecord.definition.parameters.map(field => <div key={field.id}><dt>{field.name}</dt><dd>{olderRecord.values[field.id] || "—"}</dd></div>)}</dl>
       <RecordViewActions record={olderRecord} onClose={() => setOlderRecord(null)} />
     </Modal>}
@@ -299,4 +302,36 @@ function StoreUsageForm({ projectId, lookup, usage, initialItemId, existing, onC
     </form>
     <UnsavedChangesPrompt open={discard} onStay={() => setDiscard(false)} onDiscard={onClose} />
   </Modal>;
+}
+
+function StoreUsageBatch({ projectId, lookup, usage, onClose }: {
+  projectId: string;
+  lookup: ReturnType<typeof useStoreChecklistItems>;
+  usage: Usage[];
+  onClose: () => void;
+}) {
+  const { db, saveOperationalRecord } = useStore();
+  const configured = db.defaultTrackingEntries.filter(row => row.projectId === projectId && row.metricId === "stores");
+  return <DailyBatchEntry title="Record daily store usage" onClose={onClose} empty="No active items for this date."
+    unavailable={lookup.loading ? <p className="hint" role="status">Loading store items…</p> :
+      lookup.error ? <div className="info-note" role="alert"><p>{lookup.error}</p>
+        <Button type="button" variant="secondary" onClick={lookup.retry}>Retry</Button></div> : undefined}
+    candidates={date => applicableStoreItems(lookup.items, usage, projectId, date).map(item => {
+      const saved = usage.find(row => row.date === date && row.storeItemId === item.id);
+      const hasConfigured = configured.some(row => row.date === date && row.values.storeItemId === item.id);
+      return { id: item.id, label: item.name, readOnly: !!saved || hasConfigured,
+        existing: saved ? `Already recorded · ${usageLabel(saved.used)}` : hasConfigured ? "Already recorded" : undefined };
+    })}
+    selected={(draft: Usage["used"] | "") => !!draft}
+    renderFields={(row, value, change) => <Field label={`Usage for ${row.label}`}>
+      <SmartSelect value={value ?? ""} onChange={event => change(event.target.value as Usage["used"] | "")}>
+        <option value="">Leave unmarked</option><option value="Yes">Used</option><option value="No">Not used</option>
+      </SmartSelect>
+    </Field>}
+    prepare={(row, value, date, id) => {
+      if (value !== "Yes" && value !== "No") throw new Error("Choose Used or Not used.");
+      const stamp = new Date().toISOString();
+      return () => saveOperationalRecord("storeUsage", { id, projectId, storeItemId: row.id, date, used: value,
+        quantity: null, team: "", workArea: "", notes: "", createdAt: stamp, updatedAt: stamp });
+    }} />;
 }

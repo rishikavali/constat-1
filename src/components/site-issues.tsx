@@ -1,11 +1,11 @@
 "use client";
 
 import { DateInput } from "./date-input";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
-import { issueSchema, type SiteIssue } from "@/lib/operations-models";
+import { issueIsOverdue, issueSchema, type SiteIssue } from "@/lib/operations-models";
 import { displayDate, displayTimestamp, inRange, today } from "@/lib/format";
 import { canWrite } from "@/lib/permissions";
 import { viewableRecordCount } from "@/lib/record-list-state";
@@ -13,50 +13,55 @@ import { useStore } from "./store";
 import { Badge, Button, Field, Modal, SearchInput, Table } from "./ui";
 import { RecordViewActions } from "./record-view-actions";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
-import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { SiteReadOnlyContext } from "./site-read-only";
-import { CloudMediaImage } from "./cloud-media";
+import { RecordAttachment } from "./record-attachment";
 import { TrackingRecordValues, useLegacyHistory } from "./tracking-display";
+import { useEntryWindow } from "./entry-edit-window";
+import { SmartSelect } from "./smart-select";
 import { relationName } from "./operation-config";
 
 type IssueTab = "All" | "Open" | "Resolved";
 const issueTab = (issue: SiteIssue) => issue.status === "Resolved" ? "Resolved" : "Open";
 
 export function SiteIssuesPage({ projectId }: { projectId: string; companyId: string }) {
-  useLinkedReportingPeriod();
-  const { db, role, readOnly, saveOperationalRecord, deleteOperationalRecord } = useStore();
+  const { db, role, readOnly, trackingMetricIds, deleteOperationalRecord } = useStore();
   const siteReadOnly = useContext(SiteReadOnlyContext);
   const legacyOnly = useLegacyHistory();
-  const writable = !readOnly && !siteReadOnly && !legacyOnly && canWrite(role, "issues");
+  const writable = !readOnly && !siteReadOnly && !legacyOnly && canWrite(role, "issues") && (trackingMetricIds === null || trackingMetricIds.includes("issues"));
   const { from, to, minimumDate } = useReportingPeriod();
-  const requestedIssueId = useSearchParams().get("issue");
+  const params = useSearchParams();
+  const requestedIssueId = params.get("issue");
   const [dismissedIssueId, setDismissedIssueId] = useState<string | null>(null);
-  const [tab, setTab] = useState<IssueTab>("All");
+  const requestedStatus = params.get("status");
+  const tab = requestedStatus === "Open" || requestedStatus === "Resolved" ? requestedStatus : "All";
+  const setTab = (next: IssueTab) => {
+    const url = new URL(window.location.href);
+    if (next === "All") url.searchParams.delete("status");
+    else url.searchParams.set("status", next);
+    window.history.replaceState(null, "", url);
+  };
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<SiteIssue | "new" | null>(null);
   const [viewId, setViewId] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [resolving, setResolving] = useState<SiteIssue | null>(null);
   const all = db.issues.filter(issue => issue.projectId === projectId);
   const linked = requestedIssueId !== dismissedIssueId ? all.find(issue => issue.id === requestedIssueId) : undefined;
   const view = all.find(issue => issue.id === viewId) ?? linked;
+  const viewWindow = useEntryWindow(view, !!view && writable);
+  const todayOnSite = today();
   const inPeriod = all.filter(issue => inRange(issue.date, from, to));
-  const searched = inPeriod.filter(issue => `${issue.title} ${issue.description} ${issue.reportedBy}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const searched = inPeriod.filter(issue => [issue.title, issue.description, issue.reportedBy, issue.assignedToName].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
   const counts = { All: searched.length, Open: searched.filter(issue => issueTab(issue) === "Open").length,
     Resolved: searched.filter(issue => issueTab(issue) === "Resolved").length };
   const rows = searched.filter(issue => tab === "All" || issueTab(issue) === tab)
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   const openView = (issue: SiteIssue) => setViewId(issue.id);
   const closeView = () => { setViewId(null); setDismissedIssueId(requestedIssueId); };
-  const resolve = async (issue: SiteIssue) => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await saveOperationalRecord("issues", { ...issue, status: "Resolved", resolvedDate: today() });
-      toast.success("Issue marked resolved.");
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not resolve issue."); }
-    finally { setBusy(false); }
-  };
-  const status = (issue: SiteIssue) => <Badge className="site-issue-status">{issue.status}</Badge>;
+  const status = (issue: SiteIssue) => <span className="site-issue-badges">
+    <Badge className="site-issue-status">{issue.status}</Badge>
+    {issueIsOverdue(issue, todayOnSite) && <Badge>Overdue</Badge>}
+  </span>;
   return <div className="site-issues-page">
     <RegisterHeader title="Site issues" description="Report site problems and keep their resolution up to date." />
     <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search site issues…" />}
@@ -80,60 +85,154 @@ export function SiteIssuesPage({ projectId }: { projectId: string; companyId: st
     />
     {editing && <IssueForm key={editing === "new" ? "new" : editing.id} record={editing === "new" ? undefined : editing}
       projectId={projectId} onClose={() => setEditing(null)} />}
-    {view && <Modal open onClose={closeView} title={view.title} description="Saved site issue details." className="site-issue-details">
+    {view && <Modal open onClose={closeView} title={view.title} description={null} className="site-issue-details">
       <div className="site-issue-detail-status">{status(view)}</div>
       <dl className="details">
         <div><dt>Date</dt><dd>{displayDate(view.date)}</dd></div>
         {view.reportedBy && <div><dt>Reported by</dt><dd>{view.reportedBy}</dd></div>}
         {view.description && <div><dt>Details</dt><dd className="site-issue-long-text">{view.description}</dd></div>}
+        {view.assignedToName && <div><dt>Assigned to</dt><dd>{view.assignedToName}</dd></div>}
+        {view.targetResolutionDate && <div><dt>Target resolution date</dt><dd>{displayDate(view.targetResolutionDate)}</dd></div>}
+        {view.resolvedByName && <div><dt>Resolved by</dt><dd>{view.resolvedByName}</dd></div>}
         {view.status === "Resolved" && <div><dt>Resolved</dt><dd>{view.resolvedAt ? displayTimestamp(view.resolvedAt) : view.resolvedDate ? displayDate(view.resolvedDate) : "Resolved"}</dd></div>}
         {([ ["Type", view.type], ["Time", view.time], ["Location", view.location],
           ["Related machine", view.machineId ? relationName(db, "machineId", view.machineId) : ""],
           ["Related store item", view.storeItemId ? relationName(db, "storeItemId", view.storeItemId) : ""],
           ["Resolution notes", view.resolutionNotes] ] as const).filter(([, value]) => !!value).map(([label, value]) =>
           <div key={label}><dt>{label}</dt><dd className="site-issue-long-text">{value}</dd></div>)}
-        {view.photo && <div><dt>Saved attachment</dt><dd><CloudMediaImage className="large-photo" path={view.photo} alt={`Attachment for ${view.title}`} /></dd></div>}
+        {view.photo && <div><dt>Saved attachment</dt><dd><RecordAttachment path={view.photo} title={`Attachment for ${view.title}`} /></dd></div>}
         <TrackingRecordValues record={view} details />
       </dl>
-      <RecordViewActions record={view} onClose={closeView} busy={busy} deleteTitle={`Delete ${view.title}?`}
+      <RecordViewActions record={view} onClose={closeView} deleteTitle={`Delete ${view.title}?`}
         onEdit={writable ? () => { closeView(); setEditing(view); } : undefined}
         onDelete={writable ? () => deleteOperationalRecord("issues", view.id) : undefined}>
-        {writable && view.status !== "Resolved" && <Button disabled={busy} onClick={() => void resolve(view)}>{busy ? "Saving…" : "Mark resolved"}</Button>}
+        {writable && !viewWindow.locked && view.status !== "Resolved" &&
+          <Button variant="secondary" onClick={() => setResolving(view)}>Mark resolved</Button>}
       </RecordViewActions>
     </Modal>}
+    {resolving && writable && <ResolveIssueForm record={resolving} onClose={() => setResolving(null)} />}
   </div>;
 }
 
 function IssueForm({ record, projectId, onClose }: { record?: SiteIssue; projectId: string; onClose: () => void }) {
-  const { saveOperationalRecord } = useStore();
+  const { mode, user, saveOperationalRecord } = useStore();
+  const entryWindow = useEntryWindow(record);
+  const assignees = useIssueAssignees(projectId);
+  const [id] = useState(() => record?.id ?? crypto.randomUUID());
+  const [assignedTo, setAssignedTo] = useState(record?.assignedTo ?? "");
+  const [target, setTarget] = useState(record?.targetResolutionDate ?? "");
   const [date, setDate] = useState(record?.date ?? today());
   const [title, setTitle] = useState(record?.title ?? "");
   const [description, setDescription] = useState(record?.description ?? "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (busy) return;
+    if (submitting.current) return;
     const stamp = new Date().toISOString();
-    const draft: SiteIssue = { ...(record ?? { id: crypto.randomUUID(), projectId, createdAt: stamp, updatedAt: stamp,
+    const draft: SiteIssue = { ...(record ?? { id, projectId, createdAt: stamp, updatedAt: stamp,
       type: "", severity: "", status: "Open", time: "", machineId: "", storeItemId: "", location: "",
-      reportedBy: "", photo: "", resolutionNotes: "", resolvedDate: "" }),
-      date, title: title.trim(), description: description.trim() };
+      reportedBy: mode === "demo" ? user?.fullName ?? "" : "", photo: "", resolutionNotes: "", resolvedDate: "" }),
+      date, title: title.trim(), description: description.trim(), assignedTo, targetResolutionDate: target,
+      assignedToName: assignees.rows.find(option => option.id === assignedTo)?.name ??
+        (assignedTo && assignedTo === record?.assignedTo ? record.assignedToName : "") };
     const parsed = issueSchema.safeParse(draft);
     if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? "Check the issue details."); return; }
-    setError(""); setBusy(true);
-    try { await saveOperationalRecord("issues", parsed.data); toast.success(record ? "Issue updated." : "Issue reported."); onClose(); }
+    setError(""); submitting.current = true; setBusy(true);
+    try { entryWindow.check(date); await saveOperationalRecord("issues", parsed.data); toast.success(record ? "Issue updated." : "Issue reported."); onClose(); }
     catch (failure) { setError(failure instanceof Error ? failure.message : "Could not save issue."); }
-    finally { setBusy(false); }
+    finally { submitting.current = false; setBusy(false); }
   };
-  return <Modal open onClose={onClose} title={record ? "Edit issue" : "Report issue"} description="" className="site-issue-form-modal">
+  return <Modal open onClose={onClose} onBeforeClose={() => !submitting.current} title={record ? "Edit issue" : "Report issue"} description={null} className="site-issue-form-modal">
     <form className="record-form site-issue-form" onSubmit={save}>
-      <Field label="Date" required><DateInput required value={date} onChange={setDate} /></Field>
+      <Field label="Date" required><DateInput required value={date} {...entryWindow.dateProps} onChange={setDate} /></Field>
       <Field label="Issue" required><input required maxLength={200} value={title} onChange={event => setTitle(event.target.value)} /></Field>
       <Field label="Details" ><textarea rows={3} maxLength={2000} value={description} onChange={event => setDescription(event.target.value)} /></Field>
+      <Field label="Assigned to">
+        <SmartSelect value={assignedTo} disabled={assignees.loading || !!assignees.error || busy} onChange={event => setAssignedTo(event.target.value)}>
+          <option value="">Unassigned</option>
+          {assignedTo && !assignees.rows.some(option => option.id === assignedTo) &&
+            <option value={assignedTo}>{record?.assignedToName || "Saved assignee"}</option>}
+          {assignees.rows.map(option => <option value={option.id} key={option.id}>{option.name}</option>)}
+        </SmartSelect>
+      </Field>
+      {assignees.loading && <p className="hint" role="status">Loading eligible users…</p>}
+      {assignees.error && <p className="hint" role="alert">Could not load eligible users. <button className="text-link" type="button" onClick={assignees.retry}>Retry</button></p>}
+      <Field label="Target resolution date"><DateInput label="Target resolution date" value={target} onChange={setTarget} /></Field>
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
         <Button type="submit" disabled={busy}>{busy ? "Saving…" : record ? "Save changes" : "Report issue"}</Button></div>
+    </form>
+  </Modal>;
+}
+
+function useIssueAssignees(projectId: string) {
+  const { mode, users, memberships, supabase, selection } = useStore();
+  const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState<{ key: string; rows: { id: string; name: string }[]; error: string }>();
+  const key = `${selection.companyId}:${projectId}:${attempt}`;
+  useEffect(() => {
+    if (mode !== "supabase") return;
+    let active = true;
+    void (async () => {
+      try {
+        const { data, error } = await supabase.rpc("site_issue_assignees", { target_project_id: projectId });
+        if (active) setLoaded({ key, rows: data ?? [], error: error?.message ?? "" });
+      } catch {
+        if (active) setLoaded({ key, rows: [], error: "Could not load eligible users." });
+      }
+    })();
+    return () => { active = false; };
+  }, [key, mode, projectId, supabase]);
+
+  if (mode === "demo") {
+    const eligible = memberships.filter(member => member.projectId === projectId && member.status === "active" &&
+      (member.trackingViewMetricIds ?? member.trackingMetricIds)?.includes("issues"));
+    const rows = users.filter(user => user.status === "approved" && (user.role === "super_admin" ||
+      eligible.some(member => member.userId === user.id))).map(user => ({ id: user.id, name: user.fullName }));
+    return { rows, loading: false, error: "", retry: () => {} };
+  }
+  const current = loaded?.key === key ? loaded : undefined;
+  return { rows: current?.rows ?? [], loading: !current, error: current?.error ?? "",
+    retry: () => setAttempt(value => value + 1) };
+}
+
+function ResolveIssueForm({ record, onClose }: { record: SiteIssue; onClose: () => void }) {
+  const { mode, user, saveOperationalRecord } = useStore();
+  const window = useEntryWindow(record);
+  const [note, setNote] = useState(record.resolutionNotes ?? "");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      window.check();
+      const stamp = new Date().toISOString();
+      await saveOperationalRecord("issues", issueSchema.parse({ ...record, status: "Resolved", resolvedDate: today(),
+        resolutionNotes: note.trim(), updatedAt: stamp, ...(mode === "demo" ? {
+          resolvedAt: stamp, resolvedBy: user?.id, resolvedByName: user?.fullName,
+        } : {}) }));
+      toast.success("Issue marked resolved.");
+      onClose();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not resolve issue.");
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  };
+  return <Modal open title="Resolve issue" description={record.title} onClose={onClose} onBeforeClose={() => !submitting.current}>
+    <form className="record-form" onSubmit={save}>
+      <Field label="Resolution note"><textarea rows={3} value={note} maxLength={2000} onChange={event => setNote(event.target.value)} /></Field>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="form-actions"><Button variant="secondary" type="button" disabled={busy} onClick={onClose}>Cancel</Button>
+        <Button type="submit" disabled={busy || window.locked}>{busy ? "Saving…" : "Mark resolved"}</Button></div>
     </form>
   </Modal>;
 }

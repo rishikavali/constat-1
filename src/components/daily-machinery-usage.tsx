@@ -3,7 +3,7 @@
 import { DateInput } from "./date-input";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus } from "lucide-react";
+import { ListChecks, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay, entryWindowLocked } from "@/lib/entry-edit-window";
 import { displayDate, inRange, number } from "@/lib/format";
@@ -17,10 +17,12 @@ import {
   type MachineryUsageDraft, type MachineryUsageUnit,
 } from "@/lib/machinery-usage";
 import { useStore } from "./store";
-import { DashboardStandingDateRange, openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
+import { DashboardStandingDateRange, openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { RecordTimestamps } from "./record-view-actions";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
+import { useReportEntryLink } from "./report-entry-link";
+import { DailyBatchEntry } from "./daily-batch-entry";
 import { SmartSelect } from "./smart-select";
 import { useDailyMachineryFleet } from "./use-daily-machinery-fleet";
 import { Badge, Button, Confirm, Field, Modal, SearchInput, Table } from "./ui";
@@ -34,10 +36,10 @@ const usageText = (row: { values: Record<string, string> }) => row.values.status
   `${quantityLabel(row.values.quantity)} ${unitLabel(row.values.unit)}`.trim();
 
 export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
-  useLinkedReportingPeriod();
   const { db, role, readOnly, trackingMetricIds, deleteOperationalRecord } = useStore();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const request = useReportEntryLink(projectId);
   const machineId = searchParams.get("machineId") ?? "";
   const clearMachine = () => {
     const url = new URL(window.location.href);
@@ -48,6 +50,7 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   const config = defaultMetricConfiguration(db, projectId, MACHINERY_USAGE_METRIC);
   const { from, to, period, setPeriod } = useReportingPeriod();
   useEffect(() => { if (!searchParams.get("period") && period.preset === "Today") setPeriod({ preset: "All time" }); }, [period.preset, searchParams, setPeriod]);
+  const [batch, setBatch] = useState(false);
   const [view, setView] = useState<DaySheet | null>(null);
   const [editing, setEditing] = useState<{ sheet?: DaySheet; focusMachineId?: string } | null>(null);
   const [deleting, setDeleting] = useState<VersionedTrackingEntry | null>(null);
@@ -119,6 +122,7 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
     <RegisterHeader title={config.name} description="View and record machine usage for this site."
       dateControl={<DashboardStandingDateRange label="Machinery Usage" />} />
     <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search records…" />}
+      secondaryActions={allowedToEdit && <Button variant="secondary" className="register-compress-secondary" aria-label="Daily batch" onClick={() => setBatch(true)}><ListChecks size={15} aria-hidden="true" /><span>Daily batch</span></Button>}
       action={allowedToEdit && <Button onClick={() => setEditing({})}><Plus size={16} />Record usage</Button>} />
     {machineId && <div className="machinery-register-filter" role="status">
       <span>Machine: <strong>{entries.find(row => row.values.machineId === machineId && row.values.machineName)?.values.machineName || "Historical machine"}</strong></span>
@@ -146,7 +150,8 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
       <ul>{otherDays.map(sheet => <li key={sheet.id}><button type="button" onClick={() => setView(sheet)}>
         {displayDate(sheet.date)} · View day</button></li>)}</ul>
     </details>}
-    {view && <Modal open title={`${config.name} · ${displayDate(view.date)}`} onBeforeClose={() => !deleting} onClose={() => setView(null)} className="machinery-usage-modal">
+    {batch && allowedToEdit && <MachineryUsageBatch projectId={projectId} fleet={fleet} onClose={() => setBatch(false)} />}
+    {view && <Modal open title={`${config.name} · ${displayDate(view.date)}`} description={null} onBeforeClose={() => !deleting} onClose={() => setView(null)} className="machinery-usage-modal">
       <MachineUsageReadOnly projectId={projectId} date={view.date} recordId={view.focusRecordId}
         showDelete={!view.focusRecordId && view.rows.length > 1 ? canDelete : undefined} onDelete={openDelete} />
       <RecordTimestamps record={focusedRecord} />
@@ -160,9 +165,10 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
       description="This permanently removes the selected usage record." confirmLabel="Delete record" busy={deleteBusy}
       details={deleteError && <p className="form-error" role="alert">{deleteError}</p>}
       onConfirm={() => void removeUsage()} onClose={() => { if (!deleteBusy) setDeleting(null); }} />
-    {editing && <MachineUsageForm key={`${projectId}:${editing.sheet?.date ?? "new"}`} projectId={projectId}
-      sheet={editing.sheet} focusMachineId={editing.focusMachineId} sheets={sheets} fleet={fleet} onClose={() => setEditing(null)}
-      onOpenExisting={sheet => { setEditing(null); setView(sheet); }} />}
+    {allowedToEdit && (editing || request.date) && <MachineUsageForm key={`${projectId}:${editing?.sheet?.date ?? "new"}`} projectId={projectId}
+      initialDate={request.date ?? undefined} sheet={editing?.sheet} focusMachineId={editing?.focusMachineId} sheets={sheets} fleet={fleet}
+      onClose={() => { setEditing(null); request.dismiss(); }}
+      onOpenExisting={sheet => { setEditing(null); request.dismiss(); setView(sheet); }} />}
   </div>;
 }
 
@@ -191,13 +197,13 @@ function MachineUsageReadOnly({ projectId, date, recordId, showDelete, onDelete 
     </div>)}</div></>;
 }
 
-function MachineUsageForm({ projectId, sheet, focusMachineId, sheets, fleet, onClose, onOpenExisting }: {
-  projectId: string; sheet?: DaySheet; focusMachineId?: string; sheets: DaySheet[]; fleet: ReturnType<typeof useDailyMachineryFleet>;
+function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheets, fleet, onClose, onOpenExisting }: {
+  projectId: string; sheet?: DaySheet; focusMachineId?: string; initialDate?: string; sheets: DaySheet[]; fleet: ReturnType<typeof useDailyMachineryFleet>;
   onClose: () => void; onOpenExisting: (sheet: DaySheet) => void;
 }) {
   const { db, mode, supabase, selection, saveOperationalRecord, refreshCloudDomain } = useStore();
   const definition = defaultMetricConfiguration(db, projectId, MACHINERY_USAGE_METRIC);
-  const [date, setDate] = useState(sheet?.date ?? businessDay());
+  const [date, setDate] = useState(sheet?.date ?? initialDate ?? businessDay());
   const machines = fleet.machines;
   const fleetUnavailable = fleet.loading || Boolean(fleet.error);
   const available = useMemo(() => machineryUsageDrafts(db, projectId, date, machines), [db, projectId, date, machines]);
@@ -310,4 +316,48 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, sheets, fleet, onC
         <Button type="submit" disabled={saving || !!duplicate || !draft.machineId || entryWindow.isDateLocked(date)}>{saving ? "Saving…" : sheet ? "Save changes" : "Save usage"}</Button></div>
     </form>}
   </Modal>;
+}
+
+type BatchMeter = Pick<MachineryUsageDraft, "opening" | "closing" | "unit">;
+
+function MachineryUsageBatch({ projectId, fleet, onClose }: {
+  projectId: string; fleet: ReturnType<typeof useDailyMachineryFleet>; onClose: () => void;
+}) {
+  const { db, saveOperationalRecord } = useStore();
+  const definition = defaultMetricConfiguration(db, projectId, MACHINERY_USAGE_METRIC);
+  const activeIds = new Set(fleet.machines.filter(machine => machine.status === "Active").map(machine => machine.id));
+  return <DailyBatchEntry title="Record daily machinery usage" onClose={onClose} empty="No active machines for this site."
+    unavailable={fleet.loading ? <p className="hint" role="status">Loading the site fleet…</p> :
+      fleet.error ? <div className="info-note" role="alert"><p>{fleet.error}</p>
+        <Button type="button" variant="secondary" onClick={fleet.retry}>Retry</Button></div> : undefined}
+    candidates={date => machineryUsageDrafts(db, projectId, date, fleet.machines)
+      .filter(row => activeIds.has(row.machineId) || row.saved)
+      .map(row => ({ id: row.machineId, label: row.machineName, row, readOnly: !!row.saved,
+        existing: row.saved ? `Already recorded · ${usageText(row.saved)}` : undefined }))}
+    selected={(draft: BatchMeter) => !!(draft.opening || draft.closing)}
+    renderFields={({ row }, entered, change) => {
+      const draft = entered ?? { opening: "", closing: "", unit: row.configuredUnit };
+      const result = calculatedMeterUsage(draft.opening, draft.closing);
+      const unit = draft.unit ? ` (${unitLabel(draft.unit)})` : "";
+      return <>
+        {!row.configuredUnit && <Field label={`Meter unit for ${row.machineName}`}><SmartSelect value={draft.unit}
+          onChange={event => change({ ...draft, unit: event.target.value as MachineryUsageUnit })}>
+          <option value="">Choose meter unit</option><option>Hours</option><option>Kilometres</option>
+        </SmartSelect></Field>}
+        <div className="daily-batch-meters">
+          <Field label={`Opening meter${unit}`}><input type="number" min="0" step="any" inputMode="decimal" value={draft.opening}
+            onChange={event => change({ ...draft, opening: event.target.value })} /></Field>
+          <Field label={`Closing meter${unit}`}><input type="number" min="0" step="any" inputMode="decimal" value={draft.closing}
+            onChange={event => change({ ...draft, closing: event.target.value })} /></Field>
+        </div>
+        <p className="hint" aria-live="polite">Calculated usage · {result === null || !draft.unit ? "—" : `${number(result, 6)} ${unitLabel(draft.unit)}`}</p>
+      </>;
+    }}
+    prepare={({ row }, draft, date, id) => {
+      const values = machineryUsageValues({ ...row, ...draft, method: "Meter readings", status: "Used" }, date);
+      validateVersionedValues(definition, values);
+      const stamp = new Date().toISOString();
+      return () => saveOperationalRecord("defaultTrackingEntries", { id, projectId, metricId: MACHINERY_USAGE_METRIC,
+        definition, date, values, createdAt: stamp, updatedAt: stamp });
+    }} />;
 }

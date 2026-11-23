@@ -15,18 +15,17 @@ import { canWrite } from "@/lib/permissions";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { daySchema } from "@/lib/schema-fields";
 import { removePrivateMedia, uploadRecordMedia } from "@/lib/supabase/media";
-import { CloudMediaImage } from "./cloud-media";
+import { AttachmentViewer, RecordAttachment } from "./record-attachment";
 import { RecordViewActions } from "./record-view-actions";
 import { useEntryWindow } from "./entry-edit-window";
 import { relationName } from "./operation-config";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
-import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { useStore } from "./store";
 import { RecordDefinitionBoundary, TrackingRecordValues, useLegacyHistory } from "./tracking-display";
 import { Button, Field, Modal, ModalDismiss, SearchInput, Table } from "./ui";
 
 export function DailyExpensesPage({ projectId, companyId }: { projectId: string; companyId: string }) {
-  useLinkedReportingPeriod();
   const { db, role, readOnly, deleteOperationalRecord } = useStore();
   const legacyOnly = useLegacyHistory();
   const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
@@ -69,9 +68,10 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
         { title: "Date", render: entry => displayDate(entry.date) },
         { title: "Description", render: entry => entry.description },
         { title: "Amount (₹)", className: "work-numeric", render: entry => <strong>{money(entry.amount)}</strong> },
-        { title: "Bill", render: entry => entry.photo ?
+        { title: "Bill", exportValue: entry => entry.photo ? "Attached" : "—", render: entry => entry.photo ?
           <button type="button" className="work-item-open" onClick={() => setBill(entry.photo)}>Open bill</button> : "—" },
       ]}
+      report={{ totals: [["Total expenses", "", "", money(total), ""]] }}
       tableFooter={<tfoot><tr>
         <th scope="row" colSpan={3}>Total expenses</th>
         <td className="work-numeric">{money(total)}</td>
@@ -81,7 +81,7 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
     {editing && <ExpenseEntryForm
       key={editing === "new" ? "new" : editing.id} companyId={companyId} projectId={projectId}
       record={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
-    {view && <RecordDefinitionBoundary record={view}><Modal open title={`Expense · ${displayDate(view.date)}`} onClose={closeView}>
+    {view && <RecordDefinitionBoundary record={view}><Modal open title={`Expense · ${displayDate(view.date)}`} description={null} onClose={closeView}>
       <dl className="details">
         <div><dt>Description</dt><dd>{view.description}</dd></div>
         <div><dt>Date</dt><dd>{displayDate(view.date)}</dd></div>
@@ -94,14 +94,12 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
         {view.notes && <div><dt>Notes</dt><dd>{view.notes}</dd></div>}
         <TrackingRecordValues record={view} details />
       </dl>
-      {view.photo && <CloudMediaImage className="large-photo" path={view.photo} alt="Expense bill" />}
+      {view.photo && <RecordAttachment path={view.photo} title="Expense bill" />}
       <RecordViewActions record={view} onClose={closeView} deleteTitle={`Delete expense ${view.entryNumber}?`}
         onEdit={writable ? () => { setEditing(view); closeView(); } : undefined}
         onDelete={writable ? () => deleteOperationalRecord("accounts", view.id) : undefined} />
     </Modal></RecordDefinitionBoundary>}
-    {bill && <Modal open title="Expense bill" onClose={() => setBill("")}>
-      <CloudMediaImage className="large-photo" path={bill} alt="Expense bill" />
-    </Modal>}
+    {bill && <AttachmentViewer path={bill} title="Expense bill" onClose={() => setBill("")} />}
   </div>;
 }
 

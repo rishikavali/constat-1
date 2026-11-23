@@ -30,7 +30,7 @@ import { displayDate, number } from "@/lib/format";
 import { recordFieldColumns, recordedFieldLabel, recordedFields, recordedFieldValue, type RecordedField } from "@/lib/custom-record-presentation";
 import { newId } from "@/lib/id";
 import { useStore } from "./store";
-import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { Badge, Button, Field, Modal, ModalDismiss, PageHeading, SearchInput, Table } from "./ui";
@@ -450,7 +450,6 @@ export function CustomTrackingPage({
   projectId: string;
   metricId?: string;
 }) {
-  useLinkedReportingPeriod(Boolean(metricId));
   const { db, role, readOnly, trackingViewMetricIds, trackingMetricIds, saveOperationalRecord } = useStore();
   const permittedMetricIds = trackingViewMetricIds ?? trackingMetricIds;
   const [editor, setEditor] = useState<{
@@ -597,7 +596,7 @@ export function CustomTrackingPage({
         <Modal open title={definition.metricRole === "register"
           ? recordedFields(view, definition).filter(field => field.dataType === "text")
             .map(field => entryParameterValues(view)[field.id]).find(value => value?.trim()) || definition.name
-          : `${view.definition?.name ?? definition.name} · ${displayDate(view.date)}`} onClose={() => setView(null)}>
+          : `${view.definition?.name ?? definition.name} · ${displayDate(view.date)}`} description={null} onClose={() => setView(null)}>
           <dl className="details custom-record-details">
             <div><dt>Record date</dt><dd>{displayDate(view.date)}</dd></div>
             {recordedFields(view, definition).map((parameter) => {

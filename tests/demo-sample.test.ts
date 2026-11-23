@@ -58,6 +58,7 @@ describe("browser-local sample day", () => {
     expect(new Set(usage.map(row => row.values.unit))).toEqual(new Set(["Hours", "Kilometres"]));
     expect(db.issues.map(issue => issue.status)).toEqual(["Open", "Resolved"]);
     expect(db.issues.every(issue => !issue.severity)).toBe(true);
+    expect(db.workItemRateEvents).toMatchObject([{ definitionId: DEMO_EARTH_WORK_ID, unit: "m³", rate: 285 }]);
   });
 
   it("gives only the sample employee Earth Work editing and permitted read access, without resetting saved grants on login", async () => {
@@ -72,7 +73,7 @@ describe("browser-local sample day", () => {
     const access = auth.getAccess()!;
     expect(access.trackingMetricIds?.[DEMO_PROJECT_ID]).toEqual([`custom:${DEMO_EARTH_WORK_ID}`]);
     expect(access.trackingViewMetricIds?.[DEMO_PROJECT_ID]).toEqual([
-      "attendance", "labour", "work-log", "daily-work-notes", `custom:${DEMO_EARTH_WORK_ID}`,
+      "attendance", "labour", "work-log", "daily-work-notes", "daily-machinery-usage", "issues", `custom:${DEMO_EARTH_WORK_ID}`,
     ]);
     const visible = repo.getSnapshot();
     const date = visible.labour.find(row => row.id === "labour-0")!.date;

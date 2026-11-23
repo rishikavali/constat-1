@@ -42,15 +42,18 @@ test("registered expenses require an uploaded bill and can be edited without rep
   await row.getByRole("button", { name: "Open bill" }).click();
   const image = page.getByRole("dialog", { name: "Expense bill" }).getByAltText("Expense bill");
   await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  const viewer = page.getByRole("dialog", { name: "Expense bill" });
+  await viewer.getByRole("button", { name: "Zoom in" }).click();
+  await expect(viewer.locator(".record-attachment-image")).toHaveClass(/is-zoomed/);
+  await viewer.getByRole("button", { name: "Close", exact: true }).last().click();
 
   const saved = await client.from("account_entries").select("id,entry_number,photo,category_id,payment_mode,party").eq("project_id", siteId).single();
   expect(saved.error).toBeNull();
   expect(saved.data).toMatchObject({ entry_number: "SITE-0001", category_id: null, payment_mode: null, party: null });
   expect(saved.data?.photo).toContain(`${siteId}/accounts/${saved.data!.id}/`);
   await page.setViewportSize({ width: 390, height: 844 });
-  await row.getByRole("button", { name: "Actions for expense SITE-0001" }).click();
-  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await row.getByRole("button", { name: "View expense SITE-0001" }).click();
+  await page.getByRole("dialog", { name: /^Expense ·/ }).getByRole("button", { name: "Edit record" }).click();
   const edit = page.getByRole("dialog", { name: "Edit expense" });
   await edit.getByLabel("Amount (₹)").fill("1300");
   await expect(edit.getByText("Bill photo ready")).toBeVisible();

@@ -13,7 +13,7 @@ import { canWrite } from "@/lib/permissions";
 import { defaultExtraParameters, defaultMetricConfiguration, type TrackingValues } from "@/lib/default-tracking";
 import { validateVersionedValues, type VersionedTrackingEntry } from "@/lib/versioned-tracking";
 import { useStore } from "./store";
-import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { Button, Field, Modal, SearchInput, Table, UnsavedChangesPrompt } from "./ui";
@@ -21,6 +21,7 @@ import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { RecordViewActions } from "./record-view-actions";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { useWorkLogTypes, type WorkLogType } from "./work-log-types";
+import { useReportEntryLink } from "./report-entry-link";
 import { WorkSheetPage } from "./work-sheet";
 import { DiaryPhotoGallery } from "./diary-photo-gallery";
 import { CloudMediaImage } from "./cloud-media";
@@ -197,11 +198,11 @@ function WorkLogForm({ projectId, entries, types, sheet, onClose, onViewExisting
 }
 
 function WorkDiaryPage({ projectId }: { projectId: string }) {
-  useLinkedReportingPeriod();
   const { db, role, readOnly, trackingMetricIds, deleteOperationalRecord } = useStore();
   const router = useRouter();
   const params = useSearchParams();
   const entryId = params.get("entry");
+  const request = useReportEntryLink(projectId);
   const config = defaultMetricConfiguration(db, projectId, "daily-work-notes");
   const { from, to, minimumDate } = useReportingPeriod();
   const [query, setQuery] = useState("");
@@ -254,20 +255,21 @@ function WorkDiaryPage({ projectId }: { projectId: string }) {
         deleteTitle={`Delete Work Diary entry on ${displayDate(view.date)}?`}
         onDelete={writable ? () => deleteOperationalRecord("defaultTrackingEntries", view.id) : undefined} />
     </Modal>}
-    {editing && <WorkDiaryForm key={editing === "new" ? `new:${projectId}` : editing.id}
-      projectId={projectId} entries={entries} record={editing === "new" ? undefined : editing}
-      onOpenExisting={existing => { setEditing(null); setSelectedEntry(existing); }} onClose={() => setEditing(null)} />}
+    {writable && (editing || request.date) && <WorkDiaryForm key={editing && editing !== "new" ? editing.id : `new:${projectId}`}
+      projectId={projectId} entries={entries} record={editing && editing !== "new" ? editing : undefined} initialDate={request.date ?? undefined}
+      onOpenExisting={existing => { setEditing(null); request.dismiss(); setSelectedEntry(existing); }}
+      onClose={() => { setEditing(null); request.dismiss(); }} />}
   </div>;
 }
 
-function WorkDiaryForm({ projectId, entries, record, onClose, onOpenExisting }: {
-  projectId: string; entries: VersionedTrackingEntry[]; record?: VersionedTrackingEntry;
+function WorkDiaryForm({ projectId, entries, record, initialDate, onClose, onOpenExisting }: {
+  projectId: string; entries: VersionedTrackingEntry[]; record?: VersionedTrackingEntry; initialDate?: string;
   onClose: () => void; onOpenExisting: (entry: VersionedTrackingEntry) => void;
 }) {
   const { db, saveOperationalRecord } = useStore();
   const definition = record?.definition ?? defaultMetricConfiguration(db, projectId, "daily-work-notes");
   const entryWindow = useEntryWindow(record);
-  const [date, setDate] = useState(record?.date ?? businessDay());
+  const [date, setDate] = useState(record?.date ?? initialDate ?? businessDay());
   const [lines, setLines] = useState<string[]>(record ? workLines(record) : [""]);
   const [remarks, setRemarks] = useState(record?.values.remarks ?? "");
   const [photos, setPhotos] = useState(record?.diaryPhotos ?? []);

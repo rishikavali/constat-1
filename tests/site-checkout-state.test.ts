@@ -39,13 +39,13 @@ it('keeps verification state in the modal owner through child unmount/restoratio
  await renderCheckout().openCheckout(()=>h.restore);
  // The content/button is now unmounted by the Radix handoff, but its owner stays.
  h.fetch.mockResolvedValueOnce(response({verified:true,initialChargeCaptured:true}));returned();
- await vi.waitFor(()=>expect(renderCheckout().result).toContain('Waiting for independently verified server settlement'));
+ await vi.waitFor(()=>expect(renderCheckout().result).toContain('Your payment went through. This page will update when your site is ready.'));
  expect(h.restore).toHaveBeenCalledTimes(1);expect(renderCheckout().busy).toBe(false);expect(h.busy).toHaveBeenLastCalledWith(false);
  await renderCheckout().openCheckout(null);expect(h.fetch).toHaveBeenCalledTimes(2);
 });
 it.each([202,200])('retains pending/authorization-only responses without claiming paid access (%s)',async status=>{
  await renderCheckout().openCheckout(()=>h.restore);h.fetch.mockResolvedValueOnce(response({verified:true,initialChargeCaptured:false},status));returned();
- await vi.waitFor(()=>expect(renderCheckout().result).toMatch(/has not been|has not been confirmed/));
+ await vi.waitFor(()=>expect(renderCheckout().result).toContain(status === 202 ? "Your payment is still processing" : "Payment setup is complete. Check here when the first monthly payment is confirmed."));
  expect(renderCheckout().result).not.toContain('site is unlocked');expect(h.restore).toHaveBeenCalledTimes(1);
  await renderCheckout().openCheckout(null);expect(h.fetch).toHaveBeenCalledTimes(2);
 });

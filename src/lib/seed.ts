@@ -366,12 +366,13 @@ export function createDemoSeed(photo: string, billPhoto: string = photo): Databa
     if (fill.id !== "diesel-0-1") { fill.photo = ""; fill.billPhoto = ""; }
     if (fill.date === sampleDay && machine.id === "machine-1") continue;
     const worked = machine.id === "machine-1" ? 8 : 5;
+    const unit = machine.meterUnit === "Kilometres" ? "Kilometres" : "Hours";
     db.defaultTrackingEntries.push({
       ...base(`demo-usage-${fill.id}`, fill.date), projectId, date: fill.date,
       metricId: "daily-machinery-usage", definition: usageDefinition,
       values: machineryUsageValues({
         machineId: machine.id, machineName: machine.name, status: "Used", method: "Meter readings",
-        unit: "Hours", configuredUnit: "Hours", opening: String(fill.meterReading - worked),
+        unit, configuredUnit: unit, opening: String(fill.meterReading - worked),
         closing: String(fill.meterReading), quantity: "", remarks: "",
       }, fill.date),
     });
@@ -406,11 +407,15 @@ export function createDemoSeed(photo: string, billPhoto: string = photo): Databa
   });
   db.projects[0].nextAccountNumber = db.accounts.length + 1;
   db.issues[0].severity = "";
+  db.issues[0].assignedTo = "user-demo-employee";
+  db.issues[0].assignedToName = "Site Employee";
+  db.issues[0].targetResolutionDate = shiftDay(sampleDay, 2);
   const repaired = dayAgo(1);
   db.issues.push({
     ...db.issues[0], ...base("demo-issue-resolved", dayAgo(4)), date: dayAgo(4), title: "Leaking pump hose",
     description: "The pump hose leaked at the coupling.", status: "Resolved", machineId: "", storeItemId: "store-pump",
     resolutionNotes: "Replaced the gasket and tested the pump.", resolvedDate: repaired,
+    resolvedAt: `${repaired}T05:30:00.000Z`, resolvedBy: "user-demo-admin", resolvedByName: "ConStat Admin",
     updatedAt: `${repaired}T05:30:00.000Z`,
   });
   const earthWork: CustomTrackingDefinition = {
@@ -423,6 +428,8 @@ export function createDemoSeed(photo: string, billPhoto: string = photo): Databa
     ],
   };
   db.customTrackingDefinitions.push(earthWork);
+  db.workItemRateEvents.push({ id: "demo-earth-work-rate", projectId, definitionId: earthWork.id,
+    unit: "m³", rate: 285, effectiveAt: `${dayAgo(4)}T00:00:00.000Z` });
   db.trackingWorkspaces.push({
     ...siteTrackingWorkspace(db, projectId),
     customItems: [{ definitionId: earthWork.id, group: "Daily Work" }],

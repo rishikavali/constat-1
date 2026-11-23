@@ -1349,6 +1349,11 @@ export type Database = {
       }
       site_issues: {
         Row: {
+          assigned_to: string | null
+          assigned_to_name: string | null
+          target_resolution_date: string | null
+          resolved_by: string | null
+          resolved_by_name: string | null
           entry_created_at: string | null
           tracking_values?: Json
           created_at: string
@@ -1375,6 +1380,11 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          assigned_to?: string | null
+          assigned_to_name?: string | null
+          target_resolution_date?: string | null
+          resolved_by?: string | null
+          resolved_by_name?: string | null
           entry_created_at?: string | null
           tracking_values?: Json
           created_at?: string
@@ -1401,6 +1411,11 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          assigned_to?: string | null
+          assigned_to_name?: string | null
+          target_resolution_date?: string | null
+          resolved_by?: string | null
+          resolved_by_name?: string | null
           entry_created_at?: string | null
           tracking_values?: Json
           created_at?: string
@@ -1833,6 +1848,7 @@ export type Database = {
       daily_usage_fleet: { Args: { target_project_id: string }; Returns: {
         id: string; name: string; status: string; meter_unit: string;
       }[] };
+      site_issue_assignees: { Args: { target_project_id: string }; Returns: { id: string; name: string }[] };
       attendance_employee_roster: { Args: { target_project_id: string }; Returns: {
         id: string; name: string; designation: string; employee_type: string; status: string;
       }[] };

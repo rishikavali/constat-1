@@ -4,7 +4,7 @@ import { DateInput } from "./date-input";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { ListChecks, Settings2, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
 import { customMetricSnapshot, customTrackingDefinitionSchema, customTrackingEntrySchema, entryParameterValues, type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/custom-tracking";
@@ -21,14 +21,15 @@ import { RecordViewActions } from "./record-view-actions";
 import { SmartSelect } from "./smart-select";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
-import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useStore } from "./store";
 import { Button, Field, Modal, PageHeading, SearchInput, Table } from "./ui";
 import { MetricForm } from "./custom-tracking";
+import { useReportEntryLink } from "./report-entry-link";
+import { DailyBatchEntry } from "./daily-batch-entry";
 
 export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string; onOpenHistory: () => void }) {
-  useLinkedReportingPeriod();
   const { db, role, readOnly, trackingViewMetricIds, trackingMetricIds } = useStore();
   const params = useSearchParams();
   const router = useRouter();
@@ -36,6 +37,8 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
   const linkedDate = reportLinkedDate(params, projectId);
   const from = linkedDate ?? period.from;
   const to = linkedDate ?? period.to;
+  const request = useReportEntryLink(projectId);
+  const [batch, setBatch] = useState(false);
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState("");
   const [chooser, setChooser] = useState<"record" | "manage" | null>(null);
@@ -85,7 +88,10 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
   return <div className="work-records-page work-sheet-page">
     <RegisterHeader title={config.name} description="Record and review quantities executed for this site." dateControl={linkedDate ? null : undefined} />
     <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search work entries…" />}
-      secondaryActions={canConfigure && <Button variant="secondary" onClick={() => openChooser("manage")}>Manage work items</Button>}
+      secondaryActions={<>
+        {canConfigure && <Button variant="secondary" className="register-compress-secondary" aria-label="Manage work items" onClick={() => openChooser("manage")}><Settings2 size={15} aria-hidden="true" /><span>Manage work items</span></Button>}
+        {available.length > 0 && <Button variant="secondary" className="register-compress-secondary" aria-label="Daily batch" onClick={() => setBatch(true)}><ListChecks size={15} aria-hidden="true" /><span>Daily batch</span></Button>}
+      </>}
       action={available.length > 0 && <Button onClick={() => openChooser("record")}><Plus size={16} />Add entry</Button>} />
     {itemId && <div className="metric-record-toolbar work-sheet-filter">
       <span>Work item: <strong>{selectedItem?.label ?? "Unavailable"}</strong></span>
@@ -98,7 +104,7 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
     {!items.length ? <div className="panel work-sheet-empty"><strong>No work items yet</strong>
       <p>{canConfigure ? "Add a work item with its description and unit to begin recording quantities." : "A site administrator can add work items here."}</p>
     </div> : <Table key={`${itemId}:${from}:${to}:${search}`} className="work-sheet-register work-value-table"
-      rows={rows} showAdditionalFields={false}
+      rows={rows} showAdditionalFields={false} report={{ period: linkedDate ? displayDate(linkedDate) : undefined }}
       recordList={{ totalCount: viewableRecordCount(allRows.map(row => row.record), period.minimumDate),
         periodCount: periodRows.length, onClear: () => setSearch(""), onChangePeriod: openReportingPeriodSelector }}
       rowView={{ label: ({ item, record }) => `View ${item.label} on ${displayDate(record.date)}`, open: setView }}
@@ -114,6 +120,8 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
       <button type="button" className="work-sheet-history-action" onClick={onOpenHistory}>Earlier dated sheets</button>
     </div>}
     {canViewEarlierWork && hasEarlierWork && <div className="work-sheet-history-link"><Link href="/work">Earlier Daily Work records</Link></div>}
+    {(batch || request.date) && available.length > 0 && <WorkSheetBatch items={available.map(item => item.definition)}
+      initialDate={request.date ?? linkedDate ?? undefined} onClose={() => { setBatch(false); request.dismiss(); }} />}
     {adding && <AddWorkItem projectId={projectId} onClose={() => setAdding(false)} />}
     {chooser && <Modal open title={chooser === "record" ? "Choose a work item to record" : "Manage work items"} onClose={() => setChooser(null)}>
       {options.length > 0 ? <Field label="Work item" required>
@@ -305,7 +313,7 @@ function WorkItemRecordsContent({ definition, inSheet = false }: { definition: C
         <Link href={`/work-log?item=${encodeURIComponent(definition.id)}`}>Use usual filters</Link>
       </div> : null}
     </div>
-    <Table register className="work-records-table" rows={entries} empty={linkedDate ? `No entries for ${displayDate(linkedDate)}.` : "No entries for this period."}
+    <Table register report={inSheet ? false : { period: linkedDate ? displayDate(linkedDate) : undefined }} className="work-records-table" rows={entries} empty={linkedDate ? `No entries for ${displayDate(linkedDate)}.` : "No entries for this period."}
       rowView={{ label: row => `View ${definition.name} ${displayDate(row.date)}`, open: setView }}
       recordList={linkedDate ? undefined : { totalCount: viewableRecordCount(activeEntries, minimumDate), periodCount: entries.length,
         onClear: () => {}, onChangePeriod: openReportingPeriodSelector }}
@@ -440,4 +448,31 @@ function WorkItemEntryForm({ definition, entry, onClose }: { definition: CustomT
       <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" disabled={busy || window.locked}>{busy ? "Saving…" : "Save entry"}</Button></div>
     </form>
   </Modal>;
+}
+
+function WorkSheetBatch({ items, initialDate, onClose }: {
+  items: CustomTrackingDefinition[]; initialDate?: string; onClose: () => void;
+}) {
+  const { db, saveOperationalRecord } = useStore();
+  return <DailyBatchEntry title="Record daily work quantities" initialDate={initialDate} onClose={onClose}
+    empty="No work items are available to record."
+    candidates={date => items.map(definition => {
+      const count = db.customTrackingEntries.filter(row => row.projectId === definition.projectId &&
+        row.definitionId === definition.id && row.date === date && entryParameterValues(row)[WORK_REMOVED] !== "Yes").length;
+      return { id: definition.id, label: definition.name, definition,
+        existing: count ? `${count} already recorded · a new quantity creates a separate entry` : undefined };
+    })}
+    selected={(draft: string) => draft.trim() !== ""}
+    renderFields={(row, quantity, change) => <Field label={`Quantity for ${row.label} (${workItemUnit(row.definition)})`}>
+      <input type="number" min="0" step="any" inputMode="decimal" value={quantity ?? ""} onChange={event => change(event.target.value)} />
+    </Field>}
+    prepare={(row, quantity, date, id) => {
+      if (!Number.isFinite(Number(quantity))) throw new Error("Enter a valid quantity.");
+      if (Number(quantity) < 0) throw new Error(WORK_QUANTITY_NONNEGATIVE_MESSAGE);
+      const stamp = new Date().toISOString();
+      const record = customTrackingEntrySchema.parse({ id, projectId: row.definition.projectId, definitionId: row.id,
+        definition: customMetricSnapshot(row.definition), date, value: "",
+        values: { [WORK_QUANTITY]: quantity, [WORK_REMARKS]: "", [WORK_REMOVED]: "No" }, createdAt: stamp, updatedAt: stamp });
+      return () => saveOperationalRecord("customTrackingEntries", record);
+    }} />;
 }

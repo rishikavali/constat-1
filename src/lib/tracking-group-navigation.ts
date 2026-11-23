@@ -41,6 +41,11 @@ export function trackingMetricRole(db: Database, projectId: string, metricId: st
   return builtInMetricRoles[metricId as keyof typeof builtInMetricRoles] ?? "activity";
 }
 
+export function trackingMetricRoleLabel(db: Database, projectId: string, metricId: string) {
+  // Work Sheet opens dated work entries while its configuration still manages the item list.
+  return metricId !== "work-log" && trackingMetricRole(db, projectId, metricId) === "register" ? "List" : "Activity";
+}
+
 // Stores combines its Inventory register and Daily usage in one existing page.
 export function hasActivitySummary(db: Database, projectId: string, metricId: string) {
   return metricId === "stores" || trackingMetricRole(db, projectId, metricId) === "activity";

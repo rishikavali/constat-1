@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useStore } from "./store";
 import { Stat, Button } from "./ui";
 import { MaterialInventoryTable } from "./dashboard-inventory";
+import { withReportingPeriod } from "@/lib/reporting-period";
 import { useReportingPeriod } from "./reporting-period";
 import { configuredMaterialInventory } from "@/lib/versioned-tracking";
 import { customMetricSummaries } from "@/lib/custom-tracking";
@@ -16,7 +17,7 @@ import { visibleWorkItems } from "@/lib/work-item-selection";
 import { WorkValueTable } from "./work-value-table";
 import { operationsStatistics } from "@/lib/operations-statistics";
 import { statistics } from "@/lib/statistics";
-import { money, number } from "@/lib/format";
+import { displayDate, money, number } from "@/lib/format";
 import { machineryUsageTotals } from "@/lib/machinery-usage";
 import type { CloudDomain } from "@/lib/supabase/operations";
 
@@ -49,6 +50,10 @@ export function DashboardStandingResults({
   const { from, to, period, outsideBoundary } = useReportingPeriod();
   const show = (id: string) => totalsReady && visibleTotalIds.has(id);
   const label = (id: string, fallback: string) => options.find(option => option.id === id)?.label ?? fallback;
+  const reportHref = (href: string) => withReportingPeriod(href, { ...period, bounds: { from, to } });
+  const allDatesHref = (href: string) => withReportingPeriod(href, { preset: "All time" });
+  const periodLabel = from === to ? displayDate(to) : from
+    ? `${displayDate(from)} – ${displayDate(to)}` : `Through ${displayDate(to)}`;
   const multi = period.preset === "All time" || from !== to;
   const s = useMemo(() => statistics(db, projectId, from, to), [db, projectId, from, to]);
   const operations = useMemo(() => operationsStatistics(db, projectId, from, to), [db, projectId, from, to]);
@@ -86,13 +91,14 @@ export function DashboardStandingResults({
   const selectedOtherFixed = ["workforce:absent", "workforce:combined", "operations:equipment", "operations:steel"].some(show);
 
   return <div className="dashboard-standing-results">
+    {visibleTotalIds.size > 0 && <p className="hint dashboard-reporting-period">Reporting period · {periodLabel}</p>}
     {from && to && from > to && <p className="error-message">{outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}</p>}
 
     {(selectedWorkItems.length > 0 || (workItems.length === 0 && canViewWorkSheet && visibleTotalIds.size > 0)) && <section className="dashboard-standing-section dashboard-work-executed" aria-labelledby="dashboard-work-executed-title">
       <div className="section-heading"><h2 id="dashboard-work-executed-title">{period.preset === "All time" ? "Total work done" : "Work done in selected period"}</h2>
-        {canViewWorkSheet && <Link href="/work-log">Open Work Sheet <ArrowUpRight size={15} /></Link>}</div>
+        {canViewWorkSheet && <Link className="dashboard-summary-link" href={reportHref("/work-log")}>Open Work Sheet <ChevronRight size={15} /></Link>}</div>
       {customStatus !== "ready" ? <DomainFeedback domain="customTracking" label="Work items" status={customStatus} /> : selectedWorkItems.length ?
-        <WorkValueTable items={selectedWorkItems} entries={db.customTrackingEntries} rateEvents={db.workItemRateEvents}
+        <WorkValueTable items={selectedWorkItems.map(item => ({ ...item, href: reportHref(item.href) }))} entries={db.customTrackingEntries} rateEvents={db.workItemRateEvents}
           from={from} to={to} canViewValues={canViewWorkValues} canEditRates={false} dashboardSummary />
         : <div className="panel dashboard-standing-empty">No work items yet.</div>}
     </section>}
@@ -103,19 +109,19 @@ export function DashboardStandingResults({
           {workforceStatus !== "ready" && (show("workforce:present") || show("workforce:labour")) &&
             <DomainFeedback domain="workforce" label="Workforce" status={workforceStatus} />}
           {workforceStatus === "ready" && <>
-          {show("workforce:present") && <Link href="/attendance" className="dashboard-standing-stat-link"><Stat label={label("workforce:present", "Employees present")}
+          {show("workforce:present") && <Link href={reportHref("/attendance")} className="dashboard-standing-stat-link"><Stat label={label("workforce:present", "Employees present")}
             value={presence.attendance ? <>{number(s.present)}{multi && <em> person-days</em>}</> : <span aria-label="Attendance not recorded">—</span>} /></Link>}
-          {show("workforce:labour") && <Link href="/labour" className="dashboard-standing-stat-link"><Stat label={label("workforce:labour", "Labourers")}
+          {show("workforce:labour") && <Link href={reportHref("/labour")} className="dashboard-standing-stat-link"><Stat label={label("workforce:labour", "Labourers")}
             value={presence.labour ? <>{number(s.labourers)}{multi && <em> person-days</em>}</> : <span aria-label="Labour count not recorded">—</span>} /></Link>}
           </>}
           {costsStatus !== "ready" && (show("diesel:filled") || show("diesel:cost")) &&
             <DomainFeedback domain="costs" label="Diesel" status={costsStatus} />}
           {costsStatus === "ready" && <>
-            {show("diesel:filled") && <Link href="/diesel" className="dashboard-standing-stat-link"><Stat
+            {show("diesel:filled") && <Link href={reportHref("/diesel")} className="dashboard-standing-stat-link"><Stat
               label={label("diesel:filled", "Diesel filled")}
               value={presence.diesel ? <>{number(s.litres)} <em>L</em></> : <span aria-label="No diesel entries in this period">—</span>}
             /></Link>}
-            {show("diesel:cost") && <Link href="/diesel" className="dashboard-standing-stat-link"><Stat
+            {show("diesel:cost") && <Link href={reportHref("/diesel")} className="dashboard-standing-stat-link"><Stat
               label={label("diesel:cost", "Diesel cost")}
               value={presence.diesel ? money(s.cost) : <span aria-label="No diesel entries in this period">—</span>}
             /></Link>}
@@ -129,30 +135,31 @@ export function DashboardStandingResults({
           <div className="section-heading"><h2 id="dashboard-machinery-usage-title">{machineryLabel}</h2></div>
           {customStatus !== "ready" ? <DomainFeedback domain="customTracking" label={machineryLabel} status={customStatus} /> :
             machineryTotals.length ? <ul className="dashboard-compact-list dashboard-standing-machine-list">{machineryTotals.map(row =>
-              <li key={`${row.machineId}:${row.unit}`}><Link href="/daily-machinery-usage">{row.machineName}</Link>
+              <li key={`${row.machineId}:${row.unit}`}><Link href={reportHref(`/daily-machinery-usage?machineId=${encodeURIComponent(row.machineId)}`)}>{row.machineName}<ChevronRight size={14} aria-hidden="true" /></Link>
                 <strong>{number(row.quantity)} <span className="dashboard-quantity-unit">{row.unit === "Hours" ? "h" : "km"}</span></strong></li>)}</ul> :
               <p className="hint">No machinery usage recorded in this period.</p>}
-          {customStatus === "ready" && <Link className="daily-report-text-link" href="/daily-machinery-usage">Open usage sheets →</Link>}
+          {customStatus === "ready" && <Link className="daily-report-text-link" href={reportHref("/daily-machinery-usage")}>Open usage records <ChevronRight size={14} aria-hidden="true" /></Link>}
         </section>}
         {show("operations:expenses") && <section className="dashboard-standing-section" aria-label="Site expenses">
           {costsStatus !== "ready" ? <DomainFeedback domain="costs" label="Expenses" status={costsStatus} /> :
-            <Link href="/accounts" className="dashboard-resource-link"><span>{label("operations:expenses", "Recorded site expenses")}</span>
+            <Link href={reportHref("/accounts")} className="dashboard-resource-link"><span>{label("operations:expenses", "Recorded site expenses")}</span>
               <strong>{presence.expenses ? money(operations.expenses) : "— No expense entries in this period"}</strong></Link>}
         </section>}
-        {show("operations:issues") && <section className="dashboard-standing-section" aria-label="Current open issues">
+        {show("operations:issues") && <section className="dashboard-standing-section" aria-label="Currently open issues">
           {issuesStatus !== "ready" ? <DomainFeedback domain="issues" label="Site issues" status={issuesStatus} /> :
-            <Link href="/issues" className="dashboard-resource-link"><span>{label("operations:issues", "Open issues")}</span>
-              <strong>{number(issueCount)} <ArrowUpRight size={14} aria-hidden="true" /></strong></Link>}
+            <Link href={allDatesHref("/issues?status=Open")} className="dashboard-resource-link"><span>Currently open issues</span>
+              <strong>{number(issueCount)} <ChevronRight size={14} aria-hidden="true" /></strong></Link>}
         </section>}
       </div>}
 
     {selectedStock.length > 0 && <section className="dashboard-standing-section" aria-labelledby="dashboard-material-inventory-title">
       <div className="section-heading"><h2 id="dashboard-material-inventory-title">Material inventory</h2>
-        {canViewMaterialLog && <Link href="/materials">Open material log <ArrowUpRight size={15} /></Link>}</div>
+        {canViewMaterialLog && <Link className="dashboard-summary-link" href={allDatesHref("/materials")}>Open material log <ChevronRight size={15} /></Link>}</div>
+      <p className="hint">Stock · all recorded dates</p>
       {materialsStatus !== "ready" ? <DomainFeedback domain="materials" label="Materials" status={materialsStatus} /> : recordedStock.length ?
         <MaterialInventoryTable projectId={projectId} recordedOnly selectedIds={visibleTotalIds} rows={stock} /> :
         <div className="panel dashboard-standing-empty">No material receipts or consumption entries yet.</div>}
-      {materialsStatus === "ready" && <p className="hint">— means no entries of that type. Stock uses all recorded dates.</p>}
+      {materialsStatus === "ready" && <p className="hint">— means no entries of that type.</p>}
     </section>}
 
     {(selectedOtherFixed || additionalSummaries.length > 0) && <section className="dashboard-standing-section dashboard-additional-totals" aria-labelledby="dashboard-additional-totals-title">

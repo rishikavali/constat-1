@@ -32,7 +32,7 @@ import {
   storeUsageQuantity,
 } from "./operation-config";
 import { OperationChart } from "./operation-charts";
-import { CloudMediaImage } from "./cloud-media";
+import { AttachmentViewer, RecordAttachment } from "./record-attachment";
 import { RecordViewActions } from "./record-view-actions";
 import { SiteReadOnlyContext } from "./site-read-only";
 export function OperationsModule({
@@ -373,6 +373,7 @@ function OperationsPage({
             setView(null);
             setDismissedIssueId(requestedIssueId);
           }}
+          description={null}
           title={"name" in displayedView ? displayedView.name
             : "title" in displayedView ? displayedView.title : `${singular} · ${displayDate(displayedView.date)}`}
         >
@@ -384,11 +385,7 @@ function OperationsPage({
                   <div key={f.key}>
                     <dt><TrackingFieldLabel label={f.label}/></dt>
                     <dd>
-                      <CloudMediaImage
-                        className="large-photo"
-                        path={v}
-                        alt={f.label}
-                      />
+                      <RecordAttachment path={v} title={f.label} />
                     </dd>
                   </div>
                 ) : null;
@@ -416,20 +413,7 @@ function OperationsPage({
             onDelete={writable ? () => deleteOperationalRecord(kind, displayedView.id) : undefined} />
         </Modal></RecordDefinitionBoundary>
       )}
-      {photo && (
-        <Modal
-          open
-          onClose={() => setPhoto("")}
-          title="Photo preview"
-          description="Saved attachment."
-        >
-          <CloudMediaImage
-            className="large-photo"
-            path={photo}
-            alt="Record attachment"
-          />
-        </Modal>
-      )}
+      {photo && <AttachmentViewer path={photo} title="Record attachment" onClose={() => setPhoto("")} />}
     </>
   );
 }

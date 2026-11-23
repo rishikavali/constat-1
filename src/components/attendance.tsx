@@ -23,18 +23,19 @@ import { attendanceChanged } from "@/lib/unsaved-changes";
 import { Badge, Button, Confirm, Empty, Field, Modal, PageHeading, SearchInput, Stat, Table, UnsavedChangesPrompt } from "./ui";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { RecordViewActions } from "./record-view-actions";
-import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
+import { useReportEntryLink } from "./report-entry-link";
 import { withReportingPeriod } from "@/lib/reporting-period";
 type AttendancePerson = Pick<TechnicalEmployee, "id" | "name" | "designation" | "employeeType" | "status">;
 export function AttendancePage({ projectId }: { projectId: string }) {
-  useLinkedReportingPeriod();
   const searchParams = useSearchParams();
   const employeeId = searchParams.get("employeeId") ?? "";
-  const [date, setDate] = useState(businessDay());
+  const request = useReportEntryLink(projectId);
+  const [date, setDate] = useState(request.date ?? businessDay());
   const [individualDate, setIndividualDate] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [mode, setMode] = useState<"list" | "view" | "mark">("list");
+  const [localMode, setMode] = useState<"list" | "view" | "mark">("list");
   const [openedDate, setOpenedDate] = useState(date);
   const [markDirty, setMarkDirty] = useState(false);
   const [markBusy, setMarkBusy] = useState(false);
@@ -48,7 +49,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
       });
     }
   }, [employeeId]);
-  useEffect(() => { window.scrollTo(0, 0); }, [mode]);
+
   const { db, readOnly, role, mode: storeMode, repo, workspace, trackingViewMetricIds, trackingMetricIds } = useStore();
   const needsRoster = role === "Employee" &&
     !(trackingViewMetricIds?.includes("employees") && trackingViewMetricIds?.includes("non-technical-employees"));
@@ -103,6 +104,9 @@ export function AttendancePage({ projectId }: { projectId: string }) {
     (!employeeId || row.employeeId === employeeId));
   const canEdit = !readOnly && canWrite(role, "attendance") &&
     (trackingMetricIds == null || trackingMetricIds.includes("attendance"));
+  const mode = canEdit && request.date && localMode === "list" ? "mark" : localMode;
+  useEffect(() => { window.scrollTo(0, 0); }, [mode]);
+  const closeMark = () => { setMode("list"); request.dismiss(); };
   const individualMark = employeeId && individualDate && validEmployee
     ? attendanceRecords.find(row => row.projectId === projectId && row.employeeId === employeeId && row.date === individualDate)
     : undefined;
@@ -120,7 +124,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
     }
     return true;
   };
-  const requestMarkClose = () => { if (beforeMarkClose()) setMode("list"); };
+  const requestMarkClose = () => { if (beforeMarkClose()) closeMark(); };
   const openDay = (day: AttendanceDay, nextMode: "view" | "mark") => {
     if (nextMode === "mark") openMark(day.date);
     else if (employeeId) setIndividualDate(day.date);
@@ -179,12 +183,12 @@ export function AttendancePage({ projectId }: { projectId: string }) {
         key={`${projectId}:${employeeId}:${individualDate}`}
         date={individualDate} employeeName={employeeName} entry={individualMark} editable={canEdit}
         onClose={() => setIndividualDate(null)} />}
-      {mode === "mark" && <Modal open title={selected.length ? "Edit attendance" : "Mark attendance"} onBeforeClose={beforeMarkClose} onClose={() => setMode("list")} className="attendance-mark-modal">{rosterLoading ? <p role="status">Loading employees…</p> : rosterError ? <p role="alert">Employees could not be loaded: {rosterError} <Button variant="secondary" onClick={() => { setCloudRoster(null); setRosterRequest(value => value + 1); }}>Retry</Button></p> : <DailyAttendance
+      {mode === "mark" && <Modal open title={selected.length ? "Edit attendance" : "Mark attendance"} onBeforeClose={beforeMarkClose} onClose={closeMark} className="attendance-mark-modal">{rosterLoading ? <p role="status">Loading employees…</p> : rosterError ? <p role="alert">Employees could not be loaded: {rosterError} <Button variant="secondary" onClick={() => { setCloudRoster(null); setRosterRequest(value => value + 1); }}>Retry</Button></p> : <DailyAttendance
         key={`${projectId}:${date}`}
         projectId={projectId}
         date={date}
         people={people}
-        onSaved={() => setMode("list")}
+        onSaved={closeMark}
         onCancel={requestMarkClose}
         onDirtyChange={setMarkDirty}
         onBusyChange={setMarkBusy}
@@ -197,7 +201,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
       <UnsavedChangesPrompt open={pendingDismiss !== null} onStay={() => setPendingDismiss(null)}
         onDiscard={() => {
           if (pendingDismiss?.kind === "date") setDate(pendingDismiss.date);
-          else setMode("list");
+          else closeMark();
           setPendingDismiss(null);
         }} />
     </div>

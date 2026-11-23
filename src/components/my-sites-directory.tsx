@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { searchSites, siteDirectoryPage, sitesInTab, type SiteDirectoryTab } from "@/lib/my-sites-directory";
 import { useTabMotion } from "./interaction-motion";
-import { Button, PageHeading } from "./ui";
+import { Button, PageHeading, SearchInput } from "./ui";
 
 export type SiteDirectoryRow = {
   id: string;
@@ -59,7 +59,7 @@ export function MySitesDirectory({ sites, currentSiteId, isAdmin, onAddSite, add
           }}
         >{item === "active" ? "Active" : "Completed"}<span className="my-sites-tab-count">{item === "active" ? activeSites.length : completedSites.length}</span></button>)}
       </div>
-      <label className="my-sites-search"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search sites" placeholder="Search sites…" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} /></label>
+      <div className="my-sites-search"><SearchInput value={search} onChange={value => { setSearch(value); setPage(0); }} placeholder="Search sites…" ariaLabel="Search sites" type="search" /></div>
     </div>
     <div className="tab-motion-body" id="my-sites-results" role="tabpanel" aria-labelledby={`my-sites-tab-${tab}`}>
       {matchingSites.length ? <div className="site-directory"><table className="workspace-table">

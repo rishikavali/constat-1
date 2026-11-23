@@ -2,7 +2,13 @@ import { dashboardPresetRange, isCalendarDay } from "./dashboard-date-range";
 import { displayDate, shortDate } from "./format";
 
 export type ReportingPreset = "Today" | "7 days" | "30 days" | "All time" | "Custom" | "Since site start";
-export type ReportingPeriod = { preset: ReportingPreset; from?: string; to?: string };
+export type ReportingPeriod = {
+  preset: ReportingPreset;
+  from?: string;
+  to?: string;
+  // A drill-down can use the exact effective dates of the source report.
+  bounds?: { from: string; to: string };
+};
 
 export const defaultReportingPeriod: ReportingPeriod = { preset: "Today" };
 export const defaultDashboardStandingPeriod: ReportingPeriod = { preset: "All time" };
@@ -10,14 +16,20 @@ export const defaultDashboardStandingPeriod: ReportingPeriod = { preset: "All ti
 export function linkedReportingPeriod(params: Pick<URLSearchParams, "get">): ReportingPeriod | null {
   const preset = params.get("period");
   if (!preset) return null;
+  const start = params.get("rangeFrom");
+  const end = params.get("rangeTo");
+  const bounds = start !== null && end !== null &&
+    (!start || isCalendarDay(start)) && (!end || isCalendarDay(end))
+    ? { from: start, to: end } : undefined;
+  const exact = bounds ? { bounds } : {};
   if (preset === "Custom") {
     const from = params.get("from");
     const to = params.get("to");
     return from && to && isCalendarDay(from) && isCalendarDay(to) && from <= to
-      ? { preset, from, to } : null;
+      ? { preset, from, to, ...exact } : null;
   }
   return ["Today", "7 days", "30 days", "All time"].includes(preset)
-    ? { preset: preset as ReportingPreset } : null;
+    ? { preset: preset as ReportingPreset, ...exact } : null;
 }
 
 export function withReportingPeriod(href: string, period: ReportingPeriod, employeeId?: string) {
@@ -31,6 +43,13 @@ export function withReportingPeriod(href: string, period: ReportingPeriod, emplo
     url.searchParams.delete("to");
   }
   if (employeeId) url.searchParams.set("employeeId", employeeId);
+  if (period.bounds) {
+    url.searchParams.set("rangeFrom", period.bounds.from);
+    url.searchParams.set("rangeTo", period.bounds.to);
+  } else {
+    url.searchParams.delete("rangeFrom");
+    url.searchParams.delete("rangeTo");
+  }
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
@@ -66,6 +85,10 @@ export function parseReportingPeriod(value: string | null): ReportingPeriod {
 }
 
 export function reportingRange(period: ReportingPeriod, now: string, minimum: string | null) {
+  if (period.bounds) {
+    const { from, to } = period.bounds;
+    return { from: minimum && from < minimum ? minimum : from, to };
+  }
   if (period.preset === "Since site start") return { from: minimum ?? "", to: now };
   if (period.preset === "All time") return { from: minimum ?? "", to: "" };
   if (period.preset === "Custom") {

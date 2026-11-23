@@ -30,9 +30,9 @@ import { RecordForm } from "./record-form";
 import { useLegacyHistory, useTrackingDisplay, RecordDefinitionBoundary, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import { canWrite } from "@/lib/permissions";
 import { ConsumptionSummary } from "./consumption-summary";
-import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
-import { CloudMediaImage } from "./cloud-media";
+import { RecordAttachment } from "./record-attachment";
 import { useEntryWindow } from "./entry-edit-window";
 import { RecordViewActions } from "./record-view-actions";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
@@ -206,7 +206,7 @@ export function RecordDetails({
     : "name" in row ? row.name : `Labour count · ${displayDate(row.date)}`;
   const amount = diesel ? dieselAmount(diesel) : null;
   const meterUnit = diesel?.meterUnit === "Hours" ? "h" : diesel?.meterUnit === "Kilometres" ? "km" : diesel?.meterUnit;
-  return <RecordDefinitionBoundary record={row}><Modal open onClose={onClose} title={title}>
+  return <RecordDefinitionBoundary record={row}><Modal open onClose={onClose} title={title} description={null}>
     <dl className="details">
       {diesel && <>
         <div><dt>Machine</dt><dd><strong>{machineName}</strong></dd></div>
@@ -234,8 +234,8 @@ export function RecordDetails({
         {row.notes && <div><dt>Notes</dt><dd>{row.notes}</dd></div>}
       </>}
       <TrackingRecordValues record={row} details />
-      {diesel?.billPhoto && <div><dt>Diesel bill</dt><dd><CloudMediaImage className="large-photo" path={diesel.billPhoto} alt="Diesel bill" /></dd></div>}
-      {diesel?.photo && <div><dt>Meter photo</dt><dd><CloudMediaImage className="large-photo" path={diesel.photo} alt="Saved meter photo" /></dd></div>}
+      {diesel?.billPhoto && <div><dt>Diesel bill</dt><dd><RecordAttachment path={diesel.billPhoto} title="Diesel bill" /></dd></div>}
+      {diesel?.photo && <div><dt>Meter photo</dt><dd><RecordAttachment path={diesel.photo} title="Saved meter photo" /></dd></div>}
     </dl>
     {actions}
   </Modal></RecordDefinitionBoundary>;
@@ -256,7 +256,6 @@ export function RecordsPage({
   materialType?: MaterialType;
   employeeType?: EmployeeType;
 }) {
-  useLinkedReportingPeriod(kind !== "employees");
   const { db, repo, role, readOnly, deleteOperationalRecord } = useStore();
   const router = useRouter();
   const searchParams = useSearchParams();

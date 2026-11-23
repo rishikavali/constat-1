@@ -20,7 +20,7 @@ const store = vi.hoisted(() => ({
   trackingMetricIds: null,
 }));
 vi.mock("../src/components/store", () => ({ useStore: () => store }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard", useSearchParams: () => new URLSearchParams() }));
 vi.mock("../src/components/account-menu", () => ({ AccountMenu: () => null }));
 vi.mock("../src/components/dashboard", () => ({
   Dashboard: ({ projectId }: { projectId: string }) =>

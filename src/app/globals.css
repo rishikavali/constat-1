@@ -3130,8 +3130,7 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
 .my-sites-tabs button[aria-selected="true"] { color: var(--foreground); font-weight: 650; }
 .my-sites-tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; min-height: 22px; padding: 2px 6px; border-radius: 999px; background: var(--surface-muted); color: var(--foreground); font-size: 11px; }
 .my-sites-tab-toolbar .tab-motion-indicator { top: auto !important; bottom: -1px; height: 2px !important; border-radius: 0; background: var(--foreground); }
-.my-sites-search { display: flex; align-items: center; gap: 8px; width: min(280px, 100%); min-height: 38px; margin-bottom: 6px; padding: 0 11px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); color: var(--muted); }
-.my-sites-search input, .my-sites-search input:focus { flex: 1; min-width: 0; width: 100%; padding: 8px 0; border: 0; outline: 0; box-shadow: none; background: transparent; font-size: 12px; }
+.my-sites-search { width: min(280px, 100%); margin-bottom: 6px; }
 .site-directory { border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: var(--background); }
 .site-directory table { table-layout: fixed; min-width: 0; white-space: normal; }
 .site-directory th:nth-child(1) { width: 25%; }

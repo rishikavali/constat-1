@@ -78,7 +78,7 @@ export function dashboardTotalOptions(
     if (id === "accounts" && field("amount"))
       add("operations:expenses", named("Recorded site expenses", "expenses"), field("amount")?.unit ?? "₹");
     if (id === "issues" && field("status", "text"))
-      add("operations:issues", named("Open issues", "open issues"));
+      add("operations:issues", named("Currently open issues", "open issues"));
     if (id === "daily-work-notes")
       add("daily:daily-work-notes", item.label);
     if (id === "steel" && field("quantity") && field("type", "text"))

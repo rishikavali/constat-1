@@ -34,9 +34,10 @@ import { Badge, Button, Modal, ModalDismiss, SearchInput, Table } from "./ui";
 import { relationName } from "./operation-config";
 import { RecordViewActions } from "./record-view-actions";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
-import { openReportingPeriodSelector, useLinkedReportingPeriod, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
-import { CloudMediaImage } from "./cloud-media";
+import { useReportEntryLink } from "./report-entry-link";
+import { RecordAttachment } from "./record-attachment";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { MaterialStockPreview } from "./material-stock-preview";
 import { MaterialRecordDetails } from "./material-record-details";
@@ -68,9 +69,15 @@ export function VersionedTrackingPage({
   legacy: React.ReactNode;
 }) {
   const searchParams = useSearchParams();
-  useLinkedReportingPeriod(datedTrackingIds.has(id));
+  const request = useReportEntryLink(projectId);
+  const machineIdFilter = id === "diesel" ? searchParams.get("machineId") : null;
+  const removeMachineFilter = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("machineId");
+    window.history.replaceState(null, "", url);
+  };
   const [search, setSearch] = useState("");
-  const { db, role, readOnly } = useStore(),
+  const { db, role, readOnly, trackingMetricIds } = useStore(),
     config = defaultMetricConfiguration(db, projectId, id);
   const entries = db.defaultTrackingEntries.filter(
     (r) => r.projectId === projectId && r.metricId === id,
@@ -98,7 +105,8 @@ export function VersionedTrackingPage({
   const workforceRegister = employeeRegister || id === "labour";
   const workforceTableStyle = workforceRegister ? ` work-value-table workforce-register-table ${employeeRegister ? "employee-register-table" : "labour-register-table"}` : "";
   const machineryTableStyle = id === "machinery" || id === "diesel" ? " work-value-table versioned-machinery-table" : "";
-  const periodEntries = entries.filter((entry) => !dated || inRange(entry.date, from, to));
+  const periodEntries = entries.filter(entry => (!dated || inRange(entry.date, from, to)) &&
+    (!machineIdFilter || entry.values.machineId === machineIdFilter));
   const visibleEntries = periodEntries
     .filter(entry => !search || [entry.date, displayDate(entry.date), ...Object.values(entry.values)]
       .some(value => value.toLowerCase().includes(search.trim().toLowerCase())))
@@ -116,7 +124,7 @@ export function VersionedTrackingPage({
   const writable = !readOnly && canWrite(
     role,
     defaultTrackingCatalog[id].collection as Collection,
-  );
+  ) && (trackingMetricIds === null || trackingMetricIds.includes(id));
   const consequences = trackingConsequences(config);
   const stock = isMaterialMetric(id) ? recordedMaterialStock(db, projectId, id) : [];
   const addLabel = employeeRegister ? "Add employee" : id === "labour" ? "Record labour count" : "Add entry";
@@ -134,6 +142,10 @@ export function VersionedTrackingPage({
     <div className={workforceRegister ? "workforce-register" : undefined}>
       <RegisterHeader title={config.name} description={config.description} dateControl={dated ? undefined : null} />
       <RegisterToolbar action={addAction} search={<SearchInput value={search} onChange={setSearch} placeholder={employeeRegister ? `Search ${config.name.toLowerCase()}…` : "Search records…"} />} />
+      {machineIdFilter && <div className="machinery-register-filter">
+        <span>Machine: <strong>{relationName(db, "machineId", machineIdFilter, projectId)}</strong></span>
+        <button className="text-link" type="button" onClick={removeMachineFilter}>Clear filter</button>
+      </div>}
       {compactTarget && dated && from && to && from > to && <p className="error-message">{outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}</p>}
       <Table
         key={`${id}-${from}-${to}-${search}`}
@@ -220,20 +232,21 @@ export function VersionedTrackingPage({
           </TrackingDefinitionProvider>
         </LegacyHistoryProvider>
       </details>
-      {editing && (
+      {writable && (editing || id === "attendance" && request.date) && (
         <VersionedEntryForm
-          key={editing === "new" ? "new" : editing.id}
+          key={editing && editing !== "new" ? editing.id : "new"}
           id={id}
           projectId={projectId}
-          record={editing === "new" ? undefined : editing}
-          onClose={() => setEditing(null)}
+          record={editing && editing !== "new" ? editing : undefined}
+          initialDate={id === "attendance" ? request.date ?? undefined : undefined}
+          onClose={() => { setEditing(null); request.dismiss(); }}
         />
       )}
       {view && (
         <Modal
           open
           title={detailTitle || view.definition.name}
-          description={isMaterialMetric(id) ? "Saved material details." : undefined}
+          description={null}
           className={isMaterialMetric(id) ? "material-detail-modal" : undefined}
           onClose={closeView}
         >
@@ -266,7 +279,7 @@ export function VersionedTrackingPage({
                 : p.unit;
               return <div key={p.id}>
                 <dt>{p.name}</dt>
-                <dd>{attachment ? <CloudMediaImage path={value} alt={p.name} className="detail-photo" />
+                <dd>{attachment ? <RecordAttachment path={value} title={p.name} />
                   : p.id === "status" && value ? <Badge>{value}</Badge>
                   : related ? relationName(detailDb, p.id, value, projectId)
                   : p.dataType === "number" && savedUnit === "₹" && value?.trim() ? money(Number(value))
@@ -285,11 +298,13 @@ function VersionedEntryForm({
   id,
   projectId,
   record,
+  initialDate,
   onClose,
 }: {
   id: DefaultMetricId;
   projectId: string;
   record?: VersionedTrackingEntry;
+  initialDate?: string;
   onClose: () => void;
 }) {
   const { db, saveOperationalRecord } = useStore();
@@ -303,7 +318,7 @@ function VersionedEntryForm({
           ...Object.fromEntries(
             definition.parameters
               .filter((p) => p.id === "date" && p.dataType === "date")
-              .map((p) => [p.id, businessDay()]),
+              .map((p) => [p.id, initialDate ?? businessDay()]),
           ),
           ...(isMaterialMetric(id) && definition.parameters.some((p) => p.id === "type") ? { type: "Received" } : {}),
         },

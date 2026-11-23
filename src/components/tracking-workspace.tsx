@@ -20,7 +20,7 @@ import {
   type TrackingDeletionPlan,
 } from "@/lib/tracking-removal";
 import { type CustomTrackingDefinition } from "@/lib/custom-tracking";
-import { trackingMetricRole } from "@/lib/tracking-group-navigation";
+import { trackingMetricRoleLabel } from "@/lib/tracking-group-navigation";
 import { newId } from "@/lib/id";
 import { useStore } from "./store";
 import { Badge, Button, Confirm, Field, Modal, ModalDismiss } from "./ui";
@@ -325,7 +325,7 @@ export function TrackingWorkspaceSettings({
           </div>
           <ul className="tracking-directory-items">
             {items.map(item => {
-              const roleLabel = trackingMetricRole(db, projectId, item.id) === "register" ? "List" : "Activity";
+              const roleLabel = trackingMetricRoleLabel(db, projectId, item.id);
               const rowContent = <><span className="tracking-directory-name">{item.label}{item.definition?.status === "Inactive" && <small><Badge>Inactive</Badge> · history available</small>}</span><span className="tracking-directory-role">{roleLabel}</span></>;
               return <li key={item.id} className="tracking-directory-item">
                 <Link className="tracking-directory-open" href={item.href} aria-disabled={busy || undefined}

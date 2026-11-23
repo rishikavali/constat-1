@@ -139,6 +139,11 @@ export const issueSchema = z
     resolutionNotes: optional,
     resolvedDate: z.union([z.literal(""), daySchema]).default(""),
     resolvedAt: z.string().datetime().nullable().optional(),
+    assignedTo: z.string().optional(),
+    assignedToName: z.string().optional(),
+    targetResolutionDate: z.union([z.literal(""), daySchema]).optional(),
+    resolvedBy: z.string().optional(),
+    resolvedByName: z.string().optional(),
   })
   .superRefine((r, ctx) => {
     if (r.resolvedDate && r.resolvedDate < r.date)
@@ -169,4 +174,8 @@ export type WorkActivity = z.infer<typeof workActivitySchema>;
 export type WorkLog = z.infer<typeof workLogSchema>;
 export type AccountEntry = z.infer<typeof accountSchema>;
 export type SiteIssue = z.infer<typeof issueSchema>;
+
+export function issueIsOverdue(issue: Pick<SiteIssue, "status" | "targetResolutionDate">, day: string) {
+  return issue.status !== "Resolved" && Boolean(issue.targetResolutionDate && issue.targetResolutionDate < day);
+}
 export type ConcreteConsumption = z.infer<typeof concreteSchema>;

@@ -35,6 +35,7 @@ test("Site issues reports, filters, edits, and resolves without a photo field", 
   await row.getByRole("button", { name: "View Loose handrail" }).click();
   await expect(page.getByRole("dialog", { name: "Loose handrail" })).toContainText("East stairwell");
   await page.getByRole("dialog", { name: "Loose handrail" }).getByRole("button", { name: "Mark resolved" }).click();
+  await page.getByRole("dialog", { name: "Resolve issue" }).getByRole("button", { name: "Mark resolved" }).click();
   await page.getByRole("dialog", { name: "Loose handrail" }).locator(".record-view-actions").getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.locator(".site-issues-table tbody tr").filter({ hasText: "Loose handrail" })).toHaveCount(0);
   await page.getByRole("tab", { name: /Resolved/ }).click();

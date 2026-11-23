@@ -337,6 +337,11 @@ export function issueFromRow(
     resolutionNotes: row.resolution_notes ?? "",
     resolvedDate: row.resolved_date ?? "",
     resolvedAt: row.resolved_at,
+    assignedTo: row.assigned_to ?? "",
+    assignedToName: row.assigned_to_name ?? "",
+    targetResolutionDate: row.target_resolution_date ?? "",
+    resolvedBy: row.resolved_by ?? "",
+    resolvedByName: row.resolved_by_name ?? "",
     ...timestamps(row),
   };
 }
@@ -634,6 +639,8 @@ export async function saveCloudRecord<K extends CloudCollection>(
         photo: optional(value.photo),
         resolution_notes: optional(value.resolutionNotes),
         resolved_date: optional(value.resolvedDate),
+        ...(value.assignedTo !== undefined ? { assigned_to: optional(value.assignedTo) } : {}),
+        ...(value.targetResolutionDate !== undefined ? { target_resolution_date: optional(value.targetResolutionDate) } : {}),
       };
       const query = exists
         ? supabase.from("site_issues").update(payload).eq("id", value.id)

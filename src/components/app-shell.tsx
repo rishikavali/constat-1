@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { Fragment, Suspense, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import {
   LayoutDashboard,
   Fuel,
@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { useStore } from "./store";
 import { Dashboard, InventoryPage } from "./dashboard";
+import { RegisterReportProvider } from "./report-export";
 import { DashboardTotalsPage } from "./dashboard-totals-page";
 import { RecordsPage } from "./records";
 import { AttendancePage } from "./attendance";
@@ -68,7 +69,7 @@ import {
 import { trackingItems } from "@/lib/tracking-workspace";
 import { VersionedTrackingPage } from "./versioned-tracking";
 import { TrackingDisplayProvider } from "./tracking-display";
-import { ReportingPeriodProvider, ReportingPeriodGate } from "./reporting-period";
+import { LinkedReportingPeriodProvider, ReportingPeriodProvider, ReportingPeriodGate } from "./reporting-period";
 import { SidebarUtilities } from "./sidebar-utilities";
 import { HelpPage } from "./help-page";
 import { interactionDuration, interactionEase, useReducedMotion } from "./interaction-motion";
@@ -617,7 +618,15 @@ export function AppShell() {
   // Overview headers remain available while their period boundary loads. Their
   // summary sections gate themselves so no provisional dates reach statistics.
   const overviewPage = pathname === "/dashboard" || pathname.startsWith("/tracking-groups/");
-  const displayedContent = reportingPage && !overviewPage && pathname !== "/stores" ? <ReportingPeriodGate>{content}</ReportingPeriodGate> : content;
+  const reportingContent = !overviewPage && pathname !== "/stores" ? <ReportingPeriodGate>{content}</ReportingPeriodGate> : content;
+  const periodContent = reportingPage ? <Suspense fallback={<p className="hint" role="status">Opening records…</p>}>
+    <LinkedReportingPeriodProvider>{reportingContent}</LinkedReportingPeriodProvider>
+  </Suspense> : content;
+  const registerPage = !overviewPage && (trackingPage || pathname === "/attendance") && !pathname.startsWith("/work-activities");
+  const reportProject = projects.find(project => project.id === projectId);
+  const displayedContent = registerPage && reportProject
+    ? <RegisterReportProvider key={`${projectId}:${pathname}`} site={siteLabel(reportProject)}>{periodContent}</RegisterReportProvider>
+    : periodContent;
   return (
     <ReportingPeriodProvider
       key={`${mode}:${user?.id ?? "none"}`}
@@ -792,6 +801,7 @@ export function AppShell() {
                 {breadcrumbLabel}
               </strong>
             </div>
+            {mode === "demo" && <span className="workspace-demo-label">Demo</span>}
           </div>
           <div className="topbar-right">
             <div className="desktop-workspace-context">

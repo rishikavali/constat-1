@@ -58,6 +58,7 @@ function MachineDetails({
       open
       onClose={onClose}
       title={machine.name}
+      description={null}
     >
       <dl className="details">
         <div>

@@ -502,7 +502,7 @@ function WorkLogDetails({
 }) {
   const activity = activities.find((row) => row.id === log.activityId);
   return (
-    <RecordDefinitionBoundary record={log}><Modal open onClose={onClose} title="Work entry details">
+    <RecordDefinitionBoundary record={log}><Modal open onClose={onClose} title="Work entry details" description={null}>
       <dl className="details">
         <div><dt><TrackingFieldLabel label="Date"/></dt><dd>{displayDate(log.date)}</dd></div>
         <div><dt><TrackingFieldLabel label="Activity"/></dt><dd>{activity?.name ?? "Unavailable"}</dd></div>
@@ -799,7 +799,7 @@ function SupabaseDailyWorkPage({
           onDelete={readOnly ? undefined : () => deleteLog(viewingLog)}
         />
       )}
-      {viewingActivity && <Modal open title={viewingActivity.name} onClose={() => setViewingActivity(null)}>
+      {viewingActivity && <Modal open title={viewingActivity.name} description={null} onClose={() => setViewingActivity(null)}>
         <dl className="details">
           <div><dt>Status</dt><dd><Badge>{viewingActivity.status}</Badge></dd></div>
           {viewingActivity.defaultUnit && <div><dt>Default unit</dt><dd>{viewingActivity.defaultUnit}</dd></div>}

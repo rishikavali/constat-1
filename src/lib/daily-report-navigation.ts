@@ -30,3 +30,8 @@ export function reportLinkedDate(params: Pick<URLSearchParams, "get">, siteId: s
   const date = params.get("reportDate");
   return params.get("reportSite") === siteId && date && isCalendarDay(date) ? date : null;
 }
+
+export function dailyRecordHref(path: string, siteId: string, date: string, query?: Record<string, string>) {
+  const params = new URLSearchParams({ period: "Custom", from: date, to: date, ...query });
+  return datedWorkItemHref(`${path}?${params}`, siteId, date);
+}

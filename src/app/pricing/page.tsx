@@ -1,3 +1,4 @@
+import { billingCheckoutVisible, billingUiMode } from "@/lib/billing-mode";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
@@ -46,7 +47,7 @@ export default function PricingPage() {
                   no trial or site cap.
                 </p>
                 <Link href="/subscribe" className="btn btn-primary">
-                  Start your first site <ArrowRight size={17} aria-hidden="true" />
+                  Set up your first site <ArrowRight size={17} aria-hidden="true" />
                 </Link>
               </div>
               <div className="public-pricing-benefits">
@@ -73,7 +74,7 @@ export default function PricingPage() {
               can act before losses start growing bigger.
             </p>
             <Link href="/subscribe" className="public-pricing-value-link">
-              Start your first site <ArrowRight size={17} aria-hidden="true" />
+              Set up your first site <ArrowRight size={17} aria-hidden="true" />
             </Link>
           </section>
           <section
@@ -90,12 +91,10 @@ export default function PricingPage() {
                 </p>
               </div>
               <div>
-                <h3>Verified access and checkout</h3>
+                <h3>Set up your first site</h3>
                 <p>
-                  Access begins only after its first captured payment and paid
-                  invoice are verified. Only Test Mode checkout is available on
-                  staging. Register opens checkout; create your account after the
-                  first paid period is verified. Live billing is not enabled.
+                  Enter your site details and complete the first monthly payment.
+                  Then create your account with the same email, confirm it, and open your site.
                 </p>
               </div>
               <div>
@@ -107,6 +106,9 @@ export default function PricingPage() {
                 </p>
               </div>
             </div>
+            {billingCheckoutVisible && billingUiMode === "test" && <p className="notice-message pricing-checkout-notice">
+              Staging checkout uses Razorpay Test Mode. No real money is charged.
+            </p>}
           </section>
         </section>
       </main>

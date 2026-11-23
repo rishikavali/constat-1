@@ -93,7 +93,7 @@ export function useSiteCheckout({ organizationId, projectId, siteName, siteCount
       });
       const data = await confirmation.json();
       if (confirmation.status === 202) {
-        report("Checkout returned; authorization is still processing. Access has not been granted.");
+        report("Your payment is still processing. Check its status here to see when your site is ready.");
         return;
       }
       if (!confirmation.ok) {
@@ -101,8 +101,8 @@ export function useSiteCheckout({ organizationId, projectId, siteName, siteCount
       }
       if (!data.verified) throw new Error("Checkout could not be verified.");
       report(data.initialChargeCaptured
-        ? "Payment captured. Waiting for independently verified server settlement; this page will update when the site is unlocked."
-        : "Razorpay confirmed authorization. The first monthly charge has not been confirmed. Paid sites are not activated.");
+        ? "Your payment went through. This page will update when your site is ready."
+        : "Payment setup is complete. Check here when the first monthly payment is confirmed.");
     } catch (caught) {
       report(caught instanceof Error ? caught.message : "Checkout could not be verified.", true);
     } finally {

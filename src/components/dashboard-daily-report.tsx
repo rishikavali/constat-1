@@ -4,15 +4,18 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { businessDay } from "@/lib/entry-edit-window";
-import { dailyReport } from "@/lib/daily-report";
-import { datedWorkItemHref } from "@/lib/daily-report-navigation";
+import { dailyReport, dailySiteOperationalReport } from "@/lib/daily-report";
+import { dailyRecordHref, datedWorkItemHref } from "@/lib/daily-report-navigation";
 import { displayDate, number, shiftDay } from "@/lib/format";
 import { machineryUsageEntries, machineryUsageForDate } from "@/lib/machinery-usage";
+import { visibleWorkItems } from "@/lib/work-item-selection";
+import { useEntryWindow } from "./entry-edit-window";
 import { defaultMetricLabel } from "@/lib/default-tracking";
 import type { CloudDomain } from "@/lib/supabase/operations";
 import { DiaryPhotoGallery } from "./diary-photo-gallery";
 import { useStore } from "./store";
 import { Button } from "./ui";
+import { ExportMenu } from "./report-export";
 
 export function DashboardDailyReport({ projectId, date, onDateChange, visibleTotalIds, totalsReady, totalsError }: {
   projectId: string;
@@ -22,8 +25,9 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   totalsReady: boolean;
   totalsError: string;
 }) {
-  const { db, mode, selection, cloudDomains, refreshCloudDomain, trackingViewMetricIds, trackingMetricIds } = useStore();
+  const { db, mode, selection, cloudDomains, refreshCloudDomain, trackingViewMetricIds, trackingMetricIds, readOnly } = useStore();
   const viewMetricIds = trackingViewMetricIds ?? trackingMetricIds;
+  const entryWindow = useEntryWindow(undefined, totalsReady && !readOnly);
   const report = useMemo(() => dailyReport(db, projectId, date, viewMetricIds), [db, projectId, date, viewMetricIds]);
   const show = (id: string) => totalsReady && visibleTotalIds.has(id);
   const showPresent = report.canViewAttendance && show("workforce:present");
@@ -31,7 +35,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   const showLabour = report.canViewLabour && show("workforce:labour");
   const showWork = report.canViewWork && [...visibleTotalIds].some(id => id.startsWith("work-item:"));
   const showDiary = report.canViewDiary && show("daily:daily-work-notes");
-  const showMachinery = show("machinery-usage:daily");
+  const showMachinery = report.canViewMachinery && show("machinery-usage:daily");
   const domainStatus = (domain: CloudDomain) => {
     if (mode !== "supabase") return "ready";
     const state = cloudDomains[domain];
@@ -55,7 +59,11 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   const usedMachineCount = new Set(machineryRows.map(row => row.values.machineId)).size;
   const hasMachinerySheet = useMemo(() => machineryUsageEntries(db, projectId).some(row => row.date === date), [db, projectId, date]);
   const machineryEntryStatus = domainStatus("customTracking");
-  const machinerySheetHref = `/daily-machinery-usage?viewDate=${date}`;
+  const canRecord = (id: string) => !readOnly && !entryWindow.isDateLocked(date) &&
+    (trackingMetricIds === null || trackingMetricIds.includes(id));
+  const createHref = (path: string) => dailyRecordHref(path, projectId, date, { record: "new" });
+  const machinerySheetHref = dailyRecordHref("/daily-machinery-usage", projectId, date, { viewDate: date });
+  const workWritable = visibleWorkItems(db, projectId, viewMetricIds).some(item => canRecord(item.id));
 
   return <section className="panel dashboard-daily-report" aria-labelledby="today-on-site-title">
     <header className="daily-report-header">
@@ -68,6 +76,12 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
           <button type="button" className="btn btn-secondary" aria-label="Next day" onClick={() => onDateChange(shiftDay(date, 1))}><ChevronRight size={17} /></button>
           <button type="button" className="btn btn-secondary daily-report-today" onClick={() => onDateChange(businessDay())}>Today</button>
         </div>
+        {(report.canViewAttendance || report.canViewLabour || report.canViewWork || report.canViewMachinery || report.canViewDiary) &&
+          <ExportMenu pdfOnly label="Daily report PDF" makeReport={() => {
+            if (workStatus !== "ready" || ((report.canViewAttendance || report.canViewLabour) && workforceStatus !== "ready"))
+              throw new Error("Daily records are still unavailable. Try again after they load.");
+            return dailySiteOperationalReport(db, projectId, date, viewMetricIds);
+          }} />}
         <Link className="btn btn-secondary daily-report-customize" href="/dashboard/totals?section=daily">Customize</Link>
       </div>
     </header>
@@ -83,7 +97,9 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
             {showAbsent && <div><span>Employees absent</span><strong aria-label={report.attendance ? undefined : "No attendance recorded"}>{report.attendance ? number(report.attendance.absent) : "—"}</strong></div>}
             {showLabour && <div><span>Labourers</span><strong aria-label={report.labour === null ? "No labour count recorded" : undefined}>{report.labour === null ? "—" : number(report.labour)}</strong></div>}
           </div>
-          {(showPresent || showAbsent) && report.attendance && <Link className="daily-report-text-link" href={`/attendance?viewDate=${date}`}>View attendance →</Link>}
+          {(showPresent || showAbsent) && (report.attendance
+            ? <Link className="daily-report-text-link" href={dailyRecordHref("/attendance", projectId, date, { viewDate: date })}>View attendance <ChevronRight size={14} aria-hidden="true" /></Link>
+            : canRecord("attendance") && <Link className="daily-report-text-link" href={createHref("/attendance")}>Mark attendance</Link>)}
         </>}
       </section>}
 
@@ -95,17 +111,19 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
           <Link href={datedWorkItemHref(row.href, projectId, date)}>{row.label}</Link>
           <strong>{number(row.quantity)}</strong><span className="dashboard-quantity-unit">{row.unit}</span>
         </li>)}</ul>
-          : <p className="hint">No work quantities recorded for this day.</p>}
+          : <div className="daily-report-empty"><p className="hint">No work quantities recorded for this day.</p>
+            {workWritable && <Link className="daily-report-text-link" href={createHref("/work-log")}>Record work</Link>}</div>}
       </section>)}
     {showMachinery && (machineryEntryStatus !== "ready" ? <section className="daily-report-section">{domainMessage("customTracking", machineryEntryStatus, machineryLabel)}</section> :
       <section className="daily-report-section daily-report-compact-section" aria-labelledby="daily-report-machinery">
         <h2 id="daily-report-machinery">{machineryLabel}</h2>
-        {!hasMachinerySheet ? <p className="hint">No machinery usage recorded for this day.</p> : <>
+        {!hasMachinerySheet ? <div className="daily-report-empty"><p className="hint">No machinery usage recorded for this day.</p>
+          {canRecord("daily-machinery-usage") && <Link className="daily-report-text-link" href={createHref("/daily-machinery-usage")}>Record usage</Link>}</div> : <>
         {usedMachineCount === 0 && <p className="hint">0 machines marked used.</p>}
         {machineryRows.length > 0 && <ul className="dashboard-compact-list">{machineryRows.map(row => <li key={row.id}>
-          <Link href={machinerySheetHref}>{row.values.machineName}</Link><strong>{number(Number(row.values.quantity))} <span className="dashboard-quantity-unit">{row.values.unit === "Hours" ? "h" : "km"}</span></strong>
+          <Link href={dailyRecordHref("/daily-machinery-usage", projectId, date, { machineId: row.values.machineId })}>{row.values.machineName}</Link><strong>{number(Number(row.values.quantity))} <span className="dashboard-quantity-unit">{row.values.unit === "Hours" ? "h" : "km"}</span></strong>
         </li>)}</ul>}
-        <Link className="daily-report-text-link" href={machinerySheetHref}>View usage sheet →</Link></>}
+        <Link className="daily-report-text-link" href={machinerySheetHref}>View usage sheet <ChevronRight size={14} aria-hidden="true" /></Link></>}
       </section>)}
     </div>}
     </div>}
@@ -119,7 +137,8 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
           {report.diary.values.remarks && <div className="daily-report-remarks"><strong>General remarks</strong><p>{report.diary.values.remarks}</p></div>}
           {!!report.diary.diaryPhotos?.length && <div className="daily-report-photos"><strong>Photos of work done</strong>
             <DiaryPhotoGallery photos={report.diary.diaryPhotos} /></div>}
-        </> : <p className="hint">No diary entry for this day.</p>}
+        </> : <div className="daily-report-empty"><p className="hint">No diary entry for this day.</p>
+          {canRecord("daily-work-notes") && <Link className="daily-report-text-link" href={createHref("/daily-work-notes")}>Add diary note</Link>}</div>}
       </section>)}
     {!showPresent && !showAbsent && !showLabour && !showMachinery && !showWork && !showDiary &&
       <div className="daily-report-section"><p className="hint">{!report.canViewAttendance && !report.canViewLabour && !report.canViewWork && !report.canViewDiary

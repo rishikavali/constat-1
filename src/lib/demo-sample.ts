@@ -4,7 +4,7 @@ export const DEMO_PROJECT_ID = "project-demo";
 export const DEMO_EARTH_WORK_ID = "demo-earth-work";
 
 const employeeEditMetrics = [`custom:${DEMO_EARTH_WORK_ID}`];
-const employeeViewMetrics = ["attendance", "labour", "work-log", "daily-work-notes", ...employeeEditMetrics];
+const employeeViewMetrics = ["attendance", "labour", "work-log", "daily-work-notes", "daily-machinery-usage", "issues", ...employeeEditMetrics];
 
 // Apply only to a fresh browser-local demo or an explicit sample-data reload.
 export function withDemoEmployeeTrackingAccess(db: AuthDatabase, projectId: string): AuthDatabase {
