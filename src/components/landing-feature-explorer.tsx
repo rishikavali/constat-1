@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Forklift, NotebookPen, Package, SlidersHorizontal, Users, Wallet, Warehouse } from "lucide-react";
 import { displayDate, money, number } from "@/lib/format";
 import { SummaryFigures, SummaryMeasure } from "./summary-register-link";
-import { LandingFeatureTabs } from "./landing-feature-tabs";
+import { LandingTabs } from "./landing-tabs";
 import styles from "./landing-feature-explorer.module.css";
 
 // Fictional examples for the public landing page. The values are independent of site and demo accounts.
@@ -194,16 +194,38 @@ export function LandingFeatureExplorer() {
       <header className={styles.heading}>
         <span className="eyebrow">WHAT CONSTAT TRACKS</span>
         <h2 id="tracking-features-title">Everything on site. One place.</h2>
-        <p>Explore what your team can record—and what you can review.</p>
+        <p className="landing-copy">Explore what your team can record—and what you can review.</p>
       </header>
-      <LandingFeatureTabs previews={previews.map(({ id, label, icon: Icon, description, Content }) => ({
-        id, label, description,
-        icon: <Icon size={24} strokeWidth={1.7} aria-hidden="true" />,
-        content: <Content />,
-      }))} />
+      <LandingTabs
+        label="Tracking areas"
+        verticalOnDesktop
+        classes={{
+          root: styles.explorer,
+          tabs: styles.tabs,
+          tab: styles.tab,
+          panels: styles.previewStack,
+          panel: `${styles.preview} group-summary-page`,
+        }}
+        items={previews.map(({ id, label, icon: Icon, description, Content }) => ({
+          id, label,
+          icon: <Icon size={24} strokeWidth={1.7} aria-hidden="true" />,
+          content: (
+            <>
+              <header className={styles.previewHeading}>
+                <div>
+                  <h3>{label}</h3>
+                  <p className="landing-supporting-copy">{description}</p>
+                </div>
+                <span className={styles.sampleLabel}>Sample data</span>
+              </header>
+              <Content />
+            </>
+          ),
+        }))}
+      />
       <div className={styles.customization}>
         <SlidersHorizontal size={22} strokeWidth={1.7} aria-hidden="true" />
-        <p><strong>Make it work your way.</strong> Add custom fields and choose your dashboard totals.</p>
+        <p className="landing-supporting-copy"><strong>Make it work your way.</strong> Add custom fields and choose your dashboard totals.</p>
       </div>
     </section>
   );

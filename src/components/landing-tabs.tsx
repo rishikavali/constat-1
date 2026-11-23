@@ -3,14 +3,20 @@
 import { ChevronRight } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
-import styles from "./landing-feature-explorer.module.css";
 
-type Preview = {
+type LandingTab = {
   id: string;
   label: string;
-  description: string;
-  icon: ReactNode;
+  icon?: ReactNode;
   content: ReactNode;
+};
+
+type TabClasses = {
+  root?: string;
+  tabs: string;
+  tab: string;
+  panels: string;
+  panel: string;
 };
 
 const mobileQuery = "(max-width: 740px)";
@@ -30,12 +36,18 @@ function keepTabVisible(tab: HTMLButtonElement) {
   if (target.right > bounds.right) strip.scrollLeft += target.right - bounds.right;
 }
 
-export function LandingFeatureTabs({ previews }: { previews: readonly Preview[] }) {
+export function LandingTabs({ label, items, classes, verticalOnDesktop = false }: {
+  label: string;
+  items: readonly LandingTab[];
+  classes: TabClasses;
+  verticalOnDesktop?: boolean;
+}) {
   const prefix = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const [active, setActive] = useState(0);
   const [focused, setFocused] = useState(0);
-  const horizontal = useSyncExternalStore(subscribeToLayout, () => window.matchMedia(mobileQuery).matches, () => false);
+  const mobile = useSyncExternalStore(subscribeToLayout, () => window.matchMedia(mobileQuery).matches, () => false);
+  const horizontal = !verticalOnDesktop || mobile;
 
   useEffect(() => {
     const tab = tabs.current[active];
@@ -43,7 +55,7 @@ export function LandingFeatureTabs({ previews }: { previews: readonly Preview[] 
   }, [active, horizontal]);
 
   function moveFocus(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const last = previews.length - 1;
+    const last = items.length - 1;
     let next: number;
     switch (event.key) {
       case "Home": next = 0; break;
@@ -57,19 +69,22 @@ export function LandingFeatureTabs({ previews }: { previews: readonly Preview[] 
   }
 
   return (
-    <div className={styles.explorer}>
-      <div className={styles.tabs} role="tablist" aria-label="Tracking areas"
+    <div className={classes.root}>
+      <div className={classes.tabs} role="tablist" aria-label={label}
         aria-orientation={horizontal ? "horizontal" : "vertical"}
         onBlur={event => {
           if (!event.currentTarget.contains(event.relatedTarget)) setFocused(active);
         }}>
-        {previews.map(({ id, label, icon }, index) => (
-          <button key={id} type="button" role="tab" className={styles.tab}
+        {items.map(({ id, label, icon }, index) => (
+          <button key={id} type="button" role="tab" className={classes.tab}
             ref={element => { tabs.current[index] = element; }}
             id={`${prefix}-tab-${id}`}
             aria-controls={`${prefix}-panel-${id}`}
             aria-selected={active === index} tabIndex={focused === index ? 0 : -1}
-            onClick={() => setActive(index)}
+            onClick={() => {
+              setActive(index);
+              setFocused(index);
+            }}
             onFocus={event => {
               setFocused(index);
               keepTabVisible(event.currentTarget);
@@ -77,23 +92,15 @@ export function LandingFeatureTabs({ previews }: { previews: readonly Preview[] 
             onKeyDown={event => moveFocus(event, index)}>
             {icon}
             <span>{label}</span>
-            <ChevronRight size={17} aria-hidden="true" />
+            {icon && <ChevronRight size={17} aria-hidden="true" />}
           </button>
         ))}
       </div>
-      {/* The inactive previews contribute their natural height while remaining out of the focus and accessibility trees. */}
-      <div className={styles.previewStack}>
-        {previews.map(({ id, label, description, content }, index) => (
-          <div key={id} role="tabpanel" className={`${styles.preview} group-summary-page`}
+      <div className={classes.panels}>
+        {items.map(({ id, content }, index) => (
+          <div key={id} role="tabpanel" className={classes.panel}
             id={`${prefix}-panel-${id}`} aria-labelledby={`${prefix}-tab-${id}`}
             aria-hidden={active !== index || undefined} inert={active !== index} tabIndex={active === index ? 0 : -1}>
-            <header className={styles.previewHeading}>
-              <div>
-                <h3>{label}</h3>
-                <p>{description}</p>
-              </div>
-              <span className={styles.sampleLabel}>Sample data</span>
-            </header>
             {content}
           </div>
         ))}

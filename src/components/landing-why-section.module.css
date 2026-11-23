@@ -1,0 +1,144 @@
+.section.section {
+  padding-block: 0 clamp(36px, 4.6vw, 72px);
+}
+
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding-bottom: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.tab {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fff;
+  color: #484b50;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab[aria-selected="false"]:hover {
+  background: var(--light-surface-pale);
+}
+
+.tab[aria-selected="true"] {
+  border-color: #111;
+  background: #111;
+  color: #fff;
+}
+
+.tab:focus-visible {
+  outline: 2px solid #525760;
+  outline-offset: -3px;
+}
+
+.tab[aria-selected="true"]:focus-visible {
+  outline-color: #fff;
+}
+
+.panels {
+  display: grid;
+  min-width: 0;
+  padding: clamp(20px, 3vw, 44px);
+  border-radius: 14px;
+  background: #151515;
+  color: #fff;
+}
+
+.panel {
+  display: grid;
+  grid-area: 1 / 1;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 64px);
+  min-width: 0;
+}
+
+/* Keep the height of the tallest content on desktop. */
+.panel[aria-hidden="true"] {
+  visibility: hidden;
+}
+
+.panel h2 {
+  margin: 0;
+  color: #fff;
+}
+
+.copy {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.copy p,
+.benefits {
+  margin: 0;
+  color: #e0e0e0;
+}
+
+.copy strong {
+  color: #fff;
+}
+
+.benefits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.benefits li {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+}
+
+.benefits svg {
+  align-self: flex-start;
+  flex: 0 0 auto;
+  margin-top: 3px;
+}
+
+.copy .action {
+  margin-top: 4px;
+  border-color: #fff;
+  background: #fff;
+  color: #151515;
+}
+
+.copy .action:hover {
+  background: #eee;
+  border-color: #eee;
+}
+
+.panel:focus-visible,
+.copy .action:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+
+@media (max-width: 740px) {
+  .tab {
+    padding-inline: 12px;
+  }
+
+  .panel,
+  .benefits {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel {
+    gap: 16px;
+  }
+
+  .panel[aria-hidden="true"] {
+    display: none;
+  }
+}

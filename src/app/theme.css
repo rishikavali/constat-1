@@ -310,7 +310,7 @@ tbody tr:hover { background: var(--surface-hover); }
 
 /* Public forms, checkout information, and status views share the same surfaces. */
 .public-pricing-page, .light-landing, .light-hero, .landing,
-.light-features, .light-benefits, .public-pricing-plans-section { background: var(--background); color: var(--foreground); }
+.light-features, .public-pricing-plans-section { background: var(--background); color: var(--foreground); }
 .public-pricing-plan, .pricing-card, .setup-order-summary, .setup-request-form,
 .demo-payment-card, .payment-success-page, .payment-missing, .buy-form-card {
   background: var(--surface);
@@ -346,14 +346,10 @@ tbody tr:hover { background: var(--surface-hover); }
 :root[data-theme="dark"] .light-hero-copy h1 span { color: var(--muted); }
 :root[data-theme="dark"] .light-hero-copy > .light-hero-statement { color: var(--foreground); }
 :root[data-theme="dark"] .light-feature-grid article,
-:root[data-theme="dark"] .sample-dashboard-stats article,
-:root[data-theme="dark"] .sample-dashboard-details > section,
 :root[data-theme="dark"] .public-pricing-billing-grid > div { background: var(--surface); border-color: var(--border); color: var(--foreground); }
 :root[data-theme="dark"] .light-feature-grid h3,
-:root[data-theme="dark"] .light-benefits-copy h2,
 :root[data-theme="dark"] .public-pricing-plan h2 { color: var(--foreground); }
 :root[data-theme="dark"] .light-feature-grid p,
-:root[data-theme="dark"] .light-benefits-body p,
 :root[data-theme="dark"] .public-pricing-billing-grid p { color: var(--muted); }
 :root[data-theme="dark"] .setup-order-summary > div,
 :root[data-theme="dark"] .setup-order-summary ul,

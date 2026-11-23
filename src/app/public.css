@@ -1702,8 +1702,6 @@
 .light-hero-copy > p {
   max-width: 470px;
   color: #555;
-  font-size: 16px;
-  line-height: 1.7;
 }
 .light-hero-copy > .light-hero-statement {
   position: relative;
@@ -1711,9 +1709,7 @@
   margin-top: 31px;
   padding-top: 19px;
   color: #222;
-  font-size: 14px;
   font-weight: 600;
-  line-height: 1.5;
 }
 .light-hero-statement::before {
   content: "";
@@ -1805,7 +1801,9 @@
   margin-bottom: 0;
 }
 .how-constat {
+  padding-block: 0 clamp(36px, 4.6vw, 72px);
   background: #fff;
+  color: #151515;
 }
 .how-constat .light-section-heading {
   margin-bottom: 34px;
@@ -1845,245 +1843,6 @@
 .how-constat-steps p {
   max-width: 360px;
   color: #666;
-  font-size: 14px;
-  line-height: 1.7;
-}
-.sample-dashboard-section {
-  border-top: 1px solid #eeeeeb;
-  border-bottom: 1px solid #deded9;
-  background: #fff;
-}
-.sample-dashboard-intro {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 0.8fr);
-  align-items: end;
-  gap: 64px;
-  margin-bottom: 38px;
-}
-.sample-dashboard-intro h2 {
-  margin: 11px 0 0;
-}
-.sample-dashboard-intro > p {
-  max-width: 450px;
-  margin: 0;
-  justify-self: end;
-  color: #62625e;
-  font-size: 13px;
-  line-height: 1.75;
-}
-.sample-dashboard-frame {
-  overflow: hidden;
-  border: 1px solid #d8d8d3;
-  background: #e8e8e4;
-}
-.sample-dashboard-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 18px 22px;
-  background: #111;
-  color: #fff;
-}
-.sample-dashboard-bar span {
-  display: block;
-  color: #aaa;
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 1.7px;
-}
-.sample-dashboard-bar strong {
-  display: block;
-  margin-top: 5px;
-  font-size: 14px;
-}
-.sample-dashboard-bar .sample-dashboard-status {
-  color: #d1d1cd;
-}
-.sample-dashboard-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1px;
-}
-.sample-dashboard-stats article {
-  min-width: 0;
-  padding: 22px;
-  background: #fff;
-}
-.sample-dashboard-stats article > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: #666;
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.35px;
-}
-.sample-dashboard-stats article > strong {
-  display: block;
-  margin-top: 20px;
-  color: #111;
-  font-size: 28px;
-  line-height: 1;
-  letter-spacing: -0.8px;
-}
-.sample-dashboard-stats article > small {
-  display: block;
-  margin-top: 8px;
-  color: #777;
-  font-size: 11px;
-  line-height: 1.5;
-}
-.sample-dashboard-details {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  margin-top: 1px;
-}
-.sample-dashboard-details > section {
-  min-width: 0;
-  padding: 22px;
-  background: #f8f8f6;
-}
-.sample-dashboard-details header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 13px;
-}
-.sample-dashboard-details h3 {
-  margin: 0;
-  font-size: 14px;
-}
-.sample-dashboard-details header span {
-  color: #777;
-  font-size: 10px;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-}
-.sample-dashboard-details dl {
-  margin: 0;
-}
-.sample-dashboard-details dl > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 11px 0;
-  border-top: 1px solid #deded9;
-  font-size: 12px;
-}
-.sample-dashboard-details dt {
-  color: #666;
-}
-.sample-dashboard-details dd {
-  margin: 0;
-  color: #111;
-  font-weight: 650;
-  text-align: right;
-}
-.light-benefits {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding-block: 76px;
-  column-gap: 100px;
-  row-gap: 0;
-  align-items: start;
-  background: #fff;
-}
-.light-benefits-copy {
-  padding-bottom: 14px;
-}
-.light-benefits-copy h2 {
-  max-width: 560px;
-}
-.light-benefits-body {
-  max-width: 570px;
-}
-.light-benefits-body p {
-  color: #666;
-  font-size: 14px;
-  line-height: 1.75;
-}
-.light-benefits-body p + p {
-  margin-top: 14px;
-}
-.light-benefits ul {
-  display: grid;
-  grid-auto-rows: 1fr;
-  align-self: end;
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.light-benefits li {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  padding: 17px 0;
-  border-bottom: 1px solid #e5e5e2;
-  font-size: 13px;
-}
-.light-benefits li:last-child {
-  border-bottom: 0;
-}
-.light-benefits li svg {
-  color: #73736f;
-}
-.light-benefits-closing {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: 16px;
-  grid-column: 1 / -1;
-  width: 100%;
-  padding-top: 22px;
-  border-top: 1px solid #deded9;
-  font-size: clamp(18px, 2vw, 24px);
-  font-weight: 600;
-  letter-spacing: -0.35px;
-  line-height: 1.35;
-  text-align: center;
-}
-.start-now {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  align-items: start;
-  gap: clamp(40px, 7vw, 100px);
-  background: #f7f7f5;
-  color: #111;
-}
-.start-now .eyebrow {
-  color: #666;
-}
-.start-now h2 {
-  max-width: 570px;
-  margin-bottom: 0;
-}
-.start-now-copy {
-  max-width: 580px;
-}
-.start-now-copy p {
-  color: #555;
-  font-size: 15px;
-  line-height: 1.8;
-}
-.start-now-copy p + p {
-  margin-top: 17px;
-}
-.start-now-button {
-  margin-top: 28px;
-  background: #111;
-  border-color: #111;
-  color: #fff;
-}
-.start-now-button:hover {
-  background: #333;
-  border-color: #333;
-}
-.start-now-button:focus-visible {
-  outline-color: #111;
 }
 .product-view {
   display: grid;
@@ -2103,58 +1862,6 @@
   color: #666;
   line-height: 1.8;
   font-size: 13px;
-}
-.contractor-line {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  grid-template-rows: auto 1fr;
-  column-gap: 90px;
-  align-items: center;
-  padding: 70px var(--landing-edge);
-  background: #151515;
-  color: #fff;
-}
-.contractor-line .eyebrow {
-  grid-column: 1;
-  grid-row: 1;
-  color: #c7c7c7;
-  font-size: 9px;
-}
-.contractor-line h2 {
-  grid-column: 1;
-  grid-row: 2;
-  max-width: 580px;
-  margin: 14px 0 0;
-  color: #fff;
-  font-size: clamp(28px, 3vw, 40px);
-}
-.contractor-line-copy {
-  grid-column: 2;
-  grid-row: 1 / 3;
-  max-width: 620px;
-}
-.contractor-line-copy p {
-  margin: 0;
-  color: #d0d0d0;
-  font-size: 14px;
-  font-weight: 550;
-  letter-spacing: 0;
-  line-height: 1.65;
-}
-.contractor-line-copy p + p {
-  margin-top: 11px;
-}
-.contractor-line-copy .contractor-line-lead {
-  color: #e0e0e0;
-  font-weight: 550;
-}
-.contractor-line-copy strong {
-  display: block;
-  margin-top: 14px;
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.5;
 }
 .public-pricing-page {
   min-height: 100vh;
@@ -2703,13 +2410,6 @@
   }
 }
 @media (max-width: 1000px) {
-  .sample-dashboard-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .start-now {
-    grid-template-columns: 1fr;
-    gap: 28px;
-  }
   .setup-request-layout,
   .demo-payment-layout {
     grid-template-columns: minmax(0, 0.8fr) minmax(420px, 1.2fr);
@@ -2807,12 +2507,10 @@
   }
   .light-hero-copy > p {
     max-width: 340px;
-    font-size: 14px;
   }
   .light-hero-copy > .light-hero-statement {
     margin-top: 25px;
     padding-top: 17px;
-    font-size: 13px;
   }
   .light-hero-button {
     width: 100%;
@@ -2864,76 +2562,9 @@
   .how-constat-steps p {
     max-width: none;
   }
-  .sample-dashboard-intro {
-    display: block;
-    margin-bottom: 28px;
-  }
-  .sample-dashboard-intro > p {
-    margin-top: 15px;
-    justify-self: auto;
-  }
-  .sample-dashboard-bar {
-    align-items: flex-start;
-    padding: 16px;
-  }
-  .sample-dashboard-stats article {
-    padding: 18px 15px;
-  }
-  .sample-dashboard-stats article > div {
-    align-items: flex-start;
-  }
-  .sample-dashboard-stats article > strong {
-    margin-top: 17px;
-    font-size: 24px;
-  }
-  .sample-dashboard-details {
-    grid-template-columns: 1fr;
-  }
-  .sample-dashboard-details > section {
-    padding: 18px 16px;
-  }
-  .light-benefits,
   .product-view {
     grid-template-columns: 1fr;
     gap: 27px;
-  }
-  .light-benefits ul {
-    align-self: stretch;
-    margin-top: 27px;
-  }
-  .light-benefits {
-    padding-block: 56px;
-    row-gap: 0;
-  }
-  .light-benefits-copy {
-    padding-bottom: 0;
-  }
-  .light-benefits-closing {
-    grid-column: 1;
-    grid-template-columns: 1fr;
-    row-gap: 6px;
-  }
-  .start-now {
-    gap: 20px;
-  }
-  .start-now-copy p {
-    font-size: 14px;
-  }
-  .start-now-button {
-    width: 100%;
-    justify-content: space-between;
-    white-space: normal;
-    text-align: left;
-  }
-  .contractor-line {
-    display: block;
-    padding: 50px 7%;
-  }
-  .contractor-line h2 {
-    font-size: 30px;
-  }
-  .contractor-line-copy {
-    margin-top: 22px;
   }
   .product-view-graphic {
     order: 2;
@@ -2991,6 +2622,50 @@
 /* Keep the original Mac landing composition without changing shared public pages. */
 .landing-page {
   --landing-edge: max(5%, calc((100vw - 1360px) / 2));
+  --landing-section-title-size: clamp(32px, 3.3vw, 50px);
+  --landing-subtitle-size: clamp(24px, 2.25vw, 35px);
+  --landing-card-title-size: clamp(17px, 1.5vw, 24px);
+  --landing-copy-size: clamp(16px, 1.25vw, 20px);
+  --landing-supporting-size: clamp(14px, 1.2vw, 18px);
+  --landing-label-size: clamp(12px, 0.92vw, 15px);
+  --landing-label-line-height: 1.35;
+  --landing-action-size: clamp(13px, 0.95vw, 17px);
+  --landing-feature-tab-size: clamp(15px, 1.43vw, 23px);
+  --landing-table-size: clamp(13px, 1.22vw, 18px);
+  --landing-figure-size: clamp(21px, 2vw, 32px);
+}
+.landing-page main h2 {
+  font-size: var(--landing-section-title-size);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+.landing-page main h3 {
+  font-size: var(--landing-subtitle-size);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+.landing-page .landing-copy {
+  font-size: var(--landing-copy-size);
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: normal;
+}
+.landing-page .landing-supporting-copy {
+  font-size: var(--landing-supporting-size);
+  line-height: 1.55;
+  letter-spacing: normal;
+}
+.landing-page main .eyebrow {
+  font-size: var(--landing-label-size);
+  line-height: var(--landing-label-line-height);
+}
+.landing-page :is(.btn, .landing-action) {
+  font-size: var(--landing-action-size);
+  font-weight: 550;
+  line-height: 1.3;
+  letter-spacing: normal;
 }
 .landing-page .landing-footer-content {
   max-width: 1360px;
@@ -3078,7 +2753,6 @@
   .landing-page .landing-nav .btn {
     min-height: clamp(46px, 3.05vw, 76px);
     padding-inline: clamp(24px, 1.6vw, 40px);
-    font-size: clamp(12px, 0.8vw, 20px);
   }
   .landing-page .light-hero {
     max-width: 95.2vw;
@@ -3096,43 +2770,22 @@
   }
   .landing-page .light-hero-copy > p {
     max-width: clamp(470px, 31vw, 760px);
-    font-size: clamp(16px, 1.06vw, 27px);
   }
   .landing-page .light-hero-copy > .light-hero-statement {
     margin-top: clamp(31px, 2.05vw, 52px);
     padding-top: clamp(19px, 1.25vw, 32px);
-    font-size: clamp(14px, 0.93vw, 24px);
   }
   .landing-page .light-hero-button,
-  .landing-page .start-now-button {
+  .landing-page .light-hero-demo-button {
     min-height: clamp(46px, 3.05vw, 76px);
     padding-inline: clamp(24px, 1.6vw, 40px);
-    font-size: clamp(13px, 0.86vw, 21px);
   }
   .landing-page .light-hero-actions {
     margin-top: clamp(26px, 1.72vw, 44px);
   }
-  .landing-page .light-hero-demo-button {
-    min-height: clamp(46px, 3.05vw, 76px);
-    padding-inline: clamp(24px, 1.6vw, 40px);
-    font-size: clamp(13px, 0.86vw, 21px);
-  }
-  .landing-page .landing-section {
-    padding-block: clamp(96px, 6.35vw, 155px);
-  }
-  .landing-page h2 {
-    font-size: clamp(46px, 3.05vw, 78px);
-    letter-spacing: -0.033em;
-  }
-  .landing-page .eyebrow {
-    font-size: clamp(10px, 0.66vw, 17px);
-  }
   .landing-page .light-section-heading {
     max-width: clamp(720px, 47.6vw, 1200px);
     margin-bottom: clamp(38px, 2.5vw, 64px);
-  }
-  .landing-page .how-constat-steps h3 {
-    font-size: clamp(17px, 1.12vw, 29px);
   }
   .landing-page .how-constat-steps li {
     padding: clamp(28px, 1.85vw, 47px);
@@ -3145,81 +2798,6 @@
   }
   .landing-page .how-constat-steps p {
     max-width: clamp(360px, 24vw, 610px);
-    font-size: clamp(14px, 0.93vw, 24px);
-  }
-  .landing-page .sample-dashboard-intro {
-    gap: clamp(64px, 4.2vw, 108px);
-    margin-bottom: clamp(38px, 2.5vw, 64px);
-  }
-  .landing-page .sample-dashboard-intro > p {
-    max-width: clamp(450px, 30vw, 760px);
-    font-size: clamp(13px, 0.86vw, 22px);
-  }
-  .landing-page .sample-dashboard-bar,
-  .landing-page .sample-dashboard-stats article,
-  .landing-page .sample-dashboard-details > section {
-    padding: clamp(22px, 1.45vw, 37px);
-  }
-  .landing-page .sample-dashboard-bar span,
-  .landing-page .sample-dashboard-details header span {
-    font-size: clamp(10px, 0.66vw, 17px);
-  }
-  .landing-page .sample-dashboard-bar strong {
-    font-size: clamp(14px, 0.93vw, 24px);
-  }
-  .landing-page .sample-dashboard-stats article > div,
-  .landing-page .sample-dashboard-stats article > small,
-  .landing-page .sample-dashboard-details dl > div {
-    font-size: clamp(11px, 0.74vw, 19px);
-  }
-  .landing-page .sample-dashboard-stats article > strong {
-    font-size: clamp(28px, 1.85vw, 47px);
-  }
-  .landing-page .sample-dashboard-details h3 {
-    font-size: clamp(14px, 0.93vw, 24px);
-  }
-  .landing-page .sample-dashboard-details dl > div {
-    padding-block: clamp(11px, 0.73vw, 19px);
-  }
-  .landing-page .light-benefits {
-    column-gap: clamp(100px, 6.6vw, 170px);
-  }
-  .landing-page .light-benefits-copy h2,
-  .landing-page .start-now h2 {
-    max-width: clamp(570px, 37.7vw, 965px);
-  }
-  .landing-page .light-benefits-body,
-  .landing-page .start-now-copy {
-    max-width: clamp(580px, 38.4vw, 985px);
-  }
-  .landing-page .light-benefits-body p,
-  .landing-page .light-benefits li {
-    font-size: clamp(14px, 0.93vw, 24px);
-  }
-  .landing-page .light-benefits li {
-    padding-block: clamp(17px, 1.12vw, 29px);
-  }
-  .landing-page .light-benefits-closing {
-    font-size: clamp(24px, 1.6vw, 41px);
-  }
-  .landing-page .contractor-line {
-    column-gap: clamp(90px, 6vw, 154px);
-    padding-block: clamp(70px, 4.6vw, 118px);
-  }
-  .landing-page .contractor-line h2 {
-    max-width: clamp(580px, 38.4vw, 983px);
-    font-size: clamp(40px, 2.65vw, 68px);
-  }
-  .landing-page .contractor-line-copy {
-    max-width: clamp(620px, 41vw, 1050px);
-  }
-  .landing-page .contractor-line-copy p,
-  .landing-page .contractor-line-copy strong,
-  .landing-page .start-now-copy p {
-    font-size: clamp(14px, 0.93vw, 24px);
-  }
-  .landing-page .start-now {
-    gap: clamp(100px, 6.6vw, 170px);
   }
   .landing-page .landing-footer {
     padding-block: clamp(42px, 2.8vw, 72px) clamp(22px, 1.45vw, 37px);
