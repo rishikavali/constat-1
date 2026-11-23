@@ -217,11 +217,19 @@ test("daily work, stores and machinery batches keep blank or existing rows untou
   await expect(saved.filter({ hasText: "Excavator 01" })).toContainText("1.5 h");
 });
 
-test("Pricing explains where setup goes and uses the approved neutral surface", async ({ page }) => {
+test("Pricing uses the landing gold accent and explains first-site setup", async ({ page }) => {
+  await page.goto("/");
+  const gradient = await page.locator(".landing-pricing-accent").evaluate(button => getComputedStyle(button).backgroundImage);
+  expect(gradient).toContain("linear-gradient(");
+
   await page.goto("/pricing");
-  const cta = page.getByRole("link", { name: "Set up your first site" }).first();
+  const panel = page.getByRole("region", { name: "Still wondering if it’s worth it?" });
+  const cta = panel.getByRole("link", { name: "Set up your first site" });
+  await expect(panel).toHaveCSS("background-image", gradient);
+  await expect(panel).toHaveCSS("animation-name", "none");
+  await expect(cta).toHaveCSS("background-color", "rgb(17, 17, 17)");
+  await expect(cta).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(cta).toHaveAttribute("href", "/subscribe");
-  await expect(page.locator(".public-pricing-value")).toHaveCSS("background-color", "rgb(242, 242, 242)");
   await expect(page.getByRole("main")).toContainText("₹2,999");
   await cta.click();
   await expect(page.getByRole("heading", { name: "Start your first site." })).toBeVisible();
