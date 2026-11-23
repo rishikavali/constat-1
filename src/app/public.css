@@ -1844,6 +1844,102 @@
   max-width: 360px;
   color: #666;
 }
+.light-benefits {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding-block: 76px;
+  column-gap: 100px;
+  row-gap: 0;
+  align-items: start;
+  background: #fff;
+}
+.light-benefits-copy {
+  padding-bottom: 14px;
+}
+.light-benefits-copy h2 {
+  max-width: 560px;
+}
+.light-benefits-body {
+  max-width: 570px;
+}
+.light-benefits-body p {
+  color: #666;
+}
+.light-benefits-body p + p {
+  margin-top: 14px;
+}
+.light-benefits ul {
+  display: grid;
+  grid-auto-rows: 1fr;
+  align-self: end;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.light-benefits li {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 17px 0;
+  border-bottom: 1px solid #e5e5e2;
+}
+.light-benefits li:last-child {
+  border-bottom: 0;
+}
+.light-benefits li svg {
+  color: #73736f;
+}
+.light-benefits-closing {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 16px;
+  grid-column: 1 / -1;
+  width: 100%;
+  padding-top: 22px;
+  border-top: 1px solid #deded9;
+  font-size: clamp(18px, 2vw, 24px);
+  font-weight: 600;
+  letter-spacing: -0.35px;
+  line-height: 1.35;
+  text-align: center;
+}
+.start-now {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: clamp(40px, 7vw, 100px);
+  background: #f7f7f5;
+  color: #111;
+}
+.start-now .eyebrow {
+  color: #666;
+}
+.start-now h2 {
+  max-width: 570px;
+  margin-bottom: 0;
+}
+.start-now-copy {
+  max-width: 580px;
+}
+.start-now-copy p {
+  color: #555;
+}
+.start-now-copy p + p {
+  margin-top: 17px;
+}
+.start-now-button {
+  margin-top: 28px;
+  background: #111;
+  border-color: #111;
+  color: #fff;
+}
+.start-now-button:hover {
+  background: #333;
+  border-color: #333;
+}
+.start-now-button:focus-visible {
+  outline-color: #111;
+}
 .product-view {
   display: grid;
   grid-template-columns: 1.1fr 0.9fr;
@@ -1862,6 +1958,49 @@
   color: #666;
   line-height: 1.8;
   font-size: 13px;
+}
+.contractor-line {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-rows: auto 1fr;
+  column-gap: 90px;
+  align-items: center;
+  padding: 70px var(--landing-edge);
+  background: #151515;
+  color: #fff;
+}
+.contractor-line .eyebrow {
+  grid-column: 1;
+  grid-row: 1;
+  color: #c7c7c7;
+}
+.contractor-line h2 {
+  grid-column: 1;
+  grid-row: 2;
+  max-width: 580px;
+  margin: 14px 0 0;
+  color: #fff;
+}
+.contractor-line-copy {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  max-width: 620px;
+}
+.contractor-line-copy p {
+  margin: 0;
+  color: #d0d0d0;
+}
+.contractor-line-copy p + p {
+  margin-top: 11px;
+}
+.contractor-line-copy .contractor-line-lead {
+  color: #e0e0e0;
+}
+.contractor-line-copy strong {
+  display: block;
+  margin-top: 14px;
+  color: #fff;
+  font-weight: 600;
 }
 .public-pricing-page {
   min-height: 100vh;
@@ -2410,6 +2549,10 @@
   }
 }
 @media (max-width: 1000px) {
+  .start-now {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
   .setup-request-layout,
   .demo-payment-layout {
     grid-template-columns: minmax(0, 0.8fr) minmax(420px, 1.2fr);
@@ -2562,9 +2705,42 @@
   .how-constat-steps p {
     max-width: none;
   }
+  .light-benefits,
   .product-view {
     grid-template-columns: 1fr;
     gap: 27px;
+  }
+  .light-benefits ul {
+    align-self: stretch;
+    margin-top: 27px;
+  }
+  .light-benefits {
+    padding-block: 56px;
+    row-gap: 0;
+  }
+  .light-benefits-copy {
+    padding-bottom: 0;
+  }
+  .light-benefits-closing {
+    grid-column: 1;
+    grid-template-columns: 1fr;
+    row-gap: 6px;
+  }
+  .start-now {
+    gap: 20px;
+  }
+  .start-now-button {
+    width: 100%;
+    justify-content: space-between;
+    white-space: normal;
+    text-align: left;
+  }
+  .contractor-line {
+    display: block;
+    padding: 50px 7%;
+  }
+  .contractor-line-copy {
+    margin-top: 22px;
   }
   .product-view-graphic {
     order: 2;
@@ -2661,7 +2837,7 @@
   font-size: var(--landing-label-size);
   line-height: var(--landing-label-line-height);
 }
-.landing-page :is(.btn, .landing-action) {
+.landing-page .btn {
   font-size: var(--landing-action-size);
   font-weight: 550;
   line-height: 1.3;
@@ -2776,7 +2952,8 @@
     padding-top: clamp(19px, 1.25vw, 32px);
   }
   .landing-page .light-hero-button,
-  .landing-page .light-hero-demo-button {
+  .landing-page .light-hero-demo-button,
+  .landing-page .start-now-button {
     min-height: clamp(46px, 3.05vw, 76px);
     padding-inline: clamp(24px, 1.6vw, 40px);
   }
@@ -2798,6 +2975,36 @@
   }
   .landing-page .how-constat-steps p {
     max-width: clamp(360px, 24vw, 610px);
+  }
+  .landing-page .light-benefits {
+    column-gap: clamp(100px, 6.6vw, 170px);
+  }
+  .landing-page .light-benefits-copy h2,
+  .landing-page .start-now h2 {
+    max-width: clamp(570px, 37.7vw, 965px);
+  }
+  .landing-page .light-benefits-body,
+  .landing-page .start-now-copy {
+    max-width: clamp(580px, 38.4vw, 985px);
+  }
+  .landing-page .light-benefits li {
+    padding-block: clamp(17px, 1.12vw, 29px);
+  }
+  .landing-page .light-benefits-closing {
+    font-size: clamp(24px, 1.6vw, 41px);
+  }
+  .landing-page .contractor-line {
+    column-gap: clamp(90px, 6vw, 154px);
+    padding-block: clamp(70px, 4.6vw, 118px);
+  }
+  .landing-page .contractor-line h2 {
+    max-width: clamp(580px, 38.4vw, 983px);
+  }
+  .landing-page .contractor-line-copy {
+    max-width: clamp(620px, 41vw, 1050px);
+  }
+  .landing-page .start-now {
+    gap: clamp(100px, 6.6vw, 170px);
   }
   .landing-page .landing-footer {
     padding-block: clamp(42px, 2.8vw, 72px) clamp(22px, 1.45vw, 37px);

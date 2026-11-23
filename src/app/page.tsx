@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { HeroGraphic } from "@/components/hero-graphic";
 import { LandingFeatureExplorer } from "@/components/landing-feature-explorer";
 import { LandingNav } from "@/components/landing-nav";
-import { LandingWhySection } from "@/components/landing-why-section";
 import { PublicBrand } from "@/components/public-brand";
 import { PolicyLinks } from "@/components/policy-links";
 
@@ -85,7 +84,85 @@ export default function Landing() {
           </ol>
         </section>
 
-        <LandingWhySection />
+        <section className="landing-section light-benefits" aria-labelledby="why-constat-title">
+          <div className="light-benefits-copy">
+            <span className="eyebrow">WHY CONSTAT</span>
+            <h2 id="why-constat-title">A new standard for construction tracking.</h2>
+            <div className="light-benefits-body">
+              <p className="landing-copy">
+                ConStat gives every site a structured digital record—whether
+                tracking begins here or moves from registers and scattered
+                sheets.
+              </p>
+              <p className="landing-copy">
+                It brings work, resources, costs and issues into one place, then
+                turns daily entries into useful statistics and insights that are
+                difficult to uncover on paper.
+              </p>
+            </div>
+          </div>
+          <ul className="landing-supporting-copy">
+            {[
+              "Know what happened on site today",
+              "Track site costs and resource usage",
+              "See each project separately",
+              "Verify progress and identify waste",
+            ].map((item) => (
+              <li key={item}>
+                <Check size={17} aria-hidden="true" />
+                {item}
+              </li>
+            ))}
+          </ul>
+          <strong className="light-benefits-closing">
+            <span>Better records.</span>{" "}
+            <span>Clearer decisions.</span>{" "}
+            <span>Greater accountability.</span>
+          </strong>
+        </section>
+
+        <section className="contractor-line" aria-label="ConStat origin">
+          <span className="eyebrow">WHY WE BUILT CONSTAT</span>
+          <h2>Built by contractors, for contractors.</h2>
+          <div className="contractor-line-copy">
+            <p className="contractor-line-lead landing-copy">
+              From our own experience as contractors, we learned that trust
+              matters—but site operations still need verification.
+            </p>
+            <p className="landing-copy">
+              ConStat turns daily records into accountability, helping prevent
+              waste, misuse and unnecessary costs.
+            </p>
+            <strong className="landing-supporting-copy">People can miss details. Numbers leave a record.</strong>
+          </div>
+        </section>
+
+        <section
+          className="landing-section start-now"
+          aria-labelledby="start-now-title"
+        >
+          <div className="start-now-heading">
+            <span className="eyebrow">WHY START NOW</span>
+            <h2 id="start-now-title">
+              Because the site you run today is already generating work and costs.
+            </h2>
+          </div>
+          <div className="start-now-copy">
+            <p className="landing-copy">
+              Waiting for the next site means another day without a clear view
+              of this one. Start tracking today’s work and costs while you can
+              still act on them.
+            </p>
+            <p className="landing-copy">
+              You don’t need a complete history to begin. Record what happens
+              today and build a clearer picture from here.
+            </p>
+            <Link href="/pricing" className="btn start-now-button">
+              Start with your current site
+              <ArrowRight size={18} aria-hidden="true" />
+            </Link>
+          </div>
+        </section>
       </main>
       <footer className="landing-footer">
         <div className="landing-footer-content">
