@@ -2370,6 +2370,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .group-summary-page .group-summary-grid { grid-template-columns: minmax(0, 1fr); }
   .group-summary-page .group-summary-card { padding: 8px 10px 12px; }
   .dashboard-page .group-summary-card .workspace-table { --table-header-padding: 8px 6px; --table-body-padding: 9px 6px; }
+  .dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] .workspace-table { --table-header-padding: 8px 4px; --table-body-padding: 9px 4px; }
   .group-summary-card .workspace-table { --table-header-padding: 8px 6px; --table-body-padding: 8px 6px; font-size: 11px; }
   .group-summary-card .summary-figures > div { padding-inline: 4px; }
   .group-summary-card .summary-measure strong { font-size: 19px; }

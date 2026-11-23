@@ -2469,13 +2469,13 @@ td.table-action-column .entry-window-notice {
   .daily-report-main .daily-report-middle > .daily-report-section + .daily-report-section { margin-top: 15px; }
   .dashboard-core-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-core-stats:has(> :only-child) { grid-template-columns: 1fr; }
-  .dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] td:first-child { white-space: normal; overflow-wrap: anywhere; }
+  .dashboard-overview [aria-labelledby="dashboard-material-inventory-title"] td:first-child { min-width: 5rem; white-space: normal; overflow-wrap: anywhere; }
   .work-value-presentation .work-value-table { display: none; }
   .dashboard-work-value-summary .work-value-table { display: block; }
   .dashboard-work-value-summary .work-value-mobile { display: none; }
-  .dashboard-work-value-summary .work-value-table .work-col-serial { width: 3.25rem; }
+  .dashboard-work-value-summary .work-value-table .work-col-serial { width: 3.5rem; }
   .dashboard-work-value-summary .work-value-table .work-col-name { width: auto; }
-  .dashboard-work-value-summary .work-value-table .work-col-quantity { width: 4.25rem; }
+  .dashboard-work-value-summary .work-value-table .work-col-quantity { width: 4.75rem; }
   .dashboard-work-value-summary .work-value-table .work-col-unit { width: 4.75rem; }
   .dashboard-work-value-summary .dashboard-work-value-footer { padding-inline: 5px; flex-wrap: wrap; }
   .work-value-mobile { display: block; }
