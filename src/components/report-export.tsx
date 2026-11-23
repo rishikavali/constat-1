@@ -67,8 +67,9 @@ export function printReport(report: OperationalReport) {
     table { width: 100%; margin: 12px 0; border-collapse: collapse; table-layout: auto; }
     th, td { padding: 8px; border-bottom: 1px solid #bbb; text-align: left;
       white-space: pre-wrap; overflow-wrap: anywhere; }
-    th { background: #f2f2f2; overflow-wrap: break-word; }
-    tfoot { font-weight: 600; }
+    thead th { background: #f2f2f2; overflow-wrap: break-word; }
+    .report-total { font-weight: 600; }
+    .report-total th { font-weight: inherit; }
     tr { break-inside: avoid; }
     h2 { break-after: avoid; }
     button { margin-top: 8px; padding: 8px 12px; }
@@ -76,7 +77,8 @@ export function printReport(report: OperationalReport) {
     @media print {
       button { display: none; }
       body { margin: 0; }
-      tfoot { display: table-row-group; }
+      th, td { padding-block: 6px; }
+      .report-ending { break-inside: avoid; }
     }
   `;
   doc.head.append(style);
@@ -95,8 +97,11 @@ export function printReport(report: OperationalReport) {
     const heading = table.createTHead().insertRow();
     section.columns.forEach(label => addText(heading, "th", label));
     const body = table.createTBody();
-    for (const row of section.rows) {
-      const line = body.insertRow();
+    const ending = section.totals?.length ? table.createTBody() : null;
+    if (ending) ending.className = "report-ending";
+    for (const [index, row] of section.rows.entries()) {
+      const group = ending && index === section.rows.length - 1 ? ending : body;
+      const line = group.insertRow();
       row.forEach(cell => addText(line, "td", cell));
     }
     if (!section.rows.length) {
@@ -104,11 +109,16 @@ export function printReport(report: OperationalReport) {
       message.colSpan = section.columns.length;
       message.textContent = "No matching records";
     }
-    if (section.totals) {
-      const footer = table.createTFoot();
+    if (ending && section.totals) {
       for (const row of section.totals) {
-        const line = footer.insertRow();
-        row.forEach(cell => addText(line, "td", cell));
+        const line = ending.insertRow();
+        line.className = "report-total";
+        let labelSpan = 1;
+        while (labelSpan < row.length && row[labelSpan] === "") labelSpan++;
+        const label = addText(line, "th", row[0] ?? "");
+        label.setAttribute("scope", "row");
+        label.setAttribute("colspan", String(labelSpan));
+        row.slice(labelSpan).forEach(cell => addText(line, "td", cell));
       }
     }
     doc.body.append(table);
