@@ -9,21 +9,23 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("Dashboard totals use a saved settings page and Cancel discards a draft", async ({ page }) => {
-  const customizeStanding = page.locator(".dashboard-standing-toolbar").getByRole("link", { name: "Customize" });
-  await customizeStanding.click();
-  await expect(page).toHaveURL(/\/dashboard\/totals\?section=standing$/);
-  const choice = page.getByRole("checkbox").first();
+  const settings = "/dashboard/totals?section=standing";
+  await page.goto(settings);
+  const choice = page.getByRole("checkbox", { name: /^Employees present\b/ });
   await expect(choice).toBeChecked();
   await choice.uncheck();
   await page.getByRole("link", { name: "Cancel" }).click();
-  await customizeStanding.click();
-  await expect(page.getByRole("checkbox").first()).toBeChecked();
-  await page.getByRole("checkbox").first().uncheck();
+  await expect(page.locator(".dashboard-standing-results").getByRole("link", { name: /Employees present/ })).toBeVisible();
+  await page.goto(settings);
+  await expect(choice).toBeChecked();
+  await choice.uncheck();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard#site-standing$/);
   await page.reload();
-  await customizeStanding.click();
-  await expect(page.getByRole("checkbox").first()).not.toBeChecked();
+  await expect(page.getByRole("region", { name: "On site", exact: true }).getByText("Employees present", { exact: true })).toBeVisible();
+  await expect(page.locator(".dashboard-standing-results").getByRole("link", { name: /Employees present/ })).toHaveCount(0);
+  await page.goto(settings);
+  await expect(choice).not.toBeChecked();
 });
 
 test("Work Sheet creates one metric and totals dated entries without a period limit", async ({ page }) => {

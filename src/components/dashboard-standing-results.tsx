@@ -17,7 +17,7 @@ import { visibleWorkItems } from "@/lib/work-item-selection";
 import { WorkValueTable } from "./work-value-table";
 import { operationsStatistics } from "@/lib/operations-statistics";
 import { statistics } from "@/lib/statistics";
-import { displayDate, money, number } from "@/lib/format";
+import { money, number } from "@/lib/format";
 import { machineryUsageTotals } from "@/lib/machinery-usage";
 import type { CloudDomain } from "@/lib/supabase/operations";
 
@@ -52,8 +52,6 @@ export function DashboardStandingResults({
   const label = (id: string, fallback: string) => options.find(option => option.id === id)?.label ?? fallback;
   const reportHref = (href: string) => withReportingPeriod(href, { ...period, bounds: { from, to } });
   const allDatesHref = (href: string) => withReportingPeriod(href, { preset: "All time" });
-  const periodLabel = from === to ? displayDate(to) : from
-    ? `${displayDate(from)} – ${displayDate(to)}` : `Through ${displayDate(to)}`;
   const multi = period.preset === "All time" || from !== to;
   const s = useMemo(() => statistics(db, projectId, from, to), [db, projectId, from, to]);
   const operations = useMemo(() => operationsStatistics(db, projectId, from, to), [db, projectId, from, to]);
@@ -91,7 +89,6 @@ export function DashboardStandingResults({
   const selectedOtherFixed = ["workforce:absent", "workforce:combined", "operations:equipment", "operations:steel"].some(show);
 
   return <div className="dashboard-standing-results">
-    {visibleTotalIds.size > 0 && <p className="hint dashboard-reporting-period">Reporting period · {periodLabel}</p>}
     {from && to && from > to && <p className="error-message">{outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}</p>}
 
     {(selectedWorkItems.length > 0 || (workItems.length === 0 && canViewWorkSheet && visibleTotalIds.size > 0)) && <section className="dashboard-standing-section dashboard-work-executed" aria-labelledby="dashboard-work-executed-title">

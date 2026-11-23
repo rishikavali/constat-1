@@ -67,15 +67,12 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   return <section className="panel dashboard-daily-report" aria-labelledby="today-on-site-title">
     <header className="daily-report-header">
       <h1 id="today-on-site-title">On site</h1>
-      <div className="daily-report-header-actions">
-        <div className="daily-report-date-controls" aria-label="Daily report date">
-          <button type="button" className="btn btn-secondary" aria-label="Previous day" onClick={() => onDateChange(shiftDay(date, -1))}><ChevronLeft size={17} /></button>
-          <label className="daily-report-date-picker"><CalendarDays size={16} aria-hidden="true" /><span>{displayDate(date)}</span>
-            <input type="date" aria-label="Choose report date" value={date} onChange={event => { if (event.target.value) onDateChange(event.target.value); }} /></label>
-          <button type="button" className="btn btn-secondary" aria-label="Next day" onClick={() => onDateChange(shiftDay(date, 1))}><ChevronRight size={17} /></button>
-          <button type="button" className="btn btn-secondary daily-report-today" onClick={() => onDateChange(businessDay())}>Today</button>
-        </div>
-        <Link className="btn btn-secondary daily-report-customize" href="/dashboard/totals?section=daily">Customize</Link>
+      <div className="daily-report-date-controls" role="group" aria-label="Daily report date">
+        <button type="button" className="btn btn-secondary" aria-label="Previous day" onClick={() => onDateChange(shiftDay(date, -1))}><ChevronLeft size={17} /></button>
+        <label className="daily-report-date-picker"><CalendarDays size={16} aria-hidden="true" /><span>{displayDate(date)}</span>
+          <input type="date" aria-label="Choose report date" value={date} onChange={event => { if (event.target.value) onDateChange(event.target.value); }} /></label>
+        <button type="button" className="btn btn-secondary" aria-label="Next day" onClick={() => onDateChange(shiftDay(date, 1))}><ChevronRight size={17} /></button>
+        <button type="button" className="btn btn-secondary daily-report-today" onClick={() => onDateChange(businessDay())}>Today</button>
       </div>
     </header>
 
@@ -135,8 +132,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
       </section>)}
     {!showPresent && !showAbsent && !showLabour && !showMachinery && !showWork && !showDiary &&
       <div className="daily-report-section"><p className="hint">{!report.canViewAttendance && !report.canViewLabour && !report.canViewWork && !report.canViewDiary
-        ? "No report sections are available for this site." : "No daily report items selected."}</p>
-        <Link className="daily-report-text-link" href="/dashboard/totals?section=daily">Customize Today on site →</Link></div>}
+        ? "No report sections are available for this site." : "No daily report items selected."}</p></div>}
     </>}
   </section>;
 }

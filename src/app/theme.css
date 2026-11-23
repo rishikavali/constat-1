@@ -1176,7 +1176,6 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 }
 
 /* Dashboard content follows the compact Attendance rhythm in either theme. */
-.dashboard-page .dashboard-customize-action { flex: 0 0 auto; white-space: nowrap; }
 .dashboard-totals-modal { max-width: 540px; }
 .dashboard-totals-list { display: grid; gap: 15px; }
 .dashboard-totals-group { min-width: 0; padding: 0; margin: 0; border: 0; }
@@ -1506,7 +1505,6 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 @media (max-width: 600px) {
   .dashboard-page .overview-header-period { flex-wrap: wrap; }
   .dashboard-page .overview-header-period > .mobile-reporting-period { flex-basis: 100%; }
-  .dashboard-page .dashboard-customize-action { margin-left: auto; }
   body:has(.tracking-shell) .modal.dashboard-totals-modal,
   .modal.dashboard-totals-modal {
     top: var(--dialog-visible-bottom, 100dvh);
@@ -2388,7 +2386,6 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .group-summary-card .summary-figures-custom[data-columns="3"] > div:nth-child(2n) { border-inline-start: 1px solid var(--border-strong); }
 }
 
-.dashboard-reporting-period { margin: 0; }
 .record-attachment-thumb { display: inline-grid; max-width: min(100%, 170px); }
 .site-report-panel { display: grid; gap: 16px; padding: clamp(14px, 2.4vw, 24px); margin-bottom: 24px; min-width: 0; }
 .site-report-panel h2, .site-report-panel h3 { margin: 0; }

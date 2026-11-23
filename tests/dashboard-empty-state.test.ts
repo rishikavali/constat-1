@@ -386,8 +386,8 @@ describe("dashboard record-aware empty states", () => {
     expect(html).not.toContain("Critical unresolved");
     preference.selected = [];
     html = render();
-    expect(html).toContain('href="/dashboard/totals?section=daily">Customize</a>');
-    expect(html).toContain('href="/dashboard/totals?section=standing"');
+    expect(html).toContain("No daily report items selected.");
+    expect(html).not.toContain('href="/dashboard/totals?');
     expect(html).not.toContain('href="/issues?');
     expect(html).not.toContain('aria-label="Workforce and diesel totals"');
     expect(html).not.toContain("Material inventory");
@@ -401,8 +401,8 @@ describe("dashboard record-aware empty states", () => {
     const positions = headings.map(id => html.indexOf(`id="${id}"`));
     expect(positions.every(position => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
-    expect(html).toContain('href="/dashboard/totals?section=daily">Customize</a>');
-    expect(html).toContain('href="/dashboard/totals?section=standing"');
+    expect(html).not.toContain('href="/dashboard/totals?');
+    expect(html).not.toContain("Reporting period ·");
   });
   it("places permitted Work Sheet item quantities first and labels workforce range totals as person-days", () => {
     store.db = createDemoSeed(photo);

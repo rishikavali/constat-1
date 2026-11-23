@@ -1,0 +1,115 @@
+import { expect, test } from "@playwright/test";
+import { displayDate, shiftDay, today } from "../../src/lib/format";
+
+test("Dashboard keeps its date controls aligned and independent in both themes", async ({ page }, info) => {
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  const dashboard = page.locator(".dashboard-page");
+  const onSite = page.getByRole("region", { name: "On site", exact: true });
+  const dailyDate = onSite.getByLabel("Choose report date");
+  const standing = page.getByRole("button", { name: /^Site standing date range:/ });
+  const work = dashboard.getByRole("row", { name: /Earth Work/ });
+  await expect(standing).toContainText("All time");
+  await expect(work.getByRole("cell", { name: "39.5", exact: true })).toBeVisible();
+
+  const current = today();
+  const previous = shiftDay(current, -1);
+  await onSite.getByRole("button", { name: "Previous day" }).click();
+  await expect(dailyDate).toHaveValue(previous);
+  await onSite.getByRole("button", { name: "Next day" }).click();
+  await expect(dailyDate).toHaveValue(current);
+
+  async function pickRange(from: string, to: string) {
+    await standing.click();
+    await page.getByRole("menuitem", { name: "Custom", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Custom date range" });
+    await dialog.getByLabel("From", { exact: true }).fill(from);
+    await dialog.getByLabel("To", { exact: true }).fill(to);
+    await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(standing).toBeFocused();
+  }
+
+  const longDate = "2024-11-29";
+  const longRangeEnd = "2025-11-23";
+  await pickRange(longDate, longRangeEnd);
+  await expect(dailyDate).toHaveValue(current);
+  const appliedRange = `${displayDate(longDate)} – ${displayDate(longRangeEnd)}`;
+  await expect(standing).toContainText(appliedRange);
+  await dailyDate.fill(longDate);
+  await expect(dailyDate).toHaveValue(longDate);
+  await expect(standing).toContainText(appliedRange);
+
+  for (const theme of ["light", "dark"] as const) {
+    await page.evaluate(value => localStorage.setItem("constat.appearance.v1", value), theme);
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await expect(dailyDate).toHaveValue(longDate);
+    await expect(standing).toContainText(appliedRange);
+
+    for (const width of [1440, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const standingLayout = await dashboard.locator(".dashboard-standing-header").evaluate(header => {
+        const title = header.querySelector("h1")!.getBoundingClientRect();
+        const filter = header.querySelector("button")!.getBoundingClientRect();
+        return {
+          centered: Math.abs((title.top + title.bottom) - (filter.top + filter.bottom)) <= 2,
+          sideBySide: title.right < filter.left,
+          rightAligned: Math.abs(filter.right - header.getBoundingClientRect().right) <= 1,
+        };
+      });
+      expect(standingLayout).toEqual({ centered: true, sideBySide: true, rightAligned: true });
+
+      const dailyLayout = await onSite.getByRole("group", { name: "Daily report date" }).evaluate(controls => {
+        const [previous, picker, next, today] = Array.from(controls.children, child => child.getBoundingClientRect());
+        const visibleDate = controls.querySelector("label span")!.getBoundingClientRect();
+        return {
+          ordered: previous.right < picker.left && picker.right < next.left && next.right < today.left,
+          oneRow: [previous, next, today].every(button => button.top === picker.top),
+          dateFits: visibleDate.right <= picker.right && visibleDate.top >= picker.top && visibleDate.bottom <= picker.bottom,
+          rightAligned: Math.abs(today.right - controls.parentElement!.getBoundingClientRect().right) <= 1,
+        };
+      });
+      expect(dailyLayout).toEqual({ ordered: true, oneRow: true, dateFits: true, rightAligned: true });
+      expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth))).toBe(width);
+      await expect(dashboard.getByText(/^Reporting period ·/)).toHaveCount(0);
+      await expect(dashboard.getByRole("link", { name: /Customize/ })).toHaveCount(0);
+      await expect(dashboard.getByRole("button", { name: /Customize/ })).toHaveCount(0);
+
+      await standing.click();
+      const menu = page.getByRole("menu", { name: "Site standing date range" });
+      await expect(menu.getByRole("menuitem")).toHaveText(["All time", "7 days", "30 days", "Custom"]);
+      await expect(menu.getByText(appliedRange, { exact: true })).toBeVisible();
+      const box = (await menu.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
+    }
+  }
+
+  const recordedDay = shiftDay(current, -2);
+  await pickRange(recordedDay, recordedDay);
+  await expect(dailyDate).toHaveValue(longDate);
+  await expect(work.getByRole("cell", { name: "19.5", exact: true })).toBeVisible();
+  await onSite.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(dailyDate).toHaveValue(current);
+  await expect(standing).toContainText(new RegExp(displayDate(recordedDay).replace(/Sep(?:t)?/, "Sept?")));
+  await expect(work.getByRole("cell", { name: "19.5", exact: true })).toBeVisible();
+
+  await standing.click();
+  await page.getByRole("menuitem", { name: "All time", exact: true }).click();
+  await expect(dashboard.getByRole("heading", { name: "Total work done", exact: true })).toBeVisible();
+  await expect(work.getByRole("cell", { name: "39.5", exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(standing).toContainText("All time");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.screenshot({ path: info.outputPath("dashboard-mobile-dark.png"), fullPage: true });
+  await page.evaluate(() => localStorage.setItem("constat.appearance.v1", "light"));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.reload();
+  await expect(standing).toContainText("All time");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.screenshot({ path: info.outputPath("dashboard-desktop-light.png"), fullPage: true });
+});
