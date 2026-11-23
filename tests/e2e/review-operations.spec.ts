@@ -31,11 +31,14 @@ test("expense reports preserve filters and export beyond the visible page", asyn
   await expect(page.getByRole("button", { name: "Export", exact: true })).toHaveCount(0);
   await page.goto("/data");
   await page.getByRole("combobox", { name: "Report", exact: true }).selectOption({ label: "Daily Expenses" });
-  await page.getByRole("button", { name: /Report date range/ }).click();
+  const dateControl = page.getByRole("button", { name: /Report date range/ });
+  await dateControl.click();
   await page.getByRole("menuitem", { name: "Custom" }).click();
   const range = page.getByRole("dialog", { name: "Custom date range" });
   for (const field of ["From", "To"]) await range.getByLabel(field, { exact: true }).fill(today());
   await range.getByRole("button", { name: "Apply" }).click();
+  await expect(range).toBeHidden();
+  await expect(dateControl).toBeFocused();
   const reportSearch = page.getByRole("textbox", { name: "Search report records" });
   await reportSearch.fill("QA export");
   const preview = page.getByRole("region", { name: "Report preview" });
