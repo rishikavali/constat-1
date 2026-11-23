@@ -1,4 +1,5 @@
 import { billingCheckoutVisible, billingUiMode } from "@/lib/billing-mode";
+import { SITE_MONTHLY_PRICE } from "@/lib/company-billing";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
@@ -37,14 +38,13 @@ export default function PricingPage() {
           <div className="public-pricing-plans single-plan">
             <article className="public-pricing-plan">
               <div className="public-pricing-summary">
-                <h2>Monthly</h2>
+                <h2>Early access price</h2>
                 <div className="public-pricing-price">
-                  <strong>₹2,999</strong>
-                  <span>per site, per month</span>
+                  <strong>{SITE_MONTHLY_PRICE}</strong>
+                  <span>per site/month</span>
                 </div>
                 <p className="public-pricing-site">
-                  Every active site is ₹2,999 per month, including GST. There is
-                  no trial or site cap.
+                  There is no trial or site cap.
                 </p>
                 <Link href="/subscribe" className="btn btn-primary">
                   Set up your first site <ArrowRight size={17} aria-hidden="true" />
@@ -87,7 +87,7 @@ export default function PricingPage() {
                 <h3>One subscription per site</h3>
                 <p>
                   Each paid site has its own monthly subscription and renewal
-                  date. A new site starts its own ₹2,999 monthly subscription.
+                  date. A new site starts its own {SITE_MONTHLY_PRICE} monthly subscription.
                 </p>
               </div>
               <div>

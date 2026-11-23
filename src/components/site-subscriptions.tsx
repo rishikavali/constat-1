@@ -10,6 +10,7 @@ import { DeleteSiteButton } from "./delete-site";
 import { SiteReadOnlyContext } from "./site-read-only";
 import { RazorpayTestCheckout, useSiteCheckout } from "./razorpay-test-checkout";
 import { billingUiMode, billingCheckoutVisible } from "@/lib/billing-mode";
+import { SITE_MONTHLY_PRICE_LABEL } from "@/lib/company-billing";
 import { billingDate, siteBillingDisplay, type SubscriptionDetails } from "@/lib/site-billing-display";
 import { PaymentMethod, usePaymentMethod } from "./payment-method";
 import { SiteBillingSummary, SiteStatusBadge } from "./site-billing-summary";
@@ -157,7 +158,7 @@ export function SiteSubscription({ organizationId, project, actions, onPaid, tab
   const managementDialog = <Modal open={open} onClose={() => { if (!busy) setOpen(false); }} title={`Subscription — ${project.name}`} description="Manage this site's subscription. Other sites are unaffected.">
       <div className="site-subscription-options">
         {summary}
-        {access && <p><strong>{access.requiresPayment ? "Monthly · ₹2,999 per site, including GST" : "Free site"}</strong></p>}
+        {access && <p><strong>{access.requiresPayment ? SITE_MONTHLY_PRICE_LABEL : "Free site"}</strong></p>}
         {display?.nextPayment && display.accessEnd && <p>Paid access until {billingDate(display.accessEnd)}.</p>}
         {access && prepaidCoverageMessage(access) && <p>{prepaidCoverageMessage(access)}</p>}
         {provider.error && <p role="alert">Renewal details could not be loaded. Your access status is shown above.</p>}

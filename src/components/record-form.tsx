@@ -27,7 +27,9 @@ import type { DieselLog } from "@/lib/models";
 import { newId } from "@/lib/id";
 import { inventory } from "@/lib/statistics";
 import { calculatedDieselAmount, dieselAmount, dieselDisplayRate } from "@/lib/diesel-amount";
+import { machineRegisterValue, machineTypeField } from "@/lib/machine-register";
 import { useStore } from "./store";
+import { useSiteMachineRecords } from "./use-site-machine-records";
 import { Button, Field, Modal, ModalDismiss } from "./ui";
 import { PhotoUpload } from "./photo-upload";
 import { MaterialStockPreview } from "./material-stock-preview";
@@ -54,6 +56,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
   lockedFields?: string[];
 }) {
   const { db, saveOperationalRecord } = useStore();
+  const machines = useSiteMachineRecords(collection === "diesel" ? projectId : undefined);
   const legacyOnly=useLegacyHistory();
   const window = useEntryWindow(record, timedEntryCollections.includes(collection));
   const [busyCount, setBusyCount] = useState(0);
@@ -237,7 +240,8 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
   });
   const entryNotice = window.messageForDate(String(values.date ?? ""));
   const visibleFields = config.filter((f) => (!f.visible || f.visible(values)) && !lockedFields.includes(f.key));
-  const renderField = (f: Config) => (
+  const renderField = (f: Config) => {
+    const field = (
   <Field
     key={f.key}
     className={compactEntry ? `entry-field-${f.key}` : undefined}
@@ -330,7 +334,14 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
       </small>}
     </>}
   </Field>
-  );
+    );
+    return collection === "diesel" && f.key === "machineId" ? <div key={f.key} className="machine-selection-field">
+      {field}
+      {selectedMachineId && <small className="machine-type-caption" aria-live="polite">
+        {machineTypeField.title}: {machineRegisterValue(machines.get(selectedMachineId)?.values, "type")}
+      </small>}
+    </div> : field;
+  };
   const content = (
     <Modal open onClose={onClose} title={collection === "diesel" ? record ? "Edit diesel" : "Record diesel" : collection === "machines" ? record ? "Edit machine" : "Add machine" : title} description={collection === "diesel" || collection === "machines" ? "* Required" : compactEntry ? "Required fields are marked with an asterisk." : undefined} className={collection === "transactions" ? "compact-entry-modal material-entry-modal" : compactEntry ? `compact-entry-modal${collection === "diesel" || collection === "machines" ? " machinery-entry-modal" : ""}` : undefined}>
       <form className={`record-form${compactEntry ? ` compact-entry-form compact-entry-form--${collection}` : ""}${collection === "diesel" || collection === "machines" ? " machinery-entry-form" : ""}${collection === "transactions" && values.type === "Consumed" ? " compact-entry-form--consumed" : ""}`} onSubmit={submit} noValidate>

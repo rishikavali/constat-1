@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { SITE_MONTHLY_PAISE } from "@/lib/company-billing";
+import { SITE_MONTHLY_PAISE, SITE_MONTHLY_PRICE, SITE_MONTHLY_PRICE_LABEL } from "@/lib/company-billing";
 import { Button, useExternalDialogHandoff } from "./ui";
 import { toast } from "sonner";
 import { notifySiteAccessChanged } from "@/lib/site-access-refresh";
@@ -135,7 +135,7 @@ export function useSiteCheckout({ organizationId, projectId, siteName, siteCount
         key: data.keyId,
         subscription_id: data.subscriptionId,
         name: "Constat",
-        description: `${siteCount} site${siteCount === 1 ? ` · ${siteName}` : "s"} · ₹2,999/site/month · ${label}`,
+        description: `${siteCount} site${siteCount === 1 ? ` · ${siteName}` : "s"} · ${SITE_MONTHLY_PRICE_LABEL} · ${label}`,
         handler: (checkoutResponse) => { void verify(checkoutResponse); },
         modal: { ondismiss: () => { if (!verifying.current) finish(); } },
       });
@@ -165,10 +165,10 @@ export function RazorpayTestCheckout({ controller, siteCount, disabled, continue
     <div>
       <p className="muted">
         Razorpay {label}. This authorizes a monthly subscription for {siteCount} selected
-        {siteCount === 1 ? " site" : " sites"} at ₹2,999 per site, including GST. {mode === "test" && "Test payments use no real money. "}This site’s renewal date starts with its own paid cycle. Checkout confirmation alone does not grant access. If checkout is cancelled or fails, the site stays pending and you can retry here without creating a second subscription.
+        {siteCount === 1 ? " site" : " sites"} at {SITE_MONTHLY_PRICE_LABEL}. {mode === "test" && "Test payments use no real money. "}This site’s renewal date starts with its own paid cycle. Checkout confirmation alone does not grant access. If checkout is cancelled or fails, the site stays pending and you can retry here without creating a second subscription.
       </p>
       <Button type="button" disabled={busy || disabled || Boolean(result) || !billingCheckoutVisible} onClick={() => void openCheckout(handoff)}>
-        {busy ? `Opening ${label} checkout…` : continuePayment ? "Continue payment" : mode === "test" ? "Test Razorpay checkout" : "Pay ₹2,999/month for this site"}
+        {busy ? `Opening ${label} checkout…` : continuePayment ? "Continue payment" : mode === "test" ? "Test Razorpay checkout" : `Pay ${SITE_MONTHLY_PRICE}/month for this site`}
       </Button>
       {result && <p role="status">{result}</p>}
       {error && <p role="alert" className="error-message">{error}</p>}

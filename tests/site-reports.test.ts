@@ -3,6 +3,7 @@ import { defaultMetricConfiguration } from "@/lib/default-tracking";
 import { DEMO_PROJECT_ID } from "@/lib/demo-sample";
 import { shiftDay, today } from "@/lib/format";
 import { csvReport } from "@/lib/operational-report";
+import { machineryUsageTotals } from "@/lib/machinery-usage";
 import { createSeed, createDemoSeed } from "@/lib/seed";
 import { prepareSiteReport, siteReportOptions, type ReportRequest } from "@/lib/site-reports";
 import { workItemCurrentRate } from "@/lib/work-sheet";
@@ -33,6 +34,57 @@ describe("Data Management reports", () => {
     const missing = prepareSiteReport(context, request("machinery", { search: "Looks like a tractor" }))!;
     expect(missing.report.sections[0].rows[0].slice(1, 3)).toEqual(["Looks like a tractor", "—"]);
     expect(prepareSiteReport(context, request("machinery", { to: "2026-11-08" }))?.report.recordCount).toBe(0);
+  });
+
+  it("uses saved units and linked IDs for matching usage rows and report totals", () => {
+    const db = createSeed("");
+    const [first, second] = db.machines;
+    first.meterUnit = "Kilometres";
+    first.type = "Tracked loader";
+    first.status = "Inactive";
+    second.name = first.name;
+    second.type = "Drilling rig";
+    const definition = defaultMetricConfiguration(db, site, "daily-machinery-usage");
+    const previous = "2026-11-08", recent = "2026-11-09";
+    const entry = (id: string, date: string, machineId: string, unit: string, quantity: string, projectId = site) => ({
+      id, projectId, date, metricId: "daily-machinery-usage" as const, definition,
+      createdAt: `${date}T00:00:00Z`, updatedAt: `${date}T00:00:00Z`,
+      values: { date, machineId, machineName: first.name, status: "Used", unit, quantity },
+    });
+    db.defaultTrackingEntries = [
+      entry("hours", previous, first.id, "Hours", "10"),
+      entry("distance", recent, first.id, "Kilometres", "120"),
+      { ...entry("legacy-zero", recent, second.id, "", "0"), definition: { ...definition,
+        parameters: definition.parameters.map(field => field.id === "quantity" ? { ...field, unit: "h" } : field) } },
+      entry("cycles", recent, "archived", "cycles", "3"),
+      entry("unknown-unit", recent, "archived", "", "7"),
+      entry("offsite", recent, first.id, "Hours", "1000", "other-site"),
+    ];
+    const context = { db, projectId: site, viewIds: ["machinery", "daily-machinery-usage"] };
+    const result = prepareSiteReport(context, request("daily-machinery-usage"))!;
+    expect(result.report.sections[0].columns).toEqual(["Sl. No.", "Date", "Machine", "Machine type", "Opening meter", "Closing meter", "Usage"]);
+    expect(result.report.recordCount).toBe(5);
+    expect(result.totals.map(({ label, value }) => [label, value])).toEqual([
+      ["Recorded hours", "10 h"], ["Recorded distance", "120 km"], ["Machines used", "3"], ["Recorded usage", "3 cycles"],
+    ]);
+    expect(machineryUsageTotals(db, site, "", "").filter(row => row.machineId === first.id)).toMatchObject([
+      { unit: "Hours", quantity: 10 }, { unit: "Kilometres", quantity: 120 },
+    ]);
+    const selected = prepareSiteReport(context, request("daily-machinery-usage", { from: recent, search: "drilling rig" }))!;
+    expect(selected.report.recordCount).toBe(1);
+    expect(csvReport(selected.report)).toContain(`"${first.name}","Drilling rig","—","—","0 h"`);
+    expect(selected.totals.map(total => total.value)).toEqual(["0 h", "—", "1"]);
+    const onlyDistance = prepareSiteReport(context, request("daily-machinery-usage", { from: recent, filterId: first.id }))!;
+    expect(onlyDistance.totals.map(total => total.value)).toEqual(["—", "120 km", "1"]);
+    const none = prepareSiteReport(context, request("daily-machinery-usage", { search: "unmatched" }))!;
+    expect(none.report.recordCount).toBe(0);
+    expect(none.totals.map(total => total.value)).toEqual(["—", "—", "0"]);
+    const restricted = prepareSiteReport({ ...context, viewIds: ["daily-machinery-usage"] }, request("daily-machinery-usage"))!;
+    expect(restricted.report.sections[0].rows.map(row => row[3])).toEqual(Array(5).fill("—"));
+    expect(restricted.totals).toEqual(result.totals);
+    expect(prepareSiteReport(context, request("daily", { from: recent }))?.report.sections.at(-1)?.rows).toEqual([
+      ["Recorded hours", "0 h"], ["Recorded distance", "120 km"], ["Machines used", "3"], ["Recorded usage", "3 cycles"],
+    ]);
   });
 
   it("rejects ungranted reports and never includes work valuations in quantity exports", () => {

@@ -1,6 +1,8 @@
 import { savedAttendanceMarks } from "./attendance-overview";
 import { displayDate, number } from "./format";
-import { machineryUsageEntries, machineryUsageForDate } from "./machinery-usage";
+import { machineryUsageEntries, machineryUsageForDate, machineryUsageMeasureLabel, machineryUsageUnitLabel,
+  savedMachineryUsageUnit } from "./machinery-usage";
+import { machineRegisterValue, machineTypeField, siteMachineRecords } from "./machine-register";
 import type { OperationalReport, ReportMeasure } from "./operational-report";
 import { workforceLabourDays } from "./workforce-overview";
 import type { Database } from "./models";
@@ -77,16 +79,20 @@ export function dailySiteOperationalReport(db: Database, projectId: string, date
       rows: rows.length ? rows : [["Not recorded", "", ""]] });
   }
   if (report.canViewMachinery) {
+    const machines = siteMachineRecords(db, projectId, viewMetricIds);
     const used = machineryUsageForDate(db, projectId, date);
     const saved = machineryUsageEntries(db, projectId).filter(row => row.date === date);
     recordCount += saved.length;
     for (const row of used) {
-      const unit = row.values.unit === "Hours" ? "h" : "km";
-      measures.push({ label: "Machine usage", quantity: Number(row.values.quantity), unit });
+      const unit = machineryUsageUnitLabel(savedMachineryUsageUnit(row));
+      if (unit) measures.push({ label: machineryUsageMeasureLabel(unit), quantity: Number(row.values.quantity), unit });
     }
-    sections.push({ title: "Machinery usage", columns: ["Machine", "Usage", "Unit"],
-      rows: used.length ? used.map(row => [row.values.machineName, number(Number(row.values.quantity)), row.values.unit === "Hours" ? "h" : "km"])
-        : [[saved.length ? "No machines marked used" : "Not recorded", "", ""]] });
+    measures.push({ label: "Machines used", quantity: new Set(used.map(row => row.values.machineId)).size });
+    sections.push({ title: "Machinery usage", columns: ["Machine", machineTypeField.title, "Usage", "Unit"],
+      rows: used.length ? used.map(row => [row.values.machineName || "Historical machine",
+        machineRegisterValue(machines.get(row.values.machineId)?.values, "type"),
+        number(Number(row.values.quantity), 6), machineryUsageUnitLabel(savedMachineryUsageUnit(row)) || "—"])
+        : [[saved.length ? "No machines marked used" : "Not recorded", "", "", ""]] });
   }
   if (report.canViewDiary) sections.push({ title: "Work Diary", columns: ["Works executed", "General remarks"],
     rows: [[report.diary?.values.works || (report.diary ? "—" : "Not recorded"), report.diary?.values.remarks || "—"]] });

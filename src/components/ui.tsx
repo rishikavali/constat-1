@@ -316,18 +316,21 @@ export function UnsavedChangesPrompt({
 export function PageHeading({
   title,
   description,
+  headingId,
   action,
   titleLabel,
   hideIcon = false,
 }: {
   title: string;
-  description: string;
+  description?: string;
+  headingId?: string;
   action?: React.ReactNode;
   titleLabel?: React.ReactNode;
   hideIcon?: boolean;
 }) {
   const display=useTrackingDisplay();
-  const heading = <h1>{display?.overridden ? display.config.name : title}</h1>;
+  const heading = <h1 id={headingId}>{display?.overridden ? display.config.name : title}</h1>;
+  const subtitle = display?.overridden ? display.config.description || description : description;
   return (
     <div className={`page-heading${hideIcon ? " page-heading-no-icon" : ""}`}>
       <div className="page-heading-main">
@@ -337,7 +340,7 @@ export function PageHeading({
             {heading}
             {titleLabel}
           </div> : heading}
-          <p>{display?.overridden?display.config.description||description:description}</p>
+          {subtitle && <p>{subtitle}</p>}
         </div>
       </div>
       {action}

@@ -10,18 +10,21 @@ export function MaterialInventoryTable({
   recordedOnly = false,
   selectedIds,
   rows: suppliedRows,
+  summary = false,
 }: {
   projectId: string;
   recordedOnly?: boolean;
   selectedIds?: ReadonlySet<string>;
   rows?: ReturnType<typeof configuredMaterialInventory>;
+  summary?: boolean;
 }) {
   const { db } = useStore();
   const rows = (suppliedRows ?? configuredMaterialInventory(db, projectId)).filter(row =>
     (!recordedOnly || row.count > 0) &&
     (!selectedIds || selectedIds.has(`stock:${materialMetricIds[row.material]}:${row.unit}`)),
   );
-  return <div className="panel table-scroll">
+  return <div className={summary ? "table-scroll" : "panel table-scroll"}
+    role={summary ? "region" : undefined} aria-label={summary ? "Inventory table" : undefined} tabIndex={summary ? 0 : undefined}>
     <table className="workspace-table">
       <thead><tr>
         <th scope="col">Material</th><th scope="col" className="numeric-column">Received</th><th scope="col" className="numeric-column">Consumed</th>

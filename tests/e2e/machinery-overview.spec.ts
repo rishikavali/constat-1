@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { Database } from "../../src/lib/models";
 
 async function chooseRange(page: Page, label: string, preset: string) {
   await page.getByRole("button", { name: new RegExp(`${label} date range`) }).click();
@@ -31,6 +32,12 @@ test("Machinery overview shows dated diesel and site machines with their recorde
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+  await page.evaluate(() => {
+    const key = "constat.database.v1";
+    const db: Database = JSON.parse(localStorage.getItem(key)!);
+    db.defaultTrackingEntries = db.defaultTrackingEntries.filter(row => row.metricId !== "daily-machinery-usage");
+    localStorage.setItem(key, JSON.stringify(db));
+  });
 
   await page.goto("/machinery");
   await expect(page.getByRole("heading", { name: "Machines", exact: true })).toBeVisible();
@@ -72,17 +79,18 @@ test("Machinery overview shows dated diesel and site machines with their recorde
     await expect(usage).toHaveCount(0);
   }
   await expect(page.locator(".machinery-usage-records-table thead th")).toHaveText([
-    "Sl. No.", "Date", "Machine", "Opening meter", "Closing meter", "Usage",
+    "Sl. No.", "Date", "Machine", "Machine type", "Opening meter", "Closing meter", "Usage",
   ]);
   await expect(page.locator(".machinery-usage-records-table")).toContainText("18.5 h");
   await expect(page.locator(".machinery-usage-records-table")).toContainText("12 km");
   expect(await registerTypography(page)).toEqual(machinesTypography);
   await page.getByRole("button", { name: "Record usage" }).click();
   const earlierUsage = page.getByRole("dialog", { name: "Record usage" });
-  const today = await earlierUsage.getByLabel("Date").inputValue();
+  const date = earlierUsage.getByLabel("Choose date", { exact: true });
+  const today = await date.inputValue();
   const yesterday = new Date(`${today}T12:00:00Z`);
   yesterday.setUTCDate(yesterday.getUTCDate() - 1);
-  await earlierUsage.getByLabel("Date").fill(yesterday.toISOString().slice(0, 10));
+  await date.fill(yesterday.toISOString().slice(0, 10));
   await earlierUsage.getByRole("combobox", { name: "Machine" }).selectOption({ label: "QA water pump" });
   await earlierUsage.getByRole("spinbutton", { name: /Opening meter/ }).fill("56");
   await earlierUsage.getByRole("spinbutton", { name: /Closing meter/ }).fill("61");
@@ -103,13 +111,13 @@ test("Machinery overview shows dated diesel and site machines with their recorde
   const table = usageSection.getByRole("table");
   const diesel = page.getByRole("region", { name: "Diesel Log" }).getByRole("table");
   await expect(page.getByRole("heading", { name: "Diesel Log", exact: true })).toBeVisible();
-  await expect(table.getByRole("columnheader")).toHaveText(["Sl. No.", "Machine", "Total usage"]);
-  await expect(diesel.getByRole("columnheader")).toHaveText(["Sl. No.", "Machine", "Total litres", "Total cost"]);
+  await expect(table.getByRole("columnheader")).toHaveText(["Sl. No.", "Machine", "Machine type", "Total usage"]);
+  await expect(diesel.getByRole("columnheader")).toHaveText(["Sl. No.", "Machine", "Machine type", "Total litres", "Total cost"]);
   await expect(table.locator("tbody td:first-child")).toHaveText(["1", "2", "3", "4"]);
-  await expect(diesel.locator("tbody td:first-child")).toHaveText(["1", "2"]);
+  await expect(diesel.locator("tbody td:first-child")).toHaveText(["1", "2", "3"]);
   await expect(page.locator(".machinery-overview-diesel-totals")).toContainText("Total litres");
   await expect(page.locator(".machinery-overview-diesel-totals")).toContainText("Total cost");
-  await expect(page.locator(".machinery-overview-diesel-totals")).toContainText("616 L");
+  await expect(page.locator(".machinery-overview-diesel-totals")).toContainText("631 L");
   await expect(table.getByRole("row").filter({ hasText: "Excavator 01" }).locator("td").last()).toHaveText("0 h");
   await expect(table.getByRole("row").filter({ hasText: "Concrete Mixer 01" }).locator("td").last()).toHaveText("18.5 h");
   await expect(table.getByRole("row").filter({ hasText: "QA water pump" }).locator("td").last()).toHaveText("5 h");
@@ -133,7 +141,7 @@ test("Machinery overview shows dated diesel and site machines with their recorde
   await expect(page).toHaveURL(/\/diesel\?period=7\+days$/);
   await expect(page.getByRole("button", { name: /Diesel Log date range: 7 days/ })).toBeVisible();
   await expect(page.locator(".diesel-record-table thead th")).toHaveText([
-    "Sl. No.", "Date", "Machine", "Quantity", "Amount",
+    "Sl. No.", "Date", "Machine", "Machine type", "Quantity", "Amount",
   ]);
   expect(await registerTypography(page)).toEqual(machinesTypography);
   await expect(page.getByText("Diesel by machine")).toHaveCount(0);
@@ -147,9 +155,10 @@ test("Machinery overview shows dated diesel and site machines with their recorde
   await expect(page.getByRole("button", { name: "Clear machine filter" })).toHaveCount(0);
   await expect(page.locator(".diesel-record-table tbody")).toContainText("Concrete Mixer 01");
   await page.locator(".diesel-record-table tbody tr").first().getByRole("button", { name: /View/ }).click();
-  await expect(page.getByRole("dialog", { name: "Record details" })).toContainText(/meter reading/i);
-  await page.getByRole("dialog", { name: "Record details" }).locator(".record-view-actions").getByRole("button", { name: "Close" }).click();
-  await expect(page.getByRole("dialog", { name: "Record details" })).toHaveCount(0);
+  const dieselDetails = page.getByRole("dialog", { name: /Diesel entry ·/ });
+  await expect(dieselDetails).toContainText(/meter reading/i);
+  await dieselDetails.locator(".record-view-actions").getByRole("button", { name: "Close" }).click();
+  await expect(dieselDetails).toHaveCount(0);
   await page.screenshot({ path: "/private/tmp/constat-diesel-log-desktop.png", fullPage: true });
   await page.goto("/tracking-groups/Machinery");
   await page.getByRole("link", { name: "Machinery Usage", exact: true }).click();

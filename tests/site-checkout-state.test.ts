@@ -32,7 +32,8 @@ it('identifies the checkout target when a different site is selected in the head
  await renderCheckout('pending-site','QA Checkout 4857d2a 13 Nov').openCheckout(null);
  expect(JSON.parse(h.fetch.mock.calls[0][1].body)).toMatchObject({projectId:'pending-site'});
  expect(options.description).toContain('QA Checkout 4857d2a 13 Nov');
- expect(options.description).toContain('₹2,999/site/month');
+  expect(options.description).toContain('₹2,999 per site/month');
+  expect(options.description).not.toMatch(/\bGST\b/i);
  expect(options.description).toContain('Test Mode');
 });
 it('keeps verification state in the modal owner through child unmount/restoration and prevents a second checkout',async()=>{

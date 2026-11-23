@@ -37,6 +37,29 @@ export function machineryUsageEntries(db: Database, projectId: string) {
   return db.defaultTrackingEntries.filter(row => row.projectId === projectId && row.metricId === MACHINERY_USAGE_METRIC);
 }
 
+export function savedMachineryUsageUnit(row: VersionedTrackingEntry) {
+  const unit = row.values.unit?.trim() || row.meterUnit?.trim() ||
+    row.definition.parameters.find(field => field.id === "quantity")?.unit?.trim() || "";
+  if (/^(h|hours)$/i.test(unit)) return "Hours";
+  if (/^(km|kilometres|kilometers)$/i.test(unit)) return "Kilometres";
+  return unit;
+}
+
+export function machineryUsageUnitLabel(unit: string) {
+  return unit === "Hours" ? "h" : unit === "Kilometres" ? "km" : unit;
+}
+
+export function machineryUsageMeasureLabel(unit: string) {
+  return unit === "h" ? "Recorded hours" : unit === "km" ? "Recorded distance" : "Recorded usage";
+}
+
+export function recordedMachineryUsage(row: VersionedTrackingEntry) {
+  if (row.values.status !== "Used" || !row.values.quantity?.trim()) return null;
+  const quantity = Number(row.values.quantity);
+  if (!Number.isFinite(quantity) || quantity < 0) return null;
+  return { quantity, unit: savedMachineryUsageUnit(row) };
+}
+
 export function machineryUsageMachines(db: Database, projectId: string): MachineryUsageMachine[] {
   const projected = projectVersionedEntries(db);
   const seen = new Set<string>();
@@ -60,12 +83,13 @@ export function machineryUsageDrafts(db: Database, projectId: string, date: stri
   return [...active, ...inactiveWithHistory, ...historicalOnly].map(machine => {
     const row = byMachine.get(machine.id);
     const value = row?.values;
+    const savedUnit = row && savedMachineryUsageUnit(row);
     return {
       machineId: machine.id,
       machineName: value?.machineName || machine.name,
       status: value?.status === "Used" || value?.status === "Not used" ? value.status : "Not recorded",
       method: value?.method === "Direct entry" ? "Direct entry" : "Meter readings",
-      unit: value?.unit === "Hours" || value?.unit === "Kilometres" ? value.unit : machine.meterUnit,
+      unit: savedUnit === "Hours" || savedUnit === "Kilometres" ? savedUnit : row && value?.status === "Used" ? "" : machine.meterUnit,
       configuredUnit: machine.meterUnit,
       opening: value?.opening ?? "",
       closing: value?.closing ?? "",
@@ -79,8 +103,10 @@ export function machineryUsageDrafts(db: Database, projectId: string, date: stri
 export function machineryUsageValues(draft: MachineryUsageDraft, date: string): Record<string, string> {
   const common = { date, machineId: draft.machineId, machineName: draft.machineName.trim(), status: draft.status, remarks: draft.remarks.trim() };
   if (draft.status !== "Used") return { ...common, method: "", unit: "", opening: "", closing: "", quantity: "" };
+  const savedUnit = draft.saved && savedMachineryUsageUnit(draft.saved);
+  if (draft.saved?.values.status === "Used" && savedUnit !== "Hours" && savedUnit !== "Kilometres")
+    throw new Error("This historical record cannot be edited without changing its original meter unit.");
   if (!draft.unit) throw new Error(`Choose Hours or Kilometres for ${draft.machineName}.`);
-  const savedUnit = draft.saved?.values.unit;
   if ((savedUnit === "Hours" || savedUnit === "Kilometres") && draft.unit !== savedUnit)
     throw new Error(`Preserve the saved ${savedUnit} unit for ${draft.machineName}.`);
   if (savedUnit !== "Hours" && savedUnit !== "Kilometres" && draft.configuredUnit && draft.unit !== draft.configuredUnit)
@@ -103,7 +129,7 @@ export function machineryUsageValues(draft: MachineryUsageDraft, date: string): 
 }
 
 export function machineryUsageUnitIsLocked(draft: MachineryUsageDraft) {
-  const savedUnit = draft.saved?.values.unit;
+  const savedUnit = draft.saved && savedMachineryUsageUnit(draft.saved);
   return !!draft.configuredUnit || savedUnit === "Hours" || savedUnit === "Kilometres";
 }
 
@@ -120,20 +146,21 @@ export function acknowledgeMachineryUsageEntry(drafts: MachineryUsageDraft[], sa
 }
 
 export function machineryUsageForDate(db: Database, projectId: string, date: string) {
-  return machineryUsageEntries(db, projectId).filter(row => row.date === date && row.values.status === "Used" &&
-    (row.values.unit === "Hours" || row.values.unit === "Kilometres") && row.values.quantity !== "" &&
-    Number.isFinite(Number(row.values.quantity)) && Number(row.values.quantity) >= 0);
+  return machineryUsageEntries(db, projectId).filter(row => row.date === date && recordedMachineryUsage(row) !== null);
 }
 
 export function machineryUsageTotals(db: Database, projectId: string, from: string, to: string) {
-  const totals = new Map<string, { machineId: string; machineName: string; unit: MachineryUsageUnit; quantity: number }>();
+  const totals = new Map<string, { machineId: string; machineName: string; unit: string; quantity: number | null }>();
   for (const row of machineryUsageEntries(db, projectId)) {
-    if (from && row.date < from || to && row.date > to || row.values.status !== "Used") continue;
-    const { machineId, machineName, unit, quantity } = row.values;
-    if (unit !== "Hours" && unit !== "Kilometres" || quantity === "" || !Number.isFinite(Number(quantity)) || Number(quantity) < 0) continue;
-    const key = `${machineId}:${unit}`;
+    if (from && row.date < from || to && row.date > to) continue;
+    const usage = recordedMachineryUsage(row);
+    if (!usage) continue;
+    const { machineId, machineName } = row.values;
+    const { unit } = usage;
+    const key = JSON.stringify([machineId, unit]);
     const current = totals.get(key);
-    totals.set(key, { machineId, machineName: machineName || current?.machineName || "Historical machine", unit, quantity: (current?.quantity ?? 0) + Number(quantity) });
+    totals.set(key, { machineId, machineName: machineName || current?.machineName || "Historical machine", unit,
+      quantity: unit ? (current?.quantity ?? 0) + usage.quantity : null });
   }
   return [...totals.values()].sort((a, b) => a.machineName.localeCompare(b.machineName) || a.unit.localeCompare(b.unit));
 }

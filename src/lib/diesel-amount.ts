@@ -11,6 +11,14 @@ export function dieselAmount(record: {
   return null;
 }
 
+export function recordedDieselAmounts(values: { litres?: string; costPerLitre?: string; amount?: string }) {
+  const optionalNumber = (value?: string) => value?.trim() && Number.isFinite(Number(value)) ? Number(value) : null;
+  const quantity = optionalNumber(values.litres);
+  const amount = optionalNumber(values.amount) ??
+    (quantity === null ? null : dieselAmount({ litres: quantity, costPerLitre: optionalNumber(values.costPerLitre) }));
+  return { quantity, amount };
+}
+
 /** New fills use a litre rate; currency is rounded once at the entry total. */
 export function calculatedDieselAmount(litres: number, rate: number): number | null {
   if (!Number.isFinite(litres) || litres <= 0 || litres > 1e9 || !Number.isFinite(rate) || rate < 0 || rate > 1e9) return null;

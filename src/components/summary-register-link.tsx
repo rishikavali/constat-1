@@ -3,7 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { useId } from "react";
 
 export function SummarySection({ id, label, href, className, headingAction, children }: {
-  id?: string; label: string; href: string; className?: string;
+  id?: string; label: string; href?: string; className?: string;
   headingAction?: React.ReactNode; children: React.ReactNode;
 }) {
   const fallback = useId();
@@ -11,7 +11,7 @@ export function SummarySection({ id, label, href, className, headingAction, chil
   return <section className={["group-summary-card", className].filter(Boolean).join(" ")} aria-labelledby={headingId}>
     <div className="summary-section-header">
       <h2 id={headingId} className="summary-register-heading">
-        <Link href={href}>{label}<ChevronRight size={17} aria-hidden="true" /></Link>
+        {href ? <Link href={href}>{label}<ChevronRight size={17} aria-hidden="true" /></Link> : <span>{label}</span>}
       </h2>
       {headingAction}
     </div>

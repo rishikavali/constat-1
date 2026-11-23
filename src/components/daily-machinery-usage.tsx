@@ -9,11 +9,13 @@ import { businessDay, entryWindowLocked } from "@/lib/entry-edit-window";
 import { displayDate, inRange, number } from "@/lib/format";
 import { newId } from "@/lib/id";
 import { canWrite } from "@/lib/permissions";
+import { machineRegisterValue, machineTypeField } from "@/lib/machine-register";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
 import { validateVersionedValues, type VersionedTrackingEntry } from "@/lib/versioned-tracking";
 import {
   MACHINERY_USAGE_METRIC, calculatedMeterUsage, machineryUsageDrafts, machineryUsageEntries,
   machineryUsageValues, machineryUsageUnitIsLocked,
+  machineryUsageUnitLabel as unitLabel, recordedMachineryUsage, savedMachineryUsageUnit,
   type MachineryUsageDraft, type MachineryUsageUnit,
 } from "@/lib/machinery-usage";
 import { useStore } from "./store";
@@ -25,15 +27,18 @@ import { useReportEntryLink } from "./report-entry-link";
 import { DailyBatchEntry } from "./daily-batch-entry";
 import { SmartSelect } from "./smart-select";
 import { useDailyMachineryFleet } from "./use-daily-machinery-fleet";
+import { useSiteMachineRecords } from "./use-site-machine-records";
+import { machineTypeColumn } from "./machine-register-columns";
 import { Badge, Button, Confirm, Field, Modal, SearchInput, Table } from "./ui";
 
 type DaySheet = { id: string; date: string; rows: ReturnType<typeof machineryUsageEntries>; focusRecordId?: string };
-const unitLabel = (unit: string) => unit === "Hours" ? "h" : unit === "Kilometres" ? "km" : unit;
-const quantityLabel = (value: string) => value !== "" && Number.isFinite(Number(value)) ? number(Number(value)) : "—";
+const quantityLabel = (value?: string) => value?.trim() && Number.isFinite(Number(value)) ? number(Number(value), 6) : "—";
 const blankRow = (): MachineryUsageDraft => ({ machineId: "", machineName: "", status: "Used", method: "Meter readings",
   unit: "", configuredUnit: "", opening: "", closing: "", quantity: "", remarks: "" });
-const usageText = (row: { values: Record<string, string> }) => row.values.status !== "Used" ? row.values.status :
-  `${quantityLabel(row.values.quantity)} ${unitLabel(row.values.unit)}`.trim();
+const usageText = (row: VersionedTrackingEntry) => {
+  const usage = recordedMachineryUsage(row);
+  return usage ? `${number(usage.quantity, 6)} ${unitLabel(usage.unit) || "—"}` : row.values.status === "Used" ? "—" : row.values.status;
+};
 
 export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   const { db, role, readOnly, trackingMetricIds, deleteOperationalRecord } = useStore();
@@ -47,6 +52,8 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
     router.replace(`${url.pathname}${url.search}${url.hash}`);
   };
   const fleet = useDailyMachineryFleet(projectId);
+  const machines = useSiteMachineRecords(projectId);
+  const machineType = (id: string) => machineRegisterValue(machines.get(id)?.values, "type");
   const config = defaultMetricConfiguration(db, projectId, MACHINERY_USAGE_METRIC);
   const { from, to, period, setPeriod } = useReportingPeriod();
   useEffect(() => { if (!searchParams.get("period") && period.preset === "Today") setPeriod({ preset: "All time" }); }, [period.preset, searchParams, setPeriod]);
@@ -95,20 +102,23 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
     return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
   }, [entries]);
   const visible = sheets.filter(sheet => inRange(sheet.date, from, to));
+  const searchTerm = search.trim().toLowerCase();
+  const machineSearch = ({ values }: VersionedTrackingEntry) =>
+    [values.machineName, machines.get(values.machineId)?.values.type, values.remarks];
   const periodUsedRows = visible.flatMap(sheet => sheet.rows.filter(row => row.values.status === "Used")
     .sort((a, b) => (a.values.machineName || "").localeCompare(b.values.machineName || ""))
     .map(record => ({ id: record.id, sheet, record })))
     .filter(row => !machineId || row.record.values.machineId === machineId);
   const usedRows = periodUsedRows.filter(row =>
-    !search || [row.record.values.machineName, row.record.values.remarks, displayDate(row.sheet.date)]
-      .join(" ").toLowerCase().includes(search.trim().toLowerCase()))
+    !searchTerm || [...machineSearch(row.record), displayDate(row.sheet.date)]
+      .join(" ").toLowerCase().includes(searchTerm))
     .sort((a, b) => b.sheet.date.localeCompare(a.sheet.date) ||
       (a.record.values.machineName || "").localeCompare(b.record.values.machineName || "") ||
       a.id.localeCompare(b.id));
   const otherDays = visible.filter(sheet => !sheet.rows.some(row => row.values.status === "Used" && (!machineId || row.values.machineId === machineId)) &&
     (!machineId || sheet.rows.some(row => row.values.machineId === machineId)) &&
-    (!search || [displayDate(sheet.date), ...sheet.rows.flatMap(row => [row.values.machineName, row.values.remarks])]
-      .join(" ").toLowerCase().includes(search.trim().toLowerCase())));
+    (!searchTerm || [displayDate(sheet.date), ...sheet.rows.flatMap(machineSearch)]
+      .join(" ").toLowerCase().includes(searchTerm)));
   const totalUsedCount = entries.filter(row => row.values.status === "Used").length;
   useEffect(() => {
     if (linkedDateHandled.current) return;
@@ -135,14 +145,16 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
         periodCount: periodUsedRows.length, onClear: () => { setSearch(""); if (machineId) clearMachine(); },
         onChangePeriod: openReportingPeriodSelector } : undefined} columns={[
       { title: "Sl. No.", className: "work-serial", render: (_row, index) => index + 1 },
-      { title: "Date", render: row => displayDate(row.sheet.date) },
+      { title: "Date", className: "machine-date-column", render: row => displayDate(row.sheet.date) },
       { title: "Machine", className: "machine-name-column", render: row => row.record.values.machineName || "Historical machine" },
-      { title: "Opening meter", className: "numeric-column", render: row => row.record.values.opening === "" ? "—" : number(Number(row.record.values.opening)) },
-      { title: "Closing meter", className: "numeric-column", render: row => row.record.values.closing === "" ? "—" : number(Number(row.record.values.closing)) },
-      { title: "Usage", className: "numeric-column", render: row => <span className="machinery-register-measure">
-        <strong>{quantityLabel(row.record.values.quantity)}</strong>{" "}
-        <span className="work-unit">{unitLabel(row.record.values.unit) || "—"}</span>
-      </span> },
+      machineTypeColumn((row: { record: VersionedTrackingEntry }) => machines.get(row.record.values.machineId)?.values),
+      { title: "Opening meter", className: "numeric-column", render: row => quantityLabel(row.record.values.opening) },
+      { title: "Closing meter", className: "numeric-column", render: row => quantityLabel(row.record.values.closing) },
+      { title: "Usage", className: "numeric-column", render: row => {
+        const usage = recordedMachineryUsage(row.record);
+        return usage ? <span className="machinery-register-measure"><strong>{number(usage.quantity, 6)}</strong>{" "}
+          <span className="work-unit">{unitLabel(usage.unit) || "—"}</span></span> : "—";
+      } },
     ]}
       empty={sheets.length ? "No machines used in this period." : "No machinery usage yet."} />
     {otherDays.length > 0 && <details className="machinery-usage-other-days">
@@ -150,9 +162,9 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
       <ul>{otherDays.map(sheet => <li key={sheet.id}><button type="button" onClick={() => setView(sheet)}>
         {displayDate(sheet.date)} · View day</button></li>)}</ul>
     </details>}
-    {batch && allowedToEdit && <MachineryUsageBatch projectId={projectId} fleet={fleet} onClose={() => setBatch(false)} />}
+    {batch && allowedToEdit && <MachineryUsageBatch projectId={projectId} fleet={fleet} machineType={machineType} onClose={() => setBatch(false)} />}
     {view && <Modal open title={`${config.name} · ${displayDate(view.date)}`} description={null} onBeforeClose={() => !deleting} onClose={() => setView(null)} className="machinery-usage-modal">
-      <MachineUsageReadOnly projectId={projectId} date={view.date} recordId={view.focusRecordId}
+      <MachineUsageReadOnly projectId={projectId} date={view.date} recordId={view.focusRecordId} machineType={machineType}
         showDelete={!view.focusRecordId && view.rows.length > 1 ? canDelete : undefined} onDelete={openDelete} />
       <RecordTimestamps record={focusedRecord} />
       <div className="form-actions machinery-usage-detail-footer">
@@ -166,39 +178,45 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
       details={deleteError && <p className="form-error" role="alert">{deleteError}</p>}
       onConfirm={() => void removeUsage()} onClose={() => { if (!deleteBusy) setDeleting(null); }} />
     {allowedToEdit && (editing || request.date) && <MachineUsageForm key={`${projectId}:${editing?.sheet?.date ?? "new"}`} projectId={projectId}
-      initialDate={request.date ?? undefined} sheet={editing?.sheet} focusMachineId={editing?.focusMachineId} sheets={sheets} fleet={fleet}
+      initialDate={request.date ?? undefined} sheet={editing?.sheet} focusMachineId={editing?.focusMachineId} sheets={sheets} fleet={fleet} machineType={machineType}
       onClose={() => { setEditing(null); request.dismiss(); }}
       onOpenExisting={sheet => { setEditing(null); request.dismiss(); setView(sheet); }} />}
   </div>;
 }
 
-function MachineUsageReadOnly({ projectId, date, recordId, showDelete, onDelete }: {
+function MachineUsageReadOnly({ projectId, date, recordId, machineType, showDelete, onDelete }: {
   projectId: string; date: string; recordId?: string; showDelete?: (record: VersionedTrackingEntry) => boolean;
+  machineType: (id: string) => string;
   onDelete: (record: VersionedTrackingEntry) => void;
 }) {
   const { db } = useStore();
   // Saved entries supply the labels, readings and units for the day.
   const rows = machineryUsageDrafts(db, projectId, date, []).filter(row => row.saved && (!recordId || row.saved.id === recordId));
-  const method = (row: MachineryUsageDraft) => row.status === "Used" ? row.method === "Meter readings" ? `${row.opening} → ${row.closing} ${unitLabel(row.unit)}` : "Direct entry" : "—";
+  const method = (row: MachineryUsageDraft) => row.status === "Used" && row.saved ? row.method === "Meter readings"
+    ? `${quantityLabel(row.opening)} → ${quantityLabel(row.closing)} ${unitLabel(savedMachineryUsageUnit(row.saved)) || "—"}`
+    : "Direct entry" : "—";
   const deleteAction = (row: MachineryUsageDraft) => row.saved && showDelete?.(row.saved)
     ? <Button type="button" variant="secondary" aria-label={`Delete usage for ${row.machineName}`}
       onClick={() => onDelete(row.saved!)}>Delete record</Button> : null;
   const showActions = rows.some(row => row.saved && showDelete?.(row.saved));
   return <><div className="machinery-usage-scroll"><table className="workspace-table machinery-usage-table"><thead><tr>
-    <th>Machine</th><th>Status</th><th className="numeric-column">Usage</th><th>Method / readings</th><th>Remarks</th>
+    <th>Machine</th><th>{machineTypeField.title}</th><th>Status</th><th className="numeric-column">Usage</th><th>Method / readings</th><th>Remarks</th>
     {showActions && <th scope="col">Actions</th>}
-  </tr></thead><tbody>{rows.map(row => <tr key={row.machineId}><td>{row.machineName}</td><td>{row.saved ? <Badge>{row.status}</Badge> : row.status}</td>
+  </tr></thead><tbody>{rows.map(row => <tr key={row.machineId}><td>{row.machineName}</td><td>{machineType(row.machineId)}</td>
+    <td>{row.saved ? <Badge>{row.status}</Badge> : row.status}</td>
     <td className="numeric-column">{row.saved ? usageText(row.saved) : "—"}</td>
     <td>{method(row)}</td><td>{row.remarks || "—"}</td>{showActions && <td>{deleteAction(row)}</td>}</tr>)}</tbody></table></div>
     <div className="machinery-usage-view-cards">{rows.map(row => <div className="machinery-usage-view-card" key={row.machineId}>
-      <strong>{row.machineName}</strong><span>{row.saved ? <Badge>{row.status}</Badge> : row.status}{row.saved && row.status === "Used" ? ` · ${usageText(row.saved)}` : ""}</span>
+      <strong>{row.machineName}</strong><small className="machine-type-caption">{machineTypeField.title}: {machineType(row.machineId)}</small>
+      <span>{row.saved ? <Badge>{row.status}</Badge> : row.status}{row.saved && row.status === "Used" ? ` · ${usageText(row.saved)}` : ""}</span>
       {row.status === "Used" && <small>{method(row)}</small>}{row.remarks && <p>{row.remarks}</p>}
       {deleteAction(row)}
     </div>)}</div></>;
 }
 
-function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheets, fleet, onClose, onOpenExisting }: {
+function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheets, fleet, machineType, onClose, onOpenExisting }: {
   projectId: string; sheet?: DaySheet; focusMachineId?: string; initialDate?: string; sheets: DaySheet[]; fleet: ReturnType<typeof useDailyMachineryFleet>;
+  machineType: (id: string) => string;
   onClose: () => void; onOpenExisting: (sheet: DaySheet) => void;
 }) {
   const { db, mode, supabase, selection, saveOperationalRecord, refreshCloudDomain } = useStore();
@@ -280,7 +298,7 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
       <div className="machinery-entry-fields">
         <Field label="Date" required><DateInput value={date} required {...entryWindow.dateProps} readOnly={!!sheet || entryWindow.dateProps.readOnly}
           onChange={day => { setDate(day); setDraft(blankRow()); pendingId.current = newId(); setError(""); }} /></Field>
-        <Field label="Machine" required><SmartSelect value={draft.machineId} disabled={!!sheet}
+        <div className="machine-selection-field"><Field label="Machine" required><SmartSelect value={draft.machineId} disabled={!!sheet}
           onChange={event => {
             const selected = available.find(machine => machine.machineId === event.target.value);
             setDraft(selected ? { ...selected, status: "Used", method: "Meter readings" } : blankRow());
@@ -291,6 +309,8 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
           {draft.machineId && !machines.some(machine => machine.id === draft.machineId) &&
             <option value={draft.machineId}>{draft.machineName}</option>}
         </SmartSelect></Field>
+        {draft.machineId && <small className="machine-type-caption" aria-live="polite">{machineTypeField.title}: {machineType(draft.machineId)}</small>}
+        </div>
         {draft.machineId && !machineryUsageUnitIsLocked(draft) && <Field className="machinery-entry-unit" label="Meter unit" required>
           <SmartSelect value={draft.unit} onChange={event => update({ unit: event.target.value as MachineryUsageUnit })}>
             <option value="">Select unit</option><option value="Hours">Hours</option><option value="Kilometres">Kilometres</option>
@@ -320,8 +340,8 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
 
 type BatchMeter = Pick<MachineryUsageDraft, "opening" | "closing" | "unit">;
 
-function MachineryUsageBatch({ projectId, fleet, onClose }: {
-  projectId: string; fleet: ReturnType<typeof useDailyMachineryFleet>; onClose: () => void;
+function MachineryUsageBatch({ projectId, fleet, machineType, onClose }: {
+  projectId: string; fleet: ReturnType<typeof useDailyMachineryFleet>; machineType: (id: string) => string; onClose: () => void;
 }) {
   const { db, saveOperationalRecord } = useStore();
   const definition = defaultMetricConfiguration(db, projectId, MACHINERY_USAGE_METRIC);
@@ -332,7 +352,7 @@ function MachineryUsageBatch({ projectId, fleet, onClose }: {
         <Button type="button" variant="secondary" onClick={fleet.retry}>Retry</Button></div> : undefined}
     candidates={date => machineryUsageDrafts(db, projectId, date, fleet.machines)
       .filter(row => activeIds.has(row.machineId) || row.saved)
-      .map(row => ({ id: row.machineId, label: row.machineName, row, readOnly: !!row.saved,
+      .map(row => ({ id: row.machineId, label: row.machineName, description: `${machineTypeField.title}: ${machineType(row.machineId)}`, row, readOnly: !!row.saved,
         existing: row.saved ? `Already recorded · ${usageText(row.saved)}` : undefined }))}
     selected={(draft: BatchMeter) => !!(draft.opening || draft.closing)}
     renderFields={({ row }, entered, change) => {

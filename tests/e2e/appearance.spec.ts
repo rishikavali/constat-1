@@ -300,8 +300,8 @@ test("Dashboard and My Sites fit mobile in both explicit appearances", async ({ 
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
       if (path === "/dashboard" && appearance === "Dark") {
-        await expect(page.locator(".dashboard-core-stats .stat").first()).toHaveCSS("background-color", "rgb(21, 21, 21)");
-        await expect(page.locator(".dashboard-daily-report")).toHaveCSS("background-color", "rgb(21, 21, 21)");
+        await expect(page.locator(".dashboard-core-stats .group-summary-card").first()).toHaveCSS("background-color", "rgb(21, 22, 24)");
+        await expect(page.locator(".dashboard-daily-report")).toHaveCSS("background-color", "rgb(21, 22, 24)");
       }
     }
     await page.getByRole("button", { name: "Open navigation", exact: true }).click();

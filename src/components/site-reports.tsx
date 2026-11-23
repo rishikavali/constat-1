@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import { dateInputError } from "@/lib/dashboard-date-range";
 import { displayDate } from "@/lib/format";
+import { machineTypeField } from "@/lib/machine-register";
+import type { ReportSection } from "@/lib/operational-report";
 import { reportingRange, selectedReportingRange, type ReportingPeriod } from "@/lib/reporting-period";
 import { prepareSiteReport, siteReportOptions, type SiteReportOption } from "@/lib/site-reports";
 import { useAttendanceRoster } from "./attendance-roster";
@@ -165,6 +167,9 @@ function ReportConfiguration({ option, projectId, storeItems }: {
         {prepared.totals.map(total => <div key={total.key}><dt>{total.label}</dt><dd>{total.value}</dd></div>)}
       </dl>
       {!prepared.report.recordCount && <p className="hint">No matching records.</p>}
+      {["daily", "machinery", "diesel", "daily-machinery-usage"].includes(option.id) && prepared.report.sections
+        .filter(section => section.columns.includes(machineTypeField.title) && section.rows.length)
+        .map(section => <MachineReportPreview key={section.title ?? option.id} section={section} />)}
     </section>}
     {exportError && <p className="error-message" role="alert">{exportError}</p>}
     <div className="site-report-actions">
@@ -172,5 +177,25 @@ function ReportConfiguration({ option, projectId, storeItems }: {
         {exporting ? "Exporting…" : format === "pdf" ? "Print / Save as PDF" : "Export report"}
       </Button>
     </div>
+  </>;
+}
+
+const numericMachineColumns = new Set(["Identification", "Opening meter", "Closing meter", "Quantity", "Amount", "Usage"]);
+
+function MachineReportPreview({ section }: { section: ReportSection }) {
+  const rows = section.rows.slice(0, 5);
+  return <>
+    <div className="site-report-machine-preview" role="region" aria-label={section.title ?? "Machine report records"} tabIndex={0}>
+      <table className="workspace-table">
+        <thead><tr>{section.columns.map(column => <th key={column} scope="col"
+          className={numericMachineColumns.has(column) ? "numeric-column" : undefined}>{column}</th>)}</tr></thead>
+        <tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, columnIndex) => {
+          const column = section.columns[columnIndex];
+          return <td key={columnIndex} className={numericMachineColumns.has(column) ? "numeric-column" : undefined}
+            data-table-column={column === "Sl. No." ? "serial" : column === "Date" ? "date" : undefined}>{cell}</td>;
+        })}</tr>)}</tbody>
+      </table>
+    </div>
+    {section.rows.length > rows.length && <p className="hint">Showing {rows.length} of {section.rows.length} matching records. Export includes all matches.</p>}
   </>;
 }

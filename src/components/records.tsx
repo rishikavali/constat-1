@@ -37,12 +37,13 @@ import { RecordViewActions } from "./record-view-actions";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { MaterialRecordDetails } from "./material-record-details";
 import { defaultExtraParameters } from "@/lib/default-tracking";
-import { projectVersionedEntries, recordDefinition } from "@/lib/versioned-tracking";
+import { recordDefinition } from "@/lib/versioned-tracking";
 import { defaultTrackingValue } from "./tracking-display";
 import { dieselAmount } from "@/lib/diesel-amount";
 import { DashboardStandingDateRange } from "./reporting-period";
-import { machineAddedInRange } from "@/lib/machine-register";
-import { machineRegisterColumns } from "./machine-register-columns";
+import { machineAddedInRange, machineRegisterValue, machineTypeField, siteMachineRecords } from "@/lib/machine-register";
+import { machineRegisterColumns, machineTypeColumn } from "./machine-register-columns";
+import { useSiteMachineRecords } from "./use-site-machine-records";
 import type { TimedEntry } from "@/lib/entry-edit-window";
 type Kind = "machines" | "diesel" | "labour" | "transactions";
 type Row =
@@ -162,6 +163,7 @@ export function RecordDetails({
   actions?: React.ReactNode;
 }) {
   const display = useTrackingDisplay();
+  const { trackingMetricIds, trackingViewMetricIds } = useStore();
   if ("material" in row) {
     const materialRow = row as MaterialTransaction;
     const savedDefinition = display ? recordDefinition(materialRow, display.config) : undefined;
@@ -182,8 +184,8 @@ export function RecordDetails({
     </Modal></RecordDefinitionBoundary>;
   }
   const diesel = "litres" in row ? row : undefined;
-  const machineName = diesel && (projectVersionedEntries(db).machines.find(machine =>
-    machine.projectId === diesel.projectId && machine.id === diesel.machineId)?.name || "Historical machine");
+  const machine = diesel && siteMachineRecords(db, diesel.projectId, trackingViewMetricIds ?? trackingMetricIds)
+    .get(diesel.machineId)?.values;
   const title = diesel ? `Diesel entry · ${displayDate(diesel.date)}`
     : "name" in row ? row.name : `Labour count · ${displayDate(row.date)}`;
   const amount = diesel ? dieselAmount(diesel) : null;
@@ -191,7 +193,8 @@ export function RecordDetails({
   return <RecordDefinitionBoundary record={row}><Modal open onClose={onClose} title={title} description={null}>
     <dl className="details">
       {diesel && <>
-        <div><dt>Machine</dt><dd><strong>{machineName}</strong></dd></div>
+        <div><dt>Machine</dt><dd><strong>{machine?.name || "Historical machine"}</strong></dd></div>
+        <div><dt>{machineTypeField.title}</dt><dd>{machineRegisterValue(machine, "type")}</dd></div>
         <div><dt>Date</dt><dd>{displayDate(diesel.date)}</dd></div>
         <div><dt>Diesel filled</dt><dd>{number(diesel.litres, 6)} L</dd></div>
         <div><dt>Total cost</dt><dd>{amount === null ? "—" : money(amount)}</dd></div>
@@ -200,7 +203,7 @@ export function RecordDetails({
         {diesel.notes && <div><dt>Notes</dt><dd>{diesel.notes}</dd></div>}
       </>}
       {"identification" in row && <>
-        <div><dt><TrackingFieldLabel label="Machine type" /></dt><dd>{row.type || "—"}</dd></div>
+        <div><dt>{machineTypeField.title}</dt><dd>{machineRegisterValue(row, "type")}</dd></div>
         <div><dt><TrackingFieldLabel label="Identification" /></dt><dd>{row.identification || "—"}</dd></div>
         {row.meterUnit && <div><dt>Meter unit</dt><dd>{row.meterUnit}</dd></div>}
       </>}
@@ -270,7 +273,8 @@ export function RecordsPage({
         : titles[kind];
   const add = () => setEditing("new");
   const addLabel = kind === "labour" ? "Record labour count" : `Add ${singular}`;
-  const machineFor = (id: string) => db.machines.find((m) => m.id === id && m.projectId === projectId);
+  const machines = useSiteMachineRecords(kind === "diesel" ? projectId : undefined);
+  const machineFor = (id: string) => machines.get(id)?.values;
   const scopedRows = (db[kind] as Row[])
     .filter((r) => r.projectId === projectId)
     .filter(
@@ -304,10 +308,8 @@ export function RecordsPage({
           .some(([, v]) =>
             String(v).toLowerCase().includes(search.toLowerCase()),
           ) ||
-        ("machineId" in r &&
-          machineFor(r.machineId)
-            ?.name.toLowerCase()
-            .includes(search.toLowerCase())),
+        ("machineId" in r && [machineFor(r.machineId)?.name, machineFor(r.machineId)?.type]
+          .some(value => value?.toLowerCase().includes(search.toLowerCase()))),
     )
     .filter((r) => !machine || ("machineId" in r && r.machineId === machine))
     .filter((r) => !material || ("material" in r && r.material === material))
@@ -326,9 +328,11 @@ export function RecordsPage({
                 { title: "Sl. No.", className: "work-serial", render: (_row, index) => index + 1 },
                 {
                   title: "Date",
+                  className: "machine-date-column",
                   render: (r) => displayDate((r as DieselLog).date),
                 },
                 { title: "Machine", className: "machine-name-column", render: (r) => machineFor((r as DieselLog).machineId)?.name || "Historical machine" },
+                machineTypeColumn((r: Row) => machineFor((r as DieselLog).machineId)),
                 {
                   title: "Quantity",
                   className: "numeric-column",

@@ -108,7 +108,7 @@ describe("dashboard record-aware empty states", () => {
     const html = render();
     expect(html).not.toContain('role="tablist"');
     expect(html.indexOf('id="today-on-site-title"')).toBeLessThan(html.indexOf("Site standing"));
-    expect(html).toContain('class="panel dashboard-daily-report"');
+    expect(html).toContain('class="group-summary-card dashboard-daily-report"');
     expect(html).toContain('Site standing date range: All time');
     expect(html).toContain(displayDate(store.db.projects[0].startDate));
     expect(html).toContain(displayDate(today()));
@@ -140,7 +140,7 @@ describe("dashboard record-aware empty states", () => {
   });
   it("shows compact missing sections and distinguishes missing workforce from zero", () => {
     const html = render();
-    expect(text(html)).toContain("Work done in selected periodOpen Work Sheet No work items yet.");
+    expect(text(html)).toContain("Work done in selected periodNo work items yet.");
     expect(html).toContain('aria-label="Attendance not recorded">—');
     expect(html).toContain('aria-label="Labour count not recorded">—');
     expect(text(html)).toContain("Recorded workforce—");

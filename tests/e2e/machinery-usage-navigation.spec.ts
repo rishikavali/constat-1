@@ -12,13 +12,14 @@ async function saveUsageFixture(page: Page, daysAgo = 0) {
   await expect(dialog).toBeHidden();
   await page.goto("/daily-machinery-usage");
   await page.getByRole("button", { name: "Record usage" }).click();
-  const date = dialog.getByLabel("Date", { exact: false });
+  const date = dialog.getByLabel("Choose date", { exact: true });
   const earlier = new Date(`${await date.inputValue()}T12:00:00Z`);
   earlier.setUTCDate(earlier.getUTCDate() - daysAgo);
   const day = earlier.toISOString().slice(0, 10);
   await date.fill(day);
   const picker = dialog.getByRole("combobox", { name: /Machine/ });
   const machineId = await picker.selectOption({ label: "QA mixer" });
+  await expect(dialog.getByText("Machine type: Mixer")).toBeVisible();
   await dialog.getByLabel(/Opening meter/).fill("10");
   await dialog.getByLabel(/Closing meter/).fill("18");
   await dialog.getByRole("button", { name: "Save usage" }).click();
@@ -48,6 +49,7 @@ test("saved usage remains usable while the fleet loads and after a fleet error",
     await page.goto("/daily-machinery-usage?period=All+time");
     await fleetStarted;
     await expect(row).toContainText("8 h");
+    await expect(row.getByRole("cell", { name: "Mixer", exact: true })).toBeVisible();
     await expect(heading.locator("p")).toHaveText(description);
     const search = page.getByPlaceholder("Search records…");
     await search.fill("unmatched machine");

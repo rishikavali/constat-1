@@ -12,6 +12,7 @@ import { Button, Confirm, Field, Modal } from "./ui";
 export type BatchEntryRow = {
   id: string;
   label: string;
+  description?: string;
   existing?: string;
   readOnly?: boolean;
 };
@@ -110,7 +111,8 @@ export function DailyBatchEntry<Row extends BatchEntryRow, Draft>({ title, initi
           <Field label="Date" required><DateInput value={date} required {...entryWindow.dateProps} onChange={changeDate} /></Field>
           {unavailable ?? (rows.length ? <div className="daily-batch-list">
             {rows.map(row => <div key={row.id} className="daily-batch-row">
-              <div><strong>{row.label}</strong>{row.existing && <p className="hint">{row.existing}</p>}</div>
+              <div><strong>{row.label}</strong>{row.description && <p className="hint">{row.description}</p>}
+                {row.existing && <p className="hint">{row.existing}</p>}</div>
               {saved.includes(row.id) ? <p className="hint">Saved in this batch</p> : !row.readOnly &&
                 renderFields(row, drafts[row.id], draft => {
                   setDrafts(previous => ({ ...previous, [row.id]: draft }));

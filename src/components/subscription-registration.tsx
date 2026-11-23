@@ -9,6 +9,7 @@ import { Button, Field } from "./ui";
 import { EmptyIllustration } from "./empty-illustration";
 import { RegistrationProgress } from "./registration-progress";
 import { loadCheckout } from "./razorpay-test-checkout";
+import { SITE_MONTHLY_PAISE, SITE_MONTHLY_PRICE_LABEL } from "@/lib/company-billing";
 import type {
   RegistrationDetails,
   RegistrationState,
@@ -168,7 +169,7 @@ export function SubscriptionRegistration() {
         !/^sub_[A-Za-z0-9]+$/.test(data.subscriptionId) ||
         !["test", "live"].includes(data.mode) ||
         !new RegExp(`^rzp_${data.mode}_[A-Za-z0-9]+$`).test(data.keyId) ||
-        data.amountPaise !== 299900 ||
+        data.amountPaise !== SITE_MONTHLY_PAISE ||
         data.email !== details.email.trim().toLowerCase()
       ) {
         throw new Error(
@@ -186,7 +187,7 @@ export function SubscriptionRegistration() {
         key: data.keyId,
         subscription_id: data.subscriptionId,
         name: "ConStat",
-        description: `One site · ₹2,999/month, including GST${data.mode === "test" ? " · Test Mode" : ""}`,
+        description: `${SITE_MONTHLY_PRICE_LABEL}${data.mode === "test" ? " · Test Mode" : ""}`,
         prefill: { email: data.email },
         readonly: { email: true },
         retry: { enabled: false },
@@ -256,7 +257,7 @@ export function SubscriptionRegistration() {
           <span className="eyebrow">START YOUR SITE SUBSCRIPTION</span>
           <h1>Start your first site.</h1>
           <RegistrationProgress current={currentStep} />
-          <p>₹2,999 per site, per month, including GST. There is no trial.</p>
+          <p><strong>Early access price</strong><br />{SITE_MONTHLY_PRICE_LABEL}. There is no trial.</p>
           <p>
             Enter your email and site details, then complete payment. Next,
             create your account with that email and confirm it to open your site.

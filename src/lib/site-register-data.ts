@@ -5,13 +5,13 @@ import { recordFieldColumns, recordedFieldValue } from "./custom-record-presenta
 import { entryParameterValues } from "./custom-tracking";
 import { kolkataDay, isCalendarDay } from "./dashboard-date-range";
 import { defaultMetricConfiguration, defaultMetricLabel, materialMetricIds } from "./default-tracking";
-import { dieselAmount } from "./diesel-amount";
+import { dieselAmount, recordedDieselAmounts } from "./diesel-amount";
 import { employeeRegisterRows, visibleEmployeeRegisters } from "./employee-register";
 import { expensesInPeriod } from "./expense-register";
 import { displayDate, inRange, money, number } from "./format";
 import { dropdownFieldLabel } from "./linked-metric";
-import { machineRegisterFields, machineRegisterValue, type MachineRegisterValues } from "./machine-register";
-import { machineryUsageEntries } from "./machinery-usage";
+import { machineRegisterFields, machineRegisterValue, machineTypeField, siteMachineRecords } from "./machine-register";
+import { machineryUsageEntries, machineryUsageMeasureLabel, machineryUsageUnitLabel, recordedMachineryUsage } from "./machinery-usage";
 import { units, type Database } from "./models";
 import type { ReportCell, ReportMeasure } from "./operational-report";
 import { savedStoreUsage } from "./store-checklist";
@@ -28,6 +28,7 @@ type ReportRecord = {
   cells: ReportCell[];
   search?: (ReportCell | null | undefined)[];
   measures?: ReportMeasure[];
+  usageRecorded?: boolean;
 };
 type RegisterTable = { title?: string; columns: string[]; records: ReportRecord[] };
 type RegisterData = { tables: RegisterTable[]; choices?: ReportChoice[] };
@@ -48,7 +49,6 @@ const numericCell = (value: string | number | null | undefined) => {
   return quantity === null ? "—" : number(quantity, 6);
 };
 const amountCell = (value: number | null) => value === null ? "—" : money(value);
-const usageUnit = (unit = "") => unit === "Hours" ? "h" : unit === "Kilometres" ? "km" : unit;
 const measure = (label: string, quantity: number | null, unit?: string): ReportMeasure[] =>
   quantity === null ? [] : [{ label, quantity, unit }];
 const currency = (label: string, amount: number | null): ReportMeasure[] =>
@@ -91,10 +91,7 @@ export function registerReportData(context: RegisterReportContext, id: string, r
   const canView = (id: string) => viewIds === null || viewIds.includes(id);
 
   if (id === "machinery") {
-    const machines = byId<{ id: string; createdAt: string; values: MachineRegisterValues }>(
-      scoped(db.machines).map(row => ({ id: row.id, createdAt: row.createdAt, values: row })),
-    );
-    for (const row of configured("machinery")) machines.set(row.id, row);
+    const machines = siteMachineRecords(db, projectId, viewIds);
     return table(machineRegisterFields.map(field => field.title), [...machines.values()].map(row => ({
       id: row.id, date: kolkataDay(row.createdAt), createdAt: row.createdAt,
       cells: machineRegisterFields.map(field => machineRegisterValue(row.values, field.key)),
@@ -102,39 +99,46 @@ export function registerReportData(context: RegisterReportContext, id: string, r
   }
 
   if (id === "daily-machinery-usage") {
+    const machines = siteMachineRecords(db, projectId, viewIds);
     const entries = machineryUsageEntries(db, projectId).filter(row => row.values.status === "Used");
     const names = entries.map(row => ({ id: row.values.machineId, name: row.values.machineName || "Historical machine" }));
-    return table(["Date", "Machine", "Opening meter", "Closing meter", "Usage"], entries.map(row => {
-      const { machineId, machineName, opening, closing, quantity, unit, remarks } = row.values;
+    return table(["Date", "Machine", machineTypeField.title, "Opening meter", "Closing meter", "Usage"], entries.map(row => {
+      const { machineId, machineName, opening, closing, remarks } = row.values;
+      const usage = recordedMachineryUsage(row);
+      const unit = usage ? machineryUsageUnitLabel(usage.unit) : "";
       return { id: row.id, date: row.date, filterId: machineId,
-        cells: [formattedDate(row.date), machineName || "Historical machine", numericCell(opening), numericCell(closing),
-          quantity?.trim() ? `${numericCell(quantity)} ${usageUnit(unit)}`.trim() : "—"],
-        search: [remarks], measures: measure("Recorded usage", numericValue(quantity), usageUnit(unit)) };
+        cells: [formattedDate(row.date), machineName || "Historical machine", machineRegisterValue(machines.get(machineId)?.values, "type"),
+          numericCell(opening), numericCell(closing),
+          usage ? `${numericCell(usage.quantity)} ${unit || "—"}` : "—"],
+        search: [remarks], usageRecorded: usage !== null,
+        measures: usage && unit ? measure(machineryUsageMeasureLabel(unit), usage.quantity, unit) : [] };
     }).sort((a, b) => b.date.localeCompare(a.date) || String(a.cells[1]).localeCompare(String(b.cells[1])) || a.id.localeCompare(b.id)), namedOptions(names));
   }
 
   if (id === "diesel") {
-    const names = new Map((canView("machinery") ? scoped(projectVersionedEntries(db).machines) : [])
-      .map(machine => [machine.id, machine.name]));
-    const nameFor = (id: string) => names.get(id) ?? "Historical machine";
+    const machines = siteMachineRecords(db, projectId, viewIds);
+    const machineCells = (id: string) => {
+      const values = machines.get(id)?.values;
+      return [values?.name || "Historical machine", machineRegisterValue(values, "type")];
+    };
     const current: ReportRecord[] = scoped(db.diesel).map(row => ({
       ...row, filterId: row.machineId,
-      cells: [formattedDate(row.date), nameFor(row.machineId), `${numericCell(row.litres)} L`, amountCell(dieselAmount(row))],
+      cells: [formattedDate(row.date), ...machineCells(row.machineId), `${numericCell(row.litres)} L`, amountCell(dieselAmount(row))],
       search: [row.notes, row.meterReading],
       measures: [...measure("Total litres", row.litres, "L"), ...currency("Total cost", dieselAmount(row))],
     }));
     const combined = byId(current);
     for (const row of configured("diesel")) {
-      const { machineId, litres, amount, costPerLitre, notes, meterReading } = row.values;
-      const quantity = numericValue(litres);
-      const cost = numericValue(amount) ?? (quantity === null ? null : dieselAmount({ litres: quantity, costPerLitre: numericValue(costPerLitre) }));
+      const { machineId, notes, meterReading } = row.values;
+      const { quantity, amount } = recordedDieselAmounts(row.values);
+      const unit = row.definition.parameters.find(field => field.id === "litres")?.unit ?? "";
       combined.set(row.id, { id: row.id, date: row.date, createdAt: row.createdAt, filterId: machineId,
-        cells: [formattedDate(row.date), nameFor(machineId), quantity === null ? "—" : `${numericCell(quantity)} L`, amountCell(cost)],
+        cells: [formattedDate(row.date), ...machineCells(machineId), quantity === null ? "—" : `${numericCell(quantity)} ${unit}`.trim(), amountCell(amount)],
         search: [notes, meterReading],
-        measures: [...measure("Total litres", quantity, "L"), ...currency("Total cost", cost)] });
+        measures: [...measure("Total litres", quantity, "L"), ...currency("Total cost", amount)] });
     }
     const namesForFilters = [...combined.values()].map(row => ({ id: row.filterId ?? "", name: String(row.cells[1]) }));
-    return table(["Date", "Machine", "Quantity", "Amount (₹)"], [...combined.values()].sort(descending), namedOptions(namesForFilters));
+    return table(["Date", "Machine", machineTypeField.title, "Quantity", "Amount"], [...combined.values()].sort(descending), namedOptions(namesForFilters));
   }
 
   if (id === "employees") {

@@ -827,6 +827,12 @@ tbody tr:hover { background: var(--surface-hover); }
 .app-shell :is(.machinery-register-table, .workforce-register-table, .daily-expenses-table) .table-scroll { overflow-x: auto; border-radius: 0; }
 .tracking-shell :is(.machinery-register-table, .machinery-overview-table, .workforce-overview-table) thead th:first-child { width: 4.75rem; white-space: nowrap; }
 .tracking-shell .machinery-register-table .numeric-column { text-align: right; font-variant-numeric: tabular-nums; }
+.tracking-shell :is(.diesel-record-table, .machinery-usage-records-table) table { table-layout: fixed; min-width: 640px; }
+.tracking-shell .machinery-usage-records-table table { min-width: 760px; }
+.tracking-shell .machinery-register-table th.machine-date-column { width: 8rem; white-space: nowrap; }
+.tracking-shell .diesel-record-table th:is(.machine-name-column, .machine-type-column) { width: 22%; }
+.tracking-shell .machinery-usage-records-table th:is(.machine-name-column, .machine-type-column) { width: 18%; }
+.tracking-shell .machinery-register-table td.machine-type-column { white-space: normal; overflow-wrap: anywhere; }
 .machinery-records-table :is(.machine-meter-unit-column, .machine-status-column) { text-align: center; }
 .tracking-shell .machinery-register-measure { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .tracking-shell .versioned-machinery-table .compact-record-card-heading strong { font-weight: 400; }
@@ -911,9 +917,12 @@ tbody tr:hover { background: var(--surface-hover); }
 .tracking-shell .module-tabs .selected { background: var(--strong-surface); color: var(--on-strong-surface); }
 .tracking-shell .tracking-section { margin-top: 18px; }
 .tracking-shell :is(.machinery-overview-table-wrap, .workforce-overview-table-wrap) { overflow-x: auto; overscroll-behavior-inline: contain; }
-.tracking-shell .machinery-overview-table :is(th, td):nth-child(n + 3) { text-align: right; font-variant-numeric: tabular-nums; }
+.tracking-shell .machinery-overview-table { table-layout: fixed; min-width: 24rem; }
+.tracking-shell .machinery-overview-diesel-table { min-width: 33rem; }
+.tracking-shell .machinery-overview-table th:is(:nth-child(2), :nth-child(3)) { width: 28%; }
+.tracking-shell .machinery-overview-table :is(th, td):nth-child(n + 4) { text-align: right; font-variant-numeric: tabular-nums; }
+.tracking-shell .machinery-overview-table td:nth-child(3) { white-space: normal; overflow-wrap: anywhere; }
 .tracking-shell .machinery-overview-measure { display: grid; grid-template-columns: minmax(0, 1fr) var(--machinery-overview-unit-width, 1.5em); gap: 6px; align-items: baseline; }
-.tracking-shell .machinery-overview-usage-table thead th:last-child { width: 32%; }
 .tracking-shell .machinery-overview-measure + .machinery-overview-measure { margin-top: 3px; }
 .tracking-shell .machinery-overview-missing { grid-column: 1 / -1; }
 .tracking-shell .machinery-overview-unit { text-align: left; white-space: nowrap; }
@@ -948,7 +957,6 @@ tbody tr:hover { background: var(--surface-hover); }
   .tracking-shell .machinery-register-table table { min-width: 730px; }
   .tracking-shell .machinery-usage-records-table table { min-width: 840px; }
   .machine-detail-actions .btn { flex: 1 1 140px; }
-  .tracking-shell .machinery-overview-table { min-width: 20rem; }
   .tracking-shell .machinery-overview-table thead th:first-child { width: 2.9rem; }
   .tracking-shell .workforce-overview-table thead th:first-child { width: 2.9rem; }
 }
@@ -1463,32 +1471,13 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .dashboard-work-executed .numeric { text-align: right; }
 .dashboard-work-executed td { overflow-wrap: anywhere; }
 .dashboard-standing-empty { padding: 16px; color: var(--muted); font-size: 13px; }
-.dashboard-standing-stat-link { display: block; color: inherit; text-decoration: none; }
-.dashboard-standing-stat-link:hover .stat { border-color: var(--border-strong); }
-.dashboard-standing-stat-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; border-radius: 7px; }
-:root[data-theme="dark"] .dashboard-page .stat,
 :root[data-theme="dark"] .dashboard-page .panel,
 :root[data-theme="dark"] .dashboard-page .dashboard-section-empty {
   background: var(--background);
   border-color: #43464a;
   box-shadow: inset 0 1px 0 #ffffff13;
 }
-:root[data-theme="dark"] .app-shell .dashboard-page .panel,
-:root[data-theme="dark"] .app-shell .dashboard-page .stat {
-  background: var(--dashboard-panel);
-  border-color: var(--dashboard-line);
-  box-shadow: none;
-}
-:root[data-theme="dark"] .app-shell .dashboard-page :is([aria-labelledby="dashboard-work-executed-title"], [aria-labelledby="dashboard-material-inventory-title"]) .table-scroll {
-  background: transparent;
-}
-:root[data-theme="dark"] .app-shell .dashboard-page .dashboard-work-executed .panel {
-  border-inline: 0;
-}
-:root[data-theme="dark"] .app-shell .dashboard-page .dashboard-additional-totals .stat {
-  background: #000000;
-  border: 1px solid #333333;
-}
+
 :root[data-theme="dark"] .app-shell .dashboard-page .chart-panel:has(.dashboard-trend-single) {
   background: transparent;
   border-color: transparent;
@@ -1981,6 +1970,8 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .machinery-entry-modal .modal-heading p { font-size: 12px; margin-top: 4px; }
 .machinery-entry-form :is(.compact-entry-fields, .machinery-entry-fields) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
 .machinery-entry-form .field { min-width: 0; gap: 6px; font-size: 13px; font-weight: 500; }
+.machine-selection-field { display: grid; min-width: 0; align-content: start; gap: 5px; }
+.machine-type-caption { display: block; color: var(--muted); font-weight: 400; overflow-wrap: anywhere; }
 .machinery-entry-form .field :is(input, select, .smart-select) { min-width: 0; min-height: 40px; font-size: 14px; }
 .machinery-entry-form .entry-field-name,
 .machinery-entry-form .entry-field-meterReading,
@@ -2254,7 +2245,8 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
-.summary-register-heading a {
+.dashboard-daily-report .daily-report-section > .summary-register-heading { margin-bottom: 8px; }
+.summary-register-heading > :is(a, span) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2377,6 +2369,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .group-summary-page { --summary-gap: 12px; }
   .group-summary-page .group-summary-grid { grid-template-columns: minmax(0, 1fr); }
   .group-summary-page .group-summary-card { padding: 8px 10px 12px; }
+  .dashboard-page .group-summary-card .workspace-table { --table-header-padding: 8px 6px; --table-body-padding: 9px 6px; }
   .group-summary-card .workspace-table { --table-header-padding: 8px 6px; --table-body-padding: 8px 6px; font-size: 11px; }
   .group-summary-card .summary-figures > div { padding-inline: 4px; }
   .group-summary-card .summary-measure strong { font-size: 19px; }
@@ -2407,6 +2400,9 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .site-report-preview h3 { font-size: 15px; }
 .site-report-preview dt { font-size: 13px; color: var(--muted); }
 .site-report-preview dd { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.site-report-machine-preview { min-width: 0; overflow-x: auto; overscroll-behavior-inline: contain; }
+.site-report-machine-preview table { min-width: 540px; }
+.site-report-machine-preview :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
 .site-report-actions { display: flex; justify-content: flex-end; }
 @media (min-width: 360px) and (max-width: 640px) {
   .site-report-controls, .site-report-preview dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -2438,19 +2434,16 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   border-radius: 5px; background: var(--surface); color: var(--muted); font-size: 11px; line-height: 16px;
 }
 
-.dashboard-page :is(.dashboard-summary-link, .daily-report-text-link, .dashboard-compact-list a) {
+.dashboard-page :is(.daily-report-text-link, .dashboard-compact-list a) {
   display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
 }
-.dashboard-page :is(.dashboard-summary-link, .daily-report-text-link, .dashboard-compact-list a,
-  .dashboard-resource-link, .dashboard-work-value-summary a):hover {
+.dashboard-page :is(.daily-report-text-link, .dashboard-compact-list a):hover {
   text-decoration: none; background: var(--surface-hover); border-radius: 4px;
 }
-.dashboard-page :is(.dashboard-summary-link, .daily-report-text-link, .dashboard-compact-list a,
-  .dashboard-resource-link, .dashboard-work-value-summary a):focus-visible {
+.dashboard-page :is(.daily-report-text-link, .dashboard-compact-list a):focus-visible {
   outline: 1px solid var(--focus-ring); outline-offset: 2px;
 }
-.dashboard-page .dashboard-work-value-summary a { text-decoration: none; }
-.dashboard-page :is(.dashboard-summary-link, .daily-report-text-link, .dashboard-compact-list a) svg { flex: none; }
+.dashboard-page :is(.daily-report-text-link, .dashboard-compact-list a) svg { flex: none; }
 .my-sites-search > .search-input { width: 100%; }
 
 @media (max-width: 700px) {

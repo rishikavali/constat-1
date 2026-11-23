@@ -17,6 +17,7 @@ import { PublicBrand } from "./public-brand";
 import { SiteSubscription } from "./site-subscriptions";
 import { RazorpayTestCheckout, useSiteCheckout } from "./razorpay-test-checkout";
 import { billingCheckoutVisible } from "@/lib/billing-mode";
+import { SITE_MONTHLY_PRICE, SITE_MONTHLY_PRICE_LABEL } from "@/lib/company-billing";
 import { useStore } from "./store";
 import { Badge, Button, Field, Modal, PageHeading, Table } from "./ui";
 import { EmptyIllustration } from "./empty-illustration";
@@ -125,7 +126,7 @@ export function CompanyOnboarding() {
                 </p>
               )}
               <p>
-                To start a company, complete the ₹2,999 first-site checkout.
+                To start a company, complete the {SITE_MONTHLY_PRICE} first-site checkout.
                 Your company and site are created only after payment is verified.
               </p>
               <Link className="btn btn-secondary" href="/subscribe">
@@ -226,7 +227,7 @@ export function CloudMySites() {
         open={open}
         onClose={closeAddSite}
         title="Add Site"
-        description="₹2,999 per month including GST. This site has its own subscription and renewal date. It stays pending until its first payment is verified."
+        description={`Early access price · ${SITE_MONTHLY_PRICE_LABEL}. This site has its own subscription and renewal date. It stays pending until its first payment is verified.`}
       >
         {checkoutSite && checkoutSite.company === selection.companyId ? <>
           <h3>Continue checkout for {checkoutSite.name}</h3>

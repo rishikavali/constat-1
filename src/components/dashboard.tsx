@@ -88,7 +88,7 @@ function DashboardSections({ projectId }: { projectId: string }) {
   // creation timestamp is the earliest known date for the site.
   const demoStartDate = demoProject?.startDate ||
     (Number.isFinite(demoCreatedAt) ? businessDay(demoCreatedAt) : undefined);
-  return <div className="dashboard-page">
+  return <div className="dashboard-page group-summary-page">
     <DashboardDailyReport projectId={projectId} date={reportDate} onDateChange={selectDate}
       visibleTotalIds={dailyTotalIds} totalsReady={preference.ready} totalsError={preference.error} />
     <DashboardStandingPeriodProvider key={`${mode}:${actorId}:${projectId}`} actorId={actorId} projectId={projectId} mode={mode} demoStartDate={demoStartDate}>
@@ -105,9 +105,9 @@ function DashboardOverview({ projectId, options, visibleTotalIds, preference }: 
   const reporting = useReportingPeriod();
   return (
     <div className="dashboard-overview" id="site-standing">
-      <header className="dashboard-standing-header">
-        <h1>Site standing</h1>
-        {reporting.ready && <DashboardStandingDateRange />}
+      <header className="register-header dashboard-standing-header">
+        <PageHeading title="Site standing" hideIcon action={reporting.ready &&
+          <div className="register-date-control"><DashboardStandingDateRange /></div>} />
       </header>
       {preference.error && <div className="info-note" role="alert"><p>{preference.error}</p><Button type="button" variant="secondary" onClick={preference.retry}>Retry</Button></div>}
       {!preference.ready && !preference.error && <p className="hint" role="status">Loading Dashboard totals…</p>}

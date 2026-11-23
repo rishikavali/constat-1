@@ -6,6 +6,7 @@ import { type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/c
 import { money, number } from "@/lib/format";
 import { workItemCurrentRate, workItemPricedTotalsForRange, workItemTotalsForRange, workItemUnit,
   type WorkItemRateEvent } from "@/lib/work-sheet";
+import { SummaryRecordLink } from "./summary-register-link";
 
 type Item = { id: string; label: string; href: string; definition: CustomTrackingDefinition };
 type Line = { unit: string; quantity: number | null; rate: number | null; value: number | null };
@@ -38,7 +39,8 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
     canEditRates ? <Link className="work-rate-link" href={`${item.href}${item.href.includes("?") ? "&" : "?"}rate=1&unit=${encodeURIComponent(line.unit)}`}>Set rate</Link> : "—";
   const itemName = (item: Item) => onOpenItem
     ? <button type="button" className="work-item-open" onClick={() => onOpenItem(item.definition.id)}>{item.label}</button>
-    : <Link href={item.href}>{item.label}</Link>;
+    : dashboardSummary ? <SummaryRecordLink href={item.href}>{item.label}</SummaryRecordLink>
+      : <Link href={item.href}>{item.label}</Link>;
 
   const showPriceColumns = canViewValues && !dashboardSummary;
   return <div className={`work-value-presentation${showPriceColumns ? " is-priced" : ""}${dashboardSummary ? " dashboard-work-value-summary" : ""}`}>

@@ -103,7 +103,12 @@ export function prepareSiteReport(context: RegisterReportContext, request: Repor
   const site = `${project.name} — ${project.location}`;
   if (authorized.id === "daily") {
     const { measures, ...report } = dailySiteOperationalReport(db, projectId, request.from, viewIds);
-    return { report, choices: [], totals: reportTotals(measures) };
+    const usageLabels = new Set(["Recorded hours", "Recorded distance", "Recorded usage", "Machines used"]);
+    const usageMeasures = measures.filter(measure => usageLabels.has(measure.label));
+    const usageTotals = usageMeasures.length ? usageReportTotals(usageMeasures) : [];
+    if (usageTotals.length) report.sections.push({ title: "Machinery usage totals", columns: ["Measure", "Total"],
+      rows: usageTotals.map(total => [total.label, total.value]) });
+    return { report, choices: [], totals: [...reportTotals(measures.filter(measure => !usageLabels.has(measure.label))), ...usageTotals] };
   }
 
   const dataset = registerReportData(context, authorized.id, request);
@@ -114,17 +119,23 @@ export function prepareSiteReport(context: RegisterReportContext, request: Repor
   ];
   const term = request.search.trim().toLocaleLowerCase();
   const measures: ReportMeasure[] = [];
+  const machineIds = new Set<string>();
   let count = 0;
   const sections = dataset.tables.map(table => {
     const matches = table.records.filter(row =>
       (authorized.dates === "none" || inRange(row.date, request.from, request.to)) &&
       (!request.filterId || row.filterId === request.filterId) &&
       (!term || [...row.cells, row.date, ...(row.search ?? [])].some(value => String(value ?? "").toLocaleLowerCase().includes(term))));
-    for (const row of matches) measures.push(...(row.measures ?? []));
+    for (const row of matches) {
+      measures.push(...(row.measures ?? []));
+      if (row.usageRecorded && row.filterId) machineIds.add(row.filterId);
+    }
     const rows = matches.map(row => [++count, ...row.cells]);
     return { title: table.title, columns: ["Sl. No.", ...table.columns], rows };
   });
-  const totals = reportTotals(measures);
+  const totals = authorized.id === "daily-machinery-usage"
+    ? usageReportTotals([...measures, { label: "Machines used", quantity: machineIds.size }])
+    : reportTotals(measures);
   const report: OperationalReport = { title: authorized.title, site, period: request.period, filters, recordCount: count, sections };
   if (authorized.id === "accounts" && totals.length && sections[0]) {
     const total = totals[0];
@@ -134,6 +145,13 @@ export function prepareSiteReport(context: RegisterReportContext, request: Repor
     report.sections.push({ title: "Totals", columns: ["Measure", "Total"], rows: totals.map(total => [total.label, total.value]) });
   }
   return { report, choices: dataset.choices ?? [], totals };
+}
+
+function usageReportTotals(measures: ReportMeasure[]) {
+  const totals = reportTotals(measures);
+  const fixed = ["Recorded hours", "Recorded distance", "Machines used"];
+  return [...fixed.map(label => totals.find(total => total.label === label) ?? { key: label, label, value: "—" }),
+    ...totals.filter(total => !fixed.includes(total.label))];
 }
 
 function reportTotals(measures: ReportMeasure[]) {
