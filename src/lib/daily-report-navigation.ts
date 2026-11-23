@@ -13,9 +13,9 @@ export function storedReportDate(storage: Pick<Storage, "getItem">, key: string,
   }
 }
 
-export function dashboardReportHref(siteId: string, date: string) {
+export function dashboardReportHref(siteId: string, date: string, path: "/dashboard" | "/on-site" = "/dashboard") {
   const params = new URLSearchParams({ tab: "daily-report", reportSite: siteId, reportDate: date });
-  return `/dashboard?${params}`;
+  return `${path}?${params}`;
 }
 
 export function datedWorkItemHref(href: string, siteId: string, date: string) {

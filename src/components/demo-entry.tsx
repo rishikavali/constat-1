@@ -37,7 +37,7 @@ export function DemoEntry() {
     setError("");
     try {
       await startDemo(role);
-      router.push("/dashboard");
+      router.push(role === "employee" ? "/on-site" : "/dashboard");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The sample workspace could not open. Please try again.");
       setOpening(null);

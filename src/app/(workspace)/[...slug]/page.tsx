@@ -8,6 +8,7 @@ export async function generateMetadata({
   const { slug } = await params;
   return slug.length === 1 && slug[0] === "custom-tracking"
     ? { title: "Tracking setup — ConStat" }
+    : slug.length === 1 && slug[0] === "on-site" ? { title: "On site — ConStat" }
     : slug[0] === "help" ? { title: "Help — ConStat" }
     : slug.length === 1 && slug[0] === "data" ? { title: "Data Management — ConStat" }
     : slug.length === 1 && slug[0] === "my-sites"

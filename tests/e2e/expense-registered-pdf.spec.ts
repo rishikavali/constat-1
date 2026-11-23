@@ -128,7 +128,7 @@ test("registered PDF bills persist, retry and require the site's expense view gr
     await readerPage.getByRole("textbox", { name: /Email Address/ }).fill(readerEmail);
     await readerPage.locator('input[name="password"]').fill(readerPassword);
     await readerPage.getByRole("button", { name: "Login", exact: true }).click();
-    await expect(readerPage).toHaveURL(/\/dashboard$/);
+    await expect(readerPage).toHaveURL(/\/on-site$/);
     await readerPage.goto(`${origin}/accounts?expense=${id}`);
     await expect(readerPage.getByRole("heading", { name: "Tracking metric unavailable" })).toBeVisible();
     await expect(readerPage.getByRole("dialog", { name: /^Expense ·/ })).toHaveCount(0);

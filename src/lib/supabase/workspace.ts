@@ -32,6 +32,12 @@ export const emptyCloudWorkspace = (): CloudWorkspace => ({
   projectMemberships: [],
 });
 
+export function workspaceSummaryAccess(workspace: CloudWorkspace, organizationId: string) {
+  return workspace.organizationMemberships.some(membership =>
+    membership.profile_id === workspace.authUser?.id && membership.organization_id === organizationId &&
+    membership.status === "approved" && (membership.role === "super_admin" || membership.can_view_summaries));
+}
+
 export function publicUserFromWorkspace(
   workspace: CloudWorkspace,
   organizationId: string,

@@ -19,6 +19,8 @@ import { trackingItems } from "@/lib/tracking-workspace";
 const state = vi.hoisted(() => ({
   db: null as unknown as ReturnType<typeof createSeed>,
   role: "Super Admin",
+  canViewSummaries: true,
+  summaryAccess: "allowed",
   trackingMetricIds: null as string[] | null,
   ready: true,
   error: "",

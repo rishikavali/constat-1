@@ -15,6 +15,8 @@ const store = vi.hoisted(() => ({
   error: "",
   mode: "demo",
   role: "Super Admin",
+  canViewSummaries: true,
+  summaryAccess: "allowed",
   selection: { companyId: "company-demo", projectId: "project-demo" },
   selectWorkspace: vi.fn(),
   trackingMetricIds: null,

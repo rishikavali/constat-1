@@ -39,7 +39,7 @@ const dateRegisters: Record<string, Pick<SiteReportOption, "domains" | "filter">
   "earlier-work-sheets": { domains: [] },
 };
 
-export function siteReportOptions(db: Database, projectId: string, viewIds: readonly string[] | null): SiteReportOption[] {
+export function siteReportOptions(db: Database, projectId: string, viewIds: readonly string[] | null, canViewSummaries = true): SiteReportOption[] {
   if (!db.projects.some(site => site.id === projectId)) return [];
   const visible = permittedTrackingItems(workspaceTrackingItems(db, projectId), viewIds);
   const isVisible = (id: string) => visible.some(item => item.id === id);
@@ -53,7 +53,7 @@ export function siteReportOptions(db: Database, projectId: string, viewIds: read
   });
   const options: SiteReportOption[] = [];
   const workforce = isVisible("attendance") || isVisible("labour");
-  if (workforce || workItems.length || ["daily-machinery-usage", "daily-work-notes", "work-log"].some(isVisible))
+  if (canViewSummaries && (workforce || workItems.length || ["daily-machinery-usage", "daily-work-notes", "work-log"].some(isVisible)))
     options.push({ id: "daily", title: "Daily site report", dates: "day", domains: workforce ? ["workforce"] : [] });
 
   for (const item of visible) {
@@ -101,15 +101,7 @@ export function prepareSiteReport(context: RegisterReportContext, request: Repor
   const authorized = siteReportOptions(db, projectId, viewIds).find(item => item.id === request.id);
   if (!authorized) return null;
   const site = `${project.name} — ${project.location}`;
-  if (authorized.id === "daily") {
-    const { measures, ...report } = dailySiteOperationalReport(db, projectId, request.from, viewIds);
-    const usageLabels = new Set(["Recorded hours", "Recorded distance", "Recorded usage", "Machines used"]);
-    const usageMeasures = measures.filter(measure => usageLabels.has(measure.label));
-    const usageTotals = usageMeasures.length ? usageReportTotals(usageMeasures) : [];
-    if (usageTotals.length) report.sections.push({ title: "Machinery usage totals", columns: ["Measure", "Total"],
-      rows: usageTotals.map(total => [total.label, total.value]) });
-    return { report, choices: [], totals: [...reportTotals(measures.filter(measure => !usageLabels.has(measure.label))), ...usageTotals] };
-  }
+  if (authorized.id === "daily") return prepareDailySiteReport(db, projectId, request.from, viewIds);
 
   const dataset = registerReportData(context, authorized.id, request);
   const choice = dataset.choices?.find(row => row.id === request.filterId);
@@ -145,6 +137,16 @@ export function prepareSiteReport(context: RegisterReportContext, request: Repor
     report.sections.push({ title: "Totals", columns: ["Measure", "Total"], rows: totals.map(total => [total.label, total.value]) });
   }
   return { report, choices: dataset.choices ?? [], totals };
+}
+
+export function prepareDailySiteReport(db: Database, projectId: string, day: string, viewIds: readonly string[] | null) {
+  const { measures, ...report } = dailySiteOperationalReport(db, projectId, day, viewIds);
+  const usageLabels = new Set(["Recorded hours", "Recorded distance", "Recorded usage", "Machines used"]);
+  const usageMeasures = measures.filter(measure => usageLabels.has(measure.label));
+  const usageTotals = usageMeasures.length ? usageReportTotals(usageMeasures) : [];
+  if (usageTotals.length) report.sections.push({ title: "Machinery usage totals", columns: ["Measure", "Total"],
+    rows: usageTotals.map(total => [total.label, total.value]) });
+  return { report, choices: [], totals: [...reportTotals(measures.filter(measure => !usageLabels.has(measure.label))), ...usageTotals] };
 }
 
 function usageReportTotals(measures: ReportMeasure[]) {

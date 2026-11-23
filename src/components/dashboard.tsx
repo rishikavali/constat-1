@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Suspense, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { Suspense, useMemo } from "react";
 import { Plus, Package } from "lucide-react";
 import { useStore } from "./store";
 import { DashboardStandingDateRange, DashboardStandingPeriodProvider, ReportingPeriodGate, useReportingPeriod } from "./reporting-period";
@@ -13,8 +12,7 @@ import { DashboardDailyReport } from "./dashboard-daily-report";
 import { DashboardStandingResults } from "./dashboard-standing-results";
 import { MaterialInventoryTable } from "./dashboard-inventory";
 import { businessDay } from "@/lib/entry-edit-window";
-import { isCalendarDay } from "@/lib/dashboard-date-range";
-import { dashboardReportHref, reportDateStorageKey, reportLinkedDate, storedReportDate } from "@/lib/daily-report-navigation";
+import { useDailyReportDay } from "./use-daily-report-day";
 export function InventoryPage({ projectId }: { projectId: string }) {
   const { db } = useStore();
   return (
@@ -51,37 +49,12 @@ export function Dashboard({ projectId }: { projectId: string }) {
   </Suspense>;
 }
 function DashboardSections({ projectId }: { projectId: string }) {
-  const { db, mode, user, workspace, trackingViewMetricIds, trackingMetricIds } = useStore();
+  const { db, mode, trackingViewMetricIds, trackingMetricIds } = useStore();
   const preference = useDashboardTotalPreference(projectId);
   const options = useMemo(() => dashboardTotalOptions(db, projectId, trackingViewMetricIds ?? trackingMetricIds), [db, projectId, trackingViewMetricIds, trackingMetricIds]);
   const dailyTotalIds = useMemo(() => visibleDashboardSectionIds(options, preference.record, "daily"), [options, preference.record]);
   const standingTotalIds = useMemo(() => visibleDashboardSectionIds(options, preference.record, "standing"), [options, preference.record]);
-  const params = useSearchParams();
-  const actorId = mode === "supabase" ? workspace.authUser?.id ?? "" : user?.id ?? "";
-  const storageKey = reportDateStorageKey(mode, actorId, projectId);
-  const urlDate = reportLinkedDate(params, projectId);
-  const [selectedDate, setSelectedDate] = useState(() => {
-    if (urlDate) return urlDate;
-    if (typeof window !== "undefined") {
-      try { return storedReportDate(window.sessionStorage, storageKey, businessDay()); }
-      catch { /* Session storage can be disabled. */ }
-    }
-    return businessDay();
-  });
-  const reportDate = urlDate ?? selectedDate;
-  useEffect(() => {
-    if (params.get("tab") === "daily-report" && !urlDate)
-      window.history.replaceState(null, "", dashboardReportHref(projectId, reportDate));
-    try { window.sessionStorage.setItem(storageKey, reportDate); }
-    catch { /* The selected date remains available in this Dashboard visit. */ }
-  }, [params, urlDate, projectId, reportDate, storageKey]);
-  const selectDate = (next: string) => {
-    if (!isCalendarDay(next)) return;
-    setSelectedDate(next);
-    try { window.sessionStorage.setItem(storageKey, next); }
-    catch { /* The selected date remains available in this Dashboard visit. */ }
-    window.history.replaceState(null, "", dashboardReportHref(projectId, next));
-  };
+  const { date: reportDate, selectDate, actorId } = useDailyReportDay(projectId, "/dashboard");
   const demoProject = db.projects.find((project) => project.id === projectId);
   const demoCreatedAt = demoProject?.createdAt ? Date.parse(demoProject.createdAt) : NaN;
   // Older browser-local demo sites predate the start-date field. Their saved

@@ -3,6 +3,8 @@ import { employeeMetricIds, employeeViewMetricIds } from "@/lib/tracking-access"
 import { onSiteAccessChanged } from "@/lib/site-access-refresh";
 import { saveProjectAssignment } from "@/lib/supabase/projects";
 import { SiteReadOnlyContext } from "./site-read-only";
+import { usePathname } from "next/navigation";
+import { isSummaryRoute } from "@/lib/workspace-access";
 
 import {
   createContext,
@@ -37,6 +39,7 @@ import { workActivityFromRow, workLogFromRow } from "@/lib/supabase/daily-work";
 import {
   emptyCloudWorkspace,
   publicUserFromWorkspace,
+  workspaceSummaryAccess,
   type CloudWorkspace,
 } from "@/lib/supabase/workspace";
 import type { CustomTrackingDefinition, TrackingMetricRevision } from "@/lib/custom-tracking";
@@ -116,12 +119,15 @@ type ContextValue = {
   refreshWorkspace: () => Promise<void>;
   refreshSiteData: (projectId: string) => void;
   createOrganization: (name: string) => Promise<string>;
-  createEmployeeInvitation: (email: string) => Promise<string>;
+  createEmployeeInvitation: (email: string, summaryAccess?: boolean) => Promise<string>;
   acceptEmployeeInvitation: (code: string) => Promise<void>;
   approveEmployeeMembership: (
     membershipId: string,
     projectIds: string[],
+    summaryAccess?: boolean,
   ) => Promise<void>;
+  setEmployeeSummaryAccess: (membershipId: string, enabled: boolean) => Promise<void>;
+  summaryAccess: "allowed" | "denied" | "checking" | "error";
   deactivateEmployeeMembership: (membershipId: string) => Promise<void>;
   createProject: (input: ProjectInput, requestId?: string) => Promise<string>;
   setProjectAccess: (
@@ -264,10 +270,14 @@ export function StoreProvider({
     return { repo, auth, purchases, supabase: createClient() };
   });
   const { repo, auth, purchases, supabase } = services;
+  const pathname = usePathname();
   const [selection, setSelection] = useState({ companyId: "", projectId: "" });
   const [mode, setMode] = useState<IdentityMode>("loading");
   const [workspace, setWorkspace] =
     useState<CloudWorkspace>(emptyCloudWorkspace);
+  const [verifiedSummary, setVerifiedSummary] = useState<{
+    key: string; result: "allowed" | "denied" | "error";
+  } | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [authError, setAuthError] = useState("");
@@ -286,6 +296,31 @@ export function StoreProvider({
   const modeRef = useRef<IdentityMode>("loading");
   const workspaceRef = useRef(workspace);
   const selectionRef = useRef(selection);
+  const membership = workspace.organizationMemberships.find(row =>
+    row.organization_id === selection.companyId && row.profile_id === workspace.authUser?.id &&
+    row.status === "approved");
+  const summaryRoute = isSummaryRoute(pathname);
+  const coAdminSummarySite = mode === "supabase" && summaryRoute && membership?.role === "employee" &&
+    membership.can_view_summaries ? selection.projectId : "";
+  const summaryKey = coAdminSummarySite ? `${workspace.authUser?.id}:${coAdminSummarySite}:${pathname}` : "";
+  if (verifiedSummary && verifiedSummary.key !== summaryKey) setVerifiedSummary(null);
+  const summaryAccess = summaryKey
+    ? verifiedSummary?.key === summaryKey ? verifiedSummary.result : "checking"
+    : membership?.role === "super_admin" || mode === "demo" ? "allowed" : "denied";
+  const restrictedDailyData = pathname === "/on-site" || pathname === "/login" ||
+    (summaryRoute && summaryAccess !== "allowed");
+  useEffect(() => {
+    if (!summaryKey) return;
+    let current = true;
+    void supabase.rpc("can_view_site_summaries", { target_project_id: coAdminSummarySite }).then(result => {
+      if (current) setVerifiedSummary({
+        key: summaryKey, result: result.error ? "error" : result.data === true ? "allowed" : "denied",
+      });
+    }, () => {
+      if (current) setVerifiedSummary({ key: summaryKey, result: "error" });
+    });
+    return () => { current = false; };
+  }, [summaryKey, coAdminSummarySite, supabase]);
   const repositoryKeyRef = useRef(STORAGE_KEY);
   const freshDemoSeedRef = useRef(false);
   const explicitAuthOperationRef = useRef(false);
@@ -762,12 +797,13 @@ export function StoreProvider({
     return result.data;
   }
 
-  async function createEmployeeInvitation(email: string) {
+  async function createEmployeeInvitation(email: string, summaryAccess = false) {
     const organizationId = selectionRef.current.companyId;
     if (!organizationId) throw new Error("Select a company first.");
-    const result = await supabase.rpc("create_employee_invitation", {
+    const result = await supabase.rpc("create_employee_invitation_with_access", {
       target_organization_id: organizationId,
       target_email: email.trim().toLowerCase(),
+      enabled: summaryAccess,
     });
     if (result.error) throw new Error(result.error.message);
     return result.data;
@@ -784,11 +820,19 @@ export function StoreProvider({
   async function approveEmployeeMembership(
     membershipId: string,
     projectIds: string[],
+    summaryAccess = false,
   ) {
-    const result = await supabase.rpc("approve_employee_membership", {
+    const result = await supabase.rpc("approve_employee_membership_with_access", {
       target_membership_id: membershipId,
       target_project_ids: projectIds,
+      enabled: summaryAccess,
     });
+    if (result.error) throw new Error(result.error.message);
+    await loadWorkspace(workspaceRef.current.authUser);
+  }
+
+  async function setEmployeeSummaryAccess(membershipId: string, enabled: boolean) {
+    const result = await supabase.rpc("set_employee_summary_access", { target_membership_id: membershipId, enabled });
     if (result.error) throw new Error(result.error.message);
     await loadWorkspace(workspaceRef.current.authUser);
   }
@@ -978,25 +1022,47 @@ export function StoreProvider({
     updateSelection,
   ]);
 
-  // Refresh only the signed-in Employee's assignment. Revoked writes are
-  // rejected immediately in Postgres, even before this UI refresh completes.
+  // Refresh the Employee's live company access and assignment. Postgres checks
+  // these grants on every protected request, independently of the UI refresh.
   useEffect(() => {
     const userId = workspace.authUser?.id;
-    const employee = workspace.organizationMemberships.some(m => m.organization_id === selection.companyId && m.profile_id === userId && m.role === "employee");
-    if (mode !== "supabase" || !userId || !employee || !selection.projectId) return;
+    const employee = membership?.role === "employee";
+    if (mode !== "supabase" || !userId || !employee) return;
     let active = true, pending = false;
     const check = async () => {
       if (pending || document.visibilityState !== "visible") return;
       pending = true;
       try {
-        const result = await supabase.from("project_memberships").select("*").eq("project_id",selection.projectId).eq("organization_id",selection.companyId).eq("profile_id",userId).maybeSingle();
-        if (!active || result.error) return;
-        const previous = workspaceRef.current.projectMemberships.find(m=>m.project_id===selection.projectId&&m.profile_id===userId);
-        if (result.data?.status !== previous?.status) { await loadWorkspace(workspaceRef.current.authUser); return; }
-        if (result.data && (JSON.stringify(result.data.tracking_metric_ids)!==JSON.stringify(previous?.tracking_metric_ids) || JSON.stringify(result.data.tracking_view_metric_ids)!==JSON.stringify(previous?.tracking_view_metric_ids) || result.data.view_work_values !== previous?.view_work_values)) {
-          const next={...workspaceRef.current,projectMemberships:workspaceRef.current.projectMemberships.map(m=>m.id===result.data!.id?result.data!:m)};
-          workspaceRef.current=next;setWorkspace(next);
-          if (result.data.view_work_values !== previous?.view_work_values) refreshCloudDomain("customTracking");
+        const [company, site] = await Promise.all([
+          supabase.from("organization_memberships").select("id, status, can_view_summaries")
+            .eq("organization_id", selection.companyId).eq("profile_id", userId).maybeSingle(),
+          selection.projectId
+            ? supabase.from("project_memberships").select("*").eq("project_id", selection.projectId)
+              .eq("organization_id", selection.companyId).eq("profile_id", userId).maybeSingle()
+            : Promise.resolve({ data: null, error: null }),
+        ]);
+        if (!active || company.error || site.error) return;
+        const current = workspaceRef.current;
+        const previous = current.projectMemberships.find(row => row.project_id === selection.projectId && row.profile_id === userId);
+        if (company.data?.status !== membership.status || site.data?.status !== previous?.status) {
+          await loadWorkspace(current.authUser);
+          return;
+        }
+        const assignment = site.data;
+        const assignmentChanged = assignment !== null && (
+          JSON.stringify(assignment.tracking_metric_ids) !== JSON.stringify(previous?.tracking_metric_ids) ||
+          JSON.stringify(assignment.tracking_view_metric_ids) !== JSON.stringify(previous?.tracking_view_metric_ids) ||
+          assignment.view_work_values !== previous?.view_work_values);
+        const approved = company.data;
+        if (assignmentChanged || approved && approved.can_view_summaries !== membership.can_view_summaries) {
+          const next = {
+            ...current,
+            organizationMemberships: current.organizationMemberships.map(row => row.id === approved?.id ? { ...row, ...approved } : row),
+            projectMemberships: current.projectMemberships.map(row => assignment && row.id === assignment.id ? assignment : row),
+          };
+          workspaceRef.current = next;
+          setWorkspace(next);
+          if (assignmentChanged) refreshSiteData(selection.projectId);
         }
       } catch { /* Keep the last UI state; database guards still reject revoked writes. */ } finally { pending=false; }
     };
@@ -1004,15 +1070,15 @@ export function StoreProvider({
     const timer=window.setInterval(onReturn,30_000);
     window.addEventListener("focus",onReturn);document.addEventListener("visibilitychange",onReturn);
     return ()=>{active=false;window.clearInterval(timer);window.removeEventListener("focus",onReturn);document.removeEventListener("visibilitychange",onReturn);};
-  },[mode,selection.companyId,selection.projectId,supabase,workspace.authUser?.id,workspace.organizationMemberships,loadWorkspace,refreshCloudDomain]);
+  }, [mode, selection.companyId, selection.projectId, supabase, workspace.authUser?.id, membership, loadWorkspace, refreshSiteData]);
 
   const loadCloudDomain = useCallback(
-    async (domain: CloudDomain) => {
+    async (domain: CloudDomain, metadataOnly: boolean) => {
       const organizationId = selectionRef.current.companyId;
       const projectId = selectionRef.current.projectId;
       const requestId = ++cloudDomainRequestsRef.current[domain];
 
-      if (modeRef.current !== "supabase" || !organizationId || !projectId) {
+      if (modeRef.current !== "supabase" || !organizationId || !projectId || metadataOnly && domain !== "customTracking") {
         setCloudDomains((current) => ({
           ...current,
           [domain]: emptyCloudDomain(),
@@ -1092,7 +1158,7 @@ export function StoreProvider({
                 .eq("organization_id", organizationId)
                 .eq("project_id", projectId)
                 .order("name").order("id").range(from, to)),
-              readAllRows((from, to) => supabase
+              metadataOnly ? Promise.resolve({ data: [], error: null }) : readAllRows((from, to) => supabase
                 .from("custom_tracking_entries")
                 .select("*", { count: "exact" })
                 .eq("organization_id", organizationId)
@@ -1103,13 +1169,13 @@ export function StoreProvider({
                 .select("*", { count: "exact" })
                 .eq("organization_id", organizationId)
                 .eq("project_id", projectId).order("id").range(from, to)),
-              readAllRows((from, to) => supabase
+              metadataOnly ? Promise.resolve({ data: [], error: null }) : readAllRows((from, to) => supabase
                 .from("default_tracking_entries")
                 .select("*", { count: "exact" })
                 .eq("organization_id", organizationId)
                 .eq("project_id", projectId)
                 .order("record_date", { ascending: false }).order("id").range(from, to)),
-              admin || valuationGrant ? readAllRows((from, to) => supabase
+              !metadataOnly && (admin || valuationGrant) ? readAllRows((from, to) => supabase
                 .from("work_item_rate_events")
                 .select("*", { count: "exact" })
                 .eq("organization_id", organizationId)
@@ -1228,7 +1294,7 @@ export function StoreProvider({
             error: "",
           },
         }));
-        if (domain === "costs" || domain === "issues" || domain === "customTracking")
+        if (!metadataOnly && (domain === "costs" || domain === "issues" || domain === "customTracking"))
           void retryPendingMediaCleanup(
             supabase,
             organizationId,
@@ -1242,30 +1308,30 @@ export function StoreProvider({
   );
 
   useEffect(() => {
-    void loadCloudDomain("machinery");
-  }, [cloudDomainReloads.machinery, loadCloudDomain, mode, selection]);
+    void loadCloudDomain("machinery", restrictedDailyData);
+  }, [cloudDomainReloads.machinery, loadCloudDomain, mode, selection, restrictedDailyData]);
   useEffect(() => {
-    void loadCloudDomain("workforce");
-  }, [cloudDomainReloads.workforce, loadCloudDomain, mode, selection]);
+    void loadCloudDomain("workforce", restrictedDailyData);
+  }, [cloudDomainReloads.workforce, loadCloudDomain, mode, selection, restrictedDailyData]);
   useEffect(() => {
-    void loadCloudDomain("customTracking");
-  }, [cloudDomainReloads.customTracking, loadCloudDomain, mode, selection]);
+    void loadCloudDomain("customTracking", restrictedDailyData);
+  }, [cloudDomainReloads.customTracking, loadCloudDomain, mode, selection, restrictedDailyData]);
   useEffect(() => {
-    void loadCloudDomain("materials");
-  }, [cloudDomainReloads.materials, loadCloudDomain, mode, selection]);
+    void loadCloudDomain("materials", restrictedDailyData);
+  }, [cloudDomainReloads.materials, loadCloudDomain, mode, selection, restrictedDailyData]);
   useEffect(() => {
-    void loadCloudDomain("costs");
-  }, [cloudDomainReloads.costs, loadCloudDomain, mode, selection]);
+    void loadCloudDomain("costs", restrictedDailyData);
+  }, [cloudDomainReloads.costs, loadCloudDomain, mode, selection, restrictedDailyData]);
   useEffect(() => {
-    void loadCloudDomain("issues");
-  }, [cloudDomainReloads.issues, loadCloudDomain, mode, selection]);
+    void loadCloudDomain("issues", restrictedDailyData);
+  }, [cloudDomainReloads.issues, loadCloudDomain, mode, selection, restrictedDailyData]);
 
   useEffect(() => {
     const organizationId = selection.companyId;
     const projectId = selection.projectId;
     const requestId = ++dailyWorkRequestRef.current;
 
-    if (mode !== "supabase" || !organizationId || !projectId) {
+    if (mode !== "supabase" || !organizationId || !projectId || restrictedDailyData) {
       return;
     }
 
@@ -1317,7 +1383,7 @@ export function StoreProvider({
       }
     };
     void load();
-  }, [dailyWorkReloadToken, mode, selection, supabase]);
+  }, [dailyWorkReloadToken, mode, selection, supabase, restrictedDailyData]);
 
   async function previewTrackingDeletion(
     projectId: string,
@@ -1831,6 +1897,8 @@ export function StoreProvider({
         createEmployeeInvitation,
         acceptEmployeeInvitation,
         approveEmployeeMembership,
+        setEmployeeSummaryAccess,
+        summaryAccess,
         deactivateEmployeeMembership,
         createProject,
         setProjectAccess,
@@ -1947,5 +2015,6 @@ export function useStore() {
   const trackingViewMetricIds = role !== "Employee" ? null : ctx.mode === "supabase"
     ? employeeViewMetricIds(ctx.workspace.projectMemberships,ctx.selection.companyId,ctx.selection.projectId,ctx.workspace.authUser?.id ?? "")
     : ctx.auth.getAccess()?.trackingViewMetricIds?.[demoProjectId] ?? trackingMetricIds;
-  return { ...ctx, db: operationalDb, ...account, purchaseRequests, role, readOnly, trackingMetricIds, trackingViewMetricIds, canViewWorkValues };
+  const canViewSummaries = ctx.mode === "demo" ? role === "Super Admin" : workspaceSummaryAccess(ctx.workspace, ctx.selection.companyId);
+  return { ...ctx, db: operationalDb, ...account, purchaseRequests, role, readOnly, trackingMetricIds, trackingViewMetricIds, canViewWorkValues, canViewSummaries };
 }

@@ -650,6 +650,7 @@ export type Database = {
       }
       employee_invitations: {
         Row: {
+          can_view_summaries: boolean
           accepted_at: string | null
           accepted_by: string | null
           created_at: string
@@ -663,6 +664,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          can_view_summaries?: boolean
           accepted_at?: string | null
           accepted_by?: string | null
           created_at?: string
@@ -676,6 +678,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          can_view_summaries?: boolean
           accepted_at?: string | null
           accepted_by?: string | null
           created_at?: string
@@ -891,6 +894,7 @@ export type Database = {
         Row: {
           approved_at: string | null
           approved_by: string | null
+          can_view_summaries: boolean
           created_at: string
           created_by: string | null
           id: string
@@ -904,6 +908,7 @@ export type Database = {
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
+          can_view_summaries?: boolean
           created_at?: string
           created_by?: string | null
           id?: string
@@ -917,6 +922,7 @@ export type Database = {
         Update: {
           approved_at?: string | null
           approved_by?: string | null
+          can_view_summaries?: boolean
           created_at?: string
           created_by?: string | null
           id?: string
@@ -1935,8 +1941,24 @@ export type Database = {
         Args: { target_membership_id: string; target_project_ids: string[] }
         Returns: undefined
       }
+      approve_employee_membership_with_access: {
+        Args: { target_membership_id: string; target_project_ids: string[]; enabled: boolean }
+        Returns: undefined
+      }
+      can_view_site_summaries: {
+        Args: { target_project_id: string }
+        Returns: boolean
+      }
+      set_employee_summary_access: {
+        Args: { target_membership_id: string; enabled: boolean }
+        Returns: undefined
+      }
       create_employee_invitation: {
         Args: { target_email: string; target_organization_id: string }
+        Returns: string
+      }
+      create_employee_invitation_with_access: {
+        Args: { target_email: string; target_organization_id: string; enabled: boolean }
         Returns: string
       }
       deactivate_employee_membership: {

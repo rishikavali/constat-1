@@ -52,7 +52,7 @@ test("registered employee categories keep separate view and edit grants", async 
     await employeePage.getByRole("textbox", { name: /Email Address/ }).fill(employeeEmail);
     await employeePage.locator('input[name="password"]').fill(password);
     await employeePage.getByRole("button", { name: "Login", exact: true }).click();
-    await expect(employeePage).toHaveURL(/\/dashboard$/);
+    await expect(employeePage).toHaveURL(/\/on-site$/);
     await employeePage.goto(new URL("/employees", page.url()).href);
     await expect(employeePage.getByRole("heading", { name: "Employees", level: 1 })).toBeVisible();
     const technical = employeePage.getByRole("region", { name: "Technical employees", exact: true });
@@ -64,6 +64,13 @@ test("registered employee categories keep separate view and edit grants", async 
     const detail = employeePage.getByRole("dialog", { name: "Non-technical access fixture" });
     await expect(detail).toBeVisible();
     await expect(detail.getByRole("button", { name: /Edit record|Delete record/ })).toHaveCount(0);
+    await employeePage.goto(new URL("/tracking-groups/Attendance", page.url()).href);
+    await expect(employeePage).toHaveURL(/\/on-site$/);
+    await expect(employeePage.getByRole("region", { name: "Current active employees" })).toHaveCount(0);
+    const organizationMembership = await employeeClient.from("organization_memberships").select("id")
+      .eq("profile_id", employeeId).eq("organization_id", organizationId).single();
+    expect(organizationMembership.error).toBeNull();
+    expect((await owner.rpc("set_employee_summary_access", { target_membership_id: organizationMembership.data!.id, enabled: true })).error).toBeNull();
     await employeePage.goto(new URL("/tracking-groups/Attendance", page.url()).href);
     const active = employeePage.getByRole("region", { name: "Current active employees" });
     await expect(active.locator("dd")).toHaveText(["—", "1", "1"]);

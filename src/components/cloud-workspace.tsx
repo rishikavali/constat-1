@@ -9,7 +9,7 @@ import { RenewSiteButton } from "./renew-site";
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Copy, Plus, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { AuthGuard } from "./auth-guard";
@@ -26,6 +26,7 @@ import { readAllRows } from "@/lib/supabase/read-all";
 import { TrackingActionMenu } from "./tracking-action-menu";
 import { siteStartLabel } from "@/lib/site-start-date";
 import { MySitesDirectory } from "./my-sites-directory";
+import { employeeAccessLevel, summaryAccessHelp, workspaceHome } from "@/lib/workspace-access";
 
 export function CompanyOnboarding() {
   const {
@@ -160,6 +161,7 @@ export function CloudMySites() {
     selection,
     createProject,
     role,
+    canViewSummaries,
     selectWorkspace,
   } = useStore();
   const [open, setOpen] = useState(false);
@@ -219,7 +221,7 @@ export function CloudMySites() {
             }}
             statusNote={holds[project.id] === "pausing" && <p role="alert">Read-only. Billing pause is not yet confirmed; retry completion.</p>}
             actions={<><EditSiteButton project={project} />{project.status === "completed" ? holds[project.id] === "pausing" ? <CompleteSiteButton project={project} label="Retry completion" /> : <RenewSiteButton project={project} /> : <CompleteSiteButton project={project} />}</>}
-          /> : <><td className="site-status-cell"><Badge>{project.status === "completed" ? "Completed — read-only" : "Assigned"}</Badge></td><td className="site-actions-cell">{project.status === "completed" ? <Link href="/dashboard" onClick={() => selectWorkspace(project.organization_id, project.id)}>View history</Link> : <span className="muted">—</span>}</td></>;
+          /> : <><td className="site-status-cell"><Badge>{project.status === "completed" ? "Completed — read-only" : "Assigned"}</Badge></td><td className="site-actions-cell">{project.status === "completed" ? <Link href={workspaceHome(canViewSummaries)} onClick={() => selectWorkspace(project.organization_id, project.id)}>View history</Link> : <span className="muted">—</span>}</td></>;
         }}
         afterDirectory={(startDates.error || Object.values(startDates.dates).some(date => date.status === "missing")) && <p role="status" className="info-note">Some first-payment dates could not be verified. <Button variant="secondary" onClick={startDates.retry}>Retry dates</Button></p>}
       />
@@ -289,6 +291,22 @@ export function CloudMySites() {
   );
 }
 
+function EmployeeAccessLevelField({ value, onChange, disabled }: {
+  value: boolean; onChange: (enabled: boolean) => void; disabled: boolean;
+}) {
+  const helpId = useId();
+  return <div>
+    <Field label="Access level">
+      <SmartSelect aria-label="Access level" aria-describedby={helpId} value={value ? "co-admin" : "employee"}
+        onChange={event => onChange(event.target.value === "co-admin")} disabled={disabled}>
+        <option value="employee">Employee</option>
+        <option value="co-admin">Co-admin</option>
+      </SmartSelect>
+    </Field>
+    <p className="hint" id={helpId}>{summaryAccessHelp}</p>
+  </div>;
+}
+
 export function CloudUserManagement() {
   const {
     supabase,
@@ -296,17 +314,24 @@ export function CloudUserManagement() {
     selection,
     createEmployeeInvitation,
     approveEmployeeMembership,
+    setEmployeeSummaryAccess,
     deactivateEmployeeMembership,
     refreshWorkspace,
   } = useStore();
   const [saving, setSaving] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteSummaries, setInviteSummaries] = useState(false);
   const [inviteCode, setInviteCode] = useState({ companyId: "", value: "" });
   const [inviteError, setInviteError] = useState("");
   const [trackingAccess, setTrackingAccess] = useState<{companyId:string;profileId:string;employeeName:string}|null>(null);
   const [projectAccess, setProjectAccess] = useState<{companyId:string;profileId:string;employeeName:string}|null>(null);
   const [approving, setApproving] = useState("");
+  const [approvalSummaries, setApprovalSummaries] = useState(false);
+  const [accessEdit, setAccessEdit] = useState<{
+    companyId: string; id: string; name: string; enabled: boolean;
+  } | null>(null);
+  const [accessError, setAccessError] = useState("");
   const [deactivating, setDeactivating] = useState("");
   const [selectedProjects, setSelectedProjects] = useState<string[]>([]);
   const [employeeSearch, setEmployeeSearch] = useState("");
@@ -382,7 +407,7 @@ export function CloudUserManagement() {
         title="User Management"
         description="Manage employees and their access."
         hideIcon
-        action={<Button type="button" onClick={() => setInviteOpen(true)}><Plus size={16} /> Invite employee</Button>}
+        action={<Button type="button" onClick={() => { setInviteSummaries(false); setInviteOpen(true); }}><Plus size={16} /> Invite employee</Button>}
       />
       <section className="user-pending-section" aria-labelledby="user-pending-heading">
         <div className="user-pending-bar">
@@ -416,6 +441,7 @@ export function CloudUserManagement() {
                   variant="secondary"
                   onClick={() => {
                     setApproving(membership.id);
+                    setApprovalSummaries(membership.can_view_summaries);
                     setSelectedProjects([]);
                   }}
                 >
@@ -451,13 +477,14 @@ export function CloudUserManagement() {
                 </label>
               ))}
             </div>
+            <EmployeeAccessLevelField value={approvalSummaries} onChange={setApprovalSummaries} disabled={saving === "approve"} />
             <Button
               type="button"
               disabled={saving === "approve" || selectedProjects.length === 0}
               onClick={async () => {
                 setSaving("approve");
                 try {
-                  await approveEmployeeMembership(approving, selectedProjects);
+                  await approveEmployeeMembership(approving, selectedProjects, approvalSummaries);
                   setApproving("");
                   setSelectedProjects([]);
                   toast.success(
@@ -532,6 +559,19 @@ export function CloudUserManagement() {
             ),
           },
           {
+            title: "Access level",
+            render: (membership) => (
+              <Button variant="secondary" aria-label={`Edit access level for ${membership.profile?.full_name ?? "employee"}`}
+                disabled={Boolean(saving)} onClick={() => {
+                  setAccessError("");
+                  setAccessEdit({ companyId, id: membership.id, name: membership.profile?.full_name ?? "Employee",
+                    enabled: membership.can_view_summaries });
+                }}>
+                {employeeAccessLevel(membership.can_view_summaries)}
+              </Button>
+            ),
+          },
+          {
             title: "Project access",
             render: (membership) => (
               <Button variant="secondary" onClick={() => setProjectAccess({
@@ -576,7 +616,7 @@ export function CloudUserManagement() {
           setSaving("invite");
           try {
             const targetCompanyId = selection.companyId;
-            const code = await createEmployeeInvitation(inviteEmail);
+            const code = await createEmployeeInvitation(inviteEmail, inviteSummaries);
             setInviteCode({ companyId: targetCompanyId, value: code });
             toast.success("Invitation ready to share.");
           } catch (caught) {
@@ -588,6 +628,7 @@ export function CloudUserManagement() {
           <Field label="Employee email" required>
             <input type="email" autoComplete="off" maxLength={320} value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} />
           </Field>
+          <EmployeeAccessLevelField value={inviteSummaries} onChange={setInviteSummaries} disabled={saving === "invite"} />
           {inviteError && <p className="error-message" role="alert">{inviteError}</p>}
           {inviteCode.value && inviteCode.companyId === selection.companyId && <div className="user-invite-result" role="status">
             <Field label="Invitation code">
@@ -604,6 +645,31 @@ export function CloudUserManagement() {
           </div>
         </form>
       </Modal>
+      {accessEdit?.companyId === companyId && <Modal open title={`Access level · ${accessEdit.name}`}
+        onClose={() => { if (saving !== "access") setAccessEdit(null); }}>
+        <form className="access-form" onSubmit={async event => {
+          event.preventDefault();
+          if (saving) return;
+          setSaving("access");
+          setAccessError("");
+          try {
+            await setEmployeeSummaryAccess(accessEdit.id, accessEdit.enabled);
+            setAccessEdit(null);
+            toast.success("Access level saved.");
+          } catch (caught) {
+            setAccessError(caught instanceof Error ? caught.message : "Access level could not be saved.");
+          } finally {
+            setSaving("");
+          }
+        }}>
+          <EmployeeAccessLevelField value={accessEdit.enabled} onChange={enabled => setAccessEdit({ ...accessEdit, enabled })} disabled={Boolean(saving)} />
+          {accessError && <p className="error-message" role="alert">{accessError}</p>}
+          <div className="form-actions">
+            <Button type="button" variant="secondary" disabled={Boolean(saving)} onClick={() => setAccessEdit(null)}>Cancel</Button>
+            <Button type="submit" disabled={Boolean(saving)}>{saving === "access" ? "Saving…" : "Save access level"}</Button>
+          </div>
+        </form>
+      </Modal>}
       {projectAccess?.companyId === selection.companyId && <ProjectAccessEditor
         key={`${projectAccess.companyId}:${projectAccess.profileId}`}
         {...projectAccess}

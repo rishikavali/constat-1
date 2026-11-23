@@ -22,8 +22,9 @@ test("three tracking levels control record navigation and actions after refresh"
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Employee" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("heading", { name: "Site standing" })).toBeVisible();
+  await expect(page).toHaveURL(/\/on-site$/);
+  await expect(page.getByRole("heading", { name: "On site", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Site standing" })).toHaveCount(0);
   await expect(page.getByText(/0 employees/)).toHaveCount(0);
   await page.goto("/attendance");
   await expect(page.getByRole("heading", { name: "Daily Attendance" })).toBeVisible();
@@ -60,7 +61,7 @@ test("attendance edit can use its roster without Employees metric access", async
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Employee" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/on-site$/);
   await page.goto("/attendance");
   await expect(page.getByRole("heading", { name: "Daily Attendance" })).toBeVisible();
   await page.getByRole("button", { name: "Mark attendance" }).click();

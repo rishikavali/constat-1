@@ -124,7 +124,7 @@ test("registered machine records persist, stay site-scoped, and enforce employee
   await readerPage.getByRole("textbox", { name: /Email Address/ }).fill(employeeEmail);
   await readerPage.locator('input[name="password"]').fill(employeePassword);
   await readerPage.getByRole("button", { name: "Login", exact: true }).click();
-  await expect(readerPage).toHaveURL(/\/dashboard$/);
+  await expect(readerPage).toHaveURL(/\/on-site$/);
   await readerPage.goto("/machinery");
   await expect(readerPage.getByRole("row", { name: /QA Excavator Updated/ })).toBeVisible();
   await expect(readerPage.getByRole("button", { name: "Add machine" })).toHaveCount(0);

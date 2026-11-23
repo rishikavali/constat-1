@@ -1,10 +1,11 @@
 "use client";
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { isSummaryRoute, workspaceHome } from "@/lib/workspace-access";
 import { useStore } from "./store";
 import { Button } from "./ui";
 export function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { ready, user, mode, workspace, authError, refreshWorkspace } = useStore();
+  const { ready, user, mode, workspace, authError, canViewSummaries, refreshWorkspace } = useStore();
   const router = useRouter();
   const path = usePathname();
   const hasOrganization = workspace.organizationMemberships.some(
@@ -19,10 +20,10 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
       : mode === "supabase" && !hasOrganization && !["/onboarding/company", "/profile"].includes(path)
         ? "/onboarding/company"
         : mode === "supabase" && hasOrganization && path === "/onboarding/company"
-          ? user.role === "super_admin" ? "/my-sites" : "/dashboard"
+          ? user.role === "super_admin" ? "/my-sites" : workspaceHome(canViewSummaries)
           : user.role !== "super_admin" && path === "/users"
-            ? "/dashboard"
-            : null;
+            ? workspaceHome(canViewSummaries)
+            : !canViewSummaries && isSummaryRoute(path) ? workspaceHome(false) : null;
   useEffect(() => {
     if (ready && !authError && target) router.replace(target);
   }, [ready, authError, target, router]);

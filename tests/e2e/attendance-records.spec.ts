@@ -50,7 +50,7 @@ test("attendance starts with daily records and supports view, mark, edit and can
 test("employee without attendance access cannot open attendance records directly", async ({ page }) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Employee" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/on-site$/);
   await page.evaluate(() => {
     const key = "constat.accounts.v1";
     const accounts = JSON.parse(localStorage.getItem(key)!);

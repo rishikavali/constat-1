@@ -17,11 +17,11 @@ function saveFile(blob: Blob, name: string) {
   window.setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
-export function printReport(report: OperationalReport) {
-  const popup = window.open("", "_blank", "popup");
+export function printReport(report: OperationalReport, popup = window.open("", "_blank", "popup")) {
   if (!popup) throw new Error("Allow pop-ups for ConStat to print this report.");
   popup.opener = null;
   const doc = popup.document;
+  doc.body.replaceChildren();
   doc.title = report.title;
   doc.documentElement.lang = "en";
   const style = doc.createElement("style");
@@ -98,7 +98,7 @@ export function printReport(report: OperationalReport) {
   popup.requestAnimationFrame(() => popup.print());
 }
 
-export async function exportReport(report: OperationalReport, format: ReportFormat) {
+export async function exportReport(report: OperationalReport, format: ReportFormat, printWindow?: Window) {
   const name = filename(report.title);
   if (format === "csv") {
     saveFile(new Blob([csvReport(report)], { type: "text/csv;charset=utf-8" }), `${name}.csv`);
@@ -107,6 +107,6 @@ export async function exportReport(report: OperationalReport, format: ReportForm
     const cells = reportRows(report).map(row => row.map(value => typeof value === "string" ? { type: String, value } : value));
     await excel(cells, { sheet: "Records" }).toFile(`${name}.xlsx`);
   } else {
-    printReport(report);
+    printReport(report, printWindow);
   }
 }

@@ -15,6 +15,7 @@ import { RecordForm } from "./record-form";
 import type { Project } from "@/lib/models";
 import { resolveDemoProjectSelection } from "@/lib/project-selection";
 import { businessDay } from "@/lib/entry-edit-window";
+import { workspaceHome } from "@/lib/workspace-access";
 const date = (value: string) => displayDate(value.slice(0, 10));
 const run = (action: () => void, message: string) => {
   try {
@@ -33,7 +34,7 @@ export function MySites(props: { companyId: string; projectId: string; onSelectC
 }
 
 function LocalMySites({ companyId }: { companyId: string }) {
-  const { db, repo, user, requests, auth, selectWorkspace, role, memberships, selection } = useStore();
+  const { db, repo, user, requests, auth, selectWorkspace, role, memberships, selection, canViewSummaries } = useStore();
   const sites = repo.getSiteDirectory();
   const [request, setRequest] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -62,7 +63,7 @@ function LocalMySites({ companyId }: { companyId: string }) {
               <Button role="menuitem" type="button" variant="secondary" onClick={() => setSiteAction({site:project,action:project.status === "Completed" ? "reopen" : "complete"})}>{project.status === "Completed" ? "Reopen site" : "Complete site"}</Button>
               <hr role="separator" />
               <Button role="menuitem" type="button" variant="secondary" onClick={() => setSiteAction({site:project,action:"delete"})}>Delete site</Button>
-            </SiteActionMenu></div> : project.status === "Completed" ? <Link href="/dashboard" onClick={() => selectWorkspace(project.companyId, project.id)}>View history</Link> : <span className="muted">—</span>}</td>
+            </SiteActionMenu></div> : project.status === "Completed" ? <Link href={workspaceHome(canViewSummaries)} onClick={() => selectWorkspace(project.companyId, project.id)}>View history</Link> : <span className="muted">—</span>}</td>
           </>;
         }}
       />

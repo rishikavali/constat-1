@@ -15,6 +15,7 @@ import { ReportingDateRange, useReportingPeriod } from "./reporting-period";
 import { SmartSelect } from "./smart-select";
 import { useStore } from "./store";
 import { useStoreChecklistItems } from "./stores-checklist";
+import { fetchDailySiteData, useDailySiteData } from "./use-daily-site-data";
 import { Button, Field, SearchInput } from "./ui";
 
 const formats = [
@@ -24,8 +25,8 @@ const formats = [
 ] as const;
 
 export function SiteReports({ projectId }: { projectId: string }) {
-  const { db, trackingViewMetricIds, trackingMetricIds } = useStore();
-  const options = siteReportOptions(db, projectId, trackingViewMetricIds ?? trackingMetricIds);
+  const { db, trackingViewMetricIds, trackingMetricIds, canViewSummaries } = useStore();
+  const options = siteReportOptions(db, projectId, trackingViewMetricIds ?? trackingMetricIds, canViewSummaries);
   const [reportId, setReportId] = useState("");
   const selected = options.find(option => option.id === reportId) ?? options[0];
   return <section className="panel site-report-panel" aria-labelledby="site-reports-heading">
@@ -74,7 +75,7 @@ function ReportConfiguration({ option, projectId, storeItems }: {
   projectId: string;
   storeItems?: readonly { id: string; name: string }[];
 }) {
-  const { db, trackingViewMetricIds, trackingMetricIds } = useStore();
+  const { db, mode, trackingViewMetricIds, trackingMetricIds } = useStore();
   const viewIds = trackingViewMetricIds ?? trackingMetricIds;
   const shared = useReportingPeriod();
   const [period, setPeriod] = useState<ReportingPeriod>({ preset: "All time" });
@@ -97,7 +98,9 @@ function ReportConfiguration({ option, projectId, storeItems }: {
     `${displayDate(shown.from)} – ${displayDate(shown.to)}`
     : shown.from ? `From ${displayDate(shown.from)}` : "All recorded dates";
   const ready = (option.dates === "none" || shared.ready && !dayError) && !roster.loading && !roster.error;
-  const prepared = ready ? prepareSiteReport({ db, projectId, viewIds, storeItems, attendancePeople: needsRoster ? roster.people : undefined },
+  const cloudDaily = mode === "supabase" && option.id === "daily";
+  const daily = useDailySiteData<NonNullable<ReturnType<typeof prepareSiteReport>>>(projectId, day, "report", cloudDaily && ready);
+  const prepared = cloudDaily ? daily.data : ready ? prepareSiteReport({ db, projectId, viewIds, storeItems, attendancePeople: needsRoster ? roster.people : undefined },
     {
       id: option.id, from, to, filterId, search,
       period: option.dates === "none" ? option.id === "employees" ? "Current roster" : "Current list"
@@ -109,9 +112,21 @@ function ReportConfiguration({ option, projectId, storeItems }: {
     exportInProgress.current = true;
     setExporting(true);
     setExportError("");
+    let printWindow: Window | null = null;
     try {
-      await exportReport(prepared.report, format);
+      if (cloudDaily && format === "pdf") {
+        printWindow = window.open("", "_blank", "popup");
+        if (!printWindow) throw new Error("Allow pop-ups for ConStat to print this report.");
+        printWindow.opener = null;
+        printWindow.document.body.textContent = "Checking report access…";
+      }
+      const latest = cloudDaily
+        ? await fetchDailySiteData<NonNullable<ReturnType<typeof prepareSiteReport>>>(projectId, day, "report")
+        : prepared;
+      if (!latest.report.recordCount) throw new Error("No records match this report date.");
+      await exportReport(latest.report, format, printWindow ?? undefined);
     } catch (error) {
+      printWindow?.close();
       setExportError(error instanceof Error ? error.message : "Could not export the report.");
     } finally {
       setExporting(false);
@@ -155,6 +170,11 @@ function ReportConfiguration({ option, projectId, storeItems }: {
     {roster.error && <div className="error-message" role="alert">
       <p>{roster.error}</p>
       <Button variant="secondary" onClick={roster.retry}>Retry employees</Button>
+    </div>}
+    {daily.loading && <p className="hint" role="status">Loading daily site report…</p>}
+    {daily.error && <div className="error-message" role="alert">
+      <p>{daily.error}</p>
+      <Button variant="secondary" onClick={daily.retry}>Retry report</Button>
     </div>}
     {prepared && <section className="site-report-preview" aria-labelledby="report-preview-heading">
       <h3 id="report-preview-heading">Report preview</h3>

@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { useStore } from "./store";
 import { Dashboard, InventoryPage } from "./dashboard";
+import { OnSitePage } from "./on-site-page";
 import { DashboardTotalsPage } from "./dashboard-totals-page";
 import { RecordsPage } from "./records";
 import { EmployeesPage } from "./employees";
@@ -74,6 +75,7 @@ import { LinkedReportingPeriodProvider, ReportingPeriodProvider, ReportingPeriod
 import { SidebarUtilities } from "./sidebar-utilities";
 import { HelpPage } from "./help-page";
 import { interactionDuration, interactionEase, useReducedMotion } from "./interaction-motion";
+import { isSummaryRoute, workspaceHome } from "@/lib/workspace-access";
 
 gsap.registerPlugin(useGSAP);
 const groupIcons = {
@@ -87,10 +89,6 @@ const groupIcons = {
   settings: Settings2,
 } as const;
 const groups = [
-  {
-    label: "",
-    items: [{ href: "/dashboard", label: "Dashboard", icon: LayoutDashboard }],
-  },
   {
     label: "MACHINERY",
     items: [
@@ -142,9 +140,11 @@ const groups = [
   },
 ];
 export function AppShell() {
-  const { db, ready, error, mode, user, selection, selectWorkspace, role, trackingViewMetricIds, trackingMetricIds } =
+  const { db, ready, error, mode, user, selection, selectWorkspace, role, trackingViewMetricIds, trackingMetricIds, canViewSummaries, summaryAccess } =
     useStore();
   const pathname = usePathname();
+  const home = workspaceHome(canViewSummaries);
+  const homeLabel = canViewSummaries ? "Dashboard" : "On site";
   const employeesPage = pathname === "/employees" || pathname === "/non-technical-employees";
   const { companyId: selectedCompany, projectId: selectedProject } = selection;
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -166,7 +166,7 @@ export function AppShell() {
     setMobileOpen(false);
     // Dashboard retains its explicit collapse action. Group names and metric
     // links only navigate; their separate chevrons own group expansion.
-    if (to === "/dashboard") setExpansion({ projectId, groupId: null });
+    if (to === home) setExpansion({ projectId, groupId: null });
     // Every sidebar destination is rendered by this persistent client layout.
     // Next syncs pushState with usePathname and browser Back/Forward, so these
     // routes do not need an empty catch-all page fetched before they can render.
@@ -329,6 +329,14 @@ export function AppShell() {
   const projects = db.projects.filter((p) => p.companyId === companyId);
   const projectOptions = selectableProjects(projects);
   const projectId = resolveProjectSelection(projects, selectedProject);
+  const selectedSite = useRef<string | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    const next = `${companyId}:${projectId}`;
+    if (selectedSite.current !== null && selectedSite.current !== next && !canViewSummaries)
+      window.history.replaceState(null, "", home);
+    selectedSite.current = next;
+  }, [companyId, projectId, ready, canViewSummaries, home]);
   const selectorProjectId = projectOptions.some((p) => p.id === projectId)
     ? projectId
     : "";
@@ -353,13 +361,13 @@ export function AppShell() {
   const employeesGroup = employeeGroups.find(group => group.id === "Attendance") ?? employeeGroups[0];
   const employeesEntry = employeesGroup?.items.find(isEmployeeRegister);
   const navigationGroups = [
-    { ...groups[0], id: "dashboard" },
+    { label: "", id: "dashboard", items: [{ href: home, label: homeLabel, icon: canViewSummaries ? LayoutDashboard : ClipboardCheck }] },
     ...trackingGroups
       .map((group) => ({
         id: group.id,
         label: group.name,
         description: group.description,
-        href: group.href,
+        href: canViewSummaries ? group.href : undefined,
         items: group.items
           .filter(item => !isEmployeeRegister(item) || item === employeesEntry)
           .map((item) => item === employeesEntry ? { href: "/employees", label: "Employees", icon: Users } : ({
@@ -375,7 +383,7 @@ export function AppShell() {
     { ...groups[groups.length - 1], id: "settings" },
   ].map((group) => ({
     ...group,
-    items: group.items.filter((item) => role === "Super Admin" || item.href !== "/users"),
+    items: group.items.filter((item) => role === "Super Admin" || !["/users", "/custom-tracking"].includes(item.href)),
   }));
   const current = navigationGroups
     .flatMap((g) => g.items)
@@ -438,7 +446,7 @@ export function AppShell() {
   if (!ready)
     return (
       <div className="loading">
-        <PublicBrand href="/dashboard" ariaLabel="ConStat dashboard" />
+        <PublicBrand href={home} ariaLabel={canViewSummaries ? "ConStat dashboard" : "ConStat workspace home"} />
         <p>Opening ConStat…</p>
       </div>
     );
@@ -454,6 +462,9 @@ export function AppShell() {
       <DataManagement projectId={projectId} />
     ) : pathname === "/help" || pathname.startsWith("/help/") ? (
       <HelpPage slug={pathname === "/help" ? null : pathname.slice("/help/".length)} />
+    ) : pathname === "/on-site" ? (
+      projectId ? <OnSitePage key={projectId} projectId={projectId} hasRegisters={trackingGroups.length > 0} /> :
+        <Empty title="No tracking access assigned" description="Ask your company Super Admin to assign a site and tracking access." />
     ) : !projectId ? (
       <Empty
         illustration="sites"
@@ -478,6 +489,12 @@ export function AppShell() {
           </Link>
         }
       />
+    ) : isSummaryRoute(pathname) && summaryAccess !== "allowed" ? (
+      summaryAccess === "checking" ? <p className="hint" role="status">Checking summary access…</p> :
+        <Empty title="Summary unavailable" description={summaryAccess === "error"
+          ? "Summary access could not be checked. Return to On site and try again."
+          : "You don’t have summary access for this site."}
+          action={<Link href="/on-site">Go to On site</Link>} />
     ) : pathname === "/dashboard" ? (
       <Dashboard projectId={projectId} />
     ) : pathname === "/dashboard/totals" ? (
@@ -583,12 +600,12 @@ export function AppShell() {
     ) : (
       <Empty
         title="Page not found"
-        action={<Link href="/dashboard">Go to dashboard</Link>}
+        action={<Link href={home}>Go to {homeLabel}</Link>}
       />
     );
   const selectedTemplate = !employeesPage && trackingItems.find(item=>item.href===pathname&&!("retired" in item)&&!["work-log","daily-work-notes","daily-machinery-usage"].includes(item.id));
   const content = selectedTemplate && selectedTemplate.id !== "stores" && projectId ? <CloudDomainGate domains={["customTracking"]}>
-    {selectedTemplate.id === "work" && <div className="metric-record-toolbar"><Link href="/work-activities">Work activities</Link><span>Earlier Daily Work records · original history and fields</span></div>}
+    {selectedTemplate.id === "work" && <div className="metric-record-toolbar">{canViewSummaries && <Link href="/work-activities">Work activities</Link>}<span>Earlier Daily Work records · original history and fields</span></div>}
     <VersionedTrackingPage key={`${projectId}:${selectedTemplate.id}`} id={selectedTemplate.id as import("@/lib/default-tracking").DefaultMetricId} projectId={projectId} legacy={baseContent}/></CloudDomainGate> : baseContent;
   const trackingPage = pathname.startsWith("/tracking-groups/") ||
     pathname.startsWith("/custom-tracking/") ||
@@ -599,7 +616,7 @@ export function AppShell() {
       "/fine-aggregate", "/coarse-aggregate", "/stores", "/work", "/work-log", "/daily-work-notes",
       "/accounts", "/issues", "/concrete",
     ].includes(pathname);
-  const reportingPage = !!projectId && (pathname === "/dashboard" ||
+  const reportingPage = !!projectId && (!isSummaryRoute(pathname) || summaryAccess === "allowed") && (pathname === "/dashboard" ||
     pathname.startsWith("/tracking-groups/") ||
     pathname.startsWith("/custom-tracking/") ||
     ["/work-activities", "/work-log", "/attendance", "/daily-work-notes", "/diesel", "/daily-machinery-usage", "/labour", "/materials", "/steel",
@@ -644,11 +661,11 @@ export function AppShell() {
         onKeyDown={onMobileSidebarKeyDown}
       >
         <PublicBrand
-          href="/dashboard"
-          ariaLabel="ConStat dashboard"
+          href={home}
+          ariaLabel={canViewSummaries ? "ConStat dashboard" : "ConStat workspace home"}
           className="brand"
           showBeta
-          onClick={(event) => navigateWorkspace(event, "/dashboard")}
+          onClick={(event) => navigateWorkspace(event, home)}
         />
         <button
           ref={mobileClose}
@@ -672,7 +689,7 @@ export function AppShell() {
                 href={"href" in g ? g.href : undefined}
                 active={"href" in g && g.href === pathname}
                 onNavigate={(event) => {
-                  if ("href" in g) navigateWorkspace(event, g.href);
+                  if ("href" in g && g.href) navigateWorkspace(event, g.href);
                 }}
                 expanded={expandedGroupId === g.id && (!sidebarCollapsed || mobileViewport)}
                 onToggle={() => { if (sidebarCollapsed && !mobileViewport) setSidebarCollapsed(false); toggleGroup(g.id); }}
@@ -783,9 +800,9 @@ export function AppShell() {
             </button>
             <div className="breadcrumb">
               <PublicBrand
-                href="/dashboard"
+                href={home}
                 className="mobile-header-brand"
-                ariaLabel="ConStat dashboard"
+                ariaLabel={canViewSummaries ? "ConStat dashboard" : "ConStat workspace home"}
               />
               <span className="desktop-breadcrumb">Workspace</span>
               <ChevronRight className="desktop-breadcrumb" size={14} />

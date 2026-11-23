@@ -87,7 +87,7 @@ test("linked list picks and reopens the item name without a date or ID", async (
   await page.getByRole("button", { name: "Logout" }).click();
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Employee" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/on-site$/);
   await page.goto("/custom-tracking/22222222-2222-4222-8222-222222222222");
   await expect(page).toHaveURL(/\/custom-tracking\/22222222-2222-4222-8222-222222222222$/);
   await page.getByRole("button", { name: "Add record" }).first().click();

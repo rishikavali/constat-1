@@ -45,6 +45,27 @@ export function dailyReport(db: Database, projectId: string, date: string, viewM
   };
 }
 
+export function dailyReportActivity(db: Database, projectId: string, date: string, viewMetricIds: readonly string[] | null) {
+  const { diary, ...report } = dailyReport(db, projectId, date, viewMetricIds);
+  const machines = report.canViewMachinery ? siteMachineRecords(db, projectId, viewMetricIds) : undefined;
+  const used = report.canViewMachinery ? machineryUsageForDate(db, projectId, date) : [];
+  return {
+    ...report,
+    diary: diary ? { id: diary.id, works: diary.values.works, remarks: diary.values.remarks, photos: diary.diaryPhotos ?? [] } : null,
+    hasMachinerySheet: report.canViewMachinery && machineryUsageEntries(db, projectId).some(row => row.date === date),
+    machinery: used.map(row => ({
+      id: row.id,
+      machineId: row.values.machineId,
+      name: row.values.machineName || "Historical machine",
+      type: machineRegisterValue(machines?.get(row.values.machineId)?.values, "type"),
+      quantity: Number(row.values.quantity),
+      unit: machineryUsageUnitLabel(savedMachineryUsageUnit(row)) || "—",
+    })),
+  };
+}
+
+export type DailyReportActivity = ReturnType<typeof dailyReportActivity>;
+
 export function dailySiteOperationalReport(db: Database, projectId: string, date: string,
   viewMetricIds: readonly string[] | null): OperationalReport & { measures: ReportMeasure[] } {
   const report = dailyReport(db, projectId, date, viewMetricIds);
