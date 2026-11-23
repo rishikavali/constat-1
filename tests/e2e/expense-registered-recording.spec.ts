@@ -15,7 +15,7 @@ test("registered expenses require an uploaded bill and can be edited without rep
     organization_id: organizationId, project_id: siteId, record_date: businessDay(),
     entry_type: "expense", description: "Missing bill fixture", amount: 30,
   });
-  expect(missingBill.error).toMatchObject({ code: "23514", message: "Upload a bill photo before recording an expense." });
+  expect(missingBill.error).toMatchObject({ code: "23514", message: "Upload a bill before recording an expense." });
 
   await page.goto("/accounts");
   await page.getByRole("button", { name: "Record expense" }).first().click();
@@ -26,7 +26,7 @@ test("registered expenses require an uploaded bill and can be edited without rep
   await expect(save).toBeDisabled();
   const upload = "**/storage/v1/object/constat-private-media/**";
   await page.route(upload, route => route.fulfill({ status: 503, json: { message: "Temporary upload error" } }), { times: 1 });
-  const billInput = dialog.getByLabel("Bill photo", { exact: true });
+  const billInput = dialog.getByLabel("Bill photo or PDF", { exact: true });
   const file = { name: "bill.png", mimeType: "image/png", buffer: png };
   await billInput.setInputFiles(file);
   await expect(dialog.getByRole("alert")).toContainText("retry");
@@ -56,7 +56,7 @@ test("registered expenses require an uploaded bill and can be edited without rep
   await page.getByRole("dialog", { name: /^Expense ·/ }).getByRole("button", { name: "Edit record" }).click();
   const edit = page.getByRole("dialog", { name: "Edit expense" });
   await edit.getByLabel("Amount (₹)").fill("1300");
-  await expect(edit.getByText("Bill photo ready")).toBeVisible();
+  await expect(edit.getByText("Bill ready")).toBeVisible();
   await edit.getByRole("button", { name: "Save expense" }).click();
   await expect(page.locator(".daily-expenses-table tfoot")).toContainText("₹1,300");
   const updated = await client.from("account_entries").select("id,entry_number,photo,amount").eq("project_id", siteId).single();

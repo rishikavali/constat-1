@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { downloadPrivateMedia, isPrivateMediaPath } from "@/lib/supabase/media";
+import { downloadPrivateMedia } from "@/lib/supabase/media";
 import { useStore } from "./store";
 
 export function isDemoPhoto(path: string) {
@@ -33,9 +33,7 @@ export function useMediaPreview(path: string) {
       .then((blob) => {
         if (!active) return;
         objectUrl = URL.createObjectURL(blob);
-        const mime = blob.type === "" || blob.type === "application/octet-stream"
-          ? isPrivateMediaPath(path) ? "image/jpeg" : blob.type : blob.type;
-        setResolved({ key: requestKey, url: objectUrl, mime, error: "" });
+        setResolved({ key: requestKey, url: objectUrl, mime: blob.type, error: "" });
       })
       .catch(() => {
         if (active)
@@ -43,7 +41,7 @@ export function useMediaPreview(path: string) {
             key: requestKey,
             url: "",
             mime: "",
-            error: "This private photo could not be loaded.",
+            error: "This private attachment could not be loaded.",
           });
       });
     return () => {
@@ -63,12 +61,13 @@ export function useMediaPreview(path: string) {
   };
 }
 
-export function MediaReadError({ onRetry }: { onRetry: () => void }) {
+export function MediaReadError({ onRetry, attachment = false }: { onRetry: () => void; attachment?: boolean }) {
+  const name = attachment ? "attachment" : "photo";
   return (
     <span className="field-error" role="alert">
-      This private photo could not be loaded.{" "}
+      This private {name} could not be loaded.{" "}
       <button type="button" className="btn btn-ghost" onClick={onRetry}>
-        Retry photo
+        Retry {name}
       </button>
     </span>
   );

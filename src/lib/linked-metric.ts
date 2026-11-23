@@ -19,7 +19,8 @@ export function linkedMetricSources(
   db: Database, projectId: string, permittedMetricIds: readonly string[] | null,
   excludeDefinitionId = "", groupId?: string,
 ): LinkedSource[] {
-  return visibleTrackingGroups(db, projectId, permittedMetricIds, false)
+  // A source list can outlive its sidebar shortcut, including older Work Log lists.
+  return visibleTrackingGroups(db, projectId, permittedMetricIds, false, { includeDailyWorkCustomMetrics: true })
     .filter(group => groupId === undefined || group.id === groupId)
     .flatMap(group => group.items.map(item => ({ ...item, groupId: group.id })))
     .filter(item => supportedBuiltIns.has(item.id) ||

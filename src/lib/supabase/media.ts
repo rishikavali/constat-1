@@ -1,4 +1,5 @@
 import type { RecordFor } from "@/lib/models";
+import { isEmbeddedBillPdf, isPrivateBillPdf, pdfMime, validateBillPdf } from "@/lib/expense-bill";
 import { createClient } from "./client";
 import type { CloudCollection } from "./operations";
 
@@ -25,7 +26,7 @@ export function isEmbeddedPhoto(value: string) {
 }
 
 export function isPrivateMediaPath(value: string) {
-  return mediaPathPattern.test(value);
+  return mediaPathPattern.test(value) || isPrivateBillPdf(value);
 }
 
 export function mediaPathBelongsToRecord(
@@ -42,11 +43,7 @@ export function mediaPathBelongsToRecord(
 }
 
 export function mediaPaths(record: MediaRecord) {
-  if ("billPhoto" in record)
-    return [record.photo, record.billPhoto].filter(
-      (value) => value && !isEmbeddedPhoto(value),
-    );
-  return record.photo && !isEmbeddedPhoto(record.photo) ? [record.photo] : [];
+  return ("billPhoto" in record ? [record.photo, record.billPhoto] : [record.photo]).filter(isPrivateMediaPath);
 }
 
 export function versionedMediaRecord(
@@ -67,14 +64,14 @@ export function versionedMediaRecord(
   } as MediaRecord;
 }
 
-function dataUrlToBlob(value: string) {
+function dataUrlToBlob(value: string, type = "image/jpeg") {
   const separator = value.indexOf(",");
   if (separator < 0) throw new Error("The selected photo is invalid.");
   const bytes = atob(value.slice(separator + 1));
   const buffer = new Uint8Array(bytes.length);
   for (let index = 0; index < bytes.length; index++)
     buffer[index] = bytes.charCodeAt(index);
-  return new Blob([buffer], { type: "image/jpeg" });
+  return new Blob([buffer], { type });
 }
 
 function readCleanupQueue(organizationId?: string, projectId?: string) {
@@ -175,8 +172,13 @@ export async function uploadRecordMedia<T extends Pick<MediaRecord, "id" | "proj
       const value = String(
         (next as unknown as Record<string, unknown>)[field] ?? "",
       );
-      if (!value || !isEmbeddedPhoto(value)) continue;
-      const path = `${organizationId}/${record.projectId}/${collection}/${record.id}/${field}-${crypto.randomUUID()}.jpg`;
+      const pdf = collection === "accounts" && isEmbeddedBillPdf(value);
+      if (!pdf && !isEmbeddedPhoto(value)) continue;
+      const extension = pdf ? "pdf" : "jpg";
+      const contentType = pdf ? pdfMime : "image/jpeg";
+      const file = dataUrlToBlob(value, contentType);
+      if (pdf) await validateBillPdf(file);
+      const path = `${organizationId}/${record.projectId}/${collection}/${record.id}/${field}-${crypto.randomUUID()}.${extension}`;
       if (
         !mediaPathBelongsToRecord(
           path,
@@ -186,11 +188,11 @@ export async function uploadRecordMedia<T extends Pick<MediaRecord, "id" | "proj
           record.id,
         )
       )
-        throw new Error("The photo path could not be scoped to this record.");
+        throw new Error("The attachment path could not be scoped to this record.");
       const result = await supabase.storage
         .from(PRIVATE_MEDIA_BUCKET)
-        .upload(path, dataUrlToBlob(value), {
-          contentType: "image/jpeg",
+        .upload(path, file, {
+          contentType,
           cacheControl: "0",
           upsert: false,
         });
@@ -239,11 +241,14 @@ export async function uploadDiaryMedia(
 
 export async function downloadPrivateMedia(supabase: Client, path: string) {
   if (!isPrivateMediaPath(path))
-    throw new Error("The private photo path is invalid.");
+    throw new Error("The private attachment path is invalid.");
   const result = await supabase.storage
     .from(bucketForPath(path))
     .download(path, { cacheNonce: crypto.randomUUID() }, { cache: "no-store" });
   if (result.error) throw result.error;
-  if (!result.data) throw new Error("The private photo is unavailable.");
-  return result.data;
+  if (!result.data?.size) throw new Error("The private attachment is unavailable.");
+  const pdf = isPrivateBillPdf(path);
+  if (pdf) await validateBillPdf(result.data);
+  // Storage can send an octet-stream. A typed local URL opens the correct viewer.
+  return result.data.slice(0, result.data.size, pdf ? pdfMime : "image/jpeg");
 }

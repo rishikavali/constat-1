@@ -410,7 +410,11 @@ describe("remaining Phase 5 Supabase mappings", () => {
       download.mock.calls[1]?.[1].cacheNonce,
     );
     await expect(downloadPrivateMedia(client, "../other-photo.jpg")).rejects.toThrow(
-      "private photo path is invalid",
+      "The private attachment path is invalid.",
+    );
+    const nonExpensePdf = `${organizationId}/${projectId}/issues/${id}/bill.pdf`;
+    await expect(downloadPrivateMedia(client, nonExpensePdf)).rejects.toThrow(
+      "The private attachment path is invalid.",
     );
     expect(download).toHaveBeenCalledTimes(2);
   });

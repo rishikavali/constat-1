@@ -46,7 +46,7 @@ function AttachmentDialog({ preview, title, caption, onClose }: {
   };
 
   return <Modal open title={title} description={null} onClose={onClose} className="record-attachment-dialog">
-    {failed ? <MediaReadError onRetry={() => { setFailedImage(""); preview.retry(); }} /> :
+    {failed ? <MediaReadError attachment onRetry={() => { setFailedImage(""); preview.retry(); }} /> :
       !preview.url ? <p className="hint" role="status">Loading attachment…</p> :
       image ? <div className={zoomed ? "record-attachment-image is-zoomed" : "record-attachment-image"}
         tabIndex={zoomed ? 0 : undefined} aria-label={zoomed ? "Scrollable enlarged photo" : undefined}>
@@ -89,7 +89,7 @@ export function RecordAttachment({ path, title, caption, label }: {
   const [failedThumbnail, setFailedThumbnail] = useState("");
   if (!source || (!preview.url && !preview.error && !preview.loading)) return <span className="hint" role="alert">This attachment is unavailable.</span>;
   if (preview.error || preview.url && failedThumbnail === preview.url)
-    return <MediaReadError onRetry={() => { setFailedThumbnail(""); preview.retry(); }} />;
+    return <MediaReadError attachment onRetry={() => { setFailedThumbnail(""); preview.retry(); }} />;
   if (!preview.url) return <span className="hint" role="status">Loading attachment…</span>;
 
   return <>

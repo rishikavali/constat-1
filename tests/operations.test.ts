@@ -83,11 +83,10 @@ describe("Extended V1 operations", () => {
     expect(result.customTrackingEntries).toEqual([]);
     expect(result.diesel).toHaveLength(db.diesel.length);
   });
-  it("requires a diesel bill but permits steel consumption without area metadata", () => {
+  it("permits photo-free diesel records and steel consumption without area metadata", () => {
     const { repo, db } = setup();
-    expect(() =>
-      repo.save("diesel", { ...db.diesel[0], id: "new", billPhoto: "" }),
-    ).toThrow(/bill/);
+    repo.save("diesel", { ...db.diesel[0], id: "new", photo: "", billPhoto: "" });
+    expect(repo.getSnapshot().diesel.find(row => row.id === "new")).toMatchObject({ photo: "", billPhoto: "", litres: db.diesel[0].litres });
     const consumed = db.transactions.find(
       (r) => r.material === "Steel" && r.type === "Consumed",
     )!;
@@ -201,7 +200,7 @@ describe("Extended V1 operations", () => {
     const { repo, db } = setup();
     repo.replace({ ...db, accounts: [] });
     const row = { ...db.accounts[1], id: "new", entryNumber: "MANUAL" };
-    expect(() => repo.save("accounts", { ...row, photo: "" })).toThrow(/Upload a bill photo/);
+    expect(() => repo.save("accounts", { ...row, photo: "" })).toThrow(/Upload a bill/);
     repo.save("accounts", row);
     expect(repo.getSnapshot().accounts[0].entryNumber).toBe("SITE-0003");
     repo.save("accounts", {

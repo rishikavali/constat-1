@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { expenseBillSchema } from "./expense-bill";
 import {
   required,
   optional,
@@ -103,7 +104,7 @@ export const accountSchema = z.object({
   paymentMode: z.union([z.enum(paymentModes), z.literal("")]).default(""),
   party: z.string().trim().max(200).default(""),
   reference: optional,
-  photo: optionalPhoto,
+  photo: expenseBillSchema,
   notes: optional,
 }).superRefine((entry, ctx) => {
   if (entry.type !== "Receipt") return;
@@ -114,7 +115,7 @@ export const accountSchema = z.object({
 
 export function validateNewExpenseBill(entry: Pick<AccountEntry, "type" | "photo">, previousType?: AccountEntry["type"]) {
   if (entry.type === "Expense" && previousType !== "Expense" && !entry.photo)
-    throw new Error("Upload a bill photo before recording an expense.");
+    throw new Error("Upload a bill before recording an expense.");
 }
 export const issueSchema = z
   .object({

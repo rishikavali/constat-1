@@ -67,12 +67,17 @@ export function printReport(report: OperationalReport) {
     table { width: 100%; margin: 12px 0; border-collapse: collapse; table-layout: auto; }
     th, td { padding: 8px; border-bottom: 1px solid #bbb; text-align: left;
       white-space: pre-wrap; overflow-wrap: anywhere; }
-    th { background: #f2f2f2; }
+    th { background: #f2f2f2; overflow-wrap: break-word; }
     tfoot { font-weight: 600; }
     tr { break-inside: avoid; }
     h2 { break-after: avoid; }
     button { margin-top: 8px; padding: 8px 12px; }
-    @media print { button { display: none; } body { margin: 0; } }
+    @page { margin: 12mm; }
+    @media print {
+      button { display: none; }
+      body { margin: 0; }
+      tfoot { display: table-row-group; }
+    }
   `;
   doc.head.append(style);
   const addText = (parent: HTMLElement, tag: string, text: ReportCell) => {

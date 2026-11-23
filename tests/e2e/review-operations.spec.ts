@@ -52,6 +52,8 @@ test("expense reports preserve filters and export beyond the visible page", asyn
   await expect(printable.getByRole("heading", { name: "Daily Expenses" })).toBeVisible();
   await expect(printable.locator("tbody tr")).toHaveCount(16);
   await expect(printable.locator("tfoot")).toContainText("₹160");
+  await printable.emulateMedia({ media: "print" });
+  await expect(printable.locator("tfoot")).toHaveCSS("display", "table-row-group");
   await printable.close();
 });
 

@@ -6,10 +6,10 @@ import { useSearchParams } from "next/navigation";
 import { Camera, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
+import { prepareExpenseBill } from "@/lib/expense-bill";
 import { displayDate, money } from "@/lib/format";
 import { expensesInPeriod } from "@/lib/expense-register";
 import { newId } from "@/lib/id";
-import { preparePhoto } from "@/lib/images";
 import { accountSchema, validateNewExpenseBill, type AccountEntry } from "@/lib/operations-models";
 import { canWrite } from "@/lib/permissions";
 import { viewableRecordCount } from "@/lib/record-list-state";
@@ -147,8 +147,11 @@ function ExpenseEntryForm({ record, projectId, companyId, onClose }: {
     setUploading(true);
     setUploadError("");
     try {
-      const prepared = await preparePhoto(file);
-      if (!mounted.current) return;
+      const prepared = await prepareExpenseBill(file).catch((error: unknown) => {
+        if (mounted.current) setUploadError(error instanceof Error ? error.message : "Choose a valid photo or PDF.");
+        return "";
+      });
+      if (!prepared || !mounted.current) return;
       if (mode !== "supabase") {
         setPhoto(prepared);
         return;
@@ -163,7 +166,7 @@ function ExpenseEntryForm({ record, projectId, companyId, onClose }: {
       setPhoto(uploaded.photo);
       if (prior) void removePrivateMedia(supabase, [prior]);
     } catch {
-      if (mounted.current) setUploadError("Could not upload the bill photo. Choose the photo again to retry.");
+      if (mounted.current) setUploadError("Could not upload the bill. Choose the file again to retry.");
     } finally {
       uploadingNow.current = false;
       if (mounted.current) setUploading(false);
@@ -208,14 +211,14 @@ function ExpenseEntryForm({ record, projectId, companyId, onClose }: {
         <Field label="Description" required literalLabel className="daily-expense-wide">
           <input type="text" value={description} required maxLength={200} onChange={event => setDescription(event.target.value)} />
         </Field>
-        <Field label="Bill photo" required={!record || !!record.photo} literalLabel className="daily-expense-wide">
+        <Field label="Bill photo or PDF" required={!record || !!record.photo} literalLabel className="daily-expense-wide">
           <span className="daily-expense-upload">
             <Camera aria-hidden="true" size={17} />
-            <span>{uploading ? "Uploading photo…" : photo ? "Replace bill photo" : "Take or upload photo"}</span>
-            <input aria-label="Bill photo" type="file" accept="image/*" disabled={uploading}
+            <span>{uploading ? "Uploading bill…" : photo ? "Replace bill" : "Take a photo or upload a bill"}</span>
+            <input aria-label="Bill photo or PDF" type="file" accept="image/*,application/pdf,.pdf" disabled={uploading}
               onChange={event => { void attach(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
           </span>
-          {photo && !uploading && <small className="hint" role="status">Bill photo ready</small>}
+          {photo && !uploading && <small className="hint" role="status">Bill ready</small>}
           {uploadError && <small className="field-error" role="alert">{uploadError}</small>}
         </Field>
       </fieldset>

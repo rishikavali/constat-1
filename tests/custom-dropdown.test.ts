@@ -13,6 +13,7 @@ import {
   linkedMetricSources, validateLinkedDropdownRecord,
 } from "../src/lib/linked-metric";
 import { siteTrackingWorkspace } from "../src/lib/tracking-workspace";
+import { visibleTrackingGroups } from "../src/lib/tracking-group-navigation";
 import { MetricParametersEditor } from "../src/components/tracking-parameters";
 
 const stamp = "2026-11-11T08:00:00.000Z";
@@ -84,8 +85,11 @@ describe("custom metric dropdowns", () => {
       { definitionId: registerId, group: "Daily Work", hidden: false },
       { definitionId: logId, group: "Daily Work", hidden: false },
     ] }];
-    const source = linkedMetricSources(db, site, null).find(item => item.id === `custom:${registerId}`);
+    const sourceId = `custom:${registerId}`;
+    expect(visibleTrackingGroups(db, site, null, false).flatMap(group => group.items).map(item => item.id)).not.toContain(sourceId);
+    const source = linkedMetricSources(db, site, [sourceId], logId, "Daily Work")[0];
     expect(source?.name).toBe("Bridge piers");
+    expect(linkedMetricSources(db, site, [], logId, "Daily Work")).toEqual([]);
     const selected = linkedFieldValue(source!.id, linkedMetricChoices(db, site, source!.id)[0]);
     const pour = entry(site, logId, "66666666-6666-4666-8666-666666666666", "2026-11-11", { pier: selected }, log);
     expect(() => validateLinkedDropdownRecord(db, pour, undefined, [`custom:${registerId}`])).not.toThrow();

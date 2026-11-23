@@ -308,18 +308,32 @@ describe("versioned user-created metrics", () => {
       role: "Employee",
       projectIds: [site],
       allProjects: false,
+      trackingViewMetricIds: { [site]: [`custom:${metric.id}`] },
     }));
     expect(() => repo.saveTrackingMetric(current(repo), "Materials")).toThrow(
       /Super Admin/,
     );
-    repo.save("customTrackingEntries", entry("employee", { quantity: "0" }));
+    const employeeEntry = entry("employee", { quantity: "0" });
+    expect(() => repo.save("customTrackingEntries", employeeEntry)).toThrow(/permission/);
+    repo.setAccessProvider(() => ({
+      role: "Employee",
+      projectIds: [site],
+      trackingMetricIds: { [site]: [`custom:${metric.id}`] },
+    }));
+    repo.save("customTrackingEntries", employeeEntry);
+    expect(repo.getSnapshot().customTrackingEntries).toContainEqual(expect.objectContaining({ id: employeeEntry.id, values: { quantity: "0" } }));
+    repo.setAccessProvider(() => ({
+      role: "Employee",
+      projectIds: [site],
+      trackingMetricIds: { "other-site": ["custom:other"] },
+    }));
     expect(() =>
       repo.save("customTrackingEntries", {
         ...entry("outside", { quantity: "0" }),
         projectId: "other-site",
         definitionId: "other",
       }),
-    ).toThrow(/access/);
+    ).toThrow(/access to this construction site/);
   });
   it("baselines legacy records with absent required parameters without making their omission mandatory", () => {
     const repo = setup();
