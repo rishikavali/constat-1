@@ -34,7 +34,6 @@ import {
 } from "lucide-react";
 import { useStore } from "./store";
 import { Dashboard, InventoryPage } from "./dashboard";
-import { RegisterReportProvider } from "./report-export";
 import { DashboardTotalsPage } from "./dashboard-totals-page";
 import { RecordsPage } from "./records";
 import { EmployeesPage } from "./employees";
@@ -291,6 +290,7 @@ export function AppShell() {
   }, [pathname]);
   useEffect(() => {
     document.title = pathname === "/my-sites" ? "My Sites — ConStat"
+      : pathname === "/data" ? "Data Management — ConStat"
       : pathname === "/custom-tracking" || pathname.startsWith("/custom-tracking/") ? "Tracking setup — ConStat"
       : pathname === "/work-activities" || pathname.startsWith("/work-activities/") ? "Work Log — ConStat"
       : pathname === "/help" || pathname.startsWith("/help/") ? "Help — ConStat"
@@ -375,11 +375,7 @@ export function AppShell() {
     { ...groups[groups.length - 1], id: "settings" },
   ].map((group) => ({
     ...group,
-    items: group.items.filter((item) =>
-      item.href === "/data"
-        ? mode === "demo" && role === "Super Admin"
-        : role === "Super Admin" || item.href !== "/users",
-    ),
+    items: group.items.filter((item) => role === "Super Admin" || item.href !== "/users"),
   }));
   const current = navigationGroups
     .flatMap((g) => g.items)
@@ -454,8 +450,8 @@ export function AppShell() {
       <ProfilePage />
     ) : pathname === "/my-sites" ? (
       <MySites {...props} onSelectCompany={selectCompany} />
-    ) : pathname === "/data" && mode === "demo" && role === "Super Admin" ? (
-      <DataManagement />
+    ) : pathname === "/data" ? (
+      <DataManagement projectId={projectId} />
     ) : pathname === "/help" || pathname.startsWith("/help/") ? (
       <HelpPage slug={pathname === "/help" ? null : pathname.slice("/help/".length)} />
     ) : !projectId ? (
@@ -617,15 +613,10 @@ export function AppShell() {
   const periodContent = reportingPage ? <Suspense fallback={<p className="hint" role="status">Opening records…</p>}>
     <LinkedReportingPeriodProvider>{reportingContent}</LinkedReportingPeriodProvider>
   </Suspense> : content;
-  const registerPage = !overviewPage && (trackingPage || pathname === "/attendance") && !pathname.startsWith("/work-activities");
-  const reportProject = projects.find(project => project.id === projectId);
-  const displayedContent = registerPage && reportProject
-    ? <RegisterReportProvider key={`${projectId}:${pathname}`} site={siteLabel(reportProject)}>{periodContent}</RegisterReportProvider>
-    : periodContent;
   // Employees checks both metric grants separately inside its two registers.
-  const metricContent = employeesPage ? displayedContent : (
+  const metricContent = employeesPage ? periodContent : (
     <TrackingEntryGate key={pathname} path={pathname}>
-      <TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{displayedContent}</TrackingDisplayProvider>
+      <TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{periodContent}</TrackingDisplayProvider>
     </TrackingEntryGate>
   );
   return (
@@ -635,7 +626,7 @@ export function AppShell() {
       companyId={companyId}
       projectId={projectId}
       mode={mode}
-      active={reportingPage}
+      active={reportingPage || pathname === "/data"}
     >
     <div
       ref={appShellRef}

@@ -11,7 +11,6 @@ import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { RecordForm } from "./record-form";
 import { RecordDetails } from "./records";
 import { RecordViewActions } from "./record-view-actions";
-import { ExportMenu, reportCell, useRegisterReport } from "./report-export";
 import { useStore } from "./store";
 import { defaultTrackingValue, TrackingDefinitionProvider } from "./tracking-display";
 import { Badge, Button, Empty, Modal, SearchInput, Table } from "./ui";
@@ -36,7 +35,6 @@ export function EmployeesPage({ projectId, companyId, legacyNonTechnical = false
   const category = params.get("category") ?? (legacyNonTechnical ? "non-technical" : null);
   const activeOnly = params.get("status") === "active";
   const query = search.trim().toLocaleLowerCase();
-  const report = useRegisterReport();
   const registers = visibleEmployeeRegisters(db, projectId, trackingViewMetricIds ?? trackingMetricIds);
   const categoryFilter = registers.find(register => register.category === category);
   const sections = registers.map(register => {
@@ -60,15 +58,7 @@ export function EmployeesPage({ projectId, companyId, legacyNonTechnical = false
   return <div className="employee-register-page">
     <RegisterHeader title="Employees" description="Manage technical and non-technical employees at this site." dateControl={null} />
     {registers.length === 0 ? <Empty title="Tracking metric unavailable" description="Ask your company Super Admin for access to an employee category." /> : <>
-      <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search employees…" />}
-        secondaryActions={report && <ExportMenu makeReport={() => ({
-          title: "Employees", site: report.site, period: "Current roster",
-          sections: sections.filter(section => !section.excluded).map(section => ({
-            title: section.register.heading,
-            columns: columns.map(column => column.title),
-            rows: section.rows.map((row, index) => columns.map(column => reportCell(column.render(row, index)))),
-          })),
-        })} />} />
+      <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search employees…" />} />
       {(categoryFilter || activeOnly) && <div className="employee-register-filter">
         <span role="status">{[categoryFilter?.heading, activeOnly && "Active only"].filter(Boolean).join(" · ")}</span>
         <Button variant="ghost" onClick={clearFilter}>Clear filter</Button>
@@ -111,7 +101,7 @@ function EmployeeRegisterSection({ register, projectId, companyId, rows, allRows
       {writable && <Button onClick={() => { closeView(); setEditing(true); }}><Plus size={16} />{register.addLabel}</Button>}
     </div>
     <Table key={filterKey} className="workforce-register-table employee-register-table work-value-table"
-      register rows={rows} columns={columns} empty={empty} showAdditionalFields={false} report={false}
+      register rows={rows} columns={columns} empty={empty} showAdditionalFields={false}
       rowView={{ label: row => `View ${row.values.name || "employee record"}`, open: row => setViewId(row.id) }} />
     {writable && editing && (view?.kind === "versioned" || (!view && useVersionedForm) ?
       <VersionedEntryForm id={register.id} projectId={projectId} record={view?.kind === "versioned" ? view.record : undefined}

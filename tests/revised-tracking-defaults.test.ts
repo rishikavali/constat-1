@@ -28,6 +28,7 @@ const state = vi.hoisted(() => ({
   trackingMetricIds: null as string[] | null,
   trackingViewMetricIds: null as string[] | null,
   workspace: { authUser: null },
+  selection: { companyId: "company-demo", projectId: "project-demo" },
 }));
 vi.mock("../src/components/store", () => ({ useStore: () => state }));
 vi.mock("next/navigation", () => ({

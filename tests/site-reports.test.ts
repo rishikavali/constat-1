@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { defaultMetricConfiguration } from "@/lib/default-tracking";
+import { DEMO_PROJECT_ID } from "@/lib/demo-sample";
+import { shiftDay, today } from "@/lib/format";
+import { csvReport } from "@/lib/operational-report";
+import { createSeed, createDemoSeed } from "@/lib/seed";
+import { prepareSiteReport, siteReportOptions, type ReportRequest } from "@/lib/site-reports";
+import { workItemCurrentRate } from "@/lib/work-sheet";
+
+const site = DEMO_PROJECT_ID;
+const request = (id: string, overrides: Partial<ReportRequest> = {}): ReportRequest => ({
+  id, from: "", to: "", period: "All time", filterId: "", search: "", ...overrides,
+});
+
+describe("Data Management reports", () => {
+  it("uses saved Machine types and dates, preserves missing types and scopes results to the selected site", () => {
+    const db = createSeed("");
+    const machine = db.machines[0];
+    const stamp = "2026-11-08T18:40:00Z"; // 9 Nov in Kolkata
+    db.machines = [{ ...machine, type: "Backhoe", createdAt: stamp }];
+    db.machines.push({ ...machine, id: "another-site-machine", name: "Offsite only", projectId: "other", type: "Backhoe" });
+    db.defaultTrackingEntries.push({
+      id: "unknown-machine", projectId: site, createdAt: stamp, updatedAt: stamp, date: "2026-11-09",
+      metricId: "machinery", definition: defaultMetricConfiguration(db, site, "machinery"),
+      values: { name: "Looks like a tractor", status: "Active" },
+    });
+    const context = { db, projectId: site, viewIds: ["machinery"] };
+    const saved = prepareSiteReport(context, request("machinery", { from: "2026-11-09", to: "2026-11-09", search: "Backhoe" }))!;
+    expect(saved.report.recordCount).toBe(1);
+    expect(saved.report.sections[0].columns).toEqual(["Sl. No.", "Machine", "Machine type", "Identification", "Meter unit", "Status"]);
+    expect(saved.report.sections[0].rows[0].slice(1, 3)).toEqual([machine.name, "Backhoe"]);
+    expect(csvReport(saved.report)).not.toContain("Offsite only");
+    const missing = prepareSiteReport(context, request("machinery", { search: "Looks like a tractor" }))!;
+    expect(missing.report.sections[0].rows[0].slice(1, 3)).toEqual(["Looks like a tractor", "—"]);
+    expect(prepareSiteReport(context, request("machinery", { to: "2026-11-08" }))?.report.recordCount).toBe(0);
+  });
+
+  it("rejects ungranted reports and never includes work valuations in quantity exports", () => {
+    const db = createDemoSeed("", "");
+    const definition = db.customTrackingDefinitions.find(row => row.id === "demo-earth-work")!;
+    const context = { db, projectId: site, viewIds: [`custom:${definition.id}`] };
+    expect(workItemCurrentRate(db.workItemRateEvents, definition.id, "m³")).toBe(285);
+    expect(siteReportOptions(db, site, context.viewIds).map(option => option.id)).toEqual(["daily", "work-log"]);
+    expect(prepareSiteReport(context, request("accounts"))).toBeNull();
+    expect(prepareSiteReport(context, request("work-log", { filterId: "outside-site" }))?.report.recordCount).toBe(0);
+    const result = prepareSiteReport(context, request("work-log", { from: shiftDay(today(), -3), to: today(),
+      filterId: definition.id }))!;
+    expect(result.report.recordCount).toBe(2);
+    expect(result.totals.map(({ label, value }) => [label, value])).toEqual([["Quantity executed", "31.5 m³"]]);
+    expect(csvReport(result.report)).not.toMatch(/285|₹|Rate|Value/);
+  });
+
+  it("uses the selected employee's saved marks and distinguishes an unmarked day", () => {
+    const db = createSeed("");
+    const picked = db.employees[0];
+    const date = "2026-11-08";
+    db.attendance = [
+      { id: "present", projectId: site, employeeId: picked.id, date, status: "Present", notes: "", createdAt: picked.createdAt, updatedAt: picked.updatedAt },
+      { id: "absent", projectId: site, employeeId: picked.id, date: "2026-11-09", status: "Absent", notes: "", createdAt: picked.createdAt, updatedAt: picked.updatedAt },
+      { id: "other", projectId: site, employeeId: db.employees[1].id, date: "2026-11-10", status: "Absent", notes: "", createdAt: picked.createdAt, updatedAt: picked.updatedAt },
+    ];
+    const result = prepareSiteReport({ db, projectId: site, viewIds: ["attendance"], attendancePeople: [picked] },
+      request("attendance", { filterId: picked.id }))!;
+    expect(result.report.sections[0].rows.map(row => row[2])).toEqual(["Not recorded", "Absent", "Present"]);
+    expect(result.report.filters).toEqual([{ label: "Employee", value: picked.name }]);
+    expect(result.totals.map(total => total.value)).toEqual(["1 employee-days", "1 employee-days"]);
+  });
+
+  it("retains older expense fields without adding unlike amounts to the rupee total", () => {
+    const db = createSeed("");
+    const expense = db.accounts.find(row => row.type === "Expense")!;
+    db.accounts = [expense];
+    const config = defaultMetricConfiguration(db, site, "accounts");
+    db.defaultTrackingEntries.push({
+      id: "old-expense", projectId: site, metricId: "accounts", date: expense.date,
+      createdAt: expense.createdAt, updatedAt: expense.updatedAt,
+      definition: { ...config, parameters: config.parameters.map(field => field.id === "amount" ?
+        { ...field, name: "Earlier amount", unit: "EUR" } : field) },
+      values: { type: "Expense", description: "Older expenses", amount: "10", photo: "private/bill/path" },
+    });
+    const result = prepareSiteReport({ db, projectId: site, viewIds: ["accounts"] }, request("accounts"))!;
+    expect(result.report.recordCount).toBe(2);
+    expect(result.report.sections[1].rows[0][2]).toContain("Earlier amount: 10 EUR");
+    expect(result.totals[0].label).toBe("Total expenses with recorded rupee amounts");
+    expect(csvReport(result.report)).not.toContain("private/bill/path");
+  });
+});

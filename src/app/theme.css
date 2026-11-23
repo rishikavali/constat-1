@@ -827,7 +827,6 @@ tbody tr:hover { background: var(--surface-hover); }
 .app-shell :is(.machinery-register-table, .workforce-register-table, .daily-expenses-table) .table-scroll { overflow-x: auto; border-radius: 0; }
 .tracking-shell :is(.machinery-register-table, .machinery-overview-table, .workforce-overview-table) thead th:first-child { width: 4.75rem; white-space: nowrap; }
 .tracking-shell .machinery-register-table .numeric-column { text-align: right; font-variant-numeric: tabular-nums; }
-.tracking-shell .machinery-records-table :is(th, td):nth-child(3) { text-align: right; }
 .machinery-records-table :is(.machine-meter-unit-column, .machine-status-column) { text-align: center; }
 .tracking-shell .machinery-register-measure { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .tracking-shell .versioned-machinery-table .compact-record-card-heading strong { font-weight: 400; }
@@ -2391,6 +2390,29 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 
 .dashboard-reporting-period { margin: 0; }
 .record-attachment-thumb { display: inline-grid; max-width: min(100%, 170px); }
+.site-report-panel { display: grid; gap: 16px; padding: clamp(14px, 2.4vw, 24px); margin-bottom: 24px; min-width: 0; }
+.site-report-panel h2, .site-report-panel h3 { margin: 0; }
+.site-report-panel h2 { font-size: 18px; }
+.site-report-selector { width: min(100%, 400px); }
+.site-report-controls, .site-report-preview dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  align-items: start;
+  gap: 12px 16px;
+  margin: 0;
+}
+.site-report-controls > *, .site-report-preview dl > div { min-width: 0; }
+.site-report-control-label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+.site-report-date .dashboard-standing-filter-trigger { max-width: 100%; }
+.site-report-date .dashboard-standing-filter-trigger span { white-space: normal; text-align: left; }
+.site-report-preview { display: grid; gap: 10px; padding: 14px; background: var(--surface-pale); border-radius: 8px; }
+.site-report-preview h3 { font-size: 15px; }
+.site-report-preview dt { font-size: 13px; color: var(--muted); }
+.site-report-preview dd { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.site-report-actions { display: flex; justify-content: flex-end; }
+@media (min-width: 360px) and (max-width: 640px) {
+  .site-report-controls, .site-report-preview dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
 .diary-photo-grid .record-attachment-thumb { max-width: 100%; }
 .record-attachment-dialog { max-width: 780px; }
 .record-attachment-dialog .form-actions { flex-wrap: wrap; gap: 8px; }
@@ -2399,8 +2421,6 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .record-attachment-image.is-zoomed img { width: 180%; max-width: none; max-height: none; }
 .record-attachment-caption { overflow-wrap: anywhere; }
 
-.register-export-target:empty { display: none; }
-.register-export-button { min-height: 38px; font-size: 12px; font-weight: 550; white-space: nowrap; }
 
 .daily-batch-modal { max-width: 820px; }
 .daily-batch-fields { display: grid; gap: 12px; border: 0; margin: 0; padding: 0; min-inline-size: 0; }
@@ -2436,8 +2456,8 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .my-sites-search > .search-input { width: 100%; }
 
 @media (max-width: 700px) {
-  .register-toolbar :is(.register-export-button, .register-compress-secondary) { min-width: 34px; padding-inline: 8px; }
-  .register-export-button > :is(span, svg:last-child), .register-compress-secondary > span { display: none; }
+  .register-toolbar .register-compress-secondary { min-width: 34px; padding-inline: 8px; }
+  .register-compress-secondary > span { display: none; }
   .register-toolbar-search { flex-basis: 64px; }
   .register-toolbar-actions { gap: 5px; }
 }

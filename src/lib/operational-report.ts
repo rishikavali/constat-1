@@ -1,4 +1,5 @@
 export type ReportCell = string | number;
+export type ReportMeasure = { label: string; quantity: number; unit?: string; currency?: boolean; key?: string };
 export type ReportSection = {
   title?: string;
   columns: string[];
@@ -9,11 +10,15 @@ export type OperationalReport = {
   title: string;
   site: string;
   period: string;
+  filters?: { label: string; value: string }[];
+  recordCount?: number;
   sections: ReportSection[];
 };
 
 export function reportRows(report: OperationalReport) {
   const heading: ReportCell[][] = [[report.title], ["Site", report.site], ["Period", report.period]];
+  for (const filter of report.filters ?? []) heading.push([filter.label, filter.value]);
+  if (report.recordCount !== undefined) heading.push(["Matching records", report.recordCount]);
   return [...heading, ...report.sections.flatMap(section => [
     [], ...(section.title ? [[section.title]] : []), section.columns,
     ...section.rows, ...(section.totals ?? []),

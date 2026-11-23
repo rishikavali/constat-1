@@ -15,7 +15,7 @@ import { canWrite } from "@/lib/permissions";
 import { siteTrackingWorkspace } from "@/lib/tracking-workspace";
 import { visibleWorkItems } from "@/lib/work-item-selection";
 import { setMetricRemoved } from "@/lib/tracking-removal";
-import { workItemCurrentRate, workItemPricedTotalsForRange, workItemTotals, workItemUnit, WORK_QUANTITY, WORK_QUANTITY_NONNEGATIVE_MESSAGE, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
+import { workEntryUnit, workItemCurrentRate, workItemPricedTotalsForRange, workItemTotals, workItemUnit, WORK_QUANTITY, WORK_QUANTITY_NONNEGATIVE_MESSAGE, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
 import { dashboardReportHref, reportLinkedDate } from "@/lib/daily-report-navigation";
 import { RecordViewActions } from "./record-view-actions";
 import { SmartSelect } from "./smart-select";
@@ -104,7 +104,7 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
     {!items.length ? <div className="panel work-sheet-empty"><strong>No work items yet</strong>
       <p>{canConfigure ? "Add a work item with its description and unit to begin recording quantities." : "A site administrator can add work items here."}</p>
     </div> : <Table key={`${itemId}:${from}:${to}:${search}`} className="work-sheet-register work-value-table"
-      rows={rows} showAdditionalFields={false} report={{ period: linkedDate ? displayDate(linkedDate) : undefined }}
+      rows={rows} showAdditionalFields={false}
       recordList={{ totalCount: viewableRecordCount(allRows.map(row => row.record), period.minimumDate),
         periodCount: periodRows.length, onClear: () => setSearch(""), onChangePeriod: openReportingPeriodSelector }}
       rowView={{ label: ({ item, record }) => `View ${item.label} on ${displayDate(record.date)}`, open: setView }}
@@ -153,7 +153,6 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
 }
 
 type WorkEntryRow = { id: string; record: CustomTrackingEntry; item: ReturnType<typeof visibleWorkItems>[number] };
-const workEntryUnit = (row: CustomTrackingEntry) => row.definition?.parameters?.find(field => field.id === WORK_QUANTITY)?.unit ?? "";
 const workEntryQuantity = (row: CustomTrackingEntry) => {
   const value = entryParameterValues(row)[WORK_QUANTITY]?.trim();
   return value && Number.isFinite(Number(value)) ? number(Number(value)) : "—";
@@ -313,7 +312,7 @@ function WorkItemRecordsContent({ definition, inSheet = false }: { definition: C
         <Link href={`/work-log?item=${encodeURIComponent(definition.id)}`}>Use usual filters</Link>
       </div> : null}
     </div>
-    <Table register report={inSheet ? false : { period: linkedDate ? displayDate(linkedDate) : undefined }} className="work-records-table" rows={entries} empty={linkedDate ? `No entries for ${displayDate(linkedDate)}.` : "No entries for this period."}
+    <Table register className="work-records-table" rows={entries} empty={linkedDate ? `No entries for ${displayDate(linkedDate)}.` : "No entries for this period."}
       rowView={{ label: row => `View ${definition.name} ${displayDate(row.date)}`, open: setView }}
       recordList={linkedDate ? undefined : { totalCount: viewableRecordCount(activeEntries, minimumDate), periodCount: entries.length,
         onClear: () => {}, onChangePeriod: openReportingPeriodSelector }}

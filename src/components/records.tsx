@@ -42,6 +42,7 @@ import { defaultTrackingValue } from "./tracking-display";
 import { dieselAmount } from "@/lib/diesel-amount";
 import { DashboardStandingDateRange } from "./reporting-period";
 import { machineAddedInRange } from "@/lib/machine-register";
+import { machineRegisterColumns } from "./machine-register-columns";
 import type { TimedEntry } from "@/lib/entry-edit-window";
 type Kind = "machines" | "diesel" | "labour" | "transactions";
 type Row =
@@ -199,7 +200,7 @@ export function RecordDetails({
         {diesel.notes && <div><dt>Notes</dt><dd>{diesel.notes}</dd></div>}
       </>}
       {"identification" in row && <>
-        <div><dt><TrackingFieldLabel label="Type" /></dt><dd>{row.type}</dd></div>
+        <div><dt><TrackingFieldLabel label="Machine type" /></dt><dd>{row.type || "—"}</dd></div>
         <div><dt><TrackingFieldLabel label="Identification" /></dt><dd>{row.identification || "—"}</dd></div>
         {row.meterUnit && <div><dt>Meter unit</dt><dd>{row.meterUnit}</dd></div>}
       </>}
@@ -317,28 +318,7 @@ export function RecordsPage({
   const recordLabel = (row: Row) => "name" in row ? row.name : `${singular.toLowerCase()} on ${"date" in row ? displayDate(row.date) : "record"}`;
   const columns: { title: string; className?: string; render: (r: Row, index: number) => React.ReactNode }[] =
     kind === "machines"
-      ? [
-          { title: "Sl. No.", className: "work-serial", render: (_row, index) => index + 1 },
-          {
-            title: "Machine",
-            className: "machine-name-column",
-            render: (r) => (r as Machine).name,
-          },
-          {
-            title: "Identification",
-            render: (r) => (r as Machine).identification || "—",
-          },
-          {
-            title: "Meter unit",
-            className: "work-unit machine-meter-unit-column",
-            render: (r) => (r as Machine).meterUnit || "—",
-          },
-          {
-            title: "Status",
-            className: "machine-status-column",
-            render: (r) => <Badge>{(r as Machine).status}</Badge>,
-          },
-        ]
+      ? machineRegisterColumns((row: Row) => row as Machine)
       : kind === "labour"
           ? labourRegisterColumns((r: Row) => r as LabourAttendance)
           : kind === "diesel"

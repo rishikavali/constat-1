@@ -21,7 +21,7 @@ test("Machines directory keeps management in details and remains readable on pho
   await expect(page.locator(".desktop-breadcrumb:not(svg)")).toHaveText(["Workspace", "Machines"]);
   await expect(page.getByRole("combobox", { name: "Filter type" })).toHaveCount(0);
   const table = page.locator(".machinery-records-table table");
-  await expect(table.locator("th")).toHaveText(["Sl. No.", "Machine", "Identification", "Meter unit", "Status"]);
+  await expect(table.locator("th")).toHaveText(["Sl. No.", "Machine", "Machine type", "Identification", "Meter unit", "Status"]);
   await expect(table.locator(".badge-green > span").first()).toBeVisible();
   await expect(table.locator("tbody .workspace-record-trigger").first()).toBeVisible();
   const styles = await table.evaluate(tableStyle);
@@ -33,19 +33,19 @@ test("Machines directory keeps management in details and remains readable on pho
     headers.map(header => Math.round(header.getBoundingClientRect().width)));
   expect(serialWidth).toBeLessThan(Math.min(...dataWidths));
   expect(Math.max(...dataWidths) - Math.min(...dataWidths)).toBeLessThanOrEqual(1);
-  const identifications = table.locator(":is(th, td):nth-child(3)");
+  const identifications = table.locator(":is(th, td):nth-child(4)");
   const idEdges = await identifications.evaluateAll(cells => cells.map(cell => {
     const style = getComputedStyle(cell);
     return { align: style.textAlign, padding: style.paddingRight, right: cell.getBoundingClientRect().right };
   }));
   expect(idEdges.every(edge => edge.align === "right" && edge.padding === idEdges[0].padding && edge.right === idEdges[0].right)).toBe(true);
-  for (const cell of await table.locator(":is(th, td):nth-child(4)").all()) await expect(cell).toHaveCSS("text-align", "center");
+  for (const cell of await table.locator(":is(th, td):nth-child(5)").all()) await expect(cell).toHaveCSS("text-align", "center");
 
   const longName = "Long named hydraulic excavator used for the north pier foundation";
   await page.getByRole("button", { name: "Add machine" }).click();
   const add = page.getByRole("dialog", { name: "Add Machine" });
   await add.getByLabel("Machine name").fill(longName);
-  await add.getByLabel("Machine type").fill("Excavator");
+  await add.getByLabel("Machine type").fill("Backhoe");
   await add.getByLabel("Registration / identification").fill("QA-EX-42");
   await add.getByLabel("Meter unit").selectOption("Hours");
   await add.getByRole("button", { name: "Save machine" }).click();
@@ -53,6 +53,7 @@ test("Machines directory keeps management in details and remains readable on pho
   await page.reload();
   const row = page.locator(".machinery-records-table tbody tr").filter({ hasText: longName });
   await expect(row).toContainText("QA-EX-42");
+  await expect(row.getByRole("cell", { name: "Backhoe", exact: true })).toBeVisible();
   await expect(row).toContainText("Hours");
   await expect(page.locator(".machines-page .record-table-frame > .pagination")).toContainText("machines");
   await expect(page.locator(".machinery-records-table .pagination").getByRole("button", { name: "Next page" })).toHaveCount(0);
@@ -66,10 +67,12 @@ test("Machines directory keeps management in details and remains readable on pho
   await row.getByRole("button", { name: `View ${longName}` }).click();
   const details = page.getByRole("dialog", { name: longName, exact: true });
   await expect(details).toContainText("QA-EX-42");
+  await expect(details).toContainText("Backhoe");
   await expect(details.getByRole("button", { name: "Edit record" })).toBeVisible();
   await details.getByRole("button", { name: "Edit record" }).click();
   const edit = page.getByRole("dialog", { name: "Edit Machine" });
   await edit.getByLabel("Registration / identification").fill("QA-EX-43");
+  await edit.getByLabel("Machine type").fill("Tracked backhoe");
   await edit.getByRole("button", { name: "Save changes" }).click();
   await page.reload();
   await expect(page.locator(".machinery-records-table tbody tr").filter({ hasText: longName })).toContainText("QA-EX-43");
@@ -91,13 +94,17 @@ test("Machines directory keeps management in details and remains readable on pho
 
   await page.getByPlaceholder("Search machines…").fill("QA-EX-43");
   await expect(row.locator("td").first()).toHaveText("1");
+  await page.getByPlaceholder("Search machines…").fill("Tracked backhoe");
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await expect(row.getByRole("cell", { name: "Tracked backhoe", exact: true })).toBeVisible();
   await page.getByPlaceholder("Search machines…").fill("no-such-machine");
   await expect(page.getByText("No matching records")).toBeVisible();
   await page.getByRole("button", { name: "Clear search and filters" }).click();
   await expect(page.locator(".machinery-records-table tbody tr").filter({ hasText: longName })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const cell of await table.locator(":is(th, td):nth-child(4)").all()) await expect(cell).toHaveCSS("text-align", "center");
+  for (const cell of await table.locator(":is(th, td):nth-child(5)").all()) await expect(cell).toHaveCSS("text-align", "center");
+  await expect(row.getByRole("cell", { name: "Tracked backhoe", exact: true })).toBeVisible();
   await expect(table.locator("tbody td:nth-child(2)").first()).toHaveCSS("font-weight", "700");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(page.locator(".machinery-records-table tbody tr").filter({ hasText: longName }).getByRole("button", { name: `View ${longName}` })).toBeVisible();
@@ -116,10 +123,12 @@ test("Machines directory keeps management in details and remains readable on pho
   await page.evaluate(() => localStorage.setItem("constat.appearance.v1", "dark"));
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(row.getByRole("cell", { name: "Tracked backhoe", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(page.locator(".machinery-records-table th").first()).toHaveCSS("background-color", "rgb(21, 22, 24)");
   await page.screenshot({ path: "/private/tmp/constat-machines-directory-mobile-dark.png", fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(row.getByRole("cell", { name: "Tracked backhoe", exact: true })).toBeVisible();
   await page.screenshot({ path: "/private/tmp/constat-machines-directory-desktop-dark.png", fullPage: true });
 });
 

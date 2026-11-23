@@ -8,13 +8,11 @@ import { Children, createContext, useContext, useEffect, useRef, useState } from
 import type { RefObject } from "react";
 import { flushSync } from "react-dom";
 import { clsx } from "clsx";
-import { useLegacyHistory, useTrackingDisplay, trackingFieldLabel, defaultRecordSupports, TrackingRecordValues, trackingRecordSummary, renameTrackingText } from "./tracking-display";
+import { useTrackingDisplay, trackingFieldLabel, defaultRecordSupports, TrackingRecordValues, renameTrackingText } from "./tracking-display";
 import { defaultExtraParameters } from "@/lib/default-tracking";
 import { EmptyIllustration, type EmptyIllustrationKind } from "./empty-illustration";
 import { interactionEase, useReducedMotion } from "./interaction-motion";
 import { recordListEmptyKind, type RecordListState } from "@/lib/record-list-state";
-import { type ReportCell } from "@/lib/operational-report";
-import { RegisterReportExport, reportCell, useRegisterReport, type RegisterReportOptions } from "./report-export";
 
 gsap.registerPlugin(useGSAP);
 const ExternalDialogContext = createContext<null | (() => () => void)>(null);
@@ -461,11 +459,9 @@ export function Table<T extends { id: string }>({
   recordNoun = "record",
   rowView,
   tableFooter,
-  report = {},
 }: {
   rows: T[];
-  columns: { id?: string; title: string; className?: string; role?: TableColumnRole; render: (row: T, index: number) => React.ReactNode;
-    exportValue?: (row: T, index: number) => ReportCell }[];
+  columns: { id?: string; title: string; className?: string; role?: TableColumnRole; render: (row: T, index: number) => React.ReactNode }[];
   className?: string;
   empty?: string;
   emptyDescription?: string;
@@ -478,16 +474,12 @@ export function Table<T extends { id: string }>({
   recordNoun?: string;
   rowView?: { label: (row: T) => string; open: (row: T) => void };
   tableFooter?: React.ReactNode;
-  report?: RegisterReportOptions;
 }) {
   const [page, setPage] = useState(0);
   const recordRegister = register || Boolean(recordList);
   const display=useTrackingDisplay();
-  const reportContext = useRegisterReport();
-  const earlierRecords = useLegacyHistory();
   const displayedColumns: typeof columns = showAdditionalFields && display && defaultExtraParameters(display.config).length && rows.some(row=>defaultRecordSupports(display,row as unknown as Record<string,unknown>))
-    ? [...columns.filter(c=>c.title!=="Actions"),{id:"tracking-values",title:"Additional fields",className:undefined,role:"data" as const,render:(row:T)=><TrackingRecordValues record={row as unknown as {trackingValues?:Record<string,string>}}/>,
-      exportValue: row => trackingRecordSummary(display, row as unknown as { trackingValues?: Record<string, string> })},...columns.filter(c=>c.title==="Actions")]
+    ? [...columns.filter(c=>c.title!=="Actions"),{id:"tracking-values",title:"Additional fields",className:undefined,role:"data" as const,render:(row:T)=><TrackingRecordValues record={row as unknown as {trackingValues?:Record<string,string>}}/>},...columns.filter(c=>c.title==="Actions")]
     : columns;
   const declaredColumns = displayedColumns.map(column => ({
     ...column,
@@ -496,17 +488,8 @@ export function Table<T extends { id: string }>({
   }));
   const tableColumns = recordRegister && !declaredColumns.some(column => column.role === "serial")
     ? [{ id: "record-serial", title: "Sl. No.", className: "work-serial", role: "serial" as const,
-      render: (_row: T, index: number) => index + 1, exportValue: undefined }, ...declaredColumns]
+      render: (_row: T, index: number) => index + 1 }, ...declaredColumns]
     : declaredColumns;
-  const reportExport = reportContext && !earlierRecords && recordRegister && report !== false
-    ? <RegisterReportExport options={report} makeSection={() => {
-      const visible = tableColumns.filter(column => column.role !== "actions");
-      return {
-        columns: visible.map(column => trackingFieldLabel(display, column.title)),
-        rows: rows.map((row, index) => visible.map(column => column.exportValue
-          ? column.exportValue(row, index) : reportCell(column.render(row, index)))),
-      };
-    }} /> : null;
   const count = Math.ceil(rows.length / pageSize);
   const current = Math.min(page, Math.max(0, count - 1));
   const emptyKind = recordList ? recordListEmptyKind(rows.length, recordList) : null;
@@ -528,7 +511,6 @@ export function Table<T extends { id: string }>({
   if (!rows.length)
     return (
       <div className={clsx("panel", recordRegister && "record-table-frame", className)}>
-        {reportExport}
         <Empty title={recordEmpty?.title ?? empty} description={recordEmpty?.description ?? emptyDescription}
           action={recordEmpty?.action ?? action} illustration={emptyKind && emptyKind !== "entries" ? undefined : illustration} />
         {recordRegister && footer}
@@ -536,7 +518,6 @@ export function Table<T extends { id: string }>({
     );
   return (
     <div className={clsx("panel table-panel", recordRegister && "record-table-frame", className)}>
-      {reportExport}
       <div className="table-scroll" tabIndex={recordRegister ? 0 : undefined}
         role={recordRegister ? "region" : undefined} aria-label={recordRegister ? "Records table" : undefined}>
         <table className="workspace-table">

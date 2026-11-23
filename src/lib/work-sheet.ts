@@ -20,6 +20,10 @@ export function workItemUnit(definition: CustomTrackingConfiguration) {
   return metricParameters(definition).find(field => field.id === WORK_QUANTITY)?.unit ?? "";
 }
 
+export function workEntryUnit(entry: CustomTrackingEntry) {
+  return entry.definition ? workItemUnit(entry.definition) : "";
+}
+
 export function workItemCurrentRate(events: WorkItemRateEvent[], definitionId: string, unit: string) {
   return events.filter(event => event.definitionId === definitionId && event.unit === unit)
     .toSorted((a, b) => b.effectiveAt.localeCompare(a.effectiveAt) || b.id.localeCompare(a.id))[0]?.rate;

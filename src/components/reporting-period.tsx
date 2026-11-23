@@ -135,8 +135,15 @@ function compactAppliedRange(from: string, to: string) {
   return `${start} – ${displayDate(to)}`;
 }
 
-export function ReportingDateRange({ label, includeToday = true }: { label?: string; includeToday?: boolean } = {}) {
-  const period = useReportingPeriod();
+export function ReportingDateRange({ label, includeToday = true, selection }: {
+  label?: string;
+  includeToday?: boolean;
+  selection?: Pick<ReportingContextValue, "period" | "setPeriod">;
+} = {}) {
+  const shared = useReportingPeriod();
+  const period = selection ? {
+    ...shared, ...selection, ...reportingRange(selection.period, shared.now, shared.minimumDate),
+  } : shared;
   const selected = selectedReportingRange(period.period, period);
   const isCustom = period.period.preset === "Custom";
   const [initialRange, setInitialRange] = useState<{ from: string; to: string } | null>(null);

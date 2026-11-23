@@ -24,7 +24,8 @@ import { RecordsPage } from "./records";
 import { DashboardStandingDateRange, useReportingPeriod } from "./reporting-period";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { RecordViewActions } from "./record-view-actions";
-import { machineAddedInRange } from "@/lib/machine-register";
+import { machineAddedInRange, machineRegisterValue } from "@/lib/machine-register";
+import { machineRegisterColumns } from "./machine-register-columns";
 import {
   Badge,
   Button,
@@ -62,8 +63,8 @@ function MachineDetails({
     >
       <dl className="details">
         <div>
-          <dt><TrackingFieldLabel label="Type"/></dt>
-          <dd>{machine.type}</dd>
+          <dt>Machine type</dt>
+          <dd>{machineRegisterValue(machine, "type")}</dd>
         </div>
         <div>
           <dt><TrackingFieldLabel label="Identification"/></dt>
@@ -368,28 +369,7 @@ function SupabaseMachineryPage({
               Add machine
             </Button> : undefined
           }
-          columns={[
-            { title: "Sl. No.", className: "work-serial", render: (_row, index) => index + 1 },
-            {
-              title: "Machine",
-              className: "machine-name-column",
-              render: (machine) => machine.name,
-            },
-            {
-              title: "Identification",
-              render: (machine) => machine.identification || "—",
-            },
-            {
-              title: "Meter unit",
-              className: "work-unit machine-meter-unit-column",
-              render: (machine) => machine.meterUnit || "—",
-            },
-            {
-              title: "Status",
-              className: "machine-status-column",
-              render: (machine) => <Badge>{machine.status}</Badge>,
-            },
-          ]}
+          columns={machineRegisterColumns((machine: Machine) => machine)}
         />
       )}
       {editing && (

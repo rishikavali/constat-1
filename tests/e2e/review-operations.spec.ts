@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { displayDate, shiftDay, today } from "../../src/lib/format";
 import type { Database } from "../../src/lib/models";
@@ -27,27 +28,46 @@ test("expense reports preserve filters and export beyond the visible page", asyn
   await page.getByRole("textbox", { name: "Search expenses…" }).fill("QA export");
   await expect(page.locator(".daily-expenses-table tbody tr")).toHaveCount(15);
   await expect(page.locator(".daily-expenses-table tfoot")).toContainText("₹160");
-  const exportButton = page.getByRole("button", { name: "Export", exact: true });
-  await exportButton.click();
+  await expect(page.getByRole("button", { name: "Export", exact: true })).toHaveCount(0);
+  await page.goto("/data");
+  await page.getByRole("combobox", { name: "Report", exact: true }).selectOption({ label: "Daily Expenses" });
+  await page.getByRole("button", { name: /Report date range/ }).click();
+  await page.getByRole("menuitem", { name: "Custom" }).click();
+  const range = page.getByRole("dialog", { name: "Custom date range" });
+  for (const field of ["From", "To"]) await range.getByLabel(field, { exact: true }).fill(today());
+  await range.getByRole("button", { name: "Apply" }).click();
+  const reportSearch = page.getByRole("textbox", { name: "Search report records" });
+  await reportSearch.fill("QA export");
+  const preview = page.getByRole("region", { name: "Report preview" });
+  await expect(preview.locator("dd")).toContainText(["Daily Expenses", "Residential Tower", displayDate(today()), "QA export", "16", "₹160"]);
+  const exportButton = page.getByRole("button", { name: "Export report", exact: true });
   const csvDownload = page.waitForEvent("download");
-  await page.getByRole("menuitem", { name: "CSV", exact: true }).click();
+  await exportButton.click();
   const csv = await readFile((await (await csvDownload).path())!, "utf8");
   expect(csv).toContain('"Daily Expenses"');
   expect(csv).toContain('"Site","Residential Tower');
   expect(csv).toContain(displayDate(today()));
-  expect(csv.match(/QA export/g)).toHaveLength(16);
+  expect(csv.split("\r\n").filter(line => /^"\d+",/.test(line))).toHaveLength(16);
   expect(csv).toContain(`"'=1+2 QA export"`);
   expect(csv).toContain("₹160");
   expect(csv).not.toContain("Other expense");
-  await exportButton.click();
+  const format = page.getByRole("combobox", { name: "Format", exact: true });
+  await format.selectOption("xlsx");
   const excelDownload = page.waitForEvent("download");
-  await page.getByRole("menuitem", { name: "Excel (.xlsx)" }).click();
+  await exportButton.click();
   const excel = await excelDownload;
   expect(excel.suggestedFilename()).toBe("daily-expenses.xlsx");
-  expect((await readFile((await excel.path())!)).subarray(0, 4).toString("hex")).toBe("504b0304");
-  await exportButton.click();
+  const file = (await excel.path())!;
+  const xml = execFileSync("unzip", ["-p", file, "xl/worksheets/sheet1.xml"], { encoding: "utf8" });
+  const strings = execFileSync("unzip", ["-p", file, "xl/sharedStrings.xml"], { encoding: "utf8" });
+  expect(strings).toContain("QA export 15");
+  expect(strings).toContain("₹160");
+  expect(strings).not.toContain("Other expense");
+  expect(xml.match(/<c r="A\d+"><v>\d+<\/v><\/c>/g)).toHaveLength(16);
+  expect(xml).not.toContain("<f>");
+  await format.selectOption("pdf");
   const openedReport = page.waitForEvent("popup");
-  await page.getByRole("menuitem", { name: "Print or save as PDF" }).click();
+  await page.getByRole("button", { name: "Print / Save as PDF" }).click();
   const printable = await openedReport;
   await expect(printable.getByRole("heading", { name: "Daily Expenses" })).toBeVisible();
   await expect(printable.locator("tbody tr:not(.report-total)")).toHaveCount(16);
@@ -56,6 +76,9 @@ test("expense reports preserve filters and export beyond the visible page", asyn
   await printable.emulateMedia({ media: "print" });
   await expect(printable.locator(".report-ending")).toHaveCSS("break-inside", "avoid");
   await printable.close();
+  await reportSearch.fill("missing expense entry");
+  await expect(preview).toContainText("No matching records.");
+  await expect(page.getByRole("button", { name: "Print / Save as PDF" })).toBeDisabled();
 });
 
 test("record attachments have a keyboard-close viewer with zoom, fit and download", async ({ page }) => {
@@ -82,11 +105,18 @@ test("record attachments have a keyboard-close viewer with zoom, fit and downloa
 
 test("daily report PDF uses the chosen site day and permitted sections", async ({ page }) => {
   await demo(page, "Employee");
+  await expect(page.getByRole("button", { name: "Daily report PDF" })).toHaveCount(0);
+  await page.goto("/data");
+  await expect(page.getByRole("combobox", { name: "Report", exact: true })).toHaveValue("daily");
+  await expect(page.getByRole("button", { name: "Export All Data" })).toHaveCount(0);
+  const chosenDay = shiftDay(today(), -1);
+  await page.getByRole("textbox", { name: "Report date", exact: true }).fill(displayDate(chosenDay));
+  await expect(page.getByRole("region", { name: "Report preview" })).toContainText(displayDate(chosenDay));
   const report = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Daily report PDF" }).click();
+  await page.getByRole("button", { name: "Print / Save as PDF" }).click();
   const printable = await report;
   await expect(printable.getByRole("heading", { name: "Daily site report" })).toBeVisible();
-  await expect(printable.locator("body")).toContainText(displayDate(today()));
+  await expect(printable.locator("body")).toContainText(displayDate(chosenDay));
   for (const title of ["Employee attendance", "Labour", "Work executed", "Machinery usage", "Work Diary"])
     await expect(printable.getByRole("heading", { name: title, exact: true })).toBeVisible();
   await expect(printable.locator("body")).not.toContainText(/₹|Rate|Total value/);

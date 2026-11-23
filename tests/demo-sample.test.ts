@@ -33,7 +33,7 @@ describe("browser-local sample day", () => {
     expect(report.workItems).toEqual([{
       id: `custom:${DEMO_EARTH_WORK_ID}`, label: "Earth Work",
       href: `/work-log?item=${DEMO_EARTH_WORK_ID}`,
-      totals: [{ unit: "m³", quantity: 12 }],
+      totals: [{ unit: "m³", quantity: 12 }], records: 1,
     }]);
     expect(report.diary?.values.works).toBe("Completed excavation for the pier footing.");
     expect(report.diary?.diaryPhotos).toEqual([expect.objectContaining({

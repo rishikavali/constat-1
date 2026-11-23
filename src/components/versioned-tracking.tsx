@@ -2,6 +2,7 @@
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { businessDay } from "@/lib/entry-edit-window";
 import { labourRegisterColumns } from "./records";
+import { machineRegisterColumns } from "./machine-register-columns";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -103,7 +104,8 @@ export function VersionedTrackingPage({
   const dated = datedTrackingIds.has(id);
   const workforceRegister = id === "labour";
   const workforceTableStyle = workforceRegister ? " work-value-table workforce-register-table labour-register-table" : "";
-  const machineryTableStyle = id === "machinery" || id === "diesel" ? " work-value-table versioned-machinery-table" : "";
+  const machineryTableStyle = id === "machinery" ? " machinery-records-table machinery-register-table work-value-table versioned-machinery-table"
+    : id === "diesel" ? " work-value-table versioned-machinery-table" : "";
   const periodEntries = entries.filter(entry => (!dated || inRange(entry.date, from, to)) &&
     (!machineIdFilter || entry.values.machineId === machineIdFilter));
   const visibleEntries = periodEntries
@@ -162,7 +164,8 @@ export function VersionedTrackingPage({
           { title: "Quantity", className: "numeric-column", render: (entry) =>
             entry.values.quantity?.trim() ? <strong>{number(Number(entry.values.quantity))}</strong> : "—" },
           { title: "Unit", className: "work-unit", render: (entry) => entry.definition.parameters.find((field) => field.id === "quantity")?.unit || "—" },
-        ] : id === "labour" ? labourRegisterColumns((entry: VersionedTrackingEntry) => ({
+        ] : id === "machinery" ? machineRegisterColumns((entry: VersionedTrackingEntry) => entry.values)
+          : id === "labour" ? labourRegisterColumns((entry: VersionedTrackingEntry) => ({
             date: entry.date,
             count: compatibleDailyLabour(entry) ? Number(entry.values.count) : undefined,
             notes: entry.values.notes,

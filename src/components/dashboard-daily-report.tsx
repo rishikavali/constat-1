@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { businessDay } from "@/lib/entry-edit-window";
-import { dailyReport, dailySiteOperationalReport } from "@/lib/daily-report";
+import { dailyReport } from "@/lib/daily-report";
 import { dailyRecordHref, datedWorkItemHref } from "@/lib/daily-report-navigation";
 import { displayDate, number, shiftDay } from "@/lib/format";
 import { machineryUsageEntries, machineryUsageForDate } from "@/lib/machinery-usage";
@@ -15,7 +15,6 @@ import type { CloudDomain } from "@/lib/supabase/operations";
 import { DiaryPhotoGallery } from "./diary-photo-gallery";
 import { useStore } from "./store";
 import { Button } from "./ui";
-import { ExportMenu } from "./report-export";
 
 export function DashboardDailyReport({ projectId, date, onDateChange, visibleTotalIds, totalsReady, totalsError }: {
   projectId: string;
@@ -76,12 +75,6 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
           <button type="button" className="btn btn-secondary" aria-label="Next day" onClick={() => onDateChange(shiftDay(date, 1))}><ChevronRight size={17} /></button>
           <button type="button" className="btn btn-secondary daily-report-today" onClick={() => onDateChange(businessDay())}>Today</button>
         </div>
-        {(report.canViewAttendance || report.canViewLabour || report.canViewWork || report.canViewMachinery || report.canViewDiary) &&
-          <ExportMenu pdfOnly label="Daily report PDF" makeReport={() => {
-            if (workStatus !== "ready" || ((report.canViewAttendance || report.canViewLabour) && workforceStatus !== "ready"))
-              throw new Error("Daily records are still unavailable. Try again after they load.");
-            return dailySiteOperationalReport(db, projectId, date, viewMetricIds);
-          }} />}
         <Link className="btn btn-secondary daily-report-customize" href="/dashboard/totals?section=daily">Customize</Link>
       </div>
     </header>

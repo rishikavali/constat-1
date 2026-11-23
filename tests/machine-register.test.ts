@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { machineAddedInRange } from "@/lib/machine-register";
+import { machineAddedInRange, machineRegisterValue } from "@/lib/machine-register";
 
 describe("machine register date filtering", () => {
   const first = "2026-11-08T18:20:00Z"; // 8 Nov in Kolkata
@@ -15,5 +15,11 @@ describe("machine register date filtering", () => {
     expect(machineAddedInRange(first, "2026-11-08", "2026-11-09")).toBe(true);
     expect(machineAddedInRange(second, "2026-11-08", "2026-11-09")).toBe(true);
     expect(machineAddedInRange(first, "", "")).toBe(true);
+  });
+
+  it("uses the saved machine type and leaves historical blanks unclassified", () => {
+    expect(machineRegisterValue({ name: "Excavator A", type: "Concrete mixer" }, "type")).toBe("Concrete mixer");
+    expect(machineRegisterValue({ name: "Tractor" }, "type")).toBe("—");
+    expect(machineRegisterValue({ name: "Tractor", type: " " }, "type")).toBe("—");
   });
 });

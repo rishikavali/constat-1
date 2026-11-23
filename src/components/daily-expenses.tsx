@@ -68,10 +68,9 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
         { title: "Date", render: entry => displayDate(entry.date) },
         { title: "Description", render: entry => entry.description },
         { title: "Amount (₹)", className: "work-numeric", render: entry => <strong>{money(entry.amount)}</strong> },
-        { title: "Bill", exportValue: entry => entry.photo ? "Attached" : "—", render: entry => entry.photo ?
+        { title: "Bill", render: entry => entry.photo ?
           <button type="button" className="work-item-open" onClick={() => setBill(entry.photo)}>Open bill</button> : "—" },
       ]}
-      report={{ totals: [["Total expenses", "", "", money(total), ""]] }}
       tableFooter={<tfoot><tr>
         <th scope="row" colSpan={3}>Total expenses</th>
         <td className="work-numeric">{money(total)}</td>

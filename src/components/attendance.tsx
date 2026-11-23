@@ -12,8 +12,8 @@ import { defaultExtraParameters, defaultMetricConfiguration, validateDefaultValu
 import { useLegacyHistory } from "./tracking-display";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { defaultTrackingValue } from "./tracking-display";
-import { employeeTypeOf, type TechnicalAttendance, type TechnicalEmployee } from "@/lib/models";
-import { createClient } from "@/lib/supabase/client";
+import { employeeTypeOf, type TechnicalAttendance } from "@/lib/models";
+import { useAttendanceRoster, type AttendancePerson } from "./attendance-roster";
 import { displayDate } from "@/lib/format";
 import { canWrite } from "@/lib/permissions";
 import { attendanceDays, type AttendanceDay } from "@/lib/attendance-days";
@@ -27,7 +27,6 @@ import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-per
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useReportEntryLink } from "./report-entry-link";
 import { withReportingPeriod } from "@/lib/reporting-period";
-type AttendancePerson = Pick<TechnicalEmployee, "id" | "name" | "designation" | "employeeType" | "status">;
 type AttendanceTablePerson = Pick<AttendancePerson, "id" | "name" | "designation" | "employeeType"> & { unavailable?: boolean };
 
 function attendancePersonOrder(a: AttendancePerson, b: AttendancePerson) {
@@ -79,40 +78,14 @@ export function AttendancePage({ projectId }: { projectId: string }) {
     }
   }, [employeeId]);
 
-  const { db, readOnly, role, mode: storeMode, repo, workspace, trackingViewMetricIds, trackingMetricIds } = useStore();
+  const { db, readOnly, role, trackingViewMetricIds, trackingMetricIds } = useStore();
   const needsRoster = role === "Employee" &&
     !(trackingViewMetricIds?.includes("employees") && trackingViewMetricIds?.includes("non-technical-employees"));
-  const [rosterRequest, setRosterRequest] = useState(0);
-  const rosterScope = `${workspace.authUser?.id ?? ""}:${projectId}`;
-  const [cloudRoster, setCloudRoster] = useState<{ scope: string; people: AttendancePerson[]; error: string } | null>(null);
-  useEffect(() => {
-    if (!needsRoster || storeMode !== "supabase") return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const { data, error } = await createClient().rpc("attendance_employee_roster", { target_project_id: projectId });
-        if (cancelled) return;
-        setCloudRoster({
-          scope: rosterScope,
-          people: (data ?? []).map(row => ({
-            id: row.id,
-            name: row.name,
-            designation: row.designation,
-            employeeType: row.employee_type === "non_technical" ? "Non-Technical" : "Technical",
-            status: row.status === "active" ? "Active" : "Inactive",
-          })),
-          error: error?.message ?? "",
-        });
-      } catch (error) {
-        if (!cancelled) setCloudRoster({ scope: rosterScope, people: [], error: error instanceof Error ? error.message : "Could not load employees." });
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [needsRoster, storeMode, projectId, rosterScope, rosterRequest]);
-  const rosterLoading = needsRoster && storeMode === "supabase" && cloudRoster?.scope !== rosterScope;
-  const rosterError = needsRoster && storeMode === "supabase" && cloudRoster?.scope === rosterScope ? cloudRoster.error : "";
+  const roster = useAttendanceRoster(projectId, needsRoster);
+  const rosterLoading = roster.loading;
+  const rosterError = roster.error;
   const people: AttendancePerson[] = needsRoster
-    ? storeMode === "supabase" ? cloudRoster?.scope === rosterScope ? cloudRoster.people : [] : repo.attendanceRoster(projectId)
+    ? roster.people
     : (employeeId ? projectVersionedEntries(db).employees : db.employees).filter(employee => employee.projectId === projectId);
   const { from, to, outsideBoundary, minimumDate, period } = useReportingPeriod();
   const attendanceRecords = employeeId
@@ -202,7 +175,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
           ]}
         />
       </div>
-      {mode === "view" && (rosterLoading ? <p role="status">Loading attendance details…</p> : rosterError ? <p role="alert">Attendance details could not be loaded: {rosterError} <Button variant="secondary" onClick={() => { setCloudRoster(null); setRosterRequest(value => value + 1); }}>Retry</Button></p> : <>
+      {mode === "view" && (rosterLoading ? <p role="status">Loading attendance details…</p> : rosterError ? <p role="alert">Attendance details could not be loaded: {rosterError} <Button variant="secondary" onClick={roster.retry}>Retry</Button></p> : <>
         <AttendanceDayView projectId={projectId} date={date} entries={selected} people={people}
           rosterKnown={fullRoster && date === businessDay()} />
         <RecordViewActions record={{ date }} onClose={() => setMode("list")}
@@ -212,7 +185,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
         key={`${projectId}:${employeeId}:${individualDate}`}
         date={individualDate} employeeName={employeeName} entry={individualMark} editable={canEdit}
         onClose={() => setIndividualDate(null)} />}
-      {mode === "mark" && <Modal open title={selected.length ? "Edit attendance" : "Mark attendance"} onBeforeClose={beforeMarkClose} onClose={closeMark} className="attendance-mark-modal">{rosterLoading ? <p role="status">Loading employees…</p> : rosterError ? <p role="alert">Employees could not be loaded: {rosterError} <Button variant="secondary" onClick={() => { setCloudRoster(null); setRosterRequest(value => value + 1); }}>Retry</Button></p> : <DailyAttendance
+      {mode === "mark" && <Modal open title={selected.length ? "Edit attendance" : "Mark attendance"} onBeforeClose={beforeMarkClose} onClose={closeMark} className="attendance-mark-modal">{rosterLoading ? <p role="status">Loading employees…</p> : rosterError ? <p role="alert">Employees could not be loaded: {rosterError} <Button variant="secondary" onClick={roster.retry}>Retry</Button></p> : <DailyAttendance
         key={`${projectId}:${date}`}
         projectId={projectId}
         date={date}

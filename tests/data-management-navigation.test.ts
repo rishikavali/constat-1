@@ -33,13 +33,12 @@ beforeEach(() => {
   session.role = "Super Admin";
 });
 
-describe("legacy Data Management route", () => {
-  it("does not render the retired cloud screen while redirecting registered users", () => {
-    const html = renderToStaticMarkup(createElement(AuthGuard, null, createElement("p", null, "Private data page")));
-    expect(html).toContain("Opening ConStat…");
-    expect(html).not.toContain("Private data page");
-    session.path = "/help/about-your-data";
-    expect(renderToStaticMarkup(createElement(AuthGuard, null, createElement("p", null, "About your data")))).toContain("About your data");
+describe("Data Management access", () => {
+  it("renders the report page for approved registered users without demo backup controls", () => {
+    const html = renderToStaticMarkup(createElement(AuthGuard, null, createElement(DataManagement)));
+    expect(html).toContain("Data Management");
+    expect(html).toContain("Select a site to configure a report.");
+    expect(html).not.toContain("Export All Data");
   });
 
   it("keeps the isolated demo backup tools available at the old route", () => {
@@ -49,11 +48,12 @@ describe("legacy Data Management route", () => {
     expect(renderToStaticMarkup(createElement(DataManagement))).toContain("Load Sample Data");
   });
 
-  it("does not expose the demo backup page to Employee accounts", () => {
+  it("allows employees to reach Data Management without gaining backup access", () => {
     session.mode = "demo";
     session.role = "Employee";
     const html = renderToStaticMarkup(createElement(AuthGuard, null, createElement(DataManagement)));
-    expect(html).toContain("Opening ConStat…");
+    expect(html).toContain("Data Management");
     expect(html).not.toContain("Export All Data");
+    expect(html).not.toContain("Import Data");
   });
 });

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/supabase/database.types";
 import { createLocalOwnerFixture } from "./local-owner-fixture";
@@ -67,6 +68,19 @@ test("registered employee categories keep separate view and edit grants", async 
     const active = employeePage.getByRole("region", { name: "Current active employees" });
     await expect(active.locator("dd")).toHaveText(["—", "1", "1"]);
     await expect(active.getByRole("link", { name: "View active technical employees" })).toHaveCount(0);
+
+    await employeePage.goto(new URL("/data", page.url()).href);
+    const reportChoice = employeePage.getByRole("combobox", { name: "Report", exact: true });
+    await expect(reportChoice.locator("option")).toHaveText(["Employees"]);
+    await expect(employeePage.getByRole("button", { name: "Export All Data" })).toHaveCount(0);
+    await expect(employeePage.getByRole("combobox", { name: "Category" }).locator("option")).toHaveText(["All", "Non-technical"]);
+    const preview = employeePage.getByRole("region", { name: "Report preview" });
+    await expect(preview.locator("dd")).toHaveText(["Employees", "Workforce access QA sample site — Disposable local", "Current roster", "1"]);
+    const download = employeePage.waitForEvent("download");
+    await employeePage.getByRole("button", { name: "Export report" }).click();
+    const csv = await readFile((await (await download).path())!, "utf8");
+    expect(csv).toContain('"Non-technical access fixture"');
+    expect(csv).not.toContain('"Technical access fixture"');
 
     expect((await owner.from("project_memberships").update({
       tracking_view_metric_ids: ["employees", "non-technical-employees"], tracking_metric_ids: ["employees"],

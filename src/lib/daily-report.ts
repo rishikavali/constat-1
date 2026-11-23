@@ -1,13 +1,13 @@
 import { savedAttendanceMarks } from "./attendance-overview";
 import { displayDate, number } from "./format";
 import { machineryUsageEntries, machineryUsageForDate } from "./machinery-usage";
-import type { OperationalReport } from "./operational-report";
+import type { OperationalReport, ReportMeasure } from "./operational-report";
 import { workforceLabourDays } from "./workforce-overview";
 import type { Database } from "./models";
 import { permittedTrackingItems } from "./tracking-access";
 import { workspaceTrackingItems } from "./tracking-workspace";
 import { visibleWorkItems } from "./work-item-selection";
-import { workItemTotals } from "./work-sheet";
+import { workItemSummaryForRange } from "./work-sheet";
 
 export function dailyReport(db: Database, projectId: string, date: string, viewMetricIds: readonly string[] | null) {
   const allowed = new Set(permittedTrackingItems(workspaceTrackingItems(db, projectId), viewMetricIds).map(item => item.id));
@@ -19,8 +19,8 @@ export function dailyReport(db: Database, projectId: string, date: string, viewM
     : null;
   const visibleItems = visibleWorkItems(db, projectId, viewMetricIds);
   const workItems = visibleItems.flatMap(item => {
-    const totals = workItemTotals(item.definition, db.customTrackingEntries, date);
-    return totals.length ? [{ id: item.id, label: item.label, href: item.href, totals }] : [];
+    const { totals, records } = workItemSummaryForRange(item.definition, db.customTrackingEntries, date, date);
+    return totals.length ? [{ id: item.id, label: item.label, href: item.href, totals, records }] : [];
   });
   const diary = allowed.has("daily-work-notes")
     ? db.defaultTrackingEntries
@@ -44,10 +44,21 @@ export function dailyReport(db: Database, projectId: string, date: string, viewM
 }
 
 export function dailySiteOperationalReport(db: Database, projectId: string, date: string,
-  viewMetricIds: readonly string[] | null): OperationalReport {
+  viewMetricIds: readonly string[] | null): OperationalReport & { measures: ReportMeasure[] } {
   const report = dailyReport(db, projectId, date, viewMetricIds);
   const project = db.projects.find(row => row.id === projectId);
   const sections: OperationalReport["sections"] = [];
+  const measures: ReportMeasure[] = [];
+  let recordCount = report.diary ? 1 : 0;
+  if (report.attendance) {
+    recordCount += report.attendance.present + report.attendance.absent;
+    measures.push({ label: "Present", quantity: report.attendance.present, unit: "people" },
+      { label: "Absent", quantity: report.attendance.absent, unit: "people" });
+  }
+  if (report.labour !== null) {
+    recordCount += 1;
+    measures.push({ label: "Labour count", quantity: report.labour, unit: "workers" });
+  }
   if (report.canViewAttendance) sections.push({
     title: "Employee attendance", columns: ["Attendance", "Employees"],
     rows: report.attendance ? [["Present", report.attendance.present], ["Absent", report.attendance.absent]] : [["Attendance", "Not recorded"]],
@@ -55,19 +66,30 @@ export function dailySiteOperationalReport(db: Database, projectId: string, date
   if (report.canViewLabour) sections.push({ title: "Labour", columns: ["Measure", "Workers"],
     rows: [["Labour count", report.labour ?? "Not recorded"]] });
   if (report.canViewWork) {
-    const rows = report.workItems.flatMap(item => item.totals.map(total => [item.label, number(total.quantity), total.unit]));
+    const rows = report.workItems.flatMap(item => {
+      recordCount += item.records;
+      return item.totals.map(total => {
+        measures.push({ label: "Work executed", ...total });
+        return [item.label, number(total.quantity, 6), total.unit];
+      });
+    });
     sections.push({ title: "Work executed", columns: ["Work item", "Quantity", "Unit"],
       rows: rows.length ? rows : [["Not recorded", "", ""]] });
   }
   if (report.canViewMachinery) {
     const used = machineryUsageForDate(db, projectId, date);
-    const saved = machineryUsageEntries(db, projectId).some(row => row.date === date);
+    const saved = machineryUsageEntries(db, projectId).filter(row => row.date === date);
+    recordCount += saved.length;
+    for (const row of used) {
+      const unit = row.values.unit === "Hours" ? "h" : "km";
+      measures.push({ label: "Machine usage", quantity: Number(row.values.quantity), unit });
+    }
     sections.push({ title: "Machinery usage", columns: ["Machine", "Usage", "Unit"],
       rows: used.length ? used.map(row => [row.values.machineName, number(Number(row.values.quantity)), row.values.unit === "Hours" ? "h" : "km"])
-        : [[saved ? "No machines marked used" : "Not recorded", "", ""]] });
+        : [[saved.length ? "No machines marked used" : "Not recorded", "", ""]] });
   }
   if (report.canViewDiary) sections.push({ title: "Work Diary", columns: ["Works executed", "General remarks"],
     rows: [[report.diary?.values.works || (report.diary ? "—" : "Not recorded"), report.diary?.values.remarks || "—"]] });
   return { title: "Daily site report", site: project ? `${project.name} — ${project.location}` : "Selected site",
-    period: displayDate(date), sections };
+    period: displayDate(date), recordCount, sections, measures };
 }
