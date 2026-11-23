@@ -27,7 +27,7 @@ test.beforeEach(async ({ page }) => {
     });
     db.defaultTrackingEntries = db.defaultTrackingEntries.filter(row => row.metricId !== "daily-machinery-usage");
     db.defaultTrackingEntries.push(
-      usage("qa-hours", date, rig.id, rig.name, "Hours", "10"),
+      { ...usage("qa-hours", date, rig.id, rig.name, "", "10"), meterUnit: "Hours" },
       usage("qa-km", yesterday, rig.id, rig.name, "Kilometres", "120"),
       usage("qa-zero", date, mixer.id, mixer.name, "Hours", "0"),
       usage("qa-missing-machine", yesterday, "removed-machine", "Retired site rig", "Hours", "4"),
@@ -110,7 +110,16 @@ test("machine type search, details, forms and report exports use the linked mach
     await register.getByRole("button", { name: /View/ }).first().press("Enter");
     const details = page.getByRole("dialog", { name: new RegExp(title) });
     await expect(details).toContainText("Long-reach tracked loader");
-    await details.getByRole("button", { name: "Close", exact: true }).last().click();
+    if (reportId === "daily-machinery-usage") {
+      await expect(details).toContainText("10 h");
+      await details.getByRole("button", { name: "Edit record", exact: true }).click();
+      const edit = page.getByRole("dialog", { name: "Edit usage", exact: true });
+      await expect(edit.getByText("Saved direct usage: 10 h. Enter meter readings to replace it.")).toBeVisible();
+      await expect(edit.getByLabel("Opening meter (h)")).toBeVisible();
+      await edit.getByRole("button", { name: "Cancel", exact: true }).click();
+    } else {
+      await details.getByRole("button", { name: "Close", exact: true }).last().click();
+    }
 
     await page.getByRole("button", { name: action, exact: true }).click();
     const form = page.getByRole("dialog", { name: action, exact: true });

@@ -327,7 +327,7 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
       {duplicate && <div className="machinery-entry-duplicate" role="alert">This machine already has a record for {displayDate(date)}.
         {duplicateSheet && <button type="button" onClick={() => onOpenExisting({ ...duplicateSheet,
           focusRecordId: duplicateSheet.rows.find(row => row.values.machineId === draft.machineId)?.id })}>View existing record</button>}</div>}
-      {draft.saved?.values.method === "Direct entry" && <p className="hint">Saved direct usage: {quantityLabel(draft.saved.values.quantity)} {unitLabel(draft.saved.values.unit)}. Enter meter readings to replace it.</p>}
+      {draft.saved?.values.method === "Direct entry" && <p className="hint">Saved direct usage: {usageText(draft.saved)}. Enter meter readings to replace it.</p>}
       {!machines.some(machine => machine.status === "Active") && !sheet && <p className="hint">No active machines. Add machines in Machinery before recording usage.</p>}
       <div className="machinery-form-result" aria-live="polite"><strong>Calculated usage</strong>
         <output>{meterUsage === null || !draft.unit ? "—" : `${number(meterUsage, 6)} ${unitLabel(draft.unit)}`}</output></div>
