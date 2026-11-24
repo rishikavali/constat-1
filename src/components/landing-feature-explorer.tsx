@@ -195,7 +195,6 @@ export function LandingFeatureExplorer() {
       <header className={styles.heading}>
         <span className="eyebrow">WHAT CONSTAT TRACKS</span>
         <h2 id="tracking-features-title" className="landing-section-title">Everything on site. One place.</h2>
-        <p>Explore what your team can record—and what you can review.</p>
       </header>
       <LandingTabs
         label="Tracking areas"

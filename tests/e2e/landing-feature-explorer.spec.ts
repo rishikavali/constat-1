@@ -119,13 +119,15 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
       "See work, resource usage and expenses.",
     ]);
     const featureTitleSize = width <= 740 ? 24 : 30;
-    await expectTypography(featureTitle, featureTitleSize, featureTitleSize * 1.25, 500);
-    await expectTypography(howTitle, featureTitleSize, featureTitleSize * 1.25, 500);
+    const referenceWeight = await whyPanel.getByRole("heading").evaluate(element => Number(getComputedStyle(element).fontWeight));
+    expect(referenceWeight).toBe(550);
+    await expectTypography(featureTitle, featureTitleSize, featureTitleSize * 1.25, referenceWeight);
+    await expectTypography(howTitle, featureTitleSize, featureTitleSize * 1.25, referenceWeight);
     if (width === 1512 || mobile) {
       await expectTypography(how.locator("p"), 14, 23.8, 400);
       await expectTypography(how.getByRole("heading", { level: 3 }), 17, 25.5, 650);
     }
-    await expectTypography(main.locator("#features > header p"), 14, 23.8, 400);
+    await expect(main.getByText("Explore what your team can record—and what you can review.", { exact: true })).toHaveCount(0);
     await expectTypography(main.getByText("Make it work your way.", { exact: true }), 14, 23.8, 500);
     const heroAction = hero.getByRole("link", { name: "Start tracking your site", exact: true });
     const demoAction = hero.getByRole("link", { name: "Explore demo", exact: true });
@@ -319,10 +321,8 @@ for (const width of [1440, 1280, 1001, 1000, 741, 740, 390, 320]) {
     await expect(first.locator("svg")).toHaveCSS("width", "18px");
 
     const heading = await section.locator(":scope > header h2").boundingBox();
-    const description = await section.locator(":scope > header p").boundingBox();
     const tablist = await tabs.boundingBox();
-    expect(description!.y - heading!.y - heading!.height).toBeCloseTo(8, 0);
-    expect(tablist!.y - description!.y - description!.height).toBeCloseTo(24, 0);
+    expect(tablist!.y - heading!.y - heading!.height).toBeCloseTo(24, 0);
     expect(tablist!.x).toBeCloseTo(heading!.x, 1);
     expect(tablist!.width).toBeCloseTo(heading!.width, 1);
     expect(await tabs.evaluate(strip => strip.scrollWidth > strip.clientWidth)).toBe(scrollable);
@@ -351,21 +351,26 @@ for (const width of [1440, 1280, 1001, 1000, 741, 740, 390, 320]) {
       getComputedStyle(explorer.firstElementChild!, "::before").height,
       getComputedStyle(explorer.lastElementChild!, "::after").height,
     ])).toEqual(["1px", "1px"]);
-    const dividerGaps = await section.evaluate(explorer => {
-      const heading = explorer.firstElementChild!;
+    const { dividerGaps, eyebrowGaps } = await section.evaluate(explorer => {
+      const featureHeading = explorer.firstElementChild!;
+      const howSection = explorer.nextElementSibling!;
       const customization = explorer.lastElementChild!;
-      const featureEyebrow = heading.querySelector(".eyebrow")!;
-      const howEyebrow = explorer.nextElementSibling!.querySelector(".eyebrow")!;
-      const firstDivider = getComputedStyle(heading, "::before");
+      const featureEyebrow = featureHeading.querySelector(".eyebrow")!.getBoundingClientRect();
+      const howEyebrow = howSection.querySelector(".eyebrow")!.getBoundingClientRect();
+      const firstDivider = getComputedStyle(featureHeading, "::before");
       const secondDivider = getComputedStyle(customization, "::after");
-      const firstDividerBottom = heading.getBoundingClientRect().top + parseFloat(firstDivider.top) + parseFloat(firstDivider.height);
+      const firstDividerBottom = featureHeading.getBoundingClientRect().top + parseFloat(firstDivider.top) + parseFloat(firstDivider.height);
       const secondDividerBottom = customization.getBoundingClientRect().bottom - parseFloat(secondDivider.bottom);
-      return [
-        featureEyebrow.getBoundingClientRect().top - firstDividerBottom,
-        howEyebrow.getBoundingClientRect().top - secondDividerBottom,
-      ];
+      return {
+        dividerGaps: [featureEyebrow.top - firstDividerBottom, howEyebrow.top - secondDividerBottom],
+        eyebrowGaps: [
+          featureHeading.querySelector("h2")!.getBoundingClientRect().top - featureEyebrow.bottom,
+          howSection.querySelector("h2")!.getBoundingClientRect().top - howEyebrow.bottom,
+        ],
+      };
     });
     for (const gap of dividerGaps) expect(gap).toBeCloseTo(width <= 740 ? 32 : 52, 0);
+    for (const gap of eyebrowGaps) expect(gap).toBeCloseTo(10, 1);
 
     for (const [label, ...content] of samples) {
       const tab = tabs.getByRole("tab", { name: label });
