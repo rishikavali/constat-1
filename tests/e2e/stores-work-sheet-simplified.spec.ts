@@ -7,7 +7,7 @@ async function demo(page: Page, width = 1440, role = "Super Admin") {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
   await page.goto("/demo-login");
   await page.getByRole("button", { name: `Explore as ${role}` }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(role === "Employee" ? /\/on-site$/ : /\/dashboard$/);
 }
 
 async function addStoreItem(page: Page, name: string, status = "Active") {
@@ -193,17 +193,24 @@ test("employee drill-downs keep quantities visible and exclude valuation and ite
     localStorage.setItem(key, JSON.stringify(accounts));
   });
   await page.goto("/work-activities");
-  const summary = page.locator(".work-log-summary");
-  await expect(summary.getByRole("heading", { name: "Work Sheet" })).toBeVisible();
-  await expect(summary.getByText("Rate (₹/unit)")).toHaveCount(0);
-  await expect(summary.getByText("Total value of work recorded")).toHaveCount(0);
-  await summary.getByRole("link", { name: "Earth Work", exact: true }).click();
+  await expect(page).toHaveURL(/\/on-site\?access=summary$/);
+  const onSite = page.getByRole("region", { name: "On site", exact: true });
+  await onSite.getByRole("link", { name: "Earth Work", exact: true }).click();
   await expect(page.locator(".work-sheet-register").getByRole("cell", { name: "Earth Work", exact: true })).toBeVisible();
+  await expect(page.getByText("Rate (₹/unit)", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Total value of work recorded", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "← Daily report", exact: true })).toHaveAttribute("href", /^\/on-site\?/);
   await expect(page.getByRole("button", { name: /Add work item|Manage work items/ })).toHaveCount(0);
 });
 
 test("a summary rate control opens the authorized rate editor with the selected period", async ({ page }) => {
   await demo(page);
+  await page.evaluate(() => {
+    const key = "constat.database.v1";
+    const db = JSON.parse(localStorage.getItem(key)!);
+    db.workItemRateEvents = [];
+    localStorage.setItem(key, JSON.stringify(db));
+  });
   await page.goto("/work-activities");
   await setReportingPreset(page, "7 days");
   const sheet = page.getByRole("region", { name: "Work Sheet", exact: true });
