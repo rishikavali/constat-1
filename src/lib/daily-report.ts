@@ -45,7 +45,8 @@ export function dailyReport(db: Database, projectId: string, date: string, viewM
   };
 }
 
-export function dailyReportActivity(db: Database, projectId: string, date: string, viewMetricIds: readonly string[] | null) {
+export function dailyReportActivity(db: Database, projectId: string, date: string, viewMetricIds: readonly string[] | null,
+  fleetNames?: ReadonlyMap<string, string>) {
   const { diary, ...report } = dailyReport(db, projectId, date, viewMetricIds);
   const machines = report.canViewMachinery ? siteMachineRecords(db, projectId, viewMetricIds) : undefined;
   const used = report.canViewMachinery ? machineryUsageForDate(db, projectId, date) : [];
@@ -56,7 +57,7 @@ export function dailyReportActivity(db: Database, projectId: string, date: strin
     machinery: used.map(row => ({
       id: row.id,
       machineId: row.values.machineId,
-      name: machineIdentity(machines?.get(row.values.machineId)?.values, row.values.machineName).name,
+      name: machineIdentity(machines?.get(row.values.machineId)?.values, row.values.machineName, fleetNames?.get(row.values.machineId)).name,
       type: machineRegisterValue(machines?.get(row.values.machineId)?.values, "type"),
       quantity: Number(row.values.quantity),
       unit: machineryUsageUnitLabel(savedMachineryUsageUnit(row)) || "—",
@@ -67,7 +68,7 @@ export function dailyReportActivity(db: Database, projectId: string, date: strin
 export type DailyReportActivity = ReturnType<typeof dailyReportActivity>;
 
 export function dailySiteOperationalReport(db: Database, projectId: string, date: string,
-  viewMetricIds: readonly string[] | null): OperationalReport & { measures: ReportMeasure[] } {
+  viewMetricIds: readonly string[] | null, fleetNames?: ReadonlyMap<string, string>): OperationalReport & { measures: ReportMeasure[] } {
   const report = dailyReport(db, projectId, date, viewMetricIds);
   const project = db.projects.find(row => row.id === projectId);
   const sections: OperationalReport["sections"] = [];
@@ -110,7 +111,8 @@ export function dailySiteOperationalReport(db: Database, projectId: string, date
     }
     measures.push({ label: "Machines used", quantity: new Set(used.map(row => row.values.machineId)).size });
     sections.push({ title: "Machinery usage", columns: ["Machine", machineTypeField.title, "Usage", "Unit"],
-      rows: used.length ? used.map(row => [machineIdentityText(machines.get(row.values.machineId)?.values, row.values.machineName),
+      rows: used.length ? used.map(row => [machineIdentityText(machines.get(row.values.machineId)?.values, row.values.machineName,
+        fleetNames?.get(row.values.machineId)),
         machineRegisterValue(machines.get(row.values.machineId)?.values, "type"),
         number(Number(row.values.quantity), 6), machineryUsageUnitLabel(savedMachineryUsageUnit(row)) || "—"])
         : [[saved.length ? "No machines marked used" : "Not recorded", "", "", ""]] });

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { searchSites, siteDirectoryPage, sitesInTab, type SiteDirectoryTab } from "@/lib/my-sites-directory";
 import { useTabMotion } from "./interaction-motion";
@@ -16,25 +16,36 @@ export type SiteDirectoryRow = {
   startDate: string;
 };
 
-export function MySitesDirectory({ sites, currentSiteId, isAdmin, onAddSite, addSiteDisabled, onSelectSite, renderManagement, afterDirectory }: {
+const pageSize = 15;
+
+export function MySitesDirectory({ sites, currentSiteId, isAdmin, subscriptionSiteId, onAddSite, addSiteDisabled, onSelectSite, renderManagement, afterDirectory }: {
   sites: SiteDirectoryRow[];
   currentSiteId: string;
   isAdmin: boolean;
+  subscriptionSiteId?: string;
   onAddSite?: () => void;
   addSiteDisabled?: boolean;
   onSelectSite: (site: SiteDirectoryRow) => void;
   renderManagement: (site: SiteDirectoryRow) => ReactNode;
   afterDirectory?: ReactNode;
 }) {
-  const [tab, setTab] = useState<SiteDirectoryTab>("active");
+  const [tab, setTab] = useState<SiteDirectoryTab>(() =>
+    sites.find(site => site.id === subscriptionSiteId)?.status.toLowerCase() === "completed" ? "completed" : "active");
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(() => {
+    const index = sitesInTab(sites, tab).findIndex(site => site.id === subscriptionSiteId);
+    return Math.max(0, Math.floor(index / pageSize));
+  });
+  useEffect(() => {
+    if (subscriptionSiteId) {
+      document.getElementById(`subscription-${subscriptionSiteId}`)?.scrollIntoView({ block: "center" });
+    }
+  }, [subscriptionSiteId]);
   const tabsRef = useTabMotion(tab);
   const activeSites = sitesInTab(sites, "active");
   const completedSites = sitesInTab(sites, "completed");
   const categorySites = tab === "active" ? activeSites : completedSites;
   const matchingSites = searchSites(categorySites, search);
-  const pageSize = 15;
   const currentPage = siteDirectoryPage(matchingSites.length, page, pageSize);
   const visibleSites = matchingSites.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   const pageCount = Math.ceil(matchingSites.length / pageSize);

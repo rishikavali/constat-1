@@ -55,6 +55,24 @@ describe("machine history presentation", () => {
     expect(machineryUsageTotals(db, site, "", "")[0].machineName).toBe("gfhjk");
     expect(machineIdentity(undefined, "").name).toBe("Historical machine");
   });
+
+  it("uses authorized fleet names for usage-only views and reports without exposing machine details", () => {
+    const { db, machine, site, entry } = fixture();
+    const viewIds = ["daily-machinery-usage"];
+    const fleetNames = new Map([[machine.id, "Swaraj"]]);
+    expect(dailyReportActivity(db, site, entry.date, viewIds, fleetNames).machinery)
+      .toMatchObject([{ name: "Swaraj", type: "—", quantity: 2, unit: "h" }]);
+    expect(dailySiteOperationalReport(db, site, entry.date, viewIds, fleetNames).sections.find(row => row.title === "Machinery usage")?.rows)
+      .toEqual([["Swaraj\nRecorded as gfhjk", "—", "2", "h"]]);
+    for (const search of ["Swaraj", "gfhjk"]) {
+      const report = prepareSiteReport({ db, projectId: site, viewIds, fleetNames }, {
+        id: "daily-machinery-usage", from: "", to: "", period: "All time", filterId: machine.id, search,
+      })!;
+      expect(report.choices).toEqual([{ id: machine.id, label: "Swaraj" }]);
+      expect(report.report.recordCount).toBe(1);
+      expect(report.report.sections[0].rows[0].slice(2)).toEqual(["Swaraj\nRecorded as gfhjk", "—", "56", "58", "2 h"]);
+    }
+  });
 });
 
 describe("previous machinery closing reference", () => {

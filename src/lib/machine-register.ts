@@ -20,14 +20,14 @@ export function machineRegisterValue(machine: MachineRegisterValues | undefined,
 }
 
 /** Display the current identity without rewriting the label saved on an entry. */
-export function machineIdentity(machine: MachineRegisterValues | undefined, recordedName?: string) {
+export function machineIdentity(machine: MachineRegisterValues | undefined, recordedName?: string, fleetName?: string) {
   const saved = recordedName?.trim();
-  const name = machine?.name?.trim() || saved || "Historical machine";
+  const name = machine?.name?.trim() || fleetName?.trim() || saved || "Historical machine";
   return { name, recordedName: saved && saved !== name ? saved : undefined };
 }
 
-export function machineIdentityText(machine: MachineRegisterValues | undefined, recordedName?: string) {
-  const identity = machineIdentity(machine, recordedName);
+export function machineIdentityText(machine: MachineRegisterValues | undefined, recordedName?: string, fleetName?: string) {
+  const identity = machineIdentity(machine, recordedName, fleetName);
   return identity.recordedName ? `${identity.name}\nRecorded as ${identity.recordedName}` : identity.name;
 }
 

@@ -27,7 +27,7 @@ test.beforeEach(async ({ page }) => {
     });
     db.defaultTrackingEntries = db.defaultTrackingEntries.filter(row => row.metricId !== "daily-machinery-usage");
     db.defaultTrackingEntries.push(
-      { ...usage("qa-hours", date, rig.id, rig.name, "", "10"), meterUnit: "Hours" },
+      { ...usage("qa-hours", date, rig.id, "Former Excavator", "", "10"), meterUnit: "Hours" },
       usage("qa-km", yesterday, rig.id, rig.name, "Kilometres", "120"),
       usage("qa-zero", date, mixer.id, mixer.name, "Hours", "0"),
       usage("qa-missing-machine", yesterday, "removed-machine", "Retired site rig", "Hours", "4"),
@@ -107,11 +107,20 @@ test("machine type search, details, forms and report exports use the linked mach
     await page.getByPlaceholder("Search records…").fill("long-reach tracked");
     await expect(register.getByRole("cell", { name: "Long-reach tracked loader", exact: true }).first()).toBeVisible();
     await expect(register).not.toContainText("Concrete Mixer 01");
+    if (reportId === "daily-machinery-usage") {
+      await page.getByPlaceholder("Search records…").fill("Former Excavator");
+      await expect(register.getByRole("row").last()).toContainText("Excavator 01");
+      await expect(register.getByText("Recorded as Former Excavator")).toBeVisible();
+      await expect(register.getByRole("row")).toHaveCount(2);
+      await page.getByPlaceholder("Search records…").fill("Excavator 01");
+      await expect(register.getByRole("row")).toHaveCount(3);
+    }
     await register.getByRole("button", { name: /View/ }).first().press("Enter");
     const details = page.getByRole("dialog", { name: new RegExp(title) });
     await expect(details).toContainText("Long-reach tracked loader");
     if (reportId === "daily-machinery-usage") {
       await expect(details).toContainText("10 h");
+      await expect(details).toContainText("Recorded as Former Excavator");
       await details.getByRole("button", { name: "Edit record", exact: true }).click();
       const edit = page.getByRole("dialog", { name: "Edit usage", exact: true });
       await expect(edit.getByText("Saved direct usage: 10 h. Enter meter readings to replace it.")).toBeVisible();

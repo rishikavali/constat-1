@@ -9,7 +9,7 @@ import type { GroupMetric } from "@/lib/tracking-group-statistics";
 import { useStore } from "./store";
 import { CloudDomainGate } from "./cloud-domain";
 import { useDailyMachineryFleet } from "./use-daily-machinery-fleet";
-import { machineRegisterValue, machineTypeField } from "@/lib/machine-register";
+import { machineIdentity, machineRegisterValue, machineTypeField } from "@/lib/machine-register";
 import { useSiteMachineRecords } from "./use-site-machine-records";
 import { useReportingPeriod } from "./reporting-period";
 import { Button } from "./ui";
@@ -37,8 +37,10 @@ function MachineUsageSummary({ item, projectId, from, to, period }: {
   const totals = useMemo(() => machineryUsageTotals(db, projectId, from, to), [db, projectId, from, to]);
   const rows = useMemo(() => machineryOverviewRows(fleet.machines, totals)
     .filter(row => row.totals.length > 0)
-    .map(row => ({ ...row, identification: db.machines.find(machine => machine.projectId === projectId && machine.id === row.id)?.identification }))
-    .sort(compareMachineSummary), [fleet.machines, totals, db.machines, projectId]);
+    .map(row => {
+      const machine = machines.get(row.id)?.values;
+      return { ...row, name: machineIdentity(machine, row.name).name, identification: machine?.identification };
+    }).sort(compareMachineSummary), [fleet.machines, totals, machines]);
   const usageByUnit = new Map<string, number>();
   for (const { unit, quantity } of totals) {
     if (quantity !== null) usageByUnit.set(unit, (usageByUnit.get(unit) ?? 0) + quantity);
@@ -82,10 +84,10 @@ function DieselSummary({ item, projectId, from, to, period }: { item: GroupMetri
   const totals = useMemo(() => machineDieselTotals(db, projectId, from, to), [db, projectId, from, to]);
   const machines = useMemo(() => {
     return [...totals.byMachine.keys()].map(id => {
-      const saved = db.machines.find(row => row.projectId === projectId && row.id === id);
-      return { id, name: saved?.name ?? "Historical machine", identification: saved?.identification };
+      const saved = machineRecords.get(id)?.values;
+      return { id, name: machineIdentity(saved).name, identification: saved?.identification };
     }).sort(compareMachineSummary);
-  }, [db.machines, projectId, totals]);
+  }, [machineRecords, totals]);
   return <CloudDomainGate domains={["customTracking", "machinery"]}>
     <SummarySection className="machinery-overview-card" id="machinery-overview-diesel"
       label="Diesel Log" href={withReportingPeriod(item.href, period)}>

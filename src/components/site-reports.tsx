@@ -15,6 +15,7 @@ import { ReportingDateRange, useReportingPeriod } from "./reporting-period";
 import { SmartSelect } from "./smart-select";
 import { useStore } from "./store";
 import { useStoreChecklistItems } from "./stores-checklist";
+import { useDailyMachineryFleet } from "./use-daily-machinery-fleet";
 import { fetchDailySiteData, useDailySiteData } from "./use-daily-site-data";
 import { Button, Field, SearchInput } from "./ui";
 
@@ -89,6 +90,10 @@ function ReportConfiguration({ option, projectId, storeItems }: {
   const needsRoster = option.id === "attendance" && viewIds !== null &&
     !(viewIds.includes("employees") && viewIds.includes("non-technical-employees"));
   const roster = useAttendanceRoster(projectId, needsRoster);
+  const needsFleetNames = mode === "supabase" && option.id === "daily-machinery-usage" &&
+    viewIds !== null && !viewIds.includes("machinery");
+  const fleet = useDailyMachineryFleet(needsFleetNames ? projectId : "");
+  const fleetNames = needsFleetNames ? new Map(fleet.machines.map(machine => [machine.id, machine.name])) : undefined;
   const day = pickedDay ?? shared.now;
   const dayError = option.dates === "day" ? dateInputError(day, shared.minimumDate ?? undefined, shared.now) : null;
   const { from, to } = option.dates === "day" ? { from: day, to: day }
@@ -97,10 +102,12 @@ function ReportConfiguration({ option, projectId, storeItems }: {
   const rangeLabel = shown.from && shown.to ? shown.from === shown.to ? displayDate(shown.from) :
     `${displayDate(shown.from)} – ${displayDate(shown.to)}`
     : shown.from ? `From ${displayDate(shown.from)}` : "All recorded dates";
-  const ready = (option.dates === "none" || shared.ready && !dayError) && !roster.loading && !roster.error;
+  const ready = (option.dates === "none" || shared.ready && !dayError) && !roster.loading && !roster.error &&
+    (!needsFleetNames || !fleet.loading);
   const cloudDaily = mode === "supabase" && option.id === "daily";
   const daily = useDailySiteData<NonNullable<ReturnType<typeof prepareSiteReport>>>(projectId, day, "report", cloudDaily && ready);
-  const prepared = cloudDaily ? daily.data : ready ? prepareSiteReport({ db, projectId, viewIds, storeItems, attendancePeople: needsRoster ? roster.people : undefined },
+  const prepared = cloudDaily ? daily.data : ready ? prepareSiteReport({ db, projectId, viewIds, storeItems, fleetNames,
+    attendancePeople: needsRoster ? roster.people : undefined },
     {
       id: option.id, from, to, filterId, search,
       period: option.dates === "none" ? option.id === "employees" ? "Current roster" : "Current list"
@@ -167,6 +174,7 @@ function ReportConfiguration({ option, projectId, storeItems }: {
         <Button variant="secondary" onClick={shared.retry}>Retry date options</Button>
       </div> : <p className="hint" role="status">Loading reporting dates…</p>)}
     {roster.loading && <p className="hint" role="status">Loading employees…</p>}
+    {needsFleetNames && fleet.loading && <p className="hint" role="status">Loading machine names…</p>}
     {roster.error && <div className="error-message" role="alert">
       <p>{roster.error}</p>
       <Button variant="secondary" onClick={roster.retry}>Retry employees</Button>

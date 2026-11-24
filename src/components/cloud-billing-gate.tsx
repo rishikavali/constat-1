@@ -113,6 +113,8 @@ export function CloudBillingGate({
   if (mode !== "supabase") return children;
   const access = result.projectId === projectId ? result.access : "loading";
   const restricted = result.projectId === projectId ? result.renewal : undefined;
+  const subscriptionSite = encodeURIComponent(projectId);
+  const subscriptionHref = `/my-sites?subscription=${subscriptionSite}#subscription-${subscriptionSite}`;
   const readOnlyMessage = access === "completed"
     ? "This site is complete. Records are view-only until it is reopened."
     : restricted?.deleting
@@ -122,12 +124,12 @@ export function CloudBillingGate({
         : restricted?.nextPeriodStart
           ? "Paid access has not begun. Records are view-only."
           : restricted?.accessReason === "no_current_period"
-            ? "This site has no current paid access. Saved records remain available to view."
+            ? "This site has no current paid access. It is read-only, and saved records remain available."
           : "This site is read-only. Historical records remain available.";
   if (access === "completed" || access === "history") return <SiteReadOnlyContext.Provider value={true}>
     {result.checkFailed ? <div className="info-note site-access-note" role="status"><p>Site access could not be refreshed. History remains available; changes are locked until access is confirmed.</p><Button variant="secondary" onClick={() => void check()}>Retry access check</Button></div>
       : <div className="info-note site-access-note" role="status">{readOnlyMessage}{" "}
-        {role === "Super Admin" ? <Link href={`/my-sites#subscription-${encodeURIComponent(projectId)}`}>
+        {role === "Super Admin" ? <Link href={subscriptionHref}>
           {restricted?.accessReason === "no_current_period" ? "Review renewal" : "Review site access"}
         </Link> : <span>Contact your administrator to review access.</span>}</div>}
     {children}
@@ -142,8 +144,9 @@ export function CloudBillingGate({
           access === "expired" ? "This site's paid access has ended" : "This site is pending payment"}
       </h2>
       {access === "unavailable" && <Link href="/my-sites">Return to My Sites</Link>}
+      {access === "expired" && <p>This site is read-only until renewal is verified.</p>}
       {(access === "expired" || access === "uncovered") && (role === "Super Admin"
-        ? <Link href={`/my-sites#subscription-${encodeURIComponent(projectId)}`}>Review subscription</Link>
+        ? <Link href={subscriptionHref}>{access === "expired" ? "Review renewal" : "Review subscription"}</Link>
         : <p>Contact your administrator to review this site’s subscription.</p>)}
       {access === "error" && (
         <Button type="button" variant="secondary" onClick={() => void check(true)}>

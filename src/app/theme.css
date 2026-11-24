@@ -1252,7 +1252,6 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .site-issues-table .site-issue-title { display: block; min-width: 0; overflow-wrap: anywhere; }
 .site-issues-table .site-issue-status { min-width: 106px; justify-content: center; white-space: nowrap; }
 .site-issues-table th:last-child, .site-issues-table td:last-child { text-align: center; }
-.site-issues-table .compact-record-cards { display: none; }
 .site-issue-details .site-issue-detail-status { margin: 0 0 12px; }
 .site-issue-details .site-issue-long-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .site-issue-details .form-actions { flex-wrap: wrap; }
@@ -1264,13 +1263,6 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
   .site-issues-controls .search-input { flex: none; max-width: none; width: 100%; }
   .site-issues-tabs { align-self: flex-start; max-width: 100%; }
   .site-issues-tabs button { min-height: 42px; }
-  .site-issues-table .table-scroll { display: none; }
-  .site-issues-table .compact-record-cards { display: grid; }
-  .site-issue-mobile-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
-  .site-issue-mobile-row > div { display: grid; gap: 6px; min-width: 0; }
-  .site-issue-mobile-row strong { overflow-wrap: anywhere; font-weight: 600; }
-  .site-issue-mobile-row span { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 5px; color: var(--muted); font-size: 12px; }
-  .site-issue-mobile-row .btn { flex: none; min-height: 42px; }
 }
 .diary-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 12px; min-width: 0; }
 .diary-photo-draft, .diary-photo-thumb { display: grid; gap: 8px; padding: 8px; min-width: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--foreground); text-align: left; }

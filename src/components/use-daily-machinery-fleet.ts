@@ -21,7 +21,7 @@ export function useDailyMachineryFleet(projectId: string): {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<FleetState | null>(null);
   const key = `${selection.companyId}:${projectId}:${attempt}`;
-  const demoMachines = useMemo(() => mode === "supabase" ? [] : machineryUsageMachines(db, projectId), [db, mode, projectId]);
+  const demoMachines = useMemo(() => mode === "supabase" || !projectId ? [] : machineryUsageMachines(db, projectId), [db, mode, projectId]);
 
   useEffect(() => {
     if (mode !== "supabase" || !selection.companyId || !projectId) return;
@@ -44,7 +44,7 @@ export function useDailyMachineryFleet(projectId: string): {
     return () => { current = false; };
   }, [mode, selection.companyId, projectId, supabase, key]);
 
-  if (mode !== "supabase") return { machines: demoMachines, loading: false, error: "", retry: () => setAttempt(value => value + 1) };
+  if (mode !== "supabase" || !projectId) return { machines: demoMachines, loading: false, error: "", retry: () => setAttempt(value => value + 1) };
   return {
     machines: state?.key === key ? state.machines : [],
     loading: state?.key !== key,

@@ -37,6 +37,16 @@ test("registered issue assignment is site-scoped and resolving captures the auth
   expect((await outsiderClient.from("site_issues").select("id").eq("project_id", owner.siteId)).data).toEqual([]);
 
   await page.reload();
+  const register = page.getByRole("region", { name: "Records table" });
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(register).toBeVisible();
+    await expect(register.getByRole("columnheader")).toHaveText(["Sl. No.", "Date", "Issue", "Assigned to", "Due date", "Status"]);
+    await expect(register.getByRole("row").filter({ hasText: "QA gate latch repair" })).toContainText("Issue follow-up QA");
+    await expect(register.getByRole("row").filter({ hasText: "QA gate latch repair" })).toContainText(displayDate(yesterday));
+    await expect(register.getByText("Overdue", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
   await page.getByRole("button", { name: "View QA gate latch repair" }).click();
   const detail = page.getByRole("dialog", { name: "QA gate latch repair" });
   await expect(detail).toContainText(displayDate(yesterday));
@@ -48,6 +58,7 @@ test("registered issue assignment is site-scoped and resolving captures the auth
   await expect(resolve).toBeHidden();
   await expect(detail).toContainText("Replaced the latch.");
   await expect(detail.getByText("Overdue", { exact: true })).toHaveCount(0);
+  await expect(register.getByText("Overdue", { exact: true })).toHaveCount(0);
   const resolved = await ownerClient.from("site_issues").select("*").eq("id", saved.data!.id).single();
   expect(resolved.data).toMatchObject({ status: "resolved", resolved_by: owner.ownerId, resolved_by_name: "Issue follow-up QA",
     resolved_date: today(), resolution_notes: "Replaced the latch." });

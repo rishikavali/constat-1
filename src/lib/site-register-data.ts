@@ -36,6 +36,7 @@ export type RegisterReportContext = {
   db: Database;
   projectId: string;
   viewIds: readonly string[] | null;
+  fleetNames?: ReadonlyMap<string, string>;
   attendancePeople?: readonly { id: string; name: string }[];
   storeItems?: readonly { id: string; name: string }[];
 };
@@ -85,7 +86,7 @@ function earlierFields(
 }
 
 export function registerReportData(context: RegisterReportContext, id: string, range: { from: string; to: string; filterId: string }): RegisterData {
-  const { db, projectId, viewIds } = context;
+  const { db, projectId, viewIds, fleetNames } = context;
   const scoped = <T extends { projectId: string }>(rows: T[]) => rows.filter(row => row.projectId === projectId);
   const configured = (id: string) => scoped(db.defaultTrackingEntries).filter(row => row.metricId === id);
   const canView = (id: string) => viewIds === null || viewIds.includes(id);
@@ -102,13 +103,14 @@ export function registerReportData(context: RegisterReportContext, id: string, r
     const machines = siteMachineRecords(db, projectId, viewIds);
     const entries = machineryUsageEntries(db, projectId).filter(row => row.values.status === "Used");
     const names = entries.map(row => ({ id: row.values.machineId,
-      name: machineIdentity(machines.get(row.values.machineId)?.values, row.values.machineName).name }));
+      name: machineIdentity(machines.get(row.values.machineId)?.values, row.values.machineName, fleetNames?.get(row.values.machineId)).name }));
     return table(["Date", "Machine", machineTypeField.title, "Opening meter", "Closing meter", "Usage"], entries.map(row => {
       const { machineId, machineName, opening, closing, remarks } = row.values;
       const usage = recordedMachineryUsage(row);
       const unit = usage ? machineryUsageUnitLabel(usage.unit) : "";
       return { id: row.id, date: row.date, filterId: machineId,
-        cells: [formattedDate(row.date), machineIdentityText(machines.get(machineId)?.values, machineName), machineRegisterValue(machines.get(machineId)?.values, "type"),
+        cells: [formattedDate(row.date), machineIdentityText(machines.get(machineId)?.values, machineName, fleetNames?.get(machineId)),
+          machineRegisterValue(machines.get(machineId)?.values, "type"),
           numericCell(opening), numericCell(closing),
           usage ? `${numericCell(usage.quantity)} ${unit || "—"}` : "—"],
         search: [remarks], usageRecorded: usage !== null,

@@ -7,7 +7,7 @@ import { EditSiteButton } from "./edit-site";
 import { useSiteStartDates } from "./site-start-date";
 import { RenewSiteButton } from "./renew-site";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { Copy, Plus, RefreshCw, Search, ShieldCheck } from "lucide-react";
@@ -164,6 +164,7 @@ export function CloudMySites() {
     canViewSummaries,
     selectWorkspace,
   } = useStore();
+  const requestedSubscription = useSearchParams().get("subscription");
   const [open, setOpen] = useState(false);
   const startDates = useSiteStartDates(selection.companyId);
   const createRequest = useRef<string | null>(null);
@@ -180,6 +181,8 @@ export function CloudMySites() {
   const projects = workspace.projects.filter(
     (row) => row.organization_id === selection.companyId,
   );
+  const subscriptionSiteId = role === "Super Admin"
+    ? projects.find(project => project.id === requestedSubscription)?.id : undefined;
   const holds = useCompletedSiteHolds(projects);
   const openAddSite = () => { checkout.reset(); setCheckoutSite(null); setOpen(true); };
   const closeAddSite = () => {
@@ -194,6 +197,8 @@ export function CloudMySites() {
   return (
     <>
       <MySitesDirectory
+        key={subscriptionSiteId}
+        subscriptionSiteId={subscriptionSiteId}
         sites={projects.map(project => ({
           id: project.id,
           companyId: project.organization_id,

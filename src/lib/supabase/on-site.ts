@@ -85,20 +85,22 @@ export async function readDailySite(supabase: SupabaseClient<Database>, actorId:
   db.labour = labour.data.map(labourFromRow);
   db.customTrackingEntries = work.data.map(customEntryFromRow);
 
-  if (viewIds === null || viewIds.includes("machinery")) {
-    const machineIds = [...new Set(db.defaultTrackingEntries.filter(row => row.metricId === "daily-machinery-usage")
-      .map(row => row.values.machineId).filter(isWorkspaceSiteId))];
-    if (machineIds.length) {
-      const [machines, machineEntries] = await Promise.all([
-        readAllRows((from, to) => supabase.from("machines").select("*", { count: "exact" })
-          .eq("organization_id", companyId).eq("project_id", siteId).in("id", machineIds).order("id").range(from, to)),
-        readAllRows((from, to) => supabase.from("default_tracking_entries").select("*", { count: "exact" })
-          .eq("organization_id", companyId).eq("project_id", siteId).eq("metric_id", "machinery")
-          .in("id", machineIds).order("id").range(from, to)),
-      ]);
-      db.machines = machines.data.map(machineFromRow);
-      db.defaultTrackingEntries.push(...machineEntries.data.map(versionedEntryFromRow));
-    }
+  const machineIds = [...new Set(db.defaultTrackingEntries.filter(row => row.metricId === "daily-machinery-usage")
+    .map(row => row.values.machineId).filter(isWorkspaceSiteId))];
+  if (!machineIds.length) return { db, viewIds };
+  if (viewIds !== null && !viewIds.includes("machinery")) {
+    // A usage grant already permits these fleet names, without exposing machine records.
+    const { data } = await supabase.rpc("daily_usage_fleet", { target_project_id: siteId }).in("id", machineIds);
+    return { db, viewIds, fleetNames: new Map(data?.map(row => [row.id, row.name])) };
   }
+  const [machines, machineEntries] = await Promise.all([
+    readAllRows((from, to) => supabase.from("machines").select("*", { count: "exact" })
+      .eq("organization_id", companyId).eq("project_id", siteId).in("id", machineIds).order("id").range(from, to)),
+    readAllRows((from, to) => supabase.from("default_tracking_entries").select("*", { count: "exact" })
+      .eq("organization_id", companyId).eq("project_id", siteId).eq("metric_id", "machinery")
+      .in("id", machineIds).order("id").range(from, to)),
+  ]);
+  db.machines = machines.data.map(machineFromRow);
+  db.defaultTrackingEntries.push(...machineEntries.data.map(versionedEntryFromRow));
   return { db, viewIds };
 }

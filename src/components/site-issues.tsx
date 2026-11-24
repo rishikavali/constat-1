@@ -78,8 +78,9 @@ export function SiteIssuesPage({ projectId }: { projectId: string; companyId: st
       columns={[
         { title: "Date", render: issue => displayDate(issue.date) },
         { title: "Issue", render: issue => <span className="site-issue-title">{issue.title}</span> },
-        { title: "Assigned to", render: issue => issue.assignedToName || (issue.assignedTo ? "Saved assignee" : "Unassigned") },
-        { title: "Due date", render: issue => issue.targetResolutionDate ? displayDate(issue.targetResolutionDate) : "—" },
+        { title: "Assigned to", render: issue => issue.assignedToName?.trim() ||
+          <span className="muted">{issue.assignedTo ? "Saved assignee" : "Unassigned"}</span> },
+        { title: "Due date", render: issue => issue.targetResolutionDate ? displayDate(issue.targetResolutionDate) : <span className="muted">—</span> },
         { title: "Status", render: status },
       ]}
       empty={tab === "All" ? "No issues yet." : `No ${tab.toLowerCase()} issues in this period.`}

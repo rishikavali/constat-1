@@ -17,8 +17,9 @@ import { operationsStatistics } from "@/lib/operations-statistics";
 import { statistics } from "@/lib/statistics";
 import { money, number } from "@/lib/format";
 import { machineryOverviewRows, machineryUsageTotals, machineryUsageUnitLabel } from "@/lib/machinery-usage";
-import { machineRegisterValue } from "@/lib/machine-register";
+import { machineIdentity, machineRegisterValue } from "@/lib/machine-register";
 import { useSiteMachineRecords } from "./use-site-machine-records";
+import { useDailyMachineryFleet } from "./use-daily-machinery-fleet";
 import { DashboardMachineTable } from "./dashboard-machine-table";
 import { SummaryMeasure, SummarySection } from "./summary-register-link";
 import type { CloudDomain } from "@/lib/supabase/operations";
@@ -63,6 +64,10 @@ export function DashboardStandingResults({
   const selectedStock = stock.filter(row => show(`stock:${materialMetricIds[row.material]}:${row.unit}`));
   const recordedStock = selectedStock.filter(row => row.count > 0);
   const viewMetricIds = trackingViewMetricIds ?? trackingMetricIds;
+  const needsFleetNames = mode === "supabase" && show("machinery-usage:standing") &&
+    viewMetricIds?.includes("daily-machinery-usage") && !viewMetricIds.includes("machinery");
+  const fleet = useDailyMachineryFleet(needsFleetNames ? projectId : "");
+  const fleetNames = new Map(fleet.machines.map(machine => [machine.id, machine.name]));
   const workItems = useMemo(() => visibleWorkItems(db, projectId, role === "Super Admin" ? null : viewMetricIds), [db, projectId, role, viewMetricIds]);
   const selectedWorkItems = workItems.filter(item => show(`work-item:${item.definition.id}`));
   const canViewWorkSheet = role === "Super Admin" || viewMetricIds?.includes("work-log") === true;
@@ -132,9 +137,10 @@ export function DashboardStandingResults({
     {show("machinery-usage:standing") && <SummarySection id="dashboard-machinery-usage-title" label={machineryLabel}
       href={customStatus === "ready" ? reportHref("/daily-machinery-usage") : undefined}>
       {customStatus !== "ready" ? <DomainFeedback domain="customTracking" label={machineryLabel} status={customStatus} /> :
+        needsFleetNames && fleet.loading ? <p className="hint" role="status">Loading machine names…</p> :
         machineryTotals.length ? <DashboardMachineTable rows={machineryTotals.map(row => ({
           id: row.id,
-          name: row.name,
+          name: machineIdentity(machines.get(row.id)?.values, row.name, fleetNames.get(row.id)).name,
           type: machineRegisterValue(machines.get(row.id)?.values, "type"),
           usage: row.totals.map(total => ({ quantity: total.quantity === null ? "—" : number(total.quantity, 6),
             unit: machineryUsageUnitLabel(total.unit) })),
