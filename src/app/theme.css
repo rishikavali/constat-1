@@ -2416,7 +2416,9 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
 .modal.daily-batch-modal { max-width: 820px; display: flex; flex-direction: column; overflow: hidden; max-height: min(90dvh, calc(var(--dialog-visible-height, 100dvh) - 16px)); }
 .daily-batch-modal .modal-heading { flex: 0 0 auto; }
 .daily-batch-modal .record-form { display: flex; flex-direction: column; min-height: 0; }
-.daily-batch-fields { display: flex; flex-direction: column; gap: 12px; border: 0; margin: 0; padding: 0; min-inline-size: 0; min-height: 0; }
+.daily-batch-fields, .daily-batch-date-fields { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.daily-batch-fields { display: grid; gap: 12px; }
+.daily-batch-date-fields { flex: 0 0 auto; margin-bottom: 12px; }
 .daily-batch-date { flex: 0 0 auto; }
 .daily-batch-scroll { overflow-y: auto; min-height: 0; overscroll-behavior: contain; scrollbar-gutter: stable; }
 body:has(.tracking-shell) .daily-batch-modal .record-form > .form-actions { position: static; flex: 0 0 auto; margin-top: 12px; padding-bottom: 0; border-top: 1px solid var(--border); }

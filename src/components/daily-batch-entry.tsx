@@ -107,9 +107,11 @@ export function DailyBatchEntry<Row extends BatchEntryRow, Draft>({ title, initi
   return <>
     <Modal open title={title} description={null} className="daily-batch-modal" onClose={onClose} onBeforeClose={closeOrConfirm}>
       <form className="record-form" noValidate onSubmit={submit}>
-        <fieldset className="daily-batch-fields" disabled={busy}>
+        <fieldset className="daily-batch-date-fields" disabled={busy}>
           <Field className="daily-batch-date" label="Date" required><DateInput value={date} required {...entryWindow.dateProps} onChange={changeDate} /></Field>
-          <div className="daily-batch-scroll" role="region" aria-label="Batch records" tabIndex={0}>
+        </fieldset>
+        <div className="daily-batch-scroll" role="region" aria-label="Batch records" tabIndex={0}>
+          <fieldset className="daily-batch-fields" disabled={busy}>
           {unavailable ?? (rows.length ? <div className="daily-batch-list">
             {rows.map(row => <div key={row.id} className="daily-batch-row">
               <div><strong>{row.label}</strong>{row.description && <p className="hint">{row.description}</p>}
@@ -123,8 +125,8 @@ export function DailyBatchEntry<Row extends BatchEntryRow, Draft>({ title, initi
               {errors[row.id] && <p className="field-error" role="alert">{errors[row.id]}</p>}
             </div>)}
           </div> : <p className="hint">{empty}</p>)}
-          </div>
-        </fieldset>
+          </fieldset>
+        </div>
         {message && <p className="form-error" role="alert">{message}</p>}
         <div className="form-actions">
           <Button variant="secondary" disabled={busy} type="button" onClick={() => { if (closeOrConfirm()) onClose(); }}>Cancel</Button>
