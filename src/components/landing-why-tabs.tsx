@@ -49,7 +49,7 @@ export function LandingWhyTabs() {
             label: "Why we built ConStat",
             content: (
               <>
-                <h2>Built by contractors, for contractors.</h2>
+                <h2>Built by contractors, for<br /> contractors.</h2>
                 <p>
                   From our own experience as contractors, we learned that trust matters—and site
                   operations still need clear records. ConStat brings that practical experience
@@ -63,7 +63,7 @@ export function LandingWhyTabs() {
             label: "Why start now",
             content: (
               <>
-                <h2>Start with the site you’re running today.</h2>
+                <h2>Start with the site you’re<br /> running today.</h2>
                 <div>
                   <p>
                     You don’t need a complete history to begin. Record what happens

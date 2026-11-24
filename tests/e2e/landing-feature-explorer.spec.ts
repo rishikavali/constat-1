@@ -11,8 +11,8 @@ const samples = [
 
 const whyExamples = [
   ["Why ConStat", "A new standard for construction tracking.", "Bring daily records of work, resources and expenses into one place. Review activity and see each project separately."],
-  ["Why we built ConStat", "Built by contractors, for contractors.", "From our own experience as contractors, we learned that trust matters—and site operations still need clear records. ConStat brings that practical experience into everyday tracking."],
-  ["Why start now", "Start with the site you’re running today.", "You don’t need a complete history to begin. Record what happens today and build a clearer picture from here."],
+  ["Why we built ConStat", "Built by contractors, for\ncontractors.", "From our own experience as contractors, we learned that trust matters—and site operations still need clear records. ConStat brings that practical experience into everyday tracking."],
+  ["Why start now", "Start with the site you’re\nrunning today.", "You don’t need a complete history to begin. Record what happens today and build a clearer picture from here."],
 ] as const;
 
 async function expectTypography(locator: Locator, size: number, height: number, weight: number) {
@@ -144,8 +144,15 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
       await expect(whyPanel).toHaveCount(1);
       await expect(whyPanel).toHaveAccessibleName(label);
       await expect(whyPanel).toHaveAttribute("id", (await tab.getAttribute("aria-controls"))!);
-      const heading = whyPanel.getByRole("heading", { name: title, exact: true });
+      const heading = whyPanel.getByRole("heading", { name: title.replace("\n", " "), exact: true });
       await expect(heading).toHaveCSS("color", "rgb(255, 255, 255)");
+      await expect(heading).toHaveJSProperty("innerText", title);
+      if (!mobile && title.includes("\n")) {
+        const lines = await heading.evaluate(element => (
+          element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight)
+        ));
+        expect(lines).toBeCloseTo(2, 2);
+      }
       await expect(whyPanel.locator("p")).toHaveCSS("color", "rgb(212, 212, 212)");
       await expect(whyPanel).toContainText(text);
       await expect(whyPanel).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
