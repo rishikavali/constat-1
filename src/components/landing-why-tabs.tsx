@@ -24,16 +24,20 @@ export function LandingWhyTabs() {
                 <div>
                   <h2>A new standard for construction tracking.</h2>
                   <p>
-                    Bring daily records of work, resources and expenses into one place.
-                    Review activity and see each project separately.
+                    ConStat gives every site a structured digital record—whether tracking begins here or
+                    moves from registers and scattered sheets.
+                  </p>
+                  <p>
+                    It brings work, resources, costs and issues into one place, then turns daily entries into
+                    useful statistics and insights that are difficult to uncover on paper.
                   </p>
                 </div>
                 <ul className={styles.checklist}>
                   {[
                     "Know what happened on site today",
-                    "Track resource usage and expenses",
-                    "Review each project separately",
-                    "Make decisions from recorded activity",
+                    "Track site costs and resource usage",
+                    "See each project separately",
+                    "Verify progress and identify waste",
                   ].map(item => (
                     <li key={item}>
                       <Check size={17} aria-hidden="true" />
@@ -50,11 +54,17 @@ export function LandingWhyTabs() {
             content: (
               <>
                 <h2>Built by contractors, for<br /> contractors.</h2>
-                <p>
-                  From our own experience as contractors, we learned that trust matters—and site
-                  operations still need clear records. ConStat brings that practical experience
-                  into everyday tracking.
-                </p>
+                <div className={styles.contractorCopy}>
+                  <p>
+                    From our own experience as contractors, we learned that trust matters—but site operations
+                    still need verification.
+                  </p>
+                  <p>
+                    ConStat turns daily records into accountability, helping prevent waste, misuse and
+                    unnecessary costs.
+                  </p>
+                  <p>People can miss details. Numbers leave a record.</p>
+                </div>
               </>
             ),
           },
@@ -65,6 +75,10 @@ export function LandingWhyTabs() {
               <>
                 <h2>Start with the site you’re<br /> running today.</h2>
                 <div>
+                  <p>
+                    Waiting for the next site means another day without a clear view of this one. Start
+                    tracking today’s work and costs while you can still act on them.
+                  </p>
                   <p>
                     You don’t need a complete history to begin. Record what happens
                     today and build a clearer picture from here.

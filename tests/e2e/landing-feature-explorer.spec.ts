@@ -10,9 +10,19 @@ const samples = [
 ] as const;
 
 const whyExamples = [
-  ["Why ConStat", "A new standard for construction tracking.", "Bring daily records of work, resources and expenses into one place. Review activity and see each project separately."],
-  ["Why we built ConStat", "Built by contractors, for\ncontractors.", "From our own experience as contractors, we learned that trust matters—and site operations still need clear records. ConStat brings that practical experience into everyday tracking."],
-  ["Why start now", "Start with the site you’re\nrunning today.", "You don’t need a complete history to begin. Record what happens today and build a clearer picture from here."],
+  ["Why ConStat", "A new standard for construction tracking.", [
+    "ConStat gives every site a structured digital record—whether tracking begins here or moves from registers and scattered sheets.",
+    "It brings work, resources, costs and issues into one place, then turns daily entries into useful statistics and insights that are difficult to uncover on paper.",
+  ]],
+  ["Why we built ConStat", "Built by contractors, for\ncontractors.", [
+    "From our own experience as contractors, we learned that trust matters—but site operations still need verification.",
+    "ConStat turns daily records into accountability, helping prevent waste, misuse and unnecessary costs.",
+    "People can miss details. Numbers leave a record.",
+  ]],
+  ["Why start now", "Start with the site you’re\nrunning today.", [
+    "Waiting for the next site means another day without a clear view of this one. Start tracking today’s work and costs while you can still act on them.",
+    "You don’t need a complete history to begin. Record what happens today and build a clearer picture from here.",
+  ]],
 ] as const;
 
 async function expectTypography(locator: Locator, size: number, height: number, weight: number) {
@@ -123,24 +133,40 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
       expect(button.height).toBe(46);
     }
     expect(await whyTabs.evaluate(strip => strip.scrollWidth > strip.clientWidth)).toBe(mobile);
+    if (width === 1440) {
+      const inactiveTab = whyButtons.nth(1);
+      await inactiveTab.hover();
+      await expect(inactiveTab).toHaveCSS("color", "rgb(57, 59, 64)");
+      await expect(inactiveTab).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await whyButtons.first().hover();
+      await expect(whyButtons.first()).toHaveCSS("color", "rgb(0, 0, 0)");
+      await page.mouse.move(0, 0);
+    }
     await expect(whyPanel.getByRole("listitem")).toHaveText([
       "Know what happened on site today",
-      "Track resource usage and expenses",
-      "Review each project separately",
-      "Make decisions from recorded activity",
+      "Track site costs and resource usage",
+      "See each project separately",
+      "Verify progress and identify waste",
     ]);
     await expect(whyPanel.getByRole("listitem").first()).toHaveCSS("color", "rgb(212, 212, 212)");
 
     const panelHeights: number[] = [];
-    for (const [index, [label, title, text]] of whyExamples.entries()) {
+    for (const [index, [label, title, copy]] of whyExamples.entries()) {
       const tab = whyTabs.getByRole("tab", { name: label, exact: true });
-      if (index > 0) await tab.click();
+      if (index > 0) {
+        await tab.click();
+        await page.mouse.move(0, 0);
+      }
       await expect(tab).toHaveAttribute("aria-selected", "true");
-      await expect(tab).toHaveCSS("background-color", "rgb(0, 0, 0)");
-      await expect(tab).toHaveCSS("color", "rgb(255, 255, 255)");
+      await expect(tab).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(tab).toHaveCSS("color", "rgb(21, 21, 21)");
+      const tabLabel = tab.locator("span");
+      await expect(tabLabel).toHaveCSS("text-decoration-line", "underline");
+      await expect(tabLabel).toHaveCSS("text-decoration-thickness", "2px");
       const inactive = whyTabs.locator('[role="tab"][aria-selected="false"]').first();
       await expect(inactive).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      await expect(inactive).toHaveCSS("color", "rgb(72, 75, 80)");
+      await expect(inactive).toHaveCSS("color", "rgb(95, 98, 105)");
+      await expect(inactive.locator("span")).toHaveCSS("text-decoration-line", "none");
       await expect(whyPanel).toHaveCount(1);
       await expect(whyPanel).toHaveAccessibleName(label);
       await expect(whyPanel).toHaveAttribute("id", (await tab.getAttribute("aria-controls"))!);
@@ -153,8 +179,9 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
         ));
         expect(lines).toBeCloseTo(2, 2);
       }
-      await expect(whyPanel.locator("p")).toHaveCSS("color", "rgb(212, 212, 212)");
-      await expect(whyPanel).toContainText(text);
+      const paragraphs = whyPanel.locator("p");
+      await expect(paragraphs).toHaveText([...copy]);
+      await expect(paragraphs.first()).toHaveCSS("color", "rgb(212, 212, 212)");
       await expect(whyPanel).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       const cardBounds = (await whyCard.boundingBox())!;
       const tabBounds = (await whyTabs.boundingBox())!;
@@ -181,7 +208,7 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
     await expect(whyPanel).toHaveAccessibleName("Why start now");
     await page.keyboard.press("Enter");
     await expect(whyPanel).toHaveAccessibleName("Why ConStat");
-    await expect(whyButtons.first()).toHaveCSS("outline-color", "rgb(255, 255, 255)");
+    await expect(whyButtons.first()).toHaveCSS("outline-color", "rgb(82, 87, 96)");
     await expect(why.getByRole("link")).toHaveCount(0);
     await page.keyboard.press("End");
     await expect(whyButtons.last()).toBeFocused();
@@ -227,15 +254,16 @@ test("the Why card retains its palette with dark theme tokens", async ({ page })
   const tabs = why.getByRole("tablist");
   const signupTab = tabs.getByRole("tab", { name: "Why start now" });
   await signupTab.click();
+  await page.mouse.move(0, 0);
   const panel = why.getByRole("tabpanel", { name: "Why start now" });
   await expect(panel).toBeVisible();
   // Public routes use light. Apply the dark tokens in this test to verify card isolation.
   await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
   await expect(panel.locator("..")).toHaveCSS("background-color", "rgb(21, 21, 21)");
-  await expect(signupTab).toHaveCSS("background-color", "rgb(0, 0, 0)");
+  await expect(signupTab).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(signupTab).toHaveCSS("background-image", "none");
   await expect(signupTab).toHaveCSS("box-shadow", "none");
-  await expect(signupTab).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(signupTab).toHaveCSS("color", "rgb(21, 21, 21)");
   await expect(panel.getByRole("heading")).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(panel.getByRole("link", { name: "Start tracking your site" })).toHaveCSS("background-color", "rgb(255, 255, 255)");
 });

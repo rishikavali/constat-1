@@ -15,17 +15,39 @@
   min-width: 0;
 }
 
-.tabs > [role="tab"] {
+.section .tabs > button[role="tab"] {
   border: 0;
   border-radius: 6px;
   background: transparent;
+  color: #5f6269;
 }
 
-/* Keep the selected fill above the global dark-tab gradient. */
+/* Override the shared selected fill, including the dark-theme gradient. */
 .section .tabs > button[role="tab"][aria-selected="true"] {
-  background: #000;
+  background: transparent;
   box-shadow: none;
-  color: #fff;
+  color: #151515;
+}
+
+.tabs > [role="tab"][aria-selected="true"] > span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+  text-decoration-skip-ink: none;
+}
+
+@media (hover: hover) {
+  .section .tabs > button[role="tab"][aria-selected="false"]:hover {
+    color: #393b40;
+  }
+
+  .section .tabs > button[role="tab"][aria-selected="true"]:hover {
+    color: #000;
+  }
+}
+
+.section .tabs > button[role="tab"]:focus-visible {
+  outline-color: #525760;
 }
 
 .card {
@@ -76,7 +98,9 @@
   line-height: 1.7;
 }
 
-.panel h2 + p {
+.panel h2 + p,
+.panel p + p,
+.contractorCopy {
   margin-top: 12px;
 }
 
