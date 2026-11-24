@@ -118,11 +118,18 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
       "Your team enters daily activity.",
       "See work, resource usage and expenses.",
     ]);
-    const featureTitleSize = width <= 740 ? 24 : 30;
+    const desktopSectionSize = width > 1512
+      ? Math.min(78, width * 0.0305)
+      : Math.min(46, Math.max(29, width * 0.033));
+    const sectionTitleSize = mobile ? 32 : desktopSectionSize;
     const referenceWeight = await whyPanel.getByRole("heading").evaluate(element => Number(getComputedStyle(element).fontWeight));
     expect(referenceWeight).toBe(550);
-    await expectTypography(featureTitle, featureTitleSize, featureTitleSize * 1.25, referenceWeight);
-    await expectTypography(howTitle, featureTitleSize, featureTitleSize * 1.25, referenceWeight);
+    await expectTypography(featureTitle, sectionTitleSize, sectionTitleSize * 1.16, referenceWeight);
+    await expectTypography(howTitle, sectionTitleSize, sectionTitleSize * 1.16, referenceWeight);
+    if (width === 1512 || mobile) {
+      await expect(featureTitle).toHaveCSS("letter-spacing", mobile ? "-1px" : "-1.5px");
+      await expect(howTitle).toHaveCSS("letter-spacing", mobile ? "-1px" : "-1.5px");
+    }
     if (width === 1512 || mobile) {
       await expectTypography(how.locator("p"), 14, 23.8, 400);
       await expectTypography(how.getByRole("heading", { level: 3 }), 17, 25.5, 650);

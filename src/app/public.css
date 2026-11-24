@@ -2663,10 +2663,6 @@
 }
 .landing-page .landing-section-title {
   margin: 10px 0 0;
-  font-size: 30px;
-  font-weight: 550;
-  line-height: 1.25;
-  letter-spacing: -0.025em;
 }
 .landing-page .how-constat {
   /* The divider sits halfway through the feature section’s trailing padding. */
@@ -2676,9 +2672,6 @@
   .landing-page {
     --landing-divider-gap: 32px;
     --explorer-block-padding: 32px;
-  }
-  .landing-page .landing-section-title {
-    font-size: 24px;
   }
 }
 @media (min-width: 701px) and (max-width: 1000px) {
