@@ -130,6 +130,19 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
       await expect(featureTitle).toHaveCSS("letter-spacing", mobile ? "-1px" : "-1.5px");
       await expect(howTitle).toHaveCSS("letter-spacing", mobile ? "-1px" : "-1.5px");
     }
+    if (mobile) {
+      for (const title of [featureTitle, howTitle]) {
+        const endingLines = await title.evaluate(heading => {
+          const text = heading.firstChild as Text;
+          const finalWords = /\S+\s+\S+\s*$/.exec(text.data)!;
+          const range = document.createRange();
+          range.setStart(text, finalWords.index);
+          range.setEnd(text, text.length);
+          return [...range.getClientRects()].filter(rect => rect.width > 0).length;
+        });
+        expect(endingLines).toBe(1);
+      }
+    }
     if (width === 1512 || mobile) {
       await expectTypography(how.locator("p"), 14, 23.8, 400);
       await expectTypography(how.getByRole("heading", { level: 3 }), 17, 25.5, 650);

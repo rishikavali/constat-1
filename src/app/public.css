@@ -2696,6 +2696,9 @@
   .landing-page {
     --landing-hero-end-padding: 55px;
   }
+  .landing-page .landing-section-title {
+    text-wrap: balance;
+  }
   .landing-page .landing-nav {
     padding-inline: 6%;
   }
