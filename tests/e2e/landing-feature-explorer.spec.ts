@@ -72,12 +72,12 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
     const footer = page.locator("main + footer");
     await expect(footer).toBeVisible();
     for (const link of await footer.locator("nav a").all()) {
-      await expect(link).toHaveCSS("font-size", "13px");
-      await expect(link).toHaveCSS("color", "rgb(95, 98, 105)");
+      await expect(link).toHaveCSS("font-size", "12px");
+      await expect(link).toHaveCSS("color", "rgb(17, 18, 20)");
     }
-    for (const text of await footer.locator(".landing-footer-brand p, .landing-footer-bottom small").all()) {
-      await expect(text).toHaveCSS("font-size", "12px");
-      await expect(text).toHaveCSS("color", "rgb(95, 98, 105)");
+    for (const [selector, size] of [[".landing-footer-brand p", "11px"], [".landing-footer-bottom small", "10px"]]) {
+      await expect(footer.locator(selector)).toHaveCSS("font-size", size);
+      await expect(footer.locator(selector)).toHaveCSS("color", "rgb(119, 119, 119)");
     }
 
     const hero = main.locator(".light-hero");
@@ -122,13 +122,14 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
       ? Math.min(78, width * 0.0305)
       : Math.min(46, Math.max(29, width * 0.033));
     const sectionTitleSize = mobile ? 32 : desktopSectionSize;
-    const referenceWeight = await whyPanel.getByRole("heading").evaluate(element => Number(getComputedStyle(element).fontWeight));
-    expect(referenceWeight).toBe(550);
-    await expectTypography(featureTitle, sectionTitleSize, sectionTitleSize * 1.16, referenceWeight);
-    await expectTypography(howTitle, sectionTitleSize, sectionTitleSize * 1.16, referenceWeight);
-    if (width === 1512 || mobile) {
-      await expect(featureTitle).toHaveCSS("letter-spacing", mobile ? "-1px" : "-1.5px");
-      await expect(howTitle).toHaveCSS("letter-spacing", mobile ? "-1px" : "-1.5px");
+    for (const title of [featureTitle, howTitle]) {
+      await expectTypography(title, sectionTitleSize, sectionTitleSize * 1.16, 550);
+      await expect(title).toHaveCSS("color", "rgb(17, 18, 20)");
+      await expect(title).toHaveCSS("font-family", /-apple-system/);
+      await expect(title).toHaveCSS("font-synthesis", "none");
+      if (width === 1512 || mobile) {
+        await expect(title).toHaveCSS("letter-spacing", mobile ? "-1px" : "-1.5px");
+      }
     }
     if (mobile) {
       for (const title of [featureTitle, howTitle]) {
@@ -185,7 +186,7 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
       "See each project separately",
       "Verify progress and identify waste",
     ]);
-    await expect(whyPanel.getByRole("listitem").first()).toHaveCSS("color", "rgb(212, 212, 212)");
+    await expect(whyPanel.getByRole("listitem").first()).toHaveCSS("color", "rgb(208, 208, 208)");
 
     const panelHeights: number[] = [];
     for (const [index, [label, title, copy]] of whyExamples.entries()) {
@@ -209,6 +210,7 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
       await expect(whyPanel).toHaveAttribute("id", (await tab.getAttribute("aria-controls"))!);
       const heading = whyPanel.getByRole("heading", { name: title.replace("\n", " "), exact: true });
       await expect(heading).toHaveCSS("color", "rgb(255, 255, 255)");
+      await expectTypography(heading, mobile ? 26 : 40, mobile ? 32.5 : 47, 550);
       await expect(heading).toHaveJSProperty("innerText", title);
       if (!mobile && title.includes("\n")) {
         const lines = await heading.evaluate(element => (
@@ -218,8 +220,11 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
       }
       const paragraphs = whyPanel.locator("p");
       await expect(paragraphs).toHaveText([...copy]);
-      await expectTypography(paragraphs, 15, 24, 400);
-      await expect(paragraphs.first()).toHaveCSS("color", "rgb(212, 212, 212)");
+      for (const [paragraphIndex, paragraph] of (await paragraphs.all()).entries()) {
+        const isClosingStatement = index === 1 && paragraphIndex === copy.length - 1;
+        await expectTypography(paragraph, index === 2 ? 15 : 14, index === 2 ? 26 : 24, isClosingStatement ? 500 : 400);
+        await expect(paragraph).toHaveCSS("color", isClosingStatement ? "rgb(255, 255, 255)" : "rgb(208, 208, 208)");
+      }
       await expect(whyPanel).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       const cardBounds = (await whyCard.boundingBox())!;
       const tabBounds = (await whyTabs.boundingBox())!;
@@ -264,7 +269,7 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
     await expect(signup).toHaveAttribute("href", "/pricing");
     await expect(signup).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(signup).toHaveCSS("color", "rgb(0, 0, 0)");
-    await expect(whyPanel.getByText("Early access · ₹2,999 per site/month", { exact: true })).toHaveCSS("color", "rgb(212, 212, 212)");
+    await expect(whyPanel.getByText("Early access · ₹2,999 per site/month", { exact: true })).toHaveCSS("color", "rgb(208, 208, 208)");
     if (mobile) {
       await page.getByRole("button", { name: "Open menu" }).click();
       await expect(page.getByRole("link", { name: "View pricing" })).toBeVisible();
@@ -422,7 +427,7 @@ for (const width of [1440, 1280, 1001, 1000, 741, 740, 390, 320]) {
       await expectTypography(period, 12, 18, 400);
       const dates = await panel.locator("time").evaluateAll(times => times.map(time => time.getAttribute("datetime")));
       expect(dates.every(date => date && date >= "2026-11-15" && date <= "2026-11-19")).toBe(true);
-      await expectTypography(panel.getByRole("heading", { level: 3 }), 18, 23.4, 600);
+      await expectTypography(panel.getByRole("heading", { level: 3 }), 17, 22.1, 600);
       await expectTypography(panel.getByRole("heading", { level: 4 }), 15, 21, 600);
       await expectTypography(panel.locator(":scope > header p"), 14, 23.8, 400);
       await expectTypography(panel.getByRole("columnheader"), 13, 20, 500);

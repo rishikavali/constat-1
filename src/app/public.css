@@ -2629,6 +2629,8 @@
 
 /* Keep the original Mac landing composition without changing shared public pages. */
 .landing-page {
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-synthesis: none;
   --landing-edge: max(5%, calc((100vw - 1360px) / 2));
   --landing-hero-end-padding: 74px;
   --landing-divider-gap: 52px;
@@ -2663,6 +2665,7 @@
 }
 .landing-page .landing-section-title {
   margin: 10px 0 0;
+  color: #111214;
 }
 .landing-page .how-constat {
   /* The divider sits halfway through the feature section’s trailing padding. */
@@ -2820,13 +2823,7 @@
   padding-bottom: 12px;
 }
 .landing-page .landing-footer-links nav {
-  font-size: 13px;
-  color: #5f6269;
-}
-.landing-page .landing-footer-brand p,
-.landing-page .landing-footer-bottom small {
-  font-size: 12px;
-  color: #5f6269;
+  color: #111214;
 }
 .landing-page .landing-footer-bottom {
   border-top: 0;

@@ -63,7 +63,7 @@ export function LandingWhyTabs() {
                     ConStat turns daily records into accountability, helping prevent waste, misuse and
                     unnecessary costs.
                   </p>
-                  <p>People can miss details. Numbers leave a record.</p>
+                  <p className={styles.closingStatement}>People can miss details. Numbers leave a record.</p>
                 </div>
               </>
             ),
@@ -74,7 +74,7 @@ export function LandingWhyTabs() {
             content: (
               <>
                 <h2>Start with the site you’re<br /> running today.</h2>
-                <div>
+                <div className={styles.startNowCopy}>
                   <p>
                     Waiting for the next site means another day without a clear view of this one. Start
                     tracking today’s work and costs while you can still act on them.
