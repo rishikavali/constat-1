@@ -159,7 +159,7 @@ function WorkLogPreview() {
     <PreviewCard title="Work Diary">
       <div className={styles.diaryNote}>
         <DateValue date="2026-11-19" />
-        <p className="landing-copy">Completed the footing excavation and checked the reinforcement before the pour.</p>
+        <p>Completed the footing excavation and checked the reinforcement before the pour.</p>
       </div>
     </PreviewCard>
   </>;
@@ -194,7 +194,7 @@ export function LandingFeatureExplorer() {
       <header className={styles.heading}>
         <span className="eyebrow">WHAT CONSTAT TRACKS</span>
         <h2 id="tracking-features-title">Everything on site. One place.</h2>
-        <p className="landing-copy">Explore what your team can record—and what you can review.</p>
+        <p>Explore what your team can record—and what you can review.</p>
       </header>
       <LandingTabs
         label="Tracking areas"
@@ -214,7 +214,7 @@ export function LandingFeatureExplorer() {
               <header className={styles.previewHeading}>
                 <div>
                   <h3>{label}</h3>
-                  <p className="landing-copy">{description}</p>
+                  <p>{description}</p>
                 </div>
                 <span className={styles.sampleLabel}>Sample data</span>
               </header>
@@ -225,7 +225,7 @@ export function LandingFeatureExplorer() {
       />
       <div className={styles.customization}>
         <SlidersHorizontal size={22} strokeWidth={1.7} aria-hidden="true" />
-        <p className="landing-copy"><strong>Make it work your way.</strong> Add custom fields and choose your dashboard totals.</p>
+        <p><strong>Make it work your way.</strong> Add custom fields and choose your dashboard totals.</p>
       </div>
     </section>
   );

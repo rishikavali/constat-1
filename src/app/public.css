@@ -1691,6 +1691,10 @@
   max-width: 660px;
   margin: 22px 0;
   color: #111;
+  font-size: clamp(49px, calc(8.5vw - 49px), 74px);
+  line-height: 1.04;
+  letter-spacing: -3px;
+  font-weight: 570;
 }
 .light-hero-copy h1 span {
   color: #858581;
@@ -1698,6 +1702,8 @@
 .light-hero-copy > p {
   max-width: 470px;
   color: #555;
+  font-size: 16px;
+  line-height: 1.7;
 }
 .light-hero-copy > .light-hero-statement {
   position: relative;
@@ -1705,6 +1711,9 @@
   margin-top: 31px;
   padding-top: 19px;
   color: #222;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
 }
 .light-hero-statement::before {
   content: "";
@@ -1826,6 +1835,10 @@
   display: block;
   margin-bottom: 24px;
   color: #aaa;
+  font-size: 42px;
+  font-weight: 500;
+  letter-spacing: -1.5px;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .how-constat-steps h3 {
@@ -1834,6 +1847,8 @@
 .how-constat-steps p {
   max-width: 360px;
   color: #666;
+  font-size: 14px;
+  line-height: 1.7;
 }
 .light-benefits {
   display: grid;
@@ -1855,6 +1870,8 @@
 }
 .light-benefits-body p {
   color: #666;
+  font-size: 14px;
+  line-height: 1.75;
 }
 .light-benefits-body p + p {
   margin-top: 14px;
@@ -1873,6 +1890,7 @@
   gap: 13px;
   padding: 17px 0;
   border-bottom: 1px solid #e5e5e2;
+  font-size: 13px;
 }
 .light-benefits li:last-child {
   border-bottom: 0;
@@ -1888,6 +1906,10 @@
   width: 100%;
   padding-top: 22px;
   border-top: 1px solid #deded9;
+  font-size: clamp(18px, 2vw, 24px);
+  font-weight: 600;
+  letter-spacing: -0.35px;
+  line-height: 1.35;
   text-align: center;
 }
 .start-now {
@@ -1910,6 +1932,8 @@
 }
 .start-now-copy p {
   color: #555;
+  font-size: 15px;
+  line-height: 1.8;
 }
 .start-now-copy p + p {
   margin-top: 17px;
@@ -1960,6 +1984,7 @@
   grid-column: 1;
   grid-row: 1;
   color: #c7c7c7;
+  font-size: 9px;
 }
 .contractor-line h2 {
   grid-column: 1;
@@ -1967,6 +1992,7 @@
   max-width: 580px;
   margin: 14px 0 0;
   color: #fff;
+  font-size: clamp(28px, 3vw, 40px);
 }
 .contractor-line-copy {
   grid-column: 2;
@@ -1976,18 +2002,25 @@
 .contractor-line-copy p {
   margin: 0;
   color: #d0d0d0;
+  font-size: 14px;
+  font-weight: 550;
+  letter-spacing: 0;
+  line-height: 1.65;
 }
 .contractor-line-copy p + p {
   margin-top: 11px;
 }
 .contractor-line-copy .contractor-line-lead {
   color: #e0e0e0;
+  font-weight: 550;
 }
 .contractor-line-copy strong {
   display: block;
   margin-top: 14px;
   color: #fff;
+  font-size: 14px;
   font-weight: 600;
+  line-height: 1.5;
 }
 .public-pricing-page {
   min-height: 100vh;
@@ -2631,13 +2664,18 @@
   .light-hero-copy h1 {
     max-width: 350px;
     margin: 18px 0;
+    font-size: min(43px, 11.5vw);
+    line-height: 1.07;
+    letter-spacing: -1.8px;
   }
   .light-hero-copy > p {
     max-width: 340px;
+    font-size: 14px;
   }
   .light-hero-copy > .light-hero-statement {
     margin-top: 25px;
     padding-top: 17px;
+    font-size: 13px;
   }
   .light-hero-button {
     width: 100%;
@@ -2684,6 +2722,7 @@
   }
   .how-constat-steps li > span {
     margin: 1px 0 0;
+    font-size: 30px;
   }
   .how-constat-steps p {
     max-width: none;
@@ -2712,6 +2751,9 @@
   .start-now {
     gap: 20px;
   }
+  .start-now-copy p {
+    font-size: 14px;
+  }
   .start-now-button {
     width: 100%;
     justify-content: space-between;
@@ -2721,6 +2763,9 @@
   .contractor-line {
     display: block;
     padding: 50px 7%;
+  }
+  .contractor-line h2 {
+    font-size: 30px;
   }
   .contractor-line-copy {
     margin-top: 22px;
@@ -2781,66 +2826,6 @@
 /* Keep the original Mac landing composition without changing shared public pages. */
 .landing-page {
   --landing-edge: max(5%, calc((100vw - 1360px) / 2));
-  --landing-hero-title-size: 44px;
-  --landing-hero-title-line-height: 52px;
-  --landing-section-title-size: 28px;
-  --landing-section-title-line-height: 36px;
-  --landing-subtitle-size: 20px;
-  --landing-subtitle-line-height: 28px;
-  --landing-copy-size: 16px;
-  --landing-copy-line-height: 26px;
-  --landing-control-size: 14px;
-  --landing-control-line-height: 20px;
-  --landing-label-size: 13px;
-  --landing-label-line-height: 20px;
-}
-.landing-page main h1 {
-  font-size: var(--landing-hero-title-size);
-  font-weight: 600;
-  line-height: var(--landing-hero-title-line-height);
-  letter-spacing: -0.035em;
-}
-.landing-page main h2 {
-  font-size: var(--landing-section-title-size);
-  font-weight: 600;
-  line-height: var(--landing-section-title-line-height);
-  letter-spacing: -0.025em;
-}
-.landing-page :is(.how-constat-steps h3, .light-benefits-closing) {
-  font-size: var(--landing-subtitle-size);
-  font-weight: 600;
-  line-height: var(--landing-subtitle-line-height);
-  letter-spacing: -0.02em;
-}
-.landing-page .landing-copy {
-  font-size: var(--landing-copy-size);
-  font-weight: 400;
-  line-height: var(--landing-copy-line-height);
-  letter-spacing: normal;
-}
-.landing-page :is(strong.landing-copy, .landing-copy strong) {
-  font-weight: 600;
-}
-.landing-page :is(main .eyebrow, .how-constat-steps li > span) {
-  font-size: var(--landing-label-size);
-  font-weight: 500;
-  line-height: var(--landing-label-line-height);
-}
-.landing-page :is(.landing-footer-brand p, .landing-footer-bottom small) {
-  font-size: var(--landing-label-size);
-  font-weight: 400;
-  line-height: var(--landing-label-line-height);
-}
-.landing-page :is(.landing-nav nav, .landing-footer-links nav, .btn) {
-  font-size: var(--landing-control-size);
-  line-height: var(--landing-control-line-height);
-}
-.landing-page :is(.landing-nav nav, .landing-footer-links nav) {
-  font-weight: 500;
-}
-.landing-page .btn {
-  font-weight: 600;
-  letter-spacing: normal;
 }
 .landing-page .landing-footer-content {
   max-width: 1360px;
@@ -2852,8 +2837,12 @@
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   gap: 7vw;
 }
+.landing-page .light-hero-copy {
+  container-type: inline-size;
+}
 .landing-page .light-hero-copy h1 {
   max-width: 620px;
+  font-size: min(clamp(49px, 5.2vw, 74px), calc(12cqw + 7px));
 }
 .landing-page .hero-construction-visual {
   width: auto;
@@ -2864,6 +2853,9 @@
   .landing-page .light-hero {
     grid-template-columns: 0.9fr 1.1fr;
     gap: 35px;
+  }
+  .landing-page .light-hero-copy h1 {
+    font-size: min(55px, calc(12cqw + 7px));
   }
 }
 @media (min-width: 701px) and (max-width: 960px) {
@@ -2877,14 +2869,6 @@
   }
 }
 @media (max-width: 700px) {
-  .landing-page {
-    --landing-hero-title-size: 32px;
-    --landing-hero-title-line-height: 40px;
-    --landing-section-title-size: 24px;
-    --landing-section-title-line-height: 32px;
-    --landing-subtitle-size: 18px;
-    --landing-subtitle-line-height: 26px;
-  }
   .landing-page .landing-nav {
     padding-inline: 6%;
   }
@@ -2900,6 +2884,7 @@
   .landing-page .light-hero-copy h1 {
     max-width: 350px;
     margin-top: 0;
+    font-size: min(43px, 11.5vw);
   }
   .landing-page .hero-construction-visual {
     width: 100%;
@@ -2923,10 +2908,12 @@
   }
   .landing-page .landing-nav nav {
     gap: clamp(32px, 2.1vw, 54px);
+    font-size: clamp(13px, 0.86vw, 21px);
   }
   .landing-page .landing-nav .btn {
     min-height: clamp(46px, 3.05vw, 76px);
     padding-inline: clamp(24px, 1.6vw, 40px);
+    font-size: clamp(12px, 0.8vw, 20px);
   }
   .landing-page .light-hero {
     max-width: 95.2vw;
@@ -2939,26 +2926,41 @@
   .landing-page .light-hero-copy h1 {
     max-width: none;
     margin-block: clamp(22px, 1.45vw, 37px);
+    font-size: clamp(68.676px, 13.35cqw, 116px);
+    letter-spacing: -0.044em;
   }
   .landing-page .light-hero-copy > p {
     max-width: clamp(470px, 31vw, 760px);
+    font-size: clamp(16px, 1.06vw, 27px);
   }
   .landing-page .light-hero-copy > .light-hero-statement {
     margin-top: clamp(31px, 2.05vw, 52px);
     padding-top: clamp(19px, 1.25vw, 32px);
+    font-size: clamp(14px, 0.93vw, 24px);
   }
   .landing-page .light-hero-button,
   .landing-page .light-hero-demo-button,
   .landing-page .start-now-button {
     min-height: clamp(46px, 3.05vw, 76px);
     padding-inline: clamp(24px, 1.6vw, 40px);
+    font-size: clamp(13px, 0.86vw, 21px);
   }
   .landing-page .light-hero-actions {
     margin-top: clamp(26px, 1.72vw, 44px);
   }
+  .landing-page h2 {
+    font-size: clamp(46px, 3.05vw, 78px);
+    letter-spacing: -0.033em;
+  }
+  .landing-page .eyebrow {
+    font-size: clamp(10px, 0.66vw, 17px);
+  }
   .landing-page .light-section-heading {
     max-width: clamp(720px, 47.6vw, 1200px);
     margin-bottom: clamp(38px, 2.5vw, 64px);
+  }
+  .landing-page .how-constat-steps h3 {
+    font-size: clamp(17px, 1.12vw, 29px);
   }
   .landing-page .how-constat-steps li {
     padding: clamp(28px, 1.85vw, 47px);
@@ -2966,8 +2968,12 @@
   .landing-page .how-constat-steps li:first-child {
     padding-left: 0;
   }
+  .landing-page .how-constat-steps li > span {
+    font-size: clamp(42px, 2.8vw, 72px);
+  }
   .landing-page .how-constat-steps p {
     max-width: clamp(360px, 24vw, 610px);
+    font-size: clamp(14px, 0.93vw, 24px);
   }
   .landing-page .light-benefits {
     column-gap: clamp(100px, 6.6vw, 170px);
@@ -2980,8 +2986,15 @@
   .landing-page .start-now-copy {
     max-width: clamp(580px, 38.4vw, 985px);
   }
+  .landing-page .light-benefits-body p,
+  .landing-page .light-benefits li {
+    font-size: clamp(14px, 0.93vw, 24px);
+  }
   .landing-page .light-benefits li {
     padding-block: clamp(17px, 1.12vw, 29px);
+  }
+  .landing-page .light-benefits-closing {
+    font-size: clamp(24px, 1.6vw, 41px);
   }
   .landing-page .contractor-line {
     column-gap: clamp(90px, 6vw, 154px);
@@ -2989,9 +3002,15 @@
   }
   .landing-page .contractor-line h2 {
     max-width: clamp(580px, 38.4vw, 983px);
+    font-size: clamp(40px, 2.65vw, 68px);
   }
   .landing-page .contractor-line-copy {
     max-width: clamp(620px, 41vw, 1050px);
+  }
+  .landing-page .contractor-line-copy p,
+  .landing-page .contractor-line-copy strong,
+  .landing-page .start-now-copy p {
+    font-size: clamp(14px, 0.93vw, 24px);
   }
   .landing-page .start-now {
     gap: clamp(100px, 6.6vw, 170px);
@@ -3004,6 +3023,11 @@
   }
   .landing-page .landing-footer-links nav {
     gap: clamp(20px, 1.32vw, 34px);
+    font-size: clamp(12px, 0.8vw, 20px);
+  }
+  .landing-page .landing-footer-brand p,
+  .landing-page .landing-footer-bottom small {
+    font-size: clamp(11px, 0.73vw, 19px);
   }
 }
 

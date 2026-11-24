@@ -23,8 +23,8 @@ export default function Landing() {
               <br />
               <span>from here.</span>
             </h1>
-            <p className="landing-copy">Your team records the day. Management sees the complete picture.</p>
-            <p className="light-hero-statement landing-copy">
+            <p>Your team records the day. Management sees the complete picture.</p>
+            <p className="light-hero-statement">
               Track resources. Verify work. Control costs.
             </p>
             <div className="light-hero-actions">
@@ -55,7 +55,7 @@ export default function Landing() {
               <span>01</span>
               <div>
                 <h3>Create the project</h3>
-                <p className="landing-copy">
+                <p>
                   Set up the project and choose the metrics and parameters to be
                   tracked for the site.
                 </p>
@@ -65,7 +65,7 @@ export default function Landing() {
               <span>02</span>
               <div>
                 <h3>Record the day</h3>
-                <p className="landing-copy">
+                <p>
                   Your site team records resource use, labour, machinery,
                   materials, work completed, costs and issues.
                 </p>
@@ -75,7 +75,7 @@ export default function Landing() {
               <span>03</span>
               <div>
                 <h3>Review and act</h3>
-                <p className="landing-copy">
+                <p>
                   Management sees the numbers on the dashboard, verifies site
                   activity and identifies waste or unnecessary costs.
                 </p>
@@ -89,19 +89,19 @@ export default function Landing() {
             <span className="eyebrow">WHY CONSTAT</span>
             <h2 id="why-constat-title">A new standard for construction tracking.</h2>
             <div className="light-benefits-body">
-              <p className="landing-copy">
+              <p>
                 ConStat gives every site a structured digital record—whether
                 tracking begins here or moves from registers and scattered
                 sheets.
               </p>
-              <p className="landing-copy">
+              <p>
                 It brings work, resources, costs and issues into one place, then
                 turns daily entries into useful statistics and insights that are
                 difficult to uncover on paper.
               </p>
             </div>
           </div>
-          <ul className="landing-copy">
+          <ul>
             {[
               "Know what happened on site today",
               "Track site costs and resource usage",
@@ -125,15 +125,15 @@ export default function Landing() {
           <span className="eyebrow">WHY WE BUILT CONSTAT</span>
           <h2>Built by contractors, for contractors.</h2>
           <div className="contractor-line-copy">
-            <p className="contractor-line-lead landing-copy">
+            <p className="contractor-line-lead">
               From our own experience as contractors, we learned that trust
               matters—but site operations still need verification.
             </p>
-            <p className="landing-copy">
+            <p>
               ConStat turns daily records into accountability, helping prevent
               waste, misuse and unnecessary costs.
             </p>
-            <strong className="landing-copy">People can miss details. Numbers leave a record.</strong>
+            <strong>People can miss details. Numbers leave a record.</strong>
           </div>
         </section>
 
@@ -148,12 +148,12 @@ export default function Landing() {
             </h2>
           </div>
           <div className="start-now-copy">
-            <p className="landing-copy">
+            <p>
               Waiting for the next site means another day without a clear view
               of this one. Start tracking today’s work and costs while you can
               still act on them.
             </p>
-            <p className="landing-copy">
+            <p>
               You don’t need a complete history to begin. Record what happens
               today and build a clearer picture from here.
             </p>

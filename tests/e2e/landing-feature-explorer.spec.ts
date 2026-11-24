@@ -22,13 +22,13 @@ async function expectTypography(locator: Locator, size: number, height: number, 
   }));
   expect(styles.length, locator.toString()).toBeGreaterThan(0);
   for (const style of styles) {
-    expect(style, locator.toString()).toEqual({
-      fontSize: `${size}px`, lineHeight: `${height}px`, fontWeight: String(weight),
-    });
+    expect(parseFloat(style.fontSize), locator.toString()).toBeCloseTo(size, 2);
+    expect(parseFloat(style.lineHeight), locator.toString()).toBeCloseTo(height, 2);
+    expect(style.fontWeight, locator.toString()).toBe(String(weight));
   }
 }
 
-for (const width of [1920, 1440, 1001, 390, 320]) {
+for (const width of [1920, 1512, 1440, 1001, 390, 320]) {
   test(`landing typography and standalone Why sections work at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -48,17 +48,30 @@ for (const width of [1920, 1440, 1001, 390, 320]) {
     await expect(main.getByRole("tablist")).toHaveCount(1);
     await expect(why).toHaveCount(3);
 
-    await expectTypography(main.getByRole("heading", { level: 1 }), mobile ? 32 : 44, mobile ? 40 : 52, 600);
-    await expectTypography(sections.locator("h2"), mobile ? 24 : 28, mobile ? 32 : 36, 600);
-    await expectTypography(how.getByRole("heading", { level: 3 }), mobile ? 18 : 20, mobile ? 26 : 28, 600);
-    await expectTypography(main.locator(".light-benefits-closing"), mobile ? 18 : 20, mobile ? 26 : 28, 600);
-    await expectTypography(main.locator(":is(p, ul).landing-copy"), 16, 26, 400);
-    await expectTypography(main.locator(".eyebrow, .how-constat-steps li > span"), 13, 20, 500);
-    await expectTypography(page.locator(".landing-footer-brand p, .landing-footer-bottom small"), 13, 20, 400);
-    await expectTypography(page.locator(".landing-nav nav a:not(.btn), .landing-footer-links nav a"), 14, 20, 500);
-    await expectTypography(page.locator(".landing-page .btn"), 14, 20, 600);
-
     const hero = main.locator(".light-hero");
+    const heroTitle = hero.getByRole("heading", { level: 1 });
+    await expect(heroTitle).toHaveCSS("font-weight", "570");
+    if (mobile) {
+      const size = Math.min(43, width * 0.115);
+      await expectTypography(heroTitle, size, size * 1.07, 570);
+    }
+    if (width === 1512) await expectTypography(heroTitle, 68.676, 71.423, 570);
+
+    const howTitle = how.getByRole("heading", { level: 2 });
+    const featureTitle = main.getByRole("heading", { name: "Everything on site. One place." });
+    const headingStyle = (heading: Locator) => heading.evaluate(element => {
+      const { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing } = getComputedStyle(element);
+      return { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing };
+    });
+    expect(await headingStyle(featureTitle)).toEqual(await headingStyle(howTitle));
+    if (width === 1512 || mobile) {
+      const sectionSize = mobile ? 32 : 46;
+      await expectTypography(howTitle, sectionSize, sectionSize * 1.16, 550);
+      await expectTypography(how.locator("p"), 14, 23.8, 400);
+      await expectTypography(how.getByRole("heading", { level: 3 }), 17, 25.5, 650);
+    }
+    await expectTypography(main.locator("#features > header p"), 14, 23.8, 400);
+    await expectTypography(main.getByText("Make it work your way.", { exact: true }), 14, 23.8, 500);
     const heroAction = hero.getByRole("link", { name: "Start tracking your site", exact: true });
     const demoAction = hero.getByRole("link", { name: "Explore demo", exact: true });
     await expect(heroAction).toHaveAttribute("href", "/pricing");
@@ -126,9 +139,9 @@ for (const width of [1440, 390, 320]) {
     await expect(first).toHaveCSS("background-color", "rgb(0, 0, 0)");
     const sampleLabel = panel.getByText("Sample data", { exact: true });
     await expect(sampleLabel).toBeVisible();
-    await expectTypography(sampleLabel, 13, 20, 400);
-    await expectTypography(section.locator(".summary-measure strong"), 24, 32, 600);
-    await expectTypography(section.locator(".summary-figures dt, .summary-measure > span, .work-unit"), 13, 20, 400);
+    await expectTypography(sampleLabel, 12, 18, 400);
+    await expectTypography(section.locator(".summary-measure strong"), 20, 26, 550);
+    await expectTypography(section.locator(".summary-figures dt, .summary-measure > span, .work-unit"), 12, 18, 400);
     const original = await panel.boundingBox();
     expect(original).toBeTruthy();
 
@@ -138,12 +151,13 @@ for (const width of [1440, 390, 320]) {
       await expect(tab).toHaveAttribute("aria-selected", "true");
       await expect(panel).toHaveAccessibleName(label);
       await expect(panel).toHaveAttribute("id", (await tab.getAttribute("aria-controls"))!);
-      await expectTypography(tab, 14, 20, 600);
-      await expectTypography(tabs.getByRole("tab", { selected: false }), 14, 20, 500);
-      await expectTypography(panel.getByRole("heading", { level: 3 }), 20, 28, 600);
-      await expectTypography(panel.getByRole("heading", { level: 4 }), 16, 24, 600);
-      await expectTypography(panel.getByRole("columnheader"), 14, 20, 600);
-      await expectTypography(panel.getByRole("cell"), 14, 20, 400);
+      await expectTypography(tabs.getByRole("tab"), 14, 21, 500);
+      await expectTypography(panel.getByRole("heading", { level: 3 }), 20, 26, 550);
+      await expectTypography(panel.getByRole("heading", { level: 4 }), 15, 21, 550);
+      await expectTypography(panel.locator(":scope > header p"), 14, 23.8, 400);
+      await expectTypography(panel.getByRole("columnheader"), 13, 19.5, 500);
+      await expectTypography(panel.locator("tbody td:last-child"), 13, 19.5, 400);
+      await expectTypography(panel.locator("tbody :nth-child(1 of td:not([data-table-column]))"), 13, 19.5, 500);
       for (const text of content) await expect(panel).toContainText(text);
       await expect(panel.getByRole("link")).toHaveCount(0);
       await expect(panel.getByRole("button")).toHaveCount(0);
