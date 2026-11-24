@@ -6,6 +6,7 @@ import { LandingFeatureExplorer } from "@/components/landing-feature-explorer";
 import { LandingNav } from "@/components/landing-nav";
 import { PublicBrand } from "@/components/public-brand";
 import { PolicyLinks } from "@/components/policy-links";
+import { SITE_MONTHLY_PRICE_LABEL } from "@/lib/company-billing";
 
 export const metadata: Metadata = {
   title: "ConStat — Construction Operations Tracker",
@@ -54,31 +55,22 @@ export default function Landing() {
             <li>
               <span>01</span>
               <div>
-                <h3>Create the project</h3>
-                <p>
-                  Set up the project and choose the metrics and parameters to be
-                  tracked for the site.
-                </p>
+                <h3>Create your site</h3>
+                <p>Choose what you want to track.</p>
               </div>
             </li>
             <li>
               <span>02</span>
               <div>
                 <h3>Record the day</h3>
-                <p>
-                  Your site team records resource use, labour, machinery,
-                  materials, work completed, costs and issues.
-                </p>
+                <p>Your team enters daily activity.</p>
               </div>
             </li>
             <li>
               <span>03</span>
               <div>
                 <h3>Review and act</h3>
-                <p>
-                  Management sees the numbers on the dashboard, verifies site
-                  activity and identifies waste or unnecessary costs.
-                </p>
+                <p>See work, resource usage and expenses.</p>
               </div>
             </li>
           </ol>
@@ -90,23 +82,17 @@ export default function Landing() {
             <h2 id="why-constat-title">A new standard for construction tracking.</h2>
             <div className="light-benefits-body">
               <p>
-                ConStat gives every site a structured digital record—whether
-                tracking begins here or moves from registers and scattered
-                sheets.
-              </p>
-              <p>
-                It brings work, resources, costs and issues into one place, then
-                turns daily entries into useful statistics and insights that are
-                difficult to uncover on paper.
+                Bring daily records of work, resources and expenses into one place.
+                Review activity and see each project separately.
               </p>
             </div>
           </div>
           <ul>
             {[
               "Know what happened on site today",
-              "Track site costs and resource usage",
-              "See each project separately",
-              "Verify progress and identify waste",
+              "Track resource usage and expenses",
+              "Review each project separately",
+              "Make decisions from recorded activity",
             ].map((item) => (
               <li key={item}>
                 <Check size={17} aria-hidden="true" />
@@ -114,27 +100,18 @@ export default function Landing() {
               </li>
             ))}
           </ul>
-          <strong className="light-benefits-closing">
-            <span>Better records.</span>{" "}
-            <span>Clearer decisions.</span>{" "}
-            <span>Greater accountability.</span>
-          </strong>
         </section>
 
-        <section className="contractor-line" aria-label="ConStat origin">
-          <span className="eyebrow">WHY WE BUILT CONSTAT</span>
-          <h2>Built by contractors, for contractors.</h2>
-          <div className="contractor-line-copy">
-            <p className="contractor-line-lead">
-              From our own experience as contractors, we learned that trust
-              matters—but site operations still need verification.
-            </p>
-            <p>
-              ConStat turns daily records into accountability, helping prevent
-              waste, misuse and unnecessary costs.
-            </p>
-            <strong>People can miss details. Numbers leave a record.</strong>
+        <section className="contractor-line" aria-labelledby="why-built-constat-title">
+          <div>
+            <span className="eyebrow">WHY WE BUILT CONSTAT</span>
+            <h2 id="why-built-constat-title">Built by contractors, for contractors.</h2>
           </div>
+          <p className="contractor-line-copy">
+            From our own experience as contractors, we learned that trust matters—and site
+            operations still need clear records. ConStat brings that practical experience
+            into everyday tracking.
+          </p>
         </section>
 
         <section
@@ -143,24 +120,18 @@ export default function Landing() {
         >
           <div className="start-now-heading">
             <span className="eyebrow">WHY START NOW</span>
-            <h2 id="start-now-title">
-              Because the site you run today is already generating work and costs.
-            </h2>
+            <h2 id="start-now-title">Start with the site you’re running today.</h2>
           </div>
           <div className="start-now-copy">
-            <p>
-              Waiting for the next site means another day without a clear view
-              of this one. Start tracking today’s work and costs while you can
-              still act on them.
-            </p>
             <p>
               You don’t need a complete history to begin. Record what happens
               today and build a clearer picture from here.
             </p>
             <Link href="/pricing" className="btn start-now-button">
-              Start with your current site
+              Start tracking your site
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
+            <small className="start-now-price">Early access · {SITE_MONTHLY_PRICE_LABEL}</small>
           </div>
         </section>
       </main>

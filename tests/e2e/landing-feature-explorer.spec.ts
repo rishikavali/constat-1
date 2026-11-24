@@ -2,7 +2,7 @@ import { expect, test, type Locator } from "@playwright/test";
 
 const samples = [
   ["Machinery", "Machinery Usage", "Diesel Log", "14 h", "120 km", "₹24,102"],
-  ["Workforce", "Employee attendance", "Designation", "Labour", "35 person-days"],
+  ["Workforce", "Employee attendance", "Designation", "Labour", "35 person-days", "7 people"],
   ["Materials", "Material inventory", "Consumed", "Available", "18.4", "tonnes"],
   ["Accounts", "Daily Expenses", "Plywood for formwork", "₹28,600"],
   ["Work Log", "Work Sheet", "running ft", "Work Diary"],
@@ -10,9 +10,9 @@ const samples = [
 ] as const;
 
 const whySections = [
-  ["WHY CONSTAT", "A new standard for construction tracking.", "Greater accountability.", "rgb(255, 255, 255)"],
-  ["WHY WE BUILT CONSTAT", "Built by contractors, for contractors.", "Numbers leave a record.", "rgb(21, 21, 21)"],
-  ["WHY START NOW", "Because the site you run today is already generating work and costs.", "You don’t need a complete history to begin.", "rgb(247, 247, 245)"],
+  ["WHY CONSTAT", "A new standard for construction tracking.", "Bring daily records of work, resources and expenses into one place. Review activity and see each project separately.", "rgb(255, 255, 255)"],
+  ["WHY WE BUILT CONSTAT", "Built by contractors, for contractors.", "From our own experience as contractors, we learned that trust matters—and site operations still need clear records. ConStat brings that practical experience into everyday tracking.", "rgb(21, 21, 21)"],
+  ["WHY START NOW", "Start with the site you’re running today.", "You don’t need a complete history to begin. Record what happens today and build a clearer picture from here.", "rgb(247, 247, 245)"],
 ] as const;
 
 async function expectTypography(locator: Locator, size: number, height: number, weight: number) {
@@ -28,7 +28,7 @@ async function expectTypography(locator: Locator, size: number, height: number, 
   }
 }
 
-for (const width of [1920, 1512, 1440, 1001, 390, 320]) {
+for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
   test(`landing typography and standalone Why sections work at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -47,18 +47,42 @@ for (const width of [1920, 1512, 1440, 1001, 390, 320]) {
     await expect(main.getByRole("heading", { name: "Sample dashboard" })).toHaveCount(0);
     await expect(main.getByRole("tablist")).toHaveCount(1);
     await expect(why).toHaveCount(3);
+    const whyColumnCounts = await why.evaluateAll(bands => bands.map(band =>
+      getComputedStyle(band).gridTemplateColumns.split(" ").length
+    ));
+    expect(whyColumnCounts).toEqual(mobile ? [1, 1, 1] : [2, 2, 2]);
 
     const hero = main.locator(".light-hero");
     const heroTitle = hero.getByRole("heading", { level: 1 });
+    await expect(heroTitle).toHaveAccessibleName("Monitor your sites, from here.");
     await expect(heroTitle).toHaveCSS("font-weight", "570");
+    await expect(heroTitle.getByText("from here.", { exact: true })).toHaveCSS("color", "rgb(133, 133, 129)");
+    await expect(hero.getByText("Your team records the day. Management sees the complete picture.", { exact: true })).toBeVisible();
+    await expect(hero.getByText("Track resources. Verify work. Control costs.", { exact: true })).toBeVisible();
     if (mobile) {
       const size = Math.min(43, width * 0.115);
       await expectTypography(heroTitle, size, size * 1.07, 570);
+    } else {
+      await page.evaluate(() => document.fonts.ready);
+      const lines = await heroTitle.evaluate(heading => {
+        const primaryLine = document.createRange();
+        primaryLine.selectNodeContents(heading.firstChild!);
+        return [...primaryLine.getClientRects()].filter(rect => rect.width > 0).length;
+      });
+      expect(lines).toBe(1);
     }
     if (width === 1512) await expectTypography(heroTitle, 68.676, 71.423, 570);
 
     const howTitle = how.getByRole("heading", { level: 2 });
     const featureTitle = main.getByRole("heading", { name: "Everything on site. One place." });
+    await expect(how.locator("ol")).toHaveCSS("grid-template-columns", mobile ? /^\S+$/ : /^\S+ \S+ \S+$/);
+    await expect(how.locator("li > span")).toHaveText(["01", "02", "03"]);
+    await expect(how.getByRole("heading", { level: 3 })).toHaveText(["Create your site", "Record the day", "Review and act"]);
+    await expect(how.locator("li p")).toHaveText([
+      "Choose what you want to track.",
+      "Your team enters daily activity.",
+      "See work, resource usage and expenses.",
+    ]);
     const featureTitleSize = width <= 740 ? 24 : 30;
     await expectTypography(featureTitle, featureTitleSize, featureTitleSize * 1.25, 500);
     if (width === 1512 || mobile) {
@@ -85,12 +109,19 @@ for (const width of [1920, 1512, 1440, 1001, 390, 320]) {
       await expect(section).toContainText(text);
       await expect(section).toHaveCSS("background-color", background);
     }
-    await expect(why.first().getByRole("listitem")).toHaveCount(4);
+    await expect(why.first().getByRole("listitem")).toHaveText([
+      "Know what happened on site today",
+      "Track resource usage and expenses",
+      "Review each project separately",
+      "Make decisions from recorded activity",
+    ]);
+    await expect(why.first().getByText("Better records.", { exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
-    const signup = why.last().getByRole("link", { name: "Start with your current site" });
+    const signup = why.last().getByRole("link", { name: "Start tracking your site" });
     await expect(signup).toHaveAttribute("href", "/pricing");
     await expect(signup).toHaveCSS("background-color", "rgb(17, 17, 17)");
+    await expect(why.last().getByText("Early access · ₹2,999 per site/month", { exact: true })).toBeVisible();
     if (mobile) {
       await page.getByRole("button", { name: "Open menu" }).click();
       await expect(page.getByRole("link", { name: "View pricing" })).toBeVisible();
@@ -101,21 +132,23 @@ for (const width of [1920, 1512, 1440, 1001, 390, 320]) {
     expect(textFits).toBe(true);
     if (mobile) await page.getByRole("button", { name: "Close menu" }).click();
     if (width === 1440 || width === 390) {
-      const clip = await why.evaluateAll(sections => {
-        const first = sections[0].getBoundingClientRect();
-        const last = sections[sections.length - 1].getBoundingClientRect();
-        const y = Math.floor(first.top + scrollY);
-        return { x: 0, y, width: innerWidth, height: Math.ceil(last.bottom + scrollY) - y };
-      });
-      await page.screenshot({ fullPage: true, clip, path: info.outputPath(`restored-why-sections-${width}.png`) });
+      await page.screenshot({ fullPage: true, path: info.outputPath(`refined-landing-${width}.png`) });
     }
     await signup.focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/pricing$/);
+    if (width === 1440 || width === 390) {
+      await page.goBack();
+      await heroAction.click();
+      await expect(page).toHaveURL(/\/pricing$/);
+      await page.goBack();
+      await demoAction.click();
+      await expect(page).toHaveURL(/\/demo-login$/);
+    }
   });
 }
 
-for (const width of [1440, 741, 740, 390, 320]) {
+for (const width of [1440, 1280, 741, 740, 390, 320]) {
   test(`public feature explorer works at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -163,6 +196,13 @@ for (const width of [1440, 741, 740, 390, 320]) {
       await expect(tab).toHaveAttribute("aria-selected", "true");
       await expect(panel).toHaveAccessibleName(label);
       await expect(panel).toHaveAttribute("id", (await tab.getAttribute("aria-controls"))!);
+      await expect(sampleLabel).toBeVisible();
+      const period = panel.getByText("Sample period · 5 days", { exact: true });
+      await expect(period).toBeVisible();
+      await expect(period).toHaveCSS("color", "rgb(95, 98, 105)");
+      await expectTypography(period, 12, 18, 400);
+      const dates = await panel.locator("time").evaluateAll(times => times.map(time => time.getAttribute("datetime")));
+      expect(dates.every(date => date && date >= "2026-11-15" && date <= "2026-11-19")).toBe(true);
       await expectTypography(panel.getByRole("heading", { level: 3 }), 18, 23.4, 600);
       await expectTypography(panel.getByRole("heading", { level: 4 }), 15, 21, 600);
       await expectTypography(panel.locator(":scope > header p"), 14, 23.8, 400);
@@ -182,7 +222,7 @@ for (const width of [1440, 741, 740, 390, 320]) {
       expect(await cards.evaluateAll(elements => elements.slice(1).every((element, index) => (
         Math.abs(element.getBoundingClientRect().top - elements[index].getBoundingClientRect().bottom - 12) < 1
       )))).toBe(true);
-      if (width === 1440) {
+      if (width === 1440 || width === 1280) {
         const heights = await panel.getByRole("row").evaluateAll(rows =>
           rows.map(row => row.getBoundingClientRect().height)
         );
@@ -199,6 +239,11 @@ for (const width of [1440, 741, 740, 390, 320]) {
     await expect(panel).toHaveAccessibleName("Site Operations");
     await page.keyboard.press("Space");
     await expect(panel).toHaveAccessibleName("Workforce");
+    const employeeRows = panel.getByRole("region", { name: "Employee attendance table" }).locator("tbody tr");
+    const recordedDays = await employeeRows.evaluateAll(rows => rows.map(row =>
+      [...row.querySelectorAll("td")].slice(-2).reduce((total, cell) => total + Number(cell.textContent), 0)
+    ));
+    expect(recordedDays).toEqual([5, 5, 5]);
     if (width <= 390) {
       const table = panel.getByRole("region", { name: "Employee attendance table" });
       expect(await table.evaluate(element => {

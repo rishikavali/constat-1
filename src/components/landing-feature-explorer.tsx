@@ -5,7 +5,8 @@ import { SummaryFigures, SummaryMeasure } from "./summary-register-link";
 import { LandingTabs } from "./landing-tabs";
 import styles from "./landing-feature-explorer.module.css";
 
-// Fictional examples for the public landing page. The values are independent of site and demo accounts.
+// Fictional examples for 15–19 November 2026, independent of site and demo accounts.
+const samplePeriodDays = 5;
 const machines = [
   { name: "AJAX", type: "Concrete Mixer", quantity: 8, unit: "h" },
   { name: "Hyundai", type: "Excavator", quantity: 6, unit: "h" },
@@ -13,9 +14,9 @@ const machines = [
 ];
 const dieselLitres = [57, 100, 77].reduce((total, litres) => total + litres, 0);
 const attendance = [
-  { name: "Asha Rao", designation: "Site Engineer", category: "Technical", present: 5, absent: 0 },
-  { name: "Nikhil Shah", designation: "Site Supervisor", category: "Technical", present: 4, absent: 1 },
-  { name: "Meena Das", designation: "Storekeeper", category: "Non-technical", present: 5, absent: 0 },
+  { name: "Asha Rao", designation: "Site Engineer", category: "Technical", present: samplePeriodDays, absent: 0 },
+  { name: "Nikhil Shah", designation: "Site Supervisor", category: "Technical", present: samplePeriodDays - 1, absent: 1 },
+  { name: "Meena Das", designation: "Storekeeper", category: "Non-technical", present: samplePeriodDays, absent: 0 },
 ];
 const labour = [8, 9, 7, 5, 6];
 const labourTotal = labour.reduce((total, count) => total + count, 0);
@@ -212,11 +213,10 @@ export function LandingFeatureExplorer() {
           content: (
             <>
               <header className={styles.previewHeading}>
-                <div>
-                  <h3>{label}</h3>
-                  <p>{description}</p>
-                </div>
+                <h3>{label}</h3>
                 <span className={styles.sampleLabel}>Sample data</span>
+                <p>{description}</p>
+                <span className={styles.samplePeriod}>Sample period · {samplePeriodDays} days</span>
               </header>
               <Content />
             </>
