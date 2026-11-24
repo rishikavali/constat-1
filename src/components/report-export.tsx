@@ -98,14 +98,16 @@ export function printReport(report: OperationalReport, popup = window.open("", "
   popup.requestAnimationFrame(() => popup.print());
 }
 
-export async function exportReport(report: OperationalReport, format: ReportFormat, printWindow?: Window) {
+export async function exportReport(report: OperationalReport, format: ReportFormat, printWindow?: Window, signal?: AbortSignal) {
+  if (signal?.aborted) return;
   const name = filename(report.title);
   if (format === "csv") {
     saveFile(new Blob([csvReport(report)], { type: "text/csv;charset=utf-8" }), `${name}.csv`);
   } else if (format === "xlsx") {
     const { default: excel } = await import("write-excel-file/browser");
     const cells = reportRows(report).map(row => row.map(value => typeof value === "string" ? { type: String, value } : value));
-    await excel(cells, { sheet: "Records" }).toFile(`${name}.xlsx`);
+    const file = await excel(cells, { sheet: "Records" }).toBlob();
+    if (!signal?.aborted) saveFile(file, `${name}.xlsx`);
   } else {
     printReport(report, printWindow);
   }

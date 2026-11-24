@@ -24,13 +24,14 @@ import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useStore } from "./store";
+import { workspaceHome } from "@/lib/workspace-access";
 import { Button, Field, Modal, PageHeading, SearchInput, Table } from "./ui";
 import { MetricForm } from "./custom-tracking";
 import { useReportEntryLink } from "./report-entry-link";
 import { DailyBatchEntry } from "./daily-batch-entry";
 
 export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string; onOpenHistory: () => void }) {
-  const { db, role, readOnly, trackingViewMetricIds, trackingMetricIds } = useStore();
+  const { db, role, readOnly, trackingViewMetricIds, trackingMetricIds, canViewSummaries } = useStore();
   const params = useSearchParams();
   const router = useRouter();
   const period = useReportingPeriod();
@@ -98,7 +99,7 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
       <button type="button" className="work-item-open" onClick={() => dropFilters("item", "rate", "unit")}>Show all work items</button>
     </div>}
     {linkedDate && <div className="report-linked-date"><span>Daily report · {displayDate(linkedDate)}</span>
-      <Link href={dashboardReportHref(projectId, linkedDate)}>← Daily report</Link>
+      <Link href={dashboardReportHref(projectId, linkedDate, workspaceHome(canViewSummaries))}>← Daily report</Link>
       <button type="button" className="work-item-open" onClick={() => dropFilters("reportSite", "reportDate")}>Use usual filters</button>
     </div>}
     {!items.length ? <div className="panel work-sheet-empty"><strong>No work items yet</strong>
@@ -262,7 +263,7 @@ function WorkItemLegacyRedirectContent({ definition }: { definition: CustomTrack
 }
 
 function WorkItemRecordsContent({ definition, inSheet = false }: { definition: CustomTrackingDefinition; inSheet?: boolean }) {
-  const { db, role, readOnly, canViewWorkValues, trackingMetricIds, trackingViewMetricIds, saveOperationalRecord } = useStore();
+  const { db, role, readOnly, canViewWorkValues, canViewSummaries, trackingMetricIds, trackingViewMetricIds, saveOperationalRecord } = useStore();
   const params = useSearchParams();
   const router = useRouter();
   const linkedDate = reportLinkedDate(params, definition.projectId);
@@ -308,7 +309,7 @@ function WorkItemRecordsContent({ definition, inSheet = false }: { definition: C
     <div className="metric-record-toolbar">{!inSheet && <Link href="/work-log">Work Sheet</Link>}
       {linkedDate ? <div className="report-linked-date" role="status">
         <span>Daily report · <strong>{displayDate(linkedDate)}</strong></span>
-        <Link href={dashboardReportHref(definition.projectId, linkedDate)}>← Daily report</Link>
+        <Link href={dashboardReportHref(definition.projectId, linkedDate, workspaceHome(canViewSummaries))}>← Daily report</Link>
         <Link href={`/work-log?item=${encodeURIComponent(definition.id)}`}>Use usual filters</Link>
       </div> : null}
     </div>

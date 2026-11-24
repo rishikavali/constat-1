@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { dateInputError } from "@/lib/dashboard-date-range";
 import { displayDate } from "@/lib/format";
 import { machineTypeField } from "@/lib/machine-register";
@@ -76,7 +77,7 @@ function ReportConfiguration({ option, projectId, storeItems }: {
   projectId: string;
   storeItems?: readonly { id: string; name: string }[];
 }) {
-  const { db, mode, trackingViewMetricIds, trackingMetricIds } = useStore();
+  const { db, mode, trackingViewMetricIds, trackingMetricIds, canViewSummaries, confirmReportAccess } = useStore();
   const viewIds = trackingViewMetricIds ?? trackingMetricIds;
   const shared = useReportingPeriod();
   const [period, setPeriod] = useState<ReportingPeriod>({ preset: "All time" });
@@ -86,7 +87,8 @@ function ReportConfiguration({ option, projectId, storeItems }: {
   const [format, setFormat] = useState<ReportFormat>(option.dates === "day" ? "pdf" : "csv");
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
-  const exportInProgress = useRef(false);
+  const activeExport = useRef<AbortController | null>(null);
+  useEffect(() => () => activeExport.current?.abort(), []);
   const needsRoster = option.id === "attendance" && viewIds !== null &&
     !(viewIds.includes("employees") && viewIds.includes("non-technical-employees"));
   const roster = useAttendanceRoster(projectId, needsRoster);
@@ -112,32 +114,41 @@ function ReportConfiguration({ option, projectId, storeItems }: {
       id: option.id, from, to, filterId, search,
       period: option.dates === "none" ? option.id === "employees" ? "Current roster" : "Current list"
         : [period.preset, rangeLabel].join(" · "),
-    }) : null;
+    }, canViewSummaries) : null;
 
   async function runExport() {
-    if (!prepared?.report.recordCount || exportInProgress.current) return;
-    exportInProgress.current = true;
+    if (!prepared?.report.recordCount || activeExport.current) return;
+    const controller = new AbortController();
+    activeExport.current = controller;
+    const { signal } = controller;
     setExporting(true);
     setExportError("");
     let printWindow: Window | null = null;
     try {
-      if (cloudDaily && format === "pdf") {
+      if (mode === "supabase" && format === "pdf") {
         printWindow = window.open("", "_blank", "popup");
         if (!printWindow) throw new Error("Allow pop-ups for ConStat to print this report.");
         printWindow.opener = null;
         printWindow.document.body.textContent = "Checking report access…";
+        signal.addEventListener("abort", () => printWindow?.close(), { once: true });
       }
+      if (mode === "supabase" && !await confirmReportAccess(projectId)) {
+        printWindow?.close();
+        if (window.location.pathname === "/data") toast.error("Report access changed. Choose an available report or site.");
+        return;
+      }
+      if (signal.aborted) return;
       const latest = cloudDaily
-        ? await fetchDailySiteData<NonNullable<ReturnType<typeof prepareSiteReport>>>(projectId, day, "report")
+        ? await fetchDailySiteData<NonNullable<ReturnType<typeof prepareSiteReport>>>(projectId, day, "report", signal)
         : prepared;
       if (!latest.report.recordCount) throw new Error("No records match this report date.");
-      await exportReport(latest.report, format, printWindow ?? undefined);
+      await exportReport(latest.report, format, printWindow ?? undefined, signal);
     } catch (error) {
       printWindow?.close();
-      setExportError(error instanceof Error ? error.message : "Could not export the report.");
+      if (!signal.aborted) setExportError(error instanceof Error ? error.message : "Could not export the report.");
     } finally {
-      setExporting(false);
-      exportInProgress.current = false;
+      if (!signal.aborted) setExporting(false);
+      activeExport.current = null;
     }
   }
 

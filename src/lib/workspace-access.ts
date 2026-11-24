@@ -1,3 +1,5 @@
+export const workspaceEntry = "/workspace";
+
 export const summaryAccessHelp = "Co-admins can also view dashboards and summaries for the sites and tracking areas they can access.";
 
 export function employeeAccessLevel(enabled: boolean) {
@@ -12,6 +14,12 @@ export function isSummaryRoute(path: string) {
 
 export function workspaceHome(canViewSummaries: boolean) {
   return canViewSummaries ? "/dashboard" : "/on-site";
+}
+
+export function workspaceAccessFallback(reason: "summary" | "user-management", linked = new URLSearchParams()) {
+  const params = new URLSearchParams(linked);
+  params.set("access", reason);
+  return `/on-site?${params}`;
 }
 
 export function isWorkspaceSiteId(id: string | null): id is string {

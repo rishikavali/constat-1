@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { readFile } from "node:fs/promises";
 import { businessDay } from "../../src/lib/entry-edit-window";
 import { displayDate, shiftDay } from "../../src/lib/format";
 import type { Database } from "../../src/lib/supabase/database.types";
@@ -49,8 +50,16 @@ test("registered Employees use the selected day's permitted data and only a Supe
     save_mode: "create", expected_updated_at: null, expected_workspace_updated_at: null,
     metric_role: "activity", rate_unit: "m³", rate_amount: 125,
   })).error).toBeNull();
+  const workEntry = {
+    organization_id: organizationId, project_id: siteId, definition_id: itemId, record_date: today,
+    parameter_values: { work_sheet_quantity: "9", work_sheet_remarks: "View-only work record" },
+  };
+  expect((await owner.from("custom_tracking_entries").insert(workEntry)).error).toBeNull();
 
   const workerEmail = `summary-${crypto.randomUUID()}@example.test`;
+  await page.getByRole("button", { name: "Open account menu" }).click();
+  await expect(page.getByRole("dialog", { name: "Summary access QA" }).getByText("Super Admin", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.goto("/users");
   await page.getByRole("button", { name: "Invite employee", exact: true }).click();
   const invitation = page.getByRole("dialog", { name: "Invite employee" });
@@ -76,7 +85,6 @@ test("registered Employees use the selected day's permitted data and only a Supe
   await page.getByRole("button", { name: "Choose projects" }).click();
   await expect(page.getByRole("combobox", { name: "Access level" })).toHaveValue("employee");
   await page.getByRole("checkbox", { name: "Summary access QA sample site", exact: true }).check();
-  await page.getByRole("checkbox", { name: "Second assigned site", exact: true }).check();
   await page.getByRole("button", { name: "Approve and assign" }).click();
   const levelButton = page.getByRole("button", { name: "Edit access level for Summary QA Employee" });
   await expect(levelButton).toHaveText("Employee");
@@ -105,6 +113,24 @@ test("registered Employees use the selected day's permitted data and only a Supe
     await expect(card.getByRole("heading", { name: /Work Diary|Machinery Usage/ })).toHaveCount(0);
     await expect(staff.getByRole("heading", { name: "Site standing" })).toHaveCount(0);
     expect(operationalReads).toEqual([]);
+    await staff.getByRole("button", { name: "Open account menu" }).tap();
+    const staffAccount = staff.getByRole("dialog", { name: "Summary QA Employee" });
+    await expect(staffAccount.getByText("Employee", { exact: true })).toBeVisible();
+    await staff.keyboard.press("Escape");
+    await card.getByRole("link", { name: "QA earthwork" }).tap();
+    await expect(staff.getByRole("heading", { name: "Work Sheet" })).toBeVisible();
+    await staff.getByRole("button", { name: `View QA earthwork on ${displayDate(today)}` }).tap();
+    const workDetails = staff.getByRole("dialog");
+    await expect(workDetails.getByText("View-only work record", { exact: true })).toBeVisible();
+    await expect(workDetails.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+    await staff.keyboard.press("Escape");
+    await expect(staff.getByRole("button", { name: "Add entry", exact: true })).toHaveCount(0);
+    expect((await employee.from("custom_tracking_entries").insert(workEntry)).error?.code).toBe("42501");
+    const backToDay = staff.getByRole("link", { name: "← Daily report", exact: true });
+    const onSiteReturn = `/on-site?tab=daily-report&reportSite=${siteId}&reportDate=${today}`;
+    await expect(backToDay).toHaveAttribute("href", onSiteReturn);
+    await backToDay.tap();
+    await expect(card).toContainText("11");
     await staff.getByRole("button", { name: "Previous day" }).click();
     await expect(card).toContainText(displayDate(yesterday));
     await expect(card.getByText("6", { exact: true })).toBeVisible();
@@ -122,6 +148,10 @@ test("registered Employees use the selected day's permitted data and only a Supe
     await navigation.getByRole("button", { name: "Workforce", exact: true }).tap();
     await expect(navigation.getByRole("link", { name: "Labour Count / Day", exact: true })).toBeVisible();
     await expect(staff).toHaveURL(/\/labour\?/);
+    const sidebarSearch = navigation.getByRole("searchbox", { name: "Search tracking groups and metrics" });
+    await sidebarSearch.fill("Labour");
+    await expect(navigation.getByRole("link", { name: "Labour Count / Day", exact: true })).toHaveAttribute("href", "/labour");
+    await expect(navigation.getByRole("link", { name: "Workforce", exact: true })).toHaveCount(0);
     await staff.getByRole("button", { name: "Close navigation", exact: true }).tap();
 
     const origin = new URL(page.url()).origin;
@@ -138,6 +168,10 @@ test("registered Employees use the selected day's permitted data and only a Supe
     expect(await permitted.json()).toMatchObject({ canViewLabour: true, labour: 11, canViewAttendance: false,
       attendance: null, canViewMachinery: false, machinery: [], diary: null });
     expect((await staff.request.get(api(siteId, "report"))).status()).toBe(403);
+    await staff.goto("/accounts");
+    await expect(staff.getByRole("heading", { name: "Tracking metric unavailable" })).toBeVisible();
+    await staff.getByRole("link", { name: "Go to On site", exact: true }).tap();
+    await expect(card).toBeVisible();
     expect((await employee.rpc("set_employee_summary_access", { target_membership_id: membershipId, enabled: true })).error?.code).toBe("42501");
     expect((await employee.from("organization_memberships").update({ can_view_summaries: true }).eq("id", membershipId)).error?.code).toBe("42501");
     await staff.goto("/data");
@@ -145,7 +179,28 @@ test("registered Employees use the selected day's permitted data and only a Supe
     await expect(reports.locator("option")).toContainText(["Labour Count / Day", "Work Sheet"]);
     await expect(reports.locator('option[value="daily"]')).toHaveCount(0);
     await reports.selectOption("labour");
-    await expect(staff.getByRole("button", { name: "Export report" })).toBeEnabled();
+    const exportButton = staff.getByRole("button", { name: "Export report" });
+    await expect(exportButton).toBeEnabled();
+    const csv = staff.waitForEvent("download");
+    await exportButton.click();
+    const csvText = await readFile((await (await csv).path())!, "utf8");
+    expect(csvText).toContain("Site-specific number");
+    expect(csvText).toContain("Separate day");
+    expect(csvText).not.toContain("QA earthwork");
+
+    const accessRpc = "**/rest/v1/rpc/set_employee_summary_access";
+    await page.route(accessRpc, route => route.fulfill({
+      status: 403, json: { code: "42501", message: "Access level could not be saved." },
+    }));
+    await levelButton.click();
+    const deniedSave = page.getByRole("dialog", { name: /Access level ·/ });
+    await deniedSave.getByRole("combobox", { name: "Access level" }).selectOption("co-admin");
+    await deniedSave.getByRole("button", { name: "Save access level" }).click();
+    await expect(deniedSave.getByRole("alert")).toHaveText("Access level could not be saved.");
+    expect((await employee.rpc("can_view_site_summaries", { target_project_id: siteId })).data).toBe(false);
+    await deniedSave.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(levelButton).toHaveText("Employee");
+    await page.unroute(accessRpc);
 
     async function setLevel(level: "employee" | "co-admin") {
       await levelButton.click();
@@ -153,6 +208,7 @@ test("registered Employees use the selected day's permitted data and only a Supe
       await dialog.getByRole("combobox", { name: "Access level" }).selectOption(level);
       await dialog.getByRole("button", { name: "Save access level" }).click();
       await expect(levelButton).toHaveText(level === "co-admin" ? "Co-admin" : "Employee");
+      await expect(page.getByText("Access level saved.", { exact: true }).last()).toBeVisible();
     }
     await setLevel("co-admin");
     expect((await employee.rpc("can_view_site_summaries", { target_project_id: siteId })).data).toBe(true);
@@ -164,7 +220,20 @@ test("registered Employees use the selected day's permitted data and only a Supe
     }
     await staff.goto(`/dashboard?reportSite=${siteId}&reportDate=${today}`);
     await expect(staff.getByRole("heading", { name: "Site standing" })).toBeVisible();
+    await staff.getByRole("button", { name: "Open account menu" }).tap();
+    await expect(staffAccount.getByText("Co-admin", { exact: true })).toBeVisible();
+    await staff.keyboard.press("Escape");
     await expect(staff.getByRole("link", { name: "Daily Expenses" })).toHaveCount(0);
+    await expect(staff.getByRole("combobox", { name: "Current project" }).filter({ visible: true }).locator("option")).toHaveCount(1);
+    await staff.setViewportSize({ width: 1440, height: 1000 });
+    await expect(staff.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Workforce", exact: true }))
+      .toHaveAttribute("href", "/tracking-groups/Attendance");
+    await staff.goto("/users");
+    await expect(staff.getByText("Only a company Super Admin can manage users.")).toBeVisible();
+    await expect(staff.getByRole("heading", { name: "User Management" })).toHaveCount(0);
+    await staff.goto("/my-sites");
+    await expect(staff.getByRole("button", { name: /add site|manage subscription|renew|complete site/i })).toHaveCount(0);
+    await staff.setViewportSize({ width: 390, height: 844 });
     await staff.goto("/tracking-groups/Attendance");
     const labourCard = staff.getByRole("region", { name: "Labour", exact: true });
     await expect(labourCard).toContainText("17 person-days");
@@ -188,19 +257,66 @@ test("registered Employees use the selected day's permitted data and only a Supe
     expect((await direct("/dashboard")).status()).toBe(307);
     // The still-signed-in tab revalidates the daily report on export.
     await staff.getByRole("button", { name: "Print / Save as PDF" }).click();
-    await expect(staff.getByRole("region", { name: "Reports", exact: true }).getByRole("alert"))
-      .toContainText("You don’t have access to the daily site report");
-    await staff.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(staff.getByText("Report access changed. Choose an available report or site.", { exact: true })).toBeVisible();
     await expect(reports.locator('option[value="daily"]')).toHaveCount(0);
     await staff.goto("/dashboard");
-    await expect(staff).toHaveURL(/\/on-site$/);
+    await expect(staff).toHaveURL(/\/on-site\?access=summary$/);
+    await expect(staff.getByText("You don’t have access to that dashboard or summary.", { exact: true })).toBeVisible();
     await expect(card.getByText("Labourers", { exact: true })).toBeVisible();
     await staff.getByRole("button", { name: "Today", exact: true }).tap();
     await expect(card.getByText("11", { exact: true })).toBeVisible();
-    await staff.screenshot({ path: info.outputPath("employee-on-site-mobile.png") });
-    await staff.getByRole("combobox", { name: "Current project" }).filter({ visible: true }).selectOption(secondSite);
+    await staff.screenshot({ path: info.outputPath("employee-on-site-390.png") });
+    await staff.setViewportSize({ width: 320, height: 768 });
+    await expect(card.getByRole("button", { name: "Today", exact: true })).toBeInViewport();
+    expect(await staff.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await staff.screenshot({ path: info.outputPath("employee-on-site-320.png") });
+    await staff.setViewportSize({ width: 390, height: 844 });
+    await staff.goto("/data");
+    await reports.selectOption("labour");
+    await expect(exportButton).toBeEnabled();
+    expect((await owner.from("project_memberships").update({
+      tracking_view_metric_ids: [`custom:${itemId}`], tracking_metric_ids: [],
+    }).eq("profile_id", workerId).eq("project_id", siteId)).error).toBeNull();
+    expect((await employee.from("labour_attendance").select("id").eq("project_id", siteId)).data).toEqual([]);
+    const afterRevocation = staff.waitForEvent("download", { timeout: 2500 })
+      .then(() => "file downloaded", () => "no download");
+    await exportButton.click();
+    expect(await afterRevocation).toBe("no download");
+    await expect(reports.locator('option[value="labour"]')).toHaveCount(0);
+
+    expect((await owner.from("project_memberships").insert({
+      organization_id: organizationId, project_id: secondSite, profile_id: workerId, status: "active",
+    })).error).toBeNull();
+    await staff.goto("/on-site");
+    const siteSelect = staff.getByRole("combobox", { name: "Current project" }).filter({ visible: true });
+    await siteSelect.selectOption(secondSite);
     await expect(card).toContainText("No tracking access assigned");
-    await expect(card.getByText("Site-specific number", { exact: true })).toHaveCount(0);
+    await expect(card.getByRole("heading", { name: "Work executed today", exact: true })).toHaveCount(0);
+
+    await setLevel("co-admin");
+    await siteSelect.selectOption(siteId);
+    await staff.goto("/data");
+    await reports.selectOption("work-log");
+    await expect(exportButton).toBeEnabled();
+    expect((await owner.from("project_memberships").update({ status: "revoked" })
+      .eq("profile_id", workerId).eq("project_id", siteId)).error).toBeNull();
+    expect((await staff.request.get(api(siteId))).status()).toBe(403);
+    expect((await staff.request.get(api(siteId, "report"))).status()).toBe(403);
+    expect((await direct(`/dashboard?reportSite=${siteId}`)).status()).toBe(307);
+    const revokedSiteExport = staff.waitForEvent("download", { timeout: 2500 })
+      .then(() => "file downloaded", () => "no download");
+    await exportButton.click();
+    expect(await revokedSiteExport).toBe("no download");
+    await expect(siteSelect).toHaveValue(secondSite);
+    await expect(siteSelect.locator(`option[value="${siteId}"]`)).toHaveCount(0);
+    await expect(staff.getByText("You don’t have access to any reports for this site.")).toBeVisible();
+    await staff.getByRole("button", { name: "Open account menu" }).tap();
+    await staffAccount.getByRole("button", { name: "Logout" }).tap();
+    await expect(staff).toHaveURL(/\/login$/);
+    await signIn(staff, workerEmail, password);
+    await expect(staff).toHaveURL(/\/dashboard$/);
+    await expect(siteSelect).toHaveValue(secondSite);
+    await expect(siteSelect.locator(`option[value="${siteId}"]`)).toHaveCount(0);
   } finally {
     await staffContext.close();
   }

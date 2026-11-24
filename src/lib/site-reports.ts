@@ -39,7 +39,7 @@ const dateRegisters: Record<string, Pick<SiteReportOption, "domains" | "filter">
   "earlier-work-sheets": { domains: [] },
 };
 
-export function siteReportOptions(db: Database, projectId: string, viewIds: readonly string[] | null, canViewSummaries = true): SiteReportOption[] {
+export function siteReportOptions(db: Database, projectId: string, viewIds: readonly string[] | null, canViewSummaries: boolean): SiteReportOption[] {
   if (!db.projects.some(site => site.id === projectId)) return [];
   const visible = permittedTrackingItems(workspaceTrackingItems(db, projectId), viewIds);
   const isVisible = (id: string) => visible.some(item => item.id === id);
@@ -94,11 +94,11 @@ export type ReportRequest = {
   search: string;
 };
 
-export function prepareSiteReport(context: RegisterReportContext, request: ReportRequest) {
+export function prepareSiteReport(context: RegisterReportContext, request: ReportRequest, canViewSummaries = false) {
   const { db, projectId, viewIds } = context;
   const project = db.projects.find(row => row.id === projectId);
   if (!project) return null;
-  const authorized = siteReportOptions(db, projectId, viewIds).find(item => item.id === request.id);
+  const authorized = siteReportOptions(db, projectId, viewIds, canViewSummaries).find(item => item.id === request.id);
   if (!authorized) return null;
   const site = `${project.name} — ${project.location}`;
   if (authorized.id === "daily") return prepareDailySiteReport(db, projectId, request.from, viewIds, context.fleetNames);

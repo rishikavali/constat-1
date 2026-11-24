@@ -82,7 +82,7 @@ describe("Data Management reports", () => {
     const restricted = prepareSiteReport({ ...context, viewIds: ["daily-machinery-usage"] }, request("daily-machinery-usage"))!;
     expect(restricted.report.sections[0].rows.map(row => row[3])).toEqual(Array(5).fill("—"));
     expect(restricted.totals).toEqual(result.totals);
-    expect(prepareSiteReport(context, request("daily", { from: recent }))?.report.sections.at(-1)?.rows).toEqual([
+    expect(prepareSiteReport(context, request("daily", { from: recent }), true)?.report.sections.at(-1)?.rows).toEqual([
       ["Recorded hours", "0 h"], ["Recorded distance", "120 km"], ["Machines used", "3"], ["Recorded usage", "3 cycles"],
     ]);
   });
@@ -92,7 +92,9 @@ describe("Data Management reports", () => {
     const definition = db.customTrackingDefinitions.find(row => row.id === "demo-earth-work")!;
     const context = { db, projectId: site, viewIds: [`custom:${definition.id}`] };
     expect(workItemCurrentRate(db.workItemRateEvents, definition.id, "m³")).toBe(285);
-    expect(siteReportOptions(db, site, context.viewIds).map(option => option.id)).toEqual(["daily", "work-log"]);
+    expect(siteReportOptions(db, site, context.viewIds, true).map(option => option.id)).toEqual(["daily", "work-log"]);
+    expect(siteReportOptions(db, site, context.viewIds, false).map(option => option.id)).toEqual(["work-log"]);
+    expect(prepareSiteReport(context, request("daily"))).toBeNull();
     expect(prepareSiteReport(context, request("accounts"))).toBeNull();
     expect(prepareSiteReport(context, request("work-log", { filterId: "outside-site" }))?.report.recordCount).toBe(0);
     const result = prepareSiteReport(context, request("work-log", { from: shiftDay(today(), -3), to: today(),

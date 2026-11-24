@@ -6,10 +6,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, LogOut, UserRound } from "lucide-react";
 import { useCallback, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { toast } from "sonner";
+import { employeeAccessLevel } from "@/lib/workspace-access";
 import { useStore } from "./store";
 
 export function AccountMenu() {
-  const { user, role, logout } = useStore();
+  const { user, role, canViewSummaries, logout } = useStore();
   const [openedAtPath, setOpenedAtPath] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [anchorNode, setAnchorNode] = useState<HTMLDivElement | null>(null);
@@ -65,7 +66,7 @@ export function AccountMenu() {
           >
             <div className="account-menu-identity">
               <Dialog.Title asChild><strong>{user?.fullName ?? "Your account"}</strong></Dialog.Title>
-              <span>{role}</span>
+              <span>{role === "Super Admin" ? role : employeeAccessLevel(canViewSummaries)}</span>
               <span>{user?.email}</span>
             </div>
             <div className="account-menu-options">

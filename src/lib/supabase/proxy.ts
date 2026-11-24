@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { DEMO_MODE_COOKIE } from "@/lib/auth-mode";
 import { sameOriginRedirect } from "@/lib/same-origin-redirect";
-import { isSummaryRoute, isWorkspaceSiteId, workspaceHome } from "@/lib/workspace-access";
+import { isSummaryRoute, isWorkspaceSiteId, workspaceAccessFallback, workspaceEntry } from "@/lib/workspace-access";
 import type { Database } from "./database.types";
 
 const PUBLIC_ROUTES = new Set(["/", "/login", "/forgot-password", "/reset-password", "/api/account/password", "/demo-login", "/signup", "/signup/employee", "/pricing", "/policies/terms", "/policies/privacy", "/policies/support", "/policies/cancellation-refunds"]);
@@ -98,13 +98,12 @@ export async function updateSession(request: NextRequest) {
       if (site) dailyQuery.set("reportSite", site);
       const day = request.nextUrl.searchParams.get("reportDate");
       if (day) dailyQuery.set("reportDate", day);
-      const query = dailyQuery.toString();
-      return redirectWithSessionCookies(request, response, workspaceHome(false) + (query ? "?" + query : ""));
+      return redirectWithSessionCookies(request, response, workspaceAccessFallback("summary", dailyQuery));
     }
   }
 
   if ((pathname === "/login" || pathname === "/signup" || pathname === "/signup/employee") && (isAuthenticated || isDemo)) {
-    return redirectWithSessionCookies(request, response, "/dashboard");
+    return redirectWithSessionCookies(request, response, workspaceEntry);
   }
 
   return response;

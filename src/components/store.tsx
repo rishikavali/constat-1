@@ -1,10 +1,11 @@
 "use client";
 import { employeeMetricIds, employeeViewMetricIds } from "@/lib/tracking-access";
+import { sameAccessIds } from "@/lib/unsaved-changes";
 import { onSiteAccessChanged } from "@/lib/site-access-refresh";
 import { saveProjectAssignment } from "@/lib/supabase/projects";
 import { SiteReadOnlyContext } from "./site-read-only";
 import { usePathname } from "next/navigation";
-import { isSummaryRoute } from "@/lib/workspace-access";
+import { isSummaryRoute, workspaceEntry } from "@/lib/workspace-access";
 
 import {
   createContext,
@@ -117,6 +118,7 @@ type ContextValue = {
   signup: (input: SignupInput) => Promise<{ confirmationRequired: boolean }>;
   logout: () => Promise<void>;
   refreshWorkspace: () => Promise<void>;
+  confirmReportAccess: (projectId: string) => Promise<boolean>;
   refreshSiteData: (projectId: string) => void;
   createOrganization: (name: string) => Promise<string>;
   createEmployeeInvitation: (email: string, summaryAccess?: boolean) => Promise<string>;
@@ -307,7 +309,7 @@ export function StoreProvider({
   const summaryAccess = summaryKey
     ? verifiedSummary?.key === summaryKey ? verifiedSummary.result : "checking"
     : membership?.role === "super_admin" || mode === "demo" ? "allowed" : "denied";
-  const restrictedDailyData = pathname === "/on-site" || pathname === "/login" ||
+  const restrictedDailyData = pathname === "/on-site" || pathname === "/login" || pathname === workspaceEntry ||
     (summaryRoute && summaryAccess !== "allowed");
   useEffect(() => {
     if (!summaryKey) return;
@@ -1022,55 +1024,91 @@ export function StoreProvider({
     updateSelection,
   ]);
 
-  // Refresh the Employee's live company access and assignment. Postgres checks
-  // these grants on every protected request, independently of the UI refresh.
+  const refreshEmployeeAccess = useCallback(async (
+    current: CloudWorkspace, scope: ContextValue["selection"],
+  ) => {
+    const { companyId, projectId } = scope;
+    const userId = current.authUser?.id;
+    const companyMembership = current.organizationMemberships.find(row =>
+      row.organization_id === companyId && row.profile_id === userId && row.status === "approved");
+    if (!userId || companyMembership?.role !== "employee") return false;
+
+    const [company, site] = await Promise.all([
+      supabase.from("organization_memberships").select("id, status, can_view_summaries")
+        .eq("organization_id", companyId).eq("profile_id", userId).maybeSingle(),
+      projectId
+        ? supabase.from("project_memberships").select("*").eq("project_id", projectId)
+          .eq("organization_id", companyId).eq("profile_id", userId).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+    ]);
+    if (workspaceRef.current !== current || selectionRef.current !== scope) return false;
+    if (company.error || site.error) throw new Error("Access could not be checked. Try again.");
+
+    const previous = current.projectMemberships.find(row =>
+      row.organization_id === companyId && row.project_id === projectId && row.profile_id === userId);
+    if (company.data?.id !== companyMembership.id || company.data.status !== companyMembership.status ||
+        site.data?.id !== previous?.id || site.data?.status !== previous?.status) {
+      refreshSiteData(projectId);
+      await loadWorkspace(current.authUser);
+      return false;
+    }
+    const assignment = site.data;
+    const assignmentChanged = Boolean(assignment && (
+      !sameAccessIds(assignment.tracking_metric_ids, previous?.tracking_metric_ids ?? []) ||
+      !sameAccessIds(assignment.tracking_view_metric_ids, previous?.tracking_view_metric_ids ?? []) ||
+      assignment.view_work_values !== previous?.view_work_values));
+    const approved = company.data;
+    const summaryAccessChanged = approved.can_view_summaries !== companyMembership.can_view_summaries;
+    if (assignmentChanged || summaryAccessChanged) {
+      const next = {
+        ...current,
+        organizationMemberships: current.organizationMemberships.map(row => row.id === approved.id ? { ...row, ...approved } : row),
+        projectMemberships: current.projectMemberships.map(row => assignment && row.id === assignment.id ? assignment : row),
+      };
+      workspaceRef.current = next;
+      setWorkspace(next);
+      if (assignmentChanged) refreshSiteData(projectId);
+    }
+    return assignment?.status === "active" && !assignmentChanged && !summaryAccessChanged;
+  }, [loadWorkspace, refreshSiteData, supabase]);
+
+  // Refresh visible permissions after returning to the workspace and while it is open.
   useEffect(() => {
-    const userId = workspace.authUser?.id;
-    const employee = membership?.role === "employee";
-    if (mode !== "supabase" || !userId || !employee) return;
-    let active = true, pending = false;
-    const check = async () => {
+    if (mode !== "supabase" || membership?.role !== "employee") return;
+    let pending = false;
+    const onReturn = async () => {
       if (pending || document.visibilityState !== "visible") return;
       pending = true;
       try {
-        const [company, site] = await Promise.all([
-          supabase.from("organization_memberships").select("id, status, can_view_summaries")
-            .eq("organization_id", selection.companyId).eq("profile_id", userId).maybeSingle(),
-          selection.projectId
-            ? supabase.from("project_memberships").select("*").eq("project_id", selection.projectId)
-              .eq("organization_id", selection.companyId).eq("profile_id", userId).maybeSingle()
-            : Promise.resolve({ data: null, error: null }),
-        ]);
-        if (!active || company.error || site.error) return;
-        const current = workspaceRef.current;
-        const previous = current.projectMemberships.find(row => row.project_id === selection.projectId && row.profile_id === userId);
-        if (company.data?.status !== membership.status || site.data?.status !== previous?.status) {
-          await loadWorkspace(current.authUser);
-          return;
-        }
-        const assignment = site.data;
-        const assignmentChanged = assignment !== null && (
-          JSON.stringify(assignment.tracking_metric_ids) !== JSON.stringify(previous?.tracking_metric_ids) ||
-          JSON.stringify(assignment.tracking_view_metric_ids) !== JSON.stringify(previous?.tracking_view_metric_ids) ||
-          assignment.view_work_values !== previous?.view_work_values);
-        const approved = company.data;
-        if (assignmentChanged || approved && approved.can_view_summaries !== membership.can_view_summaries) {
-          const next = {
-            ...current,
-            organizationMemberships: current.organizationMemberships.map(row => row.id === approved?.id ? { ...row, ...approved } : row),
-            projectMemberships: current.projectMemberships.map(row => assignment && row.id === assignment.id ? assignment : row),
-          };
-          workspaceRef.current = next;
-          setWorkspace(next);
-          if (assignmentChanged) refreshSiteData(selection.projectId);
-        }
-      } catch { /* Keep the last UI state; database guards still reject revoked writes. */ } finally { pending=false; }
+        await refreshEmployeeAccess(workspaceRef.current, selectionRef.current);
+      } catch {
+        // Protected requests independently check the current database grants.
+      } finally {
+        pending = false;
+      }
     };
-    const onReturn=()=>{void check();};
-    const timer=window.setInterval(onReturn,30_000);
-    window.addEventListener("focus",onReturn);document.addEventListener("visibilitychange",onReturn);
-    return ()=>{active=false;window.clearInterval(timer);window.removeEventListener("focus",onReturn);document.removeEventListener("visibilitychange",onReturn);};
-  }, [mode, selection.companyId, selection.projectId, supabase, workspace.authUser?.id, membership, loadWorkspace, refreshSiteData]);
+    const timer = window.setInterval(onReturn, 30_000);
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
+    };
+  }, [mode, membership, refreshEmployeeAccess]);
+
+  async function confirmReportAccess(projectId: string) {
+    if (mode !== "supabase" || !membership || selection.projectId !== projectId ||
+        workspaceRef.current !== workspace || selectionRef.current !== selection) return false;
+
+    const [billing, accessUnchanged] = await Promise.all([
+      supabase.rpc("project_billing_access_status", { target_project_id: projectId }),
+      membership.role === "employee" ? refreshEmployeeAccess(workspace, selection) : true,
+    ]);
+    if (billing.error && billing.error.code !== "42501") throw new Error("Site access could not be checked. Try again.");
+    return accessUnchanged && workspaceRef.current === workspace && selectionRef.current === selection &&
+      ["legacy", "covered", "completed", "history"].includes(billing.data ?? "");
+  }
 
   const loadCloudDomain = useCallback(
     async (domain: CloudDomain, metadataOnly: boolean) => {
@@ -1893,6 +1931,7 @@ export function StoreProvider({
             // The latest request retains its visible error until a retry succeeds.
           }
         },
+        confirmReportAccess,
         createOrganization,
         createEmployeeInvitation,
         acceptEmployeeInvitation,

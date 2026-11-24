@@ -65,7 +65,7 @@ test("registered employee categories keep separate view and edit grants", async 
     await expect(detail).toBeVisible();
     await expect(detail.getByRole("button", { name: /Edit record|Delete record/ })).toHaveCount(0);
     await employeePage.goto(new URL("/tracking-groups/Attendance", page.url()).href);
-    await expect(employeePage).toHaveURL(/\/on-site$/);
+    await expect(employeePage).toHaveURL(/\/on-site\?access=summary$/);
     await expect(employeePage.getByRole("region", { name: "Current active employees" })).toHaveCount(0);
     const organizationMembership = await employeeClient.from("organization_memberships").select("id")
       .eq("profile_id", employeeId).eq("organization_id", organizationId).single();

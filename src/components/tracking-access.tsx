@@ -1,5 +1,7 @@
 "use client";
 import { SmartSelect } from "./smart-select";
+import Link from "next/link";
+import { workspaceHome } from "@/lib/workspace-access";
 import { forwardRef, useContext, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
@@ -550,7 +552,7 @@ export function TrackingEntryGate({
   path: string;
   children: React.ReactNode;
 }) {
-  const { db, selection, trackingMetricIds, trackingViewMetricIds } = useStore();
+  const { db, selection, trackingMetricIds, trackingViewMetricIds, canViewSummaries } = useStore();
   const viewIds = trackingViewMetricIds ?? trackingMetricIds;
   const inherited = useContext(SiteReadOnlyContext);
   const metric = pathTrackingMetric(path);
@@ -568,7 +570,11 @@ export function TrackingEntryGate({
     !trackingMetricIds.includes(metric) &&
     !(storePage && trackingMetricIds.includes("store-items")) &&
     !(workSheet && workItemGranted(trackingMetricIds));
-  if (noAccess) return <Empty title="Tracking metric unavailable" description="Ask your company Super Admin for access to this metric." />;
+  if (noAccess) return <Empty
+    title="Tracking metric unavailable"
+    description="Ask your company Super Admin for access to this metric."
+    action={<Link href={workspaceHome(canViewSummaries)}>Go to {canViewSummaries ? "Dashboard" : "On site"}</Link>}
+  />;
   return (
     <SiteReadOnlyContext.Provider value={inherited || viewOnly}>
       {children}

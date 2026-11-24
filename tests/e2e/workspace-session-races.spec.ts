@@ -9,13 +9,14 @@ const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
 function requireDisposableLocalTarget(baseURL: string | undefined) {
   const api = new URL(apiUrl);
   const app = new URL(baseURL ?? "");
+  const localAppPort = api.port === "55321" ? "3013" : api.port === "54321" ? "3000" : "";
   if (
     api.protocol !== "http:" ||
     !["localhost", "127.0.0.1"].includes(api.hostname) ||
-    api.port !== "54321" ||
+    !localAppPort ||
     app.protocol !== "http:" ||
     !["localhost", "127.0.0.1"].includes(app.hostname) ||
-    app.port !== "3000" ||
+    app.port !== localAppPort ||
     !serviceKey
   )
     throw new Error("Session-race tests require the disposable local stack.");

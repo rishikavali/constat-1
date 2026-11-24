@@ -450,7 +450,7 @@ export function CustomTrackingPage({
   projectId: string;
   metricId?: string;
 }) {
-  const { db, role, readOnly, trackingViewMetricIds, trackingMetricIds, saveOperationalRecord } = useStore();
+  const { db, role, readOnly, trackingViewMetricIds, trackingMetricIds, canViewSummaries, saveOperationalRecord } = useStore();
   const permittedMetricIds = trackingViewMetricIds ?? trackingMetricIds;
   const [editor, setEditor] = useState<{
     metric: CustomTrackingDefinition | "new";
@@ -529,7 +529,7 @@ export function CustomTrackingPage({
       ) : (
         <>
           <div className="metric-record-toolbar">
-            {siteTrackingWorkspace(db, projectId).customItems.some(item => item.definitionId === metricId && item.group === "Daily Work") && (
+            {canViewSummaries && siteTrackingWorkspace(db, projectId).customItems.some(item => item.definitionId === metricId && item.group === "Daily Work") && (
               <Link href="/work-activities">Work Log & earlier records</Link>
             )}
             <Badge>{definition.status}</Badge>
