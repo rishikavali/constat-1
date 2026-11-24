@@ -199,7 +199,6 @@ export function LandingFeatureExplorer() {
       </header>
       <LandingTabs
         label="Tracking areas"
-        verticalOnDesktop
         classes={{
           root: styles.explorer,
           tabs: styles.tabs,

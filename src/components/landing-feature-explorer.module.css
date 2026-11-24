@@ -66,23 +66,23 @@
 
 .explorer {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  align-items: start;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 
 .tabs {
   display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   min-width: 0;
 }
 
 .tab {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: 8px;
   min-height: 46px;
-  padding: 7px 10px;
+  padding: 7px 8px;
   border: 0;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
@@ -91,18 +91,14 @@
   font-size: 14px;
   font-weight: 500;
   line-height: 1.5;
-  text-align: left;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.tab > svg:first-child {
+.tab > svg {
+  flex-shrink: 0;
   width: 18px;
   height: 18px;
-}
-
-.tab > svg:last-child {
-  width: 14px;
-  height: 14px;
 }
 
 .tab[aria-selected="true"] {
@@ -303,8 +299,6 @@
   align-items: flex-start;
   gap: 10px;
   margin-top: 16px;
-  border-top: 1px solid var(--border-strong);
-  padding-top: 10px;
   color: var(--muted);
 }
 
@@ -322,6 +316,17 @@
   font-weight: 500;
 }
 
+@media (max-width: 1000px) {
+  .tabs {
+    grid-template-columns: repeat(6, minmax(152px, 1fr));
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-behavior: auto;
+    scrollbar-width: thin;
+    padding-bottom: 5px;
+  }
+}
+
 @media (max-width: 740px) {
   .section.section {
     --explorer-block-padding: 32px;
@@ -329,26 +334,6 @@
 
   .section .heading h2 {
     font-size: 24px;
-  }
-
-  .explorer {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-
-  .tabs {
-    display: flex;
-    gap: 4px;
-    overflow-x: auto;
-    scroll-behavior: auto;
-    scrollbar-width: thin;
-    padding-bottom: 5px;
-  }
-
-  .tab {
-    flex: 0 0 auto;
-    gap: 7px;
-    white-space: nowrap;
   }
 
   .previewHeading p,

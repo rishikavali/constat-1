@@ -148,7 +148,7 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
   });
 }
 
-for (const width of [1440, 1280, 741, 740, 390, 320]) {
+for (const width of [1440, 1280, 1001, 1000, 741, 740, 390, 320]) {
   test(`public feature explorer works at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -159,9 +159,10 @@ for (const width of [1440, 1280, 741, 740, 390, 320]) {
     await page.goto("/#features");
     const section = page.getByRole("region", { name: "Everything on site. One place." });
     const tabs = section.getByRole("tablist", { name: "Tracking areas" });
-    const horizontal = width <= 740;
-    await expect(tabs).toHaveAttribute("aria-orientation", horizontal ? "horizontal" : "vertical");
-    await expect(tabs.getByRole("tab")).toHaveText(samples.map(([label]) => label));
+    const buttons = tabs.getByRole("tab");
+    const scrollable = width <= 1000;
+    await expect(tabs).toHaveAttribute("aria-orientation", "horizontal");
+    await expect(buttons).toHaveText(samples.map(([label]) => label));
     const panel = section.getByRole("tabpanel");
     await expect(panel).toHaveAccessibleName("Machinery");
     await expect(panel).toHaveCSS("background-color", "rgb(242, 242, 242)");
@@ -172,23 +173,43 @@ for (const width of [1440, 1280, 741, 740, 390, 320]) {
     await expectTypography(sampleLabel, 12, 18, 400);
     await expectTypography(section.locator(".summary-measure strong"), 22, 26.4, 500);
     await expectTypography(section.locator(".summary-figures dt, .summary-measure > span, .work-unit"), 13, 18.2, 400);
-    await expectTypography(tabs.getByRole("tab"), 14, 21, 500);
-    await expect(first.locator("svg").first()).toHaveCSS("width", "18px");
-    expect(await tabs.getByRole("tab").evaluateAll(buttons => buttons.every(button => {
-      const height = button.getBoundingClientRect().height;
-      return height >= 44 && height <= 48;
-    }))).toBe(true);
+    await expectTypography(buttons, 14, 21, 500);
+    await expect(buttons.locator("svg")).toHaveCount(6);
+    await expect(first.locator("svg")).toHaveCSS("width", "18px");
 
     const heading = await section.locator(":scope > header h2").boundingBox();
     const description = await section.locator(":scope > header p").boundingBox();
     const tablist = await tabs.boundingBox();
     expect(description!.y - heading!.y - heading!.height).toBeCloseTo(8, 0);
     expect(tablist!.y - description!.y - description!.height).toBeCloseTo(24, 0);
-    if (!horizontal) {
-      const preview = await panel.boundingBox();
-      expect(tablist!.width).toBeCloseTo(200, 0);
-      expect(preview!.x - tablist!.x - tablist!.width).toBeCloseTo(24, 0);
+    expect(tablist!.x).toBeCloseTo(heading!.x, 1);
+    expect(tablist!.width).toBeCloseTo(heading!.width, 1);
+    expect(await tabs.evaluate(strip => strip.scrollWidth > strip.clientWidth)).toBe(scrollable);
+    const tabWidths = await buttons.evaluateAll(items => items.map(button => {
+      const { left, right, top, width, height } = button.getBoundingClientRect();
+      const icon = button.querySelector("svg")!.getBoundingClientRect();
+      const label = button.querySelector("span")!.getBoundingClientRect();
+      return { left, right, top, width, height, groupLeft: icon.left, groupRight: label.right };
+    }));
+    for (const tab of tabWidths) {
+      expect(tab.width).toBeCloseTo(tabWidths[0].width, 1);
+      expect(tab.top).toBe(tabWidths[0].top);
+      expect(tab.height).toBe(46);
+      expect(tab.groupLeft).toBeGreaterThanOrEqual(tab.left);
+      expect(tab.groupRight).toBeLessThanOrEqual(tab.right);
+      expect((tab.groupLeft + tab.groupRight) / 2).toBeCloseTo((tab.left + tab.right) / 2, 1);
     }
+    if (!scrollable) {
+      expect(tabWidths[0].left).toBeCloseTo(tablist!.x, 1);
+      expect(tabWidths.at(-1)!.right).toBeCloseTo(tablist!.x + tablist!.width, 1);
+    }
+    const note = section.locator(":scope > div").last();
+    await expect(note).toContainText("Make it work your way.");
+    await expect(note).toHaveCSS("border-top-width", "0px");
+    expect(await section.evaluate(explorer => [
+      getComputedStyle(explorer.firstElementChild!, "::before").height,
+      getComputedStyle(explorer.lastElementChild!, "::after").height,
+    ])).toEqual(["1px", "1px"]);
 
     for (const [label, ...content] of samples) {
       const tab = tabs.getByRole("tab", { name: label });
@@ -196,6 +217,11 @@ for (const width of [1440, 1280, 741, 740, 390, 320]) {
       await expect(tab).toHaveAttribute("aria-selected", "true");
       await expect(panel).toHaveAccessibleName(label);
       await expect(panel).toHaveAttribute("id", (await tab.getAttribute("aria-controls"))!);
+      const preview = await panel.boundingBox();
+      const currentTablist = await tabs.boundingBox();
+      expect(preview!.x).toBeCloseTo(tablist!.x, 1);
+      expect(preview!.width).toBeCloseTo(tablist!.width, 1);
+      expect(preview!.y - currentTablist!.y - currentTablist!.height).toBeCloseTo(12, 1);
       await expect(sampleLabel).toBeVisible();
       const period = panel.getByText("Sample period · 5 days", { exact: true });
       await expect(period).toBeVisible();
@@ -218,7 +244,7 @@ for (const width of [1440, 1280, 741, 740, 390, 320]) {
       ));
       expect(bottomSpace).toBeCloseTo(20, 0);
       const cards = panel.locator(":scope > section");
-      await expect(cards.first()).toHaveCSS("padding", horizontal ? "14px" : "14px 16px");
+      await expect(cards.first()).toHaveCSS("padding", width <= 740 ? "14px" : "14px 16px");
       expect(await cards.evaluateAll(elements => elements.slice(1).every((element, index) => (
         Math.abs(element.getBoundingClientRect().top - elements[index].getBoundingClientRect().bottom - 12) < 1
       )))).toBe(true);
@@ -232,10 +258,16 @@ for (const width of [1440, 1280, 741, 740, 390, 320]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
 
+    const operations = tabs.getByRole("tab", { name: "Site Operations" });
     await first.focus();
-    await page.keyboard.press(horizontal ? "ArrowRight" : "ArrowDown");
+    await page.keyboard.press("ArrowLeft");
+    await expect(operations).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(first).toBeFocused();
+    await page.keyboard.press("ArrowRight");
     const workforce = tabs.getByRole("tab", { name: "Workforce" });
     await expect(workforce).toBeFocused();
+    await expect(workforce).toHaveCSS("outline-style", "solid");
     await expect(panel).toHaveAccessibleName("Site Operations");
     await page.keyboard.press("Space");
     await expect(panel).toHaveAccessibleName("Workforce");
@@ -252,16 +284,17 @@ for (const width of [1440, 1280, 741, 740, 390, 320]) {
       })).toBe(true);
     }
     await page.keyboard.press("End");
-    const operations = tabs.getByRole("tab", { name: "Site Operations" });
     await expect(operations).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(panel).toHaveAccessibleName("Site Operations");
-    if (horizontal) {
-      expect(await operations.evaluate(element => {
+    if (scrollable || width === 1440) {
+      if (width === 1440) await page.setViewportSize({ width: 390, height: 900 });
+      await expect.poll(() => operations.evaluate(element => {
         const button = element.getBoundingClientRect();
         const strip = element.parentElement!.getBoundingClientRect();
         return button.left >= strip.left - 1 && button.right <= strip.right + 1;
       })).toBe(true);
+      if (width === 1440) await page.setViewportSize({ width, height: 900 });
     }
     await page.keyboard.press("Home");
     await expect(first).toBeFocused();
