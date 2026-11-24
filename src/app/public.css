@@ -1850,69 +1850,6 @@
   font-size: 14px;
   line-height: 1.7;
 }
-.light-benefits {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding-block: clamp(40px, 4.2vw, 72px);
-  column-gap: clamp(40px, 7vw, 100px);
-  align-items: center;
-  background: #fff;
-}
-.light-benefits-copy h2 {
-  max-width: 560px;
-}
-.light-benefits-body {
-  max-width: 570px;
-}
-.light-benefits-body p {
-  color: #666;
-  font-size: 14px;
-  line-height: 1.75;
-}
-.light-benefits ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.light-benefits li {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  padding: 13px 0;
-  border-bottom: 1px solid #e5e5e2;
-  font-size: 13px;
-}
-.light-benefits li:last-child {
-  border-bottom: 0;
-}
-.light-benefits li svg {
-  flex-shrink: 0;
-  color: #73736f;
-}
-.start-now {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  align-items: center;
-  gap: clamp(40px, 7vw, 100px);
-  padding-block: clamp(40px, 4.2vw, 72px);
-  background: #f7f7f5;
-  color: #111;
-}
-.start-now .eyebrow {
-  color: #666;
-}
-.start-now h2 {
-  max-width: 570px;
-  margin-bottom: 0;
-}
-.start-now-copy {
-  max-width: 580px;
-}
-.start-now-copy p {
-  color: #555;
-  font-size: 15px;
-  line-height: 1.8;
-}
 .start-now-button {
   margin-top: 18px;
   background: #111;
@@ -1951,34 +1888,6 @@
   color: #666;
   line-height: 1.8;
   font-size: 13px;
-}
-.contractor-line {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: clamp(36px, 6vw, 90px);
-  align-items: center;
-  padding: clamp(40px, 4vw, 64px) var(--landing-edge);
-  background: #151515;
-  color: #fff;
-}
-.contractor-line .eyebrow {
-  color: #c7c7c7;
-  font-size: 9px;
-}
-.contractor-line h2 {
-  max-width: 580px;
-  margin: 14px 0 0;
-  color: #fff;
-  font-size: clamp(28px, 3vw, 40px);
-}
-.contractor-line-copy {
-  max-width: 620px;
-  margin: 0;
-  color: #d0d0d0;
-  font-size: 14px;
-  font-weight: 400;
-  letter-spacing: 0;
-  line-height: 1.75;
 }
 .public-pricing-page {
   min-height: 100vh;
@@ -2527,10 +2436,6 @@
   }
 }
 @media (max-width: 1000px) {
-  .start-now {
-    grid-template-columns: 1fr;
-    gap: 28px;
-  }
   .setup-request-layout,
   .demo-payment-layout {
     grid-template-columns: minmax(0, 0.8fr) minmax(420px, 1.2fr);
@@ -2685,33 +2590,15 @@
   .how-constat-steps p {
     max-width: none;
   }
-  .light-benefits,
   .product-view {
     grid-template-columns: 1fr;
     gap: 27px;
-  }
-  .light-benefits {
-    row-gap: 18px;
-  }
-  .start-now {
-    gap: 20px;
-  }
-  .start-now-copy p {
-    font-size: 14px;
   }
   .start-now-button {
     width: 100%;
     justify-content: space-between;
     white-space: normal;
     text-align: left;
-  }
-  .contractor-line {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
-    padding: 40px 7%;
-  }
-  .contractor-line h2 {
-    font-size: 30px;
   }
   .product-view-graphic {
     order: 2;
@@ -2922,41 +2809,6 @@
   .landing-page .how-constat-steps p {
     max-width: clamp(360px, 24vw, 610px);
     font-size: clamp(14px, 0.93vw, 24px);
-  }
-  .landing-page .light-benefits {
-    column-gap: clamp(100px, 6.6vw, 170px);
-  }
-  .landing-page .light-benefits-copy h2,
-  .landing-page .start-now h2 {
-    max-width: clamp(570px, 37.7vw, 965px);
-  }
-  .landing-page .light-benefits-body,
-  .landing-page .start-now-copy {
-    max-width: clamp(580px, 38.4vw, 985px);
-  }
-  .landing-page .light-benefits-body p,
-  .landing-page .light-benefits li {
-    font-size: clamp(14px, 0.93vw, 24px);
-  }
-  .landing-page .light-benefits li {
-    padding-block: clamp(13px, 0.86vw, 22px);
-  }
-  .landing-page .contractor-line {
-    column-gap: clamp(90px, 6vw, 154px);
-  }
-  .landing-page .contractor-line h2 {
-    max-width: clamp(580px, 38.4vw, 983px);
-    font-size: clamp(40px, 2.65vw, 68px);
-  }
-  .landing-page .contractor-line-copy {
-    max-width: clamp(620px, 41vw, 1050px);
-  }
-  .landing-page .contractor-line-copy,
-  .landing-page .start-now-copy p {
-    font-size: clamp(14px, 0.93vw, 24px);
-  }
-  .landing-page .start-now {
-    gap: clamp(100px, 6.6vw, 170px);
   }
   .landing-page .landing-footer {
     padding-block: clamp(42px, 2.8vw, 72px) clamp(22px, 1.45vw, 37px);

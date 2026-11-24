@@ -202,7 +202,6 @@ export function LandingFeatureExplorer() {
         classes={{
           root: styles.explorer,
           tabs: styles.tabs,
-          tab: styles.tab,
           panels: styles.previewStack,
           panel: `${styles.preview} group-summary-page`,
         }}

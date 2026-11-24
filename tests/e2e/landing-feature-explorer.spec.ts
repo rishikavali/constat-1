@@ -9,10 +9,10 @@ const samples = [
   ["Site Operations", "Stores", "Days used", "Site issues", "Open", "Resolved"],
 ] as const;
 
-const whySections = [
-  ["WHY CONSTAT", "A new standard for construction tracking.", "Bring daily records of work, resources and expenses into one place. Review activity and see each project separately.", "rgb(255, 255, 255)"],
-  ["WHY WE BUILT CONSTAT", "Built by contractors, for contractors.", "From our own experience as contractors, we learned that trust matters—and site operations still need clear records. ConStat brings that practical experience into everyday tracking.", "rgb(21, 21, 21)"],
-  ["WHY START NOW", "Start with the site you’re running today.", "You don’t need a complete history to begin. Record what happens today and build a clearer picture from here.", "rgb(247, 247, 245)"],
+const whyExamples = [
+  ["Why ConStat", "WHY CONSTAT", "A new standard for construction tracking.", "Bring daily records of work, resources and expenses into one place. Review activity and see each project separately."],
+  ["Why we built ConStat", "WHY WE BUILT CONSTAT", "Built by contractors, for contractors.", "From our own experience as contractors, we learned that trust matters—and site operations still need clear records. ConStat brings that practical experience into everyday tracking."],
+  ["Why start now", "WHY START NOW", "Start with the site you’re running today.", "You don’t need a complete history to begin. Record what happens today and build a clearer picture from here."],
 ] as const;
 
 async function expectTypography(locator: Locator, size: number, height: number, weight: number) {
@@ -29,28 +29,28 @@ async function expectTypography(locator: Locator, size: number, height: number, 
 }
 
 for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
-  test(`landing typography and standalone Why sections work at ${width}px`, async ({ page }, info) => {
+  test(`landing typography and the Why tabs work at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     const main = page.getByRole("main");
     const sections = main.locator(":scope > section");
     const how = main.getByRole("region", { name: "From the site to the dashboard." });
-    const why = main.locator(".light-benefits, .contractor-line, .start-now");
+    const why = main.getByRole("region", { name: "About ConStat" });
+    const whyTabs = why.getByRole("tablist", { name: "Why ConStat" });
+    const whyPanel = why.getByRole("tabpanel");
     const mobile = width <= 700;
-    await expect(sections).toHaveCount(6);
-    await expect(sections.locator("h2")).toHaveText([
+    await expect(sections).toHaveCount(4);
+    await expect(main.getByRole("heading", { level: 2 })).toHaveText([
       "Everything on site. One place.",
       "From the site to the dashboard.",
-      ...whySections.map(([, title]) => title),
+      whyExamples[0][2],
     ]);
     await expect(main.getByRole("heading", { name: "Sample dashboard" })).toHaveCount(0);
-    await expect(main.getByRole("tablist")).toHaveCount(1);
-    await expect(why).toHaveCount(3);
-    const whyColumnCounts = await why.evaluateAll(bands => bands.map(band =>
-      getComputedStyle(band).gridTemplateColumns.split(" ").length
-    ));
-    expect(whyColumnCounts).toEqual(mobile ? [1, 1, 1] : [2, 2, 2]);
+    await expect(main.getByRole("tablist")).toHaveCount(2);
+    await expect(whyTabs).toHaveAttribute("aria-orientation", "horizontal");
+    await expect(whyPanel).toHaveAccessibleName("Why ConStat");
+    await expect(page.locator("main + footer")).toBeVisible();
 
     const hero = main.locator(".light-hero");
     const heroTitle = hero.getByRole("heading", { level: 1 });
@@ -101,27 +101,73 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
     await expect(page.getByRole("navigation", { name: "Footer navigation" }).getByRole("link", { name: "Register" }))
       .toHaveAttribute("href", "/signup");
 
-    for (const [index, [label, title, text, background]] of whySections.entries()) {
-      const section = why.nth(index);
-      const heading = section.getByRole("heading", { name: title, exact: true });
-      await expect(heading).toBeVisible();
-      await expect(section.getByText(label, { exact: true })).toBeVisible();
-      await expect(section).toContainText(text);
-      await expect(section).toHaveCSS("background-color", background);
+    const whyButtons = whyTabs.getByRole("tab");
+    await expect(whyButtons).toHaveText(whyExamples.map(([label]) => label));
+    await expectTypography(whyButtons, 14, 21, 500);
+    const whyButtonBounds = await whyButtons.evaluateAll(buttons => buttons.map(button => {
+      const { width, height, top } = button.getBoundingClientRect();
+      return { width, height, top };
+    }));
+    for (const button of whyButtonBounds) {
+      expect(button.width).toBeCloseTo(whyButtonBounds[0].width, 1);
+      expect(button.top).toBe(whyButtonBounds[0].top);
+      expect(button.height).toBe(46);
     }
-    await expect(why.first().getByRole("listitem")).toHaveText([
+    expect(await whyTabs.evaluate(strip => strip.scrollWidth > strip.clientWidth)).toBe(mobile);
+    await expect(whyPanel.getByRole("listitem")).toHaveText([
       "Know what happened on site today",
       "Track resource usage and expenses",
       "Review each project separately",
       "Make decisions from recorded activity",
     ]);
-    await expect(why.first().getByText("Better records.", { exact: true })).toHaveCount(0);
+
+    const panelHeights: number[] = [];
+    for (const [index, [label, eyebrow, title, text]] of whyExamples.entries()) {
+      const tab = whyTabs.getByRole("tab", { name: label, exact: true });
+      if (index > 0) await tab.click();
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+      await expect(tab).toHaveCSS("background-color", "rgb(0, 0, 0)");
+      await expect(tab).toHaveCSS("color", "rgb(255, 255, 255)");
+      await expect(whyPanel).toHaveCount(1);
+      await expect(whyPanel).toHaveAccessibleName(label);
+      await expect(whyPanel).toHaveAttribute("id", (await tab.getAttribute("aria-controls"))!);
+      await expect(whyPanel.getByRole("heading", { name: title, exact: true })).toBeVisible();
+      await expect(whyPanel.getByText(eyebrow, { exact: true })).toBeVisible();
+      await expect(whyPanel).toContainText(text);
+      const surface = await whyPanel.evaluate(panel => getComputedStyle(panel.parentElement!).backgroundColor);
+      expect(surface).toBe("rgb(242, 242, 242)");
+      const tabBounds = (await whyTabs.boundingBox())!;
+      const panelBounds = (await whyPanel.boundingBox())!;
+      expect(panelBounds.x).toBeCloseTo(tabBounds.x, 1);
+      expect(panelBounds.width).toBeCloseTo(tabBounds.width, 1);
+      expect(panelBounds.y - tabBounds.y - tabBounds.height).toBeCloseTo(12, 1);
+      panelHeights.push(panelBounds.height);
+      await expect(whyPanel.getByRole("link")).toHaveCount(index === 2 ? 1 : 0);
+    }
+    if (mobile) {
+      expect(panelHeights[1]).toBeLessThan(panelHeights[0]);
+    } else {
+      expect(panelHeights).toEqual(Array(3).fill(panelHeights[0]));
+    }
+
+    await whyButtons.last().focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(whyButtons.first()).toBeFocused();
+    await expect(whyButtons.first()).toHaveCSS("outline-style", "solid");
+    await expect(whyPanel).toHaveAccessibleName("Why start now");
+    await page.keyboard.press("Enter");
+    await expect(whyPanel).toHaveAccessibleName("Why ConStat");
+    await expect(why.getByRole("link")).toHaveCount(0);
+    await page.keyboard.press("End");
+    await expect(whyButtons.last()).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(whyPanel).toHaveAccessibleName("Why start now");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
-    const signup = why.last().getByRole("link", { name: "Start tracking your site" });
+    const signup = whyPanel.getByRole("link", { name: "Start tracking your site" });
     await expect(signup).toHaveAttribute("href", "/pricing");
     await expect(signup).toHaveCSS("background-color", "rgb(17, 17, 17)");
-    await expect(why.last().getByText("Early access · ₹2,999 per site/month", { exact: true })).toBeVisible();
+    await expect(whyPanel.getByText("Early access · ₹2,999 per site/month", { exact: true })).toBeVisible();
     if (mobile) {
       await page.getByRole("button", { name: "Open menu" }).click();
       await expect(page.getByRole("link", { name: "View pricing" })).toBeVisible();

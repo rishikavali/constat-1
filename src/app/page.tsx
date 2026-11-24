@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { HeroGraphic } from "@/components/hero-graphic";
 import { LandingFeatureExplorer } from "@/components/landing-feature-explorer";
 import { LandingNav } from "@/components/landing-nav";
+import { LandingWhyTabs } from "@/components/landing-why-tabs";
 import { PublicBrand } from "@/components/public-brand";
 import { PolicyLinks } from "@/components/policy-links";
-import { SITE_MONTHLY_PRICE_LABEL } from "@/lib/company-billing";
 
 export const metadata: Metadata = {
   title: "ConStat — Construction Operations Tracker",
@@ -76,64 +76,7 @@ export default function Landing() {
           </ol>
         </section>
 
-        <section className="landing-section light-benefits" aria-labelledby="why-constat-title">
-          <div className="light-benefits-copy">
-            <span className="eyebrow">WHY CONSTAT</span>
-            <h2 id="why-constat-title">A new standard for construction tracking.</h2>
-            <div className="light-benefits-body">
-              <p>
-                Bring daily records of work, resources and expenses into one place.
-                Review activity and see each project separately.
-              </p>
-            </div>
-          </div>
-          <ul>
-            {[
-              "Know what happened on site today",
-              "Track resource usage and expenses",
-              "Review each project separately",
-              "Make decisions from recorded activity",
-            ].map((item) => (
-              <li key={item}>
-                <Check size={17} aria-hidden="true" />
-                {item}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="contractor-line" aria-labelledby="why-built-constat-title">
-          <div>
-            <span className="eyebrow">WHY WE BUILT CONSTAT</span>
-            <h2 id="why-built-constat-title">Built by contractors, for contractors.</h2>
-          </div>
-          <p className="contractor-line-copy">
-            From our own experience as contractors, we learned that trust matters—and site
-            operations still need clear records. ConStat brings that practical experience
-            into everyday tracking.
-          </p>
-        </section>
-
-        <section
-          className="landing-section start-now"
-          aria-labelledby="start-now-title"
-        >
-          <div className="start-now-heading">
-            <span className="eyebrow">WHY START NOW</span>
-            <h2 id="start-now-title">Start with the site you’re running today.</h2>
-          </div>
-          <div className="start-now-copy">
-            <p>
-              You don’t need a complete history to begin. Record what happens
-              today and build a clearer picture from here.
-            </p>
-            <Link href="/pricing" className="btn start-now-button">
-              Start tracking your site
-              <ArrowRight size={18} aria-hidden="true" />
-            </Link>
-            <small className="start-now-price">Early access · {SITE_MONTHLY_PRICE_LABEL}</small>
-          </div>
-        </section>
+        <LandingWhyTabs />
       </main>
       <footer className="landing-footer">
         <div className="landing-footer-content">

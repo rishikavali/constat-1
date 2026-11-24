@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
+import styles from "./landing-tabs.module.css";
 
 type LandingTab = {
   id: string;
@@ -13,7 +14,6 @@ type LandingTab = {
 type TabClasses = {
   root?: string;
   tabs: string;
-  tab: string;
   panels: string;
   panel: string;
 };
@@ -68,7 +68,7 @@ export function LandingTabs({ label, items, classes }: {
           if (!event.currentTarget.contains(event.relatedTarget)) setFocused(active);
         }}>
         {items.map(({ id, label, icon }, index) => (
-          <button key={id} type="button" role="tab" className={classes.tab}
+          <button key={id} type="button" role="tab" className={styles.tab}
             ref={element => { tabs.current[index] = element; }}
             id={`${prefix}-tab-${id}`}
             aria-controls={`${prefix}-panel-${id}`}
