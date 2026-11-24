@@ -1850,26 +1850,6 @@
   font-size: 14px;
   line-height: 1.7;
 }
-.start-now-button {
-  margin-top: 18px;
-  background: #111;
-  border-color: #111;
-  color: #fff;
-}
-.start-now-button:hover {
-  background: #333;
-  border-color: #333;
-}
-.start-now-button:focus-visible {
-  outline-color: #111;
-}
-.landing-page .start-now-price {
-  display: block;
-  margin-top: 8px;
-  color: #5f6269;
-  font-size: 13px;
-  line-height: 1.5;
-}
 .product-view {
   display: grid;
   grid-template-columns: 1.1fr 0.9fr;
@@ -2594,12 +2574,6 @@
     grid-template-columns: 1fr;
     gap: 27px;
   }
-  .start-now-button {
-    width: 100%;
-    justify-content: space-between;
-    white-space: normal;
-    text-align: left;
-  }
   .product-view-graphic {
     order: 2;
   }
@@ -2775,8 +2749,7 @@
     font-size: clamp(14px, 0.93vw, 24px);
   }
   .landing-page .light-hero-button,
-  .landing-page .light-hero-demo-button,
-  .landing-page .start-now-button {
+  .landing-page .light-hero-demo-button {
     min-height: clamp(46px, 3.05vw, 76px);
     padding-inline: clamp(24px, 1.6vw, 40px);
     font-size: clamp(13px, 0.86vw, 21px);

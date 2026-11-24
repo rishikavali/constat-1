@@ -10,9 +10,9 @@ export function LandingWhyTabs() {
       <LandingTabs
         label="Why ConStat"
         classes={{
-          root: styles.layout,
+          root: styles.card,
           tabs: styles.tabs,
-          panels: styles.surface,
+          panels: styles.panels,
           panel: styles.panel,
         }}
         items={[
@@ -22,7 +22,6 @@ export function LandingWhyTabs() {
             content: (
               <>
                 <div>
-                  <span className="eyebrow">WHY CONSTAT</span>
                   <h2>A new standard for construction tracking.</h2>
                   <p>
                     Bring daily records of work, resources and expenses into one place.
@@ -50,10 +49,7 @@ export function LandingWhyTabs() {
             label: "Why we built ConStat",
             content: (
               <>
-                <div>
-                  <span className="eyebrow">WHY WE BUILT CONSTAT</span>
-                  <h2>Built by contractors, for contractors.</h2>
-                </div>
+                <h2>Built by contractors, for contractors.</h2>
                 <p>
                   From our own experience as contractors, we learned that trust matters—and site
                   operations still need clear records. ConStat brings that practical experience
@@ -67,20 +63,17 @@ export function LandingWhyTabs() {
             label: "Why start now",
             content: (
               <>
-                <div>
-                  <span className="eyebrow">WHY START NOW</span>
-                  <h2>Start with the site you’re running today.</h2>
-                </div>
+                <h2>Start with the site you’re running today.</h2>
                 <div>
                   <p>
                     You don’t need a complete history to begin. Record what happens
                     today and build a clearer picture from here.
                   </p>
-                  <Link href="/pricing" className="btn start-now-button">
+                  <Link href="/pricing" className={`btn ${styles.signup}`}>
                     Start tracking your site
                     <ArrowRight size={18} aria-hidden="true" />
                   </Link>
-                  <small className="start-now-price">Early access · {SITE_MONTHLY_PRICE_LABEL}</small>
+                  <small className={styles.price}>Early access · {SITE_MONTHLY_PRICE_LABEL}</small>
                 </div>
               </>
             ),
