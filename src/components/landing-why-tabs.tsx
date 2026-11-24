@@ -10,9 +10,9 @@ export function LandingWhyTabs() {
       <LandingTabs
         label="Why ConStat"
         classes={{
-          root: styles.card,
+          root: styles.layout,
           tabs: styles.tabs,
-          panels: styles.panels,
+          panels: styles.card,
           panel: styles.panel,
         }}
         items={[

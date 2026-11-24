@@ -38,8 +38,8 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
     const how = main.getByRole("region", { name: "From the site to the dashboard." });
     const why = main.getByRole("region", { name: "About ConStat" });
     const whyTabs = why.getByRole("tablist", { name: "Why ConStat" });
-    const whyCard = whyTabs.locator("..");
     const whyPanel = why.getByRole("tabpanel");
+    const whyCard = whyPanel.locator("..");
     const mobile = width <= 700;
     await expect(sections).toHaveCount(4);
     await expect(main.getByRole("heading", { level: 2 })).toHaveText([
@@ -52,8 +52,12 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
     await expect(whyTabs).toHaveAttribute("aria-orientation", "horizontal");
     await expect(whyPanel).toHaveAccessibleName("Why ConStat");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(page.locator(".landing-page")).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(whyCard).toHaveCSS("background-color", "rgb(21, 21, 21)");
+    await expect(whyCard).toHaveCSS("border-radius", "10px");
     await expect(whyTabs).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(whyTabs.locator("..")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    expect(await whyCard.evaluate(card => card.previousElementSibling?.getAttribute("role"))).toBe("tablist");
     await expect(why.locator(".eyebrow")).toHaveCount(0);
     await expect(page.locator("main + footer")).toBeVisible();
 
@@ -132,30 +136,28 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
       const tab = whyTabs.getByRole("tab", { name: label, exact: true });
       if (index > 0) await tab.click();
       await expect(tab).toHaveAttribute("aria-selected", "true");
-      await expect(tab).toHaveCSS("background-color", "rgb(245, 245, 245)");
-      await expect(tab).toHaveCSS("color", "rgb(0, 0, 0)");
+      await expect(tab).toHaveCSS("background-color", "rgb(0, 0, 0)");
+      await expect(tab).toHaveCSS("color", "rgb(255, 255, 255)");
       const inactive = whyTabs.locator('[role="tab"][aria-selected="false"]').first();
       await expect(inactive).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      await expect(inactive).toHaveCSS("color", "rgb(212, 212, 212)");
+      await expect(inactive).toHaveCSS("color", "rgb(72, 75, 80)");
       await expect(whyPanel).toHaveCount(1);
       await expect(whyPanel).toHaveAccessibleName(label);
       await expect(whyPanel).toHaveAttribute("id", (await tab.getAttribute("aria-controls"))!);
-      await expect(whyPanel.getByRole("heading", { name: title, exact: true })).toHaveCSS("color", "rgb(255, 255, 255)");
+      const heading = whyPanel.getByRole("heading", { name: title, exact: true });
+      await expect(heading).toHaveCSS("color", "rgb(255, 255, 255)");
       await expect(whyPanel.locator("p")).toHaveCSS("color", "rgb(212, 212, 212)");
       await expect(whyPanel).toContainText(text);
       await expect(whyPanel).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      await expect(whyPanel.locator("..")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       const cardBounds = (await whyCard.boundingBox())!;
       const tabBounds = (await whyTabs.boundingBox())!;
-      const panelBounds = (await whyPanel.boundingBox())!;
-      expect(tabBounds.x).toBeGreaterThan(cardBounds.x);
-      expect(tabBounds.x + tabBounds.width).toBeLessThan(cardBounds.x + cardBounds.width);
-      expect(tabBounds.y).toBeGreaterThan(cardBounds.y);
-      expect(panelBounds.y + panelBounds.height).toBeLessThan(cardBounds.y + cardBounds.height);
-      expect(panelBounds.x).toBeCloseTo(tabBounds.x, 1);
-      expect(panelBounds.width).toBeCloseTo(tabBounds.width, 1);
-      expect(panelBounds.y - tabBounds.y - tabBounds.height).toBeCloseTo(12, 1);
-      panelHeights.push(panelBounds.height);
+      expect(cardBounds.x).toBe(tabBounds.x);
+      expect(cardBounds.width).toBe(tabBounds.width);
+      expect(cardBounds.y - tabBounds.y - tabBounds.height).toBeCloseTo(14, 1);
+      const headingInset = (await heading.boundingBox())!.y - cardBounds.y;
+      expect(headingInset).toBeGreaterThanOrEqual(20);
+      expect(headingInset).toBeLessThanOrEqual(28);
+      panelHeights.push(cardBounds.height);
       await expect(whyPanel.getByRole("link")).toHaveCount(index === 2 ? 1 : 0);
     }
     if (mobile) {
@@ -168,11 +170,11 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
     await page.keyboard.press("ArrowRight");
     await expect(whyButtons.first()).toBeFocused();
     await expect(whyButtons.first()).toHaveCSS("outline-style", "solid");
-    await expect(whyButtons.first()).toHaveCSS("outline-color", "rgb(255, 255, 255)");
+    await expect(whyButtons.first()).toHaveCSS("outline-color", "rgb(82, 87, 96)");
     await expect(whyPanel).toHaveAccessibleName("Why start now");
     await page.keyboard.press("Enter");
     await expect(whyPanel).toHaveAccessibleName("Why ConStat");
-    await expect(whyButtons.first()).toHaveCSS("outline-color", "rgb(21, 21, 21)");
+    await expect(whyButtons.first()).toHaveCSS("outline-color", "rgb(255, 255, 255)");
     await expect(why.getByRole("link")).toHaveCount(0);
     await page.keyboard.press("End");
     await expect(whyButtons.last()).toBeFocused();
@@ -222,11 +224,11 @@ test("the Why card retains its palette with dark theme tokens", async ({ page })
   await expect(panel).toBeVisible();
   // Public routes use light. Apply the dark tokens in this test to verify card isolation.
   await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
-  await expect(tabs.locator("..")).toHaveCSS("background-color", "rgb(21, 21, 21)");
-  await expect(signupTab).toHaveCSS("background-color", "rgb(245, 245, 245)");
+  await expect(panel.locator("..")).toHaveCSS("background-color", "rgb(21, 21, 21)");
+  await expect(signupTab).toHaveCSS("background-color", "rgb(0, 0, 0)");
   await expect(signupTab).toHaveCSS("background-image", "none");
   await expect(signupTab).toHaveCSS("box-shadow", "none");
-  await expect(signupTab).toHaveCSS("color", "rgb(0, 0, 0)");
+  await expect(signupTab).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(panel.getByRole("heading")).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(panel.getByRole("link", { name: "Start tracking your site" })).toHaveCSS("background-color", "rgb(255, 255, 255)");
 });
