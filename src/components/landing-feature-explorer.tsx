@@ -194,7 +194,7 @@ export function LandingFeatureExplorer() {
     <section id="features" className={`landing-section ${styles.section}`} aria-labelledby="tracking-features-title">
       <header className={styles.heading}>
         <span className="eyebrow">WHAT CONSTAT TRACKS</span>
-        <h2 id="tracking-features-title">Everything on site. One place.</h2>
+        <h2 id="tracking-features-title" className="landing-section-title">Everything on site. One place.</h2>
         <p>Explore what your team can record—and what you can review.</p>
       </header>
       <LandingTabs

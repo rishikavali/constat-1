@@ -7,7 +7,6 @@
   --border-strong: #d3d5da;
   --table-emphasis: #111214;
   --focus-ring: #525760;
-  --explorer-block-padding: 48px;
   padding-block: var(--explorer-block-padding);
   scroll-margin-top: 88px;
   background: var(--surface);
@@ -19,7 +18,7 @@
   position: relative;
 }
 
-/* Span the content width and center each rule in the existing section gap. */
+/* Keep both rules aligned to the feature section’s content edges. */
 .heading::before,
 .customization::after {
   content: "";
@@ -31,7 +30,7 @@
 }
 
 .heading::before {
-  inset-block-start: calc((var(--landing-hero-end-padding) + var(--explorer-block-padding) + 1px) / -2);
+  inset-block-start: calc(-1px - var(--landing-divider-gap));
 }
 
 .customization::after {
@@ -44,10 +43,6 @@
 
 .section .heading h2 {
   margin: 10px 0 8px;
-  font-size: 30px;
-  font-weight: 500;
-  line-height: 1.25;
-  letter-spacing: -0.025em;
 }
 
 .heading p {
@@ -281,14 +276,6 @@
 }
 
 @media (max-width: 740px) {
-  .section.section {
-    --explorer-block-padding: 32px;
-  }
-
-  .section .heading h2 {
-    font-size: 24px;
-  }
-
   .previewHeading p,
   .samplePeriod {
     grid-column: 1 / -1;

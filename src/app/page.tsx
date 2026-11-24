@@ -24,7 +24,9 @@ export default function Landing() {
               <br />
               <span>from here.</span>
             </h1>
-            <p>Your team records the day. Management sees the complete picture.</p>
+            <p className="light-hero-description">
+              Your team records the day.<br /> Management sees the complete picture.
+            </p>
             <p className="light-hero-statement">
               Track resources. Verify work. Control costs.
             </p>
@@ -49,7 +51,7 @@ export default function Landing() {
         >
           <div className="light-section-heading">
             <span className="eyebrow">HOW CONSTAT WORKS</span>
-            <h2 id="how-constat-title">From the site to the dashboard.</h2>
+            <h2 id="how-constat-title" className="landing-section-title">From the site to the dashboard.</h2>
           </div>
           <ol className="how-constat-steps">
             <li>

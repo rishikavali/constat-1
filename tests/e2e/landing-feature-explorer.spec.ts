@@ -69,14 +69,26 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
     await expect(whyTabs.locator("..")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     expect(await whyCard.evaluate(card => card.previousElementSibling?.getAttribute("role"))).toBe("tablist");
     await expect(why.locator(".eyebrow")).toHaveCount(0);
-    await expect(page.locator("main + footer")).toBeVisible();
+    const footer = page.locator("main + footer");
+    await expect(footer).toBeVisible();
+    for (const link of await footer.locator("nav a").all()) {
+      await expect(link).toHaveCSS("font-size", "13px");
+      await expect(link).toHaveCSS("color", "rgb(95, 98, 105)");
+    }
+    for (const text of await footer.locator(".landing-footer-brand p, .landing-footer-bottom small").all()) {
+      await expect(text).toHaveCSS("font-size", "12px");
+      await expect(text).toHaveCSS("color", "rgb(95, 98, 105)");
+    }
 
     const hero = main.locator(".light-hero");
     const heroTitle = hero.getByRole("heading", { level: 1 });
     await expect(heroTitle).toHaveAccessibleName("Monitor your sites, from here.");
     await expect(heroTitle).toHaveCSS("font-weight", "570");
     await expect(heroTitle.getByText("from here.", { exact: true })).toHaveCSS("color", "rgb(133, 133, 129)");
-    await expect(hero.getByText("Your team records the day. Management sees the complete picture.", { exact: true })).toBeVisible();
+    const heroDescription = hero.locator(".light-hero-description");
+    await expect(heroDescription).toHaveJSProperty("innerText", "Your team records the day.\nManagement sees the complete picture.");
+    await expect(heroDescription).toHaveCSS("color", "rgb(95, 98, 105)");
+    await expectTypography(heroDescription, 16, 27.2, 400);
     await expect(hero.getByText("Track resources. Verify work. Control costs.", { exact: true })).toBeVisible();
     if (mobile) {
       const size = Math.min(43, width * 0.115);
@@ -89,6 +101,10 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
         return [...primaryLine.getClientRects()].filter(rect => rect.width > 0).length;
       });
       expect(lines).toBe(1);
+      const descriptionLines = await heroDescription.evaluate(element => (
+        element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight)
+      ));
+      expect(descriptionLines).toBeCloseTo(2, 2);
     }
     if (width === 1512) await expectTypography(heroTitle, 68.676, 71.423, 570);
 
@@ -104,9 +120,8 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
     ]);
     const featureTitleSize = width <= 740 ? 24 : 30;
     await expectTypography(featureTitle, featureTitleSize, featureTitleSize * 1.25, 500);
+    await expectTypography(howTitle, featureTitleSize, featureTitleSize * 1.25, 500);
     if (width === 1512 || mobile) {
-      const sectionSize = mobile ? 32 : 46;
-      await expectTypography(howTitle, sectionSize, sectionSize * 1.16, 550);
       await expectTypography(how.locator("p"), 14, 23.8, 400);
       await expectTypography(how.getByRole("heading", { level: 3 }), 17, 25.5, 650);
     }
@@ -181,6 +196,7 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
       }
       const paragraphs = whyPanel.locator("p");
       await expect(paragraphs).toHaveText([...copy]);
+      await expectTypography(paragraphs, 15, 24, 400);
       await expect(paragraphs.first()).toHaveCSS("color", "rgb(212, 212, 212)");
       await expect(whyPanel).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       const cardBounds = (await whyCard.boundingBox())!;
@@ -293,7 +309,6 @@ for (const width of [1440, 1280, 1001, 1000, 741, 740, 390, 320]) {
     await expect(panel).toHaveAccessibleName("Machinery");
     await expect(panel).toHaveCSS("background-color", "rgb(242, 242, 242)");
     const first = tabs.getByRole("tab", { name: "Machinery" });
-    await expect(first).toHaveCSS("background-color", "rgb(0, 0, 0)");
     const sampleLabel = panel.getByText("Sample data", { exact: true });
     await expect(sampleLabel).toBeVisible();
     await expectTypography(sampleLabel, 12, 18, 400);
@@ -336,11 +351,38 @@ for (const width of [1440, 1280, 1001, 1000, 741, 740, 390, 320]) {
       getComputedStyle(explorer.firstElementChild!, "::before").height,
       getComputedStyle(explorer.lastElementChild!, "::after").height,
     ])).toEqual(["1px", "1px"]);
+    const dividerGaps = await section.evaluate(explorer => {
+      const heading = explorer.firstElementChild!;
+      const customization = explorer.lastElementChild!;
+      const featureEyebrow = heading.querySelector(".eyebrow")!;
+      const howEyebrow = explorer.nextElementSibling!.querySelector(".eyebrow")!;
+      const firstDivider = getComputedStyle(heading, "::before");
+      const secondDivider = getComputedStyle(customization, "::after");
+      const firstDividerBottom = heading.getBoundingClientRect().top + parseFloat(firstDivider.top) + parseFloat(firstDivider.height);
+      const secondDividerBottom = customization.getBoundingClientRect().bottom - parseFloat(secondDivider.bottom);
+      return [
+        featureEyebrow.getBoundingClientRect().top - firstDividerBottom,
+        howEyebrow.getBoundingClientRect().top - secondDividerBottom,
+      ];
+    });
+    for (const gap of dividerGaps) expect(gap).toBeCloseTo(width <= 740 ? 32 : 52, 0);
 
     for (const [label, ...content] of samples) {
       const tab = tabs.getByRole("tab", { name: label });
-      if (await tab.getAttribute("aria-selected") !== "true") await tab.click();
+      if (await tab.getAttribute("aria-selected") !== "true") {
+        await tab.click();
+        await page.mouse.move(0, 0);
+      }
       await expect(tab).toHaveAttribute("aria-selected", "true");
+      await expect(tab).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(tab).toHaveCSS("color", "rgb(21, 21, 21)");
+      await expect(tab.locator("svg")).toHaveCSS("color", "rgb(21, 21, 21)");
+      await expect(tab.locator("span")).toHaveCSS("text-decoration-line", "underline");
+      await expect(tab.locator("span")).toHaveCSS("text-decoration-thickness", "2px");
+      const inactive = tabs.locator('[role="tab"][aria-selected="false"]').first();
+      await expect(inactive).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(inactive.locator("svg")).toHaveCSS("color", "rgb(95, 98, 105)");
+      await expect(inactive.locator("span")).toHaveCSS("text-decoration-line", "none");
       await expect(panel).toHaveAccessibleName(label);
       await expect(panel).toHaveAttribute("id", (await tab.getAttribute("aria-controls"))!);
       const preview = await panel.boundingBox();
@@ -394,9 +436,11 @@ for (const width of [1440, 1280, 1001, 1000, 741, 740, 390, 320]) {
     const workforce = tabs.getByRole("tab", { name: "Workforce" });
     await expect(workforce).toBeFocused();
     await expect(workforce).toHaveCSS("outline-style", "solid");
+    await expect(workforce).toHaveCSS("outline-color", "rgb(82, 87, 96)");
     await expect(panel).toHaveAccessibleName("Site Operations");
     await page.keyboard.press("Space");
     await expect(panel).toHaveAccessibleName("Workforce");
+    await expect(workforce).toHaveCSS("outline-color", "rgb(82, 87, 96)");
     const employeeRows = panel.getByRole("region", { name: "Employee attendance table" }).locator("tbody tr");
     const recordedDays = await employeeRows.evaluateAll(rows => rows.map(row =>
       [...row.querySelectorAll("td")].slice(-2).reduce((total, cell) => total + Number(cell.textContent), 0)

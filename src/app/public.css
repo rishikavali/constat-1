@@ -2631,6 +2631,8 @@
 .landing-page {
   --landing-edge: max(5%, calc((100vw - 1360px) / 2));
   --landing-hero-end-padding: 74px;
+  --landing-divider-gap: 52px;
+  --explorer-block-padding: 48px;
 }
 .landing-page .landing-footer-content {
   max-width: 1360px;
@@ -2650,10 +2652,33 @@
   max-width: 620px;
   font-size: min(clamp(49px, 5.2vw, 74px), calc(10.8cqw + 7px));
 }
+.landing-page .light-hero-copy > .light-hero-description {
+  font-size: 16px;
+  font-weight: 400;
+}
 .landing-page .hero-construction-visual {
   width: auto;
   height: auto;
   min-height: 500px;
+}
+.landing-page .landing-section-title {
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+.landing-page .how-constat {
+  /* The divider sits halfway through the feature section’s trailing padding. */
+  padding-block-start: calc(var(--landing-divider-gap) - (var(--explorer-block-padding) - 1px) / 2);
+}
+@media (max-width: 740px) {
+  .landing-page {
+    --landing-divider-gap: 32px;
+    --explorer-block-padding: 32px;
+  }
+  .landing-page .landing-section-title {
+    font-size: 24px;
+  }
 }
 @media (min-width: 701px) and (max-width: 1000px) {
   .landing-page .light-hero {
@@ -2791,16 +2816,20 @@
   }
   .landing-page .landing-footer-links nav {
     gap: clamp(20px, 1.32vw, 34px);
-    font-size: clamp(12px, 0.8vw, 20px);
-  }
-  .landing-page .landing-footer-brand p,
-  .landing-page .landing-footer-bottom small {
-    font-size: clamp(11px, 0.73vw, 19px);
   }
 }
 
 .landing-page .landing-footer {
   padding-bottom: 12px;
+}
+.landing-page .landing-footer-links nav {
+  font-size: 13px;
+  color: #5f6269;
+}
+.landing-page .landing-footer-brand p,
+.landing-page .landing-footer-bottom small {
+  font-size: 12px;
+  color: #5f6269;
 }
 .landing-page .landing-footer-bottom {
   border-top: 0;
