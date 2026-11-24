@@ -91,6 +91,12 @@
   letter-spacing: -0.03em;
 }
 
+@media (width > 740px) {
+  .panel > h2 {
+    align-self: center;
+  }
+}
+
 .panel p {
   max-width: 58ch;
   color: var(--why-muted);

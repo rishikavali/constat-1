@@ -188,9 +188,15 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
       expect(cardBounds.x).toBe(tabBounds.x);
       expect(cardBounds.width).toBe(tabBounds.width);
       expect(cardBounds.y - tabBounds.y - tabBounds.height).toBeCloseTo(14, 1);
-      const headingInset = (await heading.boundingBox())!.y - cardBounds.y;
-      expect(headingInset).toBeGreaterThanOrEqual(20);
-      expect(headingInset).toBeLessThanOrEqual(28);
+      const headingBounds = (await heading.boundingBox())!;
+      const spaceAboveHeading = headingBounds.y - cardBounds.y;
+      if (width > 740 && index > 0) {
+        const spaceBelowHeading = cardBounds.height - spaceAboveHeading - headingBounds.height;
+        expect(spaceAboveHeading).toBeCloseTo(spaceBelowHeading, 1);
+      } else {
+        expect(spaceAboveHeading).toBeGreaterThanOrEqual(20);
+        expect(spaceAboveHeading).toBeLessThanOrEqual(28);
+      }
       panelHeights.push(cardBounds.height);
       await expect(whyPanel.getByRole("link")).toHaveCount(index === 2 ? 1 : 0);
     }
