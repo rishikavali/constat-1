@@ -103,7 +103,7 @@ function MachineryPreview() {
       ]} />
       <PreviewTable label="Machinery usage" headings={["Machine", "Machine type", "Usage"]} numeric={[2]}
         rows={machines.map(machine => [machine.name, machine.type,
-          <><strong>{number(machine.quantity)}</strong> <span className="work-unit">{machine.unit}</span></>])} />
+          <>{number(machine.quantity)} <span className="work-unit">{machine.unit}</span></>])} />
     </PreviewCard>
     <PreviewCard title="Diesel Log" compact>
       <PreviewFigures figures={[
@@ -135,7 +135,7 @@ function MaterialsPreview() {
     <PreviewCard title="Material inventory">
       <PreviewTable label="Material inventory" headings={["Material", "Received", "Consumed", "Available", "Unit"]}
         numeric={[1, 2, 3]} rows={materials.map(row => [row.name, number(row.received), number(row.consumed),
-          <strong key="available">{number(row.received - row.consumed)}</strong>, <span key="unit" className="work-unit">{row.unit}</span>])} />
+          number(row.received - row.consumed), <span key="unit" className="work-unit">{row.unit}</span>])} />
     </PreviewCard>
   );
 }
@@ -145,7 +145,7 @@ function AccountsPreview() {
     <PreviewCard title="Daily Expenses">
       <PreviewFigures figures={[{ label: "Total expenses", value: money(expenses.reduce((total, entry) => total + entry.amount, 0)) }]} />
       <PreviewTable label="Daily expenses" headings={["Date", "Description", "Amount (₹)"]} numeric={[2]} dateFirst
-        rows={expenses.map(entry => [<DateValue key="date" date={entry.date} />, entry.description, <strong key="amount">{money(entry.amount)}</strong>])} />
+        rows={expenses.map(entry => [<DateValue key="date" date={entry.date} />, entry.description, money(entry.amount)])} />
     </PreviewCard>
   );
 }
@@ -154,12 +154,12 @@ function WorkLogPreview() {
   return <>
     <PreviewCard title="Work Sheet">
       <PreviewTable label="Work Sheet" headings={["Work item", "Quantity executed", "Unit"]} numeric={[1]}
-        rows={workItems.map(item => [item.name, <strong key="quantity">{number(item.quantity)}</strong>, <span key="unit" className="work-unit">{item.unit}</span>])} />
+        rows={workItems.map(item => [item.name, number(item.quantity), <span key="unit" className="work-unit">{item.unit}</span>])} />
     </PreviewCard>
     <PreviewCard title="Work Diary">
       <div className={styles.diaryNote}>
         <DateValue date="2026-11-19" />
-        <p>Completed the footing excavation and checked the reinforcement before the pour.</p>
+        <p className="landing-copy">Completed the footing excavation and checked the reinforcement before the pour.</p>
       </div>
     </PreviewCard>
   </>;
@@ -169,7 +169,7 @@ function OperationsPreview() {
   return <>
     <PreviewCard title="Stores">
       <PreviewTable label="Stores usage" headings={["Item", "Days used", "Last used"]} numeric={[1]}
-        rows={storeItems.map(item => [item.name, <strong key="days">{item.days.length}</strong>, <DateValue key="date" date={item.days[0]} />])} />
+        rows={storeItems.map(item => [item.name, item.days.length, <DateValue key="date" date={item.days[0]} />])} />
       <p className={styles.tableNote}>Only recorded days are counted.</p>
     </PreviewCard>
     <PreviewCard title="Site issues">
@@ -214,7 +214,7 @@ export function LandingFeatureExplorer() {
               <header className={styles.previewHeading}>
                 <div>
                   <h3>{label}</h3>
-                  <p className="landing-supporting-copy">{description}</p>
+                  <p className="landing-copy">{description}</p>
                 </div>
                 <span className={styles.sampleLabel}>Sample data</span>
               </header>
@@ -225,7 +225,7 @@ export function LandingFeatureExplorer() {
       />
       <div className={styles.customization}>
         <SlidersHorizontal size={22} strokeWidth={1.7} aria-hidden="true" />
-        <p className="landing-supporting-copy"><strong>Make it work your way.</strong> Add custom fields and choose your dashboard totals.</p>
+        <p className="landing-copy"><strong>Make it work your way.</strong> Add custom fields and choose your dashboard totals.</p>
       </div>
     </section>
   );

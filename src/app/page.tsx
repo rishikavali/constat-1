@@ -24,7 +24,7 @@ export default function Landing() {
               <span>from here.</span>
             </h1>
             <p className="landing-copy">Your team records the day. Management sees the complete picture.</p>
-            <p className="light-hero-statement landing-supporting-copy">
+            <p className="light-hero-statement landing-copy">
               Track resources. Verify work. Control costs.
             </p>
             <div className="light-hero-actions">
@@ -55,7 +55,7 @@ export default function Landing() {
               <span>01</span>
               <div>
                 <h3>Create the project</h3>
-                <p className="landing-supporting-copy">
+                <p className="landing-copy">
                   Set up the project and choose the metrics and parameters to be
                   tracked for the site.
                 </p>
@@ -65,7 +65,7 @@ export default function Landing() {
               <span>02</span>
               <div>
                 <h3>Record the day</h3>
-                <p className="landing-supporting-copy">
+                <p className="landing-copy">
                   Your site team records resource use, labour, machinery,
                   materials, work completed, costs and issues.
                 </p>
@@ -75,7 +75,7 @@ export default function Landing() {
               <span>03</span>
               <div>
                 <h3>Review and act</h3>
-                <p className="landing-supporting-copy">
+                <p className="landing-copy">
                   Management sees the numbers on the dashboard, verifies site
                   activity and identifies waste or unnecessary costs.
                 </p>
@@ -101,7 +101,7 @@ export default function Landing() {
               </p>
             </div>
           </div>
-          <ul className="landing-supporting-copy">
+          <ul className="landing-copy">
             {[
               "Know what happened on site today",
               "Track site costs and resource usage",
@@ -133,7 +133,7 @@ export default function Landing() {
               ConStat turns daily records into accountability, helping prevent
               waste, misuse and unnecessary costs.
             </p>
-            <strong className="landing-supporting-copy">People can miss details. Numbers leave a record.</strong>
+            <strong className="landing-copy">People can miss details. Numbers leave a record.</strong>
           </div>
         </section>
 

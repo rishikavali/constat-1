@@ -15,7 +15,20 @@ const whySections = [
   ["WHY START NOW", "Because the site you run today is already generating work and costs.", "You don’t need a complete history to begin.", "rgb(247, 247, 245)"],
 ] as const;
 
-for (const width of [1920, 1440, 390, 320]) {
+async function expectTypography(locator: Locator, size: number, height: number, weight: number) {
+  const styles = await locator.evaluateAll(elements => elements.map(element => {
+    const { fontSize, lineHeight, fontWeight } = getComputedStyle(element);
+    return { fontSize, lineHeight, fontWeight };
+  }));
+  expect(styles.length, locator.toString()).toBeGreaterThan(0);
+  for (const style of styles) {
+    expect(style, locator.toString()).toEqual({
+      fontSize: `${size}px`, lineHeight: `${height}px`, fontWeight: String(weight),
+    });
+  }
+}
+
+for (const width of [1920, 1440, 1001, 390, 320]) {
   test(`landing typography and standalone Why sections work at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -24,11 +37,7 @@ for (const width of [1920, 1440, 390, 320]) {
     const sections = main.locator(":scope > section");
     const how = main.getByRole("region", { name: "From the site to the dashboard." });
     const why = main.locator(".light-benefits, .contractor-line, .start-now");
-    const reference = main.getByRole("heading", { name: "Everything on site. One place." });
-    const typography = (selector: Locator) => selector.evaluate(element => {
-      const { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing } = getComputedStyle(element);
-      return { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing };
-    });
+    const mobile = width <= 700;
     await expect(sections).toHaveCount(6);
     await expect(sections.locator("h2")).toHaveText([
       "Everything on site. One place.",
@@ -39,23 +48,19 @@ for (const width of [1920, 1440, 390, 320]) {
     await expect(main.getByRole("tablist")).toHaveCount(1);
     await expect(why).toHaveCount(3);
 
-    const titleStyle = await typography(reference);
-    expect(await typography(how.getByRole("heading", { level: 2 }))).toEqual(titleStyle);
-    expect(parseFloat((await typography(main.getByRole("heading", { level: 1 }))).fontSize)).toBeGreaterThan(parseFloat(titleStyle.fontSize));
-    const preview = main.getByRole("tabpanel", { name: "Machinery", exact: true });
-    const subtitleStyle = await typography(preview.getByRole("heading", { level: 3 }));
-    const previewTableStyle = await typography(preview.getByRole("columnheader", { name: "Machine", exact: true }));
-    expect(parseFloat(previewTableStyle.fontSize)).toBeLessThan(parseFloat(subtitleStyle.fontSize));
-    for (const title of await how.getByRole("heading", { level: 3 }).all()) {
-      expect(await typography(title)).toEqual(subtitleStyle);
-    }
+    await expectTypography(main.getByRole("heading", { level: 1 }), mobile ? 32 : 44, mobile ? 40 : 52, 600);
+    await expectTypography(sections.locator("h2"), mobile ? 24 : 28, mobile ? 32 : 36, 600);
+    await expectTypography(how.getByRole("heading", { level: 3 }), mobile ? 18 : 20, mobile ? 26 : 28, 600);
+    await expectTypography(main.locator(".light-benefits-closing"), mobile ? 18 : 20, mobile ? 26 : 28, 600);
+    await expectTypography(main.locator(":is(p, ul).landing-copy"), 16, 26, 400);
+    await expectTypography(main.locator(".eyebrow, .how-constat-steps li > span"), 13, 20, 500);
+    await expectTypography(page.locator(".landing-footer-brand p, .landing-footer-bottom small"), 13, 20, 400);
+    await expectTypography(page.locator(".landing-nav nav a:not(.btn), .landing-footer-links nav a"), 14, 20, 500);
+    await expectTypography(page.locator(".landing-page .btn"), 14, 20, 600);
 
     const hero = main.locator(".light-hero");
-    const heroCopy = await typography(hero.locator("p").first());
     const heroAction = hero.getByRole("link", { name: "Start tracking your site", exact: true });
     const demoAction = hero.getByRole("link", { name: "Explore demo", exact: true });
-    const actionStyle = await typography(heroAction);
-    expect(await typography(demoAction)).toEqual(actionStyle);
     await expect(heroAction).toHaveAttribute("href", "/pricing");
     await expect(demoAction).toHaveAttribute("href", "/demo-login");
     await expect(page.locator(".landing-pricing-accent")).toHaveCSS("background-image", /linear-gradient/);
@@ -69,18 +74,22 @@ for (const width of [1920, 1440, 390, 320]) {
       await expect(section.getByText(label, { exact: true })).toBeVisible();
       await expect(section).toContainText(text);
       await expect(section).toHaveCSS("background-color", background);
-      expect(await typography(heading)).toEqual(titleStyle);
-      for (const paragraph of await section.locator("p").all()) {
-        expect(await typography(paragraph)).toEqual(heroCopy);
-      }
     }
     await expect(why.first().getByRole("listitem")).toHaveCount(4);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
     const signup = why.last().getByRole("link", { name: "Start with your current site" });
-    expect(await typography(signup)).toEqual(actionStyle);
     await expect(signup).toHaveAttribute("href", "/pricing");
     await expect(signup).toHaveCSS("background-color", "rgb(17, 17, 17)");
+    if (mobile) {
+      await page.getByRole("button", { name: "Open menu" }).click();
+      await expect(page.getByRole("link", { name: "View pricing" })).toBeVisible();
+    }
+    const textFits = await page.locator(".landing-page :is(h1, h2, h3, .btn):visible").evaluateAll(elements => (
+      elements.every(element => element.scrollWidth <= element.clientWidth + 1)
+    ));
+    expect(textFits).toBe(true);
+    if (mobile) await page.getByRole("button", { name: "Close menu" }).click();
     if (width === 1440 || width === 390) {
       const clip = await why.evaluateAll(sections => {
         const first = sections[0].getBoundingClientRect();
@@ -115,7 +124,11 @@ for (const width of [1440, 390, 320]) {
     await expect(panel).toHaveCSS("background-color", "rgb(242, 242, 242)");
     const first = tabs.getByRole("tab", { name: "Machinery" });
     await expect(first).toHaveCSS("background-color", "rgb(0, 0, 0)");
-    await expect(panel.getByText("Sample data", { exact: true })).toBeVisible();
+    const sampleLabel = panel.getByText("Sample data", { exact: true });
+    await expect(sampleLabel).toBeVisible();
+    await expectTypography(sampleLabel, 13, 20, 400);
+    await expectTypography(section.locator(".summary-measure strong"), 24, 32, 600);
+    await expectTypography(section.locator(".summary-figures dt, .summary-measure > span, .work-unit"), 13, 20, 400);
     const original = await panel.boundingBox();
     expect(original).toBeTruthy();
 
@@ -125,6 +138,12 @@ for (const width of [1440, 390, 320]) {
       await expect(tab).toHaveAttribute("aria-selected", "true");
       await expect(panel).toHaveAccessibleName(label);
       await expect(panel).toHaveAttribute("id", (await tab.getAttribute("aria-controls"))!);
+      await expectTypography(tab, 14, 20, 600);
+      await expectTypography(tabs.getByRole("tab", { selected: false }), 14, 20, 500);
+      await expectTypography(panel.getByRole("heading", { level: 3 }), 20, 28, 600);
+      await expectTypography(panel.getByRole("heading", { level: 4 }), 16, 24, 600);
+      await expectTypography(panel.getByRole("columnheader"), 14, 20, 600);
+      await expectTypography(panel.getByRole("cell"), 14, 20, 400);
       for (const text of content) await expect(panel).toContainText(text);
       await expect(panel.getByRole("link")).toHaveCount(0);
       await expect(panel.getByRole("button")).toHaveCount(0);
