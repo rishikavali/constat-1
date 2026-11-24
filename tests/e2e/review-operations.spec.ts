@@ -217,21 +217,102 @@ test("daily work, stores and machinery batches keep blank or existing rows untou
   await expect(saved.filter({ hasText: "Excavator 01" })).toContainText("1.5 h");
 });
 
-test("Pricing uses the landing gold accent and explains first-site setup", async ({ page }) => {
-  await page.goto("/");
-  const gradient = await page.locator(".landing-pricing-accent").evaluate(button => getComputedStyle(button).backgroundImage);
-  expect(gradient).toContain("linear-gradient(");
+for (const width of [1440, 390, 320]) {
+  test(`Pricing shows the per-site plan, billing FAQs and checkout at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto("/pricing");
+    const main = page.getByRole("main");
+    const title = main.getByRole("heading", { name: "Simple pricing for every site." });
+    const plan = main.getByRole("region", { name: /early access/i });
+    const price = plan.getByText("₹2,999", { exact: true });
+    const value = main.getByRole("region", { name: "Still wondering if it’s worth it?" });
+    const billing = main.getByRole("region", { name: "How monthly billing works" });
+    const faq = main.getByRole("region", { name: "A few things to know" });
 
-  await page.goto("/pricing");
-  const panel = page.getByRole("region", { name: "Still wondering if it’s worth it?" });
-  const cta = panel.getByRole("link", { name: "Set up your first site" });
-  await expect(panel).toHaveCSS("background-image", gradient);
-  await expect(panel).toHaveCSS("animation-name", "none");
-  await expect(cta).toHaveCSS("background-color", "rgb(17, 17, 17)");
-  await expect(cta).toHaveCSS("color", "rgb(255, 255, 255)");
-  await expect(cta).toHaveAttribute("href", "/subscribe");
-  await expect(page.getByRole("main")).toContainText("₹2,999");
-  await cta.click();
-  await expect(page.getByRole("heading", { name: "Start your first site." })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Continue to payment" })).toBeVisible();
-});
+    expect(await main.locator("section").evaluateAll(sections => sections.map(section => section.getAttribute("aria-labelledby")))).toEqual([
+      "pricing-title", "pricing-plan-title", "pricing-value-title", "monthly-billing-title", "pricing-faq-title",
+    ]);
+    await expect(page.locator("main + footer")).toBeVisible();
+    await expect(title).toHaveCSS("font-weight", "550");
+    await expect(price).toHaveCSS("color", "rgb(17, 18, 20)");
+    if (width === 1440) {
+      await expect(title).toHaveCSS("font-size", "46px");
+      await expect(price).toHaveCSS("font-size", "58px");
+    }
+    await expect(plan).toContainText("₹2,999 per site/month");
+    await expect(plan).toContainText("Each site is billed separately.");
+    await expect(plan).toContainText("Next: enter your site details.");
+    await expect(plan.getByRole("listitem")).toHaveText([
+      "Machinery, workforce and materials",
+      "Work Log, Accounts and Site Operations",
+      "Dashboard statistics and summaries",
+      "Custom tracking fields",
+      "Team access and permissions",
+    ]);
+
+    const notice = main.getByText("Staging checkout · Test payments only", { exact: true });
+    if (await notice.count()) await expect(plan.getByText("Staging checkout · Test payments only")).toBeVisible();
+    const planBounds = (await plan.boundingBox())!;
+    const valueBounds = (await value.boundingBox())!;
+    expect(valueBounds.x).toBe(planBounds.x);
+    expect(valueBounds.width).toBe(planBounds.width);
+    const gap = valueBounds.y - planBounds.y - planBounds.height;
+    expect(gap).toBeGreaterThanOrEqual(16);
+    expect(gap).toBeLessThanOrEqual(20);
+    await expect(value).toHaveCSS("background-image", /^linear-gradient/);
+    await expect(value).toHaveCSS("animation-name", "none");
+    await expect(value).toHaveCSS("flex-direction", width === 1440 ? "row" : "column");
+    await expect(value).toContainText("Spot gaps in materials, machinery and spending while you can still act on them.");
+    await expect(value.locator("p")).toHaveCSS("color", "rgb(32, 26, 18)");
+    await expect(billing.getByRole("heading", { level: 3 })).toHaveText([
+      "One subscription per site", "Set up your first site", "Complete and renew",
+    ]);
+    await expect(billing).toContainText("complete payment. Then create and confirm your account with the same email.");
+    await expect(billing.getByRole("link", { name: "Completion and renewal details" }))
+      .toHaveAttribute("href", "/policies/cancellation-refunds");
+
+    const questions = faq.locator("details");
+    const exampleAnswers = [
+      ["Is there a free trial?", "There is no free trial."],
+      ["Can I add more sites?", "its own monthly subscription"],
+      ["What happens when I complete a site?", "The site becomes read-only immediately and billing pauses."],
+      ["How do cancellation and renewal work?", "After expiry, a verified payment reopens the site"],
+    ];
+    await expect(questions).toHaveCount(exampleAnswers.length);
+    await expect(faq.locator("details[open]")).toHaveCount(0);
+    for (const [index, [question, answer]] of exampleAnswers.entries()) {
+      const item = questions.nth(index);
+      const summary = item.locator("summary");
+      await expect(summary).toHaveText(question);
+      await expect(item.getByText(answer)).toBeHidden();
+      await summary.press(index === 0 ? "Enter" : "Space");
+      await expect(summary).toHaveCSS("outline-style", "solid");
+      await expect(item.getByText(answer)).toBeVisible();
+      await expect(faq.locator("details[open]")).toHaveCount(1);
+    }
+    await questions.last().locator("summary").click();
+    await expect(faq.locator("details[open]")).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+
+    const setup = "Set up your first site";
+    const mainAction = plan.getByRole("link", { name: setup });
+    const goldAction = value.getByRole("link", { name: setup });
+    const actionBackground = await mainAction.evaluate(element => getComputedStyle(element).backgroundColor);
+    await expect(goldAction).toHaveCSS("background-color", actionBackground);
+    await expect(goldAction).toHaveCSS("color", "rgb(255, 255, 255)");
+    if (width < 740) {
+      const action = (await mainAction.boundingBox())!;
+      const features = (await plan.getByRole("heading", { name: "Included with every site" }).boundingBox())!;
+      expect(action.y + action.height).toBeLessThan(features.y);
+    }
+    for (const action of [mainAction, goldAction]) {
+      await expect(action).toHaveAttribute("href", "/subscribe");
+      await action.click();
+      await expect(page).toHaveURL(/\/subscribe$/);
+      await expect(page.getByRole("heading", { name: "Start your first site." })).toBeVisible();
+      await expect(page.getByText("₹2,999 per site/month", { exact: false }).first()).toBeVisible();
+      await expect(page.getByRole("button", { name: "Continue to payment" })).toBeVisible();
+      await page.goto("/pricing");
+    }
+  });
+}
