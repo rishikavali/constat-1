@@ -1,6 +1,7 @@
 import type { Database } from "./models";
 import type { VersionedTrackingEntry } from "./versioned-tracking";
 import { projectVersionedEntries } from "./versioned-tracking";
+import { machineIdentity, siteMachineRecords } from "./machine-register";
 
 export const MACHINERY_USAGE_METRIC = "daily-machinery-usage";
 export type MachineryUsageUnit = "Hours" | "Kilometres";
@@ -149,7 +150,19 @@ export function machineryUsageForDate(db: Database, projectId: string, date: str
   return machineryUsageEntries(db, projectId).filter(row => row.date === date && recordedMachineryUsage(row) !== null);
 }
 
+/** A reference only: never fill a new entry or borrow a different meter unit. */
+export function previousMachineryClosing(db: Database, projectId: string, machineId: string, date: string, unit: string) {
+  if (!machineId || !date || !unit) return null;
+  const previous = machineryUsageEntries(db, projectId)
+    .filter(row => row.values.machineId === machineId && row.date < date && row.values.status === "Used" &&
+      row.values.method === "Meter readings" && savedMachineryUsageUnit(row) === unit &&
+      row.values.closing?.trim() && Number.isFinite(Number(row.values.closing)) && Number(row.values.closing) >= 0)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))[0];
+  return previous ? { date: previous.date, closing: Number(previous.values.closing), unit } : null;
+}
+
 export function machineryUsageTotals(db: Database, projectId: string, from: string, to: string) {
+  const machines = siteMachineRecords(db, projectId, null);
   const totals = new Map<string, { machineId: string; machineName: string; unit: string; quantity: number | null }>();
   for (const row of machineryUsageEntries(db, projectId)) {
     if (from && row.date < from || to && row.date > to) continue;
@@ -159,7 +172,7 @@ export function machineryUsageTotals(db: Database, projectId: string, from: stri
     const { unit } = usage;
     const key = JSON.stringify([machineId, unit]);
     const current = totals.get(key);
-    totals.set(key, { machineId, machineName: machineName || current?.machineName || "Historical machine", unit,
+    totals.set(key, { machineId, machineName: machineIdentity(machines.get(machineId)?.values, machineName || current?.machineName).name, unit,
       quantity: unit ? (current?.quantity ?? 0) + usage.quantity : null });
   }
   return [...totals.values()].sort((a, b) => a.machineName.localeCompare(b.machineName) || a.unit.localeCompare(b.unit));

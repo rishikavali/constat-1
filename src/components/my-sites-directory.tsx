@@ -57,7 +57,7 @@ export function MySitesDirectory({ sites, currentSiteId, isAdmin, onAddSite, add
             chooseTab((["active", "completed"] as const)[next]);
             event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
           }}
-        >{item === "active" ? "Active" : "Completed"}<span className="my-sites-tab-count">{item === "active" ? activeSites.length : completedSites.length}</span></button>)}
+        >{item === "active" ? "Ongoing" : "Completed"}<span className="my-sites-tab-count">{item === "active" ? activeSites.length : completedSites.length}</span></button>)}
       </div>
       <div className="my-sites-search"><SearchInput value={search} onChange={value => { setSearch(value); setPage(0); }} placeholder="Search sites…" ariaLabel="Search sites" type="search" /></div>
     </div>
@@ -73,10 +73,10 @@ export function MySitesDirectory({ sites, currentSiteId, isAdmin, onAddSite, add
           {renderManagement(site)}
         </tr>)}</tbody>
       </table></div> : <div className="my-sites-empty" role="status">
-        <strong>{search.trim() ? "No sites match your search." : tab === "completed" ? "No completed sites." : isAdmin ? "No active sites." : "No active construction sites assigned yet."}</strong>
+        <strong>{search.trim() ? "No sites match your search." : tab === "completed" ? "No completed sites." : isAdmin ? "No ongoing sites." : "No ongoing construction sites assigned yet."}</strong>
         <p>{search.trim() ? "Try another site name or location." : tab === "completed" ? "Completed sites will appear here with read-only history." : isAdmin ? "Add a site to start managing your projects." : "Ask your administrator for site access."}</p>
       </div>}
-      <div className="my-sites-list-footer"><span role="status">{search.trim() ? `${matchingSites.length} ${matchingSites.length === 1 ? "result" : "results"} in ${tab} sites` : `${categorySites.length} ${categorySites.length === 1 ? "site" : "sites"}`}</span>
+      <div className="my-sites-list-footer"><span role="status">{search.trim() ? `${matchingSites.length} ${matchingSites.length === 1 ? "result" : "results"} in ${tab === "active" ? "ongoing" : "completed"} sites` : `${categorySites.length} ${categorySites.length === 1 ? "site" : "sites"}`}</span>
         {pageCount > 1 && <div className="my-sites-pagination"><Button type="button" variant="secondary" aria-label="Previous page" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}><ChevronLeft size={16} /></Button><span>Page {currentPage + 1} of {pageCount}</span><Button type="button" variant="secondary" aria-label="Next page" disabled={currentPage >= pageCount - 1} onClick={() => setPage(currentPage + 1)}><ChevronRight size={16} /></Button></div>}
       </div>
       <p className="my-sites-switch-note">Switch sites using the site selector in the header.</p>

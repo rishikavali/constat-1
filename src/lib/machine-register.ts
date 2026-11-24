@@ -19,6 +19,18 @@ export function machineRegisterValue(machine: MachineRegisterValues | undefined,
   return value?.trim() ? value : "—";
 }
 
+/** Display the current identity without rewriting the label saved on an entry. */
+export function machineIdentity(machine: MachineRegisterValues | undefined, recordedName?: string) {
+  const saved = recordedName?.trim();
+  const name = machine?.name?.trim() || saved || "Historical machine";
+  return { name, recordedName: saved && saved !== name ? saved : undefined };
+}
+
+export function machineIdentityText(machine: MachineRegisterValues | undefined, recordedName?: string) {
+  const identity = machineIdentity(machine, recordedName);
+  return identity.recordedName ? `${identity.name}\nRecorded as ${identity.recordedName}` : identity.name;
+}
+
 type MachineRegisterRecord = { id: string; createdAt: string; values: MachineRegisterValues };
 
 export function siteMachineRecords(

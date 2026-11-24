@@ -145,6 +145,8 @@ export function SiteSubscription({ organizationId, project, actions, onPaid, tab
   }
   const statusView = <div className="site-subscription-summary">{rowStatus}{statusNote}</div>;
   const actionsView = <div className="site-row-actions">
+      {display?.label === "Expired — read-only" && <Button type="button" variant="secondary" disabled={busy || !!error || accessError || deleting}
+        onClick={() => { setOpen(true); setMessage(""); void provider.refresh(); }}>Review renewal</Button>}
       <SiteReadOnlyContext.Provider value={deleting || !state || !!error || state.requires_payment &&
         !(state.status === "paid" && !!state.period_end && Date.parse(state.period_end) > checkedAt)}>
         <SiteActionMenu name={project.name}>
@@ -163,12 +165,12 @@ export function SiteSubscription({ organizationId, project, actions, onPaid, tab
         {access && prepaidCoverageMessage(access) && <p>{prepaidCoverageMessage(access)}</p>}
         {provider.error && <p role="alert">Renewal details could not be loaded. Your access status is shown above.</p>}
         {message && <p role="status">{message}</p>}
-        {state?.requires_payment && <PaymentMethod controller={paymentMethod} showRefresh={false} />}
         {access?.accessReason === "refund_review" && <Link href="/policies/support">Contact support</Link>}
         {state && !error && <>
           {(display?.refreshUseful || provider.error || accessError || paymentMethodNeedsRefresh) && <Button type="button" variant="secondary" disabled={busy} onClick={() => void refreshPayment()}>Refresh payment status</Button>}
           {access && management?.stalledActive && stalledRenewalEligible(access) && !management.replacementLinkId && !management.retryUrl && <div>
-            <p>Razorpay still shows this subscription as active, but its verified paid period has ended. Check for a missed payment, then end the old subscription before starting a new one. This action does not make a payment.</p>
+            <p>Check for a recent payment using Refresh payment status. If access is still expired, prepare renewal below.</p>
+            <p className="muted">Preparation checks for missed payments, then ends the old subscription so you can renew. It does not take a payment. Your saved records are preserved.</p>
             {management.cancellation === "review" && <p>The previous end-of-cycle request did not complete. This action rechecks the provider and ends the expired mandate immediately if it is still active.</p>}
             <Button type="button" disabled={busy} onClick={() => void prepareRenewal()}>{management.cancellation === "review" ? "Complete renewal preparation" : "Prepare renewal"}</Button>
           </div>}
@@ -183,7 +185,7 @@ export function SiteSubscription({ organizationId, project, actions, onPaid, tab
           </div>}
           {state.requires_payment && state.status !== "paid" && !canContinuePayment &&
             management?.subscriptionStatus === "authenticated" && <p role="status">Razorpay has authorized this subscription, but its first monthly payment is not yet verified. Refresh payment status; tracking remains read-only.</p>}
-          {state.requires_payment && state.status !== "paid" && !canContinuePayment &&
+          {state.requires_payment && state.status !== "paid" && !canContinuePayment && !management?.stalledActive && !management?.replacementLinkId && !management?.retryUrl &&
             management?.subscriptionStatus === "active" && <p role="status">Razorpay reports this subscription as active, but paid access has not been verified. Refresh payment status; tracking remains read-only.</p>}
           {state.requires_payment && management?.result === "reservation_pending" &&
             <p role="alert">Checkout creation is still pending. Refresh payment status; if it remains pending, contact support to reconcile this site before retrying.</p>}
@@ -201,7 +203,10 @@ export function SiteSubscription({ organizationId, project, actions, onPaid, tab
             management?.result === "not_started" && billingCheckoutVisible &&
             <RazorpayTestCheckout controller={checkout} siteCount={1} disabled={busy} />}
         </>}
-
+        {state?.requires_payment && (access?.canTrack
+          ? <PaymentMethod controller={paymentMethod} showRefresh={false} />
+          : <details className="site-payment-details"><summary>Payment method</summary>
+            <PaymentMethod controller={paymentMethod} showRefresh={false} /></details>)}
       </div>
     </Modal>;
   if (tableCells) return <>

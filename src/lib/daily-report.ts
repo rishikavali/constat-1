@@ -2,7 +2,7 @@ import { savedAttendanceMarks } from "./attendance-overview";
 import { displayDate, number } from "./format";
 import { machineryUsageEntries, machineryUsageForDate, machineryUsageMeasureLabel, machineryUsageUnitLabel,
   savedMachineryUsageUnit } from "./machinery-usage";
-import { machineRegisterValue, machineTypeField, siteMachineRecords } from "./machine-register";
+import { machineIdentity, machineIdentityText, machineRegisterValue, machineTypeField, siteMachineRecords } from "./machine-register";
 import type { OperationalReport, ReportMeasure } from "./operational-report";
 import { workforceLabourDays } from "./workforce-overview";
 import type { Database } from "./models";
@@ -56,7 +56,7 @@ export function dailyReportActivity(db: Database, projectId: string, date: strin
     machinery: used.map(row => ({
       id: row.id,
       machineId: row.values.machineId,
-      name: row.values.machineName || "Historical machine",
+      name: machineIdentity(machines?.get(row.values.machineId)?.values, row.values.machineName).name,
       type: machineRegisterValue(machines?.get(row.values.machineId)?.values, "type"),
       quantity: Number(row.values.quantity),
       unit: machineryUsageUnitLabel(savedMachineryUsageUnit(row)) || "—",
@@ -110,7 +110,7 @@ export function dailySiteOperationalReport(db: Database, projectId: string, date
     }
     measures.push({ label: "Machines used", quantity: new Set(used.map(row => row.values.machineId)).size });
     sections.push({ title: "Machinery usage", columns: ["Machine", machineTypeField.title, "Usage", "Unit"],
-      rows: used.length ? used.map(row => [row.values.machineName || "Historical machine",
+      rows: used.length ? used.map(row => [machineIdentityText(machines.get(row.values.machineId)?.values, row.values.machineName),
         machineRegisterValue(machines.get(row.values.machineId)?.values, "type"),
         number(Number(row.values.quantity), 6), machineryUsageUnitLabel(savedMachineryUsageUnit(row)) || "—"])
         : [[saved.length ? "No machines marked used" : "Not recorded", "", "", ""]] });

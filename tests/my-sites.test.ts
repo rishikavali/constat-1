@@ -206,14 +206,14 @@ describe("consolidated My Sites", () => {
     store.role = "Employee";
     store.workspace.projects = [];
     const html = render();
-    expect(html).toContain("No active construction sites assigned yet.");
+    expect(html).toContain("No ongoing construction sites assigned yet.");
     expect(html).not.toContain("Add Site");
   });
 
   it("keeps Completed available when no active sites remain", () => {
     store.workspace.projects = [project("finished", "completed")];
     const html = render();
-    expect(html).toContain("No active sites.");
+    expect(html).toContain("No ongoing sites.");
     expect(html).toContain('my-sites-tab-count">1</span>');
     expect(html).not.toContain("Site finished");
     expect(completionRows).toEqual([]);

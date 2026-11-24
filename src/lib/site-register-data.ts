@@ -10,7 +10,7 @@ import { employeeRegisterRows, visibleEmployeeRegisters } from "./employee-regis
 import { expensesInPeriod } from "./expense-register";
 import { displayDate, inRange, money, number } from "./format";
 import { dropdownFieldLabel } from "./linked-metric";
-import { machineRegisterFields, machineRegisterValue, machineTypeField, siteMachineRecords } from "./machine-register";
+import { machineIdentity, machineIdentityText, machineRegisterFields, machineRegisterValue, machineTypeField, siteMachineRecords } from "./machine-register";
 import { machineryUsageEntries, machineryUsageMeasureLabel, machineryUsageUnitLabel, recordedMachineryUsage } from "./machinery-usage";
 import { units, type Database } from "./models";
 import type { ReportCell, ReportMeasure } from "./operational-report";
@@ -101,13 +101,14 @@ export function registerReportData(context: RegisterReportContext, id: string, r
   if (id === "daily-machinery-usage") {
     const machines = siteMachineRecords(db, projectId, viewIds);
     const entries = machineryUsageEntries(db, projectId).filter(row => row.values.status === "Used");
-    const names = entries.map(row => ({ id: row.values.machineId, name: row.values.machineName || "Historical machine" }));
+    const names = entries.map(row => ({ id: row.values.machineId,
+      name: machineIdentity(machines.get(row.values.machineId)?.values, row.values.machineName).name }));
     return table(["Date", "Machine", machineTypeField.title, "Opening meter", "Closing meter", "Usage"], entries.map(row => {
       const { machineId, machineName, opening, closing, remarks } = row.values;
       const usage = recordedMachineryUsage(row);
       const unit = usage ? machineryUsageUnitLabel(usage.unit) : "";
       return { id: row.id, date: row.date, filterId: machineId,
-        cells: [formattedDate(row.date), machineName || "Historical machine", machineRegisterValue(machines.get(machineId)?.values, "type"),
+        cells: [formattedDate(row.date), machineIdentityText(machines.get(machineId)?.values, machineName), machineRegisterValue(machines.get(machineId)?.values, "type"),
           numericCell(opening), numericCell(closing),
           usage ? `${numericCell(usage.quantity)} ${unit || "—"}` : "—"],
         search: [remarks], usageRecorded: usage !== null,

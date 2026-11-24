@@ -1,5 +1,11 @@
-import { machineRegisterFields, machineRegisterValue, machineTypeField, type MachineRegisterValues } from "@/lib/machine-register";
+import { machineIdentity, machineRegisterFields, machineRegisterValue, machineTypeField, type MachineRegisterValues } from "@/lib/machine-register";
 import { Badge } from "./ui";
+
+export function MachineIdentity({ machine, recordedName }: { machine?: MachineRegisterValues; recordedName?: string }) {
+  const identity = machineIdentity(machine, recordedName);
+  return <span>{identity.name}{identity.recordedName &&
+    <small className="machine-recorded-name">Recorded as {identity.recordedName}</small>}</span>;
+}
 
 export function machineRegisterColumns<Row>(machine: (row: Row) => MachineRegisterValues) {
   return machineRegisterFields.map(({ key, title, className }) => ({
