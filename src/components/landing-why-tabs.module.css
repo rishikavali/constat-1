@@ -174,3 +174,10 @@
     text-align: left;
   }
 }
+
+@media (max-width: 320px) {
+  .checklist li {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+}
