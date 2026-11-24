@@ -153,7 +153,7 @@ describe("tracking group main pages", () => {
     ]);
     expect(group.href).toBe("/tracking-groups/blasting");
     expect(renderGroup("blasting")).toContain(
-      'href="/custom-tracking/drilling?period=Today"',
+      'href="/custom-tracking/drilling?period=Today&amp;reportSite=project-demo"',
     );
     expect(renderGroup("blasting")).toContain("Excavation");
     expect(renderGroup("Materials")).not.toContain("Bag stock");
@@ -176,7 +176,7 @@ describe("tracking group main pages", () => {
     ];
     expect(navigation().map((group) => group.id)).toEqual(["Materials"]);
     const html = renderGroup("Materials");
-    expect(html).toContain('href="/cement?period=Today"');
+    expect(html).toContain('href="/cement?period=Today&amp;reportSite=project-demo"');
     expect(html).not.toMatch(/href="\/steel[?"]/);
     expect(html).not.toContain("Manage Metrics");
     for (const id of ["Machinery", "Accounts", "unknown"])

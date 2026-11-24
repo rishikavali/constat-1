@@ -176,7 +176,7 @@ describe("tracking group summaries", () => {
       for (const item of groups().find((group) => group.id === id)!.items.filter(item => hasActivitySummary(state.db, site, item.id))) {
         const href = item.id === "stores" ? "/stores?tab=usage&amp;period=Today"
           : `${item.href}?period=Today`;
-        expect(html).toContain(`href="${href}"`);
+        expect(html).toContain(`href="${href}&amp;reportSite=${site}"`);
       }
     }
     expect(render("Accounts").match(/class="group-summary-card group-stat-card"/g)).toHaveLength(1);
@@ -201,17 +201,17 @@ describe("tracking group summaries", () => {
     expect(machinery).toContain("Total usage");
     expect(machinery).not.toContain("Avg. mileage");
     expect(machinery.indexOf("Machinery Usage")).toBeLessThan(machinery.indexOf("Diesel Log"));
-    expect(machinery).toContain('href="/daily-machinery-usage?period=Today"');
-    expect(machinery).toContain('href="/diesel?machineId=machine-1&amp;period=Today"');
+    expect(machinery).toContain('href="/daily-machinery-usage?period=Today&amp;reportSite=project-demo"');
+    expect(machinery).toContain('href="/diesel?machineId=machine-1&amp;period=Today&amp;reportSite=project-demo"');
     expect(machinery).not.toContain("View usage records");
     expect(machinery).toContain("No usage recorded in this period.");
 
     const workforce = render("Attendance");
     expect(workforce).toContain("Employee attendance");
     expect(workforce).toContain("Technical");
-    expect(workforce).toContain('href="/labour?period=Today"');
+    expect(workforce).toContain('href="/labour?period=Today&amp;reportSite=project-demo"');
     expect(workforce).not.toContain("View labour records");
-    expect(workforce).toContain('href="/employees">Current active employees');
+    expect(workforce).toContain('href="/employees?reportSite=project-demo">Current active employees');
     expect(workforce).toContain('href="/employees?category=technical&amp;status=active"');
     expect(workforce).toContain("Current roster · independent of selected period");
     expect(workforce).toContain("Present (days)");
@@ -604,7 +604,7 @@ describe("tracking group summaries", () => {
     const cementCard = card(html, "/cement");
     const steelCard = card(html, "/steel");
     const customCard = card(html, "/custom-tracking/moisture");
-    expect(cementCard).toContain('href="/cement?period=Today">Binder');
+    expect(cementCard).toContain('href="/cement?period=Today&amp;reportSite=project-demo">Binder');
     expect(visibleText(cementCard)).toContain("0 bags");
     expect(cementCard).toContain('data-columns="3"');
     expect(cementCard).not.toContain("Received (bags)");
@@ -613,7 +613,7 @@ describe("tracking group summaries", () => {
     expect(steelCard).not.toContain("<dt>Received</dt>");
     expect(visibleText(steelCard)).toContain("Unavailable · tonnes");
     expect(visibleText(cementCard)).toContain(`Stock as of ${displayDate(now)}0 bags`);
-    expect(customCard).toContain('href="/custom-tracking/moisture?period=Today">Moisture reading');
+    expect(customCard).toContain('href="/custom-tracking/moisture?period=Today&amp;reportSite=project-demo">Moisture reading');
     expect(customCard).toContain("Quantity (m³)");
     expect(customCard).toContain("<dt>Hours</dt>");
     expect(customCard).toContain('data-columns="2"');
@@ -701,7 +701,7 @@ describe("tracking group summaries", () => {
     state.cloudDomains.materials.error = "";
     state.readOnly = true;
     html = render("Materials");
-    expect(html).toContain('href="/cement?period=Today"');
+    expect(html).toContain('href="/cement?period=Today&amp;reportSite=project-demo"');
     expect(html).not.toContain("Selected period");
   });
 });

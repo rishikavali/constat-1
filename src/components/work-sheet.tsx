@@ -25,6 +25,7 @@ import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-per
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useStore } from "./store";
 import { workspaceHome } from "@/lib/workspace-access";
+import { replaceRegisterQuery, useRegisterNavigation } from "./register-navigation";
 import { Button, Field, Modal, PageHeading, SearchInput, Table } from "./ui";
 import { MetricForm } from "./custom-tracking";
 import { useReportEntryLink } from "./report-entry-link";
@@ -33,7 +34,6 @@ import { DailyBatchEntry } from "./daily-batch-entry";
 export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string; onOpenHistory: () => void }) {
   const { db, role, readOnly, trackingViewMetricIds, trackingMetricIds, canViewSummaries } = useStore();
   const params = useSearchParams();
-  const router = useRouter();
   const period = useReportingPeriod();
   const linkedDate = reportLinkedDate(params, projectId);
   const from = linkedDate ?? period.from;
@@ -41,22 +41,17 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
   const request = useReportEntryLink(projectId);
   const [batch, setBatch] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [search, setSearch] = useState("");
+  const { search, setSearch, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId);
   const [chooser, setChooser] = useState<"record" | "manage" | null>(null);
   const [chosenId, setChosenId] = useState("");
   const [managedItem, setManagedItem] = useState<CustomTrackingDefinition | null>(null);
-  const [view, setView] = useState<WorkEntryRow | null>(null);
   const [editing, setEditing] = useState<{ definition: CustomTrackingDefinition; record?: CustomTrackingEntry } | null>(null);
   const config = defaultMetricConfiguration(db, projectId, "work-log");
   const viewMetricIds = trackingViewMetricIds ?? trackingMetricIds;
   const items = visibleWorkItems(db, projectId, viewMetricIds);
   const itemId = params.get("item");
   const selectedItem = items.find(item => item.definition.id === itemId);
-  const dropFilters = (...keys: string[]) => {
-    const query = new URLSearchParams(params.toString());
-    keys.forEach(key => query.delete(key));
-    router.replace(query.size ? `/work-log?${query}` : "/work-log", { scroll: false });
-  };
+  const dropFilters = (...keys: string[]) => replaceRegisterQuery(query => keys.forEach(key => query.delete(key)));
   const historical = db.defaultTrackingEntries.filter(entry => entry.projectId === projectId && entry.metricId === "work-log");
   const canViewHistory = viewMetricIds === null || viewMetricIds.includes("work-log");
   const canViewEarlierWork = viewMetricIds === null || viewMetricIds.includes("work");
@@ -69,13 +64,16 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
   const byId = new Map(items.map(item => [item.definition.id, item]));
   const allRows = db.customTrackingEntries.flatMap(record => {
     const item = byId.get(record.definitionId);
-    return record.projectId === projectId && item && (!itemId || itemId === record.definitionId) && entryParameterValues(record)[WORK_REMOVED] !== "Yes"
+    return record.projectId === projectId && item && entryParameterValues(record)[WORK_REMOVED] !== "Yes"
       ? [{ id: record.id, record, item }] : [];
   });
   const periodRows = allRows.filter(({ record }) => inRange(record.date, from, to));
-  const rows = periodRows.filter(({ record, item }) => [item.label, displayDate(record.date), workEntryUnit(record),
+  const rows = periodRows.filter(({ record, item }) => (!itemId || itemId === record.definitionId) &&
+    [item.label, displayDate(record.date), workEntryUnit(record),
     entryParameterValues(record)[WORK_REMARKS]].some(value => value?.toLowerCase().includes(search.trim().toLowerCase())))
     .toSorted((a, b) => b.record.date.localeCompare(a.record.date) || b.record.createdAt.localeCompare(a.record.createdAt) || a.id.localeCompare(b.id));
+  const view = allRows.find(row => row.id === detailId && (!period.minimumDate || row.record.date >= period.minimumDate));
+  const filters = `${itemId}:${from}:${to}:${search}`;
   const options = chooser === "manage" ? items : available;
   const openChooser = (kind: "record" | "manage") => {
     if (kind === "record" && available.length === 1) {
@@ -102,13 +100,17 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
       <Link href={dashboardReportHref(projectId, linkedDate, workspaceHome(canViewSummaries))}>← Daily report</Link>
       <button type="button" className="work-item-open" onClick={() => dropFilters("reportSite", "reportDate")}>Use usual filters</button>
     </div>}
+    {detailId && !view && <p className="info-note" role="status">
+      This work record is unavailable. <button className="text-link" type="button" onClick={closeDetail}>Dismiss</button>
+    </p>}
     {!items.length ? <div className="panel work-sheet-empty"><strong>No work items yet</strong>
       <p>{canConfigure ? "Add a work item with its description and unit to begin recording quantities." : "A site administrator can add work items here."}</p>
-    </div> : <Table key={`${itemId}:${from}:${to}:${search}`} className="work-sheet-register work-value-table"
+    </div> : <Table key={filters} className="work-sheet-register work-value-table"
       rows={rows} showAdditionalFields={false}
       recordList={{ totalCount: viewableRecordCount(allRows.map(row => row.record), period.minimumDate),
-        periodCount: periodRows.length, onClear: () => setSearch(""), onChangePeriod: openReportingPeriodSelector }}
-      rowView={{ label: ({ item, record }) => `View ${item.label} on ${displayDate(record.date)}`, open: setView }}
+        periodCount: periodRows.length, history: { scope, filters },
+        onClear: () => { setSearch(""); dropFilters("item", "rate", "unit"); }, onChangePeriod: openReportingPeriodSelector }}
+      rowView={{ label: ({ item, record }) => `View ${item.label} on ${displayDate(record.date)}`, open: row => openDetail(row.id) }}
       action={available.length > 0 && <Button variant="secondary" onClick={() => openChooser("record")}>Add entry</Button>}
       columns={[
         { title: "Sl. No.", render: (_row, index) => index + 1 },
@@ -148,12 +150,11 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
       entries={db.customTrackingEntries.filter(record => record.definitionId === selectedItem.definition.id && record.projectId === projectId)}
       requestedUnit={params.get("unit") ?? ""} onClose={() => dropFilters("rate", "unit")} />}
     {view && <WorkEntryDetails record={view.record} definition={view.item.definition} canEdit={canRecord(view.item.definition)}
-      onClose={() => setView(null)} onEdit={() => { setEditing({ definition: view.item.definition, record: view.record }); setView(null); }} />}
+      onClose={closeDetail} onEdit={() => { setEditing({ definition: view.item.definition, record: view.record }); closeDetail(); }} />}
     {editing && <WorkItemEntryForm definition={editing.definition} entry={editing.record} onClose={() => setEditing(null)} />}
   </div>;
 }
 
-type WorkEntryRow = { id: string; record: CustomTrackingEntry; item: ReturnType<typeof visibleWorkItems>[number] };
 const workEntryQuantity = (row: CustomTrackingEntry) => {
   const value = entryParameterValues(row)[WORK_QUANTITY]?.trim();
   return value && Number.isFinite(Number(value)) ? number(Number(value)) : "—";

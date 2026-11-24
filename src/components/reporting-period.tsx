@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { CalendarDays, Check, ChevronDown } from "lucide-react";
 import { useSearchParams } from "next/navigation";
+import { replaceRegisterLocation } from "./register-navigation";
 import { dashboardPresetRange, isCalendarDay } from "@/lib/dashboard-date-range";
 import { displayDate, shortDate } from "@/lib/format";
 import { dashboardStandingRange, defaultDashboardStandingPeriod, defaultReportingPeriod, linkedReportingPeriod, parseDashboardStandingPeriod, parseReportingPeriod, reportingRange, selectedReportingRange, withReportingPeriod, type ReportingPeriod, type ReportingPreset } from "@/lib/reporting-period";
@@ -11,6 +12,7 @@ import { useKolkataToday, useSiteDateBoundary } from "./site-date-boundary";
 import { CustomReportingRangeDialog } from "./custom-reporting-range-dialog";
 
 type ReportingContextValue = {
+  projectId: string;
   period: ReportingPeriod;
   from: string;
   to: string;
@@ -49,7 +51,7 @@ export function ReportingPeriodProvider({ actorId, companyId, projectId, mode, a
   }, [period, storageKey]);
   return (
     <ReportingContext.Provider value={{
-      period, from, to, now, ready: boundary.ready, minimumDate: boundary.minimumDate, outsideBoundary,
+      projectId, period, from, to, now, ready: boundary.ready, minimumDate: boundary.minimumDate, outsideBoundary,
       error: boundary.error, retry: boundary.retry, setPeriod,
     }}>
       {children}
@@ -103,7 +105,7 @@ export function LinkedReportingPeriodProvider({ children }: { children: React.Re
   return <ReportingContext.Provider value={{
     ...parent, period, from, to,
     outsideBoundary: !!from && !!to && from > to,
-    setPeriod: next => window.history.replaceState(null, "", withReportingPeriod(window.location.href, next)),
+    setPeriod: next => replaceRegisterLocation(withReportingPeriod(window.location.href, next)),
   }}>{children}</ReportingContext.Provider>;
 }
 

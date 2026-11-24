@@ -12,6 +12,7 @@ import { defaultMetricLabel, defaultMetricSummaries, materialMetricIds } from "@
 import { dashboardPresence } from "@/lib/dashboard-presence";
 import { canonicalDashboardTotalId, type DashboardTotalOption } from "@/lib/dashboard-totals";
 import { visibleWorkItems } from "@/lib/work-item-selection";
+import { workspaceTrackingItems } from "@/lib/tracking-workspace";
 import { WorkValueTable } from "./work-value-table";
 import { operationsStatistics } from "@/lib/operations-statistics";
 import { statistics } from "@/lib/statistics";
@@ -72,6 +73,13 @@ export function DashboardStandingResults({
   const selectedWorkItems = workItems.filter(item => show(`work-item:${item.definition.id}`));
   const canViewWorkSheet = role === "Super Admin" || viewMetricIds?.includes("work-log") === true;
   const canViewMaterialLog = role === "Super Admin" || viewMetricIds?.includes("materials") === true;
+  const linkedMaterials = workspaceTrackingItems(db, projectId).filter(item =>
+    viewMetricIds === null || viewMetricIds.includes(item.id));
+  const materialRecordsHref = (name: string) => {
+    const register = linkedMaterials.find(item => item.id === materialMetricIds[name]);
+    if (register) return allDatesHref(register.href);
+    return canViewMaterialLog ? allDatesHref(`/materials?material=${encodeURIComponent(name)}`) : undefined;
+  };
   const statusFor = (domain: CloudDomain): DomainStatus => {
     if (mode !== "supabase") return "ready";
     const state = cloudDomains[domain];
@@ -160,7 +168,8 @@ export function DashboardStandingResults({
       href={canViewMaterialLog ? allDatesHref("/materials") : undefined}>
       <p className="hint">Stock · all recorded dates</p>
       {materialsStatus !== "ready" ? <DomainFeedback domain="materials" label="Materials" status={materialsStatus} /> : recordedStock.length ?
-        <MaterialInventoryTable projectId={projectId} recordedOnly selectedIds={visibleTotalIds} rows={stock} summary /> :
+        <MaterialInventoryTable projectId={projectId} recordedOnly selectedIds={visibleTotalIds} rows={stock} summary
+          recordHref={materialRecordsHref} /> :
         <p className="hint">No material receipts or consumption entries yet.</p>}
       {materialsStatus === "ready" && <p className="hint">— means no entries of that type.</p>}
     </SummarySection>}

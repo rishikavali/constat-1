@@ -3,6 +3,7 @@
 import { DateInput } from "./date-input";
 import { useContext, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { replaceRegisterQuery, useRegisterNavigation } from "./register-navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { issueIsOverdue, issueSchema, type SiteIssue } from "@/lib/operations-models";
@@ -31,23 +32,17 @@ export function SiteIssuesPage({ projectId }: { projectId: string; companyId: st
   const writable = !readOnly && !siteReadOnly && !legacyOnly && canWrite(role, "issues") && (trackingMetricIds === null || trackingMetricIds.includes("issues"));
   const { from, to, minimumDate } = useReportingPeriod();
   const params = useSearchParams();
-  const requestedIssueId = params.get("issue");
-  const [dismissedIssueId, setDismissedIssueId] = useState<string | null>(null);
+  const { search, setSearch, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId, "issue");
   const requestedStatus = params.get("status");
   const tab = requestedStatus === "Open" || requestedStatus === "Resolved" ? requestedStatus : "All";
-  const setTab = (next: IssueTab) => {
-    const url = new URL(window.location.href);
-    if (next === "All") url.searchParams.delete("status");
-    else url.searchParams.set("status", next);
-    window.history.replaceState(null, "", url);
-  };
-  const [search, setSearch] = useState("");
+  const setTab = (next: IssueTab) => replaceRegisterQuery(params => {
+    if (next === "All") params.delete("status");
+    else params.set("status", next);
+  });
   const [editing, setEditing] = useState<SiteIssue | "new" | null>(null);
-  const [viewId, setViewId] = useState<string | null>(null);
   const [resolving, setResolving] = useState<SiteIssue | null>(null);
   const all = db.issues.filter(issue => issue.projectId === projectId);
-  const linked = requestedIssueId !== dismissedIssueId ? all.find(issue => issue.id === requestedIssueId) : undefined;
-  const view = all.find(issue => issue.id === viewId) ?? linked;
+  const view = all.find(issue => issue.id === detailId && (!minimumDate || issue.date >= minimumDate));
   const viewWindow = useEntryWindow(view, !!view && writable);
   const todayOnSite = today();
   const inPeriod = all.filter(issue => inRange(issue.date, from, to));
@@ -56,8 +51,8 @@ export function SiteIssuesPage({ projectId }: { projectId: string; companyId: st
     Resolved: searched.filter(issue => issueTab(issue) === "Resolved").length };
   const rows = searched.filter(issue => tab === "All" || issueTab(issue) === tab)
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
-  const openView = (issue: SiteIssue) => setViewId(issue.id);
-  const closeView = () => { setViewId(null); setDismissedIssueId(requestedIssueId); };
+  const filters = `${tab}:${from}:${to}:${search}`;
+  const closeView = () => closeDetail();
   const status = (issue: SiteIssue) => <span className="site-issue-badges">
     <Badge className="site-issue-status">{issue.status}</Badge>
     {issueIsOverdue(issue, todayOnSite) && <Badge>Overdue</Badge>}
@@ -71,10 +66,13 @@ export function SiteIssuesPage({ projectId }: { projectId: string; companyId: st
           <button key={name} type="button" role="tab" aria-selected={tab === name} className={tab === name ? "selected" : ""}
             onClick={() => setTab(name)}>{name} <span>{counts[name]}</span></button>)}
       </div>} />
-    <Table key={`${projectId}:${tab}:${search}:${from}:${to}`} rows={rows} className="site-issues-table" showAdditionalFields={false}
-      rowView={{ label: issue => `View ${issue.title}`, open: openView }}
+    {detailId && !view && <p className="info-note" role="status">
+      This issue is unavailable. <button className="text-link" type="button" onClick={closeView}>Dismiss</button>
+    </p>}
+    <Table key={filters} rows={rows} className="site-issues-table" showAdditionalFields={false}
+      rowView={{ label: issue => `View ${issue.title}`, open: issue => openDetail(issue.id) }}
       recordList={{ totalCount: viewableRecordCount(all, minimumDate), periodCount: inPeriod.length,
-        onClear: () => { setSearch(""); setTab("All"); }, onChangePeriod: openReportingPeriodSelector }}
+        history: { scope, filters }, onClear: () => { setSearch(""); setTab("All"); }, onChangePeriod: openReportingPeriodSelector }}
       columns={[
         { title: "Date", render: issue => displayDate(issue.date) },
         { title: "Issue", render: issue => <span className="site-issue-title">{issue.title}</span> },

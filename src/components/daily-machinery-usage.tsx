@@ -2,7 +2,8 @@
 
 import { DateInput } from "./date-input";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { replaceRegisterQuery, useRegisterNavigation } from "./register-navigation";
 import { ListChecks, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay, entryWindowLocked } from "@/lib/entry-edit-window";
@@ -42,31 +43,39 @@ const usageText = (row: VersionedTrackingEntry) => {
 
 export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   const { db, role, readOnly, trackingMetricIds, deleteOperationalRecord } = useStore();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const request = useReportEntryLink(projectId);
   const machineId = searchParams.get("machineId") ?? "";
-  const clearMachine = () => {
-    const url = new URL(window.location.href);
-    url.searchParams.delete("machineId");
-    router.replace(`${url.pathname}${url.search}${url.hash}`);
-  };
+  const clearMachine = () => replaceRegisterQuery(params => params.delete("machineId"));
+  const { search, setSearch, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId, "viewDate", ["entry"]);
+  const linkedEntryId = searchParams.get("entry");
+  const closeView = closeDetail;
   const fleet = useDailyMachineryFleet(projectId);
   const machines = useSiteMachineRecords(projectId);
   const fleetById = useMemo(() => new Map(fleet.machines.map(machine => [machine.id, machine])), [fleet.machines]);
   const machineFor = (id: string): MachineRegisterValues | undefined => machines.get(id)?.values ?? fleetById.get(id);
   const machineType = (id: string) => machineRegisterValue(machines.get(id)?.values, "type");
   const config = defaultMetricConfiguration(db, projectId, MACHINERY_USAGE_METRIC);
-  const { from, to, period, setPeriod } = useReportingPeriod();
+  const { from, to, period, setPeriod, minimumDate } = useReportingPeriod();
   useEffect(() => { if (!searchParams.get("period") && period.preset === "Today") setPeriod({ preset: "All time" }); }, [period.preset, searchParams, setPeriod]);
   const [batch, setBatch] = useState(false);
-  const [view, setView] = useState<DaySheet | null>(null);
   const [editing, setEditing] = useState<{ sheet?: DaySheet; focusMachineId?: string } | null>(null);
   const [deleting, setDeleting] = useState<VersionedTrackingEntry | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState("");
-  const [search, setSearch] = useState("");
-  const linkedDateHandled = useRef(false);
+  const entries = useMemo(() => machineryUsageEntries(db, projectId), [db, projectId]);
+  const sheets = useMemo(() => {
+    const days = new Map<string, DaySheet>();
+    for (const row of entries) {
+      const existing = days.get(row.date);
+      days.set(row.date, { id: row.date, date: row.date, rows: [...(existing?.rows ?? []), row] });
+    }
+    return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
+  }, [entries]);
+  const selectedSheet = detailId && (!minimumDate || detailId >= minimumDate)
+    ? sheets.find(sheet => sheet.date === detailId) : undefined;
+  const view = selectedSheet && (!linkedEntryId || selectedSheet.rows.some(row => row.id === linkedEntryId))
+    ? { ...selectedSheet, focusRecordId: linkedEntryId ?? undefined } : undefined;
   const focusedRecord = view?.rows.find(row => row.id === view.focusRecordId) ??
     (view?.rows.length === 1 ? view.rows[0] : undefined);
   const viewWindow = useEntryWindow(focusedRecord ?? view?.rows[0]);
@@ -86,7 +95,7 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
       if (!canDelete(deleting)) throw new Error("This usage record is read-only.");
       await deleteOperationalRecord("defaultTrackingEntries", deleting.id);
       setDeleting(null);
-      setView(null);
+      closeView();
       toast.success("Usage record deleted.");
     } catch (error) {
       setDeleteError(error instanceof Error ? error.message : "Could not delete this usage record. Try again.");
@@ -94,15 +103,6 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
       setDeleteBusy(false);
     }
   }
-  const entries = useMemo(() => machineryUsageEntries(db, projectId), [db, projectId]);
-  const sheets = useMemo(() => {
-    const days = new Map<string, DaySheet>();
-    for (const row of entries) {
-      const existing = days.get(row.date);
-      days.set(row.date, { id: row.date, date: row.date, rows: [...(existing?.rows ?? []), row] });
-    }
-    return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
-  }, [entries]);
   const visible = sheets.filter(sheet => inRange(sheet.date, from, to));
   const searchTerm = search.trim().toLowerCase();
   const machineSearch = ({ values }: VersionedTrackingEntry) =>
@@ -110,11 +110,10 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
       values.machineName, machines.get(values.machineId)?.values.type, values.remarks];
   const currentName = (record: VersionedTrackingEntry) => machineIdentity(machineFor(record.values.machineId), record.values.machineName).name;
   const periodUsedRows = visible.flatMap(sheet => sheet.rows.filter(row => row.values.status === "Used")
-    .map(record => ({ id: record.id, sheet, record })))
-    .filter(row => !machineId || row.record.values.machineId === machineId);
-  const usedRows = periodUsedRows.filter(row =>
-    !searchTerm || [...machineSearch(row.record), displayDate(row.sheet.date)]
-      .join(" ").toLowerCase().includes(searchTerm))
+    .map(record => ({ id: record.id, sheet, record })));
+  const usedRows = periodUsedRows.filter(row => (!machineId || row.record.values.machineId === machineId) &&
+    (!searchTerm || [...machineSearch(row.record), displayDate(row.sheet.date)]
+      .join(" ").toLowerCase().includes(searchTerm)))
     .sort((a, b) => b.sheet.date.localeCompare(a.sheet.date) ||
       currentName(a.record).localeCompare(currentName(b.record)) ||
       a.id.localeCompare(b.id));
@@ -123,29 +122,27 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
     (!searchTerm || [displayDate(sheet.date), ...sheet.rows.flatMap(machineSearch)]
       .join(" ").toLowerCase().includes(searchTerm)));
   const totalUsedCount = entries.filter(row => row.values.status === "Used").length;
-  useEffect(() => {
-    if (linkedDateHandled.current) return;
-    const requested = new URLSearchParams(window.location.search).get("viewDate");
-    if (!requested || !/^\d{4}-\d{2}-\d{2}$/.test(requested)) return;
-    linkedDateHandled.current = true;
-    const sheet = sheets.find(row => row.date === requested);
-    if (sheet) queueMicrotask(() => setView(sheet));
-  }, [sheets]);
+  const linkedMachineName = machineFor(machineId)?.name ??
+    entries.find(row => row.values.machineId === machineId)?.values.machineName ?? "Unavailable machine";
+  const filters = `${machineId}:${from}:${to}:${search}`;
+  const recordUsage = allowedToEdit && <Button onClick={() => setEditing({})}><Plus size={16} />Record usage</Button>;
   return <div className="daily-machinery-page machinery-register">
     <RegisterHeader title={config.name} description="View and record machine usage for this site."
       dateControl={<DashboardStandingDateRange label="Machinery Usage" />} />
     <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search records…" />}
       secondaryActions={allowedToEdit && <Button variant="secondary" className="register-compress-secondary" aria-label="Daily batch" onClick={() => setBatch(true)}><ListChecks size={15} aria-hidden="true" /><span>Daily batch</span></Button>}
-      action={allowedToEdit && <Button onClick={() => setEditing({})}><Plus size={16} />Record usage</Button>} />
+      action={recordUsage} />
     {machineId && <div className="machinery-register-filter" role="status">
-      <span>Machine: <strong>{machineIdentity(machineFor(machineId),
-        entries.find(row => row.values.machineId === machineId && row.values.machineName)?.values.machineName).name}</strong></span>
+      <span>Machine: <strong>{linkedMachineName}</strong></span>
       <button type="button" onClick={clearMachine}>Clear machine filter</button>
     </div>}
-    <Table register key={`${search}-${from}-${to}-${machineId}`} className="machinery-usage-records-table machinery-register-table work-value-table" rows={usedRows} showAdditionalFields={false}
+    {detailId && !view && <p className="info-note" role="status">
+      This usage record is unavailable. <button className="text-link" type="button" onClick={closeView}>Dismiss</button>
+    </p>}
+    <Table register key={filters} className="machinery-usage-records-table machinery-register-table work-value-table" rows={usedRows} showAdditionalFields={false}
       rowView={{ label: row => `View ${currentName(row.record)} usage on ${displayDate(row.sheet.date)}`,
-        open: row => setView({ ...row.sheet, focusRecordId: row.record.id }) }}
-      recordList={totalUsedCount ? { totalCount: totalUsedCount,
+        open: row => openDetail(row.sheet.date, { entry: row.record.id }) }}
+      recordList={totalUsedCount || !sheets.length ? { totalCount: totalUsedCount, history: { scope, filters },
         periodCount: periodUsedRows.length, onClear: () => { setSearch(""); if (machineId) clearMachine(); },
         onChangePeriod: openReportingPeriodSelector } : undefined} columns={[
       { title: "Sl. No.", className: "work-serial", render: (_row, index) => index + 1 },
@@ -161,22 +158,23 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
           <span className="work-unit">{unitLabel(usage.unit) || "—"}</span></span> : "—";
       } },
     ]}
+      action={!sheets.length && allowedToEdit && <Button variant="secondary" onClick={() => setEditing({})}>Record first usage</Button>}
       empty={sheets.length ? "No machines used in this period." : "No machinery usage yet."} />
     {otherDays.length > 0 && <details className="machinery-usage-other-days">
       <summary>Recorded days with no machines marked used ({otherDays.length})</summary>
-      <ul>{otherDays.map(sheet => <li key={sheet.id}><button type="button" onClick={() => setView(sheet)}>
+      <ul>{otherDays.map(sheet => <li key={sheet.id}><button type="button" onClick={() => openDetail(sheet.date)}>
         {displayDate(sheet.date)} · View day</button></li>)}</ul>
     </details>}
     {batch && allowedToEdit && <MachineryUsageBatch projectId={projectId} fleet={fleet} machineType={machineType} onClose={() => setBatch(false)} />}
-    {view && <Modal open title={`${config.name} · ${displayDate(view.date)}`} description={null} onBeforeClose={() => !deleting} onClose={() => setView(null)} className="machinery-usage-modal">
+    {view && <Modal open title={`${config.name} · ${displayDate(view.date)}`} description={null} onBeforeClose={() => !deleting} onClose={closeView} className="machinery-usage-modal">
       <MachineUsageReadOnly projectId={projectId} date={view.date} recordId={view.focusRecordId} machineFor={machineFor} machineType={machineType}
         showDelete={!view.focusRecordId && view.rows.length > 1 ? canDelete : undefined} onDelete={openDelete} />
       <RecordTimestamps record={focusedRecord} />
       <div className="form-actions machinery-usage-detail-footer">
         {focusedRecord && canDelete(focusedRecord) && <Button type="button" variant="secondary" className="machinery-usage-delete"
           onClick={() => openDelete(focusedRecord)}>Delete record</Button>}
-        <Button variant="secondary" onClick={() => setView(null)}>Close</Button>
-        {allowedToEdit && !viewWindow.locked && <Button onClick={() => { setView(null); setEditing({ sheet: view, focusMachineId: focusedRecord?.values.machineId ?? view.rows.find(row => row.values.status === "Used")?.values.machineId ?? view.rows[0]?.values.machineId }); }}>Edit record</Button>}</div>
+        <Button variant="secondary" onClick={closeView}>Close</Button>
+        {allowedToEdit && !viewWindow.locked && <Button onClick={() => { closeView(); setEditing({ sheet: view, focusMachineId: focusedRecord?.values.machineId ?? view.rows.find(row => row.values.status === "Used")?.values.machineId ?? view.rows[0]?.values.machineId }); }}>Edit record</Button>}</div>
     </Modal>}
     <Confirm open={!!deleting} title={deleting ? `Delete usage for ${currentName(deleting)} on ${displayDate(deleting.date)}?` : "Delete usage?"}
       description="This permanently removes the selected usage record." confirmLabel="Delete record" busy={deleteBusy}
@@ -185,7 +183,7 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
     {allowedToEdit && (editing || request.date) && <MachineUsageForm key={`${projectId}:${editing?.sheet?.date ?? "new"}`} projectId={projectId}
       initialDate={request.date ?? undefined} sheet={editing?.sheet} focusMachineId={editing?.focusMachineId} sheets={sheets} fleet={fleet} machineType={machineType}
       onClose={() => { setEditing(null); request.dismiss(); }}
-      onOpenExisting={sheet => { setEditing(null); request.dismiss(); setView(sheet); }} />}
+      onOpenExisting={sheet => { setEditing(null); request.dismiss(); openDetail(sheet.date, sheet.focusRecordId ? { entry: sheet.focusRecordId } : undefined); }} />}
   </div>;
 }
 

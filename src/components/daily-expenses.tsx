@@ -2,7 +2,7 @@
 
 import { DateInput } from "./date-input";
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRegisterNavigation } from "./register-navigation";
 import { Camera, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
@@ -29,17 +29,14 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
   const { db, role, readOnly, deleteOperationalRecord } = useStore();
   const legacyOnly = useLegacyHistory();
   const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
-  const [search, setSearch] = useState("");
+  const { search, setSearch, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId, "expense");
   const [editing, setEditing] = useState<AccountEntry | "new" | null>(null);
-  const requestedExpenseId = useSearchParams().get("expense");
-  const [viewId, setViewId] = useState<string | null>(null);
-  const [dismissedExpenseId, setDismissedExpenseId] = useState<string | null>(null);
   const [bill, setBill] = useState("");
   const writable = !readOnly && canWrite(role, "accounts");
   const canAdd = writable && !legacyOnly;
   const allExpenses = expensesInPeriod(db.accounts, projectId);
-  const view = allExpenses.find(entry => entry.id === (viewId ?? (requestedExpenseId !== dismissedExpenseId ? requestedExpenseId : null)));
-  const closeView = () => { setViewId(null); setDismissedExpenseId(requestedExpenseId); };
+  const view = allExpenses.find(entry => entry.id === detailId && (!minimumDate || entry.date >= minimumDate));
+  const filters = `${from}:${to}:${search}`;
   const periodExpenses = outsideBoundary ? [] : expensesInPeriod(allExpenses, projectId, from, to);
   const term = search.trim().toLowerCase();
   const rows = periodExpenses.filter(entry => !term || [
@@ -54,15 +51,18 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
     <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search expenses…" />}
       action={canAdd ? add : undefined} />
     {outsideBoundary && <p className="error-message">This period is before this site’s reporting start date.</p>}
+    {detailId && !view && <p className="info-note" role="status">
+      This expense is unavailable. <button className="text-link" type="button" onClick={closeDetail}>Dismiss</button>
+    </p>}
     <Table
-      key={`${projectId}:${from}:${to}:${search}`}
+      key={filters}
       className="daily-expenses-table work-value-table"
       rows={rows}
-      rowView={{ label: entry => `View expense ${entry.entryNumber}`, open: entry => setViewId(entry.id) }}
+      rowView={{ label: entry => `View expense ${entry.entryNumber}`, open: entry => openDetail(entry.id) }}
       showAdditionalFields={false}
       action={canAdd ? add : undefined}
       recordList={{ totalCount: viewableRecordCount(allExpenses, minimumDate), periodCount: periodExpenses.length,
-        onClear: () => setSearch(""), onChangePeriod: openReportingPeriodSelector }}
+        history: { scope, filters }, onClear: () => setSearch(""), onChangePeriod: openReportingPeriodSelector }}
       columns={[
         { title: "Sl. No.", className: "work-serial", render: (_row, index) => index + 1 },
         { title: "Date", render: entry => displayDate(entry.date) },
@@ -80,7 +80,7 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
     {editing && <ExpenseEntryForm
       key={editing === "new" ? "new" : editing.id} companyId={companyId} projectId={projectId}
       record={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
-    {view && <RecordDefinitionBoundary record={view}><Modal open title={`Expense · ${displayDate(view.date)}`} description={null} onClose={closeView}>
+    {view && <RecordDefinitionBoundary record={view}><Modal open title={`Expense · ${displayDate(view.date)}`} description={null} onClose={closeDetail}>
       <dl className="details">
         <div><dt>Description</dt><dd>{view.description}</dd></div>
         <div><dt>Date</dt><dd>{displayDate(view.date)}</dd></div>
@@ -94,8 +94,8 @@ export function DailyExpensesPage({ projectId, companyId }: { projectId: string;
         <TrackingRecordValues record={view} details />
       </dl>
       {view.photo && <RecordAttachment path={view.photo} title="Expense bill" />}
-      <RecordViewActions record={view} onClose={closeView} deleteTitle={`Delete expense ${view.entryNumber}?`}
-        onEdit={writable ? () => { setEditing(view); closeView(); } : undefined}
+      <RecordViewActions record={view} onClose={closeDetail} deleteTitle={`Delete expense ${view.entryNumber}?`}
+        onEdit={writable ? () => { setEditing(view); closeDetail(); } : undefined}
         onDelete={writable ? () => deleteOperationalRecord("accounts", view.id) : undefined} />
     </Modal></RecordDefinitionBoundary>}
     {bill && <AttachmentViewer path={bill} title="Expense bill" onClose={() => setBill("")} />}

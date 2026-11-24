@@ -7,6 +7,7 @@ import { machineRegisterValue, machineTypeField } from "@/lib/machine-register";
 import { useSiteMachineRecords } from "./use-site-machine-records";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { replaceRegisterQuery, useRegisterNavigation } from "./register-navigation";
 import { toast } from "sonner";
 import {
   defaultMetricConfiguration,
@@ -74,12 +75,9 @@ export function VersionedTrackingPage({
   const searchParams = useSearchParams();
   const request = useReportEntryLink(projectId);
   const machineIdFilter = id === "diesel" ? searchParams.get("machineId") : null;
-  const removeMachineFilter = () => {
-    const url = new URL(window.location.href);
-    url.searchParams.delete("machineId");
-    window.history.replaceState(null, "", url);
-  };
-  const [search, setSearch] = useState("");
+  const removeMachineFilter = () => replaceRegisterQuery(params => params.delete("machineId"));
+  const detailParam = id === "issues" ? "issue" : id === "accounts" ? "expense" : "entry";
+  const { search, setSearch, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId, detailParam);
   const { db, role, readOnly, trackingMetricIds } = useStore(),
     config = defaultMetricConfiguration(db, projectId, id);
   const machines = useSiteMachineRecords(id === "diesel" ? projectId : undefined);
@@ -95,24 +93,19 @@ export function VersionedTrackingPage({
         ?.defaultMetricVersions?.find((v) => v.id === id && v.version === 1) ??
         config,
     );
-  const [editing, setEditing] = useState<VersionedTrackingEntry | "new" | null>(
-      null,
-    ),
-    [viewedEntry, setView] = useState<VersionedTrackingEntry | null>(null);
-  const recordLink = id === "issues" ? searchParams.get("issue") : id === "accounts" ? searchParams.get("expense") : null;
-  const [dismissedRecord, setDismissedRecord] = useState<string | null>(null);
-  const view = viewedEntry ?? (recordLink && recordLink !== dismissedRecord ? entries.find(entry => entry.id === recordLink) : undefined);
-  const closeView = () => { setView(null); setDismissedRecord(recordLink); };
+  const [editing, setEditing] = useState<VersionedTrackingEntry | "new" | null>(null);
   const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
+  const oldRecord = !!detailId && old.some(record => record.id === detailId);
   const compactTarget = compactTrackingIds.has(id);
   const dated = datedTrackingIds.has(id);
+  const view = entries.find(entry => entry.id === detailId && (!dated || !minimumDate || entry.date >= minimumDate));
   const workforceRegister = id === "labour";
   const workforceTableStyle = workforceRegister ? " work-value-table workforce-register-table labour-register-table" : "";
   const machineryTableStyle = id === "machinery" ? " machinery-records-table machinery-register-table work-value-table versioned-machinery-table"
     : id === "diesel" ? " diesel-record-table machinery-register-table work-value-table versioned-machinery-table" : "";
-  const periodEntries = entries.filter(entry => (!dated || inRange(entry.date, from, to)) &&
-    (!machineIdFilter || entry.values.machineId === machineIdFilter));
+  const periodEntries = entries.filter(entry => !dated || inRange(entry.date, from, to));
   const visibleEntries = periodEntries
+    .filter(entry => !machineIdFilter || entry.values.machineId === machineIdFilter)
     .filter(entry => !search || [entry.date, displayDate(entry.date), ...Object.values(entry.values),
       machineFor(entry)?.name, machineFor(entry)?.type]
       .some(value => value?.toLowerCase().includes(search.trim().toLowerCase())))
@@ -120,7 +113,7 @@ export function VersionedTrackingPage({
   // The dedicated attendance view combines standard and configured marks for
   // one employee, including the latest saved update for each date.
   if (id === "attendance" && searchParams.get("employeeId")) return legacy;
-  if (recordLink && old.some(record => record.id === recordLink)) return legacy;
+  if (oldRecord && detailParam !== "entry") return legacy;
   if (
     !flexibleTemplate(config) &&
     !entries.length &&
@@ -140,24 +133,30 @@ export function VersionedTrackingPage({
     : id === "diesel" ? `Diesel entry · ${displayDate(view.date)}`
     : view.values.title || view.values.name || (dated ? `${view.definition.name} · ${displayDate(view.date)}` : view.definition.name));
   const totalDieselCost = id === "diesel" && view ? recordedDieselAmounts(view.values).amount : null;
+  const filters = `${id}:${from}:${to}:${search}:${machineIdFilter}`;
   const viewLabel = (entry: VersionedTrackingEntry) => `View ${entry.values.name || `${entry.definition.name} on ${displayDate(entry.date)}`}`;
   return (
     <div className={workforceRegister ? "workforce-register" : undefined}>
       <RegisterHeader title={config.name} description={config.description} dateControl={dated ? undefined : null} />
       <RegisterToolbar action={addAction} search={<SearchInput value={search} onChange={setSearch} placeholder="Search records…" />} />
       {machineIdFilter && <div className="machinery-register-filter">
-        <span>Machine: <strong>{machines.get(machineIdFilter)?.values.name || "Historical machine"}</strong></span>
+        <span>Machine: <strong>{machines.get(machineIdFilter)?.values.name ||
+          (entries.some(row => row.values.machineId === machineIdFilter) ? "Historical machine" : "Unavailable machine")}</strong></span>
         <button className="text-link" type="button" onClick={removeMachineFilter}>Clear filter</button>
       </div>}
+      {detailId && !view && !oldRecord && <p className="info-note" role="status">
+        This record is unavailable. <button className="text-link" type="button" onClick={closeDetail}>Dismiss</button>
+      </p>}
       {compactTarget && dated && from && to && from > to && <p className="error-message">{outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}</p>}
       <Table
-        key={`${id}-${from}-${to}-${search}`}
+        key={filters}
         className={`tracking-record-table${isMaterialMetric(id) ? " material-record-table" : ""}${machineryTableStyle}${workforceTableStyle}`}
         rows={visibleEntries}
-        rowView={{ label: viewLabel, open: setView }}
+        rowView={{ label: viewLabel, open: entry => openDetail(entry.id) }}
         showAdditionalFields={false}
         recordList={{ totalCount: viewableRecordCount(entries, minimumDate), periodCount: periodEntries.length,
-          onClear: () => setSearch(""), onChangePeriod: dated ? openReportingPeriodSelector : undefined }}
+          history: { scope, filters }, onClear: () => { setSearch(""); if (machineIdFilter) removeMachineFilter(); },
+          onChangePeriod: dated ? openReportingPeriodSelector : undefined }}
         action={addAction}
         empty={dated ? "No entries in this period." : "No entries in this configuration yet."}
         columns={isMaterialMetric(id) ? [
@@ -263,7 +262,7 @@ export function VersionedTrackingPage({
           title={detailTitle || view.definition.name}
           description={null}
           className={isMaterialMetric(id) ? "material-detail-modal" : undefined}
-          onClose={closeView}
+          onClose={closeDetail}
         >
           {isMaterialMetric(id) ? <MaterialRecordDetails
             date={view.values.date || view.date}
@@ -305,8 +304,8 @@ export function VersionedTrackingPage({
               </div>;
             })}
           </dl>}
-          <RecordViewActions record={view} onClose={closeView}
-            onEdit={writable ? () => { setEditing(view); closeView(); } : undefined} />
+          <RecordViewActions record={view} onClose={closeDetail}
+            onEdit={writable ? () => { setEditing(view); closeDetail(); } : undefined} />
         </Modal>
       )}
     </div>

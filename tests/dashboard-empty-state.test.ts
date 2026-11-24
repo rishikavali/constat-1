@@ -222,7 +222,7 @@ describe("dashboard record-aware empty states", () => {
       },
     ];
     const html = render();
-    expect(html).toMatch(/<td>Steel<\/td>.*?<td class="numeric-column"><strong>0<\/strong><\/td>/s);
+    expect(html).toMatch(/<td><a[^>]*href="\/steel\?period=All\+time&amp;reportSite=project-demo"[^>]*>Steel.*?<\/td>.*?<td class="numeric-column"><strong>0<\/strong><\/td>/s);
     expect(html).toContain("Material inventory");
     expect(html).not.toContain("Cement");
     expect(html).not.toContain("Coarse Aggregate");

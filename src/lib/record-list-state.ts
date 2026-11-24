@@ -3,6 +3,7 @@ export type RecordListState = {
   periodCount: number;
   onClear: () => void;
   onChangePeriod?: () => void;
+  history?: { scope: string; filters: string };
 };
 
 export type RecordListEmptyKind = "matching" | "period" | "entries";

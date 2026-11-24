@@ -33,7 +33,7 @@ const state = vi.hoisted(() => ({
 vi.mock("../src/components/store", () => ({ useStore: () => state }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: () => {} }),
-  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/register", useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("../src/components/reporting-period", () => ({
   useReportingPeriod: () => ({ from: state.reportingFrom, to: state.reportingTo, period: { preset: state.reportingPreset }, outsideBoundary: false }),

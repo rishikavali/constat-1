@@ -21,6 +21,8 @@ import { DailyBatchEntry } from "./daily-batch-entry";
 import { RecordViewActions } from "./record-view-actions";
 import { storeItemStatuses } from "@/lib/operations-models";
 import { withReportingPeriod } from "@/lib/reporting-period";
+import { replaceRegisterQuery } from "./register-navigation";
+import { viewableRecordCount } from "@/lib/record-list-state";
 import { openReportingPeriodSelector, ReportingPeriodGate, useReportingPeriod } from "./reporting-period";
 
 type StoreItem = RecordFor<"storeItems">;
@@ -98,11 +100,13 @@ export function StoresChecklistPage({ projectId }: { projectId: string }) {
   const definitions = new Map(lookup.items.map(item => [item.id, item.name]));
   const nameOf = (id: string) => definitions.get(id) ?? items.find(item => item.id === id)?.name ?? "Historical store item";
   const itemRows = items.filter(item => item.name.toLowerCase().includes(itemSearch.trim().toLowerCase()));
-  const scopedUsage = allUsage.filter(row => !itemFilter || row.storeItemId === itemFilter);
-  const periodRows = scopedUsage.filter(row => inRange(row.date, currentPeriod.from, currentPeriod.to));
-  const usageRows = periodRows.filter(row => [nameOf(row.storeItemId), displayDate(row.date), usageLabel(row.used)]
-    .some(value => value.toLowerCase().includes(usageSearch.trim().toLowerCase())));
-  const selectedItemName = itemFilter ? nameOf(itemFilter) : "";
+  const periodRows = allUsage.filter(row => inRange(row.date, currentPeriod.from, currentPeriod.to));
+  const usageRows = periodRows.filter(row => (!itemFilter || row.storeItemId === itemFilter) &&
+    [nameOf(row.storeItemId), displayDate(row.date), usageLabel(row.used)]
+      .some(value => value.toLowerCase().includes(usageSearch.trim().toLowerCase())));
+  const selectedItemName = itemFilter ? definitions.get(itemFilter) ?? items.find(item => item.id === itemFilter)?.name ??
+    (allUsage.some(row => row.storeItemId === itemFilter) ? "Historical store item" : "Unavailable item") : "";
+  const clearItem = () => replaceRegisterQuery(params => params.delete("itemId"));
   const usageTitle = (row: Usage) => `${nameOf(row.storeItemId)} on ${displayDate(row.date)}`;
   const closeItemEditor = () => { setItemEditor(null); lookup.retry(); };
 
@@ -136,11 +140,13 @@ export function StoresChecklistPage({ projectId }: { projectId: string }) {
       </> : <ReportingPeriodGate>
         {selectedItemName && <div className="metric-record-toolbar">
           <span>Item: <strong>{selectedItemName}</strong></span>
-          <Link href={withReportingPeriod("/stores?tab=usage", currentPeriod.period)}>Show all items</Link>
+          <button type="button" className="work-item-open" onClick={clearItem}>Show all items</button>
         </div>}
         <Table key={`${currentPeriod.from}:${currentPeriod.to}:${itemFilter}:${usageSearch}`} className="stores-usage-table work-value-table" rows={usageRows}
           showAdditionalFields={false}
-          recordList={{ totalCount: scopedUsage.length, periodCount: periodRows.length, onClear: () => setUsageSearch(""), onChangePeriod: openReportingPeriodSelector }}
+          recordList={{ totalCount: viewableRecordCount(allUsage, currentPeriod.minimumDate), periodCount: periodRows.length,
+            onClear: () => { setUsageSearch(""); clearItem(); }, onChangePeriod: openReportingPeriodSelector }}
+          action={canSaveUsage && <Button variant="secondary" onClick={() => setUsageEditor("new")}>Record first usage</Button>}
           rowView={{ label: row => `View usage for ${usageTitle(row)}`, open: setViewUsage }}
           columns={[
             { title: "Sl. No.", render: (_row, index) => index + 1 },

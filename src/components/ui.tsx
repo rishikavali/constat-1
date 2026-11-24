@@ -13,6 +13,7 @@ import { defaultExtraParameters } from "@/lib/default-tracking";
 import { EmptyIllustration, type EmptyIllustrationKind } from "./empty-illustration";
 import { interactionEase, useReducedMotion } from "./interaction-motion";
 import { recordListEmptyKind, type RecordListState } from "@/lib/record-list-state";
+import { registerPage, rememberRegisterPage } from "./register-navigation";
 
 gsap.registerPlugin(useGSAP);
 const ExternalDialogContext = createContext<null | (() => () => void)>(null);
@@ -182,7 +183,7 @@ export function Modal({
         }} onCloseAutoFocus={(event) => {
           if (!returnFocus?.isConnected) return;
           event.preventDefault();
-          queueMicrotask(() => { if (returnFocus.isConnected) returnFocus.focus(); });
+          queueMicrotask(() => { if (returnFocus.isConnected) returnFocus.focus({ preventScroll: true }); });
         }} onEscapeKeyDown={(event) => {
           if (document.querySelector(".smart-select-menu, .metric-add-field-menu[data-state='open'], .work-item-records-modal .compact-record-menu[data-state='open']")) event.preventDefault();
         }}>
@@ -478,7 +479,20 @@ export function Table<T extends { id: string }>({
   rowView?: { label: (row: T) => string; open: (row: T) => void };
   tableFooter?: React.ReactNode;
 }) {
-  const [page, setPage] = useState(0);
+  const history = recordList?.history;
+  const scope = history?.scope;
+  const filters = history?.filters;
+  const [page, setPage] = useState(() => history ? registerPage(history.scope, history.filters) : 0);
+  const selectPage = (index: number) => {
+    setPage(index);
+    if (history) rememberRegisterPage(history.scope, history.filters, index);
+  };
+  useEffect(() => {
+    if (scope === undefined || filters === undefined) return;
+    const restore = () => setPage(registerPage(scope, filters));
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [scope, filters]);
   const recordRegister = register || Boolean(recordList);
   const display=useTrackingDisplay();
   const displayedColumns: typeof columns = showAdditionalFields && display && defaultExtraParameters(display.config).length && rows.some(row=>defaultRecordSupports(display,row as unknown as Record<string,unknown>))
@@ -506,9 +520,9 @@ export function Table<T extends { id: string }>({
   const footer = <div className="pagination">
     <span>{count > 1 || !recordRegister ? `${current * pageSize + 1}–${Math.min(rows.length, (current + 1) * pageSize)} of ` : ""}{rows.length} {recordNoun}{rows.length === 1 ? "" : "s"}</span>
     {(!recordRegister || count > 1) && <div>
-      <Button variant="secondary" aria-label="Previous page" disabled={current === 0} onClick={() => setPage(current - 1)}><ChevronLeft size={16} /></Button>
+      <Button variant="secondary" aria-label="Previous page" disabled={current === 0} onClick={() => selectPage(current - 1)}><ChevronLeft size={16} /></Button>
       <span>Page {current + 1} of {count}</span>
-      <Button variant="secondary" aria-label="Next page" disabled={current + 1 >= count} onClick={() => setPage(current + 1)}><ChevronRight size={16} /></Button>
+      <Button variant="secondary" aria-label="Next page" disabled={current + 1 >= count} onClick={() => selectPage(current + 1)}><ChevronRight size={16} /></Button>
     </div>}
   </div>;
   if (!rows.length)

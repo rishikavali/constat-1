@@ -237,6 +237,16 @@ test("registered Employees use the selected day's permitted data and only a Supe
     await staff.goto("/tracking-groups/Attendance");
     const labourCard = staff.getByRole("region", { name: "Labour", exact: true });
     await expect(labourCard).toContainText("17 person-days");
+    await labourCard.getByRole("link", { name: "Labour", exact: true }).tap();
+    await expect(staff).toHaveURL(new RegExp(`/labour\\?.*reportSite=${siteId}`));
+    const labourRegister = staff.getByRole("region", { name: "Records table" });
+    await expect(labourRegister.getByText("Site-specific number", { exact: true })).toBeVisible();
+    await labourRegister.getByRole("button", { name: /^View / }).first().tap();
+    await expect(staff.getByRole("dialog", { name: /^Labour count/ })).toBeVisible();
+    await staff.goBack();
+    await expect(labourRegister.getByText("Site-specific number", { exact: true })).toBeVisible();
+    await staff.goBack();
+    await expect(labourCard).toContainText("17 person-days");
     await expect(staff.getByRole("region", { name: "Employee attendance" })).toHaveCount(0);
     const authorized = await staff.request.get(api(siteId, "report"));
     expect(authorized.status()).toBe(200);

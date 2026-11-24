@@ -3,7 +3,7 @@ import { DateInput } from "./date-input";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { businessDay, entryTimeError, entryWindowLocked } from "@/lib/entry-edit-window";
 import { projectVersionedEntries, recordDefinition, validateVersionedValues } from "@/lib/versioned-tracking";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, Save, Trash2, Plus, ArrowLeft } from "lucide-react";
@@ -26,7 +26,7 @@ import { RecordViewActions } from "./record-view-actions";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useReportEntryLink } from "./report-entry-link";
-import { withReportingPeriod } from "@/lib/reporting-period";
+import { replaceRegisterQuery, useRegisterNavigation } from "./register-navigation";
 type AttendanceTablePerson = Pick<AttendancePerson, "id" | "name" | "designation" | "employeeType"> & { unavailable?: boolean };
 
 function attendancePersonOrder(a: AttendancePerson, b: AttendancePerson) {
@@ -60,24 +60,13 @@ export function AttendancePage({ projectId }: { projectId: string }) {
   const searchParams = useSearchParams();
   const employeeId = searchParams.get("employeeId") ?? "";
   const request = useReportEntryLink(projectId);
-  const [date, setDate] = useState(request.date ?? businessDay());
-  const [individualDate, setIndividualDate] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [localMode, setMode] = useState<"list" | "view" | "mark">("list");
-  const [openedDate, setOpenedDate] = useState(date);
+  const { search, setSearch, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId, "viewDate");
+  const [markDate, setDate] = useState(request.date ?? businessDay());
+  const [markOpen, setMarkOpen] = useState(false);
+  const [openedDate, setOpenedDate] = useState(markDate);
   const [markDirty, setMarkDirty] = useState(false);
   const [markBusy, setMarkBusy] = useState(false);
   const [pendingDismiss, setPendingDismiss] = useState<{ kind: "close" } | { kind: "date"; date: string } | null>(null);
-  useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get("viewDate");
-    if (requested && /^\d{4}-\d{2}-\d{2}$/.test(requested)) {
-      queueMicrotask(() => {
-        if (employeeId) setIndividualDate(requested);
-        else { setDate(requested); setMode("view"); }
-      });
-    }
-  }, [employeeId]);
-
   const { db, readOnly, role, trackingViewMetricIds, trackingMetricIds } = useStore();
   const needsRoster = role === "Employee" &&
     !(trackingViewMetricIds?.includes("employees") && trackingViewMetricIds?.includes("non-technical-employees"));
@@ -87,37 +76,47 @@ export function AttendancePage({ projectId }: { projectId: string }) {
   const people: AttendancePerson[] = needsRoster
     ? roster.people
     : (employeeId ? projectVersionedEntries(db).employees : db.employees).filter(employee => employee.projectId === projectId);
-  const { from, to, outsideBoundary, minimumDate, period } = useReportingPeriod();
+  const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
   const attendanceRecords = employeeId
     ? savedAttendanceMarks(db, projectId, "", "").entries
     : db.attendance;
   const filteredPerson = employeeId ? people.find(person => person.id === employeeId) : undefined;
-  const employeeName = filteredPerson?.name ?? "Saved employee";
   const validEmployee = !employeeId || !!filteredPerson || attendanceRecords.some(row => row.employeeId === employeeId && row.projectId === projectId);
-  const allDays = validEmployee ? attendanceDays(attendanceRecords, projectId, "", "") : [];
-  const periodDays = validEmployee ? attendanceDays(attendanceRecords, projectId, from, to, outsideBoundary) : [];
+  const employeeName = filteredPerson?.name ?? (validEmployee ? "Saved employee" : "Unavailable employee");
+  const allDays = attendanceDays(attendanceRecords, projectId, "", "");
+  const periodDays = attendanceDays(attendanceRecords, projectId, from, to, outsideBoundary);
   const savedStatus = (day: AttendanceDay) => day.entries.find(entry => entry.employeeId === employeeId)?.status ?? "Not recorded";
   const query = search.trim().toLowerCase();
-  const days = query ? periodDays.filter(day => [day.date, displayDate(day.date), employeeId ? savedStatus(day) : ""]
+  const days = !validEmployee ? [] : query ? periodDays.filter(day => [day.date, displayDate(day.date), employeeId ? savedStatus(day) : ""]
     .some(text => text.toLowerCase().includes(query))) : periodDays;
   const fullRoster = !rosterLoading && !rosterError && (role !== "Employee" ||
     Boolean(trackingViewMetricIds?.includes("employees") && trackingViewMetricIds?.includes("non-technical-employees")));
-  const selected = (allDays.find(day => day.date === date)?.entries ?? []).filter(row =>
-    !employeeId || row.employeeId === employeeId);
   const canEdit = !readOnly && canWrite(role, "attendance") &&
     (trackingMetricIds == null || trackingMetricIds.includes("attendance"));
-  const mode = canEdit && request.date && localMode === "list" ? "mark" : localMode;
-  useEffect(() => { window.scrollTo(0, 0); }, [mode]);
-  const closeMark = () => { setMode("list"); request.dismiss(); };
-  const individualMark = employeeId && individualDate && validEmployee
+  const selectedDay = detailId && validEmployee && (!minimumDate || detailId >= minimumDate)
+    ? allDays.find(day => day.date === detailId) : undefined;
+  const individualDate = employeeId ? selectedDay?.date : undefined;
+  const mode = canEdit && (markOpen || request.date) ? "mark" : !employeeId && selectedDay ? "view" : "list";
+  const date = mode === "view" && selectedDay ? selectedDay.date : markDate;
+  const selected = (allDays.find(day => day.date === date)?.entries ?? []).filter(row =>
+    !employeeId || row.employeeId === employeeId);
+  useLayoutEffect(() => { if (mode === "view") window.scrollTo(0, 0); }, [mode]);
+  const closeMark = () => { setMarkOpen(false); request.dismiss(); };
+  const individualMark = individualDate
     ? attendanceRecords.find(row => row.projectId === projectId && row.employeeId === employeeId && row.date === individualDate)
     : undefined;
   const openMark = (nextDate: string) => {
     setDate(nextDate);
     setOpenedDate(nextDate);
     setMarkDirty(false);
-    setMode("mark");
+    setMarkOpen(true);
+    if (detailId) closeDetail();
   };
+  const clearEmployee = () => replaceRegisterQuery(params => params.delete("employeeId"));
+  const unfiltered = new URLSearchParams(searchParams.toString());
+  unfiltered.delete("employeeId");
+  unfiltered.delete("viewDate");
+  const filters = `${employeeId}:${from}:${to}:${search}`;
   const beforeMarkClose = () => {
     if (markBusy) return false;
     if (markDirty || date !== openedDate) {
@@ -127,11 +126,6 @@ export function AttendancePage({ projectId }: { projectId: string }) {
     return true;
   };
   const requestMarkClose = () => { if (beforeMarkClose()) closeMark(); };
-  const openDay = (day: AttendanceDay, nextMode: "view" | "mark") => {
-    if (nextMode === "mark") openMark(day.date);
-    else if (employeeId) setIndividualDate(day.date);
-    else { setDate(day.date); setMode(nextMode); }
-  };
   return (
     <div className="attendance-page">
       {mode === "list" ? <>
@@ -142,23 +136,32 @@ export function AttendancePage({ projectId }: { projectId: string }) {
         title="Daily Attendance"
         description="Review and mark attendance for your site team."
         action={mode === "view" ? <div className="attendance-page-actions">
-          <Button variant="secondary" onClick={() => setMode("list")}><ArrowLeft size={16} />Back to records</Button>
+          <Button variant="secondary" onClick={closeDetail}><ArrowLeft size={16} />Back to records</Button>
         </div> : undefined}
       />}
       {employeeId && <div className="attendance-employee-filter">
         <span role="status">Employee: <strong>{employeeName}</strong></span>
-        <Link href={withReportingPeriod("/attendance", period)} scroll={false}>Clear filter</Link>
+        <Link href={unfiltered.size ? `/attendance?${unfiltered}` : "/attendance"} scroll={false} replace
+          onClick={event => {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+            event.preventDefault();
+            replaceRegisterQuery(params => { params.delete("employeeId"); params.delete("viewDate"); });
+          }}>Clear filter</Link>
       </div>}
+      {detailId && !selectedDay && !rosterLoading && <p className="info-note" role="status">
+        This attendance record is unavailable. <button className="text-link" type="button" onClick={closeDetail}>Dismiss</button>
+      </p>}
       <div hidden={mode !== "list"}>
         <Table
-          key={`${projectId}:${employeeId}:${from}:${to}:${search}`}
+          key={filters}
           className="attendance-days-table workforce-register-table work-value-table"
           rows={days}
           rowView={{ label: day => employeeId ? `View attendance for ${employeeName} on ${displayDate(day.date)}` : "View record",
-            open: day => openDay(day, "view") }}
+            open: day => openDetail(day.date) }}
           showAdditionalFields={false}
           recordList={{ totalCount: viewableRecordCount(allDays, minimumDate), periodCount: periodDays.length,
-            onClear: () => setSearch(""), onChangePeriod: openReportingPeriodSelector }}
+            history: { scope, filters }, onClear: () => { setSearch(""); clearEmployee(); },
+            onChangePeriod: openReportingPeriodSelector }}
           action={canEdit ? <Button onClick={() => openMark(businessDay())}>Mark attendance</Button> : undefined}
           empty="No attendance recorded for this period."
           emptyDescription="Choose another period or mark attendance for a day."
@@ -178,13 +181,13 @@ export function AttendancePage({ projectId }: { projectId: string }) {
       {mode === "view" && (rosterLoading ? <p role="status">Loading attendance details…</p> : rosterError ? <p role="alert">Attendance details could not be loaded: {rosterError} <Button variant="secondary" onClick={roster.retry}>Retry</Button></p> : <>
         <AttendanceDayView projectId={projectId} date={date} entries={selected} people={people}
           rosterKnown={fullRoster && date === businessDay()} />
-        <RecordViewActions record={{ date }} onClose={() => setMode("list")}
+        <RecordViewActions record={{ date }} onClose={closeDetail}
           onEdit={canEdit ? () => openMark(date) : undefined} />
       </>)}
       {individualDate && employeeId && validEmployee && <IndividualAttendanceRecord
         key={`${projectId}:${employeeId}:${individualDate}`}
         date={individualDate} employeeName={employeeName} entry={individualMark} editable={canEdit}
-        onClose={() => setIndividualDate(null)} />}
+        onClose={closeDetail} />}
       {mode === "mark" && <Modal open title={selected.length ? "Edit attendance" : "Mark attendance"} onBeforeClose={beforeMarkClose} onClose={closeMark} className="attendance-mark-modal">{rosterLoading ? <p role="status">Loading employees…</p> : rosterError ? <p role="alert">Employees could not be loaded: {rosterError} <Button variant="secondary" onClick={roster.retry}>Retry</Button></p> : <DailyAttendance
         key={`${projectId}:${date}`}
         projectId={projectId}

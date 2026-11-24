@@ -11,6 +11,7 @@ import { EmptyIllustration } from "./empty-illustration";
 import { useReportingPeriod } from "./reporting-period";
 import { visibleWorkItems } from "@/lib/work-item-selection";
 import { withReportingPeriod } from "@/lib/reporting-period";
+import { withRegisterSite } from "@/lib/register-links";
 import { displayDate, inRange } from "@/lib/format";
 import { WorkValueTable } from "./work-value-table";
 import { SummaryFigures, SummaryMeasure, SummaryRecordLink, SummarySection } from "./summary-register-link";
@@ -32,7 +33,7 @@ export function WorkActivitiesPage({
     item.id === "work-log" || item.id === "daily-work-notes") ?? [];
   const sheet = activities.find(item => item.id === "work-log");
   const items = visibleWorkItems(db, projectId, viewIds).map(item => ({
-    ...item, href: withReportingPeriod(`/work-log?item=${encodeURIComponent(item.definition.id)}`, period),
+    ...item, href: withRegisterSite(withReportingPeriod(`/work-log?item=${encodeURIComponent(item.definition.id)}`, period), projectId),
   }));
   const diary = activities.find(item => item.id === "daily-work-notes");
   const notes = diary ? db.defaultTrackingEntries.filter(row => row.projectId === projectId &&

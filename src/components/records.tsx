@@ -1,7 +1,8 @@
 "use client";
 import { SmartSelect } from "./smart-select";
 import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { replaceRegisterQuery, useRegisterNavigation } from "./register-navigation";
 import { ChevronDown, Pencil, Trash2, Eye, Plus } from "lucide-react";
 import {
   consumptionAreas,
@@ -240,24 +241,22 @@ export function RecordsPage({
   materialType?: MaterialType;
 }) {
   const { db, repo, role, readOnly, deleteOperationalRecord } = useStore();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const workforceRegister = kind === "labour";
   const writable = !readOnly && canWrite(role, kind);
   const legacyOnly=useLegacyHistory();
   const [area, setArea] = useState("");
-  const [search, setSearch] = useState("");
+  const { search, setSearch, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId);
   const { from, to, outsideBoundary, minimumDate, period, setPeriod } = useReportingPeriod();
   useEffect(() => { if ((kind === "diesel" || kind === "machines") && !searchParams.get("period") && period.preset === "Today") setPeriod({ preset: "All time" }); }, [kind, period.preset, searchParams, setPeriod]);
   const machine = kind === "diesel" ? searchParams.get("machineId") ?? "" : "";
-  const clearMachine = () => {
-    const url = new URL(window.location.href);
-    url.searchParams.delete("machineId");
-    router.replace(`${url.pathname}${url.search}${url.hash}`);
-  };
-  const [material, setMaterial] = useState("");
+  const clearMachine = () => replaceRegisterQuery(params => params.delete("machineId"));
+  const material = kind === "transactions" && !materialType ? searchParams.get("material") ?? "" : "";
+  const setMaterial = (next: string) => replaceRegisterQuery(params => {
+    if (next) params.set("material", next);
+    else params.delete("material");
+  });
   const [editing, setEditing] = useState<Row | "new" | null>(null);
-  const [view, setView] = useState<Row | null>(null);
   const [title, description, singular] = materialType
     ? [
         materialType,
@@ -285,6 +284,9 @@ export function RecordsPage({
         !steelOnly ||
         ("material" in r && r.material === "Steel" && r.type === "Consumed"),
     );
+  const view = scopedRows.find(row => row.id === detailId &&
+    (!minimumDate || !("date" in row) || row.date >= minimumDate));
+  const filters = `${search}:${from}:${to}:${machine}:${area}:${material}`;
   const periodRows = scopedRows.filter((r) => kind === "machines"
     ? machineAddedInRange(r.createdAt, from, to)
     : !("date" in r) || inRange(r.date, from, to));
@@ -419,16 +421,20 @@ export function RecordsPage({
         </>} />
       {steelOnly && <ConsumptionSummary projectId={projectId} from={from} to={to} area={area} />}
       {kind === "diesel" && machine && <div className="machinery-register-filter" role="status">
-        <span>Machine: <strong>{machineFor(machine)?.name || "Historical machine"}</strong></span>
+        <span>Machine: <strong>{machineFor(machine)?.name || (scopedRows.some(row => "machineId" in row && row.machineId === machine)
+          ? "Historical machine" : "Unavailable machine")}</strong></span>
         <button type="button" onClick={clearMachine}>Clear machine filter</button>
       </div>}
+      {detailId && !view && <p className="info-note" role="status">
+        This record is unavailable. <button className="text-link" type="button" onClick={closeDetail}>Dismiss</button>
+      </p>}
       {from && to && from > to && (
         <p className="error-message">
           {outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}
         </p>
       )}
       <Table
-        key={`${search}-${from}-${to}-${machine}-${area}-${material}`}
+        key={filters}
         className={tableClass}
         showAdditionalFields={kind === "transactions"}
         recordNoun={kind === "machines" ? "machine" : "record"}
@@ -436,11 +442,12 @@ export function RecordsPage({
         recordList={{
           totalCount: viewableRecordCount(scopedRows, minimumDate),
           periodCount: periodRows.length,
-          onClear: () => { setSearch(""); setArea(""); if (machine) clearMachine(); setMaterial(""); },
+          history: { scope, filters },
+          onClear: () => { setSearch(""); setArea(""); if (machine) clearMachine(); if (material) setMaterial(""); },
           onChangePeriod: openReportingPeriodSelector,
         }}
         columns={columns}
-        rowView={{ label: row => `View ${recordLabel(row)}`, open: setView }}
+        rowView={{ label: row => `View ${recordLabel(row)}`, open: row => openDetail(row.id) }}
         empty={search ? `No matching ${title.toLowerCase()} records` : `No ${title.toLowerCase()} records yet`}
         emptyDescription={search ? "Try a different search or filter." : "Add the first record for this site."}
         illustration={!search && (db[kind] as Row[]).every((row) => row.projectId !== projectId)
@@ -477,9 +484,9 @@ export function RecordsPage({
         />
       )}
       {view && (
-        <RecordDetails row={view} db={db} onClose={() => setView(null)}
-          actions={<RecordViewActions record={view} onClose={() => setView(null)} deleteTitle={`Delete ${recordLabel(view)}?`}
-            onEdit={writable ? () => { setEditing(view); setView(null); } : undefined}
+        <RecordDetails row={view} db={db} onClose={closeDetail}
+          actions={<RecordViewActions record={view} onClose={closeDetail} deleteTitle={`Delete ${recordLabel(view)}?`}
+            onEdit={writable ? () => { setEditing(view); closeDetail(); } : undefined}
             onDelete={writable ? async () => {
               if (kind === "machines") repo.remove(kind, view.id);
               else await deleteOperationalRecord(kind, view.id);

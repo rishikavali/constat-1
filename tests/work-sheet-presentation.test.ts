@@ -17,7 +17,7 @@ const state = vi.hoisted(() => ({
   trackingMetricIds: null as string[] | null,
 }));
 vi.mock("@/components/store", () => ({ useStore: () => state }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/register", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/components/reporting-period", () => ({
   useLinkedReportingPeriod: () => {},
   useReportingPeriod: () => ({ from: "", to: "", period: { preset: "All time" } }),

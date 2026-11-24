@@ -2,7 +2,7 @@
 
 import { DateInput } from "./date-input";
 import { Suspense, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRegisterNavigation } from "./register-navigation";
 import { Camera, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
@@ -199,30 +199,17 @@ function WorkLogForm({ projectId, entries, types, sheet, onClose, onViewExisting
 
 function WorkDiaryPage({ projectId }: { projectId: string }) {
   const { db, role, readOnly, trackingMetricIds, deleteOperationalRecord } = useStore();
-  const router = useRouter();
-  const params = useSearchParams();
-  const entryId = params.get("entry");
   const request = useReportEntryLink(projectId);
   const config = defaultMetricConfiguration(db, projectId, "daily-work-notes");
   const { from, to, minimumDate } = useReportingPeriod();
-  const [query, setQuery] = useState("");
+  const { search: query, setSearch: setQuery, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId);
   const [editing, setEditing] = useState<VersionedTrackingEntry | "new" | null>(null);
-  const [selectedEntry, setSelectedEntry] = useState<VersionedTrackingEntry | null>(null);
-  const [dismissedEntry, setDismissedEntry] = useState<string | null>(null);
   const writable = !readOnly && canWrite(role, "workLogs") &&
     (trackingMetricIds === null || trackingMetricIds.includes("daily-work-notes"));
   const entries = useMemo(() => db.defaultTrackingEntries.filter(row => row.projectId === projectId && row.metricId === "daily-work-notes"),
     [db.defaultTrackingEntries, projectId]);
-  const view = selectedEntry ?? (entryId !== dismissedEntry ? entries.find(row => row.id === entryId) : undefined);
-  const closeView = () => {
-    setSelectedEntry(null);
-    if (entryId) {
-      setDismissedEntry(entryId);
-      const query = new URLSearchParams(params.toString());
-      query.delete("entry");
-      router.replace(query.size ? `/daily-work-notes?${query}` : "/daily-work-notes", { scroll: false });
-    }
-  };
+  const view = entries.find(row => row.id === detailId && (!minimumDate || row.date >= minimumDate));
+  const filters = `${from}:${to}:${query}`;
   const periodEntries = entries.filter(row => inRange(row.date, from, to));
   const visible = periodEntries.filter(row => !query ||
     [row.values.works, row.values.remarks].some(value => (value ?? "").toLocaleLowerCase().includes(query.toLocaleLowerCase())))
@@ -232,11 +219,14 @@ function WorkDiaryPage({ projectId }: { projectId: string }) {
     <RegisterHeader title={config.name} description={config.description} />
     <RegisterToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="Search daily notes" />}
       action={addNote} />
-    <Table key={`${from}:${to}:${query}`} className="work-diary-table work-value-table" rows={visible} empty="No daily notes for this period."
+    {detailId && !view && <p className="info-note" role="status">
+      This diary entry is unavailable. <button className="text-link" type="button" onClick={closeDetail}>Dismiss</button>
+    </p>}
+    <Table key={filters} className="work-diary-table work-value-table" rows={visible} empty="No daily notes for this period."
       showAdditionalFields={false}
-      rowView={{ label: row => `View Work Diary for ${displayDate(row.date)}`, open: setSelectedEntry }}
+      rowView={{ label: row => `View Work Diary for ${displayDate(row.date)}`, open: entry => openDetail(entry.id) }}
       recordList={{ totalCount: viewableRecordCount(entries, minimumDate), periodCount: periodEntries.length,
-        onClear: () => setQuery(""), onChangePeriod: openReportingPeriodSelector }}
+        history: { scope, filters }, onClear: () => setQuery(""), onChangePeriod: openReportingPeriodSelector }}
       action={addNote}
       columns={[
         { title: "Sl. No.", className: "work-serial", render: (_row, index) => index + 1 },
@@ -244,20 +234,20 @@ function WorkDiaryPage({ projectId }: { projectId: string }) {
         { title: "Works executed", render: row => workLines(row).join(" · ") || "—" },
         { title: "Photos", className: "table-secondary", render: row => row.diaryPhotos?.length ? `${row.diaryPhotos.length} photo${row.diaryPhotos.length === 1 ? "" : "s"}` : "—" },
       ]} />
-    {view && <Modal open title={`Work Diary · ${displayDate(view.date)}`} description="Saved record details." onClose={closeView}>
+    {view && <Modal open title={`Work Diary · ${displayDate(view.date)}`} description="Saved record details." onClose={closeDetail}>
       <dl className="details"><div><dt>Date</dt><dd>{displayDate(view.date)}</dd></div>
         <div><dt>Works executed</dt><dd><ol className="work-note-lines">{workLines(view).map((line, i) => <li key={i}>{line}</li>)}</ol></dd></div>
         <div><dt>General remarks</dt><dd>{view.values.remarks || "—"}</dd></div>
         {!!view.diaryPhotos?.length && <div><dt>Photos of work done</dt><dd><DiaryPhotoGallery photos={view.diaryPhotos} /></dd></div>}
         {defaultExtraParameters(view.definition).map(field => <div key={field.id}><dt>{field.name}{field.unit ? ` (${field.unit})` : ""}</dt><dd>{view.values[field.id] || "—"}</dd></div>)}
-      </dl><RecordViewActions record={view} onClose={closeView}
-        onEdit={writable ? () => { setEditing(view); closeView(); } : undefined}
+      </dl><RecordViewActions record={view} onClose={closeDetail}
+        onEdit={writable ? () => { setEditing(view); closeDetail(); } : undefined}
         deleteTitle={`Delete Work Diary entry on ${displayDate(view.date)}?`}
         onDelete={writable ? () => deleteOperationalRecord("defaultTrackingEntries", view.id) : undefined} />
     </Modal>}
     {writable && (editing || request.date) && <WorkDiaryForm key={editing && editing !== "new" ? editing.id : `new:${projectId}`}
       projectId={projectId} entries={entries} record={editing && editing !== "new" ? editing : undefined} initialDate={request.date ?? undefined}
-      onOpenExisting={existing => { setEditing(null); request.dismiss(); setSelectedEntry(existing); }}
+      onOpenExisting={existing => { setEditing(null); request.dismiss(); openDetail(existing.id); }}
       onClose={() => { setEditing(null); request.dismiss(); }} />}
   </div>;
 }

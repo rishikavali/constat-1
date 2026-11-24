@@ -35,11 +35,11 @@ test("registered single-mark edits and deletes persist without replacing the day
   await edit.getByRole("button", { name: "Save changes" }).click();
   await expect(detail).toContainText("Correction saved by the QA admin");
   await page.reload();
-  await view.click();
   await expect(detail).toContainText("Absent");
   await detail.getByRole("button", { name: "Delete record" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete record" }).click();
   await expect(detail).toBeHidden();
+  await expect.poll(() => new URL(page.url()).searchParams.has("viewDate")).toBe(false);
 
   await page.reload();
   await expect(page.locator(".attendance-days-table")).toContainText("Not recorded");

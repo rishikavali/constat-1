@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { Fragment, Suspense, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import {
   LayoutDashboard,
   Fuel,
@@ -33,6 +33,7 @@ import {
   Settings2,
 } from "lucide-react";
 import { useStore } from "./store";
+import { clearSiteRecordContext } from "@/lib/register-links";
 import { Dashboard, InventoryPage } from "./dashboard";
 import { OnSitePage } from "./on-site-page";
 import { DashboardTotalsPage } from "./dashboard-totals-page";
@@ -330,13 +331,28 @@ export function AppShell() {
   const projectOptions = selectableProjects(projects);
   const projectId = resolveProjectSelection(projects, selectedProject);
   const selectedSite = useRef<string | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!ready) return;
     const next = `${companyId}:${projectId}`;
-    if (selectedSite.current !== null && selectedSite.current !== next && !canViewSummaries)
-      window.history.replaceState(null, "", home);
+    const changed = selectedSite.current !== null && selectedSite.current !== next;
     selectedSite.current = next;
-  }, [companyId, projectId, ready, canViewSummaries, home]);
+    if (changed && !canViewSummaries) {
+      window.history.replaceState(null, "", home);
+      return;
+    }
+    const clearOldSiteLink = (siteChanged = false) => {
+      const url = new URL(window.location.href);
+      const linkedSite = url.searchParams.get("reportSite");
+      if (!siteChanged && (!linkedSite || linkedSite === projectId)) return;
+      const before = url.search;
+      clearSiteRecordContext(url.searchParams);
+      if (url.search !== before) window.history.replaceState(null, "", url);
+    };
+    clearOldSiteLink(changed);
+    const restore = () => clearOldSiteLink();
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [companyId, projectId, ready, canViewSummaries, home, pathname]);
   const selectorProjectId = projectOptions.some((p) => p.id === projectId)
     ? projectId
     : "";
