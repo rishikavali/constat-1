@@ -2769,6 +2769,7 @@
 /* Keep the original Mac landing composition without changing shared public pages. */
 .landing-page {
   --landing-edge: max(5%, calc((100vw - 1360px) / 2));
+  --landing-hero-end-padding: 74px;
 }
 .landing-page .landing-footer-content {
   max-width: 1360px;
@@ -2776,6 +2777,7 @@
 .landing-page .light-hero {
   max-width: 1440px;
   margin-inline: auto;
+  padding-block-end: var(--landing-hero-end-padding);
   padding-inline: min(max(5%, calc((100vw - 1320px) / 2)), 96px);
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7vw;
@@ -2802,7 +2804,7 @@
 }
 @media (min-width: 701px) and (max-width: 960px) {
   .landing-page .light-hero {
-    padding-block: 74px;
+    padding-block-start: 74px;
   }
   .landing-page .hero-construction-visual {
     max-height: none;
@@ -2811,6 +2813,9 @@
   }
 }
 @media (max-width: 700px) {
+  .landing-page {
+    --landing-hero-end-padding: 55px;
+  }
   .landing-page .landing-nav {
     padding-inline: 6%;
   }
@@ -2838,6 +2843,7 @@
 @media (min-width: 1513px) {
   .landing-page {
     --landing-edge: max(5vw, calc((100vw - 2200px) / 2));
+    --landing-hero-end-padding: clamp(74px, 4.9vw, 125px);
   }
   .landing-page .landing-nav {
     height: clamp(88px, 5.8vw, 128px);
@@ -2859,7 +2865,8 @@
   }
   .landing-page .light-hero {
     max-width: 95.2vw;
-    padding: clamp(74px, 4.9vw, 125px) clamp(96px, 6.35vw, 163px);
+    padding-block-start: var(--landing-hero-end-padding);
+    padding-inline: clamp(96px, 6.35vw, 163px);
   }
   .landing-page .hero-construction-visual {
     height: clamp(500px, 32vw, 780px);
