@@ -57,7 +57,8 @@
 }
 
 @media (width > 740px) {
-  .panel > h2 {
+  .panel > h2,
+  .checklist {
     align-self: center;
   }
 }
@@ -99,8 +100,8 @@
   gap: 10px;
   padding-block: 9px;
   border-bottom: 1px solid var(--why-divider);
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 15px;
+  line-height: 1.4;
 }
 
 .checklist li:last-child {
