@@ -59,11 +59,8 @@ for (const width of [1920, 1512, 1440, 1001, 390, 320]) {
 
     const howTitle = how.getByRole("heading", { level: 2 });
     const featureTitle = main.getByRole("heading", { name: "Everything on site. One place." });
-    const headingStyle = (heading: Locator) => heading.evaluate(element => {
-      const { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing } = getComputedStyle(element);
-      return { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing };
-    });
-    expect(await headingStyle(featureTitle)).toEqual(await headingStyle(howTitle));
+    const featureTitleSize = width <= 740 ? 24 : 30;
+    await expectTypography(featureTitle, featureTitleSize, featureTitleSize * 1.25, 500);
     if (width === 1512 || mobile) {
       const sectionSize = mobile ? 32 : 46;
       await expectTypography(howTitle, sectionSize, sectionSize * 1.16, 550);
@@ -118,7 +115,7 @@ for (const width of [1920, 1512, 1440, 1001, 390, 320]) {
   });
 }
 
-for (const width of [1440, 390, 320]) {
+for (const width of [1440, 741, 740, 390, 320]) {
   test(`public feature explorer works at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -129,7 +126,7 @@ for (const width of [1440, 390, 320]) {
     await page.goto("/#features");
     const section = page.getByRole("region", { name: "Everything on site. One place." });
     const tabs = section.getByRole("tablist", { name: "Tracking areas" });
-    const horizontal = width < 740;
+    const horizontal = width <= 740;
     await expect(tabs).toHaveAttribute("aria-orientation", horizontal ? "horizontal" : "vertical");
     await expect(tabs.getByRole("tab")).toHaveText(samples.map(([label]) => label));
     const panel = section.getByRole("tabpanel");
@@ -140,10 +137,25 @@ for (const width of [1440, 390, 320]) {
     const sampleLabel = panel.getByText("Sample data", { exact: true });
     await expect(sampleLabel).toBeVisible();
     await expectTypography(sampleLabel, 12, 18, 400);
-    await expectTypography(section.locator(".summary-measure strong"), 20, 26, 550);
-    await expectTypography(section.locator(".summary-figures dt, .summary-measure > span, .work-unit"), 12, 18, 400);
-    const original = await panel.boundingBox();
-    expect(original).toBeTruthy();
+    await expectTypography(section.locator(".summary-measure strong"), 22, 26.4, 500);
+    await expectTypography(section.locator(".summary-figures dt, .summary-measure > span, .work-unit"), 13, 18.2, 400);
+    await expectTypography(tabs.getByRole("tab"), 14, 21, 500);
+    await expect(first.locator("svg").first()).toHaveCSS("width", "18px");
+    expect(await tabs.getByRole("tab").evaluateAll(buttons => buttons.every(button => {
+      const height = button.getBoundingClientRect().height;
+      return height >= 44 && height <= 48;
+    }))).toBe(true);
+
+    const heading = await section.locator(":scope > header h2").boundingBox();
+    const description = await section.locator(":scope > header p").boundingBox();
+    const tablist = await tabs.boundingBox();
+    expect(description!.y - heading!.y - heading!.height).toBeCloseTo(8, 0);
+    expect(tablist!.y - description!.y - description!.height).toBeCloseTo(24, 0);
+    if (!horizontal) {
+      const preview = await panel.boundingBox();
+      expect(tablist!.width).toBeCloseTo(200, 0);
+      expect(preview!.x - tablist!.x - tablist!.width).toBeCloseTo(24, 0);
+    }
 
     for (const [label, ...content] of samples) {
       const tab = tabs.getByRole("tab", { name: label });
@@ -151,17 +163,32 @@ for (const width of [1440, 390, 320]) {
       await expect(tab).toHaveAttribute("aria-selected", "true");
       await expect(panel).toHaveAccessibleName(label);
       await expect(panel).toHaveAttribute("id", (await tab.getAttribute("aria-controls"))!);
-      await expectTypography(tabs.getByRole("tab"), 14, 21, 500);
-      await expectTypography(panel.getByRole("heading", { level: 3 }), 20, 26, 550);
-      await expectTypography(panel.getByRole("heading", { level: 4 }), 15, 21, 550);
+      await expectTypography(panel.getByRole("heading", { level: 3 }), 18, 23.4, 600);
+      await expectTypography(panel.getByRole("heading", { level: 4 }), 15, 21, 600);
       await expectTypography(panel.locator(":scope > header p"), 14, 23.8, 400);
-      await expectTypography(panel.getByRole("columnheader"), 13, 19.5, 500);
-      await expectTypography(panel.locator("tbody td:last-child"), 13, 19.5, 400);
-      await expectTypography(panel.locator("tbody :nth-child(1 of td:not([data-table-column]))"), 13, 19.5, 500);
+      await expectTypography(panel.getByRole("columnheader"), 13, 20, 500);
+      await expectTypography(panel.locator("tbody td:last-child"), 13, 20, 400);
+      await expectTypography(panel.locator("tbody :nth-child(1 of td:not([data-table-column]))"), 13, 20, 500);
       for (const text of content) await expect(panel).toContainText(text);
       await expect(panel.getByRole("link")).toHaveCount(0);
       await expect(panel.getByRole("button")).toHaveCount(0);
-      expect((await panel.boundingBox())?.height).toBeCloseTo(original!.height, 0);
+      await expect(panel).toHaveCSS("padding", "20px");
+      const bottomSpace = await panel.evaluate(element => (
+        element.getBoundingClientRect().bottom - element.lastElementChild!.getBoundingClientRect().bottom
+      ));
+      expect(bottomSpace).toBeCloseTo(20, 0);
+      const cards = panel.locator(":scope > section");
+      await expect(cards.first()).toHaveCSS("padding", horizontal ? "14px" : "14px 16px");
+      expect(await cards.evaluateAll(elements => elements.slice(1).every((element, index) => (
+        Math.abs(element.getBoundingClientRect().top - elements[index].getBoundingClientRect().bottom - 12) < 1
+      )))).toBe(true);
+      if (width === 1440) {
+        const heights = await panel.getByRole("row").evaluateAll(rows =>
+          rows.map(row => row.getBoundingClientRect().height)
+        );
+        expect(Math.min(...heights), `${label} minimum row height`).toBeGreaterThanOrEqual(36);
+        expect(Math.max(...heights), `${label} maximum row height`).toBeLessThanOrEqual(40);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
 
@@ -172,9 +199,12 @@ for (const width of [1440, 390, 320]) {
     await expect(panel).toHaveAccessibleName("Site Operations");
     await page.keyboard.press("Space");
     await expect(panel).toHaveAccessibleName("Workforce");
-    if (horizontal) {
+    if (width <= 390) {
       const table = panel.getByRole("region", { name: "Employee attendance table" });
-      expect(await table.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
+      expect(await table.evaluate(element => {
+        element.scrollLeft = element.scrollWidth - element.clientWidth;
+        return element.scrollLeft > 0;
+      })).toBe(true);
     }
     await page.keyboard.press("End");
     const operations = tabs.getByRole("tab", { name: "Site Operations" });
