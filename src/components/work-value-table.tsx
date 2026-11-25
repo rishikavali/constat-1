@@ -27,7 +27,7 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
     const plain = !canViewValues ? workItemTotalsForRange(item.definition, entries, from, to) : [];
     const unit = workItemUnit(item.definition);
     const lines: Line[] = canViewValues
-      ? priced.length ? priced : [{ unit, quantity: null, rate: workItemCurrentRate(rateEvents, item.id, unit) ?? null, value: null }]
+      ? priced.length ? priced : [{ unit, quantity: null, rate: workItemCurrentRate(rateEvents, item.definition.id, unit) ?? null, value: null }]
       : plain.length ? plain.map(row => ({ ...row, rate: null, value: null })) : [{ unit, quantity: null, rate: null, value: null }];
     return { item, lines };
   });
@@ -42,13 +42,15 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
     : dashboardSummary ? <SummaryRecordLink href={item.href}>{item.label}</SummaryRecordLink>
       : <Link href={item.href}>{item.label}</Link>;
 
-  const showPriceColumns = canViewValues && !dashboardSummary;
-  return <div className={`work-value-presentation${showPriceColumns ? " is-priced" : ""}${dashboardSummary ? " dashboard-work-value-summary" : ""}`}>
-    <div className="table-scroll work-value-table"><table className="workspace-table">
+  const scrollableSummary = dashboardSummary && canViewValues;
+  return <div className={`work-value-presentation${canViewValues ? " is-priced" : ""}${dashboardSummary ? " dashboard-work-value-summary" : ""}`}>
+    <div className="table-scroll work-value-table" tabIndex={scrollableSummary ? 0 : undefined}
+      role={scrollableSummary ? "region" : undefined} aria-label={scrollableSummary ? "Work done rates and values" : undefined}>
+      <table className="workspace-table">
       <colgroup><col className="work-col-serial" /><col className="work-col-name" /><col className="work-col-quantity" />
-        <col className="work-col-unit" />{showPriceColumns && <><col className="work-col-rate" /><col className="work-col-value" /></>}</colgroup>
+        <col className="work-col-unit" />{canViewValues && <><col className="work-col-rate" /><col className="work-col-value" /></>}</colgroup>
       <thead><tr><th scope="col">Sl. No.</th><th scope="col">Work item</th><th className="work-numeric" scope="col">{quantityHeading}</th>
-        <th scope="col">Unit</th>{showPriceColumns && <><th className="work-numeric" scope="col">Rate (₹/unit)</th><th className="work-numeric" scope="col">Value (₹)</th></>}</tr></thead>
+        <th scope="col">Unit</th>{canViewValues && <><th className="work-numeric" scope="col">Rate (₹/unit)</th><th className="work-numeric" scope="col">Value (₹)</th></>}</tr></thead>
       {rows.map(({ item, lines }, itemIndex) => <tbody key={item.id} className={linkRows ? "summary-linked-rows" : undefined}
         onClick={linkRows ? openWorkItemRow : undefined}>
         {lines.map((line, lineIndex) => <tr key={`${line.unit}:${line.rate}:${lineIndex}`} data-table-continuation={lineIndex > 0 ? "" : undefined}>
@@ -56,10 +58,10 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
           <td className="work-name" rowSpan={lines.length}>{itemName(item)}</td></>}
         <td className="work-numeric"><strong>{line.quantity === null ? "—" : number(line.quantity)}</strong></td>
         <td className="work-unit">{line.unit || "—"}</td>
-        {showPriceColumns && <><td className="work-numeric">{rateCell(item, line)}</td>
+        {canViewValues && <><td className="work-numeric">{rateCell(item, line)}</td>
           <td className="work-numeric"><strong>{line.value === null ? "—" : money(line.value)}</strong></td></>}
       </tr>)}</tbody>)}
-      {showPriceColumns && !compactWorkSheet && <tfoot><tr><th colSpan={5} scope="row">Total value of work recorded</th>
+      {canViewValues && !dashboardSummary && !compactWorkSheet && <tfoot><tr><th colSpan={5} scope="row">Total value of work recorded</th>
         <td className="work-numeric"><strong>{pricedLines.length ? money(total) : "—"}</strong></td></tr></tfoot>}
     </table></div>
     <div className="work-value-mobile">{rows.map(({ item, lines }, itemIndex) => <section key={item.id} className="work-value-mobile-item">
@@ -67,7 +69,7 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
       {lines.map((line, index) => <dl key={`${line.unit}:${line.rate}:${index}`} className="work-value-mobile-line">
         <div><dt>{quantityHeading}</dt><dd>{line.quantity === null ? "—" : number(line.quantity)}</dd></div>
         <div><dt>Unit</dt><dd>{line.unit || "—"}</dd></div>
-        {showPriceColumns && <><div><dt>Rate (₹/unit)</dt><dd>{rateCell(item, line)}</dd></div>
+        {canViewValues && <><div><dt>Rate (₹/unit)</dt><dd>{rateCell(item, line)}</dd></div>
           <div><dt>Value (₹)</dt><dd>{line.value === null ? "—" : money(line.value)}</dd></div></>}
       </dl>)}
     </section>)}</div>

@@ -2417,6 +2417,7 @@ td.table-action-column .entry-window-notice {
 .work-value-presentation { min-width: 0; }
 .work-value-table { max-width: 100%; }
 .work-value-table table { width: 100%; table-layout: fixed; border-collapse: collapse; white-space: normal; }
+.dashboard-work-value-summary.is-priced .work-value-table table { min-width: 36rem; }
 .work-value-table :is(th, td) { overflow-wrap: anywhere; }
 .work-value-table tfoot th { text-align: right; }
 .work-value-table .work-col-serial { width: 7%; }
