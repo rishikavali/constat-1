@@ -1,4 +1,9 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "codex/constat-mobile": false
+    }
+  },
   "crons": [
     { "path": "/api/razorpay/test-reconcile", "schedule": "0 3 * * *" }
   ]

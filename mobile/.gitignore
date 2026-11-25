@@ -4,3 +4,5 @@ ios/
 android/
 
 !.env.api.example
+
+/server/.session-state/

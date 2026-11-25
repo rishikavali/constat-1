@@ -10,7 +10,7 @@
     "start": "expo start",
     "api": "tsx --tsconfig server/tsconfig.json --env-file-if-exists=.env.api.local server/index.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p server/tsconfig.json",
-    "test:integration": "tsx --tsconfig server/tsconfig.json --test server/local.integration.test.ts",
+    "test:integration": "tsx --tsconfig server/tsconfig.json --test server/local.integration.test.ts server/session.integration.test.ts",
     "qa:seed": "tsx --tsconfig server/tsconfig.json server/seed-local.ts"
   },
   "dependencies": {

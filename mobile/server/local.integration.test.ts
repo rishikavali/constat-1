@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
@@ -8,14 +11,23 @@ import { displayDate, shiftDay } from "@/lib/format";
 import type { AttendanceDay, DailyActivity, MetricGroup, Workspace } from "../shared/contracts";
 import { createMobileApi } from "./api";
 import { localStack, makeFixture } from "./local-fixture";
+import { MobileSessions } from "./sessions";
 
 test("the mobile API scopes access and persists an attendance sheet on the website backend", { timeout: 90000 }, async t => {
   const stack = localStack();
   const fixture = await makeFixture(stack);
-  const server = createServer(createMobileApi(stack));
+  const sessionDirectory = mkdtempSync(join(tmpdir(), "constat-permission-"));
+  const sessions = new MobileSessions(sessionDirectory);
+  const server = createServer(createMobileApi({ ...stack, sessions }));
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
-  t.after(() => server.close());
+  t.after(async () => {
+    const closed = once(server, "close");
+    server.close();
+    await closed;
+    sessions.close();
+    rmSync(sessionDirectory, { recursive: true, force: true });
+  });
   const url = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
   const { date, north, south, history, unassigned, otherCompanySite, workItem } = fixture;
 

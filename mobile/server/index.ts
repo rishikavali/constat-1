@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createServer as createSecureServer } from "node:https";
+import { join } from "node:path";
 import { createMobileApi } from "./api";
+import { MobileSessions } from "./sessions";
 
 const host = process.env.MOBILE_API_HOST ?? "127.0.0.1";
 const port = Number(process.env.MOBILE_API_PORT ?? 4784);
@@ -19,8 +21,15 @@ const tls = MOBILE_TLS_CERT && MOBILE_TLS_KEY;
 if (!tls && !loopback(host) && !(process.env.MOBILE_LAN_QA === "1" && loopback(supabase.hostname))) {
   throw new Error("Remote device connections require TLS. MOBILE_LAN_QA=1 is available for disposable local accounts.");
 }
-const api = createMobileApi({ supabaseUrl: supabase.origin, publishableKey: MOBILE_SUPABASE_PUBLISHABLE_KEY });
+const sessions = new MobileSessions(process.env.MOBILE_SESSION_DIR ?? join(__dirname, ".session-state"));
+const api = createMobileApi({ supabaseUrl: supabase.origin, publishableKey: MOBILE_SUPABASE_PUBLISHABLE_KEY, sessions });
 const server = tls
   ? createSecureServer({ cert: readFileSync(MOBILE_TLS_CERT!), key: readFileSync(MOBILE_TLS_KEY!) }, api)
   : createServer(api);
-server.listen(port, host, () => console.info("ConStat mobile API listening on " + (tls ? "https://" : "http://") + host + ":" + port));
+server.on("close", () => sessions.close());
+server.listen(port, host, () => {
+  const address = server.address();
+  if (address && typeof address !== "string") {
+    console.info("ConStat mobile API listening on " + (tls ? "https://" : "http://") + host + ":" + address.port);
+  }
+});

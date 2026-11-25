@@ -1,20 +1,19 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, isAuthRefreshDiscardedError } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/lib/supabase/database.types";
 import { dailyActivity } from "./activity";
 import { attendanceDay, saveAttendance } from "./attendance";
 import { ApiError } from "./errors";
 import { references } from "./references";
+import { sessionKey, type MobileSessions } from "./sessions";
 import { metricGroups, requireDay, requireSite, workspace, type Client } from "./workspace";
 
 const loginSchema = z.object({
   email: z.email().max(254),
   password: z.string().min(1).max(1024),
 }).strict();
-const sessionLifetime = 7 * 24 * 60 * 60 * 1000;
-const sessionLimit = 250;
 
 function json(response: ServerResponse, status: number, body?: unknown) {
   response.writeHead(status, { "Cache-Control": "no-store", "Content-Type": "application/json; charset=utf-8",
@@ -44,10 +43,6 @@ async function readJson(request: IncomingMessage) {
   }
 }
 
-function tokenKey(token: string) {
-  return createHash("sha256").update(token).digest("hex");
-}
-
 export function isPublishableKey(key: string) {
   if (key.startsWith("sb_publishable_")) return true;
   try {
@@ -57,10 +52,33 @@ export function isPublishableKey(key: string) {
   }
 }
 
-export function createMobileApi(config: { supabaseUrl: string; publishableKey: string }): RequestListener {
+export function createMobileApi(config: {
+  supabaseUrl: string; publishableKey: string; sessions: MobileSessions;
+}): RequestListener {
   if (!isPublishableKey(config.publishableKey)) throw new Error("The mobile API needs a Supabase publishable or legacy anon key.");
-  const sessions = new Map<string, { client: Client; expiresAt: number }>();
+  const { sessions } = config;
   const signedOut = () => new ApiError(401, "Sign in to continue.");
+  // Reuse the SDK client for concurrent requests so it can share a refresh.
+  // The encrypted store is the source of truth, including after API restart.
+  const clients = new Map<string, Client>();
+
+  function sessionClient(key: string) {
+    const existing = clients.get(key);
+    if (existing) return existing;
+    const client = createClient<Database>(config.supabaseUrl, config.publishableKey, {
+      auth: {
+        storageKey: key, storage: sessions.storage(key),
+        persistSession: true, autoRefreshToken: false, detectSessionInUrl: false,
+      },
+    });
+    clients.set(key, client);
+    return client;
+  }
+
+  function removeSession(key: string) {
+    clients.delete(key);
+    sessions.remove(key);
+  }
 
   async function handle(request: IncomingMessage, response: ServerResponse) {
     const url = new URL(request.url ?? "/", "http://localhost");
@@ -70,9 +88,6 @@ export function createMobileApi(config: { supabaseUrl: string; publishableKey: s
     if (method === "POST" && path === "/v1/session") {
       const input = loginSchema.safeParse(await readJson(request));
       if (!input.success) throw new ApiError(400, "Enter your ConStat email address and password.");
-      const now = Date.now();
-      for (const [key, session] of sessions) if (session.expiresAt <= now) sessions.delete(key);
-      if (sessions.size >= sessionLimit) throw new ApiError(503, "Too many mobile sessions. Try again later.");
       const client = createClient<Database>(config.supabaseUrl, config.publishableKey, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       });
@@ -85,7 +100,11 @@ export function createMobileApi(config: { supabaseUrl: string; publishableKey: s
       }
       if (!data.session) throw new ApiError(401, "Check your email and password, then try again.");
       const token = randomBytes(32).toString("base64url");
-      sessions.set(tokenKey(token), { client, expiresAt: now + sessionLifetime });
+      if (!sessions.add(sessionKey(config.supabaseUrl, token), JSON.stringify(data.session))) {
+        await client.auth.signOut({ scope: "local" }).catch(() => {});
+        throw new ApiError(503, "Too many mobile sessions. Try again later.");
+      }
+      for (const key of clients.keys()) if (!sessions.has(key)) clients.delete(key);
       return json(response, 201, { token });
     }
 
@@ -97,38 +116,54 @@ export function createMobileApi(config: { supabaseUrl: string; publishableKey: s
     if (!isSignOut && !isWorkspace && !isSiteRequest) throw new ApiError(404, "This mobile action is unavailable.");
 
     const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(request.headers.authorization ?? "")?.[1];
-    const key = token ? tokenKey(token) : "";
-    const session = sessions.get(key);
-    if (!session || session.expiresAt <= Date.now()) {
-      sessions.delete(key);
+    const key = token ? sessionKey(config.supabaseUrl, token) : "";
+    if (!sessions.has(key)) {
+      clients.delete(key);
       throw signedOut();
     }
+
+    const client = sessionClient(key);
     if (isSignOut) {
-      sessions.delete(key);
-      await session.client.auth.signOut({ scope: "local" }).catch(() => {});
+      try {
+        await client.auth.signOut({ scope: "local" });
+      } finally {
+        removeSession(key);
+      }
       return json(response, 204);
     }
-    const identity = await session.client.auth.getUser();
+    let identity = await client.auth.getUser();
+    // An overlapping process may have persisted the refreshed token first.
+    if (isAuthRefreshDiscardedError(identity.error) && sessions.has(key)) {
+      identity = await client.auth.getUser();
+    }
+    if (!sessions.has(key)) {
+      clients.delete(key);
+      throw signedOut();
+    }
     if (identity.error) {
-      if (identity.error.status && identity.error.status < 500 && identity.error.status !== 429 ||
-          identity.error.name === "AuthSessionMissingError") {
-        sessions.delete(key);
+      const { status, name } = identity.error;
+      if (!isAuthRefreshDiscardedError(identity.error) &&
+          ((status && status < 500 && status !== 429) || name === "AuthSessionMissingError")) {
+        removeSession(key);
         throw signedOut();
       }
       throw new ApiError(503, "Could not check your session. Try again.");
     }
-    if (!identity.data.user) throw signedOut();
+    if (!identity.data.user) {
+      removeSession(key);
+      throw signedOut();
+    }
     const user = identity.data.user;
-    if (isWorkspace) return json(response, 200, await workspace(session.client, user));
+    if (isWorkspace) return json(response, 200, await workspace(client, user));
     const [, siteId, action] = siteRoute!;
-    const context = await requireSite(session.client, user, siteId);
-    if (action === "metrics") return json(response, 200, await metricGroups(session.client, context));
-    if (action === "references") return json(response, 200, await references(session.client, context, url.searchParams.get("metric")));
+    const context = await requireSite(client, user, siteId);
+    if (action === "metrics") return json(response, 200, await metricGroups(client, context));
+    if (action === "references") return json(response, 200, await references(client, context, url.searchParams.get("metric")));
     const date = requireDay(context, url.searchParams.get("date"));
-    if (action === "on-site") return json(response, 200, await dailyActivity(session.client, user.id, context, date));
+    if (action === "on-site") return json(response, 200, await dailyActivity(client, user.id, context, date));
     const day = method === "PUT"
-      ? await saveAttendance(session.client, context, date, await readJson(request))
-      : await attendanceDay(session.client, context, date);
+      ? await saveAttendance(client, context, date, await readJson(request))
+      : await attendanceDay(client, context, date);
     return json(response, 200, day);
   }
 

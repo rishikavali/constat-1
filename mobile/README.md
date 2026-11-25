@@ -2,7 +2,7 @@
 
 The app uses Expo SDK 58 and React Native for one TypeScript project with native iOS and Android controls. Expo Go includes the device date picker and secure storage used in this stage. The mobile project has its own package lock, TypeScript project and development server.
 
-The separate mobile API signs in with ConStat’s existing Supabase Auth. It uses the user’s identity and the current site and metric grants on every request. It reuses the website’s daily activity calculations, site tracking definitions, attendance roster and transactional attendance save. The phone stores a mobile-only session token in Keychain or Keystore. The prototype API keeps sessions in memory for up to seven days. Restarting the API requires signing in again.
+The separate mobile API signs in with ConStat’s existing Supabase Auth. It uses the user’s identity and the current site and metric grants on every request. It reuses the website’s daily activity calculations, site tracking definitions, attendance roster and transactional attendance save. The phone stores a mobile-only session token in Keychain or Keystore. The API saves the Supabase session in an encrypted, owner-only store under `mobile/server/.session-state/` and uses Supabase to refresh it. The seven-day mobile session limit also applies after a restart. Keep this directory between restarts. To use a different private directory, set `MOBILE_SESSION_DIR` to its absolute path.
 
 On site, Records and Account are the same for every role. Records shows individual permitted metrics grouped by their site configuration. Attendance supports day sheets, notes, configured extra fields, historical field snapshots and read-only days. Machines, employee lists, store items and permitted custom registers are available for reference. Other recording forms will follow. Attendance templates that replaced the standard fields can be reviewed on the phone and edited on the website. The Work Diary section shows saved text and its attachment count.
 
@@ -55,6 +55,21 @@ Use disposable local accounts and a Mac or PC with Docker, the Supabase CLI and 
 
    Open `http://127.0.0.1:3013/login`, sign in with the same QA Employee and open Daily Attendance for the saved date at Mobile QA North.
 
+## Restart the mobile API
+
+Press **Ctrl+C** in the API terminal. Start it again from `mobile/` with the same address and env file. For the Mac at `192.168.0.8`:
+
+~~~sh
+cd /private/tmp/constat-mobile/mobile
+MOBILE_API_HOST=192.168.0.8 MOBILE_LAN_QA=1 npm run api
+~~~
+
+Keep the Expo terminal running. If you signed in before this change, sign in once with your existing QA account to create a saved session.
+
+1. With the API still running, close Expo Go completely and open ConStat again. On site and the last accessible site should reopen.
+2. With the app still signed in, stop and start just the API using the command above. Open ConStat again, or tap **Try again** if the app was open while the API was down. Your sign-in should recover.
+3. Select **Account → Sign out** while connected and reopen ConStat. It should ask you to sign in.
+
 ## Verification commands
 
 From `mobile/`:
@@ -68,4 +83,4 @@ MOBILE_QA_STACK_DIR=/private/tmp/constat-access-db \
   npm run test:integration
 ~~~
 
-The integration test generates its own local fixtures. It checks the mobile API with all three roles, restricted routes, site isolation, read-only history, whole-day saves, replay without duplicated marks, and revocation. With the local web URL set, it also signs in through the website and opens the saved day sheet.
+The integration test generates its own local fixtures. It checks the mobile API with all three roles, restricted routes, site isolation, read-only history, whole-day saves, replay without duplicated marks, and revocation. A separate test relaunches a client with its saved mobile token, then starts a new API process on the same port and checks token refresh, revocation and logout. With the local web URL set, it also signs in through the website and opens the saved day sheet.
