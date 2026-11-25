@@ -434,6 +434,37 @@ for (const width of [1440, 1280, 1001, 1000, 741, 740, 390, 320]) {
       await expectTypography(panel.locator("tbody td:last-child"), 13, 20, 400);
       await expectTypography(panel.locator("tbody :nth-child(1 of td:not([data-table-column]))"), 13, 20, 500);
       for (const text of content) await expect(panel).toContainText(text);
+      if (label === "Work Log") {
+        const table = panel.getByRole("region", { name: "Work Sheet table" });
+        await expect(table.getByRole("columnheader")).toHaveText([
+          "Sl. No.", "Work item", "Quantity executed", "Unit", "Rate (₹/unit)", "Value (₹)",
+        ]);
+        const expectedRows = [
+          ["1", "Excavation", "56", "m³", "₹250", "₹14,000"],
+          ["2", "Reinforcement", "3.5", "tonnes", "₹82,000", "₹2,87,000"],
+          ["3", "Temporary fencing", "120", "running ft", "₹150", "₹18,000"],
+        ];
+        const rows = table.locator("tbody tr");
+        await expect(rows).toHaveCount(expectedRows.length);
+        for (const [index, cells] of expectedRows.entries()) {
+          await expect(rows.nth(index).getByRole("cell")).toHaveText(cells);
+        }
+        await expectTypography(table.locator("tbody strong"), 13, 20, 700);
+        await expect(table.getByRole("rowheader")).toHaveText("Total value of work recorded");
+        await expect(table.locator("tfoot td")).toHaveText("₹3,19,000");
+        expect(await table.locator(".numeric-column").evaluateAll(cells =>
+          cells.every(cell => getComputedStyle(cell).textAlign === "right")
+        )).toBe(true);
+        if (width <= 390) {
+          expect(await table.evaluate(region => {
+            region.scrollLeft = region.scrollWidth;
+            const label = region.querySelector("tfoot th span")!.getBoundingClientRect();
+            const total = region.querySelector("tfoot td")!.getBoundingClientRect();
+            const viewport = region.getBoundingClientRect();
+            return region.scrollLeft > 0 && label.left >= viewport.left - 1 && total.right <= viewport.right + 1;
+          })).toBe(true);
+        }
+      }
       await expect(panel.getByRole("link")).toHaveCount(0);
       await expect(panel.getByRole("button")).toHaveCount(0);
       await expect(panel).toHaveCSS("padding", "20px");
