@@ -1,25 +1,33 @@
 appId: ${MAESTRO_APP_ID}
 name: Add a sample photo through the native Files picker
 ---
-- runFlow:
-    file: _open-register.yaml
-    env:
-      SEARCH: Work Diary
-      METRIC: daily-work-notes
-- tapOn:
-    id: register-add
-- runFlow:
-    file: _fill-record-field.yaml
-    env:
-      FIELD: works
-      VALUE: ${MAESTRO_DIARY_TEXT}
-- runFlow: _scroll-entry-ios.yaml
 - scrollUntilVisible:
     element:
-      id: choose-attachment
+      id: attachment-thumbnail-1
     direction: DOWN
-- tapOn:
-    id: choose-attachment
+- takeScreenshot: library-photo-preview
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - runFlow:
+          file: _attachment-source.yaml
+          env:
+            SOURCE: camera
+      - tapOn:
+          text: 'Don.t allow'
+          optional: true
+      - scrollUntilVisible:
+          element: 'Camera access is off.*'
+          direction: DOWN
+      - scrollUntilVisible:
+          element:
+            id: attachment-thumbnail-1
+          direction: UP
+- runFlow:
+    file: _attachment-source.yaml
+    env:
+      SOURCE: files
 - runFlow:
     when:
       platform: Android

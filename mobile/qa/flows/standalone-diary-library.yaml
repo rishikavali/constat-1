@@ -1,0 +1,53 @@
+appId: ${MAESTRO_APP_ID}
+name: Add a photo from the native photo library
+---
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Work Diary
+      METRIC: daily-work-notes
+- extendedWaitUntil:
+    visible:
+      id: register-search
+    timeout: 15000
+- runFlow:
+    when:
+      notVisible:
+        id: register-add
+    commands:
+      - tapOn:
+          id: date-previous
+- tapOn:
+    id: register-add
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: works
+      VALUE: ${MAESTRO_DIARY_TEXT}
+- runFlow:
+    file: _attachment-source.yaml
+    env:
+      SOURCE: photos
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: Albums
+          timeout: 15000
+      - pressKey: Back
+      - extendedWaitUntil:
+          visible:
+            id: choose-attachment
+          timeout: 10000
+      - assertNotVisible:
+          id: attachment-thumbnail-1
+      - runFlow:
+          file: _attachment-source.yaml
+          env:
+            SOURCE: photos
+      - tapOn: Albums
+      - tapOn: 'Camera.*'
+      - tapOn:
+          text: 'Photo taken.*'
+          index: 0

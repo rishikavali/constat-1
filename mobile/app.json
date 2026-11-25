@@ -8,6 +8,16 @@
     "userInterfaceStyle": "automatic",
     "ios": { "bundleIdentifier": "com.constat.field" },
     "android": { "package": "com.constat.field" },
-    "plugins": ["expo-secure-store"]
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow ConStat to take photos for Work Diary and expense bills.",
+          "photosPermission": "Allow ConStat to attach photos you choose for Work Diary and expense bills.",
+          "microphonePermission": false
+        }
+      ]
+    ]
   }
 }

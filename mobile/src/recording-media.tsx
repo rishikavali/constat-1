@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Image, Platform, TextInput, View } from "react-native";
+import { Image, Keyboard, Platform, TextInput, View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { getDocumentAsync } from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync } from "expo-image-picker";
 import { isAvailableAsync, shareAsync } from "expo-sharing";
+import { Camera, FolderOpen, Images } from "lucide-react-native";
 import type { Attachment, AttachmentDraft } from "../shared/contracts";
 import { errorMessage, type MobileApi } from "./client";
 import { Button, Card, Copy, Sheet, Title, ui, useTheme } from "./ui";
@@ -14,17 +16,35 @@ const removeLocalCopy = (file: File) => {
   try { if (file.uri.startsWith(Paths.cache.uri) && file.exists) file.delete(); } catch { /* Cache eviction can race cleanup. */ }
 };
 
-export async function pickAttachment(bill: boolean): Promise<AttachmentDraft | undefined> {
-  const result = await getDocumentAsync({
-    type: bill ? ["image/*", "application/pdf"] : "image/*",
-    // Android's picker grants read access to the selected URI. Expo Go's picker cache is outside the experience sandbox.
-    copyToCacheDirectory: Platform.OS !== "android",
-  });
-  if (result.canceled) return undefined;
-  const asset = result.assets[0];
+const sources = [
+  { id: "camera", label: "Take photo", icon: Camera },
+  { id: "photos", label: "Choose from Photos", icon: Images },
+  { id: "files", label: "Browse files", icon: FolderOpen },
+] as const;
+export type AttachmentSource = typeof sources[number]["id"];
+
+export async function pickAttachment(source: AttachmentSource, bill: boolean): Promise<AttachmentDraft | undefined> {
+  if (source === "files") {
+    const result = await getDocumentAsync({
+      type: bill ? ["image/*", "application/pdf"] : "image/*",
+      // Android's picker grants read access to the selected URI. Expo Go's picker cache is outside the experience sandbox.
+      copyToCacheDirectory: Platform.OS !== "android",
+    });
+    return result.canceled ? undefined : prepareAttachment(result.assets[0], bill);
+  }
+  if (source === "camera" && !(await requestCameraPermissionsAsync()).granted) {
+    throw new Error("Camera access is off. Enable it in Settings or choose an existing photo.");
+  }
+  // The system Photos picker grants access to the selected image without broad library permissions.
+  const launch = source === "camera" ? launchCameraAsync : launchImageLibraryAsync;
+  const result = await launch({ mediaTypes: ["images"] });
+  return result.canceled ? undefined : prepareAttachment(result.assets[0], bill);
+}
+
+async function prepareAttachment(asset: { uri: string; mimeType?: string; name?: string }, bill: boolean): Promise<AttachmentDraft> {
   const file = new File(asset.uri);
   try {
-    if (asset.mimeType === "application/pdf" || /\.pdf$/i.test(asset.name)) {
+    if (asset.mimeType === "application/pdf" || /\.pdf$/i.test(asset.name ?? "")) {
       if (!bill) throw new Error("Choose a diary photo.");
       if (file.size > maxFileBytes) throw new Error("Choose a PDF no larger than 1 MB.");
       return { id: randomUUID(), caption: "Expense bill", mime: "application/pdf", base64: await file.base64() };
@@ -42,14 +62,19 @@ export async function pickAttachment(bill: boolean): Promise<AttachmentDraft | u
 
 export function AttachmentEditor({ bill, attachments, update, add, disabled, preparing, error }: {
   bill: boolean; attachments: AttachmentDraft[]; update: (items: AttachmentDraft[]) => void;
-  add: () => void; disabled: boolean; preparing: boolean; error?: string;
+  add: (source: AttachmentSource) => void; disabled: boolean; preparing: boolean; error?: string;
 }) {
   const color = useTheme();
+  const [choosingSource, setChoosingSource] = useState(false);
   return <Card>
     <Title small>{bill ? "Expense bill" : "Diary photos"}</Title>
     {bill && <Copy small tone="muted">Choose a photo or a PDF up to 1 MB.</Copy>}
     {attachments.map((item, index) => <View key={item.id} style={ui.stack}>
       <Copy small>{bill ? item.mime === "application/pdf" ? "PDF bill ready" : "Photo bill ready" : "Photo " + (index + 1)}</Copy>
+      {item.mime === "image/jpeg" && item.base64 && <Image testID={"attachment-thumbnail-" + (index + 1)}
+        accessibilityLabel={bill ? "Expense photo preview" : "Preview of photo " + (index + 1)}
+        source={{ uri: "data:image/jpeg;base64," + item.base64 }} resizeMode="cover"
+        style={{ width: 72, height: 72, borderRadius: 7, backgroundColor: color.soft }} />}
       {!bill && <>
         <TextInput accessibilityLabel={"Caption for photo " + (index + 1)} value={item.caption}
           placeholder="Caption (optional)" maxLength={160} editable={!disabled} placeholderTextColor={color.muted}
@@ -58,8 +83,15 @@ export function AttachmentEditor({ bill, attachments, update, add, disabled, pre
         <Button label="Remove photo" kind="text" disabled={disabled} onPress={() => update(attachments.filter(photo => photo.id !== item.id))} />
       </>}
     </View>)}
-    {(bill || attachments.length < 8) && <Button testID="choose-attachment" label={preparing ? "Preparing…" : bill ?
-      attachments.length ? "Replace bill" : "Choose bill" : "Add photo"} disabled={disabled} onPress={add} />}
+    {(bill || attachments.length < 8) && (choosingSource
+      ? <View style={ui.stack}>
+        {sources.map(({ id, label, icon }) => <Button key={id} testID={"attachment-source-" + id} label={label} icon={icon}
+          leading disabled={disabled} onPress={() => { setChoosingSource(false); add(id); }} />)}
+        <Button testID="attachment-source-cancel" label="Cancel" kind="text" subdued disabled={disabled} onPress={() => setChoosingSource(false)} />
+      </View>
+      : <Button testID="choose-attachment" label={preparing ? "Preparing…" : bill ?
+        attachments.length ? "Replace bill" : "Choose bill" : "Add photo"} disabled={disabled}
+        onPress={() => { Keyboard.dismiss(); setChoosingSource(true); }} />)}
     {error && <Copy tone="error">{error}</Copy>}
   </Card>;
 }

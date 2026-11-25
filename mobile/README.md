@@ -163,7 +163,7 @@ This function checks the app’s opaque bearer token for protected routes. Its S
 
 The EAS profiles are `staging-apk` for an installable Android APK, `staging-simulator` for an iOS simulator build, and `staging-testflight` for a signed iPhone archive. To build locally, prebuild in a clean checkout with `CONSTAT_APP_VARIANT=staging` and `EXPO_PUBLIC_CONSTAT_API_URL` set to the URL in `staging.json`. Build the native Release configuration in Gradle or Xcode. Use the same private staging key to sign Android updates. Build for the iOS Simulator with `CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=-` so Xcode embeds the simulator’s Keychain entitlement. TestFlight requires an Apple Developer team authorized to sign `com.constat.field.staging`.
 
-The native QA runner can install an already-built APK or iOS simulator `.app` and test it directly, with Metro stopped. Use a private JSON fixture file with an `android` and/or `ios` entry. Each entry has a disposable `constat-mobile-staging-…@example.test` account (`email`, `password`) and the IDs of its writable `north` and view-only `south` staging sites. Enable Work Diary and Site Issues. Seed one South issue titled “QA South fence check”. Start with an unused North day since Work Diary allows one entry per site and day. Use only a sample JPEG for the photo check.
+The native QA runner can install an already-built APK or iOS simulator `.app` and test it directly, with Metro stopped. Use a private JSON fixture file with an `android` and/or `ios` entry. Each entry has a disposable `constat-mobile-staging-…@example.test` account (`email`, `password`) and the IDs of its writable `north` and view-only `south` staging sites. Enable Work Diary and Site Issues. Seed one South issue titled “QA South fence check”. Leave today or yesterday free in the North Work Diary. Use only a sample JPEG, which the runner makes available in both Photos and Files.
 
 ~~~sh
 CONSTAT_STAGING_NATIVE_QA_FILE=/path/to/private/fixtures.json \
@@ -171,4 +171,4 @@ CONSTAT_STAGING_QA_PHOTO=/path/to/sample.jpg \
   npm run qa:native -- --platform android --standalone /path/to/ConStat-Staging.apk
 ~~~
 
-Use `--platform ios` and the path to the simulator `.app` for the iOS run. It uses AXe to select the JPEG in native Files and Maestro to save, reopen and display the attachment in ConStat.
+Use `--platform ios` and the path to the simulator `.app` for the iOS run. It uses AXe for the iOS system pickers. Both runs verify the thumbnails before saving and reopen both attachments in ConStat.

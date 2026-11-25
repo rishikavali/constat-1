@@ -18,9 +18,7 @@ appId: ${MAESTRO_APP_ID}
       FIELD: description
       VALUE: Native QA expense bill
       KEYBOARD_SCREENSHOT: expense-keyboard
-- scrollUntilVisible:
-    element:
-      id: choose-attachment
-    direction: DOWN
-- tapOn:
-    id: choose-attachment
+- runFlow:
+    file: _attachment-source.yaml
+    env:
+      SOURCE: files

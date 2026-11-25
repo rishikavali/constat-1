@@ -6,7 +6,7 @@ import { errorMessage, MobileApi, useResource } from "./client";
 import { DateBar, DateChoice, formatDay } from "./dates";
 import { useDraftSave } from "./draft";
 import { FieldInput, displayField, OptionSheet } from "./fields";
-import { AttachmentEditor, pickAttachment, SavedAttachments } from "./recording-media";
+import { AttachmentEditor, pickAttachment, SavedAttachments, type AttachmentSource } from "./recording-media";
 import { matchesRegister, RegisterHeader, RegisterTable, RegisterToolbar, WorkspaceFootnote } from "./register";
 import { Button, Card, Copy, Failure, FieldLabel, FormActions, Loading, Notice, Page, Title, ui } from "./ui";
 
@@ -99,14 +99,14 @@ function Editor({ api, site, today, form, entry, onGuard, onSaved, back }: Props
   const { saving, error, setError } = submission;
   const disabled = saving || preparing;
 
-  async function attach() {
+  async function attach(source: AttachmentSource) {
     if (preparingNow.current || saving) return;
     preparingNow.current = true;
     onGuard(dirty, true);
     setPreparing(true);
     setError(undefined);
     try {
-      const selected = await pickAttachment(form.attachmentMode === "bill");
+      const selected = await pickAttachment(source, form.attachmentMode === "bill");
       if (selected) setAttachments(current => form.attachmentMode === "bill" ? [selected] : [...current, selected]);
     } catch (cause) { setError({ message: errorMessage(cause), field: "attachments" }); }
     finally { setPreparing(false); preparingNow.current = false; }
@@ -141,7 +141,7 @@ function Editor({ api, site, today, form, entry, onGuard, onSaved, back }: Props
       {form.stock && <Copy small tone="muted">Available for this entry · {number.format(form.stock.available)} {form.stock.unit}</Copy>}
     </Card>
     {form.attachmentMode && <AttachmentEditor bill={form.attachmentMode === "bill"} attachments={attachments}
-      update={setAttachments} add={() => void attach()} disabled={disabled} preparing={preparing}
+      update={setAttachments} add={source => void attach(source)} disabled={disabled} preparing={preparing}
       error={error?.field === "attachments" ? error.message : undefined} />}
   </Page>;
 }

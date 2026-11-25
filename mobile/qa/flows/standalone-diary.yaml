@@ -1,15 +1,11 @@
 appId: ${MAESTRO_APP_ID}
-name: Save a staging diary entry and reopen its photo
+name: Save a staging diary entry and reopen both photos
 ---
-- extendedWaitUntil:
-    visible: Photo 1
-    timeout: 20000
 - scrollUntilVisible:
-    element: Caption for photo 1
+    element:
+      id: attachment-thumbnail-2
     direction: DOWN
-- tapOn: Caption for photo 1
-- inputText: QA progress photo
-- runFlow: _dismiss-keyboard.yaml
+- takeScreenshot: files-photo-preview
 - runFlow: _save-record.yaml
 - tapOn:
     id: detail-back
@@ -25,13 +21,23 @@ name: Save a staging diary entry and reopen its photo
     point: "15%,50%"
 - assertVisible: ${MAESTRO_DIARY_TEXT}
 - scrollUntilVisible:
-    element: QA progress photo
+    element: View photo 1
     direction: DOWN
-- tapOn: QA progress photo
+- tapOn: View photo 1
 - extendedWaitUntil:
     visible:
       id: sheet-close
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 2000
-- takeScreenshot: standalone-diary-photo
+- takeScreenshot: saved-library-photo
+- tapOn:
+    id: sheet-close
+- tapOn: View photo 2
+- extendedWaitUntil:
+    visible:
+      id: sheet-close
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: saved-files-photo

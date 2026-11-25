@@ -332,17 +332,32 @@ function pickerHas(element: PickerElement, matches: (item: PickerElement) => boo
   return matches(element) || !!element.children?.some(child => pickerHas(child, matches));
 }
 
+function iosPickerAt(id: string, x: number, y: number): PickerElement | undefined {
+  const response = tryCommand(axe, ["describe-ui", "--minimal-keys", "--point", x + "," + y, "--udid", id]);
+  return response ? JSON.parse(response) as PickerElement : undefined;
+}
+
+async function pickIosLibraryPhoto(device: Awaited<ReturnType<typeof iosDevice>>) {
+  // PHPicker’s remote elements are available to AXe’s hit-test, outside the app’s tree.
+  await waitFor("The iOS photo library", () => {
+    const collections = iosPickerAt(device.id, 245, 100);
+    return collections && pickerHas(collections, item => /\bCollections\b/.test(item.AXLabel ?? ""));
+  }, 15_000);
+  const banner = iosPickerAt(device.id, 172, 162);
+  const hasBanner = banner && pickerHas(banner, item => (item.AXLabel ?? "").includes("Private Access"));
+  // simctl imports the new sample first in the grid. The privacy banner shifts the grid down.
+  const y = hasBanner ? "368" : "210";
+  device.screenshot(join(activeRun, "ios-photo-library.png"));
+  command(axe, ["tap", "-x", "65", "-y", y, "--udid", device.id]);
+}
+
 async function pickIosDocument(device: Awaited<ReturnType<typeof iosDevice>>, name: string) {
   const id = device.id;
-  const at = (x: number, y: number): PickerElement | undefined => {
-    const response = tryCommand(axe, ["describe-ui", "--minimal-keys", "--point", x + "," + y, "--udid", id]);
-    return response ? JSON.parse(response) as PickerElement : undefined;
-  };
   const tap = (x: number, y: number) => command(axe, ["tap", "-x", String(x), "-y", String(y), "--udid", id]);
   // The remote Files view is outside Maestro’s app tree. Hit-test the picker before sending
   // input so these simulator-specific points cannot type into the underlying form.
   await waitFor("The iOS Files search field", () => {
-    const search = at(100, 154);
+    const search = iosPickerAt(id, 100, 154);
     return search && pickerHas(search, item => item.type === "SearchField" || item.AXLabel === "Search");
   }, 15_000);
   device.screenshot(join(activeRun, "ios-files-picker.png"));
@@ -350,7 +365,7 @@ async function pickIosDocument(device: Awaited<ReturnType<typeof iosDevice>>, na
   await pause(700);
   command(axe, ["type", name, "--udid", id]);
   await waitFor("The disposable file in iOS Files search", () => {
-    const cell = at(70, 331);
+    const cell = iosPickerAt(id, 70, 331);
     return cell && pickerHas(cell, item => item.AXLabel?.includes(name) === true || item.AXUniqueId?.includes(name) === true);
   }, 50_000);
   device.screenshot(join(activeRun, "ios-files-search.png"));
@@ -532,13 +547,18 @@ async function runStandalone(binary: string) {
   const filename = photoName + ".jpg";
   if (android) {
     android.call(["install", "-r", binary], 180_000);
-    const path = "/sdcard/Download/" + filename;
-    android.call(["push", photo, path]);
-    cleanups.push(() => { android.call(["shell", "rm", "-f", path]); });
-    android.call(["shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file://" + path]);
+    android.call(["shell", "mkdir", "-p", "/sdcard/DCIM/Camera"]);
+    for (const path of ["/sdcard/Download/" + filename, "/sdcard/DCIM/Camera/" + filename]) {
+      android.call(["push", photo, path]);
+      cleanups.push(() => { android.call(["shell", "rm", "-f", path]); });
+      android.call(["shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file://" + path]);
+    }
+    await waitFor("The sample image in Android Photos", () => android.call(["shell", "content", "query", "--uri",
+      "content://media/external/images/media", "--projection", "_display_name"]).includes(filename), 12_000);
   } else {
     command(xcrun, ["simctl", "install", device.id, binary], { timeout: 180_000 });
     installIosDocument(device.id, filename, readFileSync(photo));
+    command(xcrun, ["simctl", "addmedia", device.id, photo]);
   }
   cleanups.push(stop);
   const values = {
@@ -550,6 +570,8 @@ async function runStandalone(binary: string) {
     await runFlow(device.id, "standalone-sign-in", values);
     launch();
     await runFlow(device.id, "resume-site-switch", values);
+    await runFlow(device.id, "standalone-diary-library", values);
+    if (ios) await pickIosLibraryPhoto(ios);
     await runFlow(device.id, "standalone-diary-picker", values);
     if (ios) await pickIosDocument(ios, photoName);
     await runFlow(device.id, "standalone-diary", values);
