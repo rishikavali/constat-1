@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(32);
+select plan(33);
 
 insert into auth.users (
   instance_id,
@@ -109,53 +109,79 @@ select lives_ok(
   $$select public.ensure_my_profile()$$,
   'profile repair RPC is idempotent for the authenticated user'
 );
+reset role;
+
+-- Seed owners through the verified registration workflow. Evidence and
+-- provider identifiers are synthetic and remain inside this test transaction.
+create function pg_temp.register_paid_company(owner_id uuid, owner_email text, company_name text)
+returns uuid language plpgsql as $$
+declare
+  checkout_id uuid := gen_random_uuid();
+  reference text := replace(checkout_id::text, '-', '');
+  checkout public.registration_checkouts%rowtype;
+  facts jsonb;
+  starts bigint := floor(extract(epoch from clock_timestamp()))::bigint;
+begin
+  perform public.reserve_registration_checkout(checkout_id, owner_email, company_name,
+    'First paid site', 'Local QA', null, 'test', 'plan_Phase2Sql', owner_id);
+  perform public.bind_registration_checkout(checkout_id, 'sub_' || reference);
+  select * into strict checkout from public.registration_checkouts where id = checkout_id;
+  facts := jsonb_build_object(
+    'binding', jsonb_build_object('subscription', checkout.subscription_id, 'plan', checkout.plan_id,
+      'quantity', 1, 'company', checkout.organization_id, 'actor', owner_id, 'link', checkout.link_id,
+      'sites_digest', encode(sha256(convert_to(checkout.project_id::text, 'UTF8')), 'hex')),
+    'plan', jsonb_build_object('period', 'monthly', 'interval', 1, 'amount', 299900, 'currency', 'INR'),
+    'invoice', jsonb_build_object('id', 'inv_' || reference, 'subscription', checkout.subscription_id,
+      'payment', 'pay_' || reference, 'status', 'paid', 'amount', 299900, 'paid', 299900, 'due', 0,
+      'currency', 'INR', 'quantity', 1, 'unit_amount', 299900, 'line_type', 'plan', 'line_count', 1,
+      'start', starts, 'end', starts + 30 * 86400),
+    'payment', jsonb_build_object('id', 'pay_' || reference, 'invoice', 'inv_' || reference,
+      'amount', 299900, 'currency', 'INR', 'status', 'captured', 'captured', true, 'refunded', 0),
+    'subscription_status', 'active', 'paid_count', 1);
+  perform public.verify_registration_payment(checkout_id, facts, clock_timestamp());
+  perform public.claim_registration_checkout(checkout_id, owner_id, facts, clock_timestamp());
+  return checkout.organization_id;
+end;
+$$;
+
+select set_config('request.jwt.claim.role', 'service_role', true);
+set local role service_role;
 select lives_ok(
-  $$select public.create_organization_with_owner('Alpha Construction')$$,
-  'authenticated user can atomically create their first company'
+  $$select set_config('fixture.alpha_company', pg_temp.register_paid_company(
+    '10000000-0000-0000-0000-000000000001', 'owner-alpha@example.test', 'Alpha Construction')::text, true)$$,
+  'the registration backend atomically creates the first paid company'
 );
 reset role;
 
 select is(
   (
     select count(*)
-    from public.organization_memberships membership
-    join public.organizations organization on organization.id = membership.organization_id
-    where organization.name = 'Alpha Construction'
-      and membership.profile_id = '10000000-0000-0000-0000-000000000001'
-      and membership.role = 'super_admin'
-      and membership.status = 'approved'
+    from public.organization_memberships
+    where organization_id = current_setting('fixture.alpha_company', true)::uuid
+      and profile_id = '10000000-0000-0000-0000-000000000001'
+      and role = 'super_admin'
+      and status = 'approved'
   ),
   1::bigint,
-  'company creation gives its creator one approved Super Admin membership'
+  'paid registration gives its creator one approved Super Admin membership'
 );
 
-select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
-select set_config(
-  'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated"}',
-  true
-);
-set local role authenticated;
+set local role service_role;
 select throws_ok(
-  $$select public.create_organization_with_owner('Duplicate Company')$$,
-  '23505',
-  'This account already belongs to a company.',
-  'the same user cannot race or repeat company onboarding'
+  $$select pg_temp.register_paid_company(
+    '10000000-0000-0000-0000-000000000001', 'owner-alpha@example.test', 'Duplicate Company')$$,
+  '42501',
+  'This account cannot start a new company checkout.',
+  'the same account cannot start a second company registration'
 );
-reset role;
-
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', true);
-select set_config(
-  'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated"}',
-  true
-);
-set local role authenticated;
 select lives_ok(
-  $$select public.create_organization_with_owner('Bravo Construction')$$,
-  'a separate user can create an isolated company'
+  $$select set_config('fixture.bravo_company', pg_temp.register_paid_company(
+    '10000000-0000-0000-0000-000000000002', 'owner-bravo@example.test', 'Bravo Construction')::text, true)$$,
+  'a separate confirmed user can register an isolated paid company'
 );
 reset role;
+select set_config('request.jwt.claim.role', 'authenticated', true);
 
 insert into public.organization_memberships (
   organization_id,
@@ -177,7 +203,7 @@ select
   '10000000-0000-0000-0000-000000000001',
   '10000000-0000-0000-0000-000000000001'
 from public.organizations organization
-where organization.name = 'Alpha Construction';
+where organization.id = current_setting('fixture.alpha_company', true)::uuid;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
 select set_config(
@@ -199,7 +225,7 @@ select lives_ok(
     'Pune',
     current_date, true
     from public.organizations
-    where name = 'Alpha Construction'
+    where id = current_setting('fixture.alpha_company', true)::uuid
   $$,
   'Super Admin can create a project in their company'
 );
@@ -216,7 +242,7 @@ select lives_ok(
     'Pune',
     current_date, true
     from public.organizations
-    where name = 'Alpha Construction'
+    where id = current_setting('fixture.alpha_company', true)::uuid
   $$,
   'Super Admin can create another project in their company'
 );
@@ -242,7 +268,7 @@ select lives_ok(
     'Surat',
     current_date, true
     from public.organizations
-    where name = 'Bravo Construction'
+    where id = current_setting('fixture.bravo_company', true)::uuid
   $$,
   'the other company owner can create their own project'
 );
@@ -301,8 +327,15 @@ select ok(
     'anon',
     'public.create_organization_with_owner(text)',
     'execute'
+  ) and not has_function_privilege(
+    'anon', 'public.claim_registration_checkout(uuid,uuid,jsonb,timestamptz)', 'execute'
   ),
-  'anonymous users cannot execute company onboarding'
+  'anonymous users cannot execute the old or current company onboarding RPCs'
+);
+select ok(
+  not has_function_privilege('authenticated', 'public.create_organization_with_owner(text)', 'execute')
+  and not has_function_privilege('authenticated', 'public.claim_registration_checkout(uuid,uuid,jsonb,timestamptz)', 'execute'),
+  'browser users cannot provision an unpaid company or claim a payment directly'
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
@@ -319,7 +352,7 @@ select is(
 );
 select is(
   (select count(*) from public.projects),
-  2::bigint,
+  3::bigint,
   'Alpha Super Admin can read every project in Alpha company'
 );
 select is(
@@ -332,7 +365,7 @@ select throws_ok(
     insert into public.projects (
       organization_id, name, site_name, location, start_date
     ) values (
-      (select organization_id from public.projects where id = '20000000-0000-0000-0000-000000000003'),
+      current_setting('fixture.bravo_company', true)::uuid,
       'Cross tenant project',
       'Blocked',
       'Blocked',
@@ -438,7 +471,7 @@ select is(
 );
 select is(
   (select count(*) from public.projects),
-  1::bigint,
+  2::bigint,
   'Bravo owner can read only Bravo projects'
 );
 select is(
@@ -453,6 +486,7 @@ select is(
     select count(*)
     from public.audit_events
     where table_name in ('organizations', 'organization_memberships', 'projects')
+      and action = 'insert'
       and actor_id in (
         '10000000-0000-0000-0000-000000000001',
         '10000000-0000-0000-0000-000000000002',
@@ -460,7 +494,7 @@ select is(
         '10000000-0000-0000-0000-000000000004'
       )
   ),
-  8::bigint,
+  10::bigint,
   'company, membership and project creation is captured in the audit log'
 );
 
