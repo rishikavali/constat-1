@@ -60,5 +60,26 @@ update public.project_memberships set view_work_values=false where project_id=:'
 select set_config('request.jwt.claims',jsonb_build_object('sub',:'employee_a','role','authenticated')::text,true);
 select pg_temp.assert((select count(*)=0 from public.work_item_rate_events),
   'revocation immediately blocks the direct rate query');
+select pg_temp.rejects(format(
+  'select public.save_work_item_with_rate(%L,%L,%L,%L,%L,%L,%L,%L,null,null,%L,%L,30)',
+  :'site_a',:'item_a','Unauthorized edit','',:'work_fields','Daily Work','active','edit','activity','m³'),'42501');
+select set_config('request.jwt.claims',jsonb_build_object('sub',:'owner','role','authenticated')::text,true);
+select updated_at metric_revision from public.custom_tracking_definitions where id=:'item_a' \gset
+select updated_at workspace_revision from public.project_tracking_workspaces where project_id=:'site_a' \gset
+select pg_temp.rejects(format(
+  'select public.save_work_item_with_rate(%L,%L,%L,%L,%L,%L,%L,%L,%L,%L,%L,%L,-1)',
+  :'site_a',:'item_a','Failed edit','',:'work_fields','Daily Work','active','edit',
+  :'metric_revision',:'workspace_revision','activity','m³'),'23514');
+select pg_temp.assert(
+  (select name='Earthwork' and updated_at=:'metric_revision'::timestamptz from public.custom_tracking_definitions where id=:'item_a'),
+  'invalid rate rolls back the item edit');
+select pg_temp.assert((select count(*)=1 from public.work_item_rate_events where definition_id=:'item_a'),
+  'failed edit adds no rate event');
+select public.save_work_item_with_rate(:'site_a',:'item_a','Renamed work','',:'work_fields',
+  'Daily Work','active','edit',:'metric_revision',:'workspace_revision','activity','m³',0);
+select pg_temp.assert((select name='Renamed work' from public.custom_tracking_definitions where id=:'item_a'),
+  'combined save updates the item name');
+select pg_temp.assert((select array_agg(rate order by effective_at) = array[25,0]::numeric[]
+  from public.work_item_rate_events where definition_id=:'item_a'), 'combined save retains the previous rate and records a valid zero');
 reset role;
 rollback;

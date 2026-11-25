@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { MouseEvent } from "react";
 import { type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/custom-tracking";
 import { money, number } from "@/lib/format";
-import { workItemCurrentRate, workItemPricedTotalsForRange, workItemTotalsForRange, workItemUnit,
+import { workItemPricedTotalsForRange, workItemRatesForSite, workItemTotalsForRange, workItemUnit,
   type WorkItemRateEvent } from "@/lib/work-sheet";
 import { SummaryRecordLink } from "./summary-register-link";
 
@@ -22,12 +22,13 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
   onOpenItem?: (id: string) => void; compactWorkSheet?: boolean;
   linkRows?: boolean;
 }) {
+  const rateFor = workItemRatesForSite(canViewValues ? rateEvents : [], items[0]?.definition.projectId ?? "");
   const rows = items.map(item => {
-    const priced = canViewValues ? workItemPricedTotalsForRange(item.definition, entries, rateEvents, from, to) : [];
+    const priced = canViewValues ? workItemPricedTotalsForRange(item.definition, entries, rateFor, from, to) : [];
     const plain = !canViewValues ? workItemTotalsForRange(item.definition, entries, from, to) : [];
     const unit = workItemUnit(item.definition);
     const lines: Line[] = canViewValues
-      ? priced.length ? priced : [{ unit, quantity: null, rate: workItemCurrentRate(rateEvents, item.definition.id, unit) ?? null, value: null }]
+      ? priced.length ? priced : [{ unit, quantity: null, rate: rateFor(item.definition.id, unit) ?? null, value: null }]
       : plain.length ? plain.map(row => ({ ...row, rate: null, value: null })) : [{ unit, quantity: null, rate: null, value: null }];
     return { item, lines };
   });

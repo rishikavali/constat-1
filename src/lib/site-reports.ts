@@ -101,7 +101,7 @@ export function prepareSiteReport(context: RegisterReportContext, request: Repor
   const authorized = siteReportOptions(db, projectId, viewIds, canViewSummaries).find(item => item.id === request.id);
   if (!authorized) return null;
   const site = `${project.name} — ${project.location}`;
-  if (authorized.id === "daily") return prepareDailySiteReport(db, projectId, request.from, viewIds, context.fleetNames);
+  if (authorized.id === "daily") return prepareDailySiteReport(db, projectId, request.from, viewIds, context.fleetNames, context.canViewWorkValues);
 
   const dataset = registerReportData(context, authorized.id, request);
   const choice = dataset.choices?.find(row => row.id === request.filterId);
@@ -140,8 +140,8 @@ export function prepareSiteReport(context: RegisterReportContext, request: Repor
 }
 
 export function prepareDailySiteReport(db: Database, projectId: string, day: string, viewIds: readonly string[] | null,
-  fleetNames?: ReadonlyMap<string, string>) {
-  const { measures, ...report } = dailySiteOperationalReport(db, projectId, day, viewIds, fleetNames);
+  fleetNames?: ReadonlyMap<string, string>, canViewWorkValues = false) {
+  const { measures, ...report } = dailySiteOperationalReport(db, projectId, day, viewIds, fleetNames, canViewWorkValues);
   const usageLabels = new Set(["Recorded hours", "Recorded distance", "Recorded usage", "Machines used"]);
   const usageMeasures = measures.filter(measure => usageLabels.has(measure.label));
   const usageTotals = usageMeasures.length ? usageReportTotals(usageMeasures) : [];

@@ -6,7 +6,7 @@ import { csvReport } from "@/lib/operational-report";
 import { machineryUsageTotals } from "@/lib/machinery-usage";
 import { createSeed, createDemoSeed } from "@/lib/seed";
 import { prepareSiteReport, siteReportOptions, type ReportRequest } from "@/lib/site-reports";
-import { workItemCurrentRate } from "@/lib/work-sheet";
+import { workItemPricedTotalsForRange, workItemRatesForSite } from "@/lib/work-sheet";
 
 const site = DEMO_PROJECT_ID;
 const request = (id: string, overrides: Partial<ReportRequest> = {}): ReportRequest => ({
@@ -87,21 +87,38 @@ describe("Data Management reports", () => {
     ]);
   });
 
-  it("rejects ungranted reports and never includes work valuations in quantity exports", () => {
+  it("exports the latest site and unit valuation only with the separate rates grant", () => {
     const db = createDemoSeed("", "");
     const definition = db.customTrackingDefinitions.find(row => row.id === "demo-earth-work")!;
     const context = { db, projectId: site, viewIds: [`custom:${definition.id}`] };
-    expect(workItemCurrentRate(db.workItemRateEvents, definition.id, "m³")).toBe(285);
     expect(siteReportOptions(db, site, context.viewIds, true).map(option => option.id)).toEqual(["daily", "work-log"]);
     expect(siteReportOptions(db, site, context.viewIds, false).map(option => option.id)).toEqual(["work-log"]);
     expect(prepareSiteReport(context, request("daily"))).toBeNull();
     expect(prepareSiteReport(context, request("accounts"))).toBeNull();
     expect(prepareSiteReport(context, request("work-log", { filterId: "outside-site" }))?.report.recordCount).toBe(0);
-    const result = prepareSiteReport(context, request("work-log", { from: shiftDay(today(), -3), to: today(),
-      filterId: definition.id }))!;
+    const from = shiftDay(today(), -3);
+    const to = today();
+    const work = request("work-log", { from, to, filterId: definition.id });
+    const result = prepareSiteReport(context, work)!;
     expect(result.report.recordCount).toBe(2);
     expect(result.totals.map(({ label, value }) => [label, value])).toEqual([["Quantity executed", "31.5 m³"]]);
     expect(csvReport(result.report)).not.toMatch(/285|₹|Rate|Value/);
+    db.workItemRateEvents.push({ ...db.workItemRateEvents[0], id: "qa-latest-rate", rate: 250,
+      effectiveAt: `${today()}T23:59:59.000Z` });
+    const valued = prepareSiteReport({ ...context, canViewWorkValues: true }, work)!;
+    const [summary] = workItemPricedTotalsForRange(definition, db.customTrackingEntries,
+      workItemRatesForSite(db.workItemRateEvents, site), from, to);
+    expect(summary.value).toBe(7875);
+    expect(valued.totals.map(({ label, value }) => [label, value])).toEqual([
+      ["Quantity executed", "31.5 m³"], ["Total value of work recorded", "₹7,875"],
+    ]);
+    expect(valued.report.sections[0].rows.map(row => row.slice(-2))).toEqual([["₹250", "₹3,000"], ["₹250", "₹4,875"]]);
+    expect(csvReport(valued.report)).toContain('"Total value of work recorded","₹7,875"');
+    expect(csvReport(prepareSiteReport(context, work)!.report)).not.toContain("₹250");
+    const daily = prepareSiteReport({ ...context, canViewWorkValues: true }, request("daily", { from: to }), true)!;
+    expect(daily.totals).toContainEqual(expect.objectContaining({ label: "Total value of work recorded", value: "₹3,000" }));
+    const quantityOnly = prepareSiteReport(context, request("daily", { from: to }), true)!;
+    expect(csvReport(quantityOnly.report)).not.toContain("₹");
   });
 
   it("uses the selected employee's saved marks and distinguishes an unmarked day", () => {

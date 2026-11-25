@@ -3234,16 +3234,15 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
 .sidebar-work-item-search-results a { display: flex; align-items: center; justify-content: space-between; min-height: 36px; gap: 8px; border-radius: 6px; padding: 7px 8px; color: var(--foreground); text-decoration: none; overflow-wrap: anywhere; }
 .sidebar-work-item-search-results a:hover, .sidebar-work-item-search-results a:focus-visible { background: var(--surface); }
 .sidebar-work-item-search-results small { color: var(--muted); white-space: nowrap; }
-.work-item-records-modal { max-width: 860px; }
-.work-item-records-modal .work-item-sheet-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
-.work-item-records-modal .work-item-sheet-heading h3 { margin: 0; font-size: 16px; }
-.work-item-remove-action { display: block; margin-top: 18px; border: 0; padding: 4px 0; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; font: inherit; font-size: 13px; cursor: pointer; }
-.work-item-remove-action:focus-visible { outline: 2px solid var(--foreground); outline-offset: 3px; }
+.work-sheet-page .work-sheet-tabs { margin-bottom: 12px; }
+.work-sheet-items-table .workspace-table { table-layout: fixed; }
+.work-sheet-items-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
+.work-sheet-items-table th:first-child { width: 50%; }
+.work-item-secondary-actions { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.work-item-secondary-actions button { min-height: 36px; color: var(--muted); }
+.work-item-secondary-actions button:disabled { opacity: .55; cursor: default; }
 .work-sheet-value-footer { display: flex; justify-content: space-between; gap: 14px; margin-top: 14px; padding: 12px 9px; border-top: 1px solid var(--border); font-size: 13px; }
 .work-sheet-value-footer strong { font-variant-numeric: tabular-nums; }
-.work-item-valuation { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; }
-.work-item-valuation > strong { display: block; margin-bottom: 6px; }
-.work-item-valuation p { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 7px 0; border-top: 1px solid var(--border); }
 @media (max-width: 600px) {
   .stores-checklist-page .page-heading { flex-wrap: wrap; gap: 12px; }
   .stores-heading-actions { width: 100%; justify-content: flex-start; }

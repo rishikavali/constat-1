@@ -9,13 +9,13 @@ import { visibleWorkItems } from "@/lib/work-item-selection";
 import { isWorkspaceSiteId } from "@/lib/workspace-access";
 import { readAllRows } from "./read-all";
 import { attendanceFromRow, customDefinitionFromRow, customEntryFromRow, labourFromRow,
-  trackingWorkspaceFromRow, versionedEntryFromRow } from "./operations";
+  trackingWorkspaceFromRow, versionedEntryFromRow, workItemRateEventFromRow } from "./operations";
 import { machineFromRow } from "./machinery";
 
 const dailyMetrics = ["attendance", "labour", "daily-machinery-usage", "daily-work-notes"];
 
 /** Load the permitted date with the caller's RLS identity. The API only sends
- * the derived card or report, never this database subset or work rate data. */
+ * the derived card or report. Rates are read for permitted reports only. */
 export async function readDailySite(supabase: SupabaseClient<Database>, actorId: string, siteId: string, day: string, forReport: boolean) {
   const project = await supabase.from("projects").select("*").eq("id", siteId).maybeSingle();
   if (project.error) throw project.error;
@@ -38,6 +38,7 @@ export async function readDailySite(supabase: SupabaseClient<Database>, actorId:
   }
 
   let viewIds: readonly string[] | null = null;
+  let canViewWorkValues = forReport && membership.data.role === "super_admin";
   if (membership.data.role !== "super_admin") {
     const assignment = await supabase.from("project_memberships").select("*")
       .eq("organization_id", companyId).eq("project_id", siteId).eq("profile_id", actorId)
@@ -45,13 +46,14 @@ export async function readDailySite(supabase: SupabaseClient<Database>, actorId:
     if (assignment.error) throw assignment.error;
     if (!assignment.data) return null;
     viewIds = employeeViewMetricIds([assignment.data], companyId, siteId, actorId);
+    canViewWorkValues = forReport && assignment.data.view_work_values;
   }
   const db = emptyDatabase();
   db.projects = [{ id: site.id, companyId, name: site.name, siteName: site.site_name, location: site.location,
     description: site.description ?? "", startDate: site.start_date ?? "", nextAccountNumber: 1,
     status: site.status === "completed" ? "Completed" : site.status === "on_hold" ? "On Hold" : "Active",
     createdAt: site.created_at, updatedAt: site.updated_at }];
-  if (viewIds?.length === 0) return { db, viewIds };
+  if (viewIds?.length === 0) return { db, viewIds, canViewWorkValues };
 
   const customIds = viewIds?.filter(metric => metric.startsWith("custom:")).map(metric => metric.slice(7)).filter(isWorkspaceSiteId);
   const [workspace, definitions] = await Promise.all([
@@ -68,7 +70,7 @@ export async function readDailySite(supabase: SupabaseClient<Database>, actorId:
   const allowedMetrics = permittedTrackingItems(workspaceTrackingItems(db, siteId), viewIds).map(metric => metric.id);
   const allowedDaily = dailyMetrics.filter(metric => allowedMetrics.includes(metric));
   const workItems = visibleWorkItems(db, siteId, viewIds).map(item => item.definition.id);
-  const [entries, attendance, labour, work] = await Promise.all([
+  const [entries, attendance, labour, work, rates] = await Promise.all([
     allowedDaily.length ? readAllRows((from, to) => supabase.from("default_tracking_entries").select("*", { count: "exact" })
       .eq("organization_id", companyId).eq("project_id", siteId).eq("record_date", day)
       .in("metric_id", allowedDaily).order("id").range(from, to)) : { data: [] },
@@ -79,19 +81,24 @@ export async function readDailySite(supabase: SupabaseClient<Database>, actorId:
     workItems.length ? readAllRows((from, to) => supabase.from("custom_tracking_entries").select("*", { count: "exact" })
       .eq("organization_id", companyId).eq("project_id", siteId).eq("record_date", day)
       .in("definition_id", workItems).order("id").range(from, to)) : { data: [] },
+    canViewWorkValues && workItems.length ? readAllRows((from, to) => supabase.from("work_item_rate_events").select("*", { count: "exact" })
+      .eq("organization_id", companyId).eq("project_id", siteId)
+      .in("definition_id", workItems).order("id").range(from, to)) : { data: [], error: null },
   ]);
+  if (rates.error) throw rates.error;
   db.defaultTrackingEntries = entries.data.map(versionedEntryFromRow);
   db.attendance = attendance.data.map(attendanceFromRow);
   db.labour = labour.data.map(labourFromRow);
   db.customTrackingEntries = work.data.map(customEntryFromRow);
+  db.workItemRateEvents = rates.data.map(workItemRateEventFromRow);
 
   const machineIds = [...new Set(db.defaultTrackingEntries.filter(row => row.metricId === "daily-machinery-usage")
     .map(row => row.values.machineId).filter(isWorkspaceSiteId))];
-  if (!machineIds.length) return { db, viewIds };
+  if (!machineIds.length) return { db, viewIds, canViewWorkValues };
   if (viewIds !== null && !viewIds.includes("machinery")) {
     // A usage grant already permits these fleet names, without exposing machine records.
     const { data } = await supabase.rpc("daily_usage_fleet", { target_project_id: siteId }).in("id", machineIds);
-    return { db, viewIds, fleetNames: new Map(data?.map(row => [row.id, row.name])) };
+    return { db, viewIds, canViewWorkValues, fleetNames: new Map(data?.map(row => [row.id, row.name])) };
   }
   const [machines, machineEntries] = await Promise.all([
     readAllRows((from, to) => supabase.from("machines").select("*", { count: "exact" })
@@ -102,5 +109,5 @@ export async function readDailySite(supabase: SupabaseClient<Database>, actorId:
   ]);
   db.machines = machines.data.map(machineFromRow);
   db.defaultTrackingEntries.push(...machineEntries.data.map(versionedEntryFromRow));
-  return { db, viewIds };
+  return { db, viewIds, canViewWorkValues };
 }

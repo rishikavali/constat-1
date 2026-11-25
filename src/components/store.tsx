@@ -73,6 +73,7 @@ import {
   saveCloudRecord,
   storeItemFromRow,
   storeUsageFromRow,
+  workItemRateEventFromRow,
   type CloudCollection,
   type CloudDomain,
   type CloudDomainData,
@@ -158,7 +159,7 @@ type ContextValue = {
     definition: CustomTrackingDefinition,
     group: TrackingGroup,
     revision: TrackingMetricRevision,
-    initialRate?: { unit: string; rate: number },
+    workRate?: { unit: string; rate: number },
   ) => Promise<void>;
   setWorkItemRate: (projectId: string, definitionId: string, unit: string, rate: number) => Promise<void>;
   deleteOperationalRecord: (
@@ -1231,8 +1232,7 @@ export function StoreProvider({
               customDefinitionFromRow,
             ),
             customTrackingEntries: (entries.data ?? []).map(customEntryFromRow),
-            workItemRateEvents: (rateEvents.data ?? []).map(row => ({ id: row.id, projectId: row.project_id,
-              definitionId: row.definition_id, unit: row.unit, rate: Number(row.rate), effectiveAt: row.effective_at })),
+            workItemRateEvents: (rateEvents.data ?? []).map(workItemRateEventFromRow),
             trackingWorkspaces: (trackingWorkspace.data ?? []).map(
               trackingWorkspaceFromRow,
             ),
@@ -1520,15 +1520,14 @@ export function StoreProvider({
     definition: CustomTrackingDefinition,
     group: TrackingGroup,
     revision: TrackingMetricRevision,
-    initialRate?: { unit: string; rate: number },
+    workRate?: { unit: string; rate: number },
   ) {
     if (modeRef.current === "demo") {
-      if (initialRate && (auth.getSnapshot().user?.role !== "super_admin" ||
+      if (workRate && (auth.getSnapshot().user?.role !== "super_admin" ||
         definition.projectId !== resolveDemoProjectSelection(repo.getSnapshot(), selectionRef.current)))
         throw new Error("Only the selected site's Super Admin can set work rates.");
-      repo.saveTrackingMetric(definition, group);
-      if (initialRate) repo.save("workItemRateEvents", { id: newId(), projectId: definition.projectId,
-        definitionId: definition.id, unit: initialRate.unit, rate: initialRate.rate, effectiveAt: new Date().toISOString() });
+      repo.saveTrackingMetric(definition, group, workRate ? { id: newId(), projectId: definition.projectId,
+        definitionId: definition.id, ...workRate, effectiveAt: new Date().toISOString() } : undefined);
       return;
     }
     const { companyId, projectId } = selectionRef.current;
@@ -1556,10 +1555,9 @@ export function StoreProvider({
       expected_updated_at: revision.metricUpdatedAt,
       expected_workspace_updated_at: revision.workspaceUpdatedAt,
     };
-    if (initialRate && revision.mode !== "create") throw new Error("The first work rate belongs to a new item.");
-    const { data, error } = initialRate
-      ? await supabase.rpc("create_work_item_with_rate", { ...args, save_mode: "create", metric_role: "activity",
-          rate_unit: initialRate.unit, rate_amount: initialRate.rate })
+    const { data, error } = workRate
+      ? await supabase.rpc("save_work_item_with_rate", { ...args, metric_role: "activity",
+          rate_unit: workRate.unit, rate_amount: workRate.rate })
       : await supabase.rpc("save_tracking_metric_with_role", args);
     if (error) throw new Error(error.message);
     const result = data as unknown as {
@@ -1586,11 +1584,9 @@ export function StoreProvider({
               ),
             ],
             trackingWorkspaces: [workspaceSettings],
-            workItemRateEvents: result.rate_event ? [...(active.data.workItemRateEvents ?? []), {
-              id: result.rate_event.id, projectId: result.rate_event.project_id,
-              definitionId: result.rate_event.definition_id, unit: result.rate_event.unit,
-              rate: Number(result.rate_event.rate), effectiveAt: result.rate_event.effective_at,
-            }] : active.data.workItemRateEvents,
+            workItemRateEvents: result.rate_event
+              ? [...(active.data.workItemRateEvents ?? []), workItemRateEventFromRow(result.rate_event)]
+              : active.data.workItemRateEvents,
           },
         },
       };
@@ -1615,10 +1611,7 @@ export function StoreProvider({
       const active = current.customTracking;
       if (active.projectId !== projectId || active.organizationId !== companyId) return current;
       return { ...current, customTracking: { ...active, data: { ...active.data,
-        workItemRateEvents: [...(active.data.workItemRateEvents ?? []), {
-          id: row.id, projectId: row.project_id, definitionId: row.definition_id,
-          unit: row.unit, rate: Number(row.rate), effectiveAt: row.effective_at,
-        }],
+        workItemRateEvents: [...(active.data.workItemRateEvents ?? []), workItemRateEventFromRow(row)],
       } } };
     });
   }

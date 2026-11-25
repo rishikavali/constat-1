@@ -14,7 +14,7 @@ import { createClient } from "./client";
 import { trackingWorkspaceSchema, upgradeTrackingWorkspace } from "@/lib/tracking-workspace";
 import type { Database } from "./database.types";
 import { trackingValuesFromRow } from "@/lib/default-tracking";
-import { validateWorkItemQuantity } from "@/lib/work-sheet";
+import { validateWorkItemQuantity, type WorkItemRateEvent } from "@/lib/work-sheet";
 import { MACHINERY_USAGE_METRIC } from "@/lib/machinery-usage";
 
 export type CloudDomain =
@@ -55,6 +55,11 @@ export const collectionDomain: Record<CloudCollection, CloudDomain> = {
 
 type Client = ReturnType<typeof createClient>;
 type Tables = Database["public"]["Tables"];
+
+export function workItemRateEventFromRow(row: Tables["work_item_rate_events"]["Row"]): WorkItemRateEvent {
+  return { id: row.id, projectId: row.project_id, definitionId: row.definition_id,
+    unit: row.unit, rate: Number(row.rate), effectiveAt: row.effective_at };
+}
 
 const activeStatus = { active: "Active", inactive: "Inactive" } as const;
 const databaseActiveStatus = { Active: "active", Inactive: "inactive" } as const;

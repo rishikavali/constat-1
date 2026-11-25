@@ -22,7 +22,7 @@ import { advanceCustomConfiguration, customEntryDefinition, customMetricSnapshot
   type CustomTrackingEntry,
 } from "./custom-tracking";
 import { validateLinkedDropdownRecord } from "./linked-metric";
-import { validateWorkItemQuantity } from "./work-sheet";
+import { validateWorkItemQuantity, workItemRateEventSchema, type WorkItemRateEvent } from "./work-sheet";
 import { isCustomMaterial, validateCustomMaterialStock } from "./custom-material";
 import { validateNewExpenseBill } from "./operations-models";
 
@@ -290,7 +290,7 @@ export class Repository {
     this.assertWrite("trackingWorkspaces"); this.assertProject(projectId);
     this.commit(deleteTrackingSelection(this.db, projectId, target, signature));
   }
-  saveTrackingMetric(input: CustomTrackingDefinition, group: TrackingGroup) {
+  saveTrackingMetric(input: CustomTrackingDefinition, group: TrackingGroup, rate?: WorkItemRateEvent) {
     this.assertWrite("customTrackingDefinitions");
     this.assertProject(input.projectId);
     const definition = customTrackingDefinitionSchema.parse(input);
@@ -336,6 +336,10 @@ export class Repository {
       ),
       workspace,
     ];
+    if (rate) {
+      this.assertWrite("workItemRateEvents");
+      next.workItemRateEvents.push(workItemRateEventSchema.parse(rate));
+    }
     this.commit(next);
   }
   save<K extends Collection>(collection: K, record: RecordFor<K>) {

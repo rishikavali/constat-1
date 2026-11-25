@@ -201,7 +201,7 @@ export function Modal({
           event.preventDefault();
           queueMicrotask(() => { if (returnFocus.isConnected) returnFocus.focus({ preventScroll: true }); });
         }} onEscapeKeyDown={(event) => {
-          if (document.querySelector(".smart-select-menu, .metric-add-field-menu[data-state='open'], .work-item-records-modal .compact-record-menu[data-state='open']")) event.preventDefault();
+          if (document.querySelector(".smart-select-menu, .metric-add-field-menu[data-state='open']")) event.preventDefault();
         }}>
           <div className="modal-heading">
             <div>

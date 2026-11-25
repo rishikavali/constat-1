@@ -5,6 +5,7 @@ import { z } from "zod";
 export const WORK_QUANTITY = "work_sheet_quantity";
 export const WORK_REMARKS = "work_sheet_remarks";
 export const WORK_REMOVED = "work_sheet_removed";
+export const WORK_RATE_CHANGE_HINT = "Changing this rate updates the value of all existing and future entries for this work item.";
 
 export const workItemRateEventSchema = z.object({
   id: z.string().min(1),
@@ -24,44 +25,27 @@ export function workEntryUnit(entry: CustomTrackingEntry) {
   return entry.definition ? workItemUnit(entry.definition) : "";
 }
 
-export function workItemCurrentRate(events: WorkItemRateEvent[], definitionId: string, unit: string) {
-  return events.filter(event => event.definitionId === definitionId && event.unit === unit)
-    .toSorted((a, b) => b.effectiveAt.localeCompare(a.effectiveAt) || b.id.localeCompare(a.id))[0]?.rate;
+export function workItemRatesForSite(events: readonly WorkItemRateEvent[], projectId: string) {
+  const latest = new Map<string, Map<string, WorkItemRateEvent>>();
+  for (const event of events) {
+    if (event.projectId !== projectId) continue;
+    const units = latest.get(event.definitionId) ?? new Map<string, WorkItemRateEvent>();
+    const saved = units.get(event.unit);
+    if (!saved || event.effectiveAt > saved.effectiveAt || (event.effectiveAt === saved.effectiveAt && event.id > saved.id))
+      units.set(event.unit, event);
+    latest.set(event.definitionId, units);
+  }
+  return (definitionId: string, unit: string) => latest.get(definitionId)?.get(unit)?.rate;
 }
 
 export type PricedWorkTotal = { unit: string; quantity: number; rate: number | null; value: number | null };
 
 export function workItemPricedTotalsForRange(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[],
-  rateEvents: WorkItemRateEvent[], from: string, to: string): PricedWorkTotal[] {
-  const byUnit = new Map<string, WorkItemRateEvent[]>();
-  for (const event of rateEvents) if (event.projectId === definition.projectId && event.definitionId === definition.id) {
-    const unitRates = byUnit.get(event.unit) ?? [];
-    unitRates.push(event);
-    byUnit.set(event.unit, unitRates);
-  }
-  for (const rates of byUnit.values()) rates.sort((a, b) => a.effectiveAt.localeCompare(b.effectiveAt) || a.id.localeCompare(b.id));
-  const totals = new Map<string, PricedWorkTotal>();
-  for (const entry of entries) {
-    if (entry.projectId !== definition.projectId || entry.definitionId !== definition.id ||
-      (from && entry.date < from) || (to && entry.date > to)) continue;
-    const values = entryParameterValues(entry);
-    if (values[WORK_REMOVED] === "Yes") continue;
-    const rawQuantity = values[WORK_QUANTITY];
-    const recordedField = entry.definition && metricParameters(entry.definition).find(field => field.id === WORK_QUANTITY);
-    // Without the saved definition we cannot safely assign a historical unit.
-    if (!recordedField || rawQuantity === undefined || rawQuantity.trim() === "" || !Number.isFinite(Number(rawQuantity))) continue;
-    const unit = recordedField.unit;
-    const rates = byUnit.get(unit) ?? [];
-    // The first rate also prices earlier quantities in this same unit. Later
-    // rates apply only to entries created after that rate was set.
-    const rate = rates.findLast(event => event.effectiveAt <= entry.createdAt)?.rate ?? rates[0]?.rate ?? null;
-    const key = JSON.stringify([unit, rate]);
-    const row = totals.get(key) ?? { unit, quantity: 0, rate, value: rate === null ? null : 0 };
-    row.quantity += Number(rawQuantity);
-    if (rate !== null) row.value = (row.value ?? 0) + Number(rawQuantity) * rate;
-    totals.set(key, row);
-  }
-  return [...totals.values()];
+  rateFor: ReturnType<typeof workItemRatesForSite>, from: string, to: string): PricedWorkTotal[] {
+  return workItemTotalsForRange(definition, entries, from, to).map(line => {
+    const rate = rateFor(definition.id, line.unit) ?? null;
+    return { ...line, rate, value: rate === null ? null : line.quantity * rate };
+  });
 }
 
 

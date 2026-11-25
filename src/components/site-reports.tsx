@@ -77,7 +77,7 @@ function ReportConfiguration({ option, projectId, storeItems }: {
   projectId: string;
   storeItems?: readonly { id: string; name: string }[];
 }) {
-  const { db, mode, trackingViewMetricIds, trackingMetricIds, canViewSummaries, confirmReportAccess } = useStore();
+  const { db, mode, trackingViewMetricIds, trackingMetricIds, canViewSummaries, canViewWorkValues, confirmReportAccess } = useStore();
   const viewIds = trackingViewMetricIds ?? trackingMetricIds;
   const shared = useReportingPeriod();
   const [period, setPeriod] = useState<ReportingPeriod>({ preset: "All time" });
@@ -108,7 +108,7 @@ function ReportConfiguration({ option, projectId, storeItems }: {
     (!needsFleetNames || !fleet.loading);
   const cloudDaily = mode === "supabase" && option.id === "daily";
   const daily = useDailySiteData<NonNullable<ReturnType<typeof prepareSiteReport>>>(projectId, day, "report", cloudDaily && ready);
-  const prepared = cloudDaily ? daily.data : ready ? prepareSiteReport({ db, projectId, viewIds, storeItems, fleetNames,
+  const prepared = cloudDaily ? daily.data : ready ? prepareSiteReport({ db, projectId, viewIds, canViewWorkValues, storeItems, fleetNames,
     attendancePeople: needsRoster ? roster.people : undefined },
     {
       id: option.id, from, to, filterId, search,

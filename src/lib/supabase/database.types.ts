@@ -1928,6 +1928,12 @@ export type Database = {
         save_mode: "create"; expected_updated_at: string | null; expected_workspace_updated_at: string | null;
         metric_role: "activity"; rate_unit: string; rate_amount: number;
       }; Returns: Json }
+      save_work_item_with_rate: { Args: {
+        target_project_id: string; metric_id: string; metric_name: string; metric_description: string;
+        metric_parameters: Json; sidebar_group: string; metric_status: Database["public"]["Enums"]["active_status"];
+        save_mode: "create" | "edit"; expected_updated_at: string | null; expected_workspace_updated_at: string | null;
+        metric_role: "activity"; rate_unit: string; rate_amount: number;
+      }; Returns: Json }
       billing_runtime_mode: { Args: Record<PropertyKey, never>; Returns: string };
       list_approved_employee_emails: {
         Args: { target_organization_id: string }

@@ -2170,7 +2170,6 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
 .work-sheet-register th:nth-child(2) { width: 20%; }
 .work-sheet-register th:nth-child(4) { width: 20%; }
 .work-sheet-register th:nth-child(5) { width: 15%; }
-.work-item-manager-add { margin-inline-end: auto; }
 .work-sheet-filter { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; }
 @media (max-width: 680px) {
   .work-log-summary .is-priced table { min-width: 620px; }
