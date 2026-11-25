@@ -1,0 +1,157 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { test } from "node:test";
+import { dailyRecordHref } from "@/lib/daily-report-navigation";
+import { displayDate, shiftDay } from "@/lib/format";
+import type { AttendanceDay, DailyActivity, MetricGroup, Workspace } from "../shared/contracts";
+import { createMobileApi } from "./api";
+import { localStack, makeFixture } from "./local-fixture";
+
+test("the mobile API scopes access and persists an attendance sheet on the website backend", { timeout: 90000 }, async t => {
+  const stack = localStack();
+  const fixture = await makeFixture(stack);
+  const server = createServer(createMobileApi(stack));
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const url = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
+  const { date, north, south, history, unassigned, otherCompanySite, workItem } = fixture;
+
+  async function request<T>(path: string, token?: string, method = "GET", body?: unknown) {
+    const response = await fetch(url + path, { method, headers: {
+      ...(token ? { Authorization: "Bearer " + token } : {}),
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    return { status: response.status, data: response.status === 204 ? undefined as T : await response.json() as T };
+  }
+  async function login(account: { email: string; password: string }) {
+    const result = await request<{ token: string }>("/v1/session", undefined, "POST", { email: account.email, password: account.password });
+    assert.equal(result.status, 201, JSON.stringify(result.data?.token ? { status: result.status } : result.data));
+    assert.match(result.data.token, /^[A-Za-z0-9_-]{43}$/);
+    return result.data.token;
+  }
+  async function get<T>(path: string, token: string) {
+    const result = await request<T>(path, token);
+    assert.equal(result.status, 200, JSON.stringify(result.data));
+    return result.data;
+  }
+  const resource = (siteId: string, suffix: string) => "/v1/sites/" + siteId + "/" + suffix;
+  const sheet = (siteId: string, day = date) => resource(siteId, "attendance?date=" + day);
+  const daily = (siteId: string) => resource(siteId, "on-site?date=" + date);
+  const metrics = (siteId: string) => resource(siteId, "metrics");
+  const tokens = await Promise.all([login(fixture.owner), login(fixture.employee), login(fixture.coAdmin)]);
+  const [owner, employee, coAdmin] = tokens;
+
+  await t.test("the app session can only use operational routes for every role", async () => {
+    assert.equal((await request("/v1/workspace")).status, 401);
+    assert.equal((await request("/v1/session", undefined, "POST", { email: fixture.employee.email, password: "Wrong password" })).status, 401);
+    for (const token of tokens) {
+      const self = await get<Workspace>("/v1/workspace", token);
+      assert.equal(self.today, date);
+      assert.ok(self.profile.email.endsWith("@example.test"));
+      for (const path of ["/dashboard", "/v1/reports", "/v1/sites/" + north + "/summary",
+        "/v1/sites/" + north + "/rates", "/v1/users", "/v1/billing"]) {
+        assert.equal((await request(path, token)).status, 404);
+      }
+      assert.equal((await request(resource(north, "references?metric=employees"), token, "PUT", {})).status, 404);
+    }
+  });
+
+  await t.test("sites, tracking definitions and daily data stay scoped when switching", async () => {
+    const employeeSites = (await get<Workspace>("/v1/workspace", employee)).sites;
+    assert.deepEqual(new Set(employeeSites.map(site => site.id)), new Set([north, south, history]));
+    assert.equal(employeeSites.find(site => site.id === history)?.readOnly, true);
+    assert.deepEqual((await get<Workspace>("/v1/workspace", coAdmin)).sites.map(site => site.id), [north]);
+    for (const site of [unassigned, otherCompanySite]) {
+      assert.equal((await request(daily(site), employee)).status, 403);
+      assert.equal((await request(sheet(site), employee, "PUT", {})).status, 403);
+    }
+    assert.equal((await request(daily(south), coAdmin)).status, 403);
+    assert.equal((await request(daily(otherCompanySite), owner)).status, 403);
+    assert.deepEqual((await get<MetricGroup[]>(metrics(north), employee)).flatMap(group => group.metrics.map(item => item.id)), ["attendance"]);
+    const custom = (await get<MetricGroup[]>(metrics(north), owner)).flatMap(group => group.metrics).find(item => item.id === "custom:" + workItem);
+    assert.ok(custom?.definition.fields.some(field => field.unit === "m³"));
+    assert.equal((await request(resource(north, "references?metric=employees"), employee)).status, 403);
+    const staff = await get<DailyActivity>(daily(north), employee);
+    assert.deepEqual(Object.keys(staff), ["workforce"]);
+    assert.equal(staff.workforce?.attendanceWritable, true);
+    assert.deepEqual((await get<DailyActivity>(daily(north) + "&view=report", owner)).work,
+      [{ id: "custom:" + workItem + ":m³", label: "Mobile QA excavation", quantity: 9, unit: "m³" }]);
+    assert.doesNotMatch(JSON.stringify(await get<DailyActivity>(daily(north), owner)), /48731|438579/);
+    const southDay = await get<AttendanceDay>(sheet(south), employee);
+    assert.deepEqual(southDay.rows.map(row => row.name), ["South Engineer"]);
+    assert.deepEqual((await get<AttendanceDay>(sheet(north), employee)).rows.map(row => row.name), ["North Engineer", "North Operator"]);
+    assert.equal(southDay.canEdit, false);
+    assert.equal((await get<AttendanceDay>(sheet(north), coAdmin)).canEdit, false);
+    assert.equal((await request(sheet(north), coAdmin, "PUT", { entries: [{ employeeId: fixture.roster[0].id, status: "present", notes: "", values: {} }] })).status, 403);
+    assert.equal((await get<AttendanceDay>(sheet(history), employee)).rows[0].saved?.status, "present");
+    assert.equal((await request(sheet(history), employee, "PUT", { entries: [{ employeeId: fixture.roster[3].id, status: "present", notes: "", values: {} }] })).status, 403);
+    assert.equal((await get<AttendanceDay>(sheet(north, shiftDay(date, -2)), employee)).canEdit, false);
+  });
+
+  await t.test("whole-day validation, save, refresh and retry share the website’s records", async () => {
+    const before = await get<AttendanceDay>(sheet(north), employee);
+    assert.equal(before.rows.length, 2);
+    assert.ok(before.canEdit);
+    assert.ok(before.rows.every(row => row.saved === null));
+    const entries = before.rows.map((row, index) => ({
+      employeeId: row.employeeId,
+      status: index === 0 ? "present" : "absent",
+      notes: index === 0 ? "Saved via ConStat mobile QA" : "",
+      values: {},
+    }));
+    assert.equal((await request(sheet(north), employee, "PUT", { entries: entries.slice(1) })).status, 409);
+    assert.ok((await get<AttendanceDay>(sheet(north), employee)).rows.every(row => row.saved === null));
+    const committed = await request<AttendanceDay>(sheet(north), employee, "PUT", { entries });
+    assert.equal(committed.status, 200, JSON.stringify(committed.data));
+    assert.deepEqual(committed.data.rows.map(row => row.saved?.status), ["present", "absent"]);
+    // Replay the same payload to model a save whose response was lost.
+    assert.deepEqual((await request<AttendanceDay>(sheet(north), employee, "PUT", { entries })).data, committed.data);
+    assert.deepEqual((await get<AttendanceDay>(sheet(north), employee)).rows, committed.data.rows);
+    assert.deepEqual((await get<DailyActivity>(daily(north), employee)).workforce?.attendance, { present: 1, absent: 1 });
+    const webActor = fixture.client();
+    assert.equal((await webActor.auth.signInWithPassword({ email: fixture.employee.email, password: fixture.employee.password })).error, null);
+    const records = await webActor.from("technical_attendance").select("employee_id,status,notes")
+      .eq("project_id", north).eq("record_date", date);
+    assert.equal(records.error, null);
+    assert.equal(records.data?.length, 2);
+    assert.equal(records.data?.find(row => row.status === "present")?.notes, "Saved via ConStat mobile QA");
+  });
+
+  const webBase = process.env.MOBILE_QA_WEB_URL;
+  if (webBase) await t.test("a signed-in employee sees the saved sheet on the local website", async () => {
+    const web = new URL(webBase);
+    assert.equal(web.protocol, "http:");
+    assert.ok(["localhost", "127.0.0.1"].includes(web.hostname));
+    const { chromium } = await import("playwright");
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 390, height: 850 } });
+      await page.goto(new URL("/login", web).href);
+      await page.getByRole("textbox", { name: /Email Address/ }).fill(fixture.employee.email);
+      await page.locator('input[name="password"]').fill(fixture.employee.password);
+      await page.getByRole("button", { name: "Login", exact: true }).click();
+      await page.waitForURL(/\/on-site/);
+      const link = dailyRecordHref("/attendance", north, date, { viewDate: date });
+      await page.goto(new URL(link, web).href);
+      await page.getByRole("heading", { name: displayDate(date), exact: true }).waitFor();
+      await page.getByRole("row").filter({ hasText: "North Engineer" }).getByText("Present", { exact: true }).waitFor();
+      await page.getByText("Saved via ConStat mobile QA", { exact: true }).waitFor();
+      await page.getByRole("row").filter({ hasText: "North Operator" }).getByText("Absent", { exact: true }).waitFor();
+    } finally {
+      await browser.close();
+    }
+  });
+
+  await t.test("subsequent requests enforce assignment revocation and sign out", async () => {
+    const revoke = await fixture.admin.from("project_memberships").delete().eq("project_id", north).eq("profile_id", fixture.coAdmin.id);
+    assert.equal(revoke.error, null);
+    assert.equal((await request(sheet(north), coAdmin)).status, 403);
+    assert.deepEqual((await get<Workspace>("/v1/workspace", coAdmin)).sites, []);
+    assert.equal((await request("/v1/session", employee, "DELETE")).status, 204);
+    assert.equal((await request(sheet(north), employee)).status, 401);
+    assert.equal((await request(sheet(north), owner)).status, 200);
+  });
+});

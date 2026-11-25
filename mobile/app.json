@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "ConStat",
+    "slug": "constat-field",
+    "version": "0.1.0",
+    "platforms": ["ios", "android"],
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": { "bundleIdentifier": "com.constat.field" },
+    "android": { "package": "com.constat.field" },
+    "plugins": ["expo-secure-store"]
+  }
+}

@@ -1,0 +1,158 @@
+import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { metricParameters, type TrackingParameter } from "@/lib/custom-tracking";
+import { defaultMetricConfiguration, type DefaultMetricId } from "@/lib/default-tracking";
+import { isCalendarDay, kolkataDay } from "@/lib/dashboard-date-range";
+import { emptyDatabase } from "@/lib/models";
+import { customDefinitionFromRow, trackingWorkspaceFromRow } from "@/lib/supabase/operations";
+import { readAllRows } from "@/lib/supabase/read-all";
+import type { Database } from "@/lib/supabase/database.types";
+import { employeeMetricIds, employeeViewMetricIds, permittedTrackingItems } from "@/lib/tracking-access";
+import { siteTrackingWorkspace, workspaceTrackingGroups, workspaceTrackingItems } from "@/lib/tracking-workspace";
+import { isWorkspaceSiteId } from "@/lib/workspace-access";
+import type { Definition, Metric, MetricGroup, Site, Workspace } from "../shared/contracts";
+import { ApiError, dataOrThrow } from "./errors";
+
+export type Client = SupabaseClient<Database>;
+type Project = Pick<Database["public"]["Tables"]["projects"]["Row"], "id" | "organization_id" | "name" | "site_name">;
+export type SiteContext = { site: Site; companyId: string; viewIds: string[] | null; editIds: string[] | null };
+const readableSiteStatuses = ["covered", "legacy", "completed", "history"];
+
+async function siteAccess(client: Client, userId: string, siteId?: string): Promise<SiteContext[]> {
+  const [projects, memberships, assignments] = await Promise.all([
+    readAllRows((from, to) => {
+      const query = client.from("projects").select("id,organization_id,name,site_name", { count: "exact" });
+      return (siteId ? query.eq("id", siteId) : query).order("id").range(from, to);
+    }),
+    readAllRows((from, to) => client.from("organization_memberships")
+      .select("id,organization_id,role", { count: "exact" }).eq("profile_id", userId)
+      .eq("status", "approved").order("id").range(from, to)),
+    readAllRows((from, to) => client.from("project_memberships")
+      .select("id,project_id,organization_id,profile_id,status,tracking_view_metric_ids,tracking_metric_ids", { count: "exact" })
+      .eq("profile_id", userId).eq("status", "active").order("id").range(from, to)),
+  ]);
+  const roles = new Map(memberships.data.map(row => [row.organization_id, row.role]));
+
+  async function resolve(project: Project): Promise<SiteContext | null> {
+    const role = roles.get(project.organization_id);
+    if (!role || (role !== "super_admin" && !assignments.data.some(row =>
+      row.project_id === project.id && row.organization_id === project.organization_id))) return null;
+    const result = await client.rpc("project_renewal_status", { target_project_id: project.id });
+    if (result.error?.code === "42501") return null;
+    const access = dataOrThrow(result);
+    if (!access || typeof access !== "object" || Array.isArray(access) ||
+        !readableSiteStatuses.includes(String(access.access)) || access.deleting === true) return null;
+    const companyId = project.organization_id;
+    const admin = role === "super_admin";
+    return {
+      companyId,
+      site: {
+        id: project.id,
+        name: project.site_name && project.site_name !== project.name
+          ? project.name + " — " + project.site_name : project.name,
+        earliestDay: typeof access.reportingStart === "string" && isCalendarDay(access.reportingStart)
+          ? access.reportingStart : null,
+        readOnly: access.canTrack !== true,
+      },
+      viewIds: admin ? null : employeeViewMetricIds(assignments.data, companyId, project.id, userId),
+      editIds: admin ? null : employeeMetricIds(assignments.data, companyId, project.id, userId),
+    };
+  }
+
+  // Bound parallel renewal status checks when a company has many sites.
+  const accessible: SiteContext[] = [];
+  for (let index = 0; index < projects.data.length; index += 8) {
+    const batch = await Promise.all(projects.data.slice(index, index + 8).map(resolve));
+    accessible.push(...batch.filter((site): site is SiteContext => site !== null));
+  }
+  return accessible;
+}
+
+export async function workspace(client: Client, user: User): Promise<Workspace> {
+  const [profile, contexts] = await Promise.all([
+    client.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
+    siteAccess(client, user.id),
+  ]);
+  return {
+    profile: { id: user.id, name: dataOrThrow(profile)?.full_name || user.email || "ConStat account", email: user.email ?? "" },
+    today: kolkataDay(),
+    sites: contexts.map(context => context.site).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+  };
+}
+
+export async function requireSite(client: Client, user: User, siteId: string) {
+  if (!isWorkspaceSiteId(siteId)) throw new ApiError(404, "Site unavailable.");
+  const [context] = await siteAccess(client, user.id, siteId);
+  if (!context) throw new ApiError(403, "This site is unavailable for your account.");
+  return context;
+}
+
+export function writable(context: SiteContext, metric: string) {
+  return !context.site.readOnly && (context.editIds === null || context.editIds.includes(metric));
+}
+
+export function requireDay(context: SiteContext, day: string | null) {
+  if (!day || !isCalendarDay(day) || day > kolkataDay() || (context.site.earliestDay && day < context.site.earliestDay)) {
+    throw new ApiError(400, "Choose a date within this site’s available history.");
+  }
+  return day;
+}
+
+export async function readTracking(client: Client, context: SiteContext) {
+  const projectId = context.site.id;
+  const permittedCustomIds = context.viewIds?.filter(id => id.startsWith("custom:"))
+    .map(id => id.slice(7)).filter(isWorkspaceSiteId);
+  const [settings, definitions] = await Promise.all([
+    client.from("project_tracking_workspaces").select("*")
+      .eq("organization_id", context.companyId).eq("project_id", projectId).maybeSingle(),
+    !permittedCustomIds || permittedCustomIds.length ? readAllRows((from, to) => {
+      const query = client.from("custom_tracking_definitions").select("*", { count: "exact" })
+        .eq("organization_id", context.companyId).eq("project_id", projectId);
+      return (permittedCustomIds ? query.in("id", permittedCustomIds) : query).order("id").range(from, to);
+    }) : { data: [] },
+  ]);
+  const db = emptyDatabase();
+  const stored = dataOrThrow(settings);
+  if (stored) db.trackingWorkspaces = [trackingWorkspaceFromRow(stored)];
+  db.customTrackingDefinitions = definitions.data.map(customDefinitionFromRow);
+  const items = permittedTrackingItems(workspaceTrackingItems(db, projectId), context.viewIds);
+  return { db, items };
+}
+
+export function fieldDefinition(parameters: TrackingParameter[], version = 1): Definition {
+  return { version, fields: parameters.map(({ id, name, dataType, unit, required, choices, sourceMetricId }) =>
+    ({ id, name, dataType, unit, required, choices, sourceMetricId })) };
+}
+
+export const referenceMetrics = new Set(["machinery", "employees", "non-technical-employees", "stores"]);
+
+export async function metricGroups(client: Client, context: SiteContext): Promise<MetricGroup[]> {
+  const { db, items } = await readTracking(client, context);
+  const projectId = context.site.id;
+  const settings = siteTrackingWorkspace(db, projectId);
+  const metrics = items.flatMap((item): (Metric & { group: string })[] => {
+    // Work Sheet is the container for individual work items, not a recording metric.
+    if (item.id === "work-log") return [];
+    if (item.id.startsWith("custom:")) {
+      const definition = db.customTrackingDefinitions.find(row => row.id === item.id.slice(7));
+      if (!definition) return [];
+      return [{
+        id: item.id, name: item.label, group: item.group,
+        screen: definition.metricRole === "register" ? "reference" : "later",
+        definition: fieldDefinition(metricParameters(definition), definition.version),
+        earlierDefinitions: (definition.configurationVersions ?? []).map(version => fieldDefinition(metricParameters(version), version.version)),
+      }];
+    }
+    const config = defaultMetricConfiguration(db, projectId, item.id as DefaultMetricId);
+    return [{
+      id: item.id, name: item.label, group: item.group,
+      screen: item.id === "attendance" ? "attendance" : referenceMetrics.has(item.id) ? "reference" : "later",
+      definition: fieldDefinition(config.parameters, config.version),
+      earlierDefinitions: (settings.defaultMetricVersions ?? []).filter(version => version.id === item.id)
+        .map(version => fieldDefinition(version.parameters, version.version)),
+    }];
+  });
+  return workspaceTrackingGroups(settings).flatMap(group => {
+    const entries = metrics.filter(metric => metric.group === group.id).map(({ group: _group, ...metric }) => metric);
+    return entries.length ? [{ id: group.id, name: group.name, metrics: entries }] : [];
+  });
+}
