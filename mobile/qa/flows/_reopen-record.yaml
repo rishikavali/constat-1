@@ -1,0 +1,11 @@
+appId: ${MAESTRO_APP_ID}
+---
+- tapOn:
+    id: detail-back
+- extendedWaitUntil:
+    visible: '${COUNT} records?'
+    timeout: 15000
+- tapOn:
+    id: register-row-.*
+    index: 0
+    point: "15%,50%"

@@ -10,7 +10,6 @@ appId: ${MAESTRO_APP_ID}
 - tapOn:
     id: login-password
 - inputText: ${QA_PASSWORD}
-- hideKeyboard
 - tapOn:
     id: login-submit
 - extendedWaitUntil:

@@ -1,0 +1,92 @@
+appId: ${MAESTRO_APP_ID}
+name: Work Sheet quantities and site-specific Stores usage can be corrected
+---
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Work Sheet
+      METRIC: work-log
+- tapOn:
+    id: date-previous
+- assertVisible: '.*${MAESTRO_PREVIOUS_DAY}.*'
+- tapOn:
+    id: register-add
+- tapOn: 'Mobile QA excavation.*'
+- assertVisible: 'Quantity executed.*m³.*'
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: work_sheet_quantity
+      VALUE: '17'
+      KEYBOARD_SCREENSHOT: work-sheet-keyboard
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: work_sheet_remarks
+      VALUE: QA trench check
+- runFlow: _save-record.yaml
+- runFlow:
+    file: _reopen-record.yaml
+    env:
+      COUNT: 1
+- assertVisible: '17'
+- assertVisible: QA trench check
+- assertNotVisible: Entry value
+- assertNotVisible: 'Rate /.*'
+- runFlow: _edit-record.yaml
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: work_sheet_quantity
+      VALUE: '19'
+      REPLACE: 'true'
+- runFlow: _save-record.yaml
+- runFlow:
+    file: _reopen-record.yaml
+    env:
+      COUNT: 1
+- assertVisible: '19'
+- assertVisible: QA trench check
+- assertVisible: 'Quantity executed.*m³.*'
+- assertNotVisible: Entry value
+- takeScreenshot: corrected-work-quantity
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Stores
+      METRIC: stores
+- tapOn:
+    id: date-today
+- tapOn:
+    id: register-add
+- runFlow:
+    file: _choose-record-field.yaml
+    env:
+      FIELD: storeItemId
+      OPTION: QA Plate Compactor
+- runFlow:
+    file: _choose-record-field.yaml
+    env:
+      FIELD: used
+      OPTION: Used
+- runFlow: _save-record.yaml
+- runFlow:
+    file: _reopen-record.yaml
+    env:
+      COUNT: 1
+- assertVisible: QA Plate Compactor
+- assertVisible: Used
+- runFlow: _edit-record.yaml
+- runFlow:
+    file: _choose-record-field.yaml
+    env:
+      FIELD: used
+      OPTION: Not used
+- runFlow: _save-record.yaml
+- runFlow:
+    file: _reopen-record.yaml
+    env:
+      COUNT: 1
+- assertVisible: QA Plate Compactor
+- assertVisible: Not used
+- takeScreenshot: corrected-stores-usage

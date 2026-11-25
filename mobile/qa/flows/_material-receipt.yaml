@@ -1,0 +1,45 @@
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: ${MATERIAL}
+      METRIC: ${METRIC}
+- tapOn:
+    id: register-add
+- assertVisible: 'Quantity.*${UNIT}.*'
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: quantity
+      VALUE: '12'
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: supplier
+      VALUE: QA delivery team
+- runFlow: _save-record.yaml
+- runFlow:
+    file: _reopen-record.yaml
+    env:
+      COUNT: 1
+- assertVisible: Received
+- assertVisible: '12'
+- assertVisible: 'Quantity.*${UNIT}.*'
+- assertVisible: QA delivery team
+- runFlow: _edit-record.yaml
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: quantity
+      VALUE: '11'
+      REPLACE: 'true'
+- runFlow: _save-record.yaml
+- runFlow:
+    file: _reopen-record.yaml
+    env:
+      COUNT: 1
+- assertVisible: Received
+- assertVisible: '11'
+- assertVisible: 'Quantity.*${UNIT}.*'
+- assertVisible: QA delivery team

@@ -1,7 +1,7 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import {
-  appendFileSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync,
+  appendFileSync, closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join, resolve } from "node:path";
@@ -34,6 +34,7 @@ const env: NodeJS.ProcessEnv = {
   MAESTRO_CLI_NO_ANALYTICS: "true",
   MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true",
 };
+const axe = process.env.CONSTAT_AXE_BIN ?? join(qaHome, "tools/axe/axe");
 const adb = join(sdk, "platform-tools/adb");
 const emulator = join(sdk, "emulator/emulator");
 const xcrun = "/usr/bin/xcrun";
@@ -43,10 +44,11 @@ const platformArg = args.indexOf("--platform");
 const platform = (platformArg < 0 ? "android" : args[platformArg + 1]) as Platform;
 const doctor = args.includes("--doctor");
 const smoke = args.includes("--smoke");
-const caseArg = args.indexOf("--case");
-const selectedCase = caseArg < 0 ? undefined : args[caseArg + 1];
-const recordingCases = ["recording", "retry", "roles", ...(platform === "android" ? ["android-attachment"] : [])];
-const shouldRun = (name: string) => !smoke && (selectedCase === undefined || selectedCase === name);
+const selectedCases = args.flatMap((arg, index) => arg === "--case" ? [args[index + 1] ?? ""] : []);
+const everyday = selectedCases.includes("everyday");
+const dailyFlows = ["configured-attendance", "materials", "work-and-stores", "issues-and-diary", "custom-activity", "standard-attendance"];
+const recordingCases = ["recording", "retry", "roles", "everyday", ...dailyFlows, "material-receipt", platform + "-attachment"];
+const shouldRun = (name: string) => !smoke && (!selectedCases.length || selectedCases.includes(name));
 const metroPort = Number(process.env.CONSTAT_QA_METRO_PORT ?? 8097);
 const flowDir = join(mobile, "qa/flows");
 
@@ -130,7 +132,7 @@ function lockRunner() {
 async function requireTools() {
   if (platform !== "android" && platform !== "ios") throw new Error("Choose --platform android or --platform ios.");
   if (!Number.isInteger(metroPort) || metroPort < 1024 || metroPort > 65535) throw new Error("Set CONSTAT_QA_METRO_PORT to a port from 1024 to 65535.");
-  if (caseArg >= 0 && (smoke || !selectedCase || !recordingCases.includes(selectedCase))) {
+  if (selectedCases.length && (smoke || selectedCases.some(name => !recordingCases.includes(name)))) {
     throw new Error("Choose an available --case (" + recordingCases.join(", ") + ") without --smoke.");
   }
   if (platform === "ios") {
@@ -147,6 +149,9 @@ async function requireTools() {
     if (!command(emulator, ["-list-avds"]).split(/\r?\n/).includes(avdName)) {
       throw new Error("The dedicated " + avdName + " AVD is required. See mobile/README.md.");
     }
+  }
+  if (selectedCases.includes("ios-attachment") && !existsSync(axe)) {
+    throw new Error("iOS Files testing needs AXe. Set CONSTAT_AXE_BIN or use the native QA tools directory.");
   }
   if (!existsSync(join(java, "bin/java"))) throw new Error("Set JAVA_HOME to Java 17 or newer.");
   console.log("Maestro " + command(maestro, ["--version"]) + " · " + platform);
@@ -298,6 +303,55 @@ async function iosDevice() {
     launch: (url: string) => { command(xcrun, ["simctl", "openurl", id, url]); },
     screenshot: (file: string) => { command(xcrun, ["simctl", "io", id, "screenshot", file]); },
   };
+}
+
+function installIosBill(id: string, name: string) {
+  const fixture = join(mobile, "qa/ios-file-fixture");
+  const app = join(activeRun, "ConStat QA Files.app");
+  const bundle = "com.constat.qa.files";
+  if (tryCommand(xcrun, ["simctl", "get_app_container", id, bundle, "data"])) {
+    throw new Error("The simulator already has a ConStat QA Files fixture.");
+  }
+  mkdirSync(app, { mode: 0o700 });
+  copyFileSync(join(fixture, "Info.plist"), join(app, "Info.plist"));
+  command(xcrun, ["--sdk", "iphonesimulator", "clang", "-arch", process.arch, "-mios-simulator-version-min=17.0",
+    "-framework", "UIKit", "-lobjc", join(fixture, "main.m"), "-o", join(app, "Fixture")]);
+  command("/usr/bin/codesign", ["--sign", "-", app]);
+  command(xcrun, ["simctl", "install", id, app]);
+  cleanups.push(() => { tryCommand(xcrun, ["simctl", "uninstall", id, bundle]); });
+  const documents = join(command(xcrun, ["simctl", "get_app_container", id, bundle, "data"]), "Documents");
+  mkdirSync(documents, { recursive: true });
+  writeFileSync(join(documents, name + ".pdf"), Buffer.from(billPdf(), "base64"), { mode: 0o600 });
+}
+
+type PickerElement = { AXLabel?: string; AXUniqueId?: string; type?: string; children?: PickerElement[] };
+function pickerHas(element: PickerElement, matches: (item: PickerElement) => boolean): boolean {
+  return matches(element) || !!element.children?.some(child => pickerHas(child, matches));
+}
+
+async function pickIosBill(device: Awaited<ReturnType<typeof iosDevice>>, name: string) {
+  const id = device.id;
+  const at = (x: number, y: number): PickerElement | undefined => {
+    const response = tryCommand(axe, ["describe-ui", "--minimal-keys", "--point", x + "," + y, "--udid", id]);
+    return response ? JSON.parse(response) as PickerElement : undefined;
+  };
+  const tap = (x: number, y: number) => command(axe, ["tap", "-x", String(x), "-y", String(y), "--udid", id]);
+  // The remote Files view is outside Maestro’s app tree. Hit-test the picker before sending
+  // input so these simulator-specific points cannot type into the underlying expense form.
+  await waitFor("The iOS Files search field", () => {
+    const search = at(100, 154);
+    return search && pickerHas(search, item => item.type === "SearchField" || item.AXLabel === "Search");
+  }, 15_000);
+  device.screenshot(join(activeRun, "ios-files-picker.png"));
+  tap(100, 154);
+  await pause(700);
+  command(axe, ["type", name, "--udid", id]);
+  await waitFor("The disposable PDF in iOS Files search", () => {
+    const cell = at(70, 331);
+    return cell && pickerHas(cell, item => item.AXLabel?.includes(name) === true || item.AXUniqueId?.includes(name) === true);
+  }, 50_000);
+  device.screenshot(join(activeRun, "ios-files-search.png"));
+  tap(70, 331);
 }
 
 async function metro(apiPort: number) {
@@ -452,6 +506,9 @@ async function main() {
   device.reverse(metroPort);
   device.install(await metroClient());
   cleanups.push(() => device.stop());
+  const iosBill = !android && (selectedCases.includes("ios-attachment") || everyday) && existsSync(axe)
+    ? "constat-bill-" + fixture.companyId.slice(0, 8) : undefined;
+  if (iosBill) installIosBill(device.id, iosBill);
   const appLink = "exp://127.0.0.1:" + metroPort +
     "?__expo_disable_onboarding=1&__expo_disable_fab=1&__expo_disable_auto_launch=1";
   const launch = async () => {
@@ -465,10 +522,12 @@ async function main() {
     CO_ADMIN_EMAIL: fixture.coAdmin.email, CO_ADMIN_PASSWORD: fixture.coAdmin.password,
     NORTH: fixture.north, SOUTH: fixture.south, HOURS: fixture.hours, KILOMETRES: fixture.kilometres,
     TODAY: displayDate(fixture.date), PREVIOUS_DAY: displayDate(shiftDay(fixture.date, -1)),
+    SOUTH_ENGINEER: fixture.roster.find(row => row.project_id === fixture.south)!.id,
+    CUSTOM_MATERIAL: "custom:" + fixture.customMaterial, CUSTOM_ACTIVITY: "custom:" + fixture.customActivity,
   };
   try {
     await launch();
-    const initialFlow = selectedCase ? "sign-in" : "smoke";
+    const initialFlow = selectedCases.length ? "sign-in" : "smoke";
     try {
       await runFlow(device.id, initialFlow, values);
     } catch (error) {
@@ -480,7 +539,7 @@ async function main() {
       await launch();
       await runFlow(device.id, initialFlow, values);
     }
-    if (!selectedCase) {
+    if (!selectedCases.length) {
       await launch();
       await runFlow(device.id, "resume-site-switch", values);
     }
@@ -500,7 +559,13 @@ async function main() {
       }
       console.log("The retry and correction left one diesel record in the QA database.");
     }
-    if (android && shouldRun("android-attachment")) {
+    if (selectedCases.includes("material-receipt") && !everyday && !selectedCases.includes("materials")) {
+      await runFlow(device.id, "material-receipt", values);
+    }
+    for (const name of dailyFlows) {
+      if (everyday || selectedCases.includes(name)) await runFlow(device.id, name, values);
+    }
+    if (android && (shouldRun("android-attachment") || everyday)) {
       const bill = join(activeRun, "constat-native-qa-bill.pdf");
       writeFileSync(bill, Buffer.from(billPdf(), "base64"), { mode: 0o600 });
       const target = "/sdcard/Download/constat-native-qa-bill.pdf";
@@ -510,6 +575,13 @@ async function main() {
       await waitFor("The QA PDF in Android Downloads", () => android.call(["shell", "content", "query", "--uri",
         "content://media/external/downloads", "--projection", "_display_name"]).includes("constat-native-qa-bill.pdf"), 12_000);
       await runFlow(device.id, "android-attachment", values);
+    }
+    if (iosBill) {
+      await runFlow(device.id, "ios-attachment-picker", values);
+      await pickIosBill(device, iosBill);
+      await runFlow(device.id, "ios-attachment", values);
+    } else if (platform === "ios" && everyday) {
+      console.log("iOS attachment check skipped because AXe is unavailable.");
     }
     if (shouldRun("roles")) await runFlow(device.id, "roles", values);
   } catch (error) {

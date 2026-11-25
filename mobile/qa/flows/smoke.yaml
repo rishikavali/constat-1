@@ -24,7 +24,7 @@ name: Native sign-in, On site, and drawer search
 - tapOn:
     id: register-search
 - inputText: Excavator
-- hideKeyboard
+- runFlow: _dismiss-keyboard.yaml
 - assertVisible:
     id: register-row-${MAESTRO_HOURS}
 - assertNotVisible:

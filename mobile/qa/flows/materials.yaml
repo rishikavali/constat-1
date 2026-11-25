@@ -1,0 +1,23 @@
+appId: ${MAESTRO_APP_ID}
+name: Material receipts, consumption and corrections use the recorded unit
+---
+- runFlow:
+    file: _material-movements.yaml
+    env:
+      MATERIAL: Steel
+      METRIC: steel
+      UNIT: tonnes
+- runFlow:
+    file: _material-movements.yaml
+    env:
+      MATERIAL: Cement
+      METRIC: cement
+      UNIT: sacks
+- takeScreenshot: configured-sacks-material-corrected
+- runFlow:
+    file: _material-movements.yaml
+    env:
+      MATERIAL: QA Fasteners
+      METRIC: ${MAESTRO_CUSTOM_MATERIAL}
+      UNIT: pcs
+- takeScreenshot: custom-unit-material-corrected

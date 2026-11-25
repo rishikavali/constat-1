@@ -1,0 +1,10 @@
+appId: ${MAESTRO_APP_ID}
+name: Reopen and correct a material receipt in the site's configured unit
+---
+- runFlow:
+    file: _material-receipt.yaml
+    env:
+      MATERIAL: Cement
+      METRIC: cement
+      UNIT: sacks
+- takeScreenshot: corrected-sacks-receipt

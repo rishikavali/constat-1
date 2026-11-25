@@ -144,7 +144,7 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
             {mark && <>
               <View style={ui.stack}>
                 <FieldLabel>Notes</FieldLabel>
-                <TextInput accessibilityLabel={"Notes for " + row.name} editable={!busy} value={mark.notes}
+                <TextInput testID={"attendance-notes-" + row.employeeId} accessibilityLabel={"Notes for " + row.name} editable={!busy} value={mark.notes}
                   onChangeText={notes => changeRow(row, { ...mark, notes })} multiline maxLength={2000}
                   placeholder="Add a note (optional)" placeholderTextColor={color.subtle}
                   style={[ui.input, { color: color.text, borderColor: color.line, textAlignVertical: "top" }]} />

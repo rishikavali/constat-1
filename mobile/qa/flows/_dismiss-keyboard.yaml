@@ -1,0 +1,16 @@
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # Forms use ScrollView's on-drag dismissal. The app can dismiss the
+      # keyboard before Maestro's iOS hideKeyboard command notices the change.
+      - swipe:
+          start: 96%, 44%
+          end: 96%, 52%

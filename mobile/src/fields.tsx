@@ -92,7 +92,7 @@ export function FieldInput({ api, siteId, field, value, disabled, change, error,
               select(JSON.stringify({ kind: "choice", choiceId: item.id, label: item.label }))} />}
       </Sheet>}
     </> : field.dataType === "date" ? <View style={ui.wrap}>
-      <DateChoice day={value} fallback={today ?? new Date().toISOString().slice(0, 10)} label={title} select={change} disabled={disabledInput} />
+      <DateChoice testID={"entry-field-" + field.id} day={value} fallback={today ?? new Date().toISOString().slice(0, 10)} label={title} select={change} disabled={disabledInput} />
       {!!value && !field.required && <Button label="Clear date" kind="text" onPress={() => change("")} disabled={disabledInput} />}
     </View> : <TextInput testID={"entry-field-" + field.id} accessibilityLabel={title + (field.required ? ", required" : "")}
       editable={!disabledInput} value={value} onChangeText={change} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}

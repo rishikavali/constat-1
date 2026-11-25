@@ -1,0 +1,35 @@
+appId: ${MAESTRO_APP_ID}
+---
+- extendedWaitUntil:
+    visible: PDF bill ready
+    timeout: 20000
+- runFlow: _save-record.yaml
+- runFlow:
+    file: _reopen-record.yaml
+    env:
+      COUNT: 1
+- assertVisible: '1250\.50?'
+- assertVisible: Native QA expense bill
+- scrollUntilVisible:
+    element: Attachments
+    direction: DOWN
+- assertVisible: Expense bill
+- runFlow: _edit-record.yaml
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: amount
+      VALUE: '1325'
+      REPLACE: 'true'
+- runFlow: _save-record.yaml
+- runFlow:
+    file: _reopen-record.yaml
+    env:
+      COUNT: 1
+- assertVisible: '1325(\.00?)?'
+- assertVisible: Native QA expense bill
+- scrollUntilVisible:
+    element: Attachments
+    direction: DOWN
+- assertVisible: Expense bill
+- takeScreenshot: corrected-expense-with-pdf

@@ -25,9 +25,9 @@ function calendarDay(date: Date) {
     String(part).padStart(index === 0 ? 4 : 2, "0")).join("-");
 }
 
-export function DateChoice({ day, fallback, minimum, maximum, select, disabled, flex, label, compact }: {
+export function DateChoice({ day, fallback, minimum, maximum, select, disabled, flex, label, compact, testID = "date-picker" }: {
   day: string; fallback: string; minimum?: string | null; maximum?: string;
-  select: (day: string) => void; disabled?: boolean; flex?: boolean; label?: string; compact?: boolean;
+  select: (day: string) => void; disabled?: boolean; flex?: boolean; label?: string; compact?: boolean; testID?: string;
 }) {
   const color = useTheme();
   const [draft, setDraft] = useState<Date | null>(null);
@@ -43,7 +43,7 @@ export function DateChoice({ day, fallback, minimum, maximum, select, disabled, 
   }
 
   return <>
-    <Button testID="date-picker" label={day ? formatDay(day) : "Choose date"} accessibilityLabel={(label ?? "Choose date") + (day ? ", " + formatDay(day) : "")}
+    <Button testID={testID} label={day ? formatDay(day) : "Choose date"} accessibilityLabel={(label ?? "Choose date") + (day ? ", " + formatDay(day) : "")}
       icon={CalendarDays} leading compact={compact} onPress={pickDate} flex={flex} disabled={disabled} />
     {draft && <Sheet title="Choose date" close={() => setDraft(null)}>
       <DateTimePicker {...bounds} value={draft} mode="date" display="spinner"
