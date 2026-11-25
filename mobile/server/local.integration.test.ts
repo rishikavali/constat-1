@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { dailyRecordHref } from "@/lib/daily-report-navigation";
 import { displayDate, shiftDay } from "@/lib/format";
 import type { AttendanceDay, DailyActivity, MetricGroup, RecordsDay, ReferenceRegister, Workspace } from "../shared/contracts";
-import { createMobileApi } from "./api";
+import { createMobileApi } from "./node-api";
 import { localStack, makeFixture } from "./local-fixture";
 import { MobileSessions } from "./sessions";
 

@@ -1,2 +1,2 @@
-// The dedicated Node server is the only consumer of the website's server-only modules.
-if (typeof window !== "undefined") throw new Error("This module is server-only.");
+// Deno exposes a web-compatible global window inside an Edge worker.
+if (typeof window !== "undefined" && !("Deno" in globalThis)) throw new Error("This module is server-only.");

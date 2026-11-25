@@ -1,13 +1,14 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import {
-  appendFileSync, closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync,
+  appendFileSync, closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { shiftDay, displayDate } from "@/lib/format";
-import { createMobileApi } from "./api";
+import staging from "../staging.json";
+import { createMobileApi } from "./node-api";
 import { localStack } from "./local-fixture";
 import { billPdf } from "./qa-document";
 import { makeRecordingFixture } from "./recording-fixture";
@@ -44,6 +45,8 @@ const platformArg = args.indexOf("--platform");
 const platform = (platformArg < 0 ? "android" : args[platformArg + 1]) as Platform;
 const doctor = args.includes("--doctor");
 const smoke = args.includes("--smoke");
+const standaloneArg = args.indexOf("--standalone");
+const standalone = standaloneArg < 0 ? undefined : resolve(args[standaloneArg + 1] ?? "");
 const selectedCases = args.flatMap((arg, index) => arg === "--case" ? [args[index + 1] ?? ""] : []);
 const everyday = selectedCases.includes("everyday");
 const dailyFlows = ["configured-attendance", "materials", "work-and-stores", "issues-and-diary", "custom-activity", "standard-attendance"];
@@ -150,7 +153,7 @@ async function requireTools() {
       throw new Error("The dedicated " + avdName + " AVD is required. See mobile/README.md.");
     }
   }
-  if (selectedCases.includes("ios-attachment") && !existsSync(axe)) {
+  if ((selectedCases.includes("ios-attachment") || (standalone && platform === "ios")) && !existsSync(axe)) {
     throw new Error("iOS Files testing needs AXe. Set CONSTAT_AXE_BIN or use the native QA tools directory.");
   }
   if (!existsSync(join(java, "bin/java"))) throw new Error("Set JAVA_HOME to Java 17 or newer.");
@@ -305,7 +308,7 @@ async function iosDevice() {
   };
 }
 
-function installIosBill(id: string, name: string) {
+function installIosDocument(id: string, filename: string, bytes: Buffer) {
   const fixture = join(mobile, "qa/ios-file-fixture");
   const app = join(activeRun, "ConStat QA Files.app");
   const bundle = "com.constat.qa.files";
@@ -321,7 +324,7 @@ function installIosBill(id: string, name: string) {
   cleanups.push(() => { tryCommand(xcrun, ["simctl", "uninstall", id, bundle]); });
   const documents = join(command(xcrun, ["simctl", "get_app_container", id, bundle, "data"]), "Documents");
   mkdirSync(documents, { recursive: true });
-  writeFileSync(join(documents, name + ".pdf"), Buffer.from(billPdf(), "base64"), { mode: 0o600 });
+  writeFileSync(join(documents, filename), bytes, { mode: 0o600 });
 }
 
 type PickerElement = { AXLabel?: string; AXUniqueId?: string; type?: string; children?: PickerElement[] };
@@ -329,7 +332,7 @@ function pickerHas(element: PickerElement, matches: (item: PickerElement) => boo
   return matches(element) || !!element.children?.some(child => pickerHas(child, matches));
 }
 
-async function pickIosBill(device: Awaited<ReturnType<typeof iosDevice>>, name: string) {
+async function pickIosDocument(device: Awaited<ReturnType<typeof iosDevice>>, name: string) {
   const id = device.id;
   const at = (x: number, y: number): PickerElement | undefined => {
     const response = tryCommand(axe, ["describe-ui", "--minimal-keys", "--point", x + "," + y, "--udid", id]);
@@ -337,7 +340,7 @@ async function pickIosBill(device: Awaited<ReturnType<typeof iosDevice>>, name: 
   };
   const tap = (x: number, y: number) => command(axe, ["tap", "-x", String(x), "-y", String(y), "--udid", id]);
   // The remote Files view is outside Maestro’s app tree. Hit-test the picker before sending
-  // input so these simulator-specific points cannot type into the underlying expense form.
+  // input so these simulator-specific points cannot type into the underlying form.
   await waitFor("The iOS Files search field", () => {
     const search = at(100, 154);
     return search && pickerHas(search, item => item.type === "SearchField" || item.AXLabel === "Search");
@@ -346,7 +349,7 @@ async function pickIosBill(device: Awaited<ReturnType<typeof iosDevice>>, name: 
   tap(100, 154);
   await pause(700);
   command(axe, ["type", name, "--udid", id]);
-  await waitFor("The disposable PDF in iOS Files search", () => {
+  await waitFor("The disposable file in iOS Files search", () => {
     const cell = at(70, 331);
     return cell && pickerHas(cell, item => item.AXLabel?.includes(name) === true || item.AXUniqueId?.includes(name) === true);
   }, 50_000);
@@ -486,6 +489,76 @@ async function runFlow(id: string, name: string, variables: Record<string, strin
   console.log("Passed " + name + ".");
 }
 
+type StagingFixture = { north: string; south: string; email: string; password: string };
+
+function readStagingFixture(): StagingFixture {
+  const file = process.env.CONSTAT_STAGING_NATIVE_QA_FILE;
+  if (!file || (statSync(file).mode & 0o077) !== 0) throw new Error("Supply a private staging QA fixture file (chmod 600).");
+  const fixture = (JSON.parse(readFileSync(file, "utf8")) as Partial<Record<Platform, StagingFixture>>)[platform];
+  const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  if (!fixture || !uuid.test(fixture.north) || !uuid.test(fixture.south) || fixture.north === fixture.south ||
+      !/^constat-mobile-staging-[a-z0-9-]+@example\.test$/.test(fixture.email) || !fixture.password) {
+    throw new Error("Use a disposable standalone staging account and two dedicated QA sites.");
+  }
+  return fixture;
+}
+
+async function runStandalone(binary: string) {
+  if (smoke || selectedCases.length) throw new Error("--standalone runs its own focused staging flows.");
+  const fixture = readStagingFixture();
+  const photo = process.env.CONSTAT_STAGING_QA_PHOTO;
+  if (!photo || !/\.jpe?g$/i.test(photo) || !existsSync(photo)) throw new Error("Set CONSTAT_STAGING_QA_PHOTO to a sample JPEG.");
+  if (platform === "android" ? !binary.endsWith(".apk") || !existsSync(binary) : !existsSync(join(binary, "Info.plist"))) {
+    throw new Error("Pass the standalone APK or iOS simulator .app to --standalone.");
+  }
+  await waitFor("Staging HTTPS mobile API", () => waitHttp(staging.apiUrl + "/health"));
+  const android = platform === "android" ? await androidDevice() : undefined;
+  const ios = android ? undefined : await iosDevice();
+  const device = android ?? ios!;
+  const appId = staging.applicationId;
+  const stop = () => {
+    if (android) android.call(["shell", "am", "force-stop", appId]);
+    else tryCommand(xcrun, ["simctl", "terminate", device.id, appId]);
+  };
+  const launch = () => {
+    stop();
+    if (android) {
+      const result = android.call(["shell", "am", "start", "-a", "android.intent.action.MAIN",
+        "-c", "android.intent.category.LAUNCHER", "-n", appId + "/.MainActivity"]);
+      if (!result.includes("Starting: Intent") || /Error:/.test(result)) throw new Error("Android could not launch the standalone app.");
+    } else command(xcrun, ["simctl", "launch", device.id, appId]);
+  };
+  const photoName = "constat-diary-" + randomUUID().slice(0, 8);
+  const filename = photoName + ".jpg";
+  if (android) {
+    android.call(["install", "-r", binary], 180_000);
+    const path = "/sdcard/Download/" + filename;
+    android.call(["push", photo, path]);
+    cleanups.push(() => { android.call(["shell", "rm", "-f", path]); });
+    android.call(["shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file://" + path]);
+  } else {
+    command(xcrun, ["simctl", "install", device.id, binary], { timeout: 180_000 });
+    installIosDocument(device.id, filename, readFileSync(photo));
+  }
+  cleanups.push(stop);
+  const values = {
+    APP_ID: appId, EMAIL: fixture.email, PASSWORD: fixture.password, NORTH: fixture.north, SOUTH: fixture.south,
+    PHOTO_FILE: photoName + "\\.jpg(?:,.*)?", DIARY_TEXT: "Standalone diary photo " + photoName.slice(-8),
+  };
+  try {
+    launch();
+    await runFlow(device.id, "standalone-sign-in", values);
+    launch();
+    await runFlow(device.id, "resume-site-switch", values);
+    await runFlow(device.id, "standalone-diary-picker", values);
+    if (ios) await pickIosDocument(ios, photoName);
+    await runFlow(device.id, "standalone-diary", values);
+  } catch (error) {
+    try { device.screenshot(join(activeRun, "failed-screen.png")); } catch { /* The device can disconnect during a failure. */ }
+    throw error;
+  }
+}
+
 async function main() {
   await requireTools();
   if (doctor) return;
@@ -494,6 +567,7 @@ async function main() {
   mkdirSync(base, { recursive: true, mode: 0o700 });
   activeRun = mkdtempSync(join(base, platform + "-"));
   console.log("Native QA artifacts: " + activeRun);
+  if (standalone) return runStandalone(standalone);
   const stack = await qaStack();
   const android = platform === "android" ? await androidDevice() : undefined;
   const device = android ?? await iosDevice();
@@ -508,7 +582,7 @@ async function main() {
   cleanups.push(() => device.stop());
   const iosBill = !android && (selectedCases.includes("ios-attachment") || everyday) && existsSync(axe)
     ? "constat-bill-" + fixture.companyId.slice(0, 8) : undefined;
-  if (iosBill) installIosBill(device.id, iosBill);
+  if (iosBill) installIosDocument(device.id, iosBill + ".pdf", Buffer.from(billPdf(), "base64"));
   const appLink = "exp://127.0.0.1:" + metroPort +
     "?__expo_disable_onboarding=1&__expo_disable_fab=1&__expo_disable_auto_launch=1";
   const launch = async () => {
@@ -578,7 +652,7 @@ async function main() {
     }
     if (iosBill) {
       await runFlow(device.id, "ios-attachment-picker", values);
-      await pickIosBill(device, iosBill);
+      await pickIosDocument(device, iosBill);
       await runFlow(device.id, "ios-attachment", values);
     } else if (platform === "ios" && everyday) {
       console.log("iOS attachment check skipped because AXe is unavailable.");

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createServer as createSecureServer } from "node:https";
 import { join } from "node:path";
-import { createMobileApi } from "./api";
+import { createMobileApi } from "./node-api";
 import { MobileSessions } from "./sessions";
 
 const host = process.env.MOBILE_API_HOST ?? "127.0.0.1";

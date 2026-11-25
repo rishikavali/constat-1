@@ -1,0 +1,37 @@
+appId: ${MAESTRO_APP_ID}
+name: Add a sample photo through the native Files picker
+---
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Work Diary
+      METRIC: daily-work-notes
+- tapOn:
+    id: register-add
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: works
+      VALUE: ${MAESTRO_DIARY_TEXT}
+- runFlow: _scroll-entry-ios.yaml
+- scrollUntilVisible:
+    element:
+      id: choose-attachment
+    direction: DOWN
+- tapOn:
+    id: choose-attachment
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - runFlow:
+          when:
+            notVisible: ${MAESTRO_PHOTO_FILE}
+          commands:
+            - tapOn: Show roots
+            - tapOn: Downloads
+      - extendedWaitUntil:
+          visible: ${MAESTRO_PHOTO_FILE}
+          timeout: 12000
+      - takeScreenshot: android-diary-files
+      - tapOn: ${MAESTRO_PHOTO_FILE}

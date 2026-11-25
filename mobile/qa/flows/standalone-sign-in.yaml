@@ -1,0 +1,33 @@
+appId: ${MAESTRO_APP_ID}
+name: Sign in to the standalone staging build
+---
+- extendedWaitUntil:
+    visible: 'Company|Email address|System UI.*responding'
+    timeout: 45000
+- runFlow:
+    when:
+      platform: Android
+      visible: 'System UI.*responding'
+    commands:
+      - tapOn: Wait
+- runFlow:
+    when:
+      visible:
+        id: account-open
+    commands:
+      - tapOn:
+          id: account-open
+      - tapOn:
+          id: account-sign-out
+- runFlow:
+    file: _sign-in.yaml
+    env:
+      QA_EMAIL: ${MAESTRO_EMAIL}
+      QA_PASSWORD: ${MAESTRO_PASSWORD}
+- tapOn:
+    id: site-switcher
+- tapOn:
+    id: site-option-${MAESTRO_NORTH}
+- assertVisible: '.*QA North.*'
+- assertVisible: On site
+- takeScreenshot: standalone-on-site

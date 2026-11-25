@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p server/tsconfig.json",
     "test:integration": "tsx --tsconfig server/tsconfig.json --test server/*.integration.test.ts",
     "qa:seed": "tsx --tsconfig server/tsconfig.json server/seed-local.ts",
-    "qa:native": "tsx --tsconfig server/tsconfig.json server/native-qa.ts"
+    "qa:native": "tsx --tsconfig server/tsconfig.json server/native-qa.ts",
+    "api:bundle-staging": "node scripts/bundle-edge.mjs"
   },
   "dependencies": {
     "@react-native-community/datetimepicker": "9.2.1",
@@ -32,6 +33,8 @@
   "devDependencies": {
     "@types/node": "26.4.1",
     "@types/react": "19.3.0",
+    "esbuild": "0.28.2",
+    "postgres": "3.4.8",
     "tsx": "4.23.15",
     "typescript": "6.0.3"
   }

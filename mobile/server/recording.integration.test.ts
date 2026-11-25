@@ -11,7 +11,7 @@ import { dailyRecordHref } from "@/lib/daily-report-navigation";
 import { shiftDay } from "@/lib/format";
 import { WORK_QUANTITY, WORK_REMARKS } from "@/lib/work-sheet";
 import type { AttachmentDraft, AttendanceDay, DailyActivity, EntryForm, EntrySave, MetricGroup, RecordsDay, Workspace } from "../shared/contracts";
-import { createMobileApi } from "./api";
+import { createMobileApi } from "./node-api";
 import { localStack } from "./local-fixture";
 import { billPdf } from "./qa-document";
 import { makeRecordingFixture } from "./recording-fixture";

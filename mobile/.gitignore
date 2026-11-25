@@ -6,3 +6,4 @@ android/
 !.env.api.example
 
 /server/.session-state/
+/hosting/supabase/.temp/
