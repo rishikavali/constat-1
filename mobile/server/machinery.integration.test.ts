@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { dailyRecordHref } from "@/lib/daily-report-navigation";
 import { shiftDay } from "@/lib/format";
 import type { DailyActivity, MachineryDay, MachineryForm, MachineryRegister, MachinerySave, MetricGroup,
-  PreviousClosing } from "../shared/contracts";
+  PreviousClosing, RecordsDay } from "../shared/contracts";
 import { createMobileApi } from "./api";
 import { localStack } from "./local-fixture";
 import { makeMachineryFixture } from "./machinery-fixture";
@@ -259,6 +259,10 @@ test("Machinery Usage and Diesel Log use the website's site data and permissions
     assert.equal((await put(expiredSite, diesel, input(locked, { litres: "11" }), owner)).status, 403);
     assert.equal((await get<MachineryDay>(day(expiredSite, usage), owner)).canAdd, false);
     assert.equal((await put(expiredSite, usage, fill, owner)).status, 403);
+    const records = resource(expiredSite, "records?metric=issues&date=" + date);
+    const issueEntry = resource(expiredSite, "records/entry?metric=issues&date=" + date);
+    assert.equal((await get<RecordsDay>(records, owner)).canAdd, false);
+    assert.equal((await request(issueEntry, owner, "PUT", { ...fill, values: { title: "Denied after expiry" } })).status, 403);
   });
 
   if (process.env.MOBILE_QA_WEB_URL) await t.test("the local website displays the same usage and diesel records", async () => {

@@ -13,9 +13,10 @@ function ValueRow({ label, value, detail }: { label: string; value: string | num
 }
 const quantity = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
 
-export function OnSite({ api, site, today, day, selectDay, openAttendance, openMachinery }: {
+export function OnSite({ api, site, today, day, selectDay, openAttendance, openMachinery, openRecord }: {
   api: MobileApi; site: Site; today: string; day: string; selectDay: (day: string) => void; openAttendance: () => void;
   openMachinery: () => void;
+  openRecord: (metric: string) => void;
 }) {
   const result = useResource<DailyActivity>(api, api.sitePath(site.id, "on-site", day));
   const report = result.data;
@@ -42,6 +43,7 @@ export function OnSite({ api, site, today, day, selectDay, openAttendance, openM
         {report.work.length ? report.work.map(row => <ValueRow key={row.id} label={row.label}
           value={quantity.format(row.quantity) + " " + row.unit} />)
           : <Copy tone="muted">No work quantities recorded for this day.</Copy>}
+        <Button label="Open Work Sheet" onPress={() => openRecord("work-log")} />
       </Card>}
       {report.machinery && <Card>
         <Title small>Machinery Usage</Title>
@@ -57,8 +59,14 @@ export function OnSite({ api, site, today, day, selectDay, openAttendance, openM
           {!!report.diary.remarks && <Copy tone="muted">{report.diary.remarks}</Copy>}
           {report.diary.photoCount > 0 && <Copy tone="muted" small>{report.diary.photoCount} photos attached</Copy>}
         </> : <Copy tone="muted">No diary entry for this day.</Copy>}
+        <Button label="Open Work Diary" onPress={() => openRecord("daily-work-notes")} />
       </Card>}
-      {!workforce && !report.work && !report.machinery && report.diary === undefined &&
+      {!!report.recordingLinks?.length && <Card>
+        <Title small>Site records</Title>
+        <View style={ui.wrap}>{report.recordingLinks.map(link =>
+          <Button key={link.id} label={link.label} onPress={() => openRecord(link.id)} />)}</View>
+      </Card>}
+      {!workforce && !report.work && !report.machinery && report.diary === undefined && !report.recordingLinks?.length &&
         <Card><Copy tone="muted">No daily activity sections are available for this site.</Copy></Card>}
     </>}
   </Page>;

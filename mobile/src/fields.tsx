@@ -1,60 +1,103 @@
 import { useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Platform, Pressable, Text, TextInput, View } from "react-native";
 import type { Field, ReferenceItem } from "../shared/contracts";
 import { MobileApi, useResource } from "./client";
+import { DateChoice, formatDay } from "./dates";
 import { Button, Copy, Failure, Loading, Sheet, ui, useTheme } from "./ui";
+
+type Option = NonNullable<Field["options"]>[number];
 
 export function displayField(field: Field, value: string) {
   if (!value) return "—";
+  const label = field.options?.find(option => option.id === value)?.label ?? field.valueLabel;
+  if (label) return label;
+  if (field.dataType === "date" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    try { return formatDay(value); } catch { return value; }
+  }
   if (field.dataType !== "dropdown") return value;
   try {
-    const label = JSON.parse(value)?.label;
-    return typeof label === "string" ? label : value;
+    const saved = JSON.parse(value)?.label;
+    return typeof saved === "string" ? saved : value;
   } catch {
     return value;
   }
 }
 
-function SourceChoices({ api, siteId, field, select }: {
-  api: MobileApi; siteId: string; field: Field; select: (value: string) => void;
+function ChoiceList({ options, selected, select }: {
+  options: readonly Option[]; selected: string; select: (option: Option) => void;
+}) {
+  const color = useTheme();
+  const [search, setSearch] = useState("");
+  const terms = search.trim().toLocaleLowerCase().split(/\s+/);
+  const matches = options.filter(option => terms.every(term => (option.label + " " + (option.detail ?? "")).toLocaleLowerCase().includes(term)));
+  return <>
+    {options.length > 4 && <TextInput accessibilityLabel="Search options" placeholder="Search options" placeholderTextColor={color.muted}
+      value={search} onChangeText={setSearch} autoCorrect={false}
+      style={[ui.input, { color: color.text, borderColor: color.line, backgroundColor: color.surface }]} />}
+    {!matches.length && <Copy tone="muted">No matching choices.</Copy>}
+    {matches.map(option => <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected: option.id === selected }}
+      onPress={() => select(option)} style={({ pressed }) => [ui.touch, { alignItems: "flex-start", borderColor: color.line,
+        backgroundColor: pressed || option.id === selected ? color.soft : color.surface }]}>
+      <Text style={[ui.label, { color: color.text }]}>{option.label}</Text>
+      {option.detail && <Copy tone="muted" small>{option.detail}</Copy>}
+    </Pressable>)}
+  </>;
+}
+
+export function OptionSheet({ name, options, selected, select, close }: {
+  name: string; options: readonly Option[]; selected: string; select: (id: string) => void; close: () => void;
+}) {
+  return <Sheet title={name} close={close} avoidKeyboard>
+    <ChoiceList options={options} selected={selected} select={item => select(item.id)} />
+  </Sheet>;
+}
+
+function SourceChoices({ api, siteId, field, selected, select }: {
+  api: MobileApi; siteId: string; field: Field; selected: string; select: (value: string) => void;
 }) {
   const source = field.sourceMetricId!;
   const result = useResource<ReferenceItem[]>(api, api.references(siteId, source));
   if (result.loading) return <Loading label="Loading choices…" />;
   if (result.error) return <Failure message={result.error} retry={result.retry} />;
-  const choices = result.data?.filter(item => item.active) ?? [];
-  return choices.length ? <>{choices.map(item =>
-    <Button key={item.id} label={item.label} onPress={() => select(JSON.stringify({
-      kind: "record", sourceMetricId: source, recordId: item.id, label: item.label,
-    }))} />)}</> : <Copy tone="muted">No available choices.</Copy>;
+  return <ChoiceList options={result.data?.filter(option => option.active) ?? []} selected={selected} select={item =>
+    select(JSON.stringify({ kind: "record", sourceMetricId: source, recordId: item.id, label: item.label }))} />;
 }
 
-export function FieldInput({ api, siteId, field, value, disabled, change, error, multiline }: {
+export function FieldInput({ api, siteId, field, value, disabled, change, error, multiline, today }: {
   api: MobileApi; siteId: string; field: Field; value: string; disabled: boolean; change: (value: string) => void;
-  error?: string; multiline?: boolean;
+  error?: string; multiline?: boolean; today?: string;
 }) {
   const [open, setOpen] = useState(false);
   const color = useTheme();
   const title = field.name + (field.unit && !field.name.includes("(" + field.unit + ")") ? " (" + field.unit + ")" : "") +
     (field.required ? " *" : "");
+  const disabledInput = disabled || field.locked;
   function select(value: string) { change(value); setOpen(false); }
+  let selected = value;
+  if (field.dataType === "dropdown" && !field.options) {
+    try { const saved = JSON.parse(value); selected = saved?.recordId ?? saved?.choiceId ?? ""; } catch { selected = ""; }
+  }
   return <View style={ui.stack}>
     <Text style={[ui.label, { color: color.text }]}>{title}</Text>
-    {field.dataType === "yes_no" ? <View style={ui.wrap}>
+    {field.dataType === "yes_no" && !field.options ? <View style={ui.wrap}>
       {["Yes", "No"].map(choice => <Button key={choice} label={choice} accessibilityLabel={field.name + ": " + choice}
-        selected={value === choice} disabled={disabled} onPress={() => change(value === choice ? "" : choice)} />)}
-    </View> : field.dataType === "dropdown" ? <>
-      <Button label={value ? displayField(field, value) : "Choose " + field.name} disabled={disabled} onPress={() => setOpen(true)} />
-      {open && <Sheet title={field.name} close={() => setOpen(false)}>
-        <Button label="Clear choice" kind="text" onPress={() => select("")} />
-        {field.sourceMetricId ? <SourceChoices api={api} siteId={siteId} field={field} select={select} />
-          : field.choices?.map(choice => <Button key={choice.id} label={choice.label}
-            onPress={() => select(JSON.stringify({ kind: "choice", choiceId: choice.id, label: choice.label }))} />)}
+        selected={value === choice} disabled={disabledInput} onPress={() => change(!field.required && value === choice ? "" : choice)} />)}
+    </View> : field.dataType === "dropdown" || field.options ? <>
+      <Button label={value ? displayField(field, value) : "Choose " + field.name} disabled={disabledInput} onPress={() => setOpen(true)} />
+      {open && <Sheet title={field.name} close={() => setOpen(false)} avoidKeyboard>
+        {!field.required && <Button label="Clear choice" kind="text" onPress={() => select("")} />}
+        {field.options ? <ChoiceList options={field.options} selected={selected} select={item => select(item.id)} />
+          : field.sourceMetricId ? <SourceChoices api={api} siteId={siteId} field={field} selected={selected} select={select} />
+            : <ChoiceList options={field.choices ?? []} selected={selected} select={item =>
+              select(JSON.stringify({ kind: "choice", choiceId: item.id, label: item.label }))} />}
       </Sheet>}
-    </> : <TextInput accessibilityLabel={title} editable={!disabled} value={value} onChangeText={change} multiline={multiline}
-      keyboardType={field.dataType === "number" ? "decimal-pad" : "default"}
-      placeholder={field.dataType === "date" ? "YYYY-MM-DD" : undefined} placeholderTextColor={color.muted}
-      style={[ui.input, { borderColor: color.line, color: color.text, backgroundColor: disabled ? color.soft : color.surface }]} />}
+    </> : field.dataType === "date" ? <View style={ui.wrap}>
+      <DateChoice day={value} fallback={today ?? new Date().toISOString().slice(0, 10)} label={title} select={change} disabled={disabledInput} />
+      {!!value && !field.required && <Button label="Clear date" kind="text" onPress={() => change("")} disabled={disabledInput} />}
+    </View> : <TextInput accessibilityLabel={title} editable={!disabledInput} value={value} onChangeText={change}
+      multiline={multiline ?? field.multiline} maxLength={2000}
+      keyboardType={field.dataType === "number" ? Platform.OS === "ios" ? "numbers-and-punctuation" : "numeric" : "default"}
+      style={[ui.input, { borderColor: error ? color.error : color.line, color: color.text, backgroundColor: disabledInput ? color.soft : color.surface }]} />}
     {error && <View accessibilityLiveRegion="polite"><Copy tone="error" small>{error}</Copy></View>}
   </View>;
 }

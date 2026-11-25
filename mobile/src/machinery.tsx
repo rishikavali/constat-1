@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { calculatedDieselAmount, calculatedMeterUsage, recordedDieselAmounts } from "../../shared/machinery-calculations";
 import type { MachineChoice, MachineryDay, MachineryForm, MachineryRecord, MachineryRegister, MachinerySave,
   PreviousClosing, Site } from "../shared/contracts";
-import { errorMessage, MobileApi, RequestError, useResource } from "./client";
+import { MobileApi, useResource } from "./client";
 import { DateBar, formatDay } from "./dates";
+import { useDraftSave } from "./draft";
 import { displayField, FieldInput } from "./fields";
 import { Button, Card, Copy, Failure, Loading, Page, Sheet, Title, ui, useTheme } from "./ui";
 
@@ -71,9 +72,6 @@ function EntryEditor({ api, site, register, today, form, onGuard, onSaved, cance
   const [date, setDate] = useState(form.date);
   const [values, setValues] = useState(form.values);
   const [picking, setPicking] = useState(false);
-  const [error, setError] = useState<{ message: string; field?: string }>();
-  const [busy, setBusy] = useState(false);
-  const submitting = useRef(false);
   const usage = register === "machinery-usage";
   const machine = form.machines.find(row => row.id === values.machineId);
   const originalMachine = form.record && form.values.machineId === values.machineId ? form.record : undefined;
@@ -83,6 +81,8 @@ function EntryEditor({ api, site, register, today, form, onGuard, onSaved, cance
   const unit = usage ? configuredUnit || values.unit || ""
     : originalMachine ? form.savedUnit ?? "" : configuredUnit || defaultMeter || "";
   const dirty = date !== form.date || Object.entries(values).some(([key, value]) => value !== form.values[key]);
+  const submission = useDraftSave(dirty, onGuard);
+  const { saving: busy, error, setError } = submission;
   const priceUnchanged = values.litres === form.values.litres && values.costPerLitre === form.values.costPerLitre;
   const litres = Number(values.litres), rate = Number(values.costPerLitre);
   let result = usage ? calculatedMeterUsage(values.opening ?? "", values.closing ?? "") : null;
@@ -91,9 +91,6 @@ function EntryEditor({ api, site, register, today, form, onGuard, onSaved, cance
     result = form.legacyDiesel ? calculatedDieselAmount(litres, rate)
       : recordedDieselAmounts({ litres: values.litres, costPerLitre: values.costPerLitre }).amount;
   }
-
-  useEffect(() => { onGuard(dirty, busy); }, [onGuard, dirty, busy]);
-  useEffect(() => () => onGuard(false, false), [onGuard]);
 
   function change(key: string, value: string) {
     setValues(current => ({ ...current, [key]: value }));
@@ -109,26 +106,15 @@ function EntryEditor({ api, site, register, today, form, onGuard, onSaved, cance
     setPicking(false);
   }
 
-  async function save() {
-    if (submitting.current) return;
-    submitting.current = true;
-    onGuard(dirty, true);
-    setBusy(true);
-    setError(undefined);
-    try {
+  function save() {
+    void submission.save(async () => {
       const body: MachinerySave = { id: form.id, revision: form.revision, version: form.definition.version, values };
       const saved = await api.request<{ id: string; date: string }>(api.sitePath(site.id, register + "/entry", date), {
         method: "PUT", body,
       });
       onGuard(false, false);
       onSaved(saved.id, saved.date);
-    } catch (cause) {
-      setError({ message: errorMessage(cause), field: cause instanceof RequestError ? cause.field : undefined });
-      onGuard(dirty, false);
-    } finally {
-      submitting.current = false;
-      setBusy(false);
-    }
+    });
   }
 
   const fields = form.definition.fields.filter(field => !(form.machineField && field.id === "machineId") &&

@@ -9,12 +9,13 @@ import type { Database } from "@/lib/supabase/database.types";
 import { employeeMetricIds, employeeViewMetricIds, permittedTrackingItems } from "@/lib/tracking-access";
 import { siteTrackingWorkspace, workspaceTrackingGroups, workspaceTrackingItems } from "@/lib/tracking-workspace";
 import { isWorkspaceSiteId } from "@/lib/workspace-access";
+import { visibleWorkItems } from "@/lib/work-item-selection";
 import type { Definition, Metric, MetricGroup, Site, Workspace } from "../shared/contracts";
 import { ApiError, dataOrThrow } from "./errors";
 
 export type Client = SupabaseClient<Database>;
 type Project = Pick<Database["public"]["Tables"]["projects"]["Row"], "id" | "organization_id" | "name" | "site_name">;
-export type SiteContext = { site: Site; companyId: string; viewIds: string[] | null; editIds: string[] | null };
+export type SiteContext = { site: Site; companyId: string; viewIds: string[] | null; editIds: string[] | null; viewWorkValues: boolean };
 const readableSiteStatuses = ["covered", "legacy", "completed", "history"];
 
 async function siteAccess(client: Client, userId: string, siteId?: string): Promise<SiteContext[]> {
@@ -27,7 +28,7 @@ async function siteAccess(client: Client, userId: string, siteId?: string): Prom
       .select("id,organization_id,role", { count: "exact" }).eq("profile_id", userId)
       .eq("status", "approved").order("id").range(from, to)),
     readAllRows((from, to) => client.from("project_memberships")
-      .select("id,project_id,organization_id,profile_id,status,tracking_view_metric_ids,tracking_metric_ids", { count: "exact" })
+      .select("id,project_id,organization_id,profile_id,status,tracking_view_metric_ids,tracking_metric_ids,view_work_values", { count: "exact" })
       .eq("profile_id", userId).eq("status", "active").order("id").range(from, to)),
   ]);
   const roles = new Map(memberships.data.map(row => [row.organization_id, row.role]));
@@ -55,6 +56,8 @@ async function siteAccess(client: Client, userId: string, siteId?: string): Prom
       },
       viewIds: admin ? null : employeeViewMetricIds(assignments.data, companyId, project.id, userId),
       editIds: admin ? null : employeeMetricIds(assignments.data, companyId, project.id, userId),
+      viewWorkValues: admin || assignments.data.some(row => row.project_id === project.id &&
+        row.organization_id === companyId && row.view_work_values === true),
     };
   }
 
@@ -124,20 +127,26 @@ export function fieldDefinition(parameters: TrackingParameter[], version = 1): D
 }
 
 export const referenceMetrics = new Set(["machinery", "employees", "non-technical-employees", "stores"]);
+export const operationalMetrics = new Set<string>([
+  "steel", "cement", "fine-aggregate", "coarse-aggregate", "accounts", "issues", "stores", "daily-work-notes", "work-log", "labour",
+]);
 
 export async function metricGroups(client: Client, context: SiteContext): Promise<MetricGroup[]> {
   const { db, items } = await readTracking(client, context);
   const projectId = context.site.id;
   const settings = siteTrackingWorkspace(db, projectId);
-  const metrics = items.flatMap((item): (Metric & { group: string })[] => {
-    // Work Sheet is the container for individual work items, not a recording metric.
-    if (item.id === "work-log") return [];
+  const workItems = visibleWorkItems(db, projectId, context.viewIds);
+  const workIds = new Set(workItems.map(item => item.id));
+  const catalog = items.some(item => item.id === "work-log") || !workItems.length ? items
+    : [...items, { id: "work-log", label: "Work Sheet", group: "Daily Work", href: "/work-log" }];
+  const metrics = catalog.flatMap((item): (Metric & { group: string })[] => {
+    if (workIds.has(item.id)) return [];
     if (item.id.startsWith("custom:")) {
       const definition = db.customTrackingDefinitions.find(row => row.id === item.id.slice(7));
       if (!definition) return [];
       return [{
         id: item.id, name: item.label, group: item.group,
-        screen: definition.metricRole === "register" ? "reference" : "later",
+        screen: definition.metricRole === "register" ? "reference" : "records",
         definition: fieldDefinition(metricParameters(definition), definition.version),
         earlierDefinitions: (definition.configurationVersions ?? []).map(version => fieldDefinition(metricParameters(version), version.version)),
       }];
@@ -147,7 +156,7 @@ export async function metricGroups(client: Client, context: SiteContext): Promis
       id: item.id, name: item.label, group: item.group,
       screen: item.id === "daily-machinery-usage" ? "machinery-usage"
         : item.id === "attendance" || item.id === "diesel" ? item.id
-        : referenceMetrics.has(item.id) ? "reference" : "later",
+        : operationalMetrics.has(item.id) ? "records" : referenceMetrics.has(item.id) ? "reference" : "later",
       definition: fieldDefinition(config.parameters, config.version),
       earlierDefinitions: (settings.defaultMetricVersions ?? []).filter(version => version.id === item.id)
         .map(version => fieldDefinition(version.parameters, version.version)),

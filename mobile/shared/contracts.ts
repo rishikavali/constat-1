@@ -19,6 +19,11 @@ export type Field = {
   required: boolean;
   choices?: { id: string; label: string }[];
   sourceMetricId?: string;
+  options?: { id: string; label: string; detail?: string }[];
+  valueLabel?: string;
+  multiline?: boolean;
+  locked?: boolean;
+  showIf?: { id: string; value: string };
 };
 
 export type Definition = { version: number; fields: Field[] };
@@ -26,7 +31,7 @@ export type Definition = { version: number; fields: Field[] };
 export type Metric = {
   id: string;
   name: string;
-  screen: "attendance" | "reference" | "later" | MachineryRegister;
+  screen: "attendance" | "reference" | "records" | "later" | MachineryRegister;
   definition: Definition;
   earlierDefinitions: Definition[];
 };
@@ -72,6 +77,30 @@ export type MachineryForm = {
 export type MachinerySave = { id: string; revision: string | null; version: number; values: Record<string, string> };
 export type PreviousClosing = { date: string; closing: number; unit: string } | null;
 
+export type EntryLink = { id?: string; metric: string; editing: boolean; saved?: boolean };
+export type RecordRow = { id: string; metric: string; title: string; detail?: string; value?: string };
+export type RecordsDay = {
+  label: string;
+  records: RecordRow[];
+  canAdd: boolean;
+  notice?: string;
+  workItems?: { id: string; label: string; detail?: string }[];
+};
+export type Attachment = { id: string; caption: string; mime: "image/jpeg" | "application/pdf" };
+export type AttachmentDraft = Attachment & { base64?: string };
+export type EntryForm = {
+  id: string; date: string; revision: string | null; label: string;
+  canEdit: boolean; allowDateChange: boolean; minimumDay: string | null; notice?: string;
+  definition: Definition;
+  values: Record<string, string>;
+  details: { field: Field; value: string }[];
+  attachments: Attachment[];
+  attachmentMode?: "bill" | "photos";
+  individualValue?: { rate: number; value: number; unit: string };
+  stock?: { unit: string; available: number };
+};
+export type EntrySave = MachinerySave & { attachments?: AttachmentDraft[] };
+
 export type DailyActivity = {
   workforce?: {
     attendance?: { present: number; absent: number } | null;
@@ -84,6 +113,7 @@ export type DailyActivity = {
     rows: { id: string; name: string; type: string; quantity: number; unit: string }[];
   };
   diary?: { works: string; remarks: string; photoCount: number } | null;
+  recordingLinks?: { id: string; label: string }[];
 };
 
 export type AttendanceStatus = "present" | "absent";
@@ -95,12 +125,14 @@ export type AttendanceDay = {
   label: string;
   canEdit: boolean;
   notice?: string;
+  configured?: boolean;
   rows: {
     employeeId: string;
     name: string;
     designation: string;
     category: string;
     saved: Mark | null;
+    recordId?: string;
     definition: Definition;
   }[];
   configuredRecords: { id: string; name: string; definition: Definition; values: Record<string, string> }[];

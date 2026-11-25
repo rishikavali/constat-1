@@ -3,11 +3,12 @@ import {
   Alert, BackHandler, Pressable, StatusBar, Text, TextInput, View, useColorScheme,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import type { MachineryRegister, Metric, Site, Workspace } from "./shared/contracts";
+import type { EntryLink, MachineryRegister, Metric, Site, Workspace } from "./shared/contracts";
 import { Attendance } from "./src/attendance";
 import { errorMessage, local, MobileApi, useResource } from "./src/client";
 import { Machinery, type MachineryEntry } from "./src/machinery";
 import { OnSite, Records, ReferenceList } from "./src/operations";
+import { Recording } from "./src/recording";
 import { Button, Card, Copy, Failure, Loading, Page, palettes, Sheet, Theme, Title, ui, useTheme } from "./src/ui";
 
 type Appearance = "system" | "light" | "dark";
@@ -16,7 +17,8 @@ const themeKey = "constat-field.appearance";
 const sections = ["On site", "Records", "Account"] as const;
 type Section = (typeof sections)[number];
 type Detail = { kind: "attendance" } | { kind: "reference"; metric: Metric } |
-  { kind: MachineryRegister; entry?: MachineryEntry };
+  { kind: MachineryRegister; entry?: MachineryEntry } |
+  { kind: "records"; metric: string; entry?: EntryLink; fromAttendance?: boolean };
 
 function SignIn({ accept }: { accept: (token: string) => Promise<void> }) {
   const color = useTheme();
@@ -116,6 +118,11 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   }, []);
 
   const back = useCallback(() => navigate(() => setDetail(current => {
+    if (current?.kind === "records") {
+      if (current.entry) return { ...current, entry: current.entry.editing && current.entry.id ?
+        { ...current.entry, editing: false } : undefined };
+      if (current.fromAttendance) return { kind: "attendance" };
+    }
     if ((current?.kind === "diesel" || current?.kind === "machinery-usage") && current.entry) {
       return { kind: current.kind, entry: current.entry.editing && current.entry.id
         ? { id: current.entry.id, editing: false } : undefined };
@@ -141,7 +148,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   return <View style={ui.fill}>
     <View style={[ui.between, { paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: 1,
       borderBottomColor: color.line, backgroundColor: color.surface }]}>
-      {detail && <Button label="‹" accessibilityLabel={machineryDetail?.entry ? "Back" : "Back to " + section} onPress={back} />}
+      {detail && <Button label="‹" accessibilityLabel={machineryDetail?.entry || detail.kind === "records" ? "Back" : "Back to " + section} onPress={back} />}
       <Pressable accessibilityRole="button" accessibilityLabel={"Choose site, " + (site?.name ?? "no site assigned")}
         disabled={!site} onPress={() => setSelectingSite(true)} style={({ pressed }) => [ui.between, {
           flex: 1, minHeight: 44, paddingHorizontal: 6, opacity: pressed ? 0.65 : 1,
@@ -154,8 +161,16 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
       setAppearance={setAppearance} signOut={() => navigate(signOut)} />
       : !site ? <Page><Title>{section}</Title><Card><Copy tone="muted">No accessible sites. Ask your site administrator for access.</Copy></Card></Page>
       : detail?.kind === "attendance" ? <Attendance key={day} api={api} site={site} today={workspace.today} day={day}
-        selectDay={selectDay} onGuard={setGuard} />
+        selectDay={selectDay} onGuard={setGuard}
+        openConfigured={id => setDetail({ kind: "records", metric: "attendance", fromAttendance: true,
+          entry: id ? { id, metric: "attendance", editing: false } : undefined })} />
       : detail?.kind === "reference" ? <ReferenceList api={api} site={site} metric={detail.metric} />
+      : detail?.kind === "records" ? <Recording key={detail.metric} api={api} site={site} metric={detail.metric}
+        today={workspace.today} day={day} selectDay={selectDay} entry={detail.entry}
+        onGuard={setGuard} open={entry => setDetail({ ...detail, entry })} back={back} onSaved={(id, date, metric) => {
+          setDay(date);
+          setDetail({ ...detail, entry: { id, metric, editing: false, saved: true } });
+        }} />
       : machineryDetail ? <Machinery key={machineryDetail.kind} api={api} site={site} register={machineryDetail.kind}
         today={workspace.today} day={day} selectDay={selectDay} entry={machineryDetail.entry} onGuard={setGuard}
         open={entry => setDetail({ kind: machineryDetail.kind, entry })} back={back} onSaved={(id, date) => {
@@ -164,10 +179,12 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
         }} />
       : section === "On site" ? <OnSite api={api} site={site} today={workspace.today} day={day}
         selectDay={selectDay} openAttendance={() => setDetail({ kind: "attendance" })}
-        openMachinery={() => setDetail({ kind: "machinery-usage" })} />
+        openMachinery={() => setDetail({ kind: "machinery-usage" })}
+        openRecord={metric => setDetail({ kind: "records", metric })} />
       : <Records api={api} site={site} open={metric => {
         const screen = metric.screen;
         if (screen === "reference") setDetail({ kind: screen, metric });
+        else if (screen === "records") setDetail({ kind: screen, metric: metric.id });
         else if (screen !== "later") setDetail({ kind: screen });
       }} />}
     <View accessibilityRole="tablist" style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: color.line,

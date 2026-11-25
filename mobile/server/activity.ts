@@ -1,6 +1,8 @@
 import { dailyReportActivity } from "@/lib/daily-report";
 import { entryWindowLocked } from "@/lib/entry-edit-window";
 import { readDailySite } from "@/lib/supabase/on-site";
+import { permittedTrackingItems } from "@/lib/tracking-access";
+import { workspaceTrackingItems } from "@/lib/tracking-workspace";
 import type { DailyActivity } from "../shared/contracts";
 import { ApiError } from "./errors";
 import { machineChoices } from "./machine-choices";
@@ -38,5 +40,9 @@ export async function dailyActivity(client: Client, userId: string, context: Sit
     remarks: report.diary.remarks ?? "",
     photoCount: report.diary.photos.length,
   } : null;
+  const quick = new Set(["accounts", "steel", "cement", "fine-aggregate", "coarse-aggregate", "stores", "issues"]);
+  const links = permittedTrackingItems(workspaceTrackingItems(source.db, siteId), context.viewIds)
+    .filter(item => quick.has(item.id)).map(item => ({ id: item.id, label: item.label }));
+  if (links.length) activity.recordingLinks = links;
   return activity;
 }

@@ -431,13 +431,18 @@ export async function saveCloudRecord<K extends CloudCollection>(
   organizationId: string,
   definitions: CustomTrackingDefinition[],
   exists: boolean,
+  expectedRevision?: string,
 ): Promise<RecordFor<K>> {
+  // A field app may retry a correction after reconnecting. Match the exact
+  // loaded revision so another user's intervening change cannot be overwritten.
+  const atRevision = <Q extends { match: (scope: Record<string, unknown>) => Q }>(query: Q) =>
+    expectedRevision ? query.match({ organization_id: organizationId, project_id: record.projectId, updated_at: expectedRevision }) : query;
   switch (collection) {
     case "defaultTrackingEntries": {
       const value=versionedTrackingEntrySchema.parse(record);
       const payload={definition:value.definition,field_values:value.values,record_date:value.date,work_type_id:value.workTypeId??null,work_sheet_id:value.workSheetId??null,diary_photos:value.metricId==="daily-work-notes"?(value.diaryPhotos??[]):[],meter_unit:value.metricId==="diesel"?(value.meterUnit??null):null};
       const query=exists?supabase.from("default_tracking_entries").update(payload).eq("id",value.id).eq("project_id",value.projectId):supabase.from("default_tracking_entries").insert({...payload,id:value.id,organization_id:organizationId,project_id:value.projectId,metric_id:value.metricId});
-      return versionedEntryFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+      return versionedEntryFromRow(await resultOrThrow(await atRevision(query).select("*").single())) as RecordFor<K>;
     }
     case "trackingWorkspaces": {
       const value = upgradeTrackingWorkspace(trackingWorkspaceSchema.parse(record));
@@ -495,7 +500,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const query = exists
         ? supabase.from("labour_attendance").update(payload).eq("id", value.id)
         : supabase.from("labour_attendance").insert(payload);
-      return labourFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+      return labourFromRow(await resultOrThrow(await atRevision(query).select("*").single())) as RecordFor<K>;
     }
     case "transactions": {
       const value = record as RecordFor<"transactions">;
@@ -516,7 +521,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const query = exists
         ? supabase.from("material_transactions").update(payload).eq("id", value.id)
         : supabase.from("material_transactions").insert(payload);
-      return materialFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+      return materialFromRow(await resultOrThrow(await atRevision(query).select("*").single())) as RecordFor<K>;
     }
     case "storeItems": {
       const value = record as RecordFor<"storeItems">;
@@ -551,7 +556,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const query = exists
         ? supabase.from("store_usage").update(payload).eq("id", value.id)
         : supabase.from("store_usage").insert(payload);
-      return storeUsageFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+      return storeUsageFromRow(await resultOrThrow(await atRevision(query).select("*").single())) as RecordFor<K>;
     }
     case "concrete": {
       const value = record as RecordFor<"concrete">;
@@ -601,7 +606,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const query = exists
         ? supabase.from("account_entries").update(payload).eq("id", value.id)
         : supabase.from("account_entries").insert(payload);
-      return accountFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+      return accountFromRow(await resultOrThrow(await atRevision(query).select("*").single())) as RecordFor<K>;
     }
     case "diesel": {
       const value = record as RecordFor<"diesel">;
@@ -650,7 +655,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const query = exists
         ? supabase.from("site_issues").update(payload).eq("id", value.id)
         : supabase.from("site_issues").insert(payload);
-      return issueFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+      return issueFromRow(await resultOrThrow(await atRevision(query).select("*").single())) as RecordFor<K>;
     }
     case "customTrackingDefinitions": {
       const value = record as CustomTrackingDefinition;
@@ -695,7 +700,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const query = exists
         ? supabase.from("custom_tracking_entries").update(payload).eq("id", value.id)
         : supabase.from("custom_tracking_entries").insert(payload);
-      return customEntryFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+      return customEntryFromRow(await resultOrThrow(await atRevision(query).select("*").single())) as RecordFor<K>;
     }
   }
 }

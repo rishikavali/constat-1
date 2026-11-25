@@ -4,9 +4,25 @@ The app uses Expo SDK 58 and React Native for one TypeScript project with native
 
 The separate mobile API signs in with ConStat’s existing Supabase Auth. It uses the user’s identity and the current site and metric grants on every request. It reuses the website’s daily activity calculations, site tracking definitions, attendance roster and transactional attendance save. The phone stores a mobile-only session token in Keychain or Keystore. The API saves the Supabase session in an encrypted, owner-only store under `mobile/server/.session-state/` and uses Supabase to refresh it. The seven-day mobile session limit also applies after a restart. Keep this directory between restarts. To use a different private directory, set `MOBILE_SESSION_DIR` to its absolute path.
 
-On site, Records and Account are the same for every role. Records shows individual permitted metrics grouped by their site configuration. Attendance supports day sheets, notes, configured extra fields, historical field snapshots and read-only days. Machinery Usage supports individual meter readings. Diesel Log supports new fills, saved details and permitted corrections. The forms reuse the website’s calculators and the machine picker reads only the reference fields needed for recording.
+On site, Records and Account are the same for every role. Records groups the tracking areas available at the selected site. It supports standard and configured attendance, machinery meter readings, diesel fills, material movements, daily expenses, Work Sheet quantities, store usage, issue follow-up, Work Diary and custom activities. The forms and corrections retain the fields and units saved with each record. Work Sheet shows an individual entry’s rate and value only with the separate permission.
 
-Machines, employee lists, store items and permitted custom registers are available for reference. Attendance templates that replaced the standard fields can be reviewed on the phone and edited on the website. The Work Diary shows saved text and its attachment count. Existing diesel attachments remain available on the website.
+Machine, employee, store and custom register lists support reference and selection. Expense bills and diary photos use their existing private storage. Master list changes, tracking setup and cumulative valuations stay on the website.
+
+## Combined recording QA
+
+Use the separate Employee account in `.env.qa-recording.json`. If the file does not exist, run the seed on the local QA stack after applying the machine-picker migration below.
+
+~~~sh
+cd /private/tmp/constat-mobile/mobile
+MOBILE_QA_STACK_DIR=/private/tmp/constat-access-db npm run qa:seed -- --recording
+~~~
+
+**Mobile Recording QA North** has editable recording forms and a separate work-rate grant set to off. **Mobile Recording QA South** has saved view-only records. The seed creates a separate company and preserves the earlier QA accounts and records. Run the app with the commands below and enter the Employee credentials directly in Expo Go.
+
+1. At North, open Records. Save a configured attendance mark and enter a shift. Record 100 → 108 h on QA Excavator and 1,200 → 1,320 km on QA Site Tractor. Save 57 L at ₹103/L with a meter reading in Diesel Log.
+2. Receive 12 tonnes of Steel and consume 4 tonnes. Try QA Fasteners in pieces and QA Cement in sacks. Save an expense with a photo or PDF bill and reopen it. Record 12 m³ of the QA excavation item in Work Sheet.
+3. Mark QA Plate Compactor used. Report an issue with an assignee and due date, then resolve it with a note. Save a Work Diary note with a photo. Complete QA Equipment Inspection through a linked machine, a check result and a measurement in mm.
+4. Reopen a saved entry and correct it. Switch to South and inspect its read-only store usage and issues. At North, disconnect before saving a fresh entry. Reconnect and retry the same draft, then confirm a single saved row.
 
 ## Machinery and diesel QA
 

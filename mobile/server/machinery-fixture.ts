@@ -5,8 +5,8 @@ import { emptyDatabase } from "@/lib/models";
 import { defaultMetricOverrideSchema } from "@/lib/tracking-workspace";
 import { localStack, makeFixture } from "./local-fixture";
 
-export async function makeMachineryFixture(stack = localStack()) {
-  const fixture = await makeFixture(stack, "Mobile Machinery QA");
+export async function makeMachineryFixture(stack = localStack(), label = "Mobile Machinery QA") {
+  const fixture = await makeFixture(stack, label);
   const { ownerClient, admin, north, south, companyId, employee, coAdmin, date } = fixture;
   const grants = ["attendance", "daily-machinery-usage", "diesel"];
   for (const [site, user, view, edit] of [

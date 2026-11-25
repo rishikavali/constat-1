@@ -12,9 +12,10 @@ function statusLabel(mark: AttendanceStatus | undefined) {
   return mark === "present" ? "Present" : mark === "absent" ? "Absent" : "Not marked";
 }
 
-export function Attendance({ api, site, today, day, selectDay, onGuard }: {
+export function Attendance({ api, site, today, day, selectDay, onGuard, openConfigured }: {
   api: MobileApi; site: Site; today: string; day: string; selectDay: (day: string) => void;
   onGuard: (dirty: boolean, busy: boolean) => void;
+  openConfigured: (id?: string) => void;
 }) {
   const color = useTheme();
   const path = api.sitePath(site.id, "attendance", day);
@@ -170,6 +171,7 @@ export function Attendance({ api, site, today, day, selectDay, onGuard }: {
             {row.saved && row.definition.fields.map(field => <Copy key={field.id} tone="muted" small>
               {field.name}{field.unit ? " (" + field.unit + ")" : ""} · {displayField(field, row.saved!.values[field.id])}
             </Copy>)}
+            {sheet.configured && row.recordId && <Button label="View earlier mark" onPress={() => openConfigured(row.recordId)} />}
           </>}
         </Card>;
       })}
@@ -178,7 +180,9 @@ export function Attendance({ api, site, today, day, selectDay, onGuard }: {
         {record.definition.fields.map(field => <Copy key={field.id}>
           {field.name}{field.unit ? " (" + field.unit + ")" : ""} · {displayField(field, record.values[field.id])}
         </Copy>)}
+        <Button label="View configured entry" onPress={() => openConfigured(record.id)} />
       </Card>)}
+      {sheet.configured && <Button label="Open configured attendance" onPress={() => openConfigured()} />}
     </>}
   </Page>;
 }

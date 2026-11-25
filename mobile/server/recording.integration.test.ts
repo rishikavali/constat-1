@@ -1,0 +1,278 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { dailyRecordHref } from "@/lib/daily-report-navigation";
+import { shiftDay } from "@/lib/format";
+import { WORK_QUANTITY, WORK_REMARKS } from "@/lib/work-sheet";
+import type { AttachmentDraft, AttendanceDay, DailyActivity, EntryForm, EntrySave, MetricGroup, RecordsDay, Workspace } from "../shared/contracts";
+import { createMobileApi } from "./api";
+import { localStack } from "./local-fixture";
+import { makeRecordingFixture } from "./recording-fixture";
+import { MobileSessions } from "./sessions";
+
+const jpeg = "/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAAaADAAQAAAABAAAAAQAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgAAQABAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMAAgICAgICAwICAwUDAwMFBgUFBQUGCAYGBgYGCAoICAgICAgKCgoKCgoKCgwMDAwMDA4ODg4ODw8PDw8PDw8PD//bAEMBAgICBAQEBwQEBxALCQsQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEP/dAAQAAf/aAAwDAQACEQMRAD8A/YCiiigD/9k=";
+
+function billPdf() {
+  const content = "BT /F1 12 Tf 20 36 Td (Local mobile QA receipt) Tj ET";
+  const objects = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 120 60] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
+  let document = "%PDF-1.4\n";
+  const offsets = objects.map((object, index) => {
+    const offset = document.length;
+    document += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return offset;
+  });
+  const xref = document.length;
+  document += `xref\n0 6\n0000000000 65535 f \n${offsets.map(offset => String(offset).padStart(10, "0") + " 00000 n ").join("\n")}\n`;
+  document += `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(document).toString("base64");
+}
+
+test("day recording preserves operational rules, history and permissions", { timeout: 120000 }, async t => {
+  const stack = localStack();
+  const fixture = await makeRecordingFixture(stack);
+  const sessionDir = mkdtempSync(join(tmpdir(), "constat-recording-"));
+  const sessions = new MobileSessions(sessionDir);
+  const api = createMobileApi({ ...stack, sessions });
+  const server = createServer((request, response) => {
+    if (request.headers["x-qa-drop-response"] === "yes") response.end = (() => response.destroy()) as typeof response.end;
+    api(request, response);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(async () => {
+    const closed = once(server, "close");
+    server.close();
+    await closed;
+    sessions.close();
+    rmSync(sessionDir, { recursive: true, force: true });
+  });
+  const origin = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
+  const { north, south, date, workItem, ownerClient, customActivity, customMaterial, inspectionChoice, activityFields } = fixture;
+  const work = "custom:" + workItem, activity = "custom:" + customActivity, material = "custom:" + customMaterial;
+  async function request<T>(path: string, token?: string, method = "GET", body?: unknown, lost = false) {
+    const response = await fetch(origin + path, { method, headers: {
+      ...(token ? { Authorization: "Bearer " + token } : {}),
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      ...(lost ? { "X-QA-Drop-Response": "yes" } : {}),
+    }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    return { status: response.status, data: await response.json() as T };
+  }
+  async function login({ email, password }: { email: string; password: string }) {
+    const result = await request<{ token: string }>("/v1/session", undefined, "POST", { email, password });
+    assert.equal(result.status, 201);
+    return result.data.token;
+  }
+  const [employee, admin, coAdmin] = await Promise.all([login(fixture.employee), login(fixture.owner), login(fixture.coAdmin)]);
+  const sitePath = (site: string, path: string) => "/v1/sites/" + site + "/" + path;
+  const route = (metric: string, site = north, sub = "", id?: string, day = date) => sitePath(site, "records" + sub) +
+    "?date=" + day + "&metric=" + encodeURIComponent(metric) + (id ? "&id=" + id : "");
+  async function get<T>(path: string, token = employee) {
+    const result = await request<T>(path, token);
+    assert.equal(result.status, 200, JSON.stringify(result.data));
+    return result.data;
+  }
+  const form = (metric: string, id?: string, token = employee, site = north) => get<EntryForm>(route(metric, site, "/entry", id), token);
+  const list = (metric: string, site = north) => get<RecordsDay>(route(metric, site));
+  function payload(form: EntryForm, values: Record<string, string>, attachments?: AttachmentDraft[]): EntrySave {
+    return { id: form.id, version: form.definition.version, revision: form.revision, values: { ...form.values, ...values }, attachments };
+  }
+  const put = (metric: string, input: EntrySave, token = employee, site = north, lost = false, day = date) =>
+    request<{ id: string; field?: string }>(route(metric, site, "/entry", undefined, day), token, "PUT", input, lost);
+  async function enter(metric: string, fields: Record<string, string>, attachments?: AttachmentDraft[]) {
+    const draft = payload(await form(metric), fields, attachments);
+    const saved = await put(metric, draft);
+    assert.equal(saved.status, 200, JSON.stringify(saved.data));
+    return draft.id;
+  }
+  let expenseId = "", diaryId = "", issueId = "", workId = "", inspectionId = "";
+
+  await t.test("default and custom Materials enforce separate units and stock on insert and correction", async () => {
+    const stock = await form("steel");
+    assert.deepEqual(stock.stock, { unit: "tonnes", available: 0 });
+    const tooMuch = await put("steel", payload(stock, { type: "Consumed", quantity: "1" }));
+    assert.equal(tooMuch.status, 400);
+    assert.equal(tooMuch.data.field, "quantity");
+    assert.equal((await put("steel", payload(stock, { type: "Received", quantity: "12", supplier: "QA supplier" }))).status, 200);
+    await enter("steel", { type: "Consumed", quantity: "4" });
+    const saved = await form("steel", stock.id);
+    assert.equal(saved.values.supplier, "QA supplier");
+    assert.equal((await put("steel", payload(saved, { quantity: "3" }))).status, 400);
+    assert.equal((await put("steel", payload(saved, { quantity: "11" }))).status, 200);
+    assert.deepEqual((await list("steel")).records.map(item => item.value).sort(), ["11 tonnes", "4 tonnes"]);
+    assert.equal((await form("cement")).stock?.unit, "sacks");
+    const configured = await enter("cement", { type: "Received", quantity: "5" });
+    assert.equal((await form("cement", configured)).definition.fields.find(field => field.id === "quantity")?.unit, "sacks");
+    await enter(material, { type: "Received", quantity: "7", supplier: "QA supplier" });
+    assert.equal((await put(material, payload(await form(material), { type: "Consumed", quantity: "10" }))).status, 400);
+    await enter(material, { type: "Consumed", quantity: "2" });
+    assert.deepEqual((await list(material)).records.map(item => item.value).sort(), ["2 pcs", "7 pcs"]);
+  });
+
+  await t.test("expense bills and diary photos stay private and retry after a lost reply", async () => {
+    const draft = await form("accounts");
+    const expense = { amount: "1250.50", description: "QA fuel delivery expense" };
+    const file = billPdf();
+    const bill: AttachmentDraft = { id: randomUUID(), caption: "Expense bill", mime: "application/pdf", base64: file };
+    assert.equal((await put("accounts", payload(draft, expense))).status, 400);
+    const input = payload(draft, expense, [bill]);
+    await assert.rejects(put("accounts", input, employee, north, true), /fetch failed/);
+    assert.equal((await put("accounts", input)).status, 200);
+    assert.equal((await list("accounts")).records.length, 1);
+    expenseId = draft.id;
+    const reopened = await form("accounts", expenseId);
+    assert.equal(reopened.attachments[0].mime, "application/pdf");
+    const url = route("accounts", north, "/media", expenseId) + "&attachment=" + reopened.attachments[0].id;
+    assert.deepEqual(await get(url), { mime: "application/pdf", base64: file });
+    assert.equal((await request(url, coAdmin)).status, 403);
+    assert.equal((await request(route("accounts", south, "/media", expenseId) + "&attachment=" + expenseId, employee)).status, 404);
+    assert.equal((await put("accounts", payload(reopened, { amount: "1325" }, reopened.attachments))).status, 200);
+    assert.equal((await put("accounts", payload(reopened, { amount: "1450" }, reopened.attachments))).status, 409);
+
+    const photo: AttachmentDraft = { id: randomUUID(), mime: "image/jpeg", caption: "QA concrete", base64: jpeg };
+    diaryId = await enter("daily-work-notes", { works: "QA diary placement", remarks: "Initial QA note" }, [photo]);
+    const diary = await form("daily-work-notes", diaryId);
+    assert.deepEqual(diary.attachments, [{ id: photo.id, mime: "image/jpeg", caption: "QA concrete" }]);
+    const photoUrl = route("daily-work-notes", north, "/media", diaryId) + "&attachment=" + photo.id;
+    assert.deepEqual(await get(photoUrl), { mime: "image/jpeg", base64: jpeg });
+    assert.equal((await request(photoUrl, coAdmin)).status, 403);
+    assert.equal((await put("daily-work-notes", payload(diary, { remarks: "Corrected diary note" }, diary.attachments))).status, 200);
+    assert.equal((await list("daily-work-notes")).canAdd, false);
+    assert.equal((await form("daily-work-notes", diaryId)).values.remarks, "Corrected diary note");
+  });
+
+  await t.test("Work Sheet quantities, store usage and issue follow-up use their current permissions", async () => {
+    const sheet = await list("work-log");
+    assert.equal(sheet.workItems?.[0].id, work);
+    assert.equal(sheet.workItems?.[0].detail, "m³");
+    const create = await form(work);
+    assert.equal(create.definition.fields.find(field => field.id === WORK_QUANTITY)?.unit, "m³");
+    assert.equal((await put(work, payload(create, { [WORK_QUANTITY]: "-1" }))).status, 400);
+    workId = await enter(work, { [WORK_QUANTITY]: "12", [WORK_REMARKS]: "QA trench" });
+    const workRecord = await form(work, workId);
+    assert.equal(workRecord.individualValue, undefined);
+    assert.doesNotMatch(JSON.stringify(workRecord), /48731|584772/);
+    assert.deepEqual((await form(work, workId, admin)).individualValue, { rate: 48731, value: 584772, unit: "m³" });
+    assert.equal((await put(work, payload(workRecord, { [WORK_QUANTITY]: "13" }))).status, 200);
+
+    const store = await form("stores");
+    assert.deepEqual(store.definition.fields.find(field => field.id === "storeItemId")?.options?.map(option => option.id), [fixture.northStore]);
+    assert.equal((await put("stores", payload(store, { storeItemId: fixture.southStore, used: "Yes" }))).status, 400);
+    assert.equal((await put("stores", payload(store, { storeItemId: fixture.northStore, used: "Yes" }))).status, 200);
+    assert.equal((await put("stores", payload(await form("stores", store.id), { used: "No" }))).status, 200);
+    assert.equal((await list("stores")).records[0].value, "Not used");
+    assert.deepEqual((await list("stores", south)).records.map(row => row.title), ["QA South Ladder"]);
+    const issue = await form("issues");
+    const assignee = issue.definition.fields.find(field => field.id === "assignedTo")?.options?.find(option => option.id === fixture.employee.id);
+    assert.ok(assignee);
+    const fields = { title: "QA access barrier", description: "Check staged barrier", assignedTo: assignee.id,
+      targetResolutionDate: shiftDay(date, 2), status: "In Progress" };
+    assert.equal((await put("issues", payload(issue, fields))).status, 200);
+    issueId = issue.id;
+    const saved = await form("issues", issueId);
+    assert.equal(saved.values.targetResolutionDate, fields.targetResolutionDate);
+    assert.equal((await put("issues", payload(saved, { status: "Resolved", resolutionNotes: "QA barrier secured" }))).status, 200);
+    const resolved = await form("issues", issueId);
+    assert.equal(resolved.values.status, "Resolved");
+    assert.equal(resolved.values.resolutionNotes, "QA barrier secured");
+  });
+
+  await t.test("configured attendance records and custom schema versions can be corrected", async () => {
+    const attendance = await get<AttendanceDay>(sitePath(north, "attendance?date=" + date));
+    assert.ok(attendance.configured && !attendance.canEdit);
+    const edited = await form("attendance");
+    assert.equal(edited.definition.fields.find(field => field.id === "status")?.name, "Site attendance mark");
+    const person = fixture.roster.find(item => item.project_id === north)!.id;
+    assert.equal((await put("attendance", payload(edited, { employeeId: person, status: "Present", qa_shift: "Morning" }))).status, 200);
+    assert.equal((await put("attendance", payload(await form("attendance", edited.id), { qa_shift: "Day shift" }))).status, 200);
+    const daily = await get<DailyActivity>(sitePath(north, "on-site?date=" + date));
+    assert.equal(daily.workforce?.attendance?.present, 1);
+    assert.ok(daily.recordingLinks?.some(link => link.id === "issues"));
+    const earlierDay = fixture.previousDay;
+    const oldSheet = await get<AttendanceDay>(sitePath(north, "attendance?date=" + earlierDay));
+    const oldId = oldSheet.rows.find(row => row.saved)?.recordId;
+    assert.ok(oldId);
+    const oldMark = await get<EntryForm>(route("attendance", north, "/entry", oldId, earlierDay));
+    assert.equal(oldMark.values.notes, "Earlier standard attendance");
+    assert.deepEqual(oldMark.definition.fields.map(field => field.id), ["status", "notes"]);
+    assert.equal((await put("attendance", payload(oldMark, { notes: "Earlier standard mark corrected" }), employee, north, false, earlierDay)).status, 200);
+    const reopened = await get<EntryForm>(route("attendance", north, "/entry", oldId, earlierDay));
+    assert.equal(reopened.values.notes, "Earlier standard mark corrected");
+
+    const savedMachine = JSON.stringify({ kind: "record", sourceMetricId: "machinery", recordId: fixture.hours, label: "QA Excavator" });
+    const savedChoice = JSON.stringify({ kind: "choice", choiceId: inspectionChoice.id, label: inspectionChoice.label });
+    inspectionId = await enter(activity, { machine: savedMachine, checked: savedChoice, reading: "-2.5",
+      next_check: shiftDay(date, 1), previous_notes: "Historical inspection text" });
+    const [definition, workspace] = await Promise.all([
+      ownerClient.from("custom_tracking_definitions").select("updated_at").eq("id", customActivity).single(),
+      ownerClient.from("project_tracking_workspaces").select("updated_at").eq("project_id", north).single(),
+    ]);
+    const changed = await ownerClient.rpc("save_tracking_metric_with_role", {
+      target_project_id: north, metric_id: customActivity, metric_name: "QA Equipment Inspection", sidebar_group: "Site Operations",
+      metric_description: "", save_mode: "edit", expected_updated_at: definition.data!.updated_at,
+      expected_workspace_updated_at: workspace.data!.updated_at, metric_parameters: activityFields.filter(field => field.id !== "previous_notes"),
+      metric_role: "activity", metric_status: "active",
+    });
+    assert.equal(changed.error, null, changed.error?.message ?? "");
+    assert.ok(!(await form(activity)).definition.fields.some(field => field.id === "previous_notes"));
+    const history = await form(activity, inspectionId);
+    assert.equal(history.values.previous_notes, "Historical inspection text");
+    assert.equal(history.values.machine, savedMachine);
+    assert.equal((await put(activity, payload(history, { reading: "-3" }))).status, 200);
+    assert.equal((await form(activity, inspectionId)).values.previous_notes, "Historical inspection text");
+  });
+
+  await t.test("site changes and direct requests keep records and management permissions isolated", async () => {
+    assert.deepEqual((await get<Workspace>("/v1/workspace")).sites.map(site => site.id).sort(), [north, south].sort());
+    const metrics = (await get<MetricGroup[]>(sitePath(north, "metrics"))).flatMap(group => group.metrics);
+    assert.ok(metrics.some(item => item.id === "work-log" && item.screen === "records"));
+    assert.ok(metrics.some(item => item.id === "machinery" && item.screen === "reference"));
+    assert.equal((await list("issues", south)).canAdd, false);
+    const locked = await form("issues", (await list("issues", south)).records[0].id, employee, south);
+    assert.equal(locked.canEdit, false);
+    assert.equal((await put("issues", payload(locked, { title: "Denied change" }), employee, south)).status, 403);
+    assert.equal((await request(route("daily-work-notes", south, "/entry", diaryId), employee)).status, 404);
+    assert.equal((await request(route(work, fixture.unassigned), employee)).status, 403);
+    assert.equal((await request(route(work, fixture.otherCompanySite), admin)).status, 403);
+    assert.equal((await request(route("machinery"), admin)).status, 404);
+    assert.equal((await request(sitePath(north, "rates"), admin)).status, 404);
+    assert.equal((await request("/v1/reports", admin)).status, 404);
+    assert.equal((await put("issues", payload(await form("issues", issueId), { title: "Denied redating" }), employee, north, false,
+      shiftDay(date, -1))).status, 403);
+  });
+
+  if (process.env.MOBILE_QA_WEB_URL) await t.test("local website shows representative mobile records across the batch", async () => {
+    const web = new URL(process.env.MOBILE_QA_WEB_URL!);
+    assert.equal(web.protocol, "http:");
+    assert.ok(["localhost", "127.0.0.1"].includes(web.hostname));
+    const { chromium } = await import("playwright");
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 390, height: 850 } });
+      await page.goto(new URL("/login", web).href);
+      await page.getByRole("textbox", { name: /Email Address/ }).fill(fixture.employee.email);
+      await page.locator('input[name="password"]').fill(fixture.employee.password);
+      await page.getByRole("button", { name: "Login", exact: true }).click();
+      await page.waitForURL(/\/on-site/);
+      const check = async (url: string, phrase: string, query?: Record<string, string>) => {
+        await page.goto(new URL(dailyRecordHref(url, north, date, query), web).href);
+        await page.getByText(phrase, { exact: true }).first().waitFor({ timeout: 9000 });
+      };
+      await check("/steel", "Received");
+      await check("/accounts", "QA fuel delivery expense");
+      await check("/work-log", "13", { item: workItem });
+      await check("/stores", "QA Plate Compactor", { tab: "usage" });
+      await check("/issues", "QA access barrier");
+      await check("/daily-work-notes", "QA diary placement");
+      await check("/custom-tracking/" + customMaterial, "Consumed");
+      await check("/custom-tracking/" + customActivity, "Historical inspection text");
+    } finally { await browser.close(); }
+  });
+});

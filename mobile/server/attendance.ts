@@ -39,7 +39,7 @@ async function loadDay(client: Client, context: SiteContext, date: string) {
   const notice = context.site.readOnly ? "This site is read-only. Saved records are available."
     : !writable(context, "attendance") ? "You have view-only access to attendance."
     : context.editIds !== null && entryWindowLocked({ date }, Date.now()) ? ENTRY_LOCKED
-    : usesConfiguredForm ? "This day uses a configured attendance form. Open it on the website to edit."
+    : usesConfiguredForm ? "This day uses a configured attendance form."
     : undefined;
   const ids = new Set(saved.keys());
   if (!notice) for (const person of roster.data) if (person.status === "active") ids.add(person.id);
@@ -53,6 +53,7 @@ async function loadDay(client: Client, context: SiteContext, date: string) {
       name: person?.name ?? "Saved employee",
       designation: person?.designation ?? "",
       category: person?.employee_type === "technical" ? "Technical" : person ? "Non-technical" : "",
+      recordId: mark?.id,
       saved: mark ? {
         status: mark.status === "Present" ? "present" : "absent",
         notes: mark.notes ?? "",
@@ -64,7 +65,7 @@ async function loadDay(client: Client, context: SiteContext, date: string) {
   rows.sort((a, b) => Number(b.category === "Technical") - Number(a.category === "Technical") ||
     a.name.localeCompare(b.name) || a.employeeId.localeCompare(b.employeeId));
   const day: AttendanceDay = {
-    date, label: metric.label, canEdit: !notice && rows.length > 0, notice, rows,
+    date, label: metric.label, canEdit: !notice && rows.length > 0, notice, rows, configured: usesConfiguredForm,
     configuredRecords: configured.data.map(row => {
       const entry = versionedEntryFromRow(row);
       return {

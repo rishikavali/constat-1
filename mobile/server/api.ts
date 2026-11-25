@@ -7,6 +7,8 @@ import { dailyActivity } from "./activity";
 import { attendanceDay, saveAttendance } from "./attendance";
 import { ApiError } from "./errors";
 import { machineryDay, machineryForm, machineryValidationError, previousClosing, saveMachinery } from "./machinery";
+import { recordingError, recordingForm, recordingMedia, recordsDay, saveRecording } from "./recording";
+import { maxEntryBody } from "./recording-media";
 import { references } from "./references";
 import { sessionKey, type MobileSessions } from "./sessions";
 import { metricGroups, requireDay, requireSite, workspace, type Client } from "./workspace";
@@ -22,7 +24,7 @@ function json(response: ServerResponse, status: number, body?: unknown) {
   response.end(body === undefined ? undefined : JSON.stringify(body));
 }
 
-async function readJson(request: IncomingMessage) {
+async function readJson(request: IncomingMessage, limit = 512 * 1024) {
   if (request.headers["content-type"]?.split(";")[0] !== "application/json") {
     throw new ApiError(415, "Send JSON to this endpoint.");
   }
@@ -31,7 +33,7 @@ async function readJson(request: IncomingMessage) {
   for await (const chunk of request) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     size += buffer.length;
-    if (size > 512 * 1024) {
+    if (size > limit) {
       request.resume();
       throw new ApiError(413, "This request exceeds the mobile size limit.");
     }
@@ -110,14 +112,15 @@ export function createMobileApi(config: {
     }
 
     // No forwarding to other ConStat routes. Mobile sessions only authorize this API.
-    const siteRoute = /^\/v1\/sites\/([^/]+)\/(metrics|on-site|attendance|references|machinery-usage|diesel)(?:\/(entry|previous-closing))?$/.exec(path);
+    const siteRoute = /^\/v1\/sites\/([^/]+)\/(metrics|on-site|attendance|references|machinery-usage|diesel|records)(?:\/(entry|previous-closing|media))?$/.exec(path);
     const action = siteRoute?.[2];
     const child = siteRoute?.[3];
     const machineryMetric = action === "machinery-usage" ? "daily-machinery-usage" : action === "diesel" ? "diesel" : null;
     const isSignOut = method === "DELETE" && path === "/v1/session";
     const isWorkspace = method === "GET" && path === "/v1/workspace";
-    const isSiteRequest = siteRoute && (child === "entry" ? machineryMetric && (method === "GET" || method === "PUT")
+    const isSiteRequest = siteRoute && (child === "entry" ? (machineryMetric || action === "records") && (method === "GET" || method === "PUT")
       : child === "previous-closing" ? action === "machinery-usage" && method === "GET"
+        : child === "media" ? action === "records" && method === "GET"
         : method === "GET" || method === "PUT" && action === "attendance");
     if (!isSignOut && !isWorkspace && !isSiteRequest) throw new ApiError(404, "This mobile action is unavailable.");
 
@@ -167,6 +170,20 @@ export function createMobileApi(config: {
     if (action === "references") return json(response, 200, await references(client, context, url.searchParams.get("metric")));
     const date = requireDay(context, url.searchParams.get("date"));
     if (action === "on-site") return json(response, 200, await dailyActivity(client, user.id, context, date));
+    if (action === "records") {
+      const metric = url.searchParams.get("metric");
+      const recordId = url.searchParams.get("id");
+      if (child === "media") return json(response, 200, await recordingMedia(
+        client, context, metric, date, recordId, url.searchParams.get("attachment"),
+      ));
+      if (child !== "entry") return json(response, 200, await recordsDay(client, context, metric, date));
+      if (method === "GET") return json(response, 200, await recordingForm(client, context, metric, date, recordId));
+      const body = await readJson(request, metric === "accounts" || metric === "daily-work-notes" ? maxEntryBody : undefined);
+      const saved = await saveRecording(client, context, metric, date, user.id, body).catch(error => {
+        throw recordingError(error);
+      });
+      return json(response, 200, saved);
+    }
     if (machineryMetric) {
       if (child === "previous-closing") return json(response, 200, await previousClosing(
         client, context, date, url.searchParams.get("machine"), url.searchParams.get("unit"),
