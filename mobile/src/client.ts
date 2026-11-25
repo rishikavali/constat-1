@@ -11,7 +11,7 @@ export const local = {
 };
 
 export class RequestError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(readonly status: number, message: string, readonly field?: string) {
     super(message);
   }
 }
@@ -48,7 +48,8 @@ export class MobileApi {
       const result = await response.json();
       if (!response.ok) {
         if (response.status === 401 && this.token) this.expire?.(this.token);
-        throw new RequestError(response.status, typeof result?.error === "string" ? result.error : "Try again.");
+        throw new RequestError(response.status, typeof result?.error === "string" ? result.error : "Try again.",
+          typeof result?.field === "string" ? result.field : undefined);
       }
       return result as T;
     } catch (error) {

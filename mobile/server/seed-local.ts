@@ -1,11 +1,13 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { localStack, makeFixture } from "./local-fixture";
+import { makeMachineryFixture } from "./machinery-fixture";
 
 async function main() {
   const stack = localStack();
-  const file = ".env.qa-accounts.json";
+  const machinery = process.argv.includes("--machinery");
+  const file = machinery ? ".env.qa-machinery.json" : ".env.qa-accounts.json";
   if (existsSync(file)) throw new Error("Use the existing disposable accounts or move the prior QA account file before seeding again.");
-  const { owner, employee, coAdmin, north, south, history } = await makeFixture(stack);
+  const { owner, employee, coAdmin, north, south, history } = await (machinery ? makeMachineryFixture(stack) : makeFixture(stack));
   writeFileSync(file, JSON.stringify({ owner, employee, coAdmin, sites: { north, south, history } }, null, 2), { mode: 0o600, flag: "wx" });
   try {
     writeFileSync(".env.api.local", [

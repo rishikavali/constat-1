@@ -96,15 +96,19 @@ export function Page({ children, footer, ...scrollProps }: ScrollViewProps & { c
   </KeyboardAvoidingView>;
 }
 
-export function Sheet({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function Sheet({ title, close, children, avoidKeyboard }: {
+  title: string; close: () => void; children: ReactNode; avoidKeyboard?: boolean;
+}) {
   const color = useTheme();
-  return <Modal animationType="fade" transparent onRequestClose={close}>
-    <SafeAreaView style={[ui.fill, { backgroundColor: color.backdrop, justifyContent: "flex-end" }]}>
-      <View accessibilityViewIsModal style={{ backgroundColor: color.surface, borderTopLeftRadius: 16, borderTopRightRadius: 16,
+  const content = <View accessibilityViewIsModal style={{ backgroundColor: color.surface, borderTopLeftRadius: 16, borderTopRightRadius: 16,
         padding: 16, gap: 8, maxHeight: "80%" }}>
         <View style={ui.between}><Title small>{title}</Title><Button label="Close" kind="text" onPress={close} /></View>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>{children}</ScrollView>
-      </View>
+      </View>;
+  return <Modal animationType="fade" transparent onRequestClose={close}>
+    <SafeAreaView style={[ui.fill, { backgroundColor: color.backdrop, justifyContent: "flex-end" }]}>
+      {avoidKeyboard ? <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={[ui.fill, { justifyContent: "flex-end" }]}>{content}</KeyboardAvoidingView> : content}
     </SafeAreaView>
   </Modal>;
 }

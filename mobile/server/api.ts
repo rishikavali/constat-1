@@ -6,6 +6,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { dailyActivity } from "./activity";
 import { attendanceDay, saveAttendance } from "./attendance";
 import { ApiError } from "./errors";
+import { machineryDay, machineryForm, machineryValidationError, previousClosing, saveMachinery } from "./machinery";
 import { references } from "./references";
 import { sessionKey, type MobileSessions } from "./sessions";
 import { metricGroups, requireDay, requireSite, workspace, type Client } from "./workspace";
@@ -109,10 +110,15 @@ export function createMobileApi(config: {
     }
 
     // No forwarding to other ConStat routes. Mobile sessions only authorize this API.
-    const siteRoute = /^\/v1\/sites\/([^/]+)\/(metrics|on-site|attendance|references)$/.exec(path);
+    const siteRoute = /^\/v1\/sites\/([^/]+)\/(metrics|on-site|attendance|references|machinery-usage|diesel)(?:\/(entry|previous-closing))?$/.exec(path);
+    const action = siteRoute?.[2];
+    const child = siteRoute?.[3];
+    const machineryMetric = action === "machinery-usage" ? "daily-machinery-usage" : action === "diesel" ? "diesel" : null;
     const isSignOut = method === "DELETE" && path === "/v1/session";
     const isWorkspace = method === "GET" && path === "/v1/workspace";
-    const isSiteRequest = siteRoute && (method === "GET" || method === "PUT" && siteRoute[2] === "attendance");
+    const isSiteRequest = siteRoute && (child === "entry" ? machineryMetric && (method === "GET" || method === "PUT")
+      : child === "previous-closing" ? action === "machinery-usage" && method === "GET"
+        : method === "GET" || method === "PUT" && action === "attendance");
     if (!isSignOut && !isWorkspace && !isSiteRequest) throw new ApiError(404, "This mobile action is unavailable.");
 
     const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(request.headers.authorization ?? "")?.[1];
@@ -155,12 +161,23 @@ export function createMobileApi(config: {
     }
     const user = identity.data.user;
     if (isWorkspace) return json(response, 200, await workspace(client, user));
-    const [, siteId, action] = siteRoute!;
+    const [, siteId] = siteRoute!;
     const context = await requireSite(client, user, siteId);
     if (action === "metrics") return json(response, 200, await metricGroups(client, context));
     if (action === "references") return json(response, 200, await references(client, context, url.searchParams.get("metric")));
     const date = requireDay(context, url.searchParams.get("date"));
     if (action === "on-site") return json(response, 200, await dailyActivity(client, user.id, context, date));
+    if (machineryMetric) {
+      if (child === "previous-closing") return json(response, 200, await previousClosing(
+        client, context, date, url.searchParams.get("machine"), url.searchParams.get("unit"),
+      ));
+      if (child !== "entry") return json(response, 200, await machineryDay(client, context, machineryMetric, date));
+      if (method === "GET") return json(response, 200, await machineryForm(client, context, machineryMetric, date, url.searchParams.get("id")));
+      const saved = await saveMachinery(client, context, machineryMetric, date, await readJson(request)).catch(error => {
+        throw machineryValidationError(error);
+      });
+      return json(response, 200, saved);
+    }
     const day = method === "PUT"
       ? await saveAttendance(client, context, date, await readJson(request))
       : await attendanceDay(client, context, date);
@@ -170,7 +187,7 @@ export function createMobileApi(config: {
   return (request, response) => {
     void handle(request, response).catch(error => {
       if (error instanceof ApiError) {
-        json(response, error.status, { error: error.message });
+        json(response, error.status, { error: error.message, field: error.fieldId });
       } else {
         // Keep credentials, record bodies and raw database errors off the wire and out of logs.
         console.error("Mobile request failed:", request.method, error instanceof Error ? error.name : "Data API error");

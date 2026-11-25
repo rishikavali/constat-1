@@ -1,10 +1,29 @@
-# ConStat mobile · Attendance foundation
+# ConStat mobile · Field recording
 
 The app uses Expo SDK 58 and React Native for one TypeScript project with native iOS and Android controls. Expo Go includes the device date picker and secure storage used in this stage. The mobile project has its own package lock, TypeScript project and development server.
 
 The separate mobile API signs in with ConStat’s existing Supabase Auth. It uses the user’s identity and the current site and metric grants on every request. It reuses the website’s daily activity calculations, site tracking definitions, attendance roster and transactional attendance save. The phone stores a mobile-only session token in Keychain or Keystore. The API saves the Supabase session in an encrypted, owner-only store under `mobile/server/.session-state/` and uses Supabase to refresh it. The seven-day mobile session limit also applies after a restart. Keep this directory between restarts. To use a different private directory, set `MOBILE_SESSION_DIR` to its absolute path.
 
-On site, Records and Account are the same for every role. Records shows individual permitted metrics grouped by their site configuration. Attendance supports day sheets, notes, configured extra fields, historical field snapshots and read-only days. Machines, employee lists, store items and permitted custom registers are available for reference. Other recording forms will follow. Attendance templates that replaced the standard fields can be reviewed on the phone and edited on the website. The Work Diary section shows saved text and its attachment count.
+On site, Records and Account are the same for every role. Records shows individual permitted metrics grouped by their site configuration. Attendance supports day sheets, notes, configured extra fields, historical field snapshots and read-only days. Machinery Usage supports individual meter readings. Diesel Log supports new fills, saved details and permitted corrections. The forms reuse the website’s calculators and the machine picker reads only the reference fields needed for recording.
+
+Machines, employee lists, store items and permitted custom registers are available for reference. Attendance templates that replaced the standard fields can be reviewed on the phone and edited on the website. The Work Diary shows saved text and its attachment count. Existing diesel attachments remain available on the website.
+
+## Machinery and diesel QA
+
+Apply the mobile machine-picker migration to the disposable local Supabase workspace. When that workspace uses a separate copy of the migrations, copy the mobile migration there before running the local update.
+
+~~~sh
+cd /private/tmp/constat-mobile
+cp -n supabase/migrations/20261125142300_mobile_machine_picker.sql \
+  /private/tmp/constat-access-db/supabase/migrations/
+supabase migration up --local --workdir /private/tmp/constat-access-db
+cd mobile
+MOBILE_QA_STACK_DIR=/private/tmp/constat-access-db npm run qa:seed -- --machinery
+~~~
+
+The seed creates separate disposable accounts in the ignored owner-only file `.env.qa-machinery.json`. Reuse those accounts if the file already exists. Sign in with its Employee credentials. At **Mobile Machinery QA North**, open **Records → Machinery Usage**. Choose today and record **QA Excavator** from 100 to 108 h. Its prior closing reading is shown separately. Record **QA Site Tractor** from 1,200 to 1,320 km, then confirm both amounts on **On site**. In **Diesel Log**, record 57 L at ₹103/L with a meter reading and a note. Reopen the saved ₹5,871 fill and correct it to 58 L. The corrected total is ₹5,974.
+
+Switch to **Mobile Machinery QA South** and open its own saved entries. Both registers are view-only for that Employee. To test a failed save, return to North and turn off Wi-Fi before saving a new diesel draft. Reconnect and retry with the same draft.
 
 ## Test on an iPhone and Android phone
 
@@ -83,4 +102,4 @@ MOBILE_QA_STACK_DIR=/private/tmp/constat-access-db \
   npm run test:integration
 ~~~
 
-The integration test generates its own local fixtures. It checks the mobile API with all three roles, restricted routes, site isolation, read-only history, whole-day saves, replay without duplicated marks, and revocation. A separate test relaunches a client with its saved mobile token, then starts a new API process on the same port and checks token refresh, revocation and logout. With the local web URL set, it also signs in through the website and opens the saved day sheet.
+The integration tests generate separate local fixtures. They cover the mobile API’s three roles, restricted routes, site isolation, read-only history, attendance saves, machinery units, diesel corrections, and retries after a save response is lost. A separate test relaunches a client with its saved mobile token, then starts a new API process on the same port and checks token refresh, revocation and logout. With the local web URL set, the tests also sign in through the website to check the saved attendance, usage and diesel records.

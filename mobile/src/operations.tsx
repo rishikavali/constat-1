@@ -13,8 +13,9 @@ function ValueRow({ label, value, detail }: { label: string; value: string | num
 }
 const quantity = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
 
-export function OnSite({ api, site, today, day, selectDay, openAttendance }: {
+export function OnSite({ api, site, today, day, selectDay, openAttendance, openMachinery }: {
   api: MobileApi; site: Site; today: string; day: string; selectDay: (day: string) => void; openAttendance: () => void;
+  openMachinery: () => void;
 }) {
   const result = useResource<DailyActivity>(api, api.sitePath(site.id, "on-site", day));
   const report = result.data;
@@ -47,6 +48,7 @@ export function OnSite({ api, site, today, day, selectDay, openAttendance }: {
         {report.machinery.rows.length ? report.machinery.rows.map(row => <ValueRow key={row.id} label={row.name}
           detail={row.type !== "—" ? row.type : undefined} value={quantity.format(row.quantity) + " " + row.unit} />)
           : <Copy tone="muted">{report.machinery.recorded ? "0 machines marked used." : "No machinery usage recorded for this day."}</Copy>}
+        <Button onPress={openMachinery} label="View machinery usage" />
       </Card>}
       {report.diary !== undefined && <Card>
         <Title small>Work Diary</Title>

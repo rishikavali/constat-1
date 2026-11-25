@@ -26,13 +26,51 @@ export type Definition = { version: number; fields: Field[] };
 export type Metric = {
   id: string;
   name: string;
-  screen: "attendance" | "reference" | "later";
+  screen: "attendance" | "reference" | "later" | MachineryRegister;
   definition: Definition;
   earlierDefinitions: Definition[];
 };
 
 export type MetricGroup = { id: string; name: string; metrics: Metric[] };
 export type ReferenceItem = { id: string; label: string; active: boolean };
+
+export type MachineryRegister = "machinery-usage" | "diesel";
+export type MachineChoice = { id: string; name: string; type: string; meterUnit: string };
+export type MachineryRecord = {
+  id: string;
+  name: string;
+  recordedName?: string;
+  type: string;
+  quantity: number | null;
+  unit: string;
+  amount?: number | null;
+  status?: string;
+};
+export type MachineryDay = {
+  label: string;
+  canAdd: boolean;
+  notice?: string;
+  records: MachineryRecord[];
+};
+export type MachineryForm = {
+  id: string;
+  date: string;
+  revision: string | null;
+  definition: Definition;
+  allowDateChange: boolean;
+  minimumDay: string | null;
+  machineField: boolean;
+  legacyDiesel?: boolean;
+  machines: MachineChoice[];
+  values: Record<string, string>;
+  canEdit: boolean;
+  notice?: string;
+  savedUnit?: string;
+  record?: MachineryRecord;
+  details: { field: Field; value: string }[];
+};
+export type MachinerySave = { id: string; revision: string | null; version: number; values: Record<string, string> };
+export type PreviousClosing = { date: string; closing: number; unit: string } | null;
 
 export type DailyActivity = {
   workforce?: {

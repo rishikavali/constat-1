@@ -28,7 +28,7 @@ function checked<T>(result: { data: T; error: { message: string } | null }) {
   return result.data;
 }
 
-export async function makeFixture(stack = localStack()) {
+export async function makeFixture(stack = localStack(), label = "Mobile QA") {
   const client = (key = stack.publishableKey) => createClient<Database>(stack.supabaseUrl, key,
     { auth: { persistSession: false, autoRefreshToken: false } });
   const admin = client(stack.adminKey);
@@ -58,14 +58,14 @@ export async function makeFixture(stack = localStack()) {
   const employee = await createAccount("Mobile QA Employee", "employee");
   const coAdmin = await createAccount("Mobile QA Co-admin", "employee", true);
 
-  const sites = checked(await admin.from("projects").insert([
-    { organization_id: company.id, name: "Mobile QA North", site_name: "Mobile QA North", location: "Local QA", start_date: "2026-01-01", requires_payment: false, created_by: owner.id },
-    { organization_id: company.id, name: "Mobile QA South", site_name: "Mobile QA South", location: "Local QA", start_date: "2026-01-01", requires_payment: false, created_by: owner.id },
-    { organization_id: company.id, name: "Mobile QA History", site_name: "Mobile QA History", location: "Local QA", start_date: "2026-01-01", requires_payment: false, created_by: owner.id },
-    { organization_id: company.id, name: "Mobile QA Unassigned", site_name: "Mobile QA Unassigned", location: "Local QA", start_date: "2026-01-01", requires_payment: false, created_by: owner.id },
-    { organization_id: otherCompany.id, name: "Mobile QA Other Company", site_name: "Mobile QA Other Company", location: "Local QA", start_date: "2026-01-01", requires_payment: false },
-  ]).select("id,name"))!;
-  const byName = (name: string) => sites.find(site => site.name === "Mobile QA " + name)!.id;
+  const sites = checked(await admin.from("projects").insert(
+    ["North", "South", "History", "Unassigned", "Other Company"].map(suffix => ({
+      organization_id: suffix === "Other Company" ? otherCompany.id : company.id,
+      name: label + " " + suffix, site_name: label + " " + suffix, location: "Local QA",
+      start_date: "2026-01-01", requires_payment: false, created_by: suffix === "Other Company" ? undefined : owner.id,
+    })),
+  ).select("id,name"))!;
+  const byName = (name: string) => sites.find(site => site.name === label + " " + name)!.id;
   const north = byName("North"), south = byName("South"), history = byName("History");
   const siteIds = [north, south, history, byName("Unassigned"), byName("Other Company")];
   if (siteIds.some(id => !/^[a-f0-9-]{36}$/i.test(id))) throw new Error("Expected generated fixture sites.");
@@ -124,6 +124,6 @@ export async function makeFixture(stack = localStack()) {
     organization_id: company.id, project_id: north, definition_id: workItem, record_date: date,
     parameter_values: { work_sheet_quantity: "9" },
   }));
-  return { admin, client, owner, employee, coAdmin, roster, north, south, history, date,
+  return { admin, client, owner, ownerClient, employee, coAdmin, roster, north, south, history, date, companyId: company.id,
     unassigned: byName("Unassigned"), otherCompanySite: byName("Other Company"), workItem };
 }

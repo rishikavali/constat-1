@@ -3,9 +3,10 @@ import {
   Alert, BackHandler, Pressable, StatusBar, Text, TextInput, View, useColorScheme,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import type { Metric, Site, Workspace } from "./shared/contracts";
+import type { MachineryRegister, Metric, Site, Workspace } from "./shared/contracts";
 import { Attendance } from "./src/attendance";
 import { errorMessage, local, MobileApi, useResource } from "./src/client";
+import { Machinery, type MachineryEntry } from "./src/machinery";
 import { OnSite, Records, ReferenceList } from "./src/operations";
 import { Button, Card, Copy, Failure, Loading, Page, palettes, Sheet, Theme, Title, ui, useTheme } from "./src/ui";
 
@@ -14,7 +15,8 @@ const sessionKey = "constat-field.session";
 const themeKey = "constat-field.appearance";
 const sections = ["On site", "Records", "Account"] as const;
 type Section = (typeof sections)[number];
-type Detail = { kind: "attendance" } | { kind: "reference"; metric: Metric };
+type Detail = { kind: "attendance" } | { kind: "reference"; metric: Metric } |
+  { kind: MachineryRegister; entry?: MachineryEntry };
 
 function SignIn({ accept }: { accept: (token: string) => Promise<void> }) {
   const color = useTheme();
@@ -107,13 +109,19 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
       action();
       return;
     }
-    Alert.alert("Discard changes?", "Your unsaved attendance marks will be cleared.", [
+    Alert.alert("Discard changes?", "Your unsaved changes will be cleared.", [
       { text: "Keep editing", style: "cancel" },
       { text: "Discard", style: "destructive", onPress: action },
     ]);
   }, []);
 
-  const back = useCallback(() => navigate(() => setDetail(null)), [navigate]);
+  const back = useCallback(() => navigate(() => setDetail(current => {
+    if ((current?.kind === "diesel" || current?.kind === "machinery-usage") && current.entry) {
+      return { kind: current.kind, entry: current.entry.editing && current.entry.id
+        ? { id: current.entry.id, editing: false } : undefined };
+    }
+    return null;
+  })), [navigate]);
   useEffect(() => {
     const listener = BackHandler.addEventListener("hardwareBackPress", () => {
       if (detail) { back(); return true; }
@@ -128,11 +136,12 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     if (next === section && !detail) return;
     navigate(() => { setDetail(null); setSection(next); });
   }
+  const machineryDetail = detail?.kind === "diesel" || detail?.kind === "machinery-usage" ? detail : undefined;
 
   return <View style={ui.fill}>
     <View style={[ui.between, { paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: 1,
       borderBottomColor: color.line, backgroundColor: color.surface }]}>
-      {detail && <Button label="‹" accessibilityLabel={"Back to " + section} onPress={back} />}
+      {detail && <Button label="‹" accessibilityLabel={machineryDetail?.entry ? "Back" : "Back to " + section} onPress={back} />}
       <Pressable accessibilityRole="button" accessibilityLabel={"Choose site, " + (site?.name ?? "no site assigned")}
         disabled={!site} onPress={() => setSelectingSite(true)} style={({ pressed }) => [ui.between, {
           flex: 1, minHeight: 44, paddingHorizontal: 6, opacity: pressed ? 0.65 : 1,
@@ -147,10 +156,20 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
       : detail?.kind === "attendance" ? <Attendance key={day} api={api} site={site} today={workspace.today} day={day}
         selectDay={selectDay} onGuard={setGuard} />
       : detail?.kind === "reference" ? <ReferenceList api={api} site={site} metric={detail.metric} />
+      : machineryDetail ? <Machinery key={machineryDetail.kind} api={api} site={site} register={machineryDetail.kind}
+        today={workspace.today} day={day} selectDay={selectDay} entry={machineryDetail.entry} onGuard={setGuard}
+        open={entry => setDetail({ kind: machineryDetail.kind, entry })} back={back} onSaved={(id, date) => {
+          setDay(date);
+          setDetail({ kind: machineryDetail.kind, entry: { id, editing: false, justSaved: true } });
+        }} />
       : section === "On site" ? <OnSite api={api} site={site} today={workspace.today} day={day}
-        selectDay={selectDay} openAttendance={() => setDetail({ kind: "attendance" })} />
-      : <Records api={api} site={site} open={metric => setDetail(metric.screen === "attendance"
-        ? { kind: "attendance" } : { kind: "reference", metric })} />}
+        selectDay={selectDay} openAttendance={() => setDetail({ kind: "attendance" })}
+        openMachinery={() => setDetail({ kind: "machinery-usage" })} />
+      : <Records api={api} site={site} open={metric => {
+        const screen = metric.screen;
+        if (screen === "reference") setDetail({ kind: screen, metric });
+        else if (screen !== "later") setDetail({ kind: screen });
+      }} />}
     <View accessibilityRole="tablist" style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: color.line,
       backgroundColor: color.surface }}>
       {sections.map(tab => {

@@ -145,7 +145,9 @@ export async function metricGroups(client: Client, context: SiteContext): Promis
     const config = defaultMetricConfiguration(db, projectId, item.id as DefaultMetricId);
     return [{
       id: item.id, name: item.label, group: item.group,
-      screen: item.id === "attendance" ? "attendance" : referenceMetrics.has(item.id) ? "reference" : "later",
+      screen: item.id === "daily-machinery-usage" ? "machinery-usage"
+        : item.id === "attendance" || item.id === "diesel" ? item.id
+        : referenceMetrics.has(item.id) ? "reference" : "later",
       definition: fieldDefinition(config.parameters, config.version),
       earlierDefinitions: (settings.defaultMetricVersions ?? []).filter(version => version.id === item.id)
         .map(version => fieldDefinition(version.parameters, version.version)),

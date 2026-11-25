@@ -3,6 +3,7 @@ import { entryWindowLocked } from "@/lib/entry-edit-window";
 import { readDailySite } from "@/lib/supabase/on-site";
 import type { DailyActivity } from "../shared/contracts";
 import { ApiError } from "./errors";
+import { machineChoices } from "./machine-choices";
 import { writable, type Client, type SiteContext } from "./workspace";
 
 export async function dailyActivity(client: Client, userId: string, context: SiteContext, day: string): Promise<DailyActivity> {
@@ -21,10 +22,17 @@ export async function dailyActivity(client: Client, userId: string, context: Sit
   }
   if (report.canViewWork) activity.work = report.workItems.flatMap(item =>
     item.totals.map(total => ({ id: item.id + ":" + total.unit, label: item.label, quantity: total.quantity, unit: total.unit })));
-  if (report.canViewMachinery) activity.machinery = {
-    recorded: report.hasMachinerySheet,
-    rows: report.machinery.map(({ id, name, type, quantity, unit }) => ({ id, name, type, quantity, unit })),
-  };
+  if (report.canViewMachinery) {
+    const needsPickerNames = report.machinery.length > 0 && context.viewIds !== null && !context.viewIds.includes("machinery");
+    const references = needsPickerNames ? await machineChoices(client, context, "daily-machinery-usage") : [];
+    const fleet = new Map(references.map(machine => [machine.id, machine]));
+    activity.machinery = {
+      recorded: report.hasMachinerySheet,
+      rows: report.machinery.map(({ id, machineId, name, type, quantity, unit }) => ({
+        id, name: fleet.get(machineId)?.name ?? name, type: fleet.get(machineId)?.type || type, quantity, unit,
+      })),
+    };
+  }
   if (report.canViewDiary) activity.diary = report.diary ? {
     works: report.diary.works ?? "",
     remarks: report.diary.remarks ?? "",
