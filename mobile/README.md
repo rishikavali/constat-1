@@ -4,7 +4,7 @@ The app uses Expo SDK 58 and React Native for one TypeScript project with native
 
 The separate mobile API signs in with ConStat’s existing Supabase Auth. It uses the user’s identity and the current site and metric grants on every request. It reuses the website’s daily activity calculations, site tracking definitions, attendance roster and transactional attendance save. The phone stores a mobile-only session token in Keychain or Keystore. The API saves the Supabase session in an encrypted, owner-only store under `mobile/server/.session-state/` and uses Supabase to refresh it. The seven-day mobile session limit also applies after a restart. Keep this directory between restarts. To use a different private directory, set `MOBILE_SESSION_DIR` to its absolute path.
 
-On site, Records and Account are the same for every role. Records groups the tracking areas available at the selected site. It supports standard and configured attendance, machinery meter readings, diesel fills, material movements, daily expenses, Work Sheet quantities, store usage, issue follow-up, Work Diary and custom activities. The forms and corrections retain the fields and units saved with each record. Work Sheet shows an individual entry’s rate and value only with the separate permission.
+Every role starts on On site. Open the menu beside the ConStat logo to search or expand the tracking groups assigned to the selected site. Use Current project to switch sites and the account icon for preferences and sign-out. It supports standard and configured attendance, machinery meter readings, diesel fills, material movements, daily expenses, Work Sheet quantities, store usage, issue follow-up, Work Diary and custom activities. The forms and corrections retain the fields and units saved with each record. Work Sheet shows an individual entry’s rate and value only with the separate permission.
 
 Machine, employee, store and custom register lists support reference and selection. Expense bills and diary photos use their existing private storage. Master list changes, tracking setup and cumulative valuations stay on the website.
 
@@ -19,7 +19,7 @@ MOBILE_QA_STACK_DIR=/private/tmp/constat-access-db npm run qa:seed -- --recordin
 
 **Mobile Recording QA North** has editable recording forms and a separate work-rate grant set to off. **Mobile Recording QA South** has saved view-only records. The seed creates a separate company and preserves the earlier QA accounts and records. Run the app with the commands below and enter the Employee credentials directly in Expo Go.
 
-1. At North, open Records. Save a configured attendance mark and enter a shift. Record 100 → 108 h on QA Excavator and 1,200 → 1,320 km on QA Site Tractor. Save 57 L at ₹103/L with a meter reading in Diesel Log.
+1. At North, open the navigation drawer. Save a configured attendance mark and enter a shift. Record 100 → 108 h on QA Excavator and 1,200 → 1,320 km on QA Site Tractor. Save 57 L at ₹103/L with a meter reading in Diesel Log.
 2. Receive 12 tonnes of Steel and consume 4 tonnes. Try QA Fasteners in pieces and QA Cement in sacks. Save an expense with a photo or PDF bill and reopen it. Record 12 m³ of the QA excavation item in Work Sheet.
 3. Mark QA Plate Compactor used. Report an issue with an assignee and due date, then resolve it with a note. Save a Work Diary note with a photo. Complete QA Equipment Inspection through a linked machine, a check result and a measurement in mm.
 4. Reopen a saved entry and correct it. Switch to South and inspect its read-only store usage and issues. At North, disconnect before saving a fresh entry. Reconnect and retry the same draft, then confirm a single saved row.
@@ -37,7 +37,7 @@ cd mobile
 MOBILE_QA_STACK_DIR=/private/tmp/constat-access-db npm run qa:seed -- --machinery
 ~~~
 
-The seed creates separate disposable accounts in the ignored owner-only file `.env.qa-machinery.json`. Reuse those accounts if the file already exists. Sign in with its Employee credentials. At **Mobile Machinery QA North**, open **Records → Machinery Usage**. Choose today and record **QA Excavator** from 100 to 108 h. Its prior closing reading is shown separately. Record **QA Site Tractor** from 1,200 to 1,320 km, then confirm both amounts on **On site**. In **Diesel Log**, record 57 L at ₹103/L with a meter reading and a note. Reopen the saved ₹5,871 fill and correct it to 58 L. The corrected total is ₹5,974.
+The seed creates separate disposable accounts in the ignored owner-only file `.env.qa-machinery.json`. Reuse those accounts if the file already exists. Sign in with its Employee credentials. At **Mobile Machinery QA North**, open **Menu → Machinery → Machinery Usage**. Choose today and record **QA Excavator** from 100 to 108 h. Its prior closing reading is shown separately. Record **QA Site Tractor** from 1,200 to 1,320 km, then confirm both amounts on **On site**. In **Diesel Log**, record 57 L at ₹103/L with a meter reading and a note. Reopen the saved ₹5,871 fill and correct it to 58 L. The corrected total is ₹5,974.
 
 Switch to **Mobile Machinery QA South** and open its own saved entries. Both registers are view-only for that Employee. To test a failed save, return to North and turn off Wi-Fi before saving a new diesel draft. Reconnect and retry with the same draft.
 
@@ -65,14 +65,14 @@ Use disposable local accounts and a Mac or PC with Docker, the Supabase CLI and 
    In a second terminal in `mobile/`, start Metro with the same address.
 
    ~~~sh
-   EXPO_PUBLIC_CONSTAT_API_URL=http://192.168.1.42:4784 npm start -- --go --lan
+   EXPO_PUBLIC_CONSTAT_API_URL=http://192.168.1.42:4784 npm start -- --go --lan --clear
    ~~~
 
    This HTTP mode is for local disposable QA. For an HTTPS server, set `MOBILE_TLS_CERT` and `MOBILE_TLS_KEY` on the API and configure the app with its trusted HTTPS URL.
 
 3. On **iPhone**, install the SDK 58-compatible Expo Go and scan Metro’s QR code with Camera. Open the result in Expo Go and allow local network access if prompted. On **Android**, install the SDK 58-compatible Expo Go, tap **Scan QR code** and scan the same code. Both devices must be able to reach the computer’s app and API ports.
 
-4. Sign in as the QA Employee. On site should open first. Switch to **Mobile QA North**, then open **Daily Attendance** from On site or Records. Pick today or yesterday, mark both employees, add a note and save. Reopen the date and check the saved marks. To exercise retry, disconnect the phone’s Wi-Fi before saving, then reconnect and retry in the same editing screen. Switch to **Mobile QA South** and **Mobile QA History** to check the distinct saved sheets and read-only states. Relaunch the app and confirm it remembers the last accessible site. Sign out and repeat with the Co-admin and Super Admin to compare their access.
+4. Sign in as the QA Employee. On site should open first. Switch to **Mobile QA North**, then open **Daily Attendance** from On site or **Menu → Workforce**. Pick today or yesterday, mark both employees, add a note and save. Reopen the date and check the saved marks. To exercise retry, disconnect the phone’s Wi-Fi before saving, then reconnect and retry in the same editing screen. Switch to **Mobile QA South** and **Mobile QA History** to check the distinct saved sheets and read-only states. Relaunch the app and confirm it remembers the last accessible site. Sign out and repeat with the Co-admin and Super Admin to compare their access.
 
 5. To see the same marks on the website, run the web checkout locally against the same QA stack. From `mobile/`, in a third terminal:
 

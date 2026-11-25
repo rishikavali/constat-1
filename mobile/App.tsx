@@ -1,22 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
-  Alert, BackHandler, Pressable, StatusBar, Text, TextInput, View, useColorScheme,
+  Alert, BackHandler, Keyboard, StatusBar, TextInput, View, useColorScheme,
 } from "react-native";
+import { ChevronLeft } from "lucide-react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import type { EntryLink, MachineryRegister, Metric, Site, Workspace } from "./shared/contracts";
+import type { EntryLink, MachineryRegister, Metric, MetricGroup, Site, Workspace } from "./shared/contracts";
 import { Attendance } from "./src/attendance";
 import { errorMessage, local, MobileApi, useResource } from "./src/client";
 import { Machinery, type MachineryEntry } from "./src/machinery";
-import { OnSite, Records, ReferenceList } from "./src/operations";
+import { Brand } from "./src/brand";
+import { NavigationDrawer, SiteHeader, type AccountPanel } from "./src/navigation";
+import { OnSite } from "./src/operations";
+import { ReferenceList } from "./src/reference-register";
 import { Recording } from "./src/recording";
-import { Button, Card, Copy, Failure, Loading, Page, palettes, Sheet, Theme, Title, ui, useTheme } from "./src/ui";
+import { Button, Card, Copy, Failure, FieldLabel, Loading, Page, palettes, Sheet, Theme, Title, ui, useTheme } from "./src/ui";
 
 type Appearance = "system" | "light" | "dark";
 const sessionKey = "constat-field.session";
 const themeKey = "constat-field.appearance";
-const sections = ["On site", "Records", "Account"] as const;
-type Section = (typeof sections)[number];
-type Detail = { kind: "attendance" } | { kind: "reference"; metric: Metric } |
+type Detail = { kind: "account"; panel: AccountPanel } | { kind: "attendance" } | { kind: "reference"; metric: Metric } |
   { kind: MachineryRegister; entry?: MachineryEntry } |
   { kind: "records"; metric: string; entry?: EntryLink; fromAttendance?: boolean };
 
@@ -53,14 +55,14 @@ function SignIn({ accept }: { accept: (token: string) => Promise<void> }) {
   }
 
   return <Page contentContainerStyle={{ justifyContent: "center", width: "100%", maxWidth: 480, alignSelf: "center" }}>
-    <Title>ConStat</Title>
+    <Brand drawer />
     <Copy tone="muted">Sign in with your ConStat account.</Copy>
     <Card>
-      <Text style={[ui.label, { color: color.text }]}>Email address</Text>
+      <FieldLabel>Email address</FieldLabel>
       <TextInput accessibilityLabel="Email address" value={email} onChangeText={setEmail} keyboardType="email-address"
         autoCapitalize="none" autoCorrect={false} autoComplete="email" editable={!busy}
         returnKeyType="next" onSubmitEditing={() => passwordInput.current?.focus()} style={inputStyle} />
-      <Text style={[ui.label, { color: color.text }]}>Password</Text>
+      <FieldLabel>Password</FieldLabel>
       <TextInput ref={passwordInput} accessibilityLabel="Password" value={password} onChangeText={setPassword}
         secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" editable={!busy}
         returnKeyType="go" onSubmitEditing={() => void signIn()} style={inputStyle} />
@@ -70,26 +72,26 @@ function SignIn({ accept }: { accept: (token: string) => Promise<void> }) {
   </Page>;
 }
 
-function Account({ profile, appearance, setAppearance, signOut }: {
-  profile: Workspace["profile"]; appearance: Appearance; setAppearance: (value: Appearance) => void; signOut: () => void;
+function Account({ profile, appearance, setAppearance, signOut, panel }: {
+  profile: Workspace["profile"]; panel: AccountPanel; appearance: Appearance; setAppearance: (value: Appearance) => void; signOut: () => void;
 }) {
   return <Page>
-    <Title>Account</Title>
-    <Card>
+    <Title>{panel === "appearance" ? "Appearance" : panel === "help" ? "Help" : "Account"}</Title>
+    {panel === "account" && <Card>
       <Title small>{profile.name}</Title>
       {profile.email !== profile.name && <Copy tone="muted">{profile.email}</Copy>}
-    </Card>
-    <Card>
-      <Title small>Appearance</Title>
+    </Card>}
+    {panel !== "help" && <Card>
+      {panel === "account" && <Title small>Appearance</Title>}
       <View style={ui.wrap}>{(["system", "light", "dark"] as const).map(mode =>
         <Button key={mode} label={mode[0].toUpperCase() + mode.slice(1)} selected={appearance === mode}
           onPress={() => setAppearance(mode)} />)}</View>
-    </Card>
-    <Card>
-      <Title small>Help</Title>
+    </Card>}
+    {panel !== "appearance" && <Card>
+      {panel === "account" && <Title small>Help</Title>}
       <Copy>Ask your site administrator if you can’t see a site or tracking area. For attendance corrections outside your editing window, contact your Super Admin.</Copy>
-    </Card>
-    <Button label="Sign out" onPress={signOut} />
+    </Card>}
+    {panel === "account" && <Button label="Sign out" onPress={signOut} />}
   </Page>;
 }
 
@@ -98,10 +100,23 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   appearance: Appearance; setAppearance: (value: Appearance) => void; signOut: () => void;
 }) {
   const color = useTheme();
-  const [section, setSection] = useState<Section>("On site");
+  const [drawer, setDrawer] = useState(false);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [day, setDay] = useState(workspace.today);
   const [selectingSite, setSelectingSite] = useState(false);
+  const metricGroups = useResource<MetricGroup[]>(api, site ? api.sitePath(site.id, "metrics") : null);
+  const groups = useMemo(() => {
+    // The website combines both employee categories into a single register. The
+    // server still checks the view grant for each category separately.
+    const isEmployeeRegister = (metric: Metric) => metric.id === "employees" || metric.id === "non-technical-employees";
+    const employeeGroups = metricGroups.data?.filter(group => group.metrics.some(isEmployeeRegister));
+    const employeeGroup = employeeGroups?.find(group => group.id === "Attendance") ?? employeeGroups?.[0];
+    const employeeEntry = employeeGroup?.metrics.find(isEmployeeRegister);
+    return metricGroups.data?.map(group => ({ ...group, metrics: group.metrics.flatMap(metric => {
+      if (!isEmployeeRegister(metric)) return [metric];
+      return metric === employeeEntry ? [{ ...metric, id: "employees", name: "Employees" }] : [];
+    }) }));
+  }, [metricGroups.data]);
   const guard = useRef({ dirty: false, busy: false });
   const setGuard = useCallback((dirty: boolean, busy: boolean) => { guard.current = { dirty, busy }; }, []);
 
@@ -123,6 +138,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
         { ...current.entry, editing: false } : undefined };
       if (current.fromAttendance) return { kind: "attendance" };
     }
+    if (current?.kind === "account" && current.panel !== "account") return { ...current, panel: "account" };
     if ((current?.kind === "diesel" || current?.kind === "machinery-usage") && current.entry) {
       return { kind: current.kind, entry: current.entry.editing && current.entry.id
         ? { id: current.entry.id, editing: false } : undefined };
@@ -131,74 +147,66 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   })), [navigate]);
   useEffect(() => {
     const listener = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (drawer) { Keyboard.dismiss(); setDrawer(false); return true; }
       if (detail) { back(); return true; }
-      if (section !== "On site") { setSection("On site"); return true; }
       return false;
     });
     return () => listener.remove();
-  }, [back, detail, section]);
+  }, [back, detail, drawer]);
 
   const selectDay = (next: string) => { if (next !== day) navigate(() => setDay(next)); };
-  function selectSection(next: Section) {
-    if (next === section && !detail) return;
-    navigate(() => { setDetail(null); setSection(next); });
-  }
+  const openHome = () => navigate(() => setDetail(null));
+  const openAccount = (panel: AccountPanel) => navigate(() => setDetail({ kind: "account", panel }));
+  const openMetric = (metric: Metric) => navigate(() => {
+    const screen = metric.screen;
+    if (screen === "reference") setDetail({ kind: "reference", metric });
+    else if (screen === "records") setDetail({ kind: "records", metric: metric.id });
+    else if (screen !== "later") setDetail({ kind: screen });
+  });
   const machineryDetail = detail?.kind === "diesel" || detail?.kind === "machinery-usage" ? detail : undefined;
+  const active = detail?.kind === "reference" ? detail.metric.id
+    : detail?.kind === "records" ? detail.metric
+    : detail?.kind === "machinery-usage" ? "daily-machinery-usage" : detail?.kind ?? "on-site";
+  const showingEntry = !!(machineryDetail?.entry || detail?.kind === "records" && (detail.entry || detail.fromAttendance));
+  const backLabel = detail?.kind === "account" && detail.panel !== "account" ? "Account" : showingEntry ? "Back" : null;
 
   return <View style={ui.fill}>
-    <View style={[ui.between, { paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: 1,
-      borderBottomColor: color.line, backgroundColor: color.surface }]}>
-      {detail && <Button label="‹" accessibilityLabel={machineryDetail?.entry || detail.kind === "records" ? "Back" : "Back to " + section} onPress={back} />}
-      <Pressable accessibilityRole="button" accessibilityLabel={"Choose site, " + (site?.name ?? "no site assigned")}
-        disabled={!site} onPress={() => setSelectingSite(true)} style={({ pressed }) => [ui.between, {
-          flex: 1, minHeight: 44, paddingHorizontal: 6, opacity: pressed ? 0.65 : 1,
-        }]}>
-        <Text numberOfLines={2} style={[ui.label, { color: color.text, flex: 1 }]}>{site?.name ?? "No site assigned"}</Text>
-        {site && <Copy tone="muted">⌄</Copy>}
-      </Pressable>
+    <View style={ui.fill} aria-hidden={drawer} accessibilityElementsHidden={drawer}
+      importantForAccessibility={drawer ? "no-hide-descendants" : "auto"} pointerEvents={drawer ? "none" : "auto"}>
+      <SiteHeader site={site} openDrawer={() => { Keyboard.dismiss(); setDrawer(true); }}
+        openProject={() => setSelectingSite(true)} openAccount={openAccount} />
+      {backLabel && <View style={{ paddingHorizontal: 16, alignItems: "flex-start", backgroundColor: color.background }}>
+        <Button label={backLabel} icon={ChevronLeft} kind="text" leading subdued onPress={back} />
+      </View>}
+      {detail?.kind === "account" ? <Account profile={workspace.profile} appearance={appearance} panel={detail.panel}
+        setAppearance={setAppearance} signOut={() => navigate(signOut)} />
+        : !site ? <Page pale><Title>On site</Title><Card><Copy tone="muted">No accessible sites. Ask your site administrator for access.</Copy></Card></Page>
+        : detail?.kind === "attendance" ? <Attendance key={day} api={api} site={site} today={workspace.today} day={day}
+          selectDay={selectDay} onGuard={setGuard}
+          openConfigured={id => setDetail({ kind: "records", metric: "attendance", fromAttendance: true,
+            entry: id ? { id, metric: "attendance", editing: false } : undefined })} />
+        : detail?.kind === "reference" ? <ReferenceList key={detail.metric.id} api={api} site={site} metric={detail.metric} today={workspace.today} />
+        : detail?.kind === "records" ? <Recording key={detail.metric} api={api} site={site} metric={detail.metric}
+          today={workspace.today} day={day} selectDay={selectDay} entry={detail.entry}
+          onGuard={setGuard} open={entry => setDetail({ ...detail, entry })} back={back} onSaved={(id, date, metric) => {
+            setDay(date);
+            setDetail({ ...detail, entry: { id, metric, editing: false, saved: true } });
+          }} />
+        : machineryDetail ? <Machinery key={machineryDetail.kind} api={api} site={site} register={machineryDetail.kind}
+          today={workspace.today} day={day} selectDay={selectDay} entry={machineryDetail.entry} onGuard={setGuard}
+          open={entry => setDetail({ kind: machineryDetail.kind, entry })} back={back} onSaved={(id, date) => {
+            setDay(date);
+            setDetail({ kind: machineryDetail.kind, entry: { id, editing: false, justSaved: true } });
+          }} />
+        : <OnSite api={api} site={site} today={workspace.today} day={day}
+          selectDay={selectDay} openAttendance={() => setDetail({ kind: "attendance" })}
+          openMachinery={() => setDetail({ kind: "machinery-usage" })}
+          openRecord={metric => setDetail({ kind: "records", metric })} />}
     </View>
-    {section === "Account" ? <Account profile={workspace.profile} appearance={appearance}
-      setAppearance={setAppearance} signOut={() => navigate(signOut)} />
-      : !site ? <Page><Title>{section}</Title><Card><Copy tone="muted">No accessible sites. Ask your site administrator for access.</Copy></Card></Page>
-      : detail?.kind === "attendance" ? <Attendance key={day} api={api} site={site} today={workspace.today} day={day}
-        selectDay={selectDay} onGuard={setGuard}
-        openConfigured={id => setDetail({ kind: "records", metric: "attendance", fromAttendance: true,
-          entry: id ? { id, metric: "attendance", editing: false } : undefined })} />
-      : detail?.kind === "reference" ? <ReferenceList api={api} site={site} metric={detail.metric} />
-      : detail?.kind === "records" ? <Recording key={detail.metric} api={api} site={site} metric={detail.metric}
-        today={workspace.today} day={day} selectDay={selectDay} entry={detail.entry}
-        onGuard={setGuard} open={entry => setDetail({ ...detail, entry })} back={back} onSaved={(id, date, metric) => {
-          setDay(date);
-          setDetail({ ...detail, entry: { id, metric, editing: false, saved: true } });
-        }} />
-      : machineryDetail ? <Machinery key={machineryDetail.kind} api={api} site={site} register={machineryDetail.kind}
-        today={workspace.today} day={day} selectDay={selectDay} entry={machineryDetail.entry} onGuard={setGuard}
-        open={entry => setDetail({ kind: machineryDetail.kind, entry })} back={back} onSaved={(id, date) => {
-          setDay(date);
-          setDetail({ kind: machineryDetail.kind, entry: { id, editing: false, justSaved: true } });
-        }} />
-      : section === "On site" ? <OnSite api={api} site={site} today={workspace.today} day={day}
-        selectDay={selectDay} openAttendance={() => setDetail({ kind: "attendance" })}
-        openMachinery={() => setDetail({ kind: "machinery-usage" })}
-        openRecord={metric => setDetail({ kind: "records", metric })} />
-      : <Records api={api} site={site} open={metric => {
-        const screen = metric.screen;
-        if (screen === "reference") setDetail({ kind: screen, metric });
-        else if (screen === "records") setDetail({ kind: screen, metric: metric.id });
-        else if (screen !== "later") setDetail({ kind: screen });
-      }} />}
-    <View accessibilityRole="tablist" style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: color.line,
-      backgroundColor: color.surface }}>
-      {sections.map(tab => {
-        const selected = tab === section;
-        return <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected }} onPress={() => selectSection(tab)}
-          style={({ pressed }) => [{ flex: 1, minHeight: 50, alignItems: "center", justifyContent: "center",
-            borderTopWidth: 2, borderTopColor: selected ? color.text : "transparent", opacity: pressed ? 0.7 : 1 }]}>
-          <Text style={[ui.label, { color: selected ? color.text : color.muted }]}>{tab}</Text>
-        </Pressable>;
-      })}
-    </View>
-    {selectingSite && <Sheet title="Choose site" close={() => setSelectingSite(false)}>
+    {drawer && <NavigationDrawer active={active} groups={groups ?? (site ? undefined : [])} loading={metricGroups.loading}
+      error={metricGroups.error} retry={metricGroups.retry} close={() => setDrawer(false)}
+      home={openHome} openMetric={openMetric} openAccount={openAccount} />}
+    {selectingSite && <Sheet title="Current project" close={() => setSelectingSite(false)}>
       {workspace.sites.map(option => <Button key={option.id} label={option.name + (option.readOnly ? " · Read-only" : "")}
         selected={site?.id === option.id} onPress={() => {
           setSelectingSite(false);
@@ -287,7 +295,7 @@ function Root() {
     expire(token);
   }
 
-  return <Theme.Provider value={color}><SafeAreaView style={[ui.fill, { backgroundColor: color.background }]}>
+  return <Theme.Provider value={color}><SafeAreaView style={[ui.fill, { backgroundColor: color.surface }]}>
     <StatusBar barStyle={mode === "dark" ? "light-content" : "dark-content"} />
     {storageError ? <Failure message={storageError === "restore" ? "Couldn’t open secure storage. Try again."
       : "Couldn’t clear the saved session. Try again."}

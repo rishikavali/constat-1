@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { dailyRecordHref } from "@/lib/daily-report-navigation";
 import { shiftDay } from "@/lib/format";
 import type { DailyActivity, MachineryDay, MachineryForm, MachineryRegister, MachinerySave, MetricGroup,
-  PreviousClosing, RecordsDay } from "../shared/contracts";
+  PreviousClosing, RecordsDay, ReferenceRegister } from "../shared/contracts";
 import { createMobileApi } from "./api";
 import { localStack } from "./local-fixture";
 import { makeMachineryFixture } from "./machinery-fixture";
@@ -84,6 +84,14 @@ test("Machinery Usage and Diesel Log use the website's site data and permissions
     assert.deepEqual(groups.flatMap(group => group.metrics.map(metric => metric.screen)).sort(), ["attendance", diesel, usage].sort());
     assert.equal((await request(resource(north, "references?metric=machinery"), employee)).status, 403);
     assert.equal((await request(resource(north, "references?metric=machinery"), owner, "PUT", {})).status, 404);
+    const register = (id: string) => resource(id, "reference-register?metric=machinery");
+    assert.equal((await request(register(north), employee)).status, 403);
+    assert.equal((await request(register(fixture.otherCompanySite), owner)).status, 403);
+    assert.equal((await request(register(north), owner, "PUT", {})).status, 404);
+    const [machines] = (await get<ReferenceRegister>(register(north), owner)).sections;
+    assert.deepEqual(machines.columns.map(column => column.label), ["Machine", "Machine type", "Identification", "Meter unit", "Status"]);
+    assert.ok(machines.records.some(row => row.id === hours && row.cells.type === "Excavator" &&
+      row.cells.meterUnit === "Hours" && row.cells.status === "Active"));
     const draft = await form(north, usage);
     assert.deepEqual(draft.machines.map(machine => [machine.name, machine.type, machine.meterUnit]),
       [["QA Excavator", "Excavator", "Hours"], ["QA Site Tractor", "Tractor", "Kilometres"]]);

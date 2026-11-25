@@ -9,7 +9,7 @@ import { ApiError } from "./errors";
 import { machineryDay, machineryForm, machineryValidationError, previousClosing, saveMachinery } from "./machinery";
 import { recordingError, recordingForm, recordingMedia, recordsDay, saveRecording } from "./recording";
 import { maxEntryBody } from "./recording-media";
-import { references } from "./references";
+import { referenceRegister, references } from "./references";
 import { sessionKey, type MobileSessions } from "./sessions";
 import { metricGroups, requireDay, requireSite, workspace, type Client } from "./workspace";
 
@@ -112,7 +112,7 @@ export function createMobileApi(config: {
     }
 
     // No forwarding to other ConStat routes. Mobile sessions only authorize this API.
-    const siteRoute = /^\/v1\/sites\/([^/]+)\/(metrics|on-site|attendance|references|machinery-usage|diesel|records)(?:\/(entry|previous-closing|media))?$/.exec(path);
+    const siteRoute = /^\/v1\/sites\/([^/]+)\/(metrics|on-site|attendance|references|reference-register|machinery-usage|diesel|records)(?:\/(entry|previous-closing|media))?$/.exec(path);
     const action = siteRoute?.[2];
     const child = siteRoute?.[3];
     const machineryMetric = action === "machinery-usage" ? "daily-machinery-usage" : action === "diesel" ? "diesel" : null;
@@ -168,6 +168,7 @@ export function createMobileApi(config: {
     const context = await requireSite(client, user, siteId);
     if (action === "metrics") return json(response, 200, await metricGroups(client, context));
     if (action === "references") return json(response, 200, await references(client, context, url.searchParams.get("metric")));
+    if (action === "reference-register") return json(response, 200, await referenceRegister(client, context, url.searchParams.get("metric")));
     const date = requireDay(context, url.searchParams.get("date"));
     if (action === "on-site") return json(response, 200, await dailyActivity(client, user.id, context, date));
     if (action === "records") {

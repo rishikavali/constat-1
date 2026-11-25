@@ -7,6 +7,7 @@ import { customDefinitionFromRow, trackingWorkspaceFromRow } from "@/lib/supabas
 import { readAllRows } from "@/lib/supabase/read-all";
 import type { Database } from "@/lib/supabase/database.types";
 import { employeeMetricIds, employeeViewMetricIds, permittedTrackingItems } from "@/lib/tracking-access";
+import { registersFirst } from "@/lib/tracking-group-navigation";
 import { siteTrackingWorkspace, workspaceTrackingGroups, workspaceTrackingItems } from "@/lib/tracking-workspace";
 import { isWorkspaceSiteId } from "@/lib/workspace-access";
 import { visibleWorkItems } from "@/lib/work-item-selection";
@@ -14,14 +15,14 @@ import type { Definition, Metric, MetricGroup, Site, Workspace } from "../shared
 import { ApiError, dataOrThrow } from "./errors";
 
 export type Client = SupabaseClient<Database>;
-type Project = Pick<Database["public"]["Tables"]["projects"]["Row"], "id" | "organization_id" | "name" | "site_name">;
+type Project = Pick<Database["public"]["Tables"]["projects"]["Row"], "id" | "organization_id" | "name" | "site_name" | "location">;
 export type SiteContext = { site: Site; companyId: string; viewIds: string[] | null; editIds: string[] | null; viewWorkValues: boolean };
 const readableSiteStatuses = ["covered", "legacy", "completed", "history"];
 
 async function siteAccess(client: Client, userId: string, siteId?: string): Promise<SiteContext[]> {
   const [projects, memberships, assignments] = await Promise.all([
     readAllRows((from, to) => {
-      const query = client.from("projects").select("id,organization_id,name,site_name", { count: "exact" });
+      const query = client.from("projects").select("id,organization_id,name,site_name,location", { count: "exact" });
       return (siteId ? query.eq("id", siteId) : query).order("id").range(from, to);
     }),
     readAllRows((from, to) => client.from("organization_memberships")
@@ -44,12 +45,12 @@ async function siteAccess(client: Client, userId: string, siteId?: string): Prom
         !readableSiteStatuses.includes(String(access.access)) || access.deleting === true) return null;
     const companyId = project.organization_id;
     const admin = role === "super_admin";
+    const location = project.location?.trim() || project.site_name;
     return {
       companyId,
       site: {
         id: project.id,
-        name: project.site_name && project.site_name !== project.name
-          ? project.name + " — " + project.site_name : project.name,
+        name: location && location !== project.name ? project.name + " — " + location : project.name,
         earliestDay: typeof access.reportingStart === "string" && isCalendarDay(access.reportingStart)
           ? access.reportingStart : null,
         readOnly: access.canTrack !== true,
@@ -75,10 +76,15 @@ export async function workspace(client: Client, user: User): Promise<Workspace> 
     client.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
     siteAccess(client, user.id),
   ]);
+  const companyIds = [...new Set(contexts.map(context => context.companyId))];
+  const companies = companyIds.length ? await readAllRows((from, to) => client.from("organizations")
+    .select("id,name", { count: "exact" }).in("id", companyIds).order("id").range(from, to)) : { data: [] };
+  const names = new Map(companies.data.map(row => [row.id, row.name]));
   return {
     profile: { id: user.id, name: dataOrThrow(profile)?.full_name || user.email || "ConStat account", email: user.email ?? "" },
     today: kolkataDay(),
-    sites: contexts.map(context => context.site).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+    sites: contexts.map(({ site, companyId }) => ({ ...site, companyName: names.get(companyId) }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
   };
 }
 
@@ -153,7 +159,7 @@ export async function metricGroups(client: Client, context: SiteContext): Promis
     }
     const config = defaultMetricConfiguration(db, projectId, item.id as DefaultMetricId);
     return [{
-      id: item.id, name: item.label, group: item.group,
+      id: item.id, name: item.id === "machinery" && item.label === "Machinery" ? "Machines" : item.label, group: item.group,
       screen: item.id === "daily-machinery-usage" ? "machinery-usage"
         : item.id === "attendance" || item.id === "diesel" ? item.id
         : operationalMetrics.has(item.id) ? "records" : referenceMetrics.has(item.id) ? "reference" : "later",
@@ -162,8 +168,9 @@ export async function metricGroups(client: Client, context: SiteContext): Promis
         .map(version => fieldDefinition(version.parameters, version.version)),
     }];
   });
-  return workspaceTrackingGroups(settings).flatMap(group => {
-    const entries = metrics.filter(metric => metric.group === group.id).map(({ group: _group, ...metric }) => metric);
+  return workspaceTrackingGroups(settings).filter(group => !group.hidden).flatMap(group => {
+    const entries = registersFirst(db, projectId, metrics.filter(metric => metric.group === group.id))
+      .map(({ group: _group, ...metric }) => metric);
     return entries.length ? [{ id: group.id, name: group.name, metrics: entries }] : [];
   });
 }

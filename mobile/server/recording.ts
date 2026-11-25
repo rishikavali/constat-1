@@ -7,7 +7,7 @@ import { workItemUnit, WORK_QUANTITY } from "@/lib/work-sheet";
 import type { EntryForm, RecordsDay } from "../shared/contracts";
 import { ApiError, dataOrThrow } from "./errors";
 import { defaultSnapshot, newStoredKind, recordingScope, storedRecords, type RecordingScope, type Stored } from "./recording-data";
-import { entryFields, hasMaterialMovement, isWork, listRow, recordDetails, recordingChoices, recordValues } from "./recording-fields";
+import { entryFields, hasMaterialMovement, isWork, listRow, recordDetails, registerColumns, recordingChoices, recordValues } from "./recording-fields";
 import { attachmentInput, attachmentMetadata, deleteUnreferencedAttachments, prepareAttachments, readAttachment,
   savedAttachments, uploadAttachments } from "./recording-media";
 import { attachmentMode, materialStock, prepareRecord, recordingNotice, validateStock, writeRecord } from "./recording-write";
@@ -55,7 +55,7 @@ export async function recordsDay(client: Client, context: SiteContext, metric: s
     ]);
     const workItems = work.filter(item => !item.notice).map(({ id, label, detail }) => ({ id, label, detail }));
     return {
-      label: scope.label, canAdd: workItems.length > 0, workItems, notice: workItems.length ? undefined : work[0]?.notice,
+      label: scope.label, columns: registerColumns(scope), canAdd: workItems.length > 0, workItems, notice: workItems.length ? undefined : work[0]?.notice,
       records: [...work.flatMap(item => item.records), ...earlier.map(row => listRow(scope, row))],
     };
   }
@@ -65,7 +65,9 @@ export async function recordsDay(client: Client, context: SiteContext, metric: s
     entryNotice(client, context, scope, date),
   ]);
   return {
-    label: scope.label, records: rows.sort((a, b) => b.row.createdAt.localeCompare(a.row.createdAt) || a.row.id.localeCompare(b.row.id))
+    label: scope.label, description: scope.definition?.description || scope.config?.description, columns: registerColumns(scope),
+    serial: !hasMaterialMovement(scope) && scope.metric !== "issues",
+    records: rows.sort((a, b) => b.row.createdAt.localeCompare(a.row.createdAt) || a.row.id.localeCompare(b.row.id))
       .map(row => listRow(scope, row, choices)),
     canAdd: !notice && !(["daily-work-notes", "labour"].includes(scope.metric) && rows.length > 0), notice,
   };

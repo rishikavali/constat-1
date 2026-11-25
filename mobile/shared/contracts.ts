@@ -1,6 +1,7 @@
 export type Site = {
   id: string;
   name: string;
+  companyName?: string;
   earliestDay: string | null;
   readOnly: boolean;
 };
@@ -38,6 +39,18 @@ export type Metric = {
 
 export type MetricGroup = { id: string; name: string; metrics: Metric[] };
 export type ReferenceItem = { id: string; label: string; active: boolean };
+export type RegisterColumn = {
+  key: string; label: string; width: number; primary?: boolean; numeric?: boolean; singleLine?: boolean; status?: boolean;
+};
+export type RegisterRow = {
+  id: string; title: string; cells: Record<string, string>; note?: string;
+};
+export type ReferenceRegister = {
+  sections: {
+    id: string; heading?: string; columns: RegisterColumn[];
+    records: (RegisterRow & { addedOn?: string })[];
+  }[];
+};
 
 export type MachineryRegister = "machinery-usage" | "diesel";
 export type MachineChoice = { id: string; name: string; type: string; meterUnit: string };
@@ -49,6 +62,8 @@ export type MachineryRecord = {
   quantity: number | null;
   unit: string;
   amount?: number | null;
+  opening?: string;
+  closing?: string;
   status?: string;
 };
 export type MachineryDay = {
@@ -78,10 +93,13 @@ export type MachinerySave = { id: string; revision: string | null; version: numb
 export type PreviousClosing = { date: string; closing: number; unit: string } | null;
 
 export type EntryLink = { id?: string; metric: string; editing: boolean; saved?: boolean };
-export type RecordRow = { id: string; metric: string; title: string; detail?: string; value?: string };
+export type RecordRow = RegisterRow & { metric: string; detail?: string; value?: string };
 export type RecordsDay = {
   label: string;
+  description?: string;
   records: RecordRow[];
+  columns: RegisterColumn[];
+  serial?: boolean;
   canAdd: boolean;
   notice?: string;
   workItems?: { id: string; label: string; detail?: string }[];

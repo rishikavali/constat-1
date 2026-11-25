@@ -1,12 +1,14 @@
 import { useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
+import { Plus } from "lucide-react-native";
 import type { AttachmentDraft, EntryForm, EntryLink, EntrySave, RecordsDay, Site } from "../shared/contracts";
 import { errorMessage, MobileApi, useResource } from "./client";
-import { DateBar, formatDay } from "./dates";
+import { DateBar, DateChoice, formatDay } from "./dates";
 import { useDraftSave } from "./draft";
 import { FieldInput, displayField, OptionSheet } from "./fields";
 import { AttachmentEditor, pickAttachment, SavedAttachments } from "./recording-media";
-import { Button, Card, Copy, Failure, Loading, Page, Title, ui, useTheme } from "./ui";
+import { matchesRegister, RegisterHeader, RegisterTable, RegisterToolbar, WorkspaceFootnote } from "./register";
+import { Button, Card, Copy, Failure, FieldLabel, FormActions, Loading, Notice, Page, Title, ui } from "./ui";
 
 const number = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
@@ -21,43 +23,38 @@ function path(api: MobileApi, site: Site, resource: string, metric: string, day:
 }
 
 export function Recording(props: Props) {
+  const [search, setSearch] = useState("");
   return props.entry ? <Entry key={props.entry.metric + ":" + props.entry.id + ":" + props.entry.editing} {...props} entry={props.entry} />
-    : <Register {...props} />;
+    : <Register {...props} search={search} setSearch={setSearch} />;
 }
 
-function Register({ api, site, today, day, metric, selectDay, open }: Props) {
-  const color = useTheme();
+function Register({ api, site, today, day, metric, selectDay, open, search, setSearch }: Props & {
+  search: string; setSearch: (value: string) => void;
+}) {
   const [choosing, setChoosing] = useState(false);
   const result = useResource<RecordsDay>(api, path(api, site, "", metric, day));
   const data = result.data;
   const create = (target: string) => { setChoosing(false); open({ metric: target, editing: true }); };
+  const action = data?.workItems ? "Add entry" : metric === "issues" ? "Report issue"
+    : metric === "stores" ? "Record usage" : metric === "accounts" ? "Record expense"
+      : metric === "daily-work-notes" ? "Add Work Diary" : "Add entry";
   return <Page>
-    <Title>{data?.label ?? "Records"}</Title>
+    <RegisterHeader title={data?.label ?? "Records"} metric={metric} description={data?.description} />
     <DateBar day={day} today={today} minimum={site.earliestDay} select={selectDay} />
     {result.loading && <Loading label="Loading records…" />}
     {result.error && <Failure message={result.error} retry={result.retry} />}
     {data && <>
-      {data.notice && <Copy tone="muted">{data.notice}</Copy>}
-      {data.canAdd && <Button label={data.workItems ? "Record work quantity" : metric === "issues" ? "Report issue" : "Add entry"}
-        kind="primary" onPress={() => data.workItems ? setChoosing(true) : create(metric)} />}
-      <Card>
-        {!data.records.length && <Copy tone="muted">No entries recorded for this day.</Copy>}
-        {data.records.map((record, index) => <Pressable key={record.id} accessibilityRole="button"
-          accessibilityLabel={"View " + record.title}
-          style={({ pressed }) => [ui.between, { minHeight: 48, paddingVertical: 8, opacity: pressed ? 0.6 : 1,
-            borderColor: color.line, borderTopWidth: index ? 1 : 0 }]}
-          onPress={() => open({ id: record.id, metric: record.metric, editing: false })}>
-          <View style={{ flex: 1, gap: 3 }}>
-            <Title small>{record.title}</Title>
-            {record.detail && <Copy tone="muted" small>{record.detail}</Copy>}
-          </View>
-          <View style={{ maxWidth: "40%" }}><Copy>{record.value}</Copy></View>
-          <Copy tone="muted">›</Copy>
-        </Pressable>)}
-      </Card>
+      {data.notice && <Notice>{data.notice}</Notice>}
+      <RegisterToolbar value={search} change={setSearch}
+        action={data.canAdd && <Button label={action} icon={Plus}
+          kind="primary" onPress={() => data.workItems ? setChoosing(true) : create(metric)} />} />
+      <RegisterTable key={day + ":" + search} rows={data.records.filter(record => matchesRegister(record, search))}
+        columns={data.columns} serial={data.serial} empty={search.trim() ? "No matching records." : undefined}
+        onOpen={record => open({ id: record.id, metric: record.metric, editing: false })} />
       {choosing && data.workItems && <OptionSheet name="Choose work item" options={data.workItems} selected=""
         select={create} close={() => setChoosing(false)} />}
     </>}
+    <WorkspaceFootnote />
   </Page>;
 }
 
@@ -90,7 +87,6 @@ function Entry(props: Props & { entry: EntryLink }) {
 }
 
 function Editor({ api, site, today, form, entry, onGuard, onSaved, back }: Props & { form: EntryForm; entry: EntryLink }) {
-  const color = useTheme();
   const [date, setDate] = useState(form.date);
   const [values, setValues] = useState(form.values);
   const [attachments, setAttachments] = useState<AttachmentDraft[]>(form.attachments);
@@ -128,16 +124,17 @@ function Editor({ api, site, today, form, entry, onGuard, onSaved, back }: Props
   }
   const visible = form.definition.fields.filter(field => !field.showIf || values[field.showIf.id] === field.showIf.value);
   const localError = error?.field && ["date", "attachments", ...visible.map(field => field.id)].includes(error.field);
-  return <Page footer={<View style={[ui.row, { backgroundColor: color.surface, borderTopWidth: 1, borderTopColor: color.line, padding: 12 }]}>
-    <Button label="Cancel" onPress={back} disabled={disabled} />
-    <Button label={saving ? "Saving…" : "Save entry"} kind="primary" onPress={save} disabled={disabled} flex />
-  </View>}>
+  return <Page footer={<FormActions cancel={back} save={save} label={entry.id ? "Save changes" : "Save entry"}
+    busy={saving} disabled={disabled}
+    feedback={error && <Copy tone="error">{localError ? "Review the field marked above." : error.message}</Copy>} />}>
     <Title>{form.label}</Title>
     <Card>
-      <Copy>Date</Copy>
-      {form.allowDateChange ? <DateBar day={date} today={today} minimum={form.minimumDay} disabled={disabled}
-        select={next => { setDate(next); setError(undefined); }} /> : <Copy tone="muted">{formatDay(date)}</Copy>}
-      {error?.field === "date" && <Copy tone="error">{error.message}</Copy>}
+      <View style={ui.stack}>
+        <FieldLabel required>Date</FieldLabel>
+        {form.allowDateChange ? <DateChoice day={date} fallback={today} maximum={today} minimum={form.minimumDay} disabled={disabled}
+          label="Date" select={next => { setDate(next); setError(undefined); }} /> : <Copy tone="muted">{formatDay(date)}</Copy>}
+        {error?.field === "date" && <Copy tone="error">{error.message}</Copy>}
+      </View>
       {visible.map(field => <FieldInput key={field.id} api={api} siteId={site.id} today={today} field={field} value={values[field.id] ?? ""}
         disabled={disabled} error={error?.field === field.id ? error.message : undefined}
         change={value => { setValues(current => ({ ...current, [field.id]: value })); setError(undefined); }} />)}
@@ -146,6 +143,5 @@ function Editor({ api, site, today, form, entry, onGuard, onSaved, back }: Props
     {form.attachmentMode && <AttachmentEditor bill={form.attachmentMode === "bill"} attachments={attachments}
       update={setAttachments} add={() => void attach()} disabled={disabled} preparing={preparing}
       error={error?.field === "attachments" ? error.message : undefined} />}
-    {error && <View accessibilityLiveRegion="polite"><Copy tone="error">{localError ? "Review the field marked above." : error.message}</Copy></View>}
   </Page>;
 }

@@ -1,13 +1,15 @@
 import { isCustomMaterial } from "@/lib/custom-material";
 import { entryParameterValues, type TrackingParameter } from "@/lib/custom-tracking";
 import { defaultExtraParameters } from "@/lib/default-tracking";
+import { parseDropdownValue } from "@/lib/linked-metric";
 import { businessDay } from "@/lib/entry-edit-window";
 import { issueIsOverdue, issueStatuses } from "@/lib/operations-models";
 import { displayDate } from "@/lib/format";
 import { readAllRows } from "@/lib/supabase/read-all";
 import { legacyFieldValues } from "@/lib/versioned-tracking";
 import { WORK_QUANTITY, WORK_REMARKS } from "@/lib/work-sheet";
-import type { Field, RecordRow } from "../shared/contracts";
+import { savedAttachments } from "./recording-media";
+import type { Field, RecordRow, RegisterColumn } from "../shared/contracts";
 import { customFields, defaultSnapshot, isMaterialMetric, workDefinition, type RecordingScope, type Stored } from "./recording-data";
 import { fieldDefinition, type Client, type SiteContext } from "./workspace";
 
@@ -158,29 +160,111 @@ export function recordDetails(scope: RecordingScope, record: Stored, references?
   });
 }
 
+const dateColumn: RegisterColumn = { key: "date", label: "Date", width: 104, singleLine: true };
+const statusColumn: RegisterColumn = { key: "status", label: "Status", width: 120, status: true };
+
+export function registerColumns(scope: RecordingScope): RegisterColumn[] {
+  if (isWork(scope) || scope.metric === "work-log") return [dateColumn,
+    { key: "name", label: "Work item", width: 148, primary: true },
+    { key: "quantity", label: "Quantity executed", width: 134, numeric: true },
+    { key: "unit", label: "Unit", width: 85 },
+  ];
+  if (hasMaterialMovement(scope)) return [dateColumn,
+    { key: "type", label: "Type", width: 102, primary: true },
+    { key: "quantity", label: "Quantity", width: 88, numeric: true },
+    { key: "unit", label: "Unit", width: 82 },
+  ];
+  switch (scope.metric) {
+    case "accounts": return [dateColumn,
+      { key: "description", label: "Description", width: 150, primary: true },
+      { key: "amount", label: "Amount (₹)", width: 106, numeric: true, singleLine: true },
+      { key: "bill", label: "Bill", width: 86 },
+    ];
+    case "issues": return [dateColumn,
+      { key: "title", label: "Issue", width: 154, primary: true },
+      { key: "assignedTo", label: "Assigned to", width: 115 },
+      { ...dateColumn, key: "due", label: "Due date" }, statusColumn,
+    ];
+    case "stores": return [dateColumn,
+      { key: "name", label: "Item", width: 145, primary: true },
+      { key: "usage", label: "Usage", width: 102 },
+    ];
+    case "attendance": return [dateColumn,
+      { key: "name", label: "Employee", width: 142, primary: true }, statusColumn,
+      { key: "notes", label: "Notes", width: 141 },
+    ];
+    case "daily-work-notes": return [dateColumn,
+      { key: "works", label: "Works executed", width: 173, primary: true },
+      { key: "photos", label: "Photos", width: 88 },
+    ];
+    case "labour": return [dateColumn,
+      { key: "count", label: "Labour count", width: 102, numeric: true },
+      { key: "notes", label: "Notes", width: 134 },
+    ];
+    default: {
+      const fields = parameters(scope).filter(field => !["date", "photo"].includes(field.id));
+      const primary = fields.find(field => field.dataType === "text" || field.dataType === "dropdown");
+      return [dateColumn, ...fields.map(field => ({
+        key: field.id, label: field.name, width: field.dataType === "number" ? 108 : 147,
+        primary: field === primary, numeric: field.dataType === "number",
+      }))];
+    }
+  }
+}
+
 export function listRow(scope: RecordingScope, record: Stored, references?: Choices): RecordRow {
   const values = recordValues(scope, record);
-  const field = parameters(scope, record).find(param => param.id === (isWork(scope) ? WORK_QUANTITY : "quantity"));
-  const measured = field && values[field.id]?.trim() && Number.isFinite(Number(values[field.id]))
-    ? [count.format(Number(values[field.id])), field.unit].filter(Boolean).join(" ") : undefined;
+  const fields = parameters(scope, record);
+  const field = fields.find(param => param.id === (isWork(scope) ? WORK_QUANTITY : "quantity"));
+  const formatted = field && values[field.id]?.trim() && Number.isFinite(Number(values[field.id]))
+    ? count.format(Number(values[field.id])) : "";
+  const unit = (scope.metric === "work-log" ? values.unit || field?.unit : field?.unit) ?? "";
+  const measured = formatted ? [formatted, unit].filter(Boolean).join(" ") : undefined;
   const ref = references?.choices.find(item => item.id === values[references.field])?.label;
-  const row = { id: record.row.id, metric: scope.metric, title: scope.label };
-  if (hasMaterialMovement(scope, record)) return { ...row, title: values.type || scope.label, detail: values.supplier || values.reference, value: measured };
-  if (isWork(scope)) return { ...row, detail: values[WORK_REMARKS], value: measured };
+  const base = { id: record.row.id, metric: scope.metric, title: scope.label };
+  const date = displayDate(record.row.date);
+  const cells = (parts: Record<string, string | undefined>) =>
+    Object.fromEntries(Object.entries({ date, ...parts }).map(([key, value]) => [key, value ?? ""]));
+  if (hasMaterialMovement(scope, record)) return { ...base, title: values.type || scope.label,
+    detail: values.supplier || values.reference, value: measured, cells: cells({ type: values.type, quantity: formatted, unit }) };
+  if (isWork(scope) || scope.metric === "work-log") {
+    const work = isWork(scope);
+    const title = work ? base.title : values.description || "Earlier work entry";
+    const remarks = values[work ? WORK_REMARKS : "remarks"];
+    return { ...base, title, detail: remarks, value: measured, cells: cells({ name: title, quantity: formatted, unit }) };
+  }
   switch (scope.metric) {
-    case "accounts": return { ...row, title: values.description || row.title,
-      value: values.amount && Number.isFinite(Number(values.amount)) ? currency.format(Number(values.amount)) : undefined };
-    case "issues": return { ...row, title: values.title || row.title,
-      detail: record.kind === "issue" && issueIsOverdue(record.row, businessDay()) ? values.status + " · Overdue" : values.status,
-      value: values.targetResolutionDate ? displayDate(values.targetResolutionDate) : undefined };
-    case "stores": return { ...row, title: ref || "Saved store item", value: values.used === "Yes" ? "Used" : "Not used" };
-    case "attendance": return { ...row, title: ref || row.title, value: values.status };
-    case "daily-work-notes": return { ...row, detail: values.works?.split("\n")[0] || values.remarks };
-    case "work-log": return { ...row, title: values.description || "Earlier work entry", value: measured };
-    case "labour": return { ...row, value: values.count === undefined || values.count === "" ? undefined : values.count };
-    default: {
-      const parameter: TrackingParameter | undefined = parameters(scope, record).find(param => !!values[param.id]?.trim() && param.dataType !== "dropdown");
-      return { ...row, detail: parameter ? [values[parameter.id], parameter.unit].filter(Boolean).join(" ") : undefined };
+    case "accounts": {
+      const value = values.amount && Number.isFinite(Number(values.amount)) ? currency.format(Number(values.amount)) : undefined;
+      return { ...base, title: values.description || base.title, value, cells: cells({
+        description: values.description, amount: value, bill: record.kind === "account" && record.row.photo ? "Attached" : "",
+      }) };
     }
+    case "issues": {
+      const detail = record.kind === "issue" && issueIsOverdue(record.row, businessDay()) ? values.status + " · Overdue" : values.status;
+      const value = values.targetResolutionDate ? displayDate(values.targetResolutionDate) : undefined;
+      const assignee = record.kind === "issue" ? record.row.assignedToName?.trim() : undefined;
+      return { ...base, title: values.title || base.title, detail, value, cells: cells({
+        title: values.title, assignedTo: assignee || ref || (values.assignedTo ? "Saved assignee" : "Unassigned"), due: value, status: detail,
+      }) };
+    }
+    case "stores": {
+      const title = ref || "Saved store item";
+      const value = values.used === "Yes" ? "Used" : values.used === "No" ? "Not used" : "";
+      return { ...base, title, value, cells: cells({ name: title, usage: value }) };
+    }
+    case "attendance": return { ...base, title: ref || base.title, value: values.status,
+      cells: cells({ name: ref, status: values.status, notes: values.notes }) };
+    case "daily-work-notes": {
+      const photos = savedAttachments(record).length;
+      return { ...base, detail: values.works?.split("\n")[0] || values.remarks,
+        cells: cells({ works: values.works?.split("\n").filter(Boolean).join(" · "), photos: photos ? photos + (photos === 1 ? " photo" : " photos") : "" }) };
+    }
+    case "labour": return { ...base, value: values.count, cells: cells({ count: values.count, notes: values.notes }) };
+    default: return { ...base, cells: cells(Object.fromEntries(fields.filter(field => !["date", "photo"].includes(field.id)).map(field => {
+      const value = values[field.id];
+      return [field.id, !value ? "" : field.dataType === "dropdown" ? parseDropdownValue(value)?.label ?? "Saved selection"
+        : field.dataType === "number" ? [value, field.unit].filter(Boolean).join(" ") : value];
+    }))) };
   }
 }

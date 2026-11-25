@@ -100,7 +100,7 @@ function describe(entry: Stored, fleet: Map<string, FleetMachine>): MachineryRec
   if (entry.row.metricId === MACHINERY_USAGE_METRIC) {
     const usage = recordedMachineryUsage(entry.row);
     return { ...common, quantity: usage?.quantity ?? null, unit: machineryUsageUnitLabel(recordUnit(entry, MACHINERY_USAGE_METRIC)),
-      status: entry.row.values.status };
+      opening: values?.opening, closing: values?.closing, status: entry.row.values.status };
   }
   const { quantity, amount } = recordedDieselAmounts(entry.row.values);
   return { ...common, quantity, unit: entry.row.definition.parameters.find(field => field.id === "litres")?.unit ?? "", amount };

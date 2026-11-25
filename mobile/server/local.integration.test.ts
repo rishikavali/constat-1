@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { dailyRecordHref } from "@/lib/daily-report-navigation";
 import { displayDate, shiftDay } from "@/lib/format";
-import type { AttendanceDay, DailyActivity, MetricGroup, RecordsDay, Workspace } from "../shared/contracts";
+import type { AttendanceDay, DailyActivity, MetricGroup, RecordsDay, ReferenceRegister, Workspace } from "../shared/contracts";
 import { createMobileApi } from "./api";
 import { localStack, makeFixture } from "./local-fixture";
 import { MobileSessions } from "./sessions";
@@ -63,6 +63,7 @@ test("the mobile API scopes access and persists an attendance sheet on the websi
       const self = await get<Workspace>("/v1/workspace", token);
       assert.equal(self.today, date);
       assert.ok(self.profile.email.endsWith("@example.test"));
+      assert.ok(self.sites.every(site => /^Mobile QA /.test(site.companyName ?? "")));
       for (const path of ["/dashboard", "/v1/reports", "/v1/sites/" + north + "/summary",
         "/v1/sites/" + north + "/rates", "/v1/users", "/v1/billing"]) {
         assert.equal((await request(path, token)).status, 404);
@@ -159,10 +160,30 @@ test("the mobile API scopes access and persists an attendance sheet on the websi
     }
   });
 
+  await t.test("the Employees register exposes only the permitted categories and is read-only", async () => {
+    const employees = (site: string) => resource(site, "reference-register?metric=employees");
+    assert.equal((await request(employees(north), employee)).status, 403);
+    assert.equal((await request(employees(otherCompanySite), owner)).status, 403);
+    assert.equal((await request(employees(north), owner, "PUT", {})).status, 404);
+    const all = await get<ReferenceRegister>(employees(north), owner);
+    assert.deepEqual(all.sections.map(section => section.heading), ["Technical employees", "Non-technical employees"]);
+    assert.deepEqual(all.sections.map(section => section.records.map(row => row.cells.name)), [["North Engineer"], ["North Operator"]]);
+    assert.deepEqual(all.sections[0].columns.map(column => column.label), ["Employee", "Designation", "Employee code", "Status"]);
+
+    const granted = await fixture.ownerClient.from("project_memberships").update({ tracking_view_metric_ids: ["non-technical-employees"] })
+      .eq("project_id", north).eq("profile_id", fixture.coAdmin.id);
+    assert.equal(granted.error, null);
+    const limited = await get<ReferenceRegister>(employees(north), coAdmin);
+    assert.deepEqual(limited.sections.map(section => section.heading), ["Non-technical employees"]);
+    assert.deepEqual(limited.sections[0].records.map(row => row.cells.name), ["North Operator"]);
+    assert.equal((await request(employees(south), coAdmin)).status, 403);
+  });
+
   await t.test("subsequent requests enforce assignment revocation and sign out", async () => {
     const revoke = await fixture.admin.from("project_memberships").delete().eq("project_id", north).eq("profile_id", fixture.coAdmin.id);
     assert.equal(revoke.error, null);
     assert.equal((await request(sheet(north), coAdmin)).status, 403);
+    assert.equal((await request(resource(north, "reference-register?metric=employees"), coAdmin)).status, 403);
     assert.deepEqual((await get<Workspace>("/v1/workspace", coAdmin)).sites, []);
     assert.equal((await request("/v1/session", employee, "DELETE")).status, 204);
     assert.equal((await request(sheet(north), employee)).status, 401);

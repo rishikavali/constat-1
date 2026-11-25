@@ -71,10 +71,11 @@ export class MobileApi {
   }
 }
 
-export function useResource<T>(api: MobileApi, path: string) {
+export function useResource<T>(api: MobileApi, path: string | null) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ api: MobileApi; path: string; attempt: number; data?: T; error?: string }>();
   useEffect(() => {
+    if (path === null) return;
     const controller = new AbortController();
     const scope = { api, path, attempt };
     void api.request<T>(path, { signal: controller.signal }).then(data => {
@@ -85,5 +86,5 @@ export function useResource<T>(api: MobileApi, path: string) {
     return () => controller.abort();
   }, [api, path, attempt]);
   const current = result?.api === api && result.path === path && result.attempt === attempt ? result : undefined;
-  return { data: current?.data, error: current?.error, loading: !current, retry: () => setAttempt(value => value + 1) };
+  return { data: current?.data, error: current?.error, loading: path !== null && !current, retry: () => setAttempt(value => value + 1) };
 }

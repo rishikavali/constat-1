@@ -1,13 +1,17 @@
+import { kolkataDay } from "@/lib/dashboard-date-range";
+import { employeeRegisterRows, employeeRegisters } from "@/lib/employee-register";
+import { machineRegisterFields, machineRegisterValue, siteMachineRecords } from "@/lib/machine-register";
 import { linkedMetricChoices } from "@/lib/linked-metric";
 import { machineFromRow } from "@/lib/supabase/machinery";
 import { customEntryFromRow, employeeFromRow, versionedEntryFromRow } from "@/lib/supabase/operations";
 import { readAllRows } from "@/lib/supabase/read-all";
-import type { ReferenceItem } from "../shared/contracts";
+import type { ReferenceItem, ReferenceRegister, RegisterColumn } from "../shared/contracts";
 import { ApiError } from "./errors";
 import { readTracking, referenceMetrics, type Client, type SiteContext } from "./workspace";
 
-export async function references(client: Client, context: SiteContext, metricId: string | null): Promise<ReferenceItem[]> {
-  const { db, items } = await readTracking(client, context);
+type Tracking = Awaited<ReturnType<typeof readTracking>>;
+
+async function readReference(client: Client, context: SiteContext, { db, items }: Tracking, metricId: string | null): Promise<ReferenceItem[]> {
   const metric = items.find(item => item.id === metricId);
   const projectId = context.site.id;
   const companyId = context.companyId;
@@ -50,4 +54,55 @@ export async function references(client: Client, context: SiteContext, metricId:
   }
   const byId = new Map(linkedMetricChoices(db, projectId, metric.id).map(({ id, label, active }) => [id, { id, label, active }]));
   return [...byId.values()].sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
+}
+
+export async function references(client: Client, context: SiteContext, metricId: string | null) {
+  return readReference(client, context, await readTracking(client, context), metricId);
+}
+
+// This is the display register, separate from the minimal data given to reference pickers.
+export async function referenceRegister(client: Client, context: SiteContext, metricId: string | null): Promise<ReferenceRegister> {
+  const tracking = await readTracking(client, context);
+  const { db, items } = tracking;
+  const projectId = context.site.id;
+  if (metricId === "employees") {
+    const permitted = employeeRegisters.filter(register => items.some(item => item.id === register.id));
+    if (!permitted.length) throw new ApiError(403, "This register is unavailable for this site.");
+    const columns: RegisterColumn[] = [
+      { key: "name", label: "Employee", width: 112, primary: true },
+      { key: "designation", label: "Designation", width: 116 },
+      { key: "code", label: "Employee code", width: 110, singleLine: true },
+      { key: "status", label: "Status", width: 92, status: true },
+    ];
+    const sections: ReferenceRegister["sections"] = [];
+    for (const register of permitted) {
+      await readReference(client, context, tracking, register.id);
+      const records = employeeRegisterRows(db, projectId, register).map(({ id, values }) => ({
+        id, title: values.name || "Employee", cells: {
+          name: values.name ?? "", designation: values.designation ?? "", code: values.code ?? "", status: values.status ?? "",
+        },
+      }));
+      sections.push({ id: register.id, heading: register.heading, columns, records });
+    }
+    return { sections };
+  }
+  const choices = await readReference(client, context, tracking, metricId);
+  if (metricId === "machinery") {
+    const widths = { name: 112, type: 105, identification: 113, meterUnit: 94, status: 92 };
+    const columns: RegisterColumn[] = machineRegisterFields.map(({ key, title }) => ({
+      key, label: title, width: widths[key], primary: key === "name", singleLine: key === "identification", status: key === "status",
+    }));
+    const records = [...siteMachineRecords(db, projectId, context.viewIds).values()]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
+      .map(({ id, createdAt, values }) => ({
+        id, title: machineRegisterValue(values, "name"), addedOn: kolkataDay(createdAt),
+        cells: Object.fromEntries(machineRegisterFields.map(({ key }) => [key, machineRegisterValue(values, key)])),
+      }));
+    return { sections: [{ id: metricId, columns, records }] };
+  }
+  return { sections: [{
+    id: metricId!,
+    columns: [{ key: "name", label: "Name", width: 168, primary: true }, { key: "status", label: "Status", width: 92, status: true }],
+    records: choices.map(({ id, label, active }) => ({ id, title: label, cells: { name: label, status: active ? "Active" : "Inactive" } })),
+  }] };
 }

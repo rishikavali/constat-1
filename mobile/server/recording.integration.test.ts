@@ -108,6 +108,9 @@ test("day recording preserves operational rules, history and permissions", { tim
     assert.equal((await put("steel", payload(saved, { quantity: "11" }))).status, 200);
     assert.deepEqual((await list("steel")).records.map(item => item.value).sort(), ["11 tonnes", "4 tonnes"]);
     assert.equal((await form("cement")).stock?.unit, "sacks");
+    assert.deepEqual((await list("steel")).columns.map(column => column.label), ["Date", "Type", "Quantity", "Unit"]);
+    assert.ok((await list("steel")).records.some(row => row.cells.type === "Consumed" && row.cells.quantity === "4" && row.cells.unit === "tonnes"));
+
     const configured = await enter("cement", { type: "Received", quantity: "5" });
     assert.equal((await form("cement", configured)).definition.fields.find(field => field.id === "quantity")?.unit, "sacks");
     await enter(material, { type: "Received", quantity: "7", supplier: "QA supplier" });
@@ -162,6 +165,10 @@ test("day recording preserves operational rules, history and permissions", { tim
     assert.deepEqual((await form(work, workId, admin)).individualValue, { rate: 48731, value: 584772, unit: "m³" });
     assert.equal((await put(work, payload(workRecord, { [WORK_QUANTITY]: "13" }))).status, 200);
 
+    const workRegister = await list("work-log");
+    assert.ok(workRegister.records.some(row => row.id === workId && row.cells.quantity === "13" && row.cells.unit === "m³"));
+    assert.doesNotMatch(JSON.stringify(workRegister), /48731|633503/);
+
     const store = await form("stores");
     assert.deepEqual(store.definition.fields.find(field => field.id === "storeItemId")?.options?.map(option => option.id), [fixture.northStore]);
     assert.equal((await put("stores", payload(store, { storeItemId: fixture.southStore, used: "Yes" }))).status, 400);
@@ -178,6 +185,9 @@ test("day recording preserves operational rules, history and permissions", { tim
     issueId = issue.id;
     const saved = await form("issues", issueId);
     assert.equal(saved.values.targetResolutionDate, fields.targetResolutionDate);
+    const issueRegister = await list("issues");
+    assert.deepEqual(issueRegister.columns.map(column => column.label), ["Date", "Issue", "Assigned to", "Due date", "Status"]);
+    assert.ok(issueRegister.records.some(row => row.id === issueId && row.cells.assignedTo === assignee.label && row.cells.status === "In Progress"));
     assert.equal((await put("issues", payload(saved, { status: "Resolved", resolutionNotes: "QA barrier secured" }))).status, 200);
     const resolved = await form("issues", issueId);
     assert.equal(resolved.values.status, "Resolved");
