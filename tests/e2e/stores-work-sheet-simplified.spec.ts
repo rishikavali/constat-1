@@ -156,6 +156,62 @@ test("Work Log rolls up date-wise entries and opens the latest five diary record
   await expect(sheet.locator("tfoot")).toContainText("₹1,200");
 });
 
+test("Work Sheet aligns search, tabs and actions in the Stores toolbar", async ({ page }) => {
+  await demo(page);
+  await page.goto("/stores");
+  const selectedTabStyle = (element: Element) => {
+    const style = getComputedStyle(element);
+    return { height: element.getBoundingClientRect().height, padding: style.padding,
+      fontSize: style.fontSize, background: style.backgroundColor, color: style.color, radius: style.borderRadius };
+  };
+  const storesStyle = await page.getByRole("tablist", { name: "Stores sections" })
+    .locator('[aria-selected="true"]').evaluate(selectedTabStyle);
+
+  await page.goto("/work-log");
+  const toolbar = page.locator(".work-sheet-page .register-toolbar");
+  const tabs = toolbar.getByRole("tablist", { name: "Work Sheet sections" });
+  await expect(toolbar).toHaveCount(1);
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [label, placeholder, action] of [
+      ["Entries", "Search work entries…", "Add entry"],
+      ["Work items", "Search work items…", "Add work item"],
+    ] as const) {
+      await tabs.getByRole("tab", { name: label, exact: true }).click();
+      await expect(toolbar.getByRole("textbox", { name: placeholder })).toBeVisible();
+      await expect(toolbar.getByRole("button", { name: action, exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Date range:/ })).toBeVisible();
+      const controls = await toolbar.evaluate(element => {
+        const bounds = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
+        const search = bounds(".register-toolbar-search");
+        const tabs = bounds(".register-toolbar-toggle");
+        const actions = bounds(".register-toolbar-actions");
+        return {
+          searchBesideTabs: search.right <= tabs.left && Math.abs(search.top - tabs.top) <= 1,
+          actionsOnSameRow: Math.abs(search.top - actions.top) <= 1,
+          actionsAtRightEdge: Math.abs(element.getBoundingClientRect().right - actions.right) <= 1,
+        };
+      });
+      expect(controls.searchBesideTabs).toBe(true);
+      expect(controls.actionsAtRightEdge).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (width === 1440) {
+        expect(controls.actionsOnSameRow).toBe(true);
+        await expect.poll(() => tabs.locator('[aria-selected="true"]').evaluate(selectedTabStyle)).toEqual(storesStyle);
+      }
+    }
+  }
+  const itemSearch = toolbar.getByRole("textbox", { name: "Search work items…" });
+  await itemSearch.fill("no matching item");
+  await expect(page.getByText("No matching work items", { exact: true })).toBeVisible();
+  await tabs.getByRole("tab", { name: "Entries", exact: true }).click();
+  await expect(toolbar.getByRole("textbox", { name: "Search work entries…" })).toHaveValue("");
+  await tabs.getByRole("tab", { name: "Work items", exact: true }).click();
+  await expect(itemSearch).toHaveValue("no matching item");
+  await itemSearch.fill("Earth");
+  await expect(page.getByRole("tabpanel", { name: "Work items", exact: true }).getByRole("row").last()).toContainText("Earth Work");
+});
+
 test("mobile Work Sheet adds and edits an item directly while preserving recorded units", async ({ page }) => {
   await demo(page, 390);
   await page.goto("/work-log");
@@ -166,7 +222,7 @@ test("mobile Work Sheet adds and edits an item directly while preserving recorde
   await expect(itemsTab).toHaveAttribute("aria-selected", "true");
   const items = page.getByRole("tabpanel", { name: "Work items", exact: true });
   await expect(items.getByRole("columnheader")).toHaveText(["Work item", "Unit", "Rate (₹/unit)"]);
-  await items.getByRole("button", { name: "Add work item", exact: true }).click();
+  await page.locator(".work-sheet-page .register-toolbar").getByRole("button", { name: "Add work item", exact: true }).click();
   const add = page.getByRole("dialog", { name: "Add work item" });
   await add.getByRole("textbox", { name: /Work item name/ }).fill("QA piling");
   await add.getByRole("combobox", { name: /Unit/ }).click();

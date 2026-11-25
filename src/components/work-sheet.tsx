@@ -42,6 +42,7 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
   const [chooser, setChooser] = useState(false);
   const [chosenId, setChosenId] = useState("");
   const [activeTab, setActiveTab] = useState<"entries" | "items">("entries");
+  const [itemSearch, setItemSearch] = useState("");
   const [itemEditor, setItemEditor] = useState<{ projectId: string; itemId?: string } | null>(null);
   const tabId = useId();
   const [editing, setEditing] = useState<{ definition: CustomTrackingDefinition; record?: CustomTrackingEntry } | null>(null);
@@ -59,6 +60,8 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
   const isAdmin = role === "Super Admin";
   const canConfigure = isAdmin && !readOnly;
   const showItems = isAdmin && activeTab === "items";
+  const itemTerm = itemSearch.trim().toLowerCase();
+  const displayedItems = items.filter(item => item.label.toLowerCase().includes(itemTerm));
   const canRecord = (definition: CustomTrackingDefinition) => !readOnly && canWrite(role, "customTrackingEntries") &&
     (trackingMetricIds === null || trackingMetricIds.includes(`custom:${definition.id}`));
   const available = items.filter(item => (!itemId || item.definition.id === itemId) && canRecord(item.definition));
@@ -92,27 +95,32 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
     if (rateRequested) dropFilters("rate", "unit");
   };
   return <div className="work-records-page work-sheet-page">
-    <RegisterHeader title={config.name} description="Record and review quantities executed for this site." dateControl={linkedDate || showItems ? null : undefined} />
-    {isAdmin && <div className="module-tabs work-sheet-tabs" role="tablist" aria-label="Work Sheet sections"
-      onKeyDown={event => {
-        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-        event.preventDefault();
-        const next = event.key === "Home" ? "entries" : event.key === "End" ? "items" : showItems ? "entries" : "items";
-        setActiveTab(next);
-        event.currentTarget.querySelector<HTMLButtonElement>(`[data-work-sheet-tab="${next}"]`)?.focus();
-      }}>
-      {(["entries", "items"] as const).map(tab => <button type="button" key={tab} role="tab"
-        id={`${tabId}-${tab}-tab`} aria-controls={`${tabId}-${tab}-panel`}
-        aria-selected={activeTab === tab} tabIndex={activeTab === tab ? 0 : -1}
-        className={activeTab === tab ? "selected" : ""} data-work-sheet-tab={tab} onClick={() => setActiveTab(tab)}>
-        {tab === "entries" ? "Entries" : "Work items"}
-      </button>)}
-    </div>}
+    <RegisterHeader title={config.name} description="Record and review quantities executed for this site." dateControl={linkedDate ? null : undefined} />
+    <RegisterToolbar
+      search={showItems
+        ? <SearchInput value={itemSearch} onChange={setItemSearch} placeholder="Search work items…" />
+        : <SearchInput value={search} onChange={setSearch} placeholder="Search work entries…" />}
+      searchAside={isAdmin && <div className="module-tabs register-toolbar-toggle" role="tablist" aria-label="Work Sheet sections"
+        onKeyDown={event => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          event.preventDefault();
+          const next = event.key === "Home" ? "entries" : event.key === "End" ? "items" : showItems ? "entries" : "items";
+          setActiveTab(next);
+          event.currentTarget.querySelector<HTMLButtonElement>(`[data-work-sheet-tab="${next}"]`)?.focus();
+        }}>
+        {(["entries", "items"] as const).map(tab => <button type="button" key={tab} role="tab"
+          id={`${tabId}-${tab}-tab`} aria-controls={`${tabId}-${tab}-panel`}
+          aria-selected={activeTab === tab} tabIndex={activeTab === tab ? 0 : -1}
+          className={activeTab === tab ? "selected" : ""} data-work-sheet-tab={tab} onClick={() => setActiveTab(tab)}>
+          {tab === "entries" ? "Entries" : "Work items"}
+        </button>)}
+      </div>}
+      secondaryActions={!showItems && available.length > 0 && <Button variant="secondary" className="register-compress-secondary" aria-label="Daily batch" onClick={() => setBatch(true)}><ListChecks size={15} aria-hidden="true" /><span>Daily batch</span></Button>}
+      action={showItems
+        ? canConfigure && <Button onClick={() => setItemEditor({ projectId })}><Plus size={16} />Add work item</Button>
+        : available.length > 0 && <Button onClick={openChooser}><Plus size={16} />Add entry</Button>} />
     <div role={isAdmin ? "tabpanel" : undefined} id={isAdmin ? `${tabId}-entries-panel` : undefined}
       aria-labelledby={isAdmin ? `${tabId}-entries-tab` : undefined} hidden={showItems}>
-    <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} placeholder="Search work entries…" />}
-      secondaryActions={available.length > 0 && <Button variant="secondary" className="register-compress-secondary" aria-label="Daily batch" onClick={() => setBatch(true)}><ListChecks size={15} aria-hidden="true" /><span>Daily batch</span></Button>}
-      action={available.length > 0 && <Button onClick={openChooser}><Plus size={16} />Add entry</Button>} />
     {itemId && <div className="metric-record-toolbar work-sheet-filter">
       <span>Work item: <strong>{selectedItem?.label ?? "Unavailable"}</strong></span>
       <button type="button" className="work-item-open" onClick={() => dropFilters("item", "rate", "unit")}>Show all work items</button>
@@ -146,11 +154,10 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
     {canViewEarlierWork && hasEarlierWork && <div className="work-sheet-history-link"><Link href="/work">Earlier Daily Work records</Link></div>}
     </div>
     {isAdmin && <div role="tabpanel" id={`${tabId}-items-panel`} aria-labelledby={`${tabId}-items-tab`} hidden={!showItems}>
-      {canConfigure && <RegisterToolbar action={<Button onClick={() => setItemEditor({ projectId })}><Plus size={16} />Add work item</Button>} />}
-      {items.length ? <div className="panel table-panel record-table-frame work-sheet-items-table">
+      {displayedItems.length ? <div className="panel table-panel record-table-frame work-sheet-items-table">
         <div className="table-scroll"><table className="workspace-table">
           <thead><tr><th scope="col">Work item</th><th scope="col">Unit</th><th scope="col" className="numeric-column">Rate (₹/unit)</th></tr></thead>
-          <tbody>{items.map(({ definition, label }) => {
+          <tbody>{displayedItems.map(({ definition, label }) => {
             const unit = workItemUnit(definition);
             const rate = rateFor(definition.id, unit);
             return <tr key={definition.id} className={canConfigure ? "workspace-record-row" : undefined}>
@@ -160,7 +167,7 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
             </tr>;
           })}</tbody>
         </table></div>
-      </div> : <div className="panel work-sheet-empty"><strong>No work items yet</strong></div>}
+      </div> : <div className="panel work-sheet-empty"><strong>{items.length ? "No matching work items" : "No work items yet"}</strong></div>}
     </div>}
     {(batch || request.date) && available.length > 0 && <WorkSheetBatch items={available.map(item => item.definition)}
       initialDate={request.date ?? linkedDate ?? undefined} onClose={() => { setBatch(false); request.dismiss(); }} />}

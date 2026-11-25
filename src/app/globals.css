@@ -3234,7 +3234,6 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
 .sidebar-work-item-search-results a { display: flex; align-items: center; justify-content: space-between; min-height: 36px; gap: 8px; border-radius: 6px; padding: 7px 8px; color: var(--foreground); text-decoration: none; overflow-wrap: anywhere; }
 .sidebar-work-item-search-results a:hover, .sidebar-work-item-search-results a:focus-visible { background: var(--surface); }
 .sidebar-work-item-search-results small { color: var(--muted); white-space: nowrap; }
-.work-sheet-page .work-sheet-tabs { margin-bottom: 12px; }
 .work-sheet-items-table .workspace-table { table-layout: fixed; }
 .work-sheet-items-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
 .work-sheet-items-table th:first-child { width: 50%; }
