@@ -12,7 +12,7 @@ export const palettes = {
     mode: "light",
     background: "#ffffff", pale: "#f2f2f2", surface: "#ffffff", text: "#111214", muted: "#5f6269",
     subtle: "#737780", line: "#e4e5e8", frame: "#d3d5da", soft: "#f7f7f8", hover: "#f0f1f2",
-    action: "#111214", actionText: "#ffffff", selected: "#000000", selectedText: "#ffffff",
+    action: "#111214", actionText: "#ffffff", selected: "#000000", selectedText: "#ffffff", selectedBorder: "transparent",
     focus: "#525760", error: "#a33232", backdrop: "#0007",
     active: { text: "#145b32", background: "#e5f5e9", border: "#75bd8b", dot: "#19834a" },
     overdue: { text: "#846319", background: "#fff8e5", border: "#e6d4a3" },
@@ -21,7 +21,7 @@ export const palettes = {
     mode: "dark",
     background: "#000000", pale: "#0b0c0e", surface: "#151618", text: "#f3f4f5", muted: "#adb0b7",
     subtle: "#92969e", line: "#2a2c30", frame: "#3a3d43", soft: "#0b0c0e", hover: "#222326",
-    action: "#f6f6f6", actionText: "#0a0b0c", selected: "#2a2b2e", selectedText: "#f6f7f8",
+    action: "#f6f6f6", actionText: "#0a0b0c", selected: "#2a2b2e", selectedText: "#f6f7f8", selectedBorder: "#52555c",
     focus: "#d9e1f0", error: "#ffaaaa", backdrop: "#0009",
     active: { text: "#7ce0a0", background: "#0e281b", border: "#286b45", dot: "#73d997" },
     overdue: { text: "#e8c985", background: "#322814", border: "#7a6030" },
@@ -75,24 +75,24 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 
 export function Button({
   label, onPress, kind = "secondary", disabled = false, selected, accessibilityLabel, flex = false,
-  icon: Icon, trailingIcon: TrailingIcon, leading = false, subdued = false, compact = false,
+  icon: Icon, trailingIcon: TrailingIcon, leading = false, subdued = false, compact = false, testID,
 }: {
   label?: string; onPress: () => void; kind?: "primary" | "secondary" | "text"; disabled?: boolean;
   selected?: boolean; accessibilityLabel?: string; flex?: boolean; icon?: LucideIcon; trailingIcon?: LucideIcon;
-  leading?: boolean; subdued?: boolean; compact?: boolean;
+  leading?: boolean; subdued?: boolean; compact?: boolean; testID?: string;
 }) {
   const color = useTheme();
   const [focused, setFocused] = useState(false);
   const filled = kind === "primary" || selected;
   const ink = filled ? color.actionText : subdued ? color.muted : color.text;
-  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel}
+  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel}
     accessibilityState={{ disabled, selected }} disabled={disabled} onPress={onPress}
     onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
     style={({ pressed }) => [ui.touch, flex && ui.fill, {
       justifyContent: leading ? "flex-start" : "center",
       paddingHorizontal: !label || (leading && kind === "text") ? 0 : compact ? 6 : 10,
       gap: compact ? 5 : 7,
-      backgroundColor: filled ? color.action : pressed ? color.hover : color.surface,
+      backgroundColor: filled ? color.action : pressed ? color.hover : kind === "text" ? "transparent" : color.surface,
       borderColor: focused ? color.focus : filled ? color.action : kind === "text" ? "transparent" : color.frame,
       opacity: disabled ? 0.52 : pressed && filled ? 0.82 : 1,
     }]}>
@@ -105,8 +105,8 @@ export function Button({
   </Pressable>;
 }
 
-export function SearchInput({ value, change, placeholder, label }: {
-  value: string; change: (value: string) => void; placeholder: string; label?: string;
+export function SearchInput({ value, change, placeholder, label, testID }: {
+  value: string; change: (value: string) => void; placeholder: string; label?: string; testID?: string;
 }) {
   const color = useTheme();
   const [focused, setFocused] = useState(false);
@@ -115,7 +115,7 @@ export function SearchInput({ value, change, placeholder, label }: {
     borderColor: focused ? color.focus : color.line, backgroundColor: color.surface,
   }]}>
     <Search size={16} color={color.subtle} />
-    <TextInput accessibilityLabel={label ?? placeholder} value={value} onChangeText={change} placeholder={placeholder}
+    <TextInput testID={testID} accessibilityLabel={label ?? placeholder} value={value} onChangeText={change} placeholder={placeholder}
       autoCapitalize="none" autoCorrect={false} placeholderTextColor={color.subtle} returnKeyType="search"
       onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
       style={{ flex: 1, minWidth: 0, minHeight: 42, paddingRight: value ? 0 : 10, paddingVertical: 8,
@@ -139,8 +139,8 @@ export function FormActions({ cancel, save, label, busy, disabled, feedback }: {
   }}>
     {feedback && <View accessibilityLiveRegion="polite">{feedback}</View>}
     <View style={[ui.row, { justifyContent: "flex-end" }]}>
-      <Button label="Cancel" onPress={cancel} disabled={busy} />
-      <Button label={busy ? "Saving…" : label} kind="primary" onPress={save} disabled={busy || disabled} />
+      <Button testID="entry-cancel" label="Cancel" onPress={cancel} disabled={busy} />
+      <Button testID="entry-submit" label={busy ? "Saving…" : label} kind="primary" onPress={save} disabled={busy || disabled} />
     </View>
   </View>;
 }
@@ -186,7 +186,7 @@ export function Sheet({ title, close, children, avoidKeyboard }: {
   }}>
     <View style={ui.between}>
       <View style={{ flex: 1 }}><Title small>{title}</Title></View>
-      <Button icon={X} kind="text" accessibilityLabel="Close" onPress={close} />
+      <Button testID="sheet-close" icon={X} kind="text" accessibilityLabel="Close" onPress={close} />
     </View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10 }}>{children}</ScrollView>
   </View>;

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Image, TextInput, View } from "react-native";
+import { Image, Platform, TextInput, View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { getDocumentAsync } from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
@@ -16,7 +16,9 @@ const removeLocalCopy = (file: File) => {
 
 export async function pickAttachment(bill: boolean): Promise<AttachmentDraft | undefined> {
   const result = await getDocumentAsync({
-    type: bill ? ["image/*", "application/pdf"] : "image/*", copyToCacheDirectory: true,
+    type: bill ? ["image/*", "application/pdf"] : "image/*",
+    // Android's picker grants read access to the selected URI. Expo Go's picker cache is outside the experience sandbox.
+    copyToCacheDirectory: Platform.OS !== "android",
   });
   if (result.canceled) return undefined;
   const asset = result.assets[0];
@@ -56,7 +58,7 @@ export function AttachmentEditor({ bill, attachments, update, add, disabled, pre
         <Button label="Remove photo" kind="text" disabled={disabled} onPress={() => update(attachments.filter(photo => photo.id !== item.id))} />
       </>}
     </View>)}
-    {(bill || attachments.length < 8) && <Button label={preparing ? "Preparing…" : bill ?
+    {(bill || attachments.length < 8) && <Button testID="choose-attachment" label={preparing ? "Preparing…" : bill ?
       attachments.length ? "Replace bill" : "Choose bill" : "Add photo"} disabled={disabled} onPress={add} />}
     {error && <Copy tone="error">{error}</Copy>}
   </Card>;

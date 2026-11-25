@@ -1,0 +1,538 @@
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
+import {
+  appendFileSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync,
+} from "node:fs";
+import { createServer } from "node:http";
+import { dirname, join, resolve } from "node:path";
+import { setTimeout as pause } from "node:timers/promises";
+import { shiftDay, displayDate } from "@/lib/format";
+import { createMobileApi } from "./api";
+import { localStack } from "./local-fixture";
+import { billPdf } from "./qa-document";
+import { makeRecordingFixture } from "./recording-fixture";
+import { MobileSessions } from "./sessions";
+
+type Platform = "android" | "ios";
+type Fixture = Awaited<ReturnType<typeof makeRecordingFixture>>;
+const mobile = resolve(__dirname, "..");
+const qaHome = process.env.CONSTAT_NATIVE_QA_HOME ?? "/private/tmp/constat-native-qa";
+const sdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT ?? join(qaHome, "tools/sdk");
+const avdName = "ConStat_Native_QA";
+const simulatorName = "ConStat Native QA";
+const avdHome = process.env.CONSTAT_QA_AVD_HOME ?? join(qaHome, "avd");
+const java = process.env.JAVA_HOME ?? join(qaHome, "tools/jdk/Contents/Home");
+const maestro = process.env.CONSTAT_MAESTRO_BIN ??
+  (existsSync(join(qaHome, "tools/maestro/bin/maestro")) ? join(qaHome, "tools/maestro/bin/maestro") : "maestro");
+const env: NodeJS.ProcessEnv = {
+  ...process.env,
+  JAVA_HOME: java,
+  ANDROID_HOME: sdk,
+  ANDROID_SDK_ROOT: sdk,
+  ANDROID_AVD_HOME: avdHome,
+  PATH: [join(java, "bin"), join(sdk, "platform-tools"), join(sdk, "emulator"), process.env.PATH].join(":"),
+  MAESTRO_CLI_NO_ANALYTICS: "true",
+  MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true",
+};
+const adb = join(sdk, "platform-tools/adb");
+const emulator = join(sdk, "emulator/emulator");
+const xcrun = "/usr/bin/xcrun";
+const appIds = { android: "host.exp.exponent", ios: "host.exp.Exponent" };
+const args = process.argv.slice(2);
+const platformArg = args.indexOf("--platform");
+const platform = (platformArg < 0 ? "android" : args[platformArg + 1]) as Platform;
+const doctor = args.includes("--doctor");
+const smoke = args.includes("--smoke");
+const caseArg = args.indexOf("--case");
+const selectedCase = caseArg < 0 ? undefined : args[caseArg + 1];
+const recordingCases = ["recording", "retry", "roles", ...(platform === "android" ? ["android-attachment"] : [])];
+const shouldRun = (name: string) => !smoke && (selectedCase === undefined || selectedCase === name);
+const metroPort = Number(process.env.CONSTAT_QA_METRO_PORT ?? 8097);
+const flowDir = join(mobile, "qa/flows");
+
+function command(bin: string, args: string[], { stdio = "pipe", timeout = 60_000 } = {}) {
+  try {
+    return execFileSync(bin, args, {
+      cwd: mobile, env, encoding: "utf8", stdio: stdio === "inherit" ? "inherit" : ["ignore", "pipe", "pipe"],
+      timeout, maxBuffer: 25 * 1024 * 1024,
+    })?.trim() ?? "";
+  } catch (error) {
+    const failure = error as NodeJS.ErrnoException & { stderr?: string };
+    if (activeRun && failure.stderr?.trim()) appendFileSync(join(activeRun, "commands.log"),
+      bin + " " + args.join(" ") + "\n" + failure.stderr + "\n", { mode: 0o600 });
+    throw error;
+  }
+}
+
+function tryCommand(bin: string, args: string[]) {
+  try { return command(bin, args); } catch { return undefined; }
+}
+
+async function waitFor(label: string, check: () => unknown | Promise<unknown>, timeout = 120_000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    if (interrupted) throw new Error("Native QA interrupted.");
+    try { if (await check()) return; } catch { /* A booting device or service may transiently fail. */ }
+    await pause(750);
+  }
+  throw new Error(label + " did not become ready. See the run logs.");
+}
+
+type Cleanup = () => void | Promise<void>;
+const cleanups: Cleanup[] = [];
+let activeRun = "";
+let activeProcess: ChildProcess | undefined;
+let interrupted = false;
+
+function trackProcess(child: ChildProcess) {
+  cleanups.push(async () => {
+    if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
+    try { process.kill(-child.pid, "SIGTERM"); } catch { return; }
+    for (let attempt = 0; attempt < 20 && child.exitCode === null && child.signalCode === null; attempt++) await pause(150);
+    if (child.exitCode === null && child.signalCode === null) {
+      try { process.kill(-child.pid, "SIGKILL"); } catch { /* The process exited. */ }
+    }
+  });
+  return child;
+}
+
+function background(bin: string, args: string[], log: string, extra = {}) {
+  const fd = openSync(log, "a", 0o600);
+  try {
+    const child = spawn(bin, args, { cwd: mobile, env: { ...env, ...extra }, stdio: ["ignore", fd, fd], detached: true });
+    child.on("error", error => console.error(dirname(log), error.message));
+    return trackProcess(child);
+  } finally { closeSync(fd); }
+}
+
+function lockRunner() {
+  const lock = join(qaHome, "native-run.lock");
+  mkdirSync(qaHome, { recursive: true });
+  try {
+    writeFileSync(lock, String(process.pid), { flag: "wx", mode: 0o600 });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    const pid = Number(readFileSync(lock, "utf8"));
+    if (Number.isInteger(pid) && pid > 0) {
+      try { process.kill(pid, 0); } catch (cause) {
+        if ((cause as NodeJS.ErrnoException).code === "ESRCH") {
+          rmSync(lock);
+          return lockRunner();
+        }
+        throw cause;
+      }
+    }
+    throw new Error("A native QA run already owns " + lock + ".");
+  }
+  cleanups.push(() => rmSync(lock, { force: true }));
+}
+
+async function requireTools() {
+  if (platform !== "android" && platform !== "ios") throw new Error("Choose --platform android or --platform ios.");
+  if (!Number.isInteger(metroPort) || metroPort < 1024 || metroPort > 65535) throw new Error("Set CONSTAT_QA_METRO_PORT to a port from 1024 to 65535.");
+  if (caseArg >= 0 && (smoke || !selectedCase || !recordingCases.includes(selectedCase))) {
+    throw new Error("Choose an available --case (" + recordingCases.join(", ") + ") without --smoke.");
+  }
+  if (platform === "ios") {
+    const installed = "/Applications/Xcode.app/Contents/Developer";
+    if (existsSync(installed) && !env.DEVELOPER_DIR) env.DEVELOPER_DIR = installed;
+    if (!tryCommand(xcrun, ["--find", "simctl"])) {
+      throw new Error("Install Xcode from the Mac App Store and open it once to complete Apple’s first-run prompts.");
+    }
+    if (tryCommand("/usr/bin/xcodebuild", ["-checkFirstLaunchStatus"]) === undefined) {
+      throw new Error("Open Xcode once and finish its first-run or licence prompts.");
+    }
+  } else {
+    if (!existsSync(adb) || !existsSync(emulator)) throw new Error("Android platform-tools and the emulator are required at " + sdk);
+    if (!command(emulator, ["-list-avds"]).split(/\r?\n/).includes(avdName)) {
+      throw new Error("The dedicated " + avdName + " AVD is required. See mobile/README.md.");
+    }
+  }
+  if (!existsSync(join(java, "bin/java"))) throw new Error("Set JAVA_HOME to Java 17 or newer.");
+  console.log("Maestro " + command(maestro, ["--version"]) + " · " + platform);
+}
+
+async function waitHttp(url: string, headers?: Record<string, string>) {
+  return fetch(url, { headers, signal: AbortSignal.timeout(1500) }).then(result => result.ok).catch(() => false);
+}
+
+async function qaStack() {
+  const workdir = process.env.MOBILE_QA_STACK_DIR ?? "/private/tmp/constat-access-db";
+  const config = join(workdir, "supabase/config.toml");
+  if (!existsSync(config)) throw new Error("Set MOBILE_QA_STACK_DIR to the existing local fixture database.");
+  process.env.MOBILE_QA_STACK_DIR = workdir;
+  let stack;
+  try {
+    stack = localStack();
+    console.log("Reusing the local Supabase stack.");
+  } catch {
+    const project = /^project_id\s*=\s*"([a-zA-Z0-9_-]+)"/m.exec(readFileSync(config, "utf8"))?.[1];
+    if (!project || workdir === resolve(mobile, "..")) throw new Error("Select the isolated Supabase workdir before starting a database.");
+    if (tryCommand("docker", ["inspect", "-f", "{{.State.Running}}", "supabase_db_" + project]) === "true") {
+      await waitFor("The existing Supabase stack", () => Boolean(localStack()), 45_000);
+    } else {
+      console.log("Starting the local Supabase stack and keeping its existing volumes.");
+      try {
+        command("supabase", ["start", "--workdir", workdir], { timeout: 360_000 });
+      } catch (error) {
+        const stderr = (error as NodeJS.ErrnoException & { stderr?: string }).stderr;
+        if (typeof stderr === "string") writeFileSync(join(activeRun, "supabase-start.stderr.log"), stderr, { mode: 0o600 });
+        throw new Error("Supabase could not start in the selected local project.");
+      }
+      cleanups.push(() => { command("supabase", ["stop", "--project-id", project, "--workdir", workdir]); });
+    }
+    stack = localStack();
+  }
+  await waitFor("Local Supabase Auth", () => waitHttp(stack.supabaseUrl + "/auth/v1/health", { apikey: stack.publishableKey }), 90_000);
+  return stack;
+}
+
+async function androidDevice() {
+  const devices = command(adb, ["devices"]).split(/\r?\n/).flatMap(line => /^emulator-\d+(?=\s+device)/.exec(line)?.[0] ?? []);
+  let serial = devices.find(id => tryCommand(adb, ["-s", id, "emu", "avd", "name"])?.split(/\r?\n/)[0] === avdName);
+  if (!serial) {
+    const port = 5562;
+    serial = "emulator-" + port;
+    if (command(adb, ["devices"]).includes(serial)) throw new Error(serial + " already belongs to another Android device.");
+    const child = background(emulator, ["-avd", avdName, "-port", String(port), "-no-window", "-no-audio",
+      "-no-boot-anim", "-no-snapshot-save", "-gpu", "auto"], join(activeRun, "emulator.log"));
+    await waitFor("The Android emulator", () => child.exitCode === null && tryCommand(adb, ["-s", serial!, "get-state"]) === "device", 180_000);
+  } else console.log("Reusing " + avdName + ".");
+  const call = (args: string[], timeout = 60_000) => command(adb, ["-s", serial!, ...args], { timeout });
+  await waitFor("Android boot", () => call(["shell", "getprop", "sys.boot_completed"], 5000) === "1", 180_000);
+  call(["shell", "wm", "dismiss-keyguard"]);
+  call(["shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1"]);
+  return {
+    id: serial,
+    call,
+    reverse: (port: number) => {
+      const spec = "tcp:" + port;
+      const existing = call(["reverse", "--list"]).split(/\r?\n/).map(line => line.split(/\s+/))
+        .find(mapping => mapping.at(-2) === spec);
+      if (existing?.at(-1) === spec) return;
+      if (existing) throw new Error("The QA device already has a different reverse mapping for " + spec);
+      call(["reverse", "--no-rebind", spec, spec]);
+      cleanups.push(() => { tryCommand(adb, ["-s", serial!, "reverse", "--remove", spec]); });
+    },
+    install: (binary: string) => {
+      const installed = tryCommand(adb, ["-s", serial!, "shell", "dumpsys", "package", appIds.android]);
+      const version = /Expo-Go-([0-9.]+)\.apk$/.exec(binary)?.[1];
+      if (!version || installed?.match(/versionName=([^\s]+)/)?.[1] !== version) call(["install", "-r", binary], 180_000);
+    },
+    stop: () => {
+      // DocumentsUI can keep an orphaned ConStat picker task even after Expo Go exits.
+      const activities = call(["shell", "dumpsys", "activity", "activities"]);
+      if (/com\.android\.documentsui\/\.picker\.PickActivity[^\n]*\n[^\n]*packageName=com\.android\.documentsui[^\n]*\n[^\n]*launchedFromPackage=host\.exp\.exponent/.test(activities)) {
+        call(["shell", "am", "force-stop", "com.android.documentsui"]);
+      }
+      call(["shell", "am", "force-stop", appIds.android]);
+    },
+    launch: async (url: string) => {
+      const start = () => {
+        // FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK keeps a stale picker out of the new launch.
+        const result = call(["shell", "am", "start", "-W", "-f", "0x10008000", "-a", "android.intent.action.VIEW", "-d",
+          "'" + url + "&constatQaLaunch=" + randomUUID() + "'", "-p", appIds.android]);
+        appendFileSync(join(activeRun, "android-launch.log"), result + "\n", { mode: 0o600 });
+        if (!result.includes("Status: ok")) throw new Error("Android did not launch Expo Go. See android-launch.log.");
+      };
+      const experienceIsOpen = () => /(?:topResumedActivity|mResumedActivity).*host\.exp\.exponent\/\.experience\.ExperienceActivity/
+        .test(call(["shell", "dumpsys", "activity", "activities"], 5000));
+      start();
+      try { await waitFor("The native Expo experience", experienceIsOpen, 6500); }
+      catch (error) {
+        if (interrupted) throw error;
+        // After a process stop, Expo Go can finish its launcher activity without opening the experience.
+        start();
+        await waitFor("The native Expo experience", experienceIsOpen, 18_000);
+      }
+    },
+    screenshot: (file: string) => {
+      const bytes = execFileSync(adb, ["-s", serial!, "exec-out", "screencap", "-p"], { env, timeout: 15_000, maxBuffer: 20_000_000 });
+      writeFileSync(file, bytes, { mode: 0o600 });
+    },
+  };
+}
+
+type Simulator = { udid: string; name: string; state: string };
+async function iosDevice() {
+  const devices = (): Simulator[] => Object.values(
+    JSON.parse(command(xcrun, ["simctl", "list", "devices", "available", "-j"])).devices as Record<string, Simulator[]>,
+  ).flat();
+  let device = devices().find(item => item.name === simulatorName);
+  if (!device) {
+    const listing = JSON.parse(command(xcrun, ["simctl", "list", "-j"]));
+    const runtime = listing.runtimes.filter((item: { identifier: string; isAvailable: boolean }) =>
+      item.isAvailable && item.identifier.startsWith("com.apple.CoreSimulator.SimRuntime.iOS-")).at(-1);
+    if (!runtime) throw new Error("Install an iOS simulator runtime in Xcode’s Components settings.");
+    const phone = listing.devicetypes.find((item: { name: string }) => item.name === "iPhone 17") ??
+      listing.devicetypes.filter((item: { name: string }) => /^iPhone \d+/.test(item.name)).at(-1);
+    if (!phone) throw new Error("Xcode did not report a usable iPhone simulator model.");
+    const udid = command(xcrun, ["simctl", "create", simulatorName, phone.identifier, runtime.identifier]);
+    device = { name: simulatorName, udid, state: "Shutdown" };
+  }
+  const id = device.udid;
+  if (device.state === "Shutdown") {
+    command(xcrun, ["simctl", "boot", id], { timeout: 90_000 });
+    cleanups.push(() => { tryCommand(xcrun, ["simctl", "shutdown", id]); });
+  }
+  command(xcrun, ["simctl", "bootstatus", id, "-b"], { timeout: 180_000 });
+  // The Passwords system sheet can cover the app without appearing in XCTest’s tree.
+  // Set AutoFill off on this dedicated simulator so disposable credentials stay out of Passwords.
+  command(xcrun, ["simctl", "spawn", id, "defaults", "write", "com.apple.WebUI", "AutoFillPasswords", "-bool", "false"]);
+  return {
+    id,
+    reverse: (_port: number) => {},
+    install: (binary: string) => {
+      if (tryCommand(xcrun, ["simctl", "get_app_container", id, appIds.ios])) return;
+      const folder = mkdtempSync(join(qaHome, "expo-go-ios-"));
+      cleanups.push(() => rmSync(folder, { force: true, recursive: true }));
+      const extracted = join(folder, "Expo Go.app");
+      mkdirSync(extracted);
+      command("/usr/bin/tar", ["-xzf", binary, "-C", extracted], { timeout: 120_000 });
+      const nested = readdirSync(extracted).find(file => file.endsWith(".app"));
+      const app = nested ? join(extracted, nested) : extracted;
+      if (!existsSync(join(app, "Info.plist"))) throw new Error("Expo Go simulator archive did not contain an app.");
+      command(xcrun, ["simctl", "install", id, app], { timeout: 180_000 });
+    },
+    stop: () => { tryCommand(xcrun, ["simctl", "terminate", id, appIds.ios]); },
+    launch: (url: string) => { command(xcrun, ["simctl", "openurl", id, url]); },
+    screenshot: (file: string) => { command(xcrun, ["simctl", "io", id, "screenshot", file]); },
+  };
+}
+
+async function metro(apiPort: number) {
+  const origin = "http://127.0.0.1:" + metroPort;
+  const expectedApi = "http://127.0.0.1:" + apiPort;
+  const existing = await waitHttp(origin + "/status");
+  if (existing) throw new Error("Metro port " + metroPort + " is already in use. The existing server was left running.");
+  const cli = join(mobile, "node_modules/.bin/expo");
+  if (!existsSync(cli)) throw new Error("Run npm ci in mobile to install the pinned Expo dependencies.");
+  const job = background(cli, ["start", "--go", "--localhost", "--port", String(metroPort)], join(activeRun, "metro.log"), {
+    EXPO_PUBLIC_CONSTAT_API_URL: expectedApi,
+    REACT_NATIVE_PACKAGER_HOSTNAME: "127.0.0.1",
+    EXPO_NO_DOTENV: "1",
+    EXPO_NO_DEV_MENU: "1",
+    EXPO_NO_TELEMETRY: "1",
+    EXPO_OFFLINE: "1",
+    CI: "1",
+  });
+  await waitFor("Metro", () => job.exitCode === null && waitHttp(origin + "/status"), 90_000);
+  const manifest = await fetch(origin, { headers: {
+    "expo-platform": platform, "expo-protocol-version": "0", accept: "application/expo+json, application/json",
+  }, signal: AbortSignal.timeout(20_000) });
+  if (!manifest.ok) throw new Error("Metro failed to serve the Expo Go launch manifest.");
+  const { launchAsset } = await manifest.json() as { launchAsset: { url: string } };
+  const bundle = await fetch(launchAsset.url, { signal: AbortSignal.timeout(180_000) });
+  if (!bundle.ok || !(await bundle.text()).includes(expectedApi)) throw new Error("Metro did not bundle the isolated QA API address.");
+}
+
+async function metroClient() {
+  const sdkMajor = JSON.parse(readFileSync(join(mobile, "package.json"), "utf8")).dependencies.expo.split(".")[0];
+  const folder = join(qaHome, "tools/expo-go");
+  mkdirSync(folder, { recursive: true });
+  const suffix = platform === "android" ? ".apk" : ".tar.gz";
+  const cached = readdirSync(folder).find(name => new RegExp("^Expo-Go-" + sdkMajor + "\\.[0-9]+\\.[0-9]+" +
+    suffix.replaceAll(".", "\\.") + "$").test(name));
+  if (cached) return join(folder, cached);
+  const response = await fetch("https://api.expo.dev/v2/versions/latest", { signal: AbortSignal.timeout(15_000) });
+  if (!response.ok) throw new Error("Expo Go version metadata is unavailable.");
+  const details = await response.json();
+  const url = new URL(details.data.sdkVersions[sdkMajor + ".0.0"][platform === "android" ? "androidClientUrl" : "iosClientUrl"]);
+  if (url.origin !== "https://github.com" || !url.pathname.startsWith("/expo/expo-go-releases/releases/download/") ||
+    !url.pathname.endsWith(suffix)) throw new Error("Expo Go download was outside Expo’s official releases.");
+  const name = url.pathname.split("/").at(-1)!;
+  const tag = url.pathname.split("/").at(-2)!;
+  const release = await fetch("https://api.github.com/repos/expo/expo-go-releases/releases/tags/" + tag,
+    { signal: AbortSignal.timeout(15_000) });
+  if (!release.ok) throw new Error("Expo Go checksum metadata is unavailable.");
+  const { assets } = await release.json();
+  const asset = assets.find((item: { name: string }) => item.name === name);
+  const binary = await fetch(url, { signal: AbortSignal.timeout(180_000) });
+  if (!binary.ok) throw new Error("Could not download the official Expo Go binary.");
+  const bytes = Buffer.from(await binary.arrayBuffer());
+  if (!asset || "sha256:" + createHash("sha256").update(bytes).digest("hex") !== asset.digest) {
+    throw new Error("Expo Go download did not match its published checksum.");
+  }
+  const file = join(folder, name);
+  writeFileSync(file, bytes, { mode: 0o600 });
+  return file;
+}
+
+function openApi(stack: ReturnType<typeof localStack>, fixture: Fixture) {
+  const sessionDir = join(activeRun, "sessions");
+  const sessions = new MobileSessions(sessionDir);
+  const api = createMobileApi({ ...stack, sessions });
+  let armed = false;
+  let lost = 0;
+  const server = createServer((request, response) => {
+    const target = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
+    response.once("finish", () => {
+      if (response.statusCode >= 400) appendFileSync(join(activeRun, "api.log"),
+        `${new Date().toISOString()} ${request.method} ${target} ${response.statusCode}\n`, { mode: 0o600 });
+    });
+    if (armed && request.method === "PUT" && target === "/v1/sites/" + fixture.north + "/diesel/entry") {
+      const end = response.end.bind(response);
+      response.end = ((...args: Parameters<typeof end>) => {
+        if (armed && response.statusCode === 200) {
+          armed = false;
+          lost++;
+          console.log("Dropped one committed diesel save reply for the retry check.");
+          response.write("{", () => response.destroy());
+          return response;
+        }
+        return end(...args);
+      }) as typeof response.end;
+    }
+    api(request, response);
+  });
+  cleanups.push(() => new Promise<void>(done => {
+    server.close(() => { sessions.close(); rmSync(sessionDir, { recursive: true, force: true }); done(); });
+    server.closeAllConnections();
+  }));
+  const started = new Promise<number>((accept, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      if (address && typeof address === "object") accept(address.port);
+      else reject(new Error("Could not start the isolated mobile API."));
+    });
+  });
+  return { started, arm: () => { armed = true; }, lost: () => lost };
+}
+
+async function runFlow(id: string, name: string, variables: Record<string, string>) {
+  if (interrupted) throw new Error("Native QA interrupted.");
+  const output = join(activeRun, name);
+  mkdirSync(output, { mode: 0o700 });
+  console.log("Running Maestro " + name + ".");
+  const settings = { ...env, ...Object.fromEntries(Object.entries(variables).map(([key, value]) => ["MAESTRO_" + key, value])) };
+  const child = spawn(maestro, ["test", "--device", id, "--no-ansi", "--format", "junit", "--output", join(output, "report.xml"),
+    "--debug-output", output, "--test-output-dir", output, join(flowDir, name + ".yaml")], {
+    cwd: mobile, env: settings, stdio: ["ignore", "pipe", "pipe"], detached: true,
+  });
+  activeProcess = trackProcess(child);
+  const secrets = Object.entries(variables).filter(([key]) => /EMAIL|PASSWORD/.test(key)).map(([, value]) => value);
+  let log = "";
+  for (const stream of [child.stdout, child.stderr]) stream.on("data", chunk => { log += chunk.toString(); });
+  const status = await new Promise<number | null>((accept, reject) => {
+    child.once("error", reject);
+    child.once("close", accept);
+  });
+  activeProcess = undefined;
+  const redact = (content: string) => secrets.reduce((clean, value) => clean.replaceAll(value, "[disposable QA sign-in]"), content);
+  writeFileSync(join(output, "console.log"), redact(log), { mode: 0o600 });
+  for (const file of readdirSync(output, { recursive: true, withFileTypes: true })) {
+    if (!file.isFile() || !/\.(?:json|log|xml)$/.test(file.name)) continue;
+    const path = join(file.parentPath, file.name);
+    const content = readFileSync(path, "utf8");
+    const sanitized = redact(content);
+    if (sanitized !== content) writeFileSync(path, sanitized);
+  }
+  if (status !== 0) throw new Error("Maestro " + name + " failed. See " + output);
+  console.log("Passed " + name + ".");
+}
+
+async function main() {
+  await requireTools();
+  if (doctor) return;
+  lockRunner();
+  const base = join(qaHome, "runs");
+  mkdirSync(base, { recursive: true, mode: 0o700 });
+  activeRun = mkdtempSync(join(base, platform + "-"));
+  console.log("Native QA artifacts: " + activeRun);
+  const stack = await qaStack();
+  const android = platform === "android" ? await androidDevice() : undefined;
+  const device = android ?? await iosDevice();
+  const fixture = await makeRecordingFixture(stack);
+  const server = openApi(stack, fixture);
+  const apiPort = await server.started;
+  await waitFor("Mobile API", () => waitHttp("http://127.0.0.1:" + apiPort + "/health"));
+  await metro(apiPort);
+  device.reverse(apiPort);
+  device.reverse(metroPort);
+  device.install(await metroClient());
+  cleanups.push(() => device.stop());
+  const appLink = "exp://127.0.0.1:" + metroPort +
+    "?__expo_disable_onboarding=1&__expo_disable_fab=1&__expo_disable_auto_launch=1";
+  const launch = async () => {
+    device.stop();
+    await device.launch(appLink);
+  };
+  const values = {
+    APP_ID: appIds[platform],
+    EMAIL: fixture.employee.email, PASSWORD: fixture.employee.password,
+    OWNER_EMAIL: fixture.owner.email, OWNER_PASSWORD: fixture.owner.password,
+    CO_ADMIN_EMAIL: fixture.coAdmin.email, CO_ADMIN_PASSWORD: fixture.coAdmin.password,
+    NORTH: fixture.north, SOUTH: fixture.south, HOURS: fixture.hours, KILOMETRES: fixture.kilometres,
+    TODAY: displayDate(fixture.date), PREVIOUS_DAY: displayDate(shiftDay(fixture.date, -1)),
+  };
+  try {
+    await launch();
+    const initialFlow = selectedCase ? "sign-in" : "smoke";
+    try {
+      await runFlow(device.id, initialFlow, values);
+    } catch (error) {
+      const metroLog = readFileSync(join(activeRun, "metro.log"), "utf8");
+      if (!android || interrupted || !/\[runtime not ready\].*EventEmitter.*undefined/.test(metroLog)) throw error;
+      // Expo Go can start JavaScript before its native bridge on a cold Android boot.
+      renameSync(join(activeRun, initialFlow), join(activeRun, initialFlow + "-expo-startup"));
+      console.log("Expo Go did not initialize its Android runtime. Relaunching once.");
+      await launch();
+      await runFlow(device.id, initialFlow, values);
+    }
+    if (!selectedCase) {
+      await launch();
+      await runFlow(device.id, "resume-site-switch", values);
+    }
+    if (shouldRun("recording")) await runFlow(device.id, "recording", values);
+    if (shouldRun("retry")) {
+      server.arm();
+      await runFlow(device.id, "retry", values);
+      if (server.lost() !== 1) throw new Error("Did not exercise the lost-response fault.");
+      const [legacy, versioned] = await Promise.all([
+        fixture.ownerClient.from("diesel_logs").select("id", { count: "exact", head: true })
+          .eq("project_id", fixture.north).eq("record_date", fixture.date),
+        fixture.ownerClient.from("default_tracking_entries").select("id", { count: "exact", head: true })
+          .eq("project_id", fixture.north).eq("record_date", fixture.date).eq("metric_id", "diesel"),
+      ]);
+      if (legacy.error || versioned.error || (legacy.count ?? 0) + (versioned.count ?? 0) !== 1) {
+        throw new Error("The lost reply and retry should leave exactly one diesel record.");
+      }
+      console.log("The retry and correction left one diesel record in the QA database.");
+    }
+    if (android && shouldRun("android-attachment")) {
+      const bill = join(activeRun, "constat-native-qa-bill.pdf");
+      writeFileSync(bill, Buffer.from(billPdf(), "base64"), { mode: 0o600 });
+      const target = "/sdcard/Download/constat-native-qa-bill.pdf";
+      android.call(["push", bill, target]);
+      cleanups.push(() => { android.call(["shell", "rm", "-f", target]); });
+      android.call(["shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file://" + target]);
+      await waitFor("The QA PDF in Android Downloads", () => android.call(["shell", "content", "query", "--uri",
+        "content://media/external/downloads", "--projection", "_display_name"]).includes("constat-native-qa-bill.pdf"), 12_000);
+      await runFlow(device.id, "android-attachment", values);
+    }
+    if (shouldRun("roles")) await runFlow(device.id, "roles", values);
+  } catch (error) {
+    try { device.screenshot(join(activeRun, "failed-screen.png")); } catch { /* The CLI may fail after a device disconnect. */ }
+    throw error;
+  } finally {
+    if (android) {
+      try { writeFileSync(join(activeRun, "android.log"), android.call(["logcat", "-d", "-t", "1000", "ReactNativeJS:I", "AndroidRuntime:E", "*:S"]), { mode: 0o600 }); }
+      catch { /* A crashed emulator can be unavailable before diagnostics. */ }
+    }
+  }
+}
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => {
+    interrupted = true;
+    if (activeProcess?.pid) { try { process.kill(-activeProcess.pid, "SIGTERM"); } catch { /* Already stopped. */ } }
+  });
+}
+void main().catch(error => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+}).finally(async () => {
+  for (const cleanup of cleanups.reverse()) {
+    try { await cleanup(); } catch (error) { console.error("Native QA cleanup:", error instanceof Error ? error.message : error); process.exitCode = 1; }
+  }
+});

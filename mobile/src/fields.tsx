@@ -82,7 +82,7 @@ export function FieldInput({ api, siteId, field, value, disabled, change, error,
       {["Yes", "No"].map(choice => <Button key={choice} label={choice} accessibilityLabel={field.name + ": " + choice}
         selected={value === choice} disabled={disabledInput} onPress={() => change(!field.required && value === choice ? "" : choice)} />)}
     </View> : field.dataType === "dropdown" || field.options ? <>
-      <Button label={value ? displayField(field, value) : "Choose " + field.name} disabled={disabledInput} leading
+      <Button testID={"entry-field-" + field.id} label={value ? displayField(field, value) : "Choose " + field.name} disabled={disabledInput} leading
         trailingIcon={ChevronDown} accessibilityLabel={title} onPress={() => setOpen(true)} />
       {open && <Sheet title={field.name} close={() => setOpen(false)} avoidKeyboard>
         {!field.required && <Button label="Clear choice" kind="text" onPress={() => select("")} />}
@@ -94,7 +94,7 @@ export function FieldInput({ api, siteId, field, value, disabled, change, error,
     </> : field.dataType === "date" ? <View style={ui.wrap}>
       <DateChoice day={value} fallback={today ?? new Date().toISOString().slice(0, 10)} label={title} select={change} disabled={disabledInput} />
       {!!value && !field.required && <Button label="Clear date" kind="text" onPress={() => change("")} disabled={disabledInput} />}
-    </View> : <TextInput accessibilityLabel={title + (field.required ? ", required" : "")}
+    </View> : <TextInput testID={"entry-field-" + field.id} accessibilityLabel={title + (field.required ? ", required" : "")}
       editable={!disabledInput} value={value} onChangeText={change} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
       multiline={multiline ?? field.multiline} maxLength={2000}
       keyboardType={field.dataType === "number" ? Platform.OS === "ios" ? "numbers-and-punctuation" : "numeric" : "default"}

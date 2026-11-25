@@ -11,7 +11,8 @@
     "api": "tsx --tsconfig server/tsconfig.json --env-file-if-exists=.env.api.local server/index.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p server/tsconfig.json",
     "test:integration": "tsx --tsconfig server/tsconfig.json --test server/*.integration.test.ts",
-    "qa:seed": "tsx --tsconfig server/tsconfig.json server/seed-local.ts"
+    "qa:seed": "tsx --tsconfig server/tsconfig.json server/seed-local.ts",
+    "qa:native": "tsx --tsconfig server/tsconfig.json server/native-qa.ts"
   },
   "dependencies": {
     "@react-native-community/datetimepicker": "9.2.1",

@@ -119,3 +119,22 @@ MOBILE_QA_STACK_DIR=/private/tmp/constat-access-db \
 ~~~
 
 The integration tests generate separate local fixtures. They cover the mobile API’s three roles, restricted routes, site isolation, read-only history, attendance saves, machinery units, diesel corrections, and retries after a save response is lost. A separate test relaunches a client with its saved mobile token, then starts a new API process on the same port and checks token refresh, revocation and logout. With the local web URL set, the tests also sign in through the website to check the saved attendance, usage and diesel records.
+
+## Native simulator and emulator QA
+
+The native runner installs a compatible Expo Go binary on a dedicated device and opens ConStat from the local Metro URL. It uses a new disposable QA company for each run and the same recording API as the app. The runner leaves the existing LAN API, Metro, and saved QA records available. It reuses the selected local Supabase stack and an already booted ConStat QA device. When it needs to start Supabase, shutdown keeps the project’s data volumes.
+
+~~~sh
+cd /private/tmp/constat-mobile/mobile
+npm run qa:native -- --platform android --smoke
+npm run qa:native -- --platform android
+npm run qa:native -- --platform android --case retry
+npm run qa:native -- --platform ios --doctor
+npm run qa:native -- --platform ios
+~~~
+
+The smoke run covers login, the register drawer, searching, restarting the app, and switching to a view-only site. The full run adds native date controls and keyboard behavior, saves and corrections, a simulated lost save reply, and role restrictions. Android also selects a generated PDF through Files and verifies it on a saved expense. The iOS Files picker opened during testing, and automated file selection remains unverified. Screenshots, JUnit reports, and logs go to a private directory printed as `Native QA artifacts`. For focused checks, `--case` accepts `recording`, `retry`, and `roles`, plus `android-attachment` on Android. Each case starts with a new disposable sign-in.
+
+Local tool setup for this Mac lives under `/private/tmp/constat-native-qa`. The runner accepts `CONSTAT_NATIVE_QA_HOME`, `JAVA_HOME`, `ANDROID_HOME`, `CONSTAT_QA_AVD_HOME`, and `CONSTAT_MAESTRO_BIN` for other installs. Android uses the dedicated `ConStat_Native_QA` AVD. Its local setup uses Android 15, an ARM64 system image, and the Pixel 7 profile. iOS uses the dedicated `ConStat Native QA` simulator and requires full Xcode with an installed iOS runtime. AutoFill is disabled on that QA simulator so the system does not ask to store disposable test passwords. Set `MOBILE_QA_STACK_DIR` to the local fixture stack if it differs from `/private/tmp/constat-access-db`. The stack must already have the mobile branch’s migrations. `CONSTAT_QA_METRO_PORT` selects an unused port if the default QA port, 8097, is occupied.
+
+Maestro’s local MCP integration is registered on this Mac as `constat-maestro`. It can inspect a running virtual device and run a flow. Use the runner for test sequences that need disposable sign-ins, service startup, or the save retry fixture.

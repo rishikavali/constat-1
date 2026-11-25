@@ -1,0 +1,39 @@
+appId: ${MAESTRO_APP_ID}
+name: Reopen the app and switch to an isolated view-only site
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: 'On site|Open in.*Expo Go.*'
+          timeout: 45000
+      - runFlow: _accept-ios-open.yaml
+- extendedWaitUntil:
+    visible: On site
+    timeout: 45000
+- assertVisible: ".*QA North.*"
+- tapOn:
+    id: site-switcher
+- tapOn:
+    id: site-option-${MAESTRO_SOUTH}
+- assertVisible: ".*QA South.*"
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Site issues
+      METRIC: issues
+- assertVisible: 1 record
+- assertNotVisible:
+    id: register-add
+- tapOn:
+    id: register-row-.*
+    index: 0
+- assertVisible: QA South fence check
+- assertNotVisible:
+    id: record-edit
+- tapOn:
+    id: site-switcher
+- tapOn:
+    id: site-option-${MAESTRO_NORTH}
+- assertVisible: ".*QA North.*"

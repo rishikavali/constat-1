@@ -59,15 +59,15 @@ function SignIn({ accept }: { accept: (token: string) => Promise<void> }) {
     <Copy tone="muted">Sign in with your ConStat account.</Copy>
     <Card>
       <FieldLabel>Email address</FieldLabel>
-      <TextInput accessibilityLabel="Email address" value={email} onChangeText={setEmail} keyboardType="email-address"
+      <TextInput testID="login-email" accessibilityLabel="Email address" value={email} onChangeText={setEmail} keyboardType="email-address"
         autoCapitalize="none" autoCorrect={false} autoComplete="email" editable={!busy}
         returnKeyType="next" onSubmitEditing={() => passwordInput.current?.focus()} style={inputStyle} />
       <FieldLabel>Password</FieldLabel>
-      <TextInput ref={passwordInput} accessibilityLabel="Password" value={password} onChangeText={setPassword}
+      <TextInput ref={passwordInput} testID="login-password" accessibilityLabel="Password" value={password} onChangeText={setPassword}
         secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" editable={!busy}
         returnKeyType="go" onSubmitEditing={() => void signIn()} style={inputStyle} />
       {!!error && <View accessibilityLiveRegion="polite"><Copy tone="error">{error}</Copy></View>}
-      <Button label={busy ? "Signing in…" : "Sign in"} kind="primary" onPress={() => void signIn()} disabled={busy} />
+      <Button testID="login-submit" label={busy ? "Signing in…" : "Sign in"} kind="primary" onPress={() => void signIn()} disabled={busy} />
     </Card>
   </Page>;
 }
@@ -84,14 +84,14 @@ function Account({ profile, appearance, setAppearance, signOut, panel }: {
     {panel !== "help" && <Card>
       {panel === "account" && <Title small>Appearance</Title>}
       <View style={ui.wrap}>{(["system", "light", "dark"] as const).map(mode =>
-        <Button key={mode} label={mode[0].toUpperCase() + mode.slice(1)} selected={appearance === mode}
+        <Button key={mode} testID={"appearance-" + mode} label={mode[0].toUpperCase() + mode.slice(1)} selected={appearance === mode}
           onPress={() => setAppearance(mode)} />)}</View>
     </Card>}
     {panel !== "appearance" && <Card>
       {panel === "account" && <Title small>Help</Title>}
       <Copy>Ask your site administrator if you can’t see a site or tracking area. For attendance corrections outside your editing window, contact your Super Admin.</Copy>
     </Card>}
-    {panel === "account" && <Button label="Sign out" onPress={signOut} />}
+    {panel === "account" && <Button testID="account-sign-out" label="Sign out" onPress={signOut} />}
   </Page>;
 }
 
@@ -176,7 +176,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
       <SiteHeader site={site} openDrawer={() => { Keyboard.dismiss(); setDrawer(true); }}
         openProject={() => setSelectingSite(true)} openAccount={openAccount} />
       {backLabel && <View style={{ paddingHorizontal: 16, alignItems: "flex-start", backgroundColor: color.background }}>
-        <Button label={backLabel} icon={ChevronLeft} kind="text" leading subdued onPress={back} />
+        <Button testID="detail-back" label={backLabel} icon={ChevronLeft} kind="text" leading subdued onPress={back} />
       </View>}
       {detail?.kind === "account" ? <Account profile={workspace.profile} appearance={appearance} panel={detail.panel}
         setAppearance={setAppearance} signOut={() => navigate(signOut)} />
@@ -207,7 +207,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
       error={metricGroups.error} retry={metricGroups.retry} close={() => setDrawer(false)}
       home={openHome} openMetric={openMetric} openAccount={openAccount} />}
     {selectingSite && <Sheet title="Current project" close={() => setSelectingSite(false)}>
-      {workspace.sites.map(option => <Button key={option.id} label={option.name + (option.readOnly ? " · Read-only" : "")}
+      {workspace.sites.map(option => <Button key={option.id} testID={"site-option-" + option.id} label={option.name + (option.readOnly ? " · Read-only" : "")}
         selected={site?.id === option.id} onPress={() => {
           setSelectingSite(false);
           if (option.id !== site?.id) navigate(() => chooseSite(option.id));
@@ -295,7 +295,7 @@ function Root() {
     expire(token);
   }
 
-  return <Theme.Provider value={color}><SafeAreaView style={[ui.fill, { backgroundColor: color.surface }]}>
+  return <Theme.Provider value={color}><SafeAreaView style={[ui.fill, { backgroundColor: color.background }]}>
     <StatusBar barStyle={mode === "dark" ? "light-content" : "dark-content"} />
     {storageError ? <Failure message={storageError === "restore" ? "Couldn’t open secure storage. Try again."
       : "Couldn’t clear the saved session. Try again."}

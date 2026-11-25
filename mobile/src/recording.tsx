@@ -46,7 +46,7 @@ function Register({ api, site, today, day, metric, selectDay, open, search, setS
     {data && <>
       {data.notice && <Notice>{data.notice}</Notice>}
       <RegisterToolbar value={search} change={setSearch}
-        action={data.canAdd && <Button label={action} icon={Plus}
+        action={data.canAdd && <Button testID="register-add" label={action} icon={Plus}
           kind="primary" onPress={() => data.workItems ? setChoosing(true) : create(metric)} />} />
       <RegisterTable key={day + ":" + search} rows={data.records.filter(record => matchesRegister(record, search))}
         columns={data.columns} serial={data.serial} empty={search.trim() ? "No matching records." : undefined}
@@ -82,7 +82,7 @@ function Entry(props: Props & { entry: EntryLink }) {
     </Card>
     <SavedAttachments api={api} attachments={form.attachments} basePath={path(api, site, "/media", entry.metric, day, entry.id)} />
     {form.notice && <Copy tone="muted">{form.notice}</Copy>}
-    {form.canEdit && <Button label="Edit entry" kind="primary" onPress={() => open({ ...entry, editing: true, saved: false })} />}
+    {form.canEdit && <Button testID="record-edit" label="Edit entry" kind="primary" onPress={() => open({ ...entry, editing: true, saved: false })} />}
   </Page>;
 }
 

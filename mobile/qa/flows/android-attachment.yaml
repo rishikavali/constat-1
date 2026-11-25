@@ -1,0 +1,47 @@
+appId: ${MAESTRO_APP_ID}
+name: Android Files picks and saves a disposable expense bill
+---
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Daily Expenses
+      METRIC: accounts
+- tapOn:
+    id: register-add
+- tapOn:
+    id: entry-field-amount
+- inputText: "1250.50"
+- hideKeyboard
+- tapOn:
+    id: entry-field-description
+- inputText: Native QA expense bill
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: choose-attachment
+    direction: DOWN
+- tapOn:
+    id: choose-attachment
+- runFlow:
+    when:
+      notVisible: 'constat-native-qa-bill\.pdf'
+    commands:
+      - tapOn: Show roots
+      - tapOn: Downloads
+- extendedWaitUntil:
+    visible: 'constat-native-qa-bill\.pdf'
+    timeout: 12000
+- takeScreenshot: android-files-picker
+- tapOn: 'constat-native-qa-bill\.pdf'
+- assertVisible: PDF bill ready
+- tapOn:
+    id: entry-submit
+- extendedWaitUntil:
+    visible: Entry saved.
+    timeout: 25000
+- scrollUntilVisible:
+    element:
+      text: Attachments
+    direction: DOWN
+- assertVisible: Expense bill
+- takeScreenshot: saved-expense-bill

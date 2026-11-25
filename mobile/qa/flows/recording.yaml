@@ -1,0 +1,119 @@
+appId: ${MAESTRO_APP_ID}
+name: Native machinery recording, date picker and dark appearance
+---
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Machinery Usage
+      METRIC: daily-machinery-usage
+- assertVisible: Records
+- tapOn:
+    id: date-previous
+- assertVisible: ".*${MAESTRO_PREVIOUS_DAY}.*"
+- tapOn:
+    id: date-today
+- tapOn:
+    id: register-add
+- tapOn:
+    id: date-picker
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          id: android:id/button1
+      - takeScreenshot: native-date-picker
+      - tapOn:
+          id: android:id/button1
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible:
+          id: date-accept
+      - takeScreenshot: native-date-picker
+      - tapOn:
+          id: date-accept
+- tapOn:
+    id: machine-select
+- tapOn:
+    id: machine-search
+- inputText: Excavator
+- tapOn:
+    id: machine-option-${MAESTRO_HOURS}
+- assertVisible: "Machine type: Excavator"
+- extendedWaitUntil:
+    visible: ".*Previous closing.*98 h.*"
+    timeout: 12000
+- scrollUntilVisible:
+    element:
+      id: entry-field-opening
+    direction: DOWN
+- tapOn:
+    id: entry-field-opening
+- inputText: "100"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: entry-field-closing
+    direction: DOWN
+- tapOn:
+    id: entry-field-closing
+- inputText: "108"
+- assertVisible:
+    id: entry-submit
+- takeScreenshot: light-form-with-keyboard
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      text: Calculated usage
+    direction: DOWN
+- assertVisible: 8 h
+- takeScreenshot: light-usage-form
+- tapOn:
+    id: entry-submit
+- extendedWaitUntil:
+    visible: Entry saved.
+    timeout: 20000
+- assertVisible: ".*Usage.*8 h.*"
+- tapOn:
+    id: detail-back
+- tapOn:
+    id: register-row-.*
+    index: 0
+- assertVisible: ".*Usage.*8 h.*"
+- tapOn:
+    id: navigation-open
+- tapOn:
+    id: navigation-on-site
+- scrollUntilVisible:
+    element:
+      text: "8 h"
+    direction: DOWN
+- takeScreenshot: saved-on-site-usage
+- tapOn:
+    id: account-open
+- tapOn:
+    id: appearance-dark
+- tapOn:
+    id: navigation-open
+- takeScreenshot: dark-drawer
+- tapOn:
+    id: navigation-on-site
+- takeScreenshot: dark-on-site
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Machines
+      METRIC: machinery
+- takeScreenshot: dark-machines
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Machinery Usage
+      METRIC: daily-machinery-usage
+- tapOn:
+    id: register-add
+- takeScreenshot: dark-usage-form
+- tapOn:
+    id: entry-cancel

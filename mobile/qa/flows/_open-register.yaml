@@ -1,0 +1,9 @@
+appId: ${MAESTRO_APP_ID}
+---
+- tapOn:
+    id: navigation-open
+- tapOn:
+    id: navigation-search
+- inputText: ${SEARCH}
+- tapOn:
+    id: navigation-metric-${METRIC}

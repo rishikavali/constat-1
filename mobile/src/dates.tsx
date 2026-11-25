@@ -43,13 +43,13 @@ export function DateChoice({ day, fallback, minimum, maximum, select, disabled, 
   }
 
   return <>
-    <Button label={day ? formatDay(day) : "Choose date"} accessibilityLabel={(label ?? "Choose date") + (day ? ", " + formatDay(day) : "")}
+    <Button testID="date-picker" label={day ? formatDay(day) : "Choose date"} accessibilityLabel={(label ?? "Choose date") + (day ? ", " + formatDay(day) : "")}
       icon={CalendarDays} leading compact={compact} onPress={pickDate} flex={flex} disabled={disabled} />
     {draft && <Sheet title="Choose date" close={() => setDraft(null)}>
       <DateTimePicker {...bounds} value={draft} mode="date" display="spinner"
         themeVariant={color.mode === "dark" ? "dark" : "light"}
         onValueChange={(_event, value) => setDraft(value)} />
-      <Button label="Use date" kind="primary" onPress={() => { setDraft(null); select(calendarDay(draft)); }} />
+      <Button testID="date-accept" label="Use date" kind="primary" onPress={() => { setDraft(null); select(calendarDay(draft)); }} />
     </Sheet>}
   </>;
 }
@@ -59,10 +59,10 @@ export function DateBar({ day, today, minimum, select, disabled = false }: {
 }) {
   const compact = useWindowDimensions().width < 360;
   return <View style={[ui.row, compact && { gap: 5 }]}>
-    <Button icon={ChevronLeft} accessibilityLabel="Previous day" onPress={() => select(shiftDay(day, -1))}
+    <Button testID="date-previous" icon={ChevronLeft} accessibilityLabel="Previous day" onPress={() => select(shiftDay(day, -1))}
       disabled={disabled || Boolean(minimum && day <= minimum)} />
     <DateChoice day={day} fallback={today} minimum={minimum} maximum={today} select={select} flex compact={compact} disabled={disabled} />
-    <Button icon={ChevronRight} accessibilityLabel="Next day" onPress={() => select(shiftDay(day, 1))} disabled={disabled || day >= today} />
-    <Button label="Today" compact={compact} onPress={() => select(today)} disabled={disabled || day === today} />
+    <Button testID="date-next" icon={ChevronRight} accessibilityLabel="Next day" onPress={() => select(shiftDay(day, 1))} disabled={disabled || day >= today} />
+    <Button testID="date-today" label="Today" compact={compact} onPress={() => select(today)} disabled={disabled || day === today} />
   </View>;
 }

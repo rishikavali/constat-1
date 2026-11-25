@@ -36,9 +36,9 @@ function MachinePicker({ machines, selected, select, close }: {
   const terms = search.trim().toLowerCase().split(/\s+/);
   const matched = machines.filter(machine => terms.every(term => (machine.name + " " + machine.type).toLowerCase().includes(term)));
   return <Sheet title="Select machine" close={close} avoidKeyboard>
-    <SearchInput label="Search machines by name or type" placeholder="Search name or type" value={search} change={setSearch} />
+    <SearchInput testID="machine-search" label="Search machines by name or type" placeholder="Search name or type" value={search} change={setSearch} />
     {!matched.length && <Copy tone="muted">No matching machines.</Copy>}
-    {matched.map(machine => <Pressable key={machine.id} accessibilityRole="button"
+    {matched.map(machine => <Pressable key={machine.id} testID={"machine-option-" + machine.id} accessibilityRole="button"
       accessibilityState={{ selected: machine.id === selected }}
       accessibilityLabel={[machine.name, machine.type].filter(Boolean).join(", ")}
       onPress={() => select(machine.id)}
@@ -134,7 +134,7 @@ function EntryEditor({ api, site, register, today, form, onGuard, onSaved, cance
       </View>
       {form.machineField && <View style={ui.stack}>
         <FieldLabel required>Machine</FieldLabel>
-        <Button label={machine?.name ?? originalMachine?.name ?? "Select machine"} disabled={busy || !form.machines.length}
+        <Button testID="machine-select" label={machine?.name ?? originalMachine?.name ?? "Select machine"} disabled={busy || !form.machines.length}
           accessibilityLabel="Machine" leading trailingIcon={ChevronDown} onPress={() => setPicking(true)} />
         {(machine || originalMachine) && <Copy small tone="muted">Machine type: {machine?.type || originalMachine?.type || "—"}</Copy>}
         {!form.machines.length && !originalMachine && <Copy tone="muted">No active machines at this site. Ask your site administrator.</Copy>}
@@ -214,7 +214,7 @@ function Register({ api, site, register, today, day, selectDay, open, search, se
     {data && <>
       {data.notice && <Notice>{data.notice}</Notice>}
       <RegisterToolbar value={search} change={setSearch}
-        action={data.canAdd && <Button label={usage ? "Record usage" : "Record diesel"} icon={Plus}
+        action={data.canAdd && <Button testID="register-add" label={usage ? "Record usage" : "Record diesel"} icon={Plus}
           kind="primary" onPress={() => open({ editing: true })} />} />
       <RegisterTable key={day + ":" + search} columns={usage ? usageColumns : dieselColumns}
         rows={rows.filter(row => matchesRegister(row, search))} empty={search.trim() ? "No matching records." : undefined}
@@ -253,6 +253,6 @@ function EntryView(props: Context & {
         </View>)}
     </Card>
     {data.notice && <Copy tone="muted">{data.notice}</Copy>}
-    {data.canEdit && <Button label="Edit diesel entry" kind="primary" onPress={() => open({ id: record.id, editing: true })} />}
+    {data.canEdit && <Button testID="record-edit" label="Edit diesel entry" kind="primary" onPress={() => open({ id: record.id, editing: true })} />}
   </Page>;
 }

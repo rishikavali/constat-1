@@ -20,7 +20,7 @@ export function ReferenceList({ api, site, metric, today }: { api: MobileApi; si
   const [detail, setDetail] = useState<{ row: RegisterRow; columns: RegisterColumn[] }>();
   const { width } = useWindowDimensions();
   const machines = metric.id === "machinery";
-  const datePicker = machines ? <Button label={period.name} icon={CalendarDays} trailingIcon={ChevronDown} leading
+  const datePicker = machines ? <Button label={period.name} icon={CalendarDays} trailingIcon={ChevronDown}
     accessibilityLabel={"Machine date filter, " + period.name} onPress={() => setSelectPeriod(true)} /> : undefined;
   const minimum = period.days === null ? null : shiftDay(today, -period.days);
   return <Page>

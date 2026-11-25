@@ -40,7 +40,7 @@ export function RegisterToolbar({ value, change, placeholder = "Search recordsâ€
 }) {
   return <View style={ui.wrap}>
     <View style={{ flexGrow: 1, flexBasis: 155, maxWidth: action ? 320 : undefined }}>
-      <SearchInput value={value} change={change} placeholder={placeholder} />
+      <SearchInput testID="register-search" value={value} change={change} placeholder={placeholder} />
     </View>
     {action}
   </View>;
@@ -99,14 +99,14 @@ export function RegisterTable<Row extends RegisterRow>({
 
   return <View onLayout={event => setWidth(event.nativeEvent.layout.width)}
     style={{ minWidth: 0, maxWidth: "100%", borderWidth: 1, borderColor: color.frame, borderRadius: 10, overflow: "hidden" }}>
-    <ScrollView horizontal nestedScrollEnabled directionalLockEnabled keyboardShouldPersistTaps="handled"
+    <ScrollView testID="register-scroll" horizontal nestedScrollEnabled directionalLockEnabled keyboardShouldPersistTaps="handled"
       style={{ maxWidth: "100%" }} accessibilityLabel="Register columns">
       <View style={{ width: tableWidth }}>
         <View style={[rowStyle, { backgroundColor: color.mode === "light" ? color.pale : color.surface }]}>
           {tableColumns.map(column => cell(column, column.label, true))}
         </View>
         {rows.slice(offset, offset + pageSize).map((row, index) =>
-          <Pressable key={row.id} accessibilityRole="button" onPress={() => { Keyboard.dismiss(); onOpen(row); }}
+          <Pressable key={row.id} testID={"register-row-" + row.id} accessibilityRole="button" onPress={() => { Keyboard.dismiss(); onOpen(row); }}
             style={({ pressed }) => [rowStyle, { minHeight: 44, backgroundColor: pressed ? color.hover : color.background }]}>
             {tableColumns.map(column => cell(column,
               column.key === "serial" ? String(offset + index + 1) : row.cells[column.key] || "â€”",

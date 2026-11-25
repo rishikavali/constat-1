@@ -19,9 +19,9 @@ function ValueRow({ label, value, detail }: { label: string; value: string | num
   </View>;
 }
 
-function DailySection({ title, children }: { title: string; children: ReactNode }) {
+function DailySection({ title, children, compact = false }: { title: string; children: ReactNode; compact?: boolean }) {
   const color = useTheme();
-  return <View style={{ borderTopColor: color.frame, borderTopWidth: 1, paddingTop: 12, gap: 6 }}>
+  return <View style={{ borderTopColor: color.frame, borderTopWidth: compact ? 0 : 1, paddingTop: compact ? 2 : 12, gap: 6 }}>
     <Title small>{title}</Title>
     {children}
   </View>;
@@ -62,25 +62,33 @@ export function OnSite({ api, site, today, day, selectDay, openAttendance, openM
           {workforce.attendance !== undefined && <RecordLink onPress={openAttendance} arrow={!!workforce.attendance}
             label={workforce.attendance === null && workforce.attendanceWritable ? "Mark attendance" : "View attendance"} />}
         </DailySection>}
-        {report.work && <DailySection title={day === today ? "Work executed today" : "Work executed on " + formatDay(day)}>
-          {report.work.length ? <View>{report.work.map(row => <ValueRow key={row.id} label={row.label}
-            value={quantity.format(row.quantity) + " " + row.unit} />)}</View>
-            : <Copy tone="muted">No work quantities recorded for this day.</Copy>}
-          <RecordLink label="View Work Sheet" onPress={() => openRecord("work-log")} arrow />
+        {report.work && <DailySection compact title={day === today ? "Work executed today" : "Work executed on " + formatDay(day)}>
+          {!!report.work.length && <View>{report.work.map(row => <ValueRow key={row.id} label={row.label}
+            value={quantity.format(row.quantity) + " " + row.unit} />)}</View>}
+          <View style={[ui.wrap, { columnGap: 12, rowGap: 0 }]}>
+            {!report.work.length && <Copy small tone="muted">No work quantities recorded for this day.</Copy>}
+            <RecordLink label="View Work Sheet" onPress={() => openRecord("work-log")} arrow />
+          </View>
         </DailySection>}
-        {report.machinery && <DailySection title="Machinery Usage">
-          {report.machinery.rows.length ? <View>{report.machinery.rows.map(row => <ValueRow key={row.id} label={row.name}
-            detail={row.type} value={quantity.format(row.quantity) + " " + row.unit} />)}</View>
-            : <Copy tone="muted">{report.machinery.recorded ? "0 machines marked used." : "No machinery usage recorded for this day."}</Copy>}
-          <RecordLink onPress={openMachinery} label="View usage sheet" arrow />
+        {report.machinery && <DailySection compact title="Machinery Usage">
+          {!!report.machinery.rows.length && <View>{report.machinery.rows.map(row => <ValueRow key={row.id} label={row.name}
+            detail={row.type} value={quantity.format(row.quantity) + " " + row.unit} />)}</View>}
+          <View style={[ui.wrap, { columnGap: 12, rowGap: 0 }]}>
+            {!report.machinery.rows.length && <Copy small tone="muted">{report.machinery.recorded
+              ? "0 machines marked used." : "No machinery usage recorded for this day."}</Copy>}
+            <RecordLink onPress={openMachinery} label="View usage sheet" arrow />
+          </View>
         </DailySection>}
         {report.diary !== undefined && <DailySection title="Work Diary">
-          {report.diary ? <>
+          {report.diary && <>
             <Copy>{report.diary.works || "No work notes recorded."}</Copy>
             {!!report.diary.remarks && <Copy tone="muted">{report.diary.remarks}</Copy>}
             {report.diary.photoCount > 0 && <Copy tone="muted" small>{report.diary.photoCount} {report.diary.photoCount === 1 ? "photo" : "photos"} attached</Copy>}
-          </> : <Copy tone="muted">No diary entry for this day.</Copy>}
-          <RecordLink label="View Work Diary" onPress={() => openRecord("daily-work-notes")} arrow />
+          </>}
+          <View style={[ui.wrap, { columnGap: 12, rowGap: 0 }]}>
+            {!report.diary && <Copy small tone="muted">No diary entry for this day.</Copy>}
+            <RecordLink label="View Work Diary" onPress={() => openRecord("daily-work-notes")} arrow />
+          </View>
         </DailySection>}
         {!!report.recordingLinks?.length && <DailySection title="Site records">
           <View style={[ui.wrap, { columnGap: 16, rowGap: 0 }]}>{report.recordingLinks.map(link =>
