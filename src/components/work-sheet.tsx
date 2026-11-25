@@ -3,7 +3,7 @@
 import { DateInput } from "./date-input";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ListChecks, Settings2, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
@@ -26,7 +26,7 @@ import { viewableRecordCount } from "@/lib/record-list-state";
 import { useStore } from "./store";
 import { workspaceHome } from "@/lib/workspace-access";
 import { replaceRegisterQuery, useRegisterNavigation } from "./register-navigation";
-import { Button, Field, Modal, PageHeading, SearchInput, Table } from "./ui";
+import { Button, Field, focusInvalidField, Modal, ModalDismiss, PageHeading, SearchInput, Table } from "./ui";
 import { MetricForm } from "./custom-tracking";
 import { useReportEntryLink } from "./report-entry-link";
 import { DailyBatchEntry } from "./daily-batch-entry";
@@ -415,38 +415,56 @@ function WorkItemEntryForm({ definition, entry, onClose }: { definition: CustomT
   const { saveOperationalRecord } = useStore();
   const window = useEntryWindow(entry);
   const [id] = useState(() => entry?.id ?? newId());
-  const [date, setDate] = useState(entry?.date ?? businessDay());
-  const [quantity, setQuantity] = useState(entry ? entryParameterValues(entry)[WORK_QUANTITY] ?? "" : "");
-  const [remarks, setRemarks] = useState(entry ? entryParameterValues(entry)[WORK_REMARKS] ?? "" : "");
+  const [initial] = useState(() => {
+    const values = entry ? entryParameterValues(entry) : {};
+    return { date: entry?.date ?? businessDay(), quantity: values[WORK_QUANTITY] ?? "", remarks: values[WORK_REMARKS] ?? "" };
+  });
+  const [date, setDate] = useState(initial.date);
+  const [quantity, setQuantity] = useState(initial.quantity);
+  const [remarks, setRemarks] = useState(initial.remarks);
+  const [quantityRequired, setQuantityRequired] = useState(false);
+  const changed = date !== initial.date || quantity !== initial.quantity || remarks !== initial.remarks;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
   const unit = (entry?.definition ?? definition).parameters?.find(field => field.id === WORK_QUANTITY)?.unit ?? "";
   const quantityError = quantity.trim() && Number.isFinite(Number(quantity)) && Number(quantity) < 0
     ? WORK_QUANTITY_NONNEGATIVE_MESSAGE : "";
-  async function submit(event: React.FormEvent) {
-    event.preventDefault(); if (busy) return; setError("");
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting.current) return;
+    setError("");
+    const missingQuantity = quantity.trim() === "" || !Number.isFinite(Number(quantity));
+    setQuantityRequired(missingQuantity);
+    if (missingQuantity || quantityError) {
+      focusInvalidField(event.currentTarget);
+      return;
+    }
     try {
       window.check(date);
-      if (quantity.trim() === "" || !Number.isFinite(Number(quantity))) throw new Error("Enter a valid quantity.");
-      if (quantityError) return;
       const stamp = new Date().toISOString();
       const parsed = customTrackingEntrySchema.parse({ id, projectId: definition.projectId, definitionId: definition.id,
         definition: entry?.definition ?? customMetricSnapshot(definition), date, value: "",
         values: { ...(entry ? entryParameterValues(entry) : {}), [WORK_QUANTITY]: quantity, [WORK_REMARKS]: remarks, [WORK_REMOVED]: "No" },
         createdAt: entry?.createdAt ?? stamp, updatedAt: stamp });
-      setBusy(true); await saveOperationalRecord("customTrackingEntries", parsed);
+      submitting.current = true; setBusy(true); await saveOperationalRecord("customTrackingEntries", parsed);
       toast.success(entry ? "Entry updated." : "Entry added."); onClose();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save the entry."); }
-    finally { setBusy(false); }
+    finally { submitting.current = false; setBusy(false); }
   }
-  return <Modal open title={entry ? `Edit ${definition.name} entry` : `Add ${definition.name} entry`} description="Record the quantity executed on one date." onClose={onClose}>
-    <form className="record-form" onSubmit={submit} noValidate><EntryWindowNotice record={entry} date={date} />
+  return <Modal open title={entry ? `Edit ${definition.name} entry` : `Add ${definition.name} entry`} description="Record the quantity executed on one date." onClose={onClose}
+    onBeforeClose={() => !submitting.current} hasUnsavedChanges={changed}>
+    <form className="record-form" onSubmit={submit}><EntryWindowNotice record={entry} date={date} />
       <fieldset disabled={busy || window.locked} className="metric-form-fields">
         <Field label="Date" required><DateInput required {...window.dateProps} value={date} onChange={setDate} /></Field>
-        <Field label={`Quantity executed${unit ? ` (${unit})` : ""}`} required error={quantityError}><input type="number" min={0} step="any" required aria-invalid={!!quantityError} value={quantity} onChange={e => setQuantity(e.target.value)} /></Field>
+        <Field label={`Quantity executed${unit ? ` (${unit})` : ""}`} required error={quantityError || (quantityRequired ? "Enter a valid quantity." : undefined)}>
+          <input type="number" step="any" required value={quantity} onChange={e => {
+            setQuantity(e.target.value);
+            setQuantityRequired(false);
+          }} /></Field>
         <Field label="Remarks"><textarea rows={3} maxLength={2000} value={remarks} onChange={e => setRemarks(e.target.value)} /></Field>
       </fieldset>{error && <p className="form-error" role="alert">{error}</p>}
-      <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" disabled={busy || window.locked}>{busy ? "Saving…" : "Save entry"}</Button></div>
+      <div className="form-actions"><ModalDismiss><Button type="button" variant="secondary" disabled={busy}>Cancel</Button></ModalDismiss><Button type="submit" disabled={busy || window.locked}>{busy ? "Saving…" : "Save entry"}</Button></div>
     </form>
   </Modal>;
 }

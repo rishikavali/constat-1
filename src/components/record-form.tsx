@@ -3,7 +3,7 @@ import { DateInput } from "./date-input";
 import { SmartSelect } from "./smart-select";
 import { useEntryWindow } from "./entry-edit-window";
 import { businessDay, timedEntryCollections } from "@/lib/entry-edit-window";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FieldErrors, useForm, useWatch } from "react-hook-form";
 import {
   Collection,
@@ -28,6 +28,7 @@ import { newId } from "@/lib/id";
 import { inventory } from "@/lib/statistics";
 import { calculatedDieselAmount, dieselAmount, dieselDisplayRate } from "@/lib/diesel-amount";
 import { machineRegisterValue, machineTypeField } from "@/lib/machine-register";
+import { fieldValuesChanged } from "@/lib/unsaved-changes";
 import { useStore } from "./store";
 import { useSiteMachineRecords } from "./use-site-machine-records";
 import { Button, Field, Modal, ModalDismiss } from "./ui";
@@ -61,7 +62,9 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
   const window = useEntryWindow(record, timedEntryCollections.includes(collection));
   const [busyCount, setBusyCount] = useState(0);
   const [saveError, setSaveError] = useState("");
-  const [trackingValues,setTrackingValues]=useState<TrackingValues>(record && "trackingValues" in record ? record.trackingValues ?? {} : {});
+  const [initialTrackingValues] = useState<TrackingValues>(() => record && "trackingValues" in record ? record.trackingValues ?? {} : {});
+  const [trackingValues, setTrackingValues] = useState(initialTrackingValues);
+  const submitting = useRef(false);
   const config = fields[collection] ?? [];
   const configuredMeterUnit = collection === "diesel"
     ? defaultMetricConfiguration(db, projectId, "diesel").parameters.find((field) => field.id === "meterReading")?.unit ?? ""
@@ -137,7 +140,8 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
     handleSubmit,
     control,
     setValue,
-    formState: { errors, isSubmitting },
+    setError,
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<FormValues>({
     defaultValues: initial,
     resolver: async (values) => {
@@ -206,7 +210,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
             (r.status !== "Active" ? ` · ${r.status}` : ""),
       }));
   };
-  const submit = handleSubmit(async (values) => {
+  const save = handleSubmit(async (values) => {
     try {
       setSaveError("");
       window.check(String(values.date ?? ""));
@@ -221,10 +225,10 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
             },
             projectId,
           ).find((r) => r.material === values.material)?.available ?? 0;
-        if (Number(values.quantity) > stock + 1e-6)
-          throw new Error(
-            `Only ${number(stock)} ${units[material]} currently available.`,
-          );
+        if (Number(values.quantity) > stock + 1e-6) {
+          setError("quantity", { type: "stock", message: `Only ${number(stock)} ${units[material]} currently available.` }, { shouldFocus: true });
+          return;
+        }
       }
       await saveOperationalRecord(
         collection,
@@ -238,6 +242,13 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
       );
     }
   });
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting.current || busyCount > 0) return;
+    submitting.current = true;
+    try { await save(event); }
+    finally { submitting.current = false; }
+  }
   const entryNotice = window.messageForDate(String(values.date ?? ""));
   const visibleFields = config.filter((f) => (!f.visible || f.visible(values)) && !lockedFields.includes(f.key));
   const renderField = (f: Config) => {
@@ -297,7 +308,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
         value={String(values[f.key] ?? "")}
         optional={f.optional}
         onChange={(v) =>
-          setValue(f.key, v, { shouldValidate: true })
+          setValue(f.key, v, { shouldDirty: true, shouldValidate: true })
         }
         onBusyChange={(busy) =>
           setBusyCount((n) => n + (busy ? 1 : -1))
@@ -343,7 +354,8 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
     </div> : field;
   };
   const content = (
-    <Modal open onClose={onClose} title={collection === "diesel" ? record ? "Edit diesel" : "Record diesel" : collection === "machines" ? record ? "Edit machine" : "Add machine" : title} description={collection === "diesel" || collection === "machines" ? "* Required" : compactEntry ? "Required fields are marked with an asterisk." : undefined} className={collection === "transactions" ? "compact-entry-modal material-entry-modal" : compactEntry ? `compact-entry-modal${collection === "diesel" || collection === "machines" ? " machinery-entry-modal" : ""}` : undefined}>
+    <Modal open onClose={onClose} onBeforeClose={() => !submitting.current && busyCount === 0}
+      hasUnsavedChanges={isDirty || fieldValuesChanged(trackingValues, initialTrackingValues)} title={collection === "diesel" ? record ? "Edit diesel" : "Record diesel" : collection === "machines" ? record ? "Edit machine" : "Add machine" : title} description={collection === "diesel" || collection === "machines" ? "* Required" : compactEntry ? "Required fields are marked with an asterisk." : undefined} className={collection === "transactions" ? "compact-entry-modal material-entry-modal" : compactEntry ? `compact-entry-modal${collection === "diesel" || collection === "machines" ? " machinery-entry-modal" : ""}` : undefined}>
       <form className={`record-form${compactEntry ? ` compact-entry-form compact-entry-form--${collection}` : ""}${collection === "diesel" || collection === "machines" ? " machinery-entry-form" : ""}${collection === "transactions" && values.type === "Consumed" ? " compact-entry-form--consumed" : ""}`} onSubmit={submit} noValidate>
         {entryNotice && <p className="hint" role="status">{entryNotice}</p>}
         <fieldset className={`form-fields entry-window-fields${compactEntry ? " compact-entry-fields" : ""}`} disabled={window.locked}>
@@ -375,7 +387,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
           )}
         </fieldset>
         <div className="form-actions">
-          <ModalDismiss><Button type="button" variant="secondary">
+          <ModalDismiss><Button type="button" variant="secondary" disabled={isSubmitting || busyCount > 0}>
             Cancel
           </Button></ModalDismiss>
           <Button type="submit" disabled={window.locked || window.isDateLocked(String(values.date ?? "")) || busyCount > 0 || isSubmitting}>

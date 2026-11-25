@@ -29,6 +29,7 @@ export function DefaultTrackingFields({
   afterField,
   labelOverrides,
   materialEntry = false,
+  fieldError,
 }: {
   config: DefaultMetricOverride;
   values: TrackingValues;
@@ -41,6 +42,7 @@ export function DefaultTrackingFields({
   afterField?: (id: string) => ReactNode;
   labelOverrides?: Record<string, string>;
   materialEntry?: boolean;
+  fieldError?: { fieldId: string; message: string };
 }) {
   const store = useStore();
   const db = projectVersionedEntries(store.db);
@@ -74,6 +76,7 @@ export function DefaultTrackingFields({
           className={all ? `entry-field-${p.id}` : undefined}
           label={`${prefix}${labelOverrides?.[p.id] ?? `${p.name}${p.unit ? ` (${p.unit})` : ""}`}${materialEntry && !p.required && ["supplier", "reference", "notes"].includes(p.id) ? " (optional)" : ""}`}
           required={isNew && p.required}
+          error={fieldError?.fieldId === p.id ? fieldError.message : undefined}
         >
           {all &&
           config.id === "diesel" &&

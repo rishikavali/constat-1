@@ -4,7 +4,7 @@ import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { X, ChevronLeft, ChevronRight, Search, FolderOpen, Building2, ClipboardList, Database, LayoutDashboard, Layers3, Package, SlidersHorizontal, Truck, UserRound, Users, Wallet } from "lucide-react";
-import { Children, createContext, useContext, useEffect, useRef, useState } from "react";
+import { Children, Fragment, cloneElement, createContext, isValidElement, useContext, useEffect, useId, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { flushSync } from "react-dom";
 import { clsx } from "clsx";
@@ -14,6 +14,8 @@ import { EmptyIllustration, type EmptyIllustrationKind } from "./empty-illustrat
 import { interactionEase, useReducedMotion } from "./interaction-motion";
 import { recordListEmptyKind, type RecordListState } from "@/lib/record-list-state";
 import { registerPage, rememberRegisterPage } from "./register-navigation";
+import { DateInput } from "./date-input";
+import { SmartSelect } from "./smart-select";
 
 gsap.registerPlugin(useGSAP);
 const ExternalDialogContext = createContext<null | (() => () => void)>(null);
@@ -39,12 +41,21 @@ function useVisibleDialogViewport(open: boolean) {
         const focused = document.activeElement;
         if (!(focused instanceof HTMLElement) || !content.contains(focused) ||
           !focused.matches("input, select, textarea, [contenteditable]")) return;
+        let scrollRegion = focused.parentElement;
+        while (scrollRegion && scrollRegion !== content) {
+          if (scrollRegion.scrollHeight > scrollRegion.clientHeight && /auto|scroll/.test(getComputedStyle(scrollRegion).overflowY)) break;
+          scrollRegion = scrollRegion.parentElement;
+        }
+        if (!scrollRegion) return;
         const field = focused.getBoundingClientRect();
-        const dialog = content.getBoundingClientRect();
-        const actions = content.querySelector(".record-form > .form-actions")?.getBoundingClientRect();
-        const visibleBottom = Math.min(dialog.bottom, actions?.top ?? dialog.bottom) - 12;
-        if (field.bottom > visibleBottom) content.scrollTop += field.bottom - visibleBottom;
-        else if (field.top < dialog.top + 12) content.scrollTop += field.top - dialog.top - 12;
+        const bounds = scrollRegion.getBoundingClientRect();
+        const actions = content.querySelector<HTMLElement>(".record-form > .form-actions, .attendance-footer");
+        const sticky = actions && getComputedStyle(actions).position === "sticky" ? actions.getBoundingClientRect() : undefined;
+        const error = focused.closest(".field")?.querySelector(".field-error")?.getBoundingClientRect();
+        const visibleBottom = Math.min(bounds.bottom, sticky?.top ?? bounds.bottom) - 12;
+        const fieldBottom = Math.max(field.bottom, error?.bottom ?? field.bottom);
+        if (fieldBottom > visibleBottom) scrollRegion.scrollTop += fieldBottom - visibleBottom;
+        else if (field.top < bounds.top + 12) scrollRegion.scrollTop += field.top - bounds.top - 12;
       });
     };
     update();
@@ -131,6 +142,7 @@ export function Modal({
   open,
   onClose,
   onBeforeClose,
+  hasUnsavedChanges,
   title,
   description,
   className,
@@ -140,6 +152,7 @@ export function Modal({
   open: boolean;
   onClose: () => void;
   onBeforeClose?: () => boolean;
+  hasUnsavedChanges?: boolean;
   title: string;
   description?: string | null;
   className?: string;
@@ -149,6 +162,7 @@ export function Modal({
   const display=useTrackingDisplay();
   const displayTitle=renameTrackingText(display,title);
   const [externalOpen, setExternalOpen] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const contentRef = useVisibleDialogViewport(open && !externalOpen);
   const overlayRef = useRef<HTMLDivElement>(null);
   const [returnFocus, setReturnFocus] = useState<HTMLElement | null>(() =>
@@ -158,7 +172,9 @@ export function Modal({
   const animatedClose = useDialogMotion(open && !externalOpen, onClose, contentRef, overlayRef);
   const requestClose = () => {
     if (onBeforeClose?.() === false) return;
-    animatedClose();
+    const incompleteDate = hasUnsavedChanges !== undefined && contentRef.current?.querySelector("[data-unparsed-date]");
+    if (hasUnsavedChanges || incompleteDate) setConfirmDiscard(true);
+    else animatedClose();
   };
   function handoff() {
     // Unmount Radix's focus/pointer/aria lock before Razorpay mounts its own
@@ -171,7 +187,7 @@ export function Modal({
     <Dialog.Root open={open && !externalOpen} onOpenChange={(v) => !v && !externalOpen && requestClose()}>
       <Dialog.Portal>
         <Dialog.Overlay ref={overlayRef} className="overlay" />
-        <Dialog.Content ref={contentRef} className={clsx("modal", className)} {...(description === null ? { "aria-describedby": undefined } : {})} onOpenAutoFocus={(event) => {
+        <Dialog.Content ref={contentRef} className={clsx("modal", hasUnsavedChanges !== undefined && "record-entry-modal", className)} {...(description === null ? { "aria-describedby": undefined } : {})} onOpenAutoFocus={(event) => {
           if (document.activeElement instanceof HTMLElement && !contentRef.current?.contains(document.activeElement)) {
             setReturnFocus(document.activeElement);
           }
@@ -203,6 +219,14 @@ export function Modal({
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+    {confirmDiscard && <UnsavedChangesPrompt
+      open={open}
+      onStay={() => setConfirmDiscard(false)}
+      onDiscard={() => {
+        setConfirmDiscard(false);
+        animatedClose();
+      }}
+    />}
     </ExternalDialogContext.Provider>
   );
 }
@@ -568,6 +592,27 @@ export function Table<T extends { id: string }>({
 export function RecordRowTrigger({ label, onOpen }: { label: string; onOpen: () => void }) {
   return <button type="button" className="workspace-record-trigger" aria-label={label} onClick={onOpen} />;
 }
+/** Associates the visible message with the control, including wrapped date and select inputs. */
+function describeFieldError(children: React.ReactNode, labelId: string, errorId?: string): React.ReactNode {
+  return Children.map(children, child => {
+    if (!isValidElement<React.AriaAttributes & { children?: React.ReactNode }>(child)) return child;
+    if (child.type === Fragment)
+      return cloneElement(child, {}, describeFieldError(child.props.children, labelId, errorId));
+    if (!errorId || (child.type !== "input" && child.type !== "textarea" && child.type !== "select" &&
+      child.type !== DateInput && child.type !== SmartSelect)) return child;
+    const { "aria-label": label, "aria-labelledby": labelledBy, "aria-describedby": describedBy } = child.props;
+    return cloneElement(child, {
+      "aria-invalid": true,
+      "aria-labelledby": labelledBy ?? (label ? undefined : labelId),
+      "aria-describedby": [describedBy, errorId].filter(Boolean).join(" "),
+    });
+  });
+}
+
+export function focusInvalidField(form: HTMLFormElement) {
+  requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]:enabled')?.focus());
+}
+
 export function Field({
   label,
   required,
@@ -584,16 +629,25 @@ export function Field({
   className?: string;
 }) {
   const display=useTrackingDisplay();
+  const [nativeError, setNativeError] = useState("");
+  const displayedError = error || nativeError;
+  const labelId = useId();
+  const errorId = `${labelId}-error`;
   return (
-    <label className={clsx("field", className)}>
-      <span>
+    <label className={clsx("field", className)} onInvalid={event => {
+      if (!event.currentTarget.closest(".record-entry-modal")) return;
+      const control = event.target;
+      if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement)
+        setNativeError(control.validationMessage);
+    }} onChange={() => { if (nativeError) setNativeError(""); }}>
+      <span id={labelId}>
         {literalLabel ? label : trackingFieldLabel(display,label)}
         {required && <b> *</b>}
       </span>
-      {children}
-      {error && (
-        <small className="field-error" role="alert">
-          {error}
+      {describeFieldError(children, labelId, displayedError ? errorId : undefined)}
+      {displayedError && (
+        <small id={errorId} className="field-error" role="alert">
+          {displayedError}
         </small>
       )}
     </label>

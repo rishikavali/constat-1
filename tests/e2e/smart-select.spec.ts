@@ -37,7 +37,7 @@ test("project, filter and form selectors work on desktop and mobile", async ({ p
   await expect(rangeMenu.getByRole("menuitem", { name: "30 days" })).toHaveAttribute("aria-current", "true");
 
   await page.goto("/diesel");
-  await page.getByRole("button", { name: "Add Diesel Entry" }).click();
+  await page.getByRole("button", { name: "Record diesel" }).click();
   const dialog = page.getByRole("dialog");
   const machine = dialog.getByRole("combobox", { name: "Machine" });
   await machine.click();

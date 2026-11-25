@@ -10,9 +10,10 @@ export function readDay(text: string) {
   return isCalendarDay(trimmed) ? trimmed : readableDateValue(trimmed);
 }
 
+type FieldAccessibility = Pick<React.AriaAttributes, "aria-invalid" | "aria-describedby" | "aria-labelledby">;
 type Bounds = { min?: string; max?: string; required?: boolean; readOnly?: boolean; disabled?: boolean };
 
-export function ReadableDateInput({ id, label, calendarLabel, text, min, max, required, readOnly, disabled, error, validate = false, onChange, onBlur }: Bounds & {
+export function ReadableDateInput({ id, label, calendarLabel, text, min, max, required, readOnly, disabled, error, validate = false, onChange, onBlur, ...accessibility }: Bounds & FieldAccessibility & {
   id?: string; label?: string; calendarLabel?: string; text: string; error?: string; validate?: boolean;
   onChange: (text: string) => void; onBlur?: () => void;
 }) {
@@ -24,8 +25,9 @@ export function ReadableDateInput({ id, label, calendarLabel, text, min, max, re
 
   return <span className="reporting-date-input" data-calendar={!readOnly || undefined}>
     <input ref={ref} id={id} aria-label={label} type="text" value={text} placeholder="DD Mon YYYY"
-      autoComplete="off" required={required} readOnly={readOnly} disabled={disabled}
+      autoComplete="off" data-unparsed-date={validate && !!text.trim() && !day || undefined} required={required} readOnly={readOnly} disabled={disabled}
       aria-invalid={!!error || undefined} aria-describedby={id && error ? `${id}-error` : undefined}
+      {...accessibility}
       onChange={event => {
         if (validate) event.currentTarget.setCustomValidity(errorFor(event.target.value) ?? "");
         onChange(event.target.value);
@@ -44,7 +46,7 @@ export function ReadableDateInput({ id, label, calendarLabel, text, min, max, re
 }
 
 /** Visible text is formatted for humans. Parent forms keep the date-only ISO value. */
-export function DateInput({ value, onChange, label = "Date", ...props }: Bounds & {
+export function DateInput({ value, onChange, label = "Date", ...props }: Bounds & FieldAccessibility & {
   value: string; onChange: (day: string) => void; label?: string; error?: string;
 }) {
   const [draft, setDraft] = useState<{ from: string; day: string; text: string } | null>(null);

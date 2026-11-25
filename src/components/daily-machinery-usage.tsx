@@ -19,6 +19,7 @@ import {
   machineryUsageUnitLabel as unitLabel, recordedMachineryUsage, savedMachineryUsageUnit,
   type MachineryUsageDraft, type MachineryUsageUnit,
 } from "@/lib/machinery-usage";
+import { FieldValidationError } from "@/lib/schema-fields";
 import { useStore } from "./store";
 import { DashboardStandingDateRange, openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
@@ -30,7 +31,7 @@ import { SmartSelect } from "./smart-select";
 import { useDailyMachineryFleet } from "./use-daily-machinery-fleet";
 import { useSiteMachineRecords } from "./use-site-machine-records";
 import { MachineIdentity, machineTypeColumn } from "./machine-register-columns";
-import { Badge, Button, Confirm, Field, Modal, SearchInput, Table } from "./ui";
+import { Badge, Button, Confirm, Field, focusInvalidField, Modal, ModalDismiss, SearchInput, Table } from "./ui";
 
 type DaySheet = { id: string; date: string; rows: ReturnType<typeof machineryUsageEntries>; focusRecordId?: string };
 const quantityLabel = (value?: string) => value?.trim() && Number.isFinite(Number(value)) ? number(Number(value), 6) : "—";
@@ -240,7 +241,8 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
 }) {
   const { db, mode, supabase, selection, saveOperationalRecord, refreshCloudDomain } = useStore();
   const definition = defaultMetricConfiguration(db, projectId, MACHINERY_USAGE_METRIC);
-  const [date, setDate] = useState(sheet?.date ?? initialDate ?? businessDay());
+  const [openedDate] = useState(() => sheet?.date ?? initialDate ?? businessDay());
+  const [date, setDate] = useState(openedDate);
   const machines = fleet.machines;
   const fleetUnavailable = fleet.loading || Boolean(fleet.error);
   const available = useMemo(() => machineryUsageDrafts(db, projectId, date, machines), [db, projectId, date, machines]);
@@ -248,9 +250,12 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
   const initialDraft = sheet ? available.find(row => row.saved && row.machineId === focusMachineId)
     ?? available.find(row => row.saved) ?? blankRow() : blankRow();
   const draft = editedDraft ?? initialDraft;
-  const [error, setError] = useState("");
+  const changed = date !== openedDate || draft.machineId !== initialDraft.machineId ||
+    draft.unit !== initialDraft.unit || draft.opening !== initialDraft.opening || draft.closing !== initialDraft.closing;
+  const [error, setError] = useState<Error | null>(null);
   const [saving, setSaving] = useState(false);
   const pendingId = useRef(newId());
+  const submitting = useRef(false);
   const openingRef = useRef<HTMLInputElement>(null);
   const entryWindow = useEntryWindow(draft.saved);
   const duplicate = !sheet && draft.saved;
@@ -259,13 +264,17 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
   const invalidClosing = draft.opening.trim() && draft.closing.trim() &&
     Number.isFinite(Number(draft.opening)) && Number.isFinite(Number(draft.closing)) &&
     Number(draft.closing) < Number(draft.opening);
+  const fieldError = error instanceof FieldValidationError && ["unit", "opening", "closing"].includes(error.fieldId) ? error : undefined;
+  const errorFor = (fieldId: string) => fieldError?.fieldId === fieldId ? fieldError.message : undefined;
   const update = (changes: Partial<MachineryUsageDraft>) => {
     setDraft(current => ({ ...(current ?? initialDraft), ...changes }));
-    setError("");
+    setError(null);
   };
-  async function save(event: React.FormEvent) {
+  async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || fleetUnavailable) return;
+    if (submitting.current || fleetUnavailable) return;
+    const form = event.currentTarget;
+    setError(null);
     try {
       entryWindow.check(date);
       if (!draft.machineId) throw new Error("Select a machine.");
@@ -278,6 +287,7 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
         definition: draft.saved?.definition ?? definition, date, values,
         createdAt: draft.saved?.createdAt ?? now, updatedAt: now,
       };
+      submitting.current = true;
       setSaving(true);
       try {
         await saveOperationalRecord("defaultTrackingEntries", record);
@@ -298,30 +308,34 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
       onClose();
       if (mode === "supabase") refreshCloudDomain("customTracking");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save usage.");
-    } finally { setSaving(false); }
+      setError(cause instanceof Error ? cause : new Error("Could not save usage."));
+      if (cause instanceof FieldValidationError) focusInvalidField(form);
+    } finally {
+      submitting.current = false;
+      setSaving(false);
+    }
   }
   return <Modal open title={sheet ? "Edit usage" : "Record usage"} description="* Required"
-    onClose={onClose} onBeforeClose={() => !saving} className="machinery-entry-modal"
+    onClose={onClose} onBeforeClose={() => !submitting.current} hasUnsavedChanges={changed} className="machinery-entry-modal"
     initialFocusRef={focusMachineId ? openingRef : undefined}>
     {fleetUnavailable ? <>
       {fleet.loading
         ? <p className="hint" role="status">Loading the site fleet…</p>
         : <p className="info-note" role="alert">The site fleet could not be loaded. {fleet.error}</p>}
       <div className="form-actions">
-        <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+        <ModalDismiss><Button type="button" variant="secondary">Cancel</Button></ModalDismiss>
         {fleet.error && <Button type="button" onClick={fleet.retry}>Retry</Button>}
       </div>
     </> : <form onSubmit={save} className="record-form machinery-entry-form">
       <EntryWindowNotice record={draft.saved} date={date} />
-      <div className="machinery-entry-fields">
+      <fieldset className="machinery-entry-fields entry-window-fields" disabled={saving}>
         <Field label="Date" required><DateInput value={date} required {...entryWindow.dateProps} readOnly={!!sheet || entryWindow.dateProps.readOnly}
-          onChange={day => { setDate(day); setDraft(blankRow()); pendingId.current = newId(); setError(""); }} /></Field>
+          onChange={day => { setDate(day); setDraft(blankRow()); pendingId.current = newId(); setError(null); }} /></Field>
         <div className="machine-selection-field"><Field label="Machine" required><SmartSelect value={draft.machineId} disabled={!!sheet}
           onChange={event => {
             const selected = available.find(machine => machine.machineId === event.target.value);
             setDraft(selected ? { ...selected, status: "Used", method: "Meter readings" } : blankRow());
-            pendingId.current = newId(); setError("");
+            pendingId.current = newId(); setError(null);
           }}><option value="">Select machine</option>
           {machines.filter(machine => machine.status === "Active" || machine.id === draft.machineId)
             .map(machine => <option key={machine.id} value={machine.id}>{machine.name}</option>)}
@@ -330,19 +344,19 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
         </SmartSelect></Field>
         {draft.machineId && <small className="machine-type-caption" aria-live="polite">{machineTypeField.title}: {machineType(draft.machineId)}</small>}
         </div>
-        {draft.machineId && !machineryUsageUnitIsLocked(draft) && <Field className="machinery-entry-unit" label="Meter unit" required>
+        {draft.machineId && !machineryUsageUnitIsLocked(draft) && <Field className="machinery-entry-unit" label="Meter unit" required error={errorFor("unit")}>
           <SmartSelect value={draft.unit} onChange={event => update({ unit: event.target.value as MachineryUsageUnit })}>
             <option value="">Select unit</option><option value="Hours">Hours</option><option value="Kilometres">Kilometres</option>
           </SmartSelect></Field>}
-        <Field label={`Opening meter${draft.unit ? ` (${unitLabel(draft.unit)})` : ""}`} required>
+        <Field label={`Opening meter${draft.unit ? ` (${unitLabel(draft.unit)})` : ""}`} required error={errorFor("opening")}>
           <input ref={openingRef} type="number" min="0" step="any" inputMode="decimal" value={draft.opening}
             onChange={event => update({ opening: event.target.value, method: "Meter readings" })} /></Field>
-        <Field label={`Closing meter${draft.unit ? ` (${unitLabel(draft.unit)})` : ""}`} required>
+        <Field label={`Closing meter${draft.unit ? ` (${unitLabel(draft.unit)})` : ""}`} required
+          error={errorFor("closing") ?? (invalidClosing ? "Closing meter must be greater than or equal to opening meter." : undefined)}>
           <input type="number" min="0" step="any" inputMode="decimal" value={draft.closing}
             onChange={event => update({ closing: event.target.value, method: "Meter readings" })} />
-          {invalidClosing && <small className="machinery-entry-error" role="alert">Closing meter must be greater than or equal to opening meter.</small>}
         </Field>
-      </div>
+      </fieldset>
       {draft.machineId && <PreviousMeterReading projectId={projectId} machineId={draft.machineId} date={date} unit={draft.unit} />}
       {draft.saved && <>{machineIdentity(machines.find(machine => machine.id === draft.machineId), draft.machineName).recordedName &&
         <small className="machine-recorded-name">Recorded as {draft.machineName}</small>}
@@ -354,8 +368,8 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
       {!machines.some(machine => machine.status === "Active") && !sheet && <p className="hint">No active machines. Add machines in Machinery before recording usage.</p>}
       <div className="machinery-form-result" aria-live="polite"><strong>Calculated usage</strong>
         <output>{meterUsage === null || !draft.unit ? "—" : `${number(meterUsage, 6)} ${unitLabel(draft.unit)}`}</output></div>
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button>
+      {error && !fieldError && <p className="form-error" role="alert">{error.message}</p>}
+      <div className="form-actions"><ModalDismiss><Button type="button" variant="secondary" disabled={saving}>Cancel</Button></ModalDismiss>
         <Button type="submit" disabled={saving || !!duplicate || !draft.machineId || entryWindow.isDateLocked(date)}>{saving ? "Saving…" : sheet ? "Save changes" : "Save usage"}</Button></div>
     </form>}
   </Modal>;

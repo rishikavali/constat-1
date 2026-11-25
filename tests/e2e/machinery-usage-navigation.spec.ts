@@ -89,6 +89,7 @@ test("saved usage remains usable while the fleet loads and after a fleet error",
   await picker.selectOption({ label: "QA mixer" });
   await expect(picker).toHaveValue(machineId);
   await add.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("alertdialog", { name: "Unsaved changes" }).getByRole("button", { name: "Discard changes" }).click();
   await expect(add).toBeHidden();
   await row.getByRole("button", { name: /View QA mixer usage/ }).click();
   await view.getByRole("button", { name: "Edit record", exact: true }).click();

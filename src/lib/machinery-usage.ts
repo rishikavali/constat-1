@@ -2,6 +2,7 @@ import type { Database } from "./models";
 import type { VersionedTrackingEntry } from "./versioned-tracking";
 import { projectVersionedEntries } from "./versioned-tracking";
 import { machineIdentity, siteMachineRecords } from "./machine-register";
+import { FieldValidationError } from "./schema-fields";
 
 export const MACHINERY_USAGE_METRIC = "daily-machinery-usage";
 export type MachineryUsageUnit = "Hours" | "Kilometres";
@@ -107,25 +108,26 @@ export function machineryUsageValues(draft: MachineryUsageDraft, date: string): 
   const savedUnit = draft.saved && savedMachineryUsageUnit(draft.saved);
   if (draft.saved?.values.status === "Used" && savedUnit !== "Hours" && savedUnit !== "Kilometres")
     throw new Error("This historical record cannot be edited without changing its original meter unit.");
-  if (!draft.unit) throw new Error(`Choose Hours or Kilometres for ${draft.machineName}.`);
+  if (!draft.unit) throw new FieldValidationError("unit", `Choose Hours or Kilometres for ${draft.machineName}.`);
   if ((savedUnit === "Hours" || savedUnit === "Kilometres") && draft.unit !== savedUnit)
     throw new Error(`Preserve the saved ${savedUnit} unit for ${draft.machineName}.`);
   if (savedUnit !== "Hours" && savedUnit !== "Kilometres" && draft.configuredUnit && draft.unit !== draft.configuredUnit)
     throw new Error(`Use ${draft.configuredUnit} for ${draft.machineName}.`);
-  const numeric = (value: string, label: string) => {
-    if (!value.trim()) throw new Error(`${label} is required for ${draft.machineName}.`);
+  const numeric = (fieldId: "opening" | "closing" | "quantity", label: string) => {
+    const value = draft[fieldId];
+    if (!value.trim()) throw new FieldValidationError(fieldId, `${label} is required for ${draft.machineName}.`);
     const parsed = Number(value);
-    if (!Number.isFinite(parsed) || parsed < 0) throw new Error(`${label} must be zero or greater for ${draft.machineName}.`);
+    if (!Number.isFinite(parsed) || parsed < 0) throw new FieldValidationError(fieldId, `${label} must be zero or greater for ${draft.machineName}.`);
     return parsed;
   };
   if (draft.method === "Meter readings") {
-    const opening = numeric(draft.opening, "Opening reading");
-    const closing = numeric(draft.closing, "Closing reading");
-    if (closing < opening) throw new Error(`Closing meter must be greater than or equal to opening meter for ${draft.machineName}.`);
+    const opening = numeric("opening", "Opening reading");
+    const closing = numeric("closing", "Closing reading");
+    if (closing < opening) throw new FieldValidationError("closing", `Closing meter must be greater than or equal to opening meter for ${draft.machineName}.`);
     const quantity = calculatedMeterUsage(String(opening), String(closing))!;
     return { ...common, method: draft.method, unit: draft.unit, opening: String(opening), closing: String(closing), quantity: String(quantity) };
   }
-  const quantity = numeric(draft.quantity, "Usage");
+  const quantity = numeric("quantity", "Usage");
   return { ...common, method: "Direct entry", unit: draft.unit, opening: "", closing: "", quantity: String(quantity) };
 }
 

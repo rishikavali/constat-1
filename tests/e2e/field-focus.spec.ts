@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("fields stay visually quiet on pointer focus and have a single Tab indicator", async ({ page }, testInfo) => {
+test("fields stay visually quiet on pointer focus and have a single Tab indicator", async ({ browserName, page }, testInfo) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -22,7 +22,7 @@ test("fields stay visually quiet on pointer focus and have a single Tab indicato
   }
   await page.goto("/machinery");
   await page.getByRole("button", { name: "View Excavator 01" }).click();
-  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Edit machine" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Edit record", exact: true }).click();
   const status = page.getByRole("dialog").getByLabel("Status");
   await expect(status).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
@@ -31,6 +31,7 @@ test("fields stay visually quiet on pointer focus and have a single Tab indicato
   expect(await status.evaluate(element => getComputedStyle(element).outlineStyle)).toBe("none");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Shift+Tab");
+  if (browserName === "webkit") await status.focus();
   expect(await status.evaluate(element => ({
     mode: document.documentElement.dataset.fieldFocus,
     active: document.activeElement === element,

@@ -1,7 +1,7 @@
 "use client";
 
 import { DateInput } from "./date-input";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRegisterNavigation } from "./register-navigation";
 import { Camera, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -108,13 +108,21 @@ function ExpenseEntryForm({ record, projectId, companyId, onClose }: {
   const { mode, supabase, saveOperationalRecord } = useStore();
   const entryWindow = useEntryWindow(record);
   const [id] = useState(() => record?.id ?? newId());
-  const [date, setDate] = useState(record?.date ?? businessDay());
-  const [amount, setAmount] = useState(record ? String(record.amount) : "");
-  const [description, setDescription] = useState(record?.description ?? "");
-  const [photo, setPhoto] = useState(record?.photo ?? "");
+  const [initial] = useState(() => ({
+    date: record?.date ?? businessDay(),
+    amount: record ? String(record.amount) : "",
+    description: record?.description ?? "",
+    photo: record?.photo ?? "",
+  }));
+  const [date, setDate] = useState(initial.date);
+  const [amount, setAmount] = useState(initial.amount);
+  const [description, setDescription] = useState(initial.description);
+  const [photo, setPhoto] = useState(initial.photo);
+  const changed = date !== initial.date || amount !== initial.amount || description !== initial.description || photo !== initial.photo;
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadError, setUploadError] = useState("");
+  const uploadErrorId = useId();
   const [saveError, setSaveError] = useState("");
   const mounted = useRef(false);
   const uploadingNow = useRef(false);
@@ -196,7 +204,7 @@ function ExpenseEntryForm({ record, projectId, companyId, onClose }: {
   }
 
   return <Modal open title={record ? "Edit expense" : "Record expense"} className="daily-expense-modal"
-    onBeforeClose={() => !savingNow.current && !uploadingNow.current} onClose={onClose}>
+    onBeforeClose={() => !savingNow.current && !uploadingNow.current} hasUnsavedChanges={changed} onClose={onClose}>
     <form className="record-form daily-expense-form" onSubmit={save}>
       {entryWindow.messageForDate(date) && <p className="hint" role="status">{entryWindow.messageForDate(date)}</p>}
       <fieldset className="form-fields entry-window-fields" disabled={entryWindow.locked || saving}>
@@ -215,10 +223,11 @@ function ExpenseEntryForm({ record, projectId, companyId, onClose }: {
             <Camera aria-hidden="true" size={17} />
             <span>{uploading ? "Uploading bill…" : photo ? "Replace bill" : "Take a photo or upload a bill"}</span>
             <input aria-label="Bill photo or PDF" type="file" accept="image/*,application/pdf,.pdf" disabled={uploading}
+              aria-invalid={!!uploadError || undefined} aria-describedby={uploadError ? uploadErrorId : undefined}
               onChange={event => { void attach(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
           </span>
           {photo && !uploading && <small className="hint" role="status">Bill ready</small>}
-          {uploadError && <small className="field-error" role="alert">{uploadError}</small>}
+          {uploadError && <small id={uploadErrorId} className="field-error" role="alert">{uploadError}</small>}
         </Field>
       </fieldset>
       {saveError && <p className="error-message" role="alert">{saveError}</p>}

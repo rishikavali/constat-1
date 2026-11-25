@@ -12,6 +12,14 @@ export function sameDraft(left: unknown, right: unknown): boolean {
   return JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
 }
 
+const enteredValues = (values: Record<string, unknown> | undefined) => Object.fromEntries(
+  Object.entries(values ?? {}).filter(([, value]) => value !== "" && value !== undefined),
+);
+
+export function fieldValuesChanged(draft: Record<string, unknown>, saved?: Record<string, unknown>): boolean {
+  return !sameDraft(enteredValues(draft), enteredValues(saved));
+}
+
 export function sameAccessIds(left: string[], right: string[]): boolean {
   return sameDraft([...new Set(left)].sort(), [...new Set(right)].sort());
 }
@@ -27,14 +35,11 @@ export function attendanceChanged(
   draft: Record<string, AttendanceValue>,
   saved: AttendanceValue[],
 ): boolean {
-  const cleanValues = (values: Record<string, unknown> | undefined) => Object.fromEntries(
-    Object.entries(values ?? {}).filter(([, value]) => value !== "" && value !== undefined),
-  );
   return Object.entries(draft).some(([id, value]) => {
     const original = saved.find(row => row.employeeId === id);
     return !sameDraft(
-      { status: value.status, notes: value.notes ?? "", trackingValues: cleanValues(value.trackingValues) },
-      { status: original?.status, notes: original?.notes ?? "", trackingValues: cleanValues(original?.trackingValues) },
+      { status: value.status, notes: value.notes ?? "", trackingValues: enteredValues(value.trackingValues) },
+      { status: original?.status, notes: original?.notes ?? "", trackingValues: enteredValues(original?.trackingValues) },
     );
   });
 }

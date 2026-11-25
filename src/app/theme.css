@@ -982,6 +982,18 @@ body:has(.tracking-shell) .modal-heading { margin-bottom: 16px; }
 body:has(.tracking-shell) .modal .form-fields { gap: 12px; }
 body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 12px; }
 
+.record-entry-modal :is(.field, .modal-heading > div) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.modal.custom-record-entry-modal,
+.custom-record-entry-modal .record-form { display: flex; flex-direction: column; min-height: 0; }
+.modal.custom-record-entry-modal { overflow: hidden; }
+.custom-record-entry-modal .modal-heading,
+body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-actions { flex: 0 0 auto; }
+.custom-record-entry-fields { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1px; }
+body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-actions { position: static; padding-bottom: 0; }
+
 @media (max-width: 700px) {
   .modal {
     top: var(--dialog-visible-center-y, 50%);
@@ -992,6 +1004,7 @@ body:has(.tracking-shell) .modal .form-actions { margin-top: 18px; padding-top: 
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
+  .record-entry-modal .modal-heading > .icon-button { min-width: 44px; min-height: 44px; }
   .modal :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
     font-size: 16px;
   }

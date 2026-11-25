@@ -5,7 +5,9 @@ import { labourRegisterColumns } from "./records";
 import { machineRegisterColumns, machineTypeColumn } from "./machine-register-columns";
 import { machineRegisterValue, machineTypeField } from "@/lib/machine-register";
 import { useSiteMachineRecords } from "./use-site-machine-records";
-import { useState } from "react";
+import { FieldValidationError } from "@/lib/schema-fields";
+import { fieldValuesChanged } from "@/lib/unsaved-changes";
+import { useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { replaceRegisterQuery, useRegisterNavigation } from "./register-navigation";
 import { toast } from "sonner";
@@ -34,7 +36,7 @@ import { canWrite } from "@/lib/permissions";
 import { defaultTrackingCatalog } from "@/lib/default-tracking";
 import type { Collection, EmployeeType } from "@/lib/models";
 import { useStore } from "./store";
-import { Badge, Button, Modal, ModalDismiss, SearchInput, Table } from "./ui";
+import { Badge, Button, focusInvalidField, Modal, ModalDismiss, SearchInput, Table } from "./ui";
 import { relationName } from "./operation-config";
 import { RecordViewActions } from "./record-view-actions";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
@@ -334,7 +336,7 @@ export function VersionedEntryForm({
   const [definition] = useState(
       () => record?.definition ?? defaultMetricConfiguration(db, projectId, id),
     ),
-    [values, setValues] = useState<TrackingValues>(
+    [initialValues] = useState<TrackingValues>(() =>
       record?.values ??
         {
           ...Object.fromEntries(
@@ -347,10 +349,12 @@ export function VersionedEntryForm({
           ...(employeeType && definition.parameters.some(p => p.id === "status" && p.dataType === "text") ? { status: "Active" } : {}),
         },
     ),
-    [error, setError] = useState(""),
+    [values, setValues] = useState(initialValues),
+    [error, setError] = useState<Error | null>(null),
     [saving, setSaving] = useState(false),
     [busyCount, setBusyCount] = useState(0),
     [entryId] = useState(() => record?.id ?? newId());
+  const submitting = useRef(false);
   const workDate = definition.parameters.some(p => p.id === "date" && p.dataType === "date") && values.date ? values.date : record?.date ?? businessDay();
   const machineId = values.machineId ?? "";
   const machine = id === "diesel" ? db.machines.find((row) => row.projectId === projectId && row.id === machineId) : undefined;
@@ -400,11 +404,18 @@ export function VersionedEntryForm({
       </>;
     return null;
   };
-  async function save(event: React.FormEvent) {
+  const entryParameters = effectiveEntryParameters(definition, values).filter(p =>
+    (id !== "diesel" || !["photo", "billPhoto", "notes"].includes(p.id)) &&
+    !(employeeType && p.id === "employeeType" && p.dataType === "text" && values.employeeType));
+  const fieldError = error instanceof FieldValidationError && entryParameters.some(field => field.id === error.fieldId) ? error : undefined;
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
+    if (submitting.current || busyCount > 0) return;
+    const form = event.currentTarget;
+    submitting.current = true;
     setSaving(true);
-    setError("");
+    setError(null);
     try {
       window.check(workDate);
       validateVersionedValues(definition, values);
@@ -428,8 +439,13 @@ export function VersionedEntryForm({
       toast.success("Record saved.");
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save entry.");
+      const failure = e instanceof Error ? e : new Error("Could not save entry.");
+      const validation = materialLayout && /^Insufficient stock\b/i.test(failure.message)
+        ? new FieldValidationError("quantity", failure.message) : failure;
+      setError(validation);
+      if (validation instanceof FieldValidationError) focusInvalidField(form);
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   }
@@ -437,6 +453,8 @@ export function VersionedEntryForm({
     <Modal
       open
       onClose={onClose}
+      onBeforeClose={() => !submitting.current && busyCount === 0}
+      hasUnsavedChanges={fieldValuesChanged(values, initialValues)}
       title={title ?? (id === "diesel" ? record ? "Edit diesel entry" : "Record diesel" : `${record ? "Edit" : "Add"} ${definition.name}`)}
       description={id === "diesel" || id === "machinery" ? "* Required" : record ? "This record keeps its original fields and units." : "Saved changes apply only to this site."}
       className={materialLayout ? "compact-entry-modal material-entry-modal" : compactTarget ? `compact-entry-modal${id === "diesel" || id === "machinery" ? " machinery-entry-modal" : ""}` : undefined}
@@ -450,12 +468,11 @@ export function VersionedEntryForm({
             workDateProps={window.dateProps}
             config={{
               ...definition,
-              parameters: effectiveEntryParameters(definition, values).filter(p =>
-                (id !== "diesel" || !["photo", "billPhoto", "notes"].includes(p.id)) &&
-                !(employeeType && p.id === "employeeType" && p.dataType === "text" && values.employeeType)),
+              parameters: entryParameters,
             }}
             values={values}
-            onChange={setValues}
+            onChange={next => { setValues(next); setError(null); }}
+            fieldError={fieldError}
             isNew
             materialEntry={materialLayout && supportsStock}
             labelOverrides={id === "diesel"
@@ -469,9 +486,9 @@ export function VersionedEntryForm({
           <div><strong>Total amount</strong>{dieselTotal !== null && <small>{number(Number(values.litres))} L × ₹{number(Number(values.costPerLitre))}/L</small>}</div>
           <output>{dieselTotal === null ? "—" : `₹${number(dieselTotal, 2)}`}</output>
         </div>}
-        {error && (
+        {error && !fieldError && (
           <p role="alert" className="form-error">
-            {error}
+            {error.message}
           </p>
         )}
         <div className="form-actions">

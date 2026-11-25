@@ -3,7 +3,7 @@ import { DateInput } from "./date-input";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { businessDay, entryTimeError, entryWindowLocked } from "@/lib/entry-edit-window";
 import { projectVersionedEntries, recordDefinition, validateVersionedValues } from "@/lib/versioned-tracking";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, Save, Trash2, Plus, ArrowLeft } from "lucide-react";
@@ -20,7 +20,7 @@ import { attendanceDays, type AttendanceDay } from "@/lib/attendance-days";
 import { savedAttendanceMarks } from "@/lib/attendance-overview";
 import { useStore } from "./store";
 import { attendanceChanged } from "@/lib/unsaved-changes";
-import { Badge, Button, Confirm, Empty, Field, Modal, PageHeading, SearchInput, Stat, Table, UnsavedChangesPrompt } from "./ui";
+import { Badge, Button, Confirm, Empty, Field, Modal, ModalDismiss, PageHeading, SearchInput, Stat, Table, UnsavedChangesPrompt } from "./ui";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { RecordViewActions } from "./record-view-actions";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
@@ -197,7 +197,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
         onCancel={requestMarkClose}
         onDirtyChange={setMarkDirty}
         onBusyChange={setMarkBusy}
-        dateControl={<div className="attendance-date-field"><DateInput label="Attendance date" required value={date} onChange={next => {
+        dateControl={<div className="attendance-date-field"><DateInput label="Attendance date" required value={date} disabled={markBusy} onChange={next => {
           if (!next || next === date) return;
           if (markDirty) setPendingDismiss({ kind: "date", date: next });
           else setDate(next);
@@ -220,6 +220,7 @@ function IndividualAttendanceRecord({ date, employeeName, entry, editable, onClo
   const [status, setStatus] = useState(entry?.status ?? "Present");
   const [notes, setNotes] = useState(entry?.notes ?? "");
   const [saving, setSaving] = useState(false);
+  const submitting = useRef(false);
   const [error, setError] = useState("");
   const window = useEntryWindow(entry, !!entry && editable);
   const title = `${employeeName} · ${displayDate(date)}`;
@@ -230,7 +231,8 @@ function IndividualAttendanceRecord({ date, employeeName, entry, editable, onClo
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    if (!entry || !editable || saving) return;
+    if (!entry || !editable || submitting.current) return;
+    submitting.current = true;
     setSaving(true);
     setError("");
     try {
@@ -250,12 +252,14 @@ function IndividualAttendanceRecord({ date, employeeName, entry, editable, onClo
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not save attendance.");
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   }
 
   if (editing && entry) return <Modal open title={`Edit attendance · ${employeeName}`} description={displayDate(date)}
-    onClose={() => setEditing(false)} onBeforeClose={() => !saving}>
+    onClose={() => setEditing(false)} onBeforeClose={() => !submitting.current}
+    hasUnsavedChanges={status !== entry.status || notes !== (entry.notes ?? "")}>
     <form className="record-form" onSubmit={save}>
       <EntryWindowNotice record={entry} date={date} />
       <fieldset disabled={window.locked || saving} className="metric-form-fields">
@@ -269,7 +273,7 @@ function IndividualAttendanceRecord({ date, employeeName, entry, editable, onClo
       </fieldset>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="form-actions">
-        <Button type="button" variant="secondary" disabled={saving} onClick={() => setEditing(false)}>Cancel</Button>
+        <ModalDismiss><Button type="button" variant="secondary" disabled={saving}>Cancel</Button></ModalDismiss>
         <Button type="submit" disabled={saving || window.locked}>{saving ? "Saving…" : "Save changes"}</Button>
       </div>
     </form>
@@ -351,6 +355,10 @@ function DailyAttendance({
   >({});
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [markValidation, setMarkValidation] = useState(false);
+  const submitting = useRef(false);
+  const attendanceFieldId = useId();
+  const markId = (employeeId: string) => `${attendanceFieldId}-${employeeId}`;
   const config=recordDefinition(db.attendance.find(row=>row.projectId===projectId&&row.date===date)??{},defaultMetricConfiguration(db,projectId,"attendance"));
   const legacyOnly=useLegacyHistory();
   const saved = db.attendance.filter(
@@ -379,19 +387,23 @@ function DailyAttendance({
   const absent = employees.filter((e) => get(e.id)?.status === "Absent").length;
   const marked = present + absent;
   async function save() {
+    if (submitting.current || readOnly || !hasEditable) return;
     const entries = employees.map((e) => ({
       employeeId: e.id,
       status: get(e.id)?.status,
       notes: get(e.id)?.notes ?? "",
       trackingValues: get(e.id)?.trackingValues ?? {},
     }));
-    if (entries.some((e) => !e.status)) {
-      toast.error("Mark Present or Absent for every employee before saving.");
+    const unmarked = entries.find(entry => !entry.status);
+    if (unmarked) {
+      setMarkValidation(true);
+      requestAnimationFrame(() => document.getElementById(markId(unmarked.employeeId))?.querySelector<HTMLButtonElement>("button:enabled")?.focus());
       return;
     }
-    if (busy || readOnly || !hasEditable) return;
+    setMarkValidation(false);
     try {for(const entry of entries)validateDefaultValues(recordDefinition(saved.find(row=>row.employeeId===entry.employeeId)??{},config),entry.trackingValues,!saved.some(row=>row.employeeId===entry.employeeId));}
     catch(e){toast.error(e instanceof Error?e.message:"Check the additional fields.");return;}
+    submitting.current = true;
     setBusy(true);
     try {
       if (window.employee) for (const entry of entries) {
@@ -417,6 +429,7 @@ function DailyAttendance({
         e instanceof Error ? e.message : "Could not save attendance.",
       );
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -451,7 +464,7 @@ function DailyAttendance({
           </p>
           <Button
             variant="secondary"
-            disabled={!hasEditable}
+            disabled={busy || !hasEditable}
             onClick={() =>
               setDraft(
                 Object.fromEntries(
@@ -469,15 +482,17 @@ function DailyAttendance({
         </div>
         <AttendanceEmployeeTable people={employees} attendance={e => <>
               <div
+                id={markId(e.id)}
                 className="attendance-toggle"
                 role="group"
+                aria-describedby={markValidation && !get(e.id)?.status ? `${markId(e.id)}-error` : undefined}
                 aria-label={`Attendance for ${e.name}`}
               >
                 {(["Present", "Absent"] as const).map((status) => (
                   <button
                     key={status}
                     type="button"
-                    disabled={rowLocked(e.id)}
+                    disabled={busy || rowLocked(e.id)}
                     aria-pressed={get(e.id)?.status === status}
                     data-attendance-status={status.toLowerCase()}
                     onClick={() => setDraft(current => {
@@ -491,19 +506,20 @@ function DailyAttendance({
                   </button>
                 ))}
               </div>
+              {markValidation && !get(e.id)?.status && <small className="field-error" id={`${markId(e.id)}-error`}>Choose Present or Absent.</small>}
               <EntryWindowNotice record={saved.find(row => row.employeeId === e.id)} date={date} />
           </>} notes={e => {
             const original = saved.find(row => row.employeeId === e.id);
             const definition = recordDefinition(original ?? {}, config);
             return <>
-              <input disabled={rowLocked(e.id)} aria-label={`Notes for ${e.name}`} placeholder="Add a note…"
+              <input disabled={busy || rowLocked(e.id)} aria-label={`Notes for ${e.name}`} placeholder="Add a note…"
                 value={get(e.id)?.notes ?? ""} maxLength={2000} onChange={event => {
                   const current = get(e.id);
                   if (!current) { toast.error("Choose Present or Absent first."); return; }
                   const notes = event.target.value;
                   setDraft(previous => ({ ...previous, [e.id]: { ...current, notes } }));
                 }} />
-              {defaultExtraParameters(definition).length > 0 && <fieldset disabled={rowLocked(e.id)} className="attendance-additional-fields">
+              {defaultExtraParameters(definition).length > 0 && <fieldset disabled={busy || rowLocked(e.id)} className="attendance-additional-fields">
                 <DefaultTrackingFields config={definition} prefix={`${e.name} · `} values={get(e.id)?.trackingValues ?? {}} isNew={!original} onChange={values => {
                   const current = get(e.id);
                   if (!current) { toast.error("Choose Present or Absent first."); return; }
@@ -515,7 +531,7 @@ function DailyAttendance({
         <div className="attendance-footer">
           <span className="attendance-marked-count">{marked} of {employees.length} marked</span>
           {saved.length > 0 && (
-            <Button disabled={readOnly || saved.some(row => rowLocked(row.employeeId))} variant="ghost" onClick={() => setConfirm(true)}>
+            <Button disabled={busy || readOnly || saved.some(row => rowLocked(row.employeeId))} variant="ghost" onClick={() => setConfirm(true)}>
               <Trash2 size={15} />
               Clear day
             </Button>

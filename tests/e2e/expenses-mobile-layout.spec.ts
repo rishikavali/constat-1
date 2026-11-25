@@ -32,7 +32,7 @@ test("mobile expense register keeps bills, legacy details and period-filtered to
   await page.getByRole("button", { name: "Open bill" }).click();
   const bill = page.getByRole("dialog", { name: "Expense bill" });
   await expect(bill.getByAltText("Expense bill")).toBeVisible();
-  await bill.getByRole("button", { name: "Close" }).click();
+  await bill.locator(".modal-heading").getByRole("button", { name: "Close", exact: true }).click();
   const oldRow = table.getByRole("row", { name: /Old transport expense/ });
   await expect(oldRow.getByRole("cell").nth(4)).toHaveText("—");
   await oldRow.getByRole("button", { name: "View expense SITE-0003" }).press("Enter");
@@ -72,9 +72,9 @@ test("recording without categories requires a valid bill and keeps the draft on 
   await expect(save).toBeDisabled();
   await form.getByLabel("Amount (₹)").fill("1200.50");
   await expect(save).toBeDisabled();
-  const bill = form.getByLabel("Bill photo", { exact: true });
+  const bill = form.getByLabel("Bill photo or PDF", { exact: true });
   await bill.setInputFiles({ name: "broken.png", mimeType: "image/png", buffer: Buffer.from("bad photo") });
-  await expect(form.getByRole("alert")).toContainText("retry");
+  await expect(form.getByRole("alert")).toContainText("Choose a different photo.");
   await expect(form.getByLabel("Amount (₹)")).toHaveValue("1200.50");
   await expect(form.getByLabel("Description")).toHaveValue("Centring crew travel");
   await expect(save).toBeDisabled();

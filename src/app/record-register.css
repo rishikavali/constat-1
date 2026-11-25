@@ -111,4 +111,5 @@
   #main-content .record-table-frame .workspace-table:has(thead th:nth-child(5)) { min-width: 430px; }
   #main-content .record-table-frame .workspace-table:has(thead th:nth-child(6)) { min-width: 590px; }
   #main-content .record-table-frame > .pagination, .record-table-frame > .pagination { padding: 8px 10px; }
+  .record-table-frame > .pagination .btn { min-width: 40px; min-height: 40px; }
 }

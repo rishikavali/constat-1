@@ -54,9 +54,8 @@ test("configured columns, historical units, View, Edit and shared period stay us
   await expect(page.getByRole("dialog")).not.toContainText("Moisture (%)");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await rows.first().getByRole("button", { name: /^Actions for / }).click();
-  await expect(page.getByRole("menuitem", { name: "Delete" })).toHaveCount(0);
-  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await rows.first().getByRole("button", { name: /^View / }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Edit record" }).click();
   await expect(page.getByRole("dialog", { name: /^Edit Moisture reading record/ })).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await setReportingPreset(page, "Today");
@@ -74,7 +73,18 @@ test("configured columns, historical units, View, Edit and shared period stay us
 test("earlier Daily Work records use compact actions and date selection", async ({ page }) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Work Log", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.evaluate(() => {
+    const key = "constat.database.v1";
+    const db = JSON.parse(localStorage.getItem(key)!);
+    const projectId = db.projects[0].id;
+    const stamp = new Date().toISOString();
+    db.workLogs.push({ id: "qa-earlier-work", projectId, createdAt: stamp, updatedAt: stamp,
+      date: stamp.slice(0, 10), activityId: "activity-earthwork", location: "QA test area",
+      quantity: 25, unit: "m³", description: "QA historical excavation", status: "Ongoing", notes: "" });
+    localStorage.setItem(key, JSON.stringify(db));
+  });
+  await page.goto("/work-log");
   await page.getByRole("link", { name: "Earlier Daily Work records" }).click();
   const period = reportingDateTrigger(page);
   await expect(period).toBeVisible();
@@ -84,19 +94,19 @@ test("earlier Daily Work records use compact actions and date selection", async 
   const row = page.locator(".daily-work-record-table tbody tr").first();
   await expect(row).toBeVisible();
   await row.getByRole("button", { name: /^View / }).click();
-  await expect(page.getByRole("dialog", { name: "Work entry details" })).toBeVisible();
+  const details = page.getByRole("dialog", { name: /^Work Entry ·/ });
+  await expect(details).toContainText("Quantity");
+  await expect(details.getByRole("button", { name: "Edit record" })).toBeVisible();
+  await expect(details.getByRole("button", { name: "Delete record" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await row.getByRole("button", { name: /^Actions for / }).click();
-  await expect(page.getByRole("menuitem", { name: "Edit" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(row.getByRole("button", { name: /^Actions for / })).toBeFocused();
+  await expect(details).toBeHidden();
 });
 
 test("a long custom Add form can scroll to Save and Cancel with a keyboard-sized viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
   await page.evaluate(() => {
     const key = "constat.database.v1";
     const db = JSON.parse(localStorage.getItem(key)!);
@@ -116,12 +126,7 @@ test("a long custom Add form can scroll to Save and Cancel with a keyboard-sized
     workspace.customItems.push({ definitionId: "fixture-long-form", group: "Site Operations" });
     localStorage.setItem(key, JSON.stringify(db));
   });
-  await page.goto("/demo-login");
-  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await page.getByRole("button", { name: "Open navigation" }).click();
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Site Operations", exact: true }).click();
-  await page.getByRole("link", { name: /Long inspection.*View records/ }).click();
+  await page.goto("/custom-tracking/fixture-long-form");
   await page.getByRole("button", { name: "Add record" }).first().click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("textbox", { name: "Field 20" })).toBeVisible();

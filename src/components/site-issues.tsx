@@ -11,7 +11,7 @@ import { displayDate, displayTimestamp, inRange, today } from "@/lib/format";
 import { canWrite } from "@/lib/permissions";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useStore } from "./store";
-import { Badge, Button, Field, Modal, SearchInput, Table } from "./ui";
+import { Badge, Button, Field, focusInvalidField, Modal, ModalDismiss, SearchInput, Table } from "./ui";
 import { RecordViewActions } from "./record-view-actions";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
@@ -120,17 +120,34 @@ function IssueForm({ record, projectId, onClose }: { record?: SiteIssue; project
   const entryWindow = useEntryWindow(record);
   const assignees = useIssueAssignees(projectId);
   const [id] = useState(() => record?.id ?? crypto.randomUUID());
-  const [assignedTo, setAssignedTo] = useState(record?.assignedTo ?? "");
-  const [target, setTarget] = useState(record?.targetResolutionDate ?? "");
-  const [date, setDate] = useState(record?.date ?? today());
-  const [title, setTitle] = useState(record?.title ?? "");
-  const [description, setDescription] = useState(record?.description ?? "");
+  const [initial] = useState(() => ({
+    assignedTo: record?.assignedTo ?? "",
+    target: record?.targetResolutionDate ?? "",
+    date: record?.date ?? today(),
+    title: record?.title ?? "",
+    description: record?.description ?? "",
+  }));
+  const [assignedTo, setAssignedTo] = useState(initial.assignedTo);
+  const [target, setTarget] = useState(initial.target);
+  const [date, setDate] = useState(initial.date);
+  const [title, setTitle] = useState(initial.title);
+  const [description, setDescription] = useState(initial.description);
+  const [titleError, setTitleError] = useState("");
+  const changed = date !== initial.date || title !== initial.title || description !== initial.description ||
+    assignedTo !== initial.assignedTo || target !== initial.target;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
-  const save = async (event: React.FormEvent) => {
+  const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (submitting.current) return;
+    setError("");
+    setTitleError("");
+    if (!title.trim()) {
+      setTitleError("Enter an issue title.");
+      focusInvalidField(event.currentTarget);
+      return;
+    }
     const stamp = new Date().toISOString();
     const draft: SiteIssue = { ...(record ?? { id, projectId, createdAt: stamp, updatedAt: stamp,
       type: "", severity: "", status: "Open", time: "", machineId: "", storeItemId: "", location: "",
@@ -140,15 +157,18 @@ function IssueForm({ record, projectId, onClose }: { record?: SiteIssue; project
         (assignedTo && assignedTo === record?.assignedTo ? record.assignedToName : "") };
     const parsed = issueSchema.safeParse(draft);
     if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? "Check the issue details."); return; }
-    setError(""); submitting.current = true; setBusy(true);
+    submitting.current = true; setBusy(true);
     try { entryWindow.check(date); await saveOperationalRecord("issues", parsed.data); toast.success(record ? "Issue updated." : "Issue reported."); onClose(); }
     catch (failure) { setError(failure instanceof Error ? failure.message : "Could not save issue."); }
     finally { submitting.current = false; setBusy(false); }
   };
-  return <Modal open onClose={onClose} onBeforeClose={() => !submitting.current} title={record ? "Edit issue" : "Report issue"} description={null} className="site-issue-form-modal">
+  return <Modal open onClose={onClose} onBeforeClose={() => !submitting.current} hasUnsavedChanges={changed} title={record ? "Edit issue" : "Report issue"} description={null} className="site-issue-form-modal">
     <form className="record-form site-issue-form" onSubmit={save}>
       <Field label="Date" required><DateInput required value={date} {...entryWindow.dateProps} onChange={setDate} /></Field>
-      <Field label="Issue" required><input required maxLength={200} value={title} onChange={event => setTitle(event.target.value)} /></Field>
+      <Field label="Issue" required error={titleError}><input required maxLength={200} value={title} onChange={event => {
+        setTitle(event.target.value);
+        setTitleError("");
+      }} /></Field>
       <Field label="Details" ><textarea rows={3} maxLength={2000} value={description} onChange={event => setDescription(event.target.value)} /></Field>
       <Field label="Assigned to">
         <SmartSelect value={assignedTo} disabled={assignees.loading || !!assignees.error || busy} onChange={event => setAssignedTo(event.target.value)}>
@@ -162,7 +182,7 @@ function IssueForm({ record, projectId, onClose }: { record?: SiteIssue; project
       {assignees.error && <p className="hint" role="alert">Could not load eligible users. <button className="text-link" type="button" onClick={assignees.retry}>Retry</button></p>}
       <Field label="Target resolution date"><DateInput label="Target resolution date" value={target} onChange={setTarget} /></Field>
       {error && <p className="field-error" role="alert">{error}</p>}
-      <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
+      <div className="form-actions"><ModalDismiss><Button type="button" variant="secondary" disabled={busy}>Cancel</Button></ModalDismiss>
         <Button type="submit" disabled={busy}>{busy ? "Saving…" : record ? "Save changes" : "Report issue"}</Button></div>
     </form>
   </Modal>;
@@ -228,11 +248,12 @@ function ResolveIssueForm({ record, onClose }: { record: SiteIssue; onClose: () 
       setBusy(false);
     }
   };
-  return <Modal open title="Resolve issue" description={record.title} onClose={onClose} onBeforeClose={() => !submitting.current}>
+  return <Modal open title="Resolve issue" description={record.title} onClose={onClose} onBeforeClose={() => !submitting.current}
+    hasUnsavedChanges={note !== (record.resolutionNotes ?? "")}>
     <form className="record-form" onSubmit={save}>
       <Field label="Resolution note"><textarea rows={3} value={note} maxLength={2000} onChange={event => setNote(event.target.value)} /></Field>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="form-actions"><Button variant="secondary" type="button" disabled={busy} onClick={onClose}>Cancel</Button>
+      <div className="form-actions"><ModalDismiss><Button variant="secondary" type="button" disabled={busy}>Cancel</Button></ModalDismiss>
         <Button type="submit" disabled={busy || window.locked}>{busy ? "Saving…" : "Mark resolved"}</Button></div>
     </form>
   </Modal>;

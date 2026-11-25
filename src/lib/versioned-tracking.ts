@@ -2,7 +2,7 @@ import catalog from "./default-tracking-catalog.json";
 import { z } from "zod";
 import type { Collection, Database } from "./models";
 
-import { photoSchema, projectBase, daySchema } from "./schema-fields";
+import { photoSchema, projectBase, daySchema, FieldValidationError } from "./schema-fields";
 import {
   defaultMetricOverrideSchema,
   siteTrackingWorkspace,
@@ -20,7 +20,7 @@ import {
 } from "./default-tracking";
 import {
   numericParameterSummaries,
-  validateCustomTrackingValue,
+  validateTrackingField,
 } from "./custom-tracking";
 
 export const versionedTrackingEntrySchema = z.object({
@@ -172,7 +172,7 @@ export function validateVersionedValues(
     throw new Error("This entry contains an unknown field.");
   if (compatibleDailyLabour({metricId: config.id as DefaultMetricId, definition: config, values})) {
     const count = Number(values.count);
-    if (!Number.isInteger(count) || count < 0 || count > 100000) throw new Error("Daily labour count must be a whole number from 0 to 100000.");
+    if (!Number.isInteger(count) || count < 0 || count > 100000) throw new FieldValidationError("count", "Daily labour count must be a whole number from 0 to 100000.");
   }
   if (config.id === "diesel") {
     for (const [id, label, allowZero] of [["litres", "Quantity", false], ["costPerLitre", "Rate", true], ["meterReading", "Meter reading", true]] as const) {
@@ -181,13 +181,13 @@ export function validateVersionedValues(
       if (!raw) continue;
       const value = Number(raw);
       if (!Number.isFinite(value) || value < 0 || !allowZero && value === 0)
-        throw new Error(`${label} must be ${allowZero ? "0 or greater" : "greater than 0"}.`);
+        throw new FieldValidationError(id, `${label} must be ${allowZero ? "0 or greater" : "greater than 0"}.`);
     }
   }
   for (const p of effectiveEntryParameters(config, values)) {
     const value = values[p.id]?.trim() ?? "";
     if (!value && p.required && !(config.id === "diesel" && ["photo", "billPhoto"].includes(p.id)))
-      throw new Error(`${p.name} is required.`);
+      throw new FieldValidationError(p.id, `${p.name} is required.`);
     if (value) {
       if (
         value.length > 2000 &&
@@ -197,8 +197,8 @@ export function validateVersionedValues(
           photoSchema.safeParse(value).success
         )
       )
-        throw new Error(`${p.name} must have at most 2000 characters.`);
-      validateCustomTrackingValue(p, value);
+        throw new FieldValidationError(p.id, `${p.name} must have at most 2000 characters.`);
+      validateTrackingField(p, value);
     }
   }
 }
@@ -508,11 +508,11 @@ export function validateVersionedStock(
   const quantity = Number(entry.values.quantity),
     type = entry.values.type;
   if (quantity <= 0)
-    throw new Error(
+    throw new FieldValidationError("quantity",
       "Quantity must be positive when stock calculation is enabled.",
     );
   if (!["Received", "Consumed"].includes(type))
-    throw new Error("Choose Received or Consumed for stock calculation.");
+    throw new FieldValidationError("type", "Choose Received or Consumed for stock calculation.");
   let balance = 0;
   const originalUnit = coreParameters(entry.metricId).find(
     (p) => p.id === "quantity",
@@ -546,7 +546,7 @@ export function validateVersionedStock(
         (row.values.type === "Received" ? 1 : -1) * Number(row.values.quantity);
   }
   if (balance + (type === "Received" ? quantity : -quantity) < -1e-6)
-    throw new Error(
+    throw new FieldValidationError("quantity",
       `Insufficient stock in ${p.unit}. Incompatible units are kept separate.`,
     );
 }

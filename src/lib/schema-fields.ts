@@ -1,4 +1,11 @@
 import { z } from "zod";
+
+export class FieldValidationError extends Error {
+  constructor(readonly fieldId: string, message: string) {
+    super(message);
+  }
+}
+
 export const required = z
   .string()
   .trim()

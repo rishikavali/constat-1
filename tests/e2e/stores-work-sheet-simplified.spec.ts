@@ -172,8 +172,14 @@ test("mobile Work Sheet adds a work item and records its saved unit", async ({ p
   await chooser.getByLabel("Work item").selectOption({ label: "QA piling" });
   await chooser.getByRole("button", { name: "Continue" }).click();
   const entry = page.getByRole("dialog", { name: "Add QA piling entry" });
-  await entry.getByRole("spinbutton", { name: /Quantity executed/ }).fill("3.5");
-  await entry.getByRole("button", { name: "Save entry" }).click();
+  const quantity = entry.getByRole("spinbutton", { name: /Quantity executed/ });
+  const save = entry.getByRole("button", { name: "Save entry" });
+  await quantity.fill("-1");
+  await save.click();
+  await expect(quantity).toBeFocused();
+  await expect(quantity).toHaveAccessibleDescription(/quantity.*(?:negative|zero|0)/i);
+  await quantity.fill("3.5");
+  await save.click();
   await expect(entry).toBeHidden();
   await page.reload();
   const row = page.locator(".work-sheet-register tbody tr").filter({ hasText: "QA piling" });
