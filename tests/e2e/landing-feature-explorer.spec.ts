@@ -20,7 +20,6 @@ const whyExamples = [
     "People can miss details. Numbers leave a record.",
   ]],
   ["Why start now", "Start with the site you’re\nrunning today.", [
-    "Waiting for the next site means another day without a clear view of this one. Start tracking today’s work and costs while you can still act on them.",
     "You don’t need a complete history to begin. Record what happens today and build a clearer picture from here.",
   ]],
 ] as const;
@@ -236,6 +235,12 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
       if (width > 740 && index > 0) {
         const spaceBelowHeading = cardBounds.height - spaceAboveHeading - headingBounds.height;
         expect(spaceAboveHeading).toBeCloseTo(spaceBelowHeading, 1);
+        if (index === 2) {
+          const copyBounds = (await paragraphs.first().locator("..").boundingBox())!;
+          const spaceAboveCopy = copyBounds.y - cardBounds.y;
+          const spaceBelowCopy = cardBounds.height - spaceAboveCopy - copyBounds.height;
+          expect(spaceAboveCopy).toBeCloseTo(spaceBelowCopy, 1);
+        }
       } else {
         expect(spaceAboveHeading).toBeGreaterThanOrEqual(20);
         expect(spaceAboveHeading).toBeLessThanOrEqual(28);

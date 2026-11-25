@@ -76,10 +76,6 @@ export function LandingWhyTabs() {
                 <h2>Start with the site you’re<br /> running today.</h2>
                 <div className={styles.startNowCopy}>
                   <p>
-                    Waiting for the next site means another day without a clear view of this one. Start
-                    tracking today’s work and costs while you can still act on them.
-                  </p>
-                  <p>
                     You don’t need a complete history to begin. Record what happens
                     today and build a clearer picture from here.
                   </p>

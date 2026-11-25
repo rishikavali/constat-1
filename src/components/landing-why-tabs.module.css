@@ -58,7 +58,8 @@
 
 @media (width > 740px) {
   .panel > h2,
-  .checklist {
+  .checklist,
+  .startNowCopy {
     align-self: center;
   }
 }
