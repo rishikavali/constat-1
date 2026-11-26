@@ -32,8 +32,8 @@ const quantity = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
 
 function WorkforceCounts({ workforce }: { workforce: NonNullable<DailyActivity["workforce"]> }) {
   const color = useTheme();
-  const { fontScale } = useWindowDimensions();
-  const stacked = fontScale >= 1.55;
+  const { fontScale, width } = useWindowDimensions();
+  const stacked = fontScale >= 1.55 || (width < 360 && fontScale >= 1.3);
   const counts = [
     ...(workforce.attendance === undefined ? [] : [
       { label: "Present", value: workforce.attendance?.present },
@@ -42,7 +42,8 @@ function WorkforceCounts({ workforce }: { workforce: NonNullable<DailyActivity["
     ...(workforce.labour === undefined ? [] : [{ label: "Labourers", value: workforce.labour }]),
   ];
   return <View style={{ flexDirection: stacked ? "column" : "row" }}>
-    {counts.map(({ label, value }, index) => <View key={label} style={[stacked ? ui.between : { flex: 1, alignItems: "center" }, {
+    {counts.map(({ label, value }, index) => <View key={label} style={[stacked
+      ? [ui.between, { flexDirection: "row-reverse" }] : { flex: 1, alignItems: "center" }, {
       minWidth: 0, gap: 3, paddingHorizontal: 4, paddingVertical: stacked ? 4 : 1,
       borderLeftWidth: !stacked && index ? 1 : 0, borderColor: color.line,
     }]}>
