@@ -44,12 +44,12 @@ begin
  insert into public.technical_employees(organization_id,project_id,name,designation,employee_type) values(org,site,'Rollback technical','Engineer','technical') returning id into technical;
  insert into public.technical_employees(organization_id,project_id,name,designation,employee_type) values(org,site,'Rollback nontechnical','Helper','non_technical') returning id into nontechnical;
  sheet:=jsonb_build_array(jsonb_build_object('employee_id',technical,'status','present','notes',''),jsonb_build_object('employee_id',nontechnical,'status','present','notes',''));
- perform public.save_technical_attendance_day(site,day,sheet);
+ perform public.save_web_technical_attendance_day(site,day,public.read_technical_attendance_day(site,day)->>'revision',gen_random_uuid(),sheet);
  select array_agg(id order by id) into attendance_ids from public.technical_attendance where project_id=site and record_date=day;
  config:=private.default_template_snapshot(site,'attendance');config:=jsonb_set(config,'{parameters}','[{"id":"date","name":"Day","dataType":"date","unit":"","required":true,"showOnDashboard":false}]');
  update public.project_tracking_workspaces set default_metric_overrides=default_metric_overrides||jsonb_build_array(config) where id=site;
  insert into public.technical_employees(organization_id,project_id,name,designation) values(org,site,'Rollback later employee','Supervisor');
- perform public.save_technical_attendance_day(site,day,sheet);
+ perform public.save_web_technical_attendance_day(site,day,public.read_technical_attendance_day(site,day)->>'revision',gen_random_uuid(),sheet);
  if (select array_agg(id order by id) from public.technical_attendance where project_id=site and record_date=day)<>attendance_ids then raise exception 'Historical attendance IDs changed';end if;
  if exists(select 1 from public.technical_attendance where project_id=site and record_date=day and tracking_definition->>'version'<>'1') then raise exception 'Historical attendance version changed';end if;
  -- Every preloaded metric permits a fully replaced four-type template.

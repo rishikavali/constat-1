@@ -29,6 +29,7 @@ import { BrowserStorage, Repository, STORAGE_KEY } from "@/lib/repository";
 import type { Collection, Database, RecordFor } from "@/lib/models";
 import { createDemoSeed, createSeed, samplePhoto } from "@/lib/seed";
 import { createClient } from "@/lib/supabase/client";
+import { saveCloudAttendanceDay, type AttendanceMarkInput } from "@/lib/supabase/attendance-day";
 import { readAllRows } from "@/lib/supabase/read-all";
 import {
   authUserFromResult,
@@ -167,13 +168,10 @@ type ContextValue = {
     id: string,
   ) => Promise<void>;
   saveAttendanceDay: (
+    projectId: string,
     date: string,
-    entries: Array<{
-      employeeId: string;
-      status: "Present" | "Absent";
-      notes: string;
-      trackingValues?: Record<string, string>;
-    }>,
+    entries: AttendanceMarkInput[],
+    submission?: { revision: string; id: string; retry: boolean },
   ) => Promise<void>;
   clearAttendanceDay: (date: string) => Promise<void>;
 };
@@ -1852,33 +1850,19 @@ export function StoreProvider({
   }
 
   async function saveAttendanceDay(
+    projectId: string,
     date: string,
-    entries: Array<{
-      employeeId: string;
-      status: "Present" | "Absent";
-      notes: string;
-      trackingValues?: Record<string, string>;
-    }>,
+    entries: AttendanceMarkInput[],
+    submission?: { revision: string; id: string; retry: boolean },
   ) {
-    const projectId = selectionRef.current.projectId;
     if (modeRef.current === "demo") {
       repo.saveAttendance(projectId, date, entries);
       return;
     }
-    const result = await supabase.rpc("save_technical_attendance_day", {
-      target_project_id: projectId,
-      target_date: date,
-      attendance_entries: entries.map((entry) => ({
-        employee_id: entry.employeeId,
-        status: entry.status.toLowerCase(),
-        notes: entry.notes,
-        ...(entry.trackingValues
-          ? { tracking_values: entry.trackingValues }
-          : {}),
-      })),
-    });
-    if (result.error) throw new Error(operationalErrorMessage(result.error));
-    refreshCloudDomain("workforce");
+    if (!submission || selectionRef.current.projectId !== projectId)
+      throw new Error("Open the attendance day for your selected site before saving.");
+    await saveCloudAttendanceDay(supabase, projectId, date, entries, submission);
+    if (selectionRef.current.projectId === projectId) refreshCloudDomain("workforce");
   }
 
   async function clearAttendanceDay(date: string) {

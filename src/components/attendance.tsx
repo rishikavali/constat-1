@@ -18,6 +18,8 @@ import { displayDate } from "@/lib/format";
 import { canWrite } from "@/lib/permissions";
 import { attendanceDays, type AttendanceDay } from "@/lib/attendance-days";
 import { savedAttendanceMarks } from "@/lib/attendance-overview";
+import { newId } from "@/lib/id";
+import { AttendanceDayRequestError, readAttendanceDay, type AttendanceMarkInput } from "@/lib/supabase/attendance-day";
 import { useStore } from "./store";
 import { attendanceChanged } from "@/lib/unsaved-changes";
 import { Badge, Button, Confirm, Empty, Field, Modal, ModalDismiss, PageHeading, SearchInput, Stat, Table, UnsavedChangesPrompt } from "./ui";
@@ -329,16 +331,7 @@ function AttendanceDayView({projectId,date,entries,people,rosterKnown}:{projectI
       }} />
   </div>;
 }
-function DailyAttendance({
-  projectId,
-  date,
-  people,
-  dateControl,
-  onSaved,
-  onCancel,
-  onDirtyChange,
-  onBusyChange,
-}: {
+type DailyAttendanceProps = {
   projectId: string;
   date: string;
   people: AttendancePerson[];
@@ -347,8 +340,37 @@ function DailyAttendance({
   onCancel: () => void;
   onDirtyChange: (dirty: boolean) => void;
   onBusyChange: (busy: boolean) => void;
-}) {
-  const { db, readOnly, saveAttendanceDay, clearAttendanceDay } = useStore();
+};
+type SavedDay = Awaited<ReturnType<typeof readAttendanceDay>>;
+
+function DailyAttendance(props: DailyAttendanceProps) {
+  const { projectId, date } = props;
+  const { mode, supabase } = useStore();
+  const [result, setResult] = useState<SavedDay | Error>();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (mode !== "supabase") return;
+    let current = true;
+    void readAttendanceDay(supabase, projectId, date).then(
+      day => { if (current) setResult(day); },
+      error => {
+        if (current) setResult(error instanceof Error ? error : new Error("Could not load attendance."));
+      },
+    );
+    return () => { current = false; };
+  }, [mode, supabase, projectId, date, attempt]);
+  if (mode !== "supabase") return <DailyAttendanceEditor {...props} />;
+  if (result instanceof Error) return <p className="form-error" role="alert">{result.message}{" "}
+    <Button variant="secondary" onClick={() => { setResult(undefined); setAttempt(value => value + 1); }}>Retry</Button>
+  </p>;
+  if (!result) return <p role="status">Loading attendance…</p>;
+  return <DailyAttendanceEditor {...props} baseline={result} />;
+}
+
+function DailyAttendanceEditor({
+  projectId, date, people, dateControl, onSaved, onCancel, onDirtyChange, onBusyChange, baseline,
+}: DailyAttendanceProps & { baseline?: SavedDay }) {
+  const { db, readOnly, supabase, saveAttendanceDay, clearAttendanceDay } = useStore();
   const window = useEntryWindow();
   const [draft, setDraft] = useState<
     Record<string, { status: "Present" | "Absent"; notes: string; trackingValues?:TrackingValues }>
@@ -356,15 +378,21 @@ function DailyAttendance({
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [markValidation, setMarkValidation] = useState(false);
+  const [pending, setPending] = useState<{ id: string; entries: AttendanceMarkInput[] }>();
+  const [saveError, setSaveError] = useState("");
+  const [conflict, setConflict] = useState(false);
+  const [latest, setLatest] = useState<SavedDay>();
+  const [loadingLatest, setLoadingLatest] = useState(false);
+  const [reviewError, setReviewError] = useState("");
   const submitting = useRef(false);
   const attendanceFieldId = useId();
   const markId = (employeeId: string) => `${attendanceFieldId}-${employeeId}`;
-  const config=recordDefinition(db.attendance.find(row=>row.projectId===projectId&&row.date===date)??{},defaultMetricConfiguration(db,projectId,"attendance"));
   const legacyOnly=useLegacyHistory();
-  const saved = db.attendance.filter(
+  const saved = baseline?.entries ?? db.attendance.filter(
     (r) => r.projectId === projectId && r.date === date,
   );
-  const changed = attendanceChanged(draft, saved);
+  const config = recordDefinition(saved[0] ?? {}, defaultMetricConfiguration(db, projectId, "attendance"));
+  const changed = !!pending || attendanceChanged(draft, saved);
   useEffect(() => { onDirtyChange(changed); }, [changed, onDirtyChange]);
   useEffect(() => { onBusyChange(busy); }, [busy, onBusyChange]);
   const savedOnly = legacyOnly || (window.employee && entryWindowLocked({ date }, window.now));
@@ -386,41 +414,51 @@ function DailyAttendance({
   const present = employees.filter((e) => get(e.id)?.status === "Present").length;
   const absent = employees.filter((e) => get(e.id)?.status === "Absent").length;
   const marked = present + absent;
+  const fieldsDisabled = busy || !!pending || conflict;
   async function save() {
-    if (submitting.current || readOnly || !hasEditable) return;
-    const entries = employees.map((e) => ({
-      employeeId: e.id,
-      status: get(e.id)?.status,
-      notes: get(e.id)?.notes ?? "",
-      trackingValues: get(e.id)?.trackingValues ?? {},
-    }));
-    const unmarked = entries.find(entry => !entry.status);
-    if (unmarked) {
-      setMarkValidation(true);
-      requestAnimationFrame(() => document.getElementById(markId(unmarked.employeeId))?.querySelector<HTMLButtonElement>("button:enabled")?.focus());
-      return;
-    }
-    setMarkValidation(false);
-    try {for(const entry of entries)validateDefaultValues(recordDefinition(saved.find(row=>row.employeeId===entry.employeeId)??{},config),entry.trackingValues,!saved.some(row=>row.employeeId===entry.employeeId));}
-    catch(e){toast.error(e instanceof Error?e.message:"Check the additional fields.");return;}
+    if (submitting.current || readOnly || conflict || (!pending && !hasEditable)) return;
     submitting.current = true;
     setBusy(true);
+    setSaveError("");
     try {
-      if (window.employee) for (const entry of entries) {
-        const previous = saved.find(row => row.employeeId === entry.employeeId);
-        if (previous && !draft[entry.employeeId]) continue;
-        const error = entryTimeError(previous, date, window.now);
-        if (error) throw new Error(error);
+      let submission = pending;
+      if (!submission) {
+        const entries: AttendanceMarkInput[] = [];
+        for (const person of employees) {
+          const mark = get(person.id);
+          if (!mark?.status) {
+            setMarkValidation(true);
+            requestAnimationFrame(() => document.getElementById(markId(person.id))?.querySelector<HTMLButtonElement>("button:enabled")?.focus());
+            return;
+          }
+          const previous = saved.find(row => row.employeeId === person.id);
+          const trackingValues = mark.trackingValues ?? {};
+          validateDefaultValues(recordDefinition(previous ?? {}, config), trackingValues, !previous);
+          if (window.employee && (!previous || draft[person.id])) {
+            const error = entryTimeError(previous, date, window.now);
+            if (error) throw new Error(error);
+          }
+          entries.push({ employeeId: person.id, status: mark.status, notes: mark.notes ?? "", trackingValues });
+        }
+        setMarkValidation(false);
+        submission = { id: newId(), entries };
       }
-      await saveAttendanceDay(
-        date,
-        entries as {
-          employeeId: string;
-          status: "Present" | "Absent";
-          notes: string;
-          trackingValues?:TrackingValues;
-        }[],
-      );
+      if (baseline) setPending(submission);
+      try {
+        await saveAttendanceDay(projectId, date, submission.entries,
+          baseline && { revision: baseline.revision, id: submission.id, retry: !!pending });
+      } catch (error) {
+        if (!baseline) throw error;
+        if (error instanceof AttendanceDayRequestError && error.rejected) {
+          setPending(undefined);
+          setConflict(error.status === 409);
+          setSaveError(error.status === 409 ? `${error.message} Your changes are still here.` : error.message);
+        } else {
+          setSaveError("The save could not be confirmed. Retry the same submission to check whether it went through.");
+        }
+        return;
+      }
+      setPending(undefined);
       setDraft({});
       toast.success("Attendance saved for " + displayDate(date) + ".");
       onSaved();
@@ -433,6 +471,23 @@ function DailyAttendance({
       setBusy(false);
     }
   }
+  async function reviewLatest() {
+    setLoadingLatest(true);
+    setReviewError("");
+    try {
+      setLatest(await readAttendanceDay(supabase, projectId, date));
+    } catch (error) {
+      setReviewError(error instanceof Error ? error.message : "Could not load the latest attendance.");
+    } finally {
+      setLoadingLatest(false);
+    }
+  }
+  if (latest) return <>
+    <p className="hint" role="status">Latest saved attendance. Your unsaved changes are still in the editor.</p>
+    <AttendanceDayView projectId={projectId} date={date} people={people} rosterKnown={false}
+      entries={savedAttendanceMarks({ ...db, attendance: latest.entries, defaultTrackingEntries: latest.configured }, projectId, date, date).entries} />
+    <div className="form-actions"><Button variant="secondary" onClick={() => setLatest(undefined)}>Back to draft</Button></div>
+  </>;
   if (!employees.length)
     return (
       <div className="panel attendance-panel">
@@ -464,7 +519,7 @@ function DailyAttendance({
           </p>
           <Button
             variant="secondary"
-            disabled={busy || !hasEditable}
+            disabled={fieldsDisabled || !hasEditable}
             onClick={() =>
               setDraft(
                 Object.fromEntries(
@@ -492,7 +547,7 @@ function DailyAttendance({
                   <button
                     key={status}
                     type="button"
-                    disabled={busy || rowLocked(e.id)}
+                    disabled={fieldsDisabled || rowLocked(e.id)}
                     aria-pressed={get(e.id)?.status === status}
                     data-attendance-status={status.toLowerCase()}
                     onClick={() => setDraft(current => {
@@ -512,14 +567,14 @@ function DailyAttendance({
             const original = saved.find(row => row.employeeId === e.id);
             const definition = recordDefinition(original ?? {}, config);
             return <>
-              <input disabled={busy || rowLocked(e.id)} aria-label={`Notes for ${e.name}`} placeholder="Add a note…"
+              <input readOnly={conflict || !!pending} disabled={busy || rowLocked(e.id)} aria-label={`Notes for ${e.name}`} placeholder="Add a note…"
                 value={get(e.id)?.notes ?? ""} maxLength={2000} onChange={event => {
                   const current = get(e.id);
                   if (!current) { toast.error("Choose Present or Absent first."); return; }
                   const notes = event.target.value;
                   setDraft(previous => ({ ...previous, [e.id]: { ...current, notes } }));
                 }} />
-              {defaultExtraParameters(definition).length > 0 && <fieldset disabled={busy || rowLocked(e.id)} className="attendance-additional-fields">
+              {defaultExtraParameters(definition).length > 0 && <fieldset disabled={fieldsDisabled || rowLocked(e.id)} className="attendance-additional-fields">
                 <DefaultTrackingFields config={definition} prefix={`${e.name} · `} values={get(e.id)?.trackingValues ?? {}} isNew={!original} onChange={values => {
                   const current = get(e.id);
                   if (!current) { toast.error("Choose Present or Absent first."); return; }
@@ -528,18 +583,23 @@ function DailyAttendance({
               </fieldset>}
             </>;
           }} />
+        {saveError && <p className="form-error" role="alert">{saveError}</p>}
+        {conflict && <Button variant="secondary" disabled={loadingLatest} onClick={() => void reviewLatest()}>
+          {loadingLatest ? "Loading attendance…" : "Review latest attendance"}
+        </Button>}
+        {reviewError && <p className="form-error" role="alert">{reviewError}</p>}
         <div className="attendance-footer">
           <span className="attendance-marked-count">{marked} of {employees.length} marked</span>
           {saved.length > 0 && (
-            <Button disabled={busy || readOnly || saved.some(row => rowLocked(row.employeeId))} variant="ghost" onClick={() => setConfirm(true)}>
+            <Button disabled={fieldsDisabled || readOnly || saved.some(row => rowLocked(row.employeeId))} variant="ghost" onClick={() => setConfirm(true)}>
               <Trash2 size={15} />
               Clear day
             </Button>
           )}
           <Button variant="secondary" onClick={onCancel} disabled={busy}>Cancel</Button>
-          <Button onClick={() => void save()} disabled={busy || !hasEditable}>
+          <Button onClick={() => void save()} disabled={busy || conflict || (!pending && !hasEditable)}>
             <Save size={16} />
-            {busy ? "Saving…" : "Save attendance"}
+            {busy ? "Saving…" : pending ? "Retry save" : "Save attendance"}
           </Button>
         </div>
       </div>

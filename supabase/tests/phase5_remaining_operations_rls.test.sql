@@ -116,15 +116,19 @@ select ok(
 select ok(
   has_function_privilege(
     'authenticated',
-    'public.save_technical_attendance_day(uuid,date,jsonb)', 'EXECUTE'
+    'public.save_web_technical_attendance_day(uuid,date,text,uuid,jsonb)', 'EXECUTE'
   ),
   'authenticated users can call the guarded attendance RPC'
 );
 select ok(
   not has_function_privilege(
-    'anon', 'public.save_technical_attendance_day(uuid,date,jsonb)', 'EXECUTE'
+    'anon', 'public.save_web_technical_attendance_day(uuid,date,text,uuid,jsonb)', 'EXECUTE'
   ),
   'anonymous users cannot call the attendance RPC'
+);
+select ok(
+  not has_function_privilege('authenticated', 'private.apply_technical_attendance_day(uuid,date,jsonb)', 'EXECUTE'),
+  'authenticated users cannot call the internal unversioned attendance writer'
 );
 select ok(
   has_function_privilege(
@@ -160,7 +164,7 @@ select ok(
     from pg_proc function_record
     join pg_namespace namespace on namespace.oid = function_record.pronamespace
     where namespace.nspname = 'public'
-      and function_record.proname = 'save_technical_attendance_day'
+      and function_record.proname = 'save_web_technical_attendance_day'
   ),
   'the attendance RPC is security-definer with a fixed empty search path'
 );
@@ -570,8 +574,9 @@ select ok(
 );
 
 select lives_ok(
-  $$select public.save_technical_attendance_day(
+  $$select public.save_web_technical_attendance_day(
       '63000000-0000-0000-0000-000000000001', current_date,
+      public.read_technical_attendance_day('63000000-0000-0000-0000-000000000001', current_date)->>'revision', gen_random_uuid(),
       '[{"employee_id":"64000000-0000-0000-0000-000000000001","status":"present","notes":"On site"}]'::jsonb
     )$$,
   'an assigned employee can atomically save the whole attendance day'
@@ -582,7 +587,16 @@ select is(
 );
 select throws_matching(
   $$select public.save_technical_attendance_day(
-      '63000000-0000-0000-0000-000000000001', current_date, '[]'::jsonb
+      '63000000-0000-0000-0000-000000000001', current_date,
+      '[{"employee_id":"64000000-0000-0000-0000-000000000001","status":"absent"}]'::jsonb
+    )$$,
+  'This attendance form is out of date',
+  'old clients receive refresh guidance without changing the stored day'
+);
+select throws_matching(
+  $$select public.save_web_technical_attendance_day(
+      '63000000-0000-0000-0000-000000000001', current_date,
+      public.read_technical_attendance_day('63000000-0000-0000-0000-000000000001', current_date)->>'revision', gen_random_uuid(), '[]'::jsonb
     )$$,
   'must include every employee',
   'an incomplete whole-day attendance sheet is rejected'
@@ -602,8 +616,9 @@ select is(
   'Clear day removes the selected attendance sheet'
 );
 select lives_ok(
-  $$select public.save_technical_attendance_day(
+  $$select public.save_web_technical_attendance_day(
       '63000000-0000-0000-0000-000000000001', current_date,
+      public.read_technical_attendance_day('63000000-0000-0000-0000-000000000001', current_date)->>'revision', gen_random_uuid(),
       '[{"employee_id":"64000000-0000-0000-0000-000000000001","status":"absent","notes":""}]'::jsonb
     )$$,
   'attendance can be saved again after a clear'

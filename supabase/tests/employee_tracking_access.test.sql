@@ -41,7 +41,7 @@ begin
  perform pg_temp.actor(employee);
  perform pg_temp.assert(exists(select 1 from public.labour_attendance where id=labour_record),'employee retains historical reads');
  perform pg_temp.denied(format('update public.labour_attendance set labour_count=1 where id=%L',labour_record));
- perform pg_temp.denied(format('select public.save_technical_attendance_day(%L,%L,''[]'')',site,day));
+ perform pg_temp.denied(format('select public.save_web_technical_attendance_day(%L,%L,repeat(''0'',64),gen_random_uuid(),''[]'')',site,day));
  update public.project_memberships set tracking_metric_ids=array['labour'] where project_id=site and profile_id=employee;get diagnostics changed=row_count;
  perform pg_temp.assert(changed=0,'employee cannot self-assign');
  -- Super Admin saves explicit default and custom assignments; ID validation is site scoped.
@@ -65,7 +65,7 @@ begin
  perform pg_temp.denied(format('update public.material_transactions set material=''steel'' where id=%L',target));
  insert into public.material_transactions(organization_id,project_id,material,transaction_type,record_date,quantity) values(org,site,'cement','consumed',day,2);
  select coalesce(jsonb_agg(jsonb_build_object('employee_id',id,'status','present','notes','')),'[]') into sheet from public.technical_employees where project_id=site and status='active';
- perform public.save_technical_attendance_day(site,day,sheet);
+ perform public.save_web_technical_attendance_day(site,day,public.read_technical_attendance_day(site,day)->>'revision',gen_random_uuid(),sheet);
  -- Private media uses the same grant, retaining the old ownership policies.
  photo_path:=org||'/'||site||'/issues/'||gen_random_uuid()||'/photo.jpg';
  insert into storage.objects(bucket_id,name,owner_id) values('constat-private-media',photo_path,employee::text) returning id into photo_id;
@@ -89,7 +89,7 @@ begin
  perform pg_temp.denied(format('update public.default_tracking_entries set field_values=''{}'' where id=%L',version_record));
  perform pg_temp.denied(format('update public.custom_tracking_entries set parameter_values=''{}'' where id=%L',custom_record));
  perform pg_temp.denied(format('delete from public.labour_attendance where id=%L',labour_record));
- perform pg_temp.denied(format('select public.save_technical_attendance_day(%L,%L,%L::jsonb)',site,day,sheet));
+ perform pg_temp.denied(format('select public.save_web_technical_attendance_day(%L,%L,repeat(''0'',64),gen_random_uuid(),%L::jsonb)',site,day,sheet));
  perform pg_temp.denied(format('insert into storage.objects(bucket_id,name,owner_id) values(''constat-private-media'',%L,%L)',org||'/'||site||'/issues/'||gen_random_uuid()||'/photo.jpg',employee));
  perform pg_temp.assert(exists(select 1 from storage.objects where id=photo_id),'revocation preserves media viewing');
  perform pg_temp.assert(exists(select 1 from public.custom_tracking_entries where id=custom_record),'revocation preserves history');
