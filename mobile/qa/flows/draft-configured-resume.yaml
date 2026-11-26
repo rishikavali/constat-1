@@ -1,0 +1,27 @@
+appId: ${MAESTRO_APP_ID}
+---
+- extendedWaitUntil:
+    visible: Unfinished entry
+    timeout: 25000
+- assertVisible: '.*Mobile Recording QA North.*Attendance.*'
+- takeScreenshot: unfinished-attendance
+- tapOn:
+    id: draft-resume
+- extendedWaitUntil:
+    visible:
+      id: entry-field-employeeId
+    timeout: 18000
+- scrollUntilVisible:
+    element: Early shift draft
+    direction: DOWN
+- assertVisible: Configured draft note
+- takeScreenshot: resumed-configured-attendance
+- runFlow: _save-record.yaml
+- assertVisible: Early shift draft
+- assertVisible: North Engineer
+- assertVisible: Present
+- tapOn:
+    id: navigation-open
+- tapOn:
+    id: navigation-on-site
+- assertNotVisible: Unfinished entry

@@ -1,10 +1,14 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Keyboard, View } from "react-native";
+import { randomUUID } from "expo-crypto";
 import { Plus } from "lucide-react-native";
 import type { AttachmentDraft, EntryForm, EntryLink, EntrySave, RecordsDay, Site } from "../shared/contracts";
 import { errorMessage, MobileApi, useResource } from "./client";
 import { DateBar, EntryDate, formatDay } from "./dates";
-import { useDraftSave } from "./draft";
+import { useDraftSave, useLocalDraft, type FormGuard } from "./draft";
+import type { EntryDraft } from "./draft-model";
+import { checkEntryDraft, draftEntryPath, entryTemplate, recoverEntry, type SaveResult } from "./draft-recovery";
+import type { DraftStorage } from "./draft-storage";
 import { EntryPage, SavedFeedback } from "./entry-form";
 import { FieldInput, displayField, OptionSheet } from "./fields";
 import { AttachmentEditor, pickAttachment, SavedAttachments, type AttachmentSource } from "./recording-media";
@@ -14,10 +18,11 @@ import { Button, Card, Copy, Failure, FormActions, Loading, Notice, Page, Title 
 const number = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 type Context = { api: MobileApi; site: Site; today: string; day: string };
+export type RecordingEntry = EntryLink & { draft?: EntryDraft };
 type Props = Context & {
-  metric: string; entry?: EntryLink; chooseWorkItem?: boolean; selectDay: (day: string) => void; open: (entry: EntryLink) => void;
+  metric: string; entry?: RecordingEntry; chooseWorkItem?: boolean; selectDay: (day: string) => void; open: (entry: RecordingEntry) => void;
   onSaved: (id: string, date: string, metric: string, another: boolean) => void;
-  onGuard: (dirty: boolean, busy: boolean) => void; back: () => void;
+  store: DraftStorage; onGuard: FormGuard; back: () => void;
 };
 function path(api: MobileApi, site: Site, resource: string, metric: string, day: string, id?: string) {
   return api.sitePath(site.id, "records" + resource, day) + "&metric=" + encodeURIComponent(metric) +
@@ -26,7 +31,7 @@ function path(api: MobileApi, site: Site, resource: string, metric: string, day:
 
 export function Recording(props: Props) {
   const [search, setSearch] = useState("");
-  return props.entry ? <Entry key={props.entry.metric + ":" + (props.entry.id ?? props.entry.afterSave) + ":" + props.entry.editing}
+  return props.entry ? <Entry key={props.entry.metric + ":" + (props.entry.draft?.key ?? props.entry.id ?? props.entry.afterSave) + ":" + props.entry.editing}
     {...props} entry={props.entry} />
     : <Register {...props} search={search} setSearch={setSearch} />;
 }
@@ -61,13 +66,18 @@ function Register({ api, site, today, day, metric, chooseWorkItem, selectDay, op
   </Page>;
 }
 
-function Entry(props: Props & { entry: EntryLink }) {
+function Entry(props: Props & { entry: RecordingEntry }) {
   const { api, site, day, entry, open } = props;
-  const result = useResource<EntryForm>(api, path(api, site, "/entry", entry.metric, day, entry.id));
+  const formDay = entry.draft?.revision ? entry.draft.baseDate : day;
+  const result = useResource<EntryForm>(api, path(api, site, "/entry", entry.metric, formDay, entry.id));
   if (result.loading) return <Loading label="Opening entry…" />;
   if (result.error) return <Page>{entry.afterSave && <SavedFeedback />}<Failure message={result.error} retry={result.retry} /></Page>;
   const form = result.data;
   if (!form) return null;
+  if (entry.draft) {
+    try { checkEntryDraft(entry.draft, form); }
+    catch (error) { return <Page><Notice>{errorMessage(error)}</Notice></Page>; }
+  }
   if (entry.editing && form.canEdit) return <Editor {...props} form={form} />;
   return <Page>
     <Title>{form.label}</Title>
@@ -89,23 +99,32 @@ function Entry(props: Props & { entry: EntryLink }) {
   </Page>;
 }
 
-function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back }: Props & { form: EntryForm; entry: EntryLink }) {
-  const [date, setDate] = useState(form.date);
-  const [values, setValues] = useState(form.values);
-  const [attachments, setAttachments] = useState<AttachmentDraft[]>(form.attachments);
+function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back, store }: Props & { form: EntryForm; entry: RecordingEntry }) {
+  const [key] = useState(() => entry.draft?.key ?? randomUUID());
+  const [date, setDate] = useState(entry.draft?.date ?? form.date);
+  const [values, setValues] = useState(entry.draft?.values ?? form.values);
+  const [attachments, setAttachments] = useState<AttachmentDraft[]>(entry.draft?.attachments ?? form.attachments);
   const [preparing, setPreparing] = useState(false);
   const preparingNow = useRef(false);
   const dirty = date !== form.date || Object.entries(values).some(([id, value]) => value !== form.values[id]) ||
     attachments.length !== form.attachments.length || attachments.some((item, index) =>
       item.base64 || item.id !== form.attachments[index]?.id || item.caption !== form.attachments[index]?.caption);
-  const submission = useDraftSave(dirty, onGuard, preparing);
+  const snapshot = useMemo<EntryDraft>(() => ({
+    kind: "records", key, siteId: site.id, metric: entry.metric, register: metric, label: form.label,
+    date, baseDate: entry.draft?.baseDate ?? form.date, id: entry.draft?.id ?? form.id,
+    revision: form.revision, version: form.definition.version, template: entryTemplate(form),
+    values, attachments: form.attachmentMode ? attachments : undefined, submitted: entry.draft?.submitted,
+  }), [attachments, date, entry.draft, entry.metric, form, key, metric, site.id, values]);
+  const recovery = useLocalDraft(store, snapshot, dirty);
+  const guarded = dirty || !!recovery.pending;
+  const submission = useDraftSave(guarded, onGuard, preparing, recovery.discard);
   const { saving, error, setError } = submission;
-  const disabled = saving || preparing;
+  const disabled = saving || preparing || !!recovery.pending;
 
   async function attach(source: AttachmentSource) {
-    if (preparingNow.current || saving) return;
+    if (preparingNow.current || disabled) return;
     preparingNow.current = true;
-    onGuard(dirty, true);
+    onGuard(guarded, true, recovery.discard);
     setPreparing(true);
     setError(undefined);
     try {
@@ -122,9 +141,11 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back 
   function save(another: boolean) {
     if (preparingNow.current) return;
     void submission.save(async () => {
-      const body: EntrySave = { id: form.id, revision: form.revision, version: form.definition.version, values,
+      const body: EntrySave = { id: snapshot.id, revision: snapshot.revision, version: snapshot.version, values,
         ...(form.attachmentMode ? { attachments } : {}) };
-      const result = await api.request<{ id: string; date: string }>(path(api, site, "/entry", entry.metric, date), { method: "PUT", body });
+      const result = await recovery.commit({ ...snapshot, submitted: true }, () =>
+        recovery.pending || entry.draft ? recoverEntry(api, { ...snapshot, submitted: recovery.pending }) : Promise.resolve(undefined),
+      () => api.request<SaveResult>(draftEntryPath(api, snapshot, date), { method: "PUT", body }));
       Keyboard.dismiss();
       onGuard(false, false);
       onSaved(result.id, result.date, entry.metric, another);
@@ -133,11 +154,16 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back 
   const visible = form.definition.fields.filter(field => !field.showIf || values[field.showIf.id] === field.showIf.value);
   const localError = !!error?.field && (error.field === "date" || error.field === "attachments" && !!form.attachmentMode ||
     visible.some(field => field.id === error.field));
+  const hasFeedback = recovery.storageWarning || recovery.pending && !saving || error && !localError;
   return <EntryPage fields={visible} error={localError ? error : undefined}
     footer={<FormActions cancel={back} save={() => save(false)} saveAnother={repeatable ? () => save(true) : undefined}
     label={entry.id ? "Save changes" : "Save entry"}
-    busy={saving} disabled={disabled}
-    feedback={error && !localError && <Copy tone="error">{error.message}</Copy>} />}>
+    busy={saving} disabled={preparing}
+    feedback={hasFeedback ? <>
+      {recovery.storageWarning && recovery.storageWarning !== error?.message && <Copy tone="error">{recovery.storageWarning}</Copy>}
+      {recovery.pending && !saving && <Copy small tone="muted">The last save may have gone through. Tap Save to check and retry.</Copy>}
+      {error && !localError && <Copy tone="error">{error.message}</Copy>}
+    </> : undefined} />}>
     <Title>{form.label}</Title>
     {entry.afterSave && <SavedFeedback />}
     <Card>

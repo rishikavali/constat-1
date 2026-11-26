@@ -1,18 +1,22 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Keyboard, Pressable, Text, View } from "react-native";
 import { ChevronDown, Plus } from "lucide-react-native";
 import { calculatedDieselAmount, calculatedMeterUsage, recordedDieselAmounts } from "../../shared/machinery-calculations";
 import type { MachineChoice, MachineryDay, MachineryForm, MachineryRecord, MachineryRegister, MachinerySave,
   PreviousClosing, RegisterColumn, RegisterRow, Site } from "../shared/contracts";
-import { MobileApi, useResource } from "./client";
+import { errorMessage, MobileApi, useResource } from "./client";
 import { DateBar, EntryDate, formatDay } from "./dates";
-import { useDraftSave } from "./draft";
+import { randomUUID } from "expo-crypto";
+import { useDraftSave, useLocalDraft, type FormGuard } from "./draft";
+import type { EntryDraft } from "./draft-model";
+import { checkEntryDraft, draftEntryPath, draftMeterUnit, entryTemplate, recoverEntry, type SaveResult } from "./draft-recovery";
+import type { DraftStorage } from "./draft-storage";
 import { EntryControl, EntryPage, SavedFeedback } from "./entry-form";
 import { displayField, FieldInput } from "./fields";
 import { matchesRegister, RegisterHeader, RegisterTable, RegisterToolbar, WorkspaceFootnote } from "./register";
 import { Button, Card, Copy, Failure, FieldLabel, FormActions, Loading, Notice, Page, SearchInput, Sheet, Title, ui, useTheme } from "./ui";
 
-export type MachineryEntry = { id?: string; editing: boolean; justSaved?: boolean; afterSave?: string };
+export type MachineryEntry = { id?: string; editing: boolean; justSaved?: boolean; afterSave?: string; draft?: EntryDraft };
 type Context = { api: MobileApi; site: Site; register: MachineryRegister; today: string; day: string };
 const quantity = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0,
@@ -65,13 +69,14 @@ function PreviousReading({ api, siteId, date, machineId, unit }: {
   return <Copy small tone="muted">Previous closing: {measure(result.data.closing, unitText(unit))} on {formatDay(result.data.date)}.</Copy>;
 }
 
-function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved, cancel }: Context & {
-  form: MachineryForm; entry: MachineryEntry; onGuard: (dirty: boolean, busy: boolean) => void;
+function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved, cancel, store }: Context & {
+  form: MachineryForm; entry: MachineryEntry; onGuard: FormGuard; store: DraftStorage;
   onSaved: (id: string, date: string, another: boolean) => void; cancel: () => void;
 }) {
   const color = useTheme();
-  const [date, setDate] = useState(form.date);
-  const [values, setValues] = useState(form.values);
+  const [key] = useState(() => entry.draft?.key ?? randomUUID());
+  const [date, setDate] = useState(entry.draft?.date ?? form.date);
+  const [values, setValues] = useState(entry.draft?.values ?? form.values);
   const [picking, setPicking] = useState(false);
   const usage = register === "machinery-usage";
   const machine = form.machines.find(row => row.id === values.machineId);
@@ -82,8 +87,16 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
   const unit = usage ? configuredUnit || values.unit || ""
     : originalMachine ? form.savedUnit ?? "" : configuredUnit || defaultMeter || "";
   const dirty = date !== form.date || Object.entries(values).some(([key, value]) => value !== form.values[key]);
-  const submission = useDraftSave(dirty, onGuard);
-  const { saving: busy, error, setError } = submission;
+  const snapshot = useMemo<EntryDraft>(() => ({
+    kind: register, key, siteId: site.id, metric: usage ? "daily-machinery-usage" : "diesel", register,
+    label: usage ? "Machinery Usage" : "Diesel Log", date, baseDate: entry.draft?.baseDate ?? form.date,
+    id: entry.draft?.id ?? form.id, revision: form.revision, version: form.definition.version,
+    template: entryTemplate(form), machineUnit: draftMeterUnit(form, values), values, submitted: entry.draft?.submitted,
+  }), [date, entry.draft, form, key, register, site.id, usage, values]);
+  const recovery = useLocalDraft(store, snapshot, dirty);
+  const submission = useDraftSave(dirty || !!recovery.pending, onGuard, false, recovery.discard);
+  const { saving, error, setError } = submission;
+  const busy = saving || !!recovery.pending;
   const priceUnchanged = values.litres === form.values.litres && values.costPerLitre === form.values.costPerLitre;
   const litres = Number(values.litres), rate = Number(values.costPerLitre);
   let result = usage ? calculatedMeterUsage(values.opening ?? "", values.closing ?? "") : null;
@@ -109,10 +122,10 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
 
   function save(another: boolean) {
     void submission.save(async () => {
-      const body: MachinerySave = { id: form.id, revision: form.revision, version: form.definition.version, values };
-      const saved = await api.request<{ id: string; date: string }>(api.sitePath(site.id, register + "/entry", date), {
-        method: "PUT", body,
-      });
+      const body: MachinerySave = { id: snapshot.id, revision: snapshot.revision, version: snapshot.version, values };
+      const saved = await recovery.commit({ ...snapshot, submitted: true },
+        () => recoverEntry(api, { ...snapshot, submitted: recovery.pending }),
+        () => api.request<SaveResult>(draftEntryPath(api, snapshot, date), { method: "PUT", body }));
       Keyboard.dismiss();
       onGuard(false, false);
       onSaved(saved.id, saved.date, another);
@@ -125,11 +138,16 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
   const fieldError = error?.field === "unit" && !manualUnit ? "machineId" : error?.field;
   const localError = !!fieldError && (fieldError === "date" || fieldError === "unit" && manualUnit ||
     fieldError === "machineId" && form.machineField || fields.some(field => field.id === fieldError));
+  const hasFeedback = recovery.storageWarning || recovery.pending && !saving || error && !localError;
   return <EntryPage fields={fields} error={localError ? error : undefined} errorField={fieldError}
-    footer={<FormActions cancel={cancel} save={() => save(false)} saveAnother={form.record ? undefined : () => save(true)} busy={busy}
+    footer={<FormActions cancel={cancel} save={() => save(false)} saveAnother={form.record ? undefined : () => save(true)} busy={saving}
     label={form.record ? "Save changes" : usage ? "Save usage" : "Save diesel"}
     disabled={form.machineField && !form.machines.length && !originalMachine}
-    feedback={error && !localError && <Copy tone="error">{error.message}</Copy>} />}>
+    feedback={hasFeedback ? <>
+      {recovery.storageWarning && recovery.storageWarning !== error?.message && <Copy tone="error">{recovery.storageWarning}</Copy>}
+      {recovery.pending && !saving && <Copy small tone="muted">The last save may have gone through. Tap Save to check and retry.</Copy>}
+      {error && !localError && <Copy tone="error">{error.message}</Copy>}
+    </> : undefined} />}>
     <Title>{form.record ? "Edit diesel entry" : usage ? "Record usage" : "Record diesel"}</Title>
     {entry.afterSave && <SavedFeedback />}
     <Card>
@@ -187,13 +205,13 @@ const dieselColumns: RegisterColumn[] = [...identityColumns,
   { key: "amount", label: "Amount", width: 103, numeric: true },
 ];
 
-export function Machinery({ api, site, register, today, day, selectDay, entry, open, onGuard, onSaved, back }: Context & {
+export function Machinery({ api, site, register, today, day, selectDay, entry, open, onGuard, onSaved, back, store }: Context & {
   selectDay: (day: string) => void; entry?: MachineryEntry; open: (entry: MachineryEntry) => void;
-  onGuard: (dirty: boolean, busy: boolean) => void; onSaved: (id: string, date: string, another: boolean) => void; back: () => void;
+  onGuard: FormGuard; store: DraftStorage; onSaved: (id: string, date: string, another: boolean) => void; back: () => void;
 }) {
   const [search, setSearch] = useState("");
-  if (entry) return <EntryView key={String(entry.id ?? entry.afterSave) + ":" + String(entry.editing)} api={api} site={site}
-    register={register} day={day} today={today} entry={entry} open={open} onGuard={onGuard} onSaved={onSaved} back={back} />;
+  if (entry) return <EntryView key={String(entry.draft?.key ?? entry.id ?? entry.afterSave) + ":" + String(entry.editing)} api={api} site={site}
+    register={register} day={day} today={today} entry={entry} open={open} onGuard={onGuard} onSaved={onSaved} back={back} store={store} />;
   return <Register api={api} site={site} register={register} day={day} today={today} selectDay={selectDay} open={open}
     search={search} setSearch={setSearch} />;
 }
@@ -231,15 +249,19 @@ function Register({ api, site, register, today, day, selectDay, open, search, se
 }
 
 function EntryView(props: Context & {
-  entry: MachineryEntry; open: (entry: MachineryEntry) => void; onGuard: (dirty: boolean, busy: boolean) => void;
+  entry: MachineryEntry; open: (entry: MachineryEntry) => void; onGuard: FormGuard; store: DraftStorage;
   onSaved: (id: string, date: string, another: boolean) => void; back: () => void;
 }) {
   const { api, site, register, day, entry, open } = props;
-  const path = api.sitePath(site.id, register + "/entry", day) + (entry.id ? "&id=" + encodeURIComponent(entry.id) : "");
+  const path = api.sitePath(site.id, register + "/entry", entry.draft?.revision ? entry.draft.baseDate : day) + (entry.id ? "&id=" + encodeURIComponent(entry.id) : "");
   const { data, loading, error, retry } = useResource<MachineryForm>(api, path);
   if (loading) return <Loading label="Opening entry…" />;
   if (error) return <Page>{entry.afterSave && <SavedFeedback />}<Failure message={error} retry={retry} /></Page>;
   if (!data) return null;
+  if (entry.draft) {
+    try { checkEntryDraft(entry.draft, data); }
+    catch (error) { return <Page><Notice>{errorMessage(error)}</Notice></Page>; }
+  }
   if (entry.editing && data.canEdit) return <EntryEditor {...props} form={data} cancel={props.back} />;
   const record = data.record;
   if (!record) return <Page><Copy tone="muted">{data.notice ?? "This entry is unavailable."}</Copy></Page>;

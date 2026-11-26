@@ -49,10 +49,13 @@ const standaloneArg = args.indexOf("--standalone");
 const standalone = standaloneArg < 0 ? undefined : resolve(args[standaloneArg + 1] ?? "");
 const selectedCases = args.flatMap((arg, index) => arg === "--case" ? [args[index + 1] ?? ""] : []);
 const everyday = selectedCases.includes("everyday");
+const recovery = selectedCases.includes("draft-recovery");
+const draftMedia = selectedCases.includes("draft-media");
+const draftAccess = selectedCases.includes("draft-access");
 const dailyFlows = ["configured-attendance", "materials", "work-and-stores", "issues-and-diary", "custom-activity", "standard-attendance"];
 const formCases = ["form-validation", "form-repeat", "form-date"];
 const recordingCases = ["recording", ...formCases, "retry", "roles", "everyday", ...dailyFlows,
-  "material-receipt", platform + "-attachment"];
+  "material-receipt", "draft-recovery", "draft-media", "draft-access", platform + "-attachment"];
 const shouldRun = (name: string) => !smoke && (!selectedCases.length || selectedCases.includes(name));
 const metroPort = Number(process.env.CONSTAT_QA_METRO_PORT ?? 8097);
 const flowDir = join(mobile, "qa/flows");
@@ -155,7 +158,7 @@ async function requireTools() {
       throw new Error("The dedicated " + avdName + " AVD is required. See mobile/README.md.");
     }
   }
-  if ((selectedCases.includes("ios-attachment") || (standalone && platform === "ios")) && !existsSync(axe)) {
+  if ((selectedCases.includes("ios-attachment") || draftMedia && platform === "ios" || (standalone && platform === "ios")) && !existsSync(axe)) {
     throw new Error("iOS Files testing needs AXe. Set CONSTAT_AXE_BIN or use the native QA tools directory.");
   }
   if (!existsSync(join(java, "bin/java"))) throw new Error("Set JAVA_HOME to Java 17 or newer.");
@@ -442,9 +445,16 @@ function openApi(stack: ReturnType<typeof localStack>, fixture: Fixture) {
   const sessions = new MobileSessions(sessionDir);
   const api = createMobileApi({ ...stack, sessions });
   let armed = false;
+  let expireWorkspace = false;
   let lost = 0;
   const server = createServer((request, response) => {
     const target = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
+    if (expireWorkspace && request.method === "GET" && target === "/v1/workspace") {
+      expireWorkspace = false;
+      response.writeHead(401, { "Content-Type": "application/json" });
+      response.end(JSON.stringify({ error: "Sign in again." }));
+      return;
+    }
     response.once("finish", () => {
       if (response.statusCode >= 400) appendFileSync(join(activeRun, "api.log"),
         `${new Date().toISOString()} ${request.method} ${target} ${response.statusCode}\n`, { mode: 0o600 });
@@ -476,12 +486,13 @@ function openApi(stack: ReturnType<typeof localStack>, fixture: Fixture) {
       else reject(new Error("Could not start the isolated mobile API."));
     });
   });
-  return { started, arm: () => { armed = true; }, lost: () => lost };
+  return { started, arm: () => { armed = true; }, lost: () => lost, expire: () => { expireWorkspace = true; } };
 }
 
 async function runFlow(id: string, name: string, variables: Record<string, string>) {
   if (interrupted) throw new Error("Native QA interrupted.");
-  const output = join(activeRun, name);
+  let output = join(activeRun, name);
+  for (let repeat = 2; existsSync(output); repeat++) output = join(activeRun, name + "-" + repeat);
   mkdirSync(output, { mode: 0o700 });
   console.log("Running Maestro " + name + ".");
   const settings = { ...env, ...Object.fromEntries(Object.entries(variables).map(([key, value]) => ["MAESTRO_" + key, value])) };
@@ -599,7 +610,8 @@ async function main() {
   if (standalone) return runStandalone(standalone);
   const stack = await qaStack();
   const android = platform === "android" ? await androidDevice() : undefined;
-  const device = android ?? await iosDevice();
+  const ios = android ? undefined : await iosDevice();
+  const device = android ?? ios!;
   const fixture = await makeRecordingFixture(stack, selectedCases.includes("form-date"));
   const server = openApi(stack, fixture);
   const apiPort = await server.started;
@@ -609,7 +621,7 @@ async function main() {
   device.reverse(metroPort);
   device.install(await metroClient());
   cleanups.push(() => device.stop());
-  const iosBill = !android && (selectedCases.includes("ios-attachment") || everyday) && existsSync(axe)
+  const iosBill = !android && (selectedCases.includes("ios-attachment") || everyday || draftMedia) && existsSync(axe)
     ? "constat-bill-" + fixture.companyId.slice(0, 8) : undefined;
   if (iosBill) installIosDocument(device.id, iosBill + ".pdf", Buffer.from(billPdf(), "base64"));
   const appLink = "exp://127.0.0.1:" + metroPort +
@@ -650,9 +662,17 @@ async function main() {
     for (const name of formCases) {
       if (selectedCases.includes(name)) await runFlow(device.id, name, values);
     }
-    if (shouldRun("retry")) {
+    if (recovery) {
+      await runFlow(device.id, "draft-configured-start", values);
+      await launch();
+      await runFlow(device.id, "draft-configured-resume", values);
       server.arm();
-      await runFlow(device.id, "retry", values);
+      await runFlow(device.id, "draft-diesel-lost", values);
+      await launch();
+      await runFlow(device.id, "draft-diesel-confirm", values);
+    }
+    if (shouldRun("retry") || recovery) {
+      if (!recovery) { server.arm(); await runFlow(device.id, "retry", values); }
       if (server.lost() !== 1) throw new Error("Did not exercise the lost-response fault.");
       const [legacy, versioned] = await Promise.all([
         fixture.ownerClient.from("diesel_logs").select("id", { count: "exact", head: true })
@@ -663,7 +683,7 @@ async function main() {
       if (legacy.error || versioned.error || (legacy.count ?? 0) + (versioned.count ?? 0) !== 1) {
         throw new Error("The lost reply and retry should leave exactly one diesel record.");
       }
-      console.log("The retry and correction left one diesel record in the QA database.");
+      console.log("The retry check found exactly one diesel record in the QA database.");
     }
     if (selectedCases.includes("material-receipt") && !everyday && !selectedCases.includes("materials")) {
       await runFlow(device.id, "material-receipt", values);
@@ -686,12 +706,77 @@ async function main() {
         "content://media/external/downloads", "--projection", "_display_name"]).includes("constat-native-qa-bill.pdf"), 12_000);
       await runFlow(device.id, "android-attachment", values);
     }
-    if (iosBill) {
+    if (iosBill && !draftMedia) {
       await runFlow(device.id, "ios-attachment-picker", values);
       await pickIosDocument(device, iosBill);
       await runFlow(device.id, "ios-attachment", values);
     } else if (platform === "ios" && everyday) {
       console.log("iOS attachment check skipped because AXe is unavailable.");
+    }
+    if (recovery) {
+      await runFlow(device.id, "draft-standard-start", values);
+      await launch();
+      await runFlow(device.id, "draft-standard-resume", values);
+    }
+    if (draftMedia) {
+      const photo = join(activeRun, "draft-qa-photo.jpg");
+      command("/usr/bin/sips", ["-s", "format", "jpeg", join(mobile, "assets/staging-icon.png"), "--out", photo]);
+      const billName = "constat-draft-bill-" + fixture.companyId.slice(0, 8) + ".pdf";
+      if (android) {
+        const bill = join(activeRun, billName);
+        writeFileSync(bill, Buffer.from(billPdf(), "base64"), { mode: 0o600 });
+        android.call(["shell", "mkdir", "-p", "/sdcard/DCIM/Camera"]);
+        for (const [file, target] of [[photo, "/sdcard/DCIM/Camera/draft-qa-photo.jpg"], [bill, "/sdcard/Download/" + billName]]) {
+          android.call(["push", file, target]);
+          cleanups.push(() => { android.call(["shell", "rm", "-f", target]); });
+          android.call(["shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file://" + target]);
+        }
+      } else command(xcrun, ["simctl", "addmedia", device.id, photo]);
+      await runFlow(device.id, "standalone-diary-library", { ...values, DIARY_TEXT: "Native diary draft with private photo" });
+      if (ios) await pickIosLibraryPhoto(ios);
+      await runFlow(device.id, "draft-media-ready", { ...values, READY: "Photo 1" });
+      await launch();
+      await runFlow(device.id, "draft-media-diary-resume", values);
+      await runFlow(device.id, "draft-media-expense-picker", { ...values, BILL_FILE: billName.replace(".", "\\.") });
+      if (ios && iosBill) await pickIosDocument(ios, iosBill);
+      await runFlow(device.id, "draft-media-ready", { ...values, READY: "PDF bill ready" });
+      await launch();
+      await runFlow(device.id, "draft-media-expense-resume", values);
+    }
+    if (draftAccess) {
+      await runFlow(device.id, recovery ? "draft-machine-start" : "draft-configured-start", values);
+      server.expire();
+      await launch();
+      await runFlow(device.id, "draft-account-isolation", values);
+      await runFlow(device.id, recovery ? "draft-machine-resume" : "draft-configured-resume", values);
+      await runFlow(device.id, "draft-stale-start", values);
+      device.stop();
+      const record = await fixture.admin.from("default_tracking_entries").select("id,field_values")
+        .eq("project_id", fixture.north).eq("metric_id", "attendance").eq("record_date", fixture.date).single();
+      if (record.error || !record.data) throw new Error("Expected a saved configured attendance fixture.");
+      const changed = await fixture.admin.from("default_tracking_entries")
+        .update({ field_values: { ...(record.data.field_values as Record<string, string>), qa_shift: "Newer server correction" } })
+        .eq("id", record.data.id).select("id").single();
+      if (changed.error) throw new Error("Could not edit the disposable attendance fixture.");
+      await launch();
+      await runFlow(device.id, "draft-blocked", { ...values, BLOCKED: "This saved record changed.*" });
+      await runFlow(device.id, "draft-machine-start", values);
+      await launch();
+      await runFlow(device.id, "draft-machine-resume", values);
+      await runFlow(device.id, "draft-machine-start", values);
+      await launch();
+      await runFlow(device.id, "draft-signout", values);
+      await runFlow(device.id, "draft-machine-start", values);
+      device.stop();
+      const membership = await fixture.admin.from("project_memberships").select("tracking_metric_ids")
+        .eq("project_id", fixture.north).eq("profile_id", fixture.employee.id).single();
+      if (membership.error || !membership.data) throw new Error("Expected a disposable QA membership.");
+      const revoked = await fixture.admin.from("project_memberships")
+        .update({ tracking_metric_ids: membership.data.tracking_metric_ids.filter(id => id !== "daily-machinery-usage") })
+        .eq("project_id", fixture.north).eq("profile_id", fixture.employee.id).select("id").single();
+      if (revoked.error) throw new Error("Could not revoke edit permission on the QA fixture.");
+      await launch();
+      await runFlow(device.id, "draft-blocked", { ...values, BLOCKED: ".*view-only.*" });
     }
     if (shouldRun("roles")) await runFlow(device.id, "roles", values);
   } catch (error) {

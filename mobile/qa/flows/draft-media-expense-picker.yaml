@@ -1,0 +1,17 @@
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow: _expense-form.yaml
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - runFlow:
+          when:
+            notVisible: ${MAESTRO_BILL_FILE}
+          commands:
+            - tapOn: Show roots
+            - tapOn: Downloads
+      - extendedWaitUntil:
+          visible: ${MAESTRO_BILL_FILE}
+          timeout: 12000
+      - tapOn: ${MAESTRO_BILL_FILE}

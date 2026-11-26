@@ -1,17 +1,107 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Alert } from "react-native";
 import { errorMessage, RequestError } from "./client";
+import type { LocalDraft } from "./draft-model";
+import type { DraftStorage } from "./draft-storage";
 
-export function useDraftSave(dirty: boolean, guard: (dirty: boolean, busy: boolean) => void, preparing = false) {
+export type FormGuard = (dirty: boolean, busy: boolean, discard?: () => Promise<void>) => void;
+
+export function useLocalDraft<T extends LocalDraft>(store: DraftStorage, draft: T | undefined, dirty: boolean) {
+  const [storageWarning, setStorageWarning] = useState("");
+  const [pending, setPending] = useState<T["submitted"]>(draft?.submitted);
+  const writing = useRef(false);
+  const closed = useRef(false);
+  const wasDirty = useRef(false);
+  const key = draft?.key;
+
+  useLayoutEffect(() => {
+    if (!draft || closed.current || writing.current) return;
+    if (dirty || pending) {
+      wasDirty.current = true;
+      store.stage({ ...draft, submitted: pending } as T, setStorageWarning);
+    } else if (wasDirty.current) {
+      wasDirty.current = false;
+      void store.remove(draft.key).then(() => setStorageWarning(""),
+        () => setStorageWarning("The local draft couldn’t be cleared. Try again before leaving this form."));
+    }
+  }, [dirty, draft, pending, store]);
+
+  const discard = useCallback(async () => {
+    if (!key) return;
+    closed.current = true;
+    try { await store.remove(key); }
+    catch {
+      closed.current = false;
+      throw new Error("Couldn’t discard the local draft. Try again.");
+    }
+  }, [key, store]);
+
+  function reset() {
+    closed.current = false;
+    wasDirty.current = false;
+    setPending(undefined);
+    setStorageWarning("");
+  }
+
+  async function commit<R>(attempt: T, before: () => Promise<R | undefined>, send: () => Promise<R>) {
+    if (closed.current) throw new Error("This draft is being closed.");
+    writing.current = true;
+    try {
+      const submitted = { ...attempt, submitted: attempt.submitted ?? pending } as T;
+      try {
+        await store.persist(submitted);
+        setStorageWarning("");
+      } catch (error) {
+        setStorageWarning(errorMessage(error));
+        throw error;
+      }
+
+      let sent = false;
+      let result: R;
+      try {
+        const alreadySaved = await before();
+        if (alreadySaved !== undefined) result = alreadySaved;
+        else {
+          sent = true;
+          setPending(submitted.submitted);
+          result = await send();
+        }
+      } catch (error) {
+        const rejected = sent && error instanceof RequestError && [400, 403, 404, 409, 422].includes(error.status);
+        if (!sent && !pending || rejected) {
+          setPending(undefined);
+          try {
+            if (dirty) await store.persist({ ...attempt, submitted: undefined } as T);
+            else await store.remove(attempt.key);
+          } catch (cause) { setStorageWarning(errorMessage(cause)); }
+        }
+        throw error;
+      }
+      try { await discard(); }
+      catch {
+        closed.current = true;
+        Alert.alert("Entry saved", "ConStat saved the entry. The local draft couldn’t be cleared yet.");
+      }
+      return result;
+    } finally {
+      writing.current = false;
+    }
+  }
+
+  return { storageWarning, pending, discard, reset, commit };
+}
+
+export function useDraftSave(dirty: boolean, guard: FormGuard, preparing = false, discard?: () => Promise<void>) {
   const submitting = useRef(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<{ message: string; field?: string }>();
-  useEffect(() => { guard(dirty, saving || preparing); }, [dirty, guard, preparing, saving]);
+  useEffect(() => { guard(dirty, saving || preparing, discard); }, [dirty, guard, preparing, saving, discard]);
   useEffect(() => () => guard(false, false), [guard]);
 
   async function save(commit: () => Promise<void>) {
     if (submitting.current || preparing) return;
     submitting.current = true;
-    guard(dirty, true);
+    guard(dirty, true, discard);
     setSaving(true);
     setError(undefined);
     try {

@@ -35,15 +35,16 @@ function RecordLink({ label, onPress, arrow }: { label: string; onPress: () => v
 
 const quantity = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
 
-export function OnSite({ api, site, today, day, selectDay, openAttendance, openMachinery, openRecord }: {
+export function OnSite({ api, site, today, day, selectDay, openAttendance, openMachinery, openRecord, drafts }: {
   api: MobileApi; site: Site; today: string; day: string; selectDay: (day: string) => void; openAttendance: () => void;
   openMachinery: () => void;
-  openRecord: (metric: string) => void;
+  openRecord: (metric: string) => void; drafts?: ReactNode;
 }) {
   const result = useResource<DailyActivity>(api, api.sitePath(site.id, "on-site", day));
   const report = result.data;
   const workforce = report?.workforce;
   return <Page pale contentContainerStyle={{ paddingTop: 22 }}>
+    {drafts}
     <Card style={{ padding: 10, gap: 10 }}>
       <Title>On site</Title>
       <DateBar day={day} today={today} minimum={site.earliestDay} select={selectDay} />

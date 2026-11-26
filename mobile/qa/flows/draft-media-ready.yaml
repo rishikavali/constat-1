@@ -1,0 +1,6 @@
+appId: ${MAESTRO_APP_ID}
+---
+- scrollUntilVisible:
+    element: ${MAESTRO_READY}
+    direction: DOWN
+- assertNotVisible: 'Couldn.t protect this draft.*'

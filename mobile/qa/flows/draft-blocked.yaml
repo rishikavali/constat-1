@@ -1,0 +1,18 @@
+appId: ${MAESTRO_APP_ID}
+---
+- extendedWaitUntil:
+    visible: Unfinished entry
+    timeout: 25000
+- tapOn:
+    id: draft-resume
+- extendedWaitUntil:
+    visible: ${MAESTRO_BLOCKED}
+    timeout: 25000
+- assertNotVisible:
+    id: entry-submit
+- tapOn:
+    id: draft-discard
+- tapOn: Discard
+- extendedWaitUntil:
+    notVisible: Unfinished entry
+    timeout: 10000

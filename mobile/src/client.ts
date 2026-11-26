@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { CryptoDigestAlgorithm, digestStringAsync } from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 
-const apiUrl = process.env.EXPO_PUBLIC_CONSTAT_API_URL?.trim().replace(/\/+$/, "");
+export const apiUrl = process.env.EXPO_PUBLIC_CONSTAT_API_URL?.trim().replace(/\/+$/, "");
 const storageOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
 
 export const local = {
@@ -24,6 +25,30 @@ type RequestOptions = { method?: "POST" | "PUT" | "DELETE"; body?: unknown; sign
 
 export class MobileApi {
   constructor(private token?: string, private expire?: (token: string) => void) {}
+
+  private draftAccountKey() {
+    return this.token ? digestStringAsync(CryptoDigestAlgorithm.SHA256, JSON.stringify([apiUrl, this.token]))
+      .then(hash => "constat-field.draft-account." + hash) : undefined;
+  }
+  private draftAccountWrite?: Promise<void>;
+
+  rememberDraftAccount(account: string) {
+    return this.draftAccountWrite ??= (async () => {
+      const key = await this.draftAccountKey();
+      if (!key) throw new Error("Sign in before protecting a draft.");
+      await local.set(key, account);
+    })().catch(error => { this.draftAccountWrite = undefined; throw error; });
+  }
+
+  async draftAccount() {
+    const key = await this.draftAccountKey();
+    return key ? local.get(key) : null;
+  }
+
+  async forgetDraftAccount() {
+    const key = await this.draftAccountKey();
+    if (key) await local.remove(key);
+  }
 
   async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
     if (!apiUrl || !(/^https:\/\//i.test(apiUrl) || __DEV__ && /^http:\/\//i.test(apiUrl))) {

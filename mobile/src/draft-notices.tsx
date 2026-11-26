@@ -1,0 +1,82 @@
+import { useEffect, useRef, useState } from "react";
+import { Alert, View } from "react-native";
+import type { MetricGroup, Site } from "../shared/contracts";
+import { errorMessage, type MobileApi } from "./client";
+import { formatDay } from "./dates";
+import type { LocalDraft } from "./draft-model";
+import { recoverAttendance, recoverEntry } from "./draft-recovery";
+import type { DraftStorage, DraftSummary } from "./draft-storage";
+import { Button, Card, Copy, Title, ui } from "./ui";
+
+export type DraftLaunch = { draft: LocalDraft; saved: boolean };
+
+export function DraftNotices({ api, sites, store, open }: {
+  api: MobileApi; sites: Site[]; store: DraftStorage; open: (launch: DraftLaunch) => void;
+}) {
+  const [items, setItems] = useState<DraftSummary[]>([]);
+  const [warning, setWarning] = useState("");
+  const [working, setWorking] = useState("");
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    const controller = new AbortController();
+    void store.list().then(async ({ items, warning }) => {
+      const available = new Map<string, Set<string>>();
+      await Promise.all(sites.filter(site => items.some(item => item.siteId === site.id)).map(async site => {
+        const data = await api.request<MetricGroup[]>(api.sitePath(site.id, "metrics"), { signal: controller.signal }).catch(() => []);
+        available.set(site.id, new Set(data.flatMap(group => group.metrics.map(metric => metric.id))));
+      }));
+      if (controller.signal.aborted) return;
+      setItems(items.filter(item => available.get(item.siteId)?.has(item.register ?? item.metric)));
+      if (warning) setWarning("Some unfinished entries couldn’t be read on this device.");
+    }).catch(() => {
+      if (!controller.signal.aborted) setWarning("Couldn’t check for unfinished entries on this device.");
+    });
+    return () => { mounted.current = false; controller.abort(); };
+  }, [api, sites, store]);
+
+  async function resume(item: DraftSummary) {
+    setWorking(item.key);
+    setWarning("");
+    try {
+      const draft = await store.load(item.key).catch(() => {
+        throw new Error("Couldn’t read this unfinished entry on this device.");
+      });
+      if (!draft) throw new Error("This unfinished entry is no longer available.");
+      const saved = draft.kind === "attendance" ? await recoverAttendance(api, draft) : await recoverEntry(api, draft);
+      if (saved) await store.remove(draft.key);
+      if (!mounted.current) return;
+      open({ draft, saved: !!saved });
+    } catch (error) {
+      if (mounted.current) setWarning(errorMessage(error));
+    } finally {
+      if (mounted.current) setWorking("");
+    }
+  }
+
+  function discard(item: DraftSummary) {
+    Alert.alert("Discard unfinished entry?", "The draft and its local attachments will be removed from this device.", [
+      { text: "Keep draft", style: "cancel" },
+      { text: "Discard", style: "destructive", onPress: () => {
+        setWorking(item.key);
+        void store.remove(item.key).then(() => setItems(current => current.filter(row => row.key !== item.key)),
+          () => setWarning("Couldn’t discard the local draft. Try again.")).finally(() => setWorking(""));
+      } },
+    ]);
+  }
+
+  if (!items.length && !warning) return null;
+  return <View style={ui.stack}>
+    {items.map(item => <Card key={item.key}>
+      <Title small>Unfinished entry</Title>
+      <Copy tone="muted">{sites.find(site => site.id === item.siteId)?.name} · {item.label} · {formatDay(item.date)}</Copy>
+      <View style={ui.wrap}>
+        <Button testID="draft-resume" label={working === item.key ? "Checking…" : "Resume"}
+          disabled={!!working} onPress={() => void resume(item)} />
+        <Button testID="draft-discard" label="Discard" kind="text" subdued disabled={!!working} onPress={() => discard(item)} />
+      </View>
+    </Card>)}
+    {!!warning && <View accessibilityLiveRegion="polite"><Copy tone="error">{warning}</Copy></View>}
+  </View>;
+}

@@ -1,0 +1,18 @@
+appId: ${MAESTRO_APP_ID}
+---
+- extendedWaitUntil:
+    visible: Unfinished entry
+    timeout: 25000
+- tapOn:
+    id: draft-resume
+- extendedWaitUntil:
+    visible: '130.25'
+    timeout: 18000
+- scrollUntilVisible:
+    element: '138.25'
+    direction: DOWN
+- assertVisible: '.*8 h.*'
+- takeScreenshot: resumed-machinery-readings
+- tapOn:
+    id: entry-cancel
+- tapOn: Discard

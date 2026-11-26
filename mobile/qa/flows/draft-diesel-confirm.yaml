@@ -1,0 +1,25 @@
+appId: ${MAESTRO_APP_ID}
+---
+- extendedWaitUntil:
+    visible: Unfinished entry
+    timeout: 25000
+- assertVisible: '.*Diesel Log.*'
+- tapOn:
+    id: draft-resume
+- extendedWaitUntil:
+    visible: Entry saved.
+    timeout: 25000
+- assertVisible: '.*5,871.*'
+- tapOn:
+    id: detail-back
+- assertVisible: 1 record
+- tapOn:
+    id: register-add
+- assertNotVisible: '57'
+- tapOn:
+    id: entry-cancel
+- tapOn:
+    id: navigation-open
+- tapOn:
+    id: navigation-on-site
+- assertNotVisible: Unfinished entry
