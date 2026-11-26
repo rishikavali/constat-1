@@ -1,121 +1,146 @@
-import { useCallback, type ReactNode } from "react";
-import { Text, View } from "react-native";
-import { ChevronRight } from "lucide-react-native";
-import type { DailyActivity, Site } from "../shared/contracts";
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import { Pressable, Text, View, useWindowDimensions } from "react-native";
+import { ChevronRight, ClipboardList, Construction, FileText, NotebookPen, type LucideIcon } from "lucide-react-native";
+import type { DailyActivity, JournalEntry, Site } from "../shared/contracts";
 import { MobileApi, RequestError, useResource } from "./client";
-import { DateBar, formatDay } from "./dates";
-import { Button, Copy, Failure, Loading, Notice, Page, Title, ui, useTheme } from "./ui";
+import { DateChoice, formatDay, formatLongDay } from "./dates";
+import { JournalCard } from "./journal";
+import { Button, Copy, Failure, Group, Loading, Notice, Page, Title, ui, useTheme } from "./ui";
 
-function ValueRow({ label, value, detail }: { label: string; value: string | number; detail?: string }) {
+function ValueRow({ label, value, detail, Icon, divided, open }: {
+  label: string; value: string; detail?: string; Icon: LucideIcon; divided?: boolean; open: () => void;
+}) {
   const color = useTheme();
-  return <View style={[ui.between, { borderBottomColor: color.line, borderBottomWidth: 1, paddingVertical: 8 }]}>
+  return <Pressable accessibilityRole="button" onPress={open} style={({ pressed }) => [ui.row, divided && ui.rule,
+    { borderColor: color.line, backgroundColor: pressed ? color.hover : color.surface, minHeight: 53, padding: 10, gap: 11 }]}>
+    <Icon size={24} color={color.text} strokeWidth={1.55} />
     <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-      <Text style={[ui.copy, { color: color.text, fontWeight: "700" }]}>{label}</Text>
-      {detail && <Copy tone="muted" small>{detail}</Copy>}
+      <Text style={[ui.copy, { color: color.text, fontWeight: "600" }]}>{label}</Text>
+      {!!detail && <Copy tone="muted" small>{detail}</Copy>}
     </View>
-    <Text style={[ui.copy, {
-      color: color.text, textAlign: "right", fontVariant: ["tabular-nums"], flexShrink: 1, maxWidth: "44%",
-    }]}>{value}</Text>
-  </View>;
+    <Text style={[ui.copy, { color: color.text, textAlign: "right", fontVariant: ["tabular-nums"], flexShrink: 1, maxWidth: "42%" }]}>
+      {value}
+    </Text>
+  </Pressable>;
 }
 
-function DailySection({ title, children, highlight = false }: { title: string; children: ReactNode; highlight?: boolean }) {
-  const color = useTheme();
-  return <View style={highlight
-    ? { backgroundColor: color.pale, borderRadius: 10, padding: 12, paddingBottom: 4, gap: 8 }
-    : { borderTopColor: color.line, borderTopWidth: 1, paddingTop: 10, gap: 3 }}>
-    <Title small>{title}</Title>
-    {children}
-  </View>;
-}
-
-function RecordLink({ label, onPress, arrow }: { label: string; onPress: () => void; arrow?: boolean }) {
-  return <View style={{ alignSelf: "flex-start" }}>
-    <Button label={label} kind="text" leading trailingIcon={arrow ? ChevronRight : undefined} onPress={onPress} />
-  </View>;
+function DailySection({ title, children }: { title: string; children: ReactNode }) {
+  return <View style={{ gap: 6 }}><Title small>{title}</Title>{children}</View>;
 }
 
 const quantity = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
 
 function WorkforceCounts({ workforce }: { workforce: NonNullable<DailyActivity["workforce"]> }) {
   const color = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale >= 1.55;
   const counts = [
     ...(workforce.attendance === undefined ? [] : [
-      { label: "Present", value: workforce.attendance?.present, ink: color.active.text },
-      { label: "Absent", value: workforce.attendance?.absent, ink: color.absent.text },
+      { label: "Present", value: workforce.attendance?.present },
+      { label: "Absent", value: workforce.attendance?.absent },
     ]),
-    ...(workforce.labour === undefined ? [] : [{ label: "Labourers", value: workforce.labour, ink: color.text }]),
+    ...(workforce.labour === undefined ? [] : [{ label: "Labourers", value: workforce.labour }]),
   ];
-  return <View style={{ flexDirection: "row" }}>
-    {counts.map(({ label, value, ink }, index) => <View key={label} style={{ flex: 1, minWidth: 0, alignItems: "center",
-      gap: 2, paddingHorizontal: 4, borderLeftWidth: index ? 1 : 0, borderColor: color.frame }}>
-      <Text style={[ui.heading, { color: value == null ? color.muted : ink, fontVariant: ["tabular-nums"] }]}>
+  return <View style={{ flexDirection: stacked ? "column" : "row" }}>
+    {counts.map(({ label, value }, index) => <View key={label} style={[stacked ? ui.between : { flex: 1, alignItems: "center" }, {
+      minWidth: 0, gap: 3, paddingHorizontal: 4, paddingVertical: stacked ? 4 : 1,
+      borderLeftWidth: !stacked && index ? 1 : 0, borderColor: color.line,
+    }]}>
+      <Text style={{ fontSize: stacked ? 19 : 29, lineHeight: stacked ? 24 : 35, color: value == null ? color.muted : color.text,
+        fontWeight: "400", fontVariant: ["tabular-nums"] }}>
         {value == null ? "—" : quantity.format(value)}
       </Text>
-      <Text style={[ui.small, { color: color.text, textAlign: "center" }]}>{label}</Text>
+      <Text style={[ui.small, { color: color.muted, textAlign: "center" }]}>{label}</Text>
     </View>)}
   </View>;
 }
 
-export function OnSite({ api, site, today, day, refresh, selectDay, openAttendance, openMachinery, openRecord, drafts, enabled, siteUnavailable }: {
+export function OnSite({ api, site, today, day, refresh, selectDay, openAttendance, openMachinery, openRecord, openJournal, openDiary,
+  drafts, enabled, siteUnavailable }: {
   api: MobileApi; site: Site; today: string; day: string; selectDay: (day: string) => void; openAttendance: () => void;
-  openMachinery: () => void;
-  openRecord: (metric: string) => void; drafts?: ReactNode; refresh?: number; enabled: boolean;
-  siteUnavailable: () => void;
+  openMachinery: () => void; openRecord: (metric: string) => void; openJournal: () => void; openDiary: (entry: JournalEntry) => void;
+  drafts?: ReactNode; refresh?: number; enabled: boolean; siteUnavailable: () => void;
 }) {
+  const color = useTheme();
   const onError = useCallback((error: unknown) => {
     if (error instanceof RequestError && error.code === "site_unavailable") siteUnavailable();
   }, [siteUnavailable]);
   const result = useResource<DailyActivity>(api, api.sitePath(site.id, "on-site", day), refresh, { enabled, onError });
   const report = result.data;
   const workforce = report?.workforce;
-  return <Page>
-    <Title>On site</Title>
-    <DateBar day={day} today={today} minimum={site.earliestDay} select={selectDay} />
+  const [visibleDiary, setVisibleDiary] = useState<string>();
+  const viewport = useRef({ top: 0, height: 0, journal: Infinity });
+  const diary = report?.diary?.id ? { ...report.diary, date: day } : undefined;
+  const photoKey = diary?.photo ? diary.id + ":" + diary.photo.id : undefined;
+  function checkDiary() {
+    const { top, height, journal } = viewport.current;
+    if (enabled && photoKey && journal < top + height - 24 && journal >= top - 180) setVisibleDiary(photoKey);
+  }
+  return <Page onLayout={event => { viewport.current.height = event.nativeEvent.layout.height; checkDiary(); }}
+    onScroll={event => { viewport.current.top = event.nativeEvent.contentOffset.y; checkDiary(); }} scrollEventThrottle={48}
+    contentContainerStyle={{ gap: 12 }}>
+    <View style={{ gap: 2 }}>
+      <View style={ui.between}>
+        <View style={ui.fill}><Title>On site</Title></View>
+        <DateChoice day={day} fallback={today} maximum={today} minimum={site.earliestDay} select={selectDay}
+          pill dayLabel={day === today ? "Today" : formatDay(day, false)} />
+      </View>
+      <Copy tone="muted" small>{formatLongDay(day)}</Copy>
+    </View>
     {drafts}
-      {site.readOnly && <Notice>Read-only site. Saved records are available.</Notice>}
-      {result.loading && <Loading label="Loading site activity…" />}
-      {result.error && <Failure message={result.error} retry={result.retry} />}
-      {report && <>
-        {workforce && <DailySection title="Workforce" highlight>
-          <WorkforceCounts workforce={workforce} />
-          {workforce.attendance !== undefined && <RecordLink onPress={openAttendance} arrow={!!workforce.attendance}
-            label={workforce.attendance === null && workforce.attendanceWritable ? "Mark attendance" : "View attendance"} />}
-        </DailySection>}
-        {report.work && <DailySection title={day === today ? "Work executed today" : "Work executed on " + formatDay(day)}>
-          {!!report.work.length && <View>{report.work.map(row => <ValueRow key={row.id} label={row.label}
-            value={quantity.format(row.quantity) + " " + row.unit} />)}</View>}
-          <View style={[ui.wrap, { columnGap: 12, rowGap: 0 }]}>
-            {!report.work.length && <Copy small tone="muted">No work quantities recorded for this day.</Copy>}
-            <RecordLink label="Open Work Sheet" onPress={() => openRecord("work-log")} arrow />
-          </View>
-        </DailySection>}
-        {report.machinery && <DailySection title="Machinery Usage">
-          {!!report.machinery.rows.length && <View>{report.machinery.rows.map(row => <ValueRow key={row.id} label={row.name}
-            detail={row.type} value={quantity.format(row.quantity) + " " + row.unit} />)}</View>}
-          <View style={[ui.wrap, { columnGap: 12, rowGap: 0 }]}>
-            {!report.machinery.rows.length && <Copy small tone="muted">{report.machinery.recorded
-              ? "0 machines marked used." : "No machinery usage recorded for this day."}</Copy>}
-            <RecordLink onPress={openMachinery} label="View usage sheet" arrow />
-          </View>
-        </DailySection>}
-        {report.diary !== undefined && <DailySection title="Work Diary">
-          {report.diary && <>
-            <Copy>{report.diary.works || "No work notes recorded."}</Copy>
-            {!!report.diary.remarks && <Copy tone="muted">{report.diary.remarks}</Copy>}
-            {report.diary.photoCount > 0 && <Copy tone="muted" small>{report.diary.photoCount} {report.diary.photoCount === 1 ? "photo" : "photos"} attached</Copy>}
-          </>}
-          <View style={[ui.wrap, { columnGap: 12, rowGap: 0 }]}>
-            {!report.diary && <Copy small tone="muted">No diary entry for this day.</Copy>}
-            <RecordLink label="Open diary" onPress={() => openRecord("daily-work-notes")} arrow />
-          </View>
-        </DailySection>}
-        {!!report.recordingLinks?.length && <DailySection title="Site records">
-          <View style={[ui.wrap, { columnGap: 16, rowGap: 0 }]}>{report.recordingLinks.map(link =>
-            <RecordLink key={link.id} label={link.label} onPress={() => openRecord(link.id)} arrow />)}</View>
-        </DailySection>}
-        {!workforce && !report.work && !report.machinery && report.diary === undefined && !report.recordingLinks?.length &&
-          <Copy tone="muted">No daily activity sections are available for this site.</Copy>}
-      </>}
+    {site.readOnly && <Notice>Read-only site. Saved records are available.</Notice>}
+    {result.loading && <Loading label="Loading site activity…" />}
+    {result.error && <Failure message={result.error} retry={result.retry} />}
+    {report && <>
+      {workforce && <Group style={{ padding: 12, paddingBottom: 2, gap: 8 }}>
+        <Title small>Workforce</Title>
+        <WorkforceCounts workforce={workforce} />
+        {workforce.attendance !== undefined && <View style={[ui.rule, { borderColor: color.line }]}>
+          <Button testID="on-site-attendance" label={workforce.attendance === null && workforce.attendanceWritable ?
+            "Mark attendance" : "View attendance"} kind="text" leading trailingIcon={ChevronRight} onPress={openAttendance} />
+        </View>}
+      </Group>}
+      {report.work && <DailySection title="Work executed">
+        <Group>
+          {report.work.map((row, index) => <ValueRow key={row.id} label={row.label} detail="Work Sheet"
+            value={quantity.format(row.quantity) + " " + row.unit} Icon={FileText} divided={index > 0} open={() => openRecord("work-log")} />)}
+          {!report.work.length && <View style={{ paddingHorizontal: 12, paddingTop: 10 }}>
+            <Copy tone="muted" small>No work quantities recorded for this day.</Copy>
+            <Button label="Open Work Sheet" kind="text" leading trailingIcon={ChevronRight} onPress={() => openRecord("work-log")} />
+          </View>}
+        </Group>
+      </DailySection>}
+      {report.machinery && <DailySection title="Machinery">
+        <Group>
+          {report.machinery.rows.map((row, index) => <ValueRow key={row.id} label={row.name} detail={row.type}
+            value={quantity.format(row.quantity) + " " + row.unit} Icon={Construction} divided={index > 0} open={openMachinery} />)}
+          {!report.machinery.rows.length && <View style={{ paddingHorizontal: 12, paddingTop: 10 }}>
+            <Copy tone="muted" small>{report.machinery.recorded ? "0 machines marked used." : "No machinery usage recorded for this day."}</Copy>
+            <Button label="View usage sheet" kind="text" leading trailingIcon={ChevronRight} onPress={openMachinery} />
+          </View>}
+        </Group>
+      </DailySection>}
+      {report.diary !== undefined && <View onLayout={event => { viewport.current.journal = event.nativeEvent.layout.y; checkDiary(); }} style={{ gap: 4 }}>
+        <Pressable testID="open-site-journal" accessibilityRole="button" accessibilityLabel="Open site journal" onPress={openJournal}
+          style={({ pressed }) => [ui.between, { minHeight: 44, borderRadius: 10, backgroundColor: pressed ? color.hover : undefined }]}>
+          <View style={ui.fill}><Title small>Site journal</Title></View><ChevronRight size={16} color={color.muted} />
+        </Pressable>
+        {diary ? <JournalCard api={api} site={site} entry={diary} today={today} showPhoto={enabled && visibleDiary === photoKey}
+          open={() => openDiary(diary)} /> :
+          <Group style={{ paddingHorizontal: 12, paddingTop: 10 }}>
+            <Copy tone="muted" small>No diary entry for this day.</Copy>
+            <Button label="Open diary" icon={NotebookPen} kind="text" leading trailingIcon={ChevronRight} onPress={() => openRecord("daily-work-notes")} />
+          </Group>}
+      </View>}
+      {!!report.recordingLinks?.length && <DailySection title="Site records">
+        <Group style={{ paddingHorizontal: 12 }}>
+          {report.recordingLinks.map((link, index) => <View key={link.id} style={[index > 0 && ui.rule, { borderColor: color.line }]}>
+            <Button label={link.label} icon={ClipboardList} kind="text" leading trailingIcon={ChevronRight} onPress={() => openRecord(link.id)} />
+          </View>)}
+        </Group>
+      </DailySection>}
+      {!workforce && !report.work && !report.machinery && report.diary === undefined && !report.recordingLinks?.length &&
+        <Copy tone="muted">No daily activity sections are available for this site.</Copy>}
+    </>}
   </Page>;
 }

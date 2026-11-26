@@ -8,6 +8,7 @@ export type FormGuard = (dirty: boolean, busy: boolean, discard?: () => Promise<
 
 export function useLocalDraft<T extends LocalDraft>(store: DraftStorage, draft: T | undefined, dirty: boolean) {
   const [storageWarning, setStorageWarning] = useState("");
+  const [persisted, setPersisted] = useState<T>();
   const [pending, setPending] = useState<T["submitted"]>(draft?.submitted);
   const writing = useRef(false);
   const closed = useRef(false);
@@ -18,7 +19,10 @@ export function useLocalDraft<T extends LocalDraft>(store: DraftStorage, draft: 
     if (!draft || closed.current || writing.current) return;
     if (dirty || pending) {
       wasDirty.current = true;
-      store.stage({ ...draft, submitted: pending } as T, setStorageWarning);
+      store.stage({ ...draft, submitted: pending } as T, message => {
+        setStorageWarning(message);
+        setPersisted(message ? undefined : draft);
+      });
     } else if (wasDirty.current) {
       wasDirty.current = false;
       void store.remove(draft.key).then(() => setStorageWarning(""),
@@ -41,6 +45,7 @@ export function useLocalDraft<T extends LocalDraft>(store: DraftStorage, draft: 
     wasDirty.current = false;
     setPending(undefined);
     setStorageWarning("");
+    setPersisted(undefined);
   }
 
   async function commit<R>(attempt: T, before: () => Promise<R | undefined>, send: () => Promise<R>) {
@@ -88,7 +93,7 @@ export function useLocalDraft<T extends LocalDraft>(store: DraftStorage, draft: 
     }
   }
 
-  return { storageWarning, pending, discard, reset, commit };
+  return { storageWarning, pending, savedLocally: dirty && !!draft && persisted === draft, discard, reset, commit };
 }
 
 export function useDraftSave(dirty: boolean, guard: FormGuard, preparing = false, discard?: () => Promise<void>) {

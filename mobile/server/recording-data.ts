@@ -19,7 +19,10 @@ export type MaterialMetric = keyof typeof materialNames;
 export function isMaterialMetric(metric: string): metric is MaterialMetric { return Object.hasOwn(materialNames, metric); }
 
 export async function recordingScope(client: Client, context: SiteContext, metric: string | null) {
-  const { db, items } = await readTracking(client, context);
+  return recordingScopeFromTracking(await readTracking(client, context), context, metric);
+}
+
+export function recordingScopeFromTracking({ db, items }: Awaited<ReturnType<typeof readTracking>>, context: SiteContext, metric: string | null) {
   const projectId = context.site.id;
   const item = items.find(item => item.id === metric);
   const workItems = metric === "work-log" ? visibleWorkItems(db, projectId, context.viewIds) : [];

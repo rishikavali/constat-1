@@ -38,9 +38,11 @@ export class MobileApi {
     const match = /^(\/v1\/sites\/[^/]+\/)([^/?]+)/.exec(path);
     if (!match) return;
     const [, prefix, resource] = match;
+    const diary = resource === "records" && /[?&]metric=daily-work-notes(?:&|$)/.test(path);
     const matches = (key: string) => key.startsWith(prefix) && (
       key.startsWith(prefix + "on-site?") || key.startsWith(prefix + resource + "?") || key.startsWith(prefix + resource + "/") ||
-      (resource === "records" && key.startsWith(prefix + "attendance?"))
+      (resource === "records" && key.startsWith(prefix + "attendance?")) ||
+      (diary && key.startsWith(prefix + "journal"))
     );
     this.resources.invalidate(matches, key => !key.includes("/entry?") && !key.includes("/previous-closing?"));
   }

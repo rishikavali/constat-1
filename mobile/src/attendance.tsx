@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Keyboard, Text, TextInput, View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { Check, ChevronDown, ChevronRight, Plus, X } from "lucide-react-native";
@@ -9,11 +9,11 @@ import { attendanceStamp, type AttendanceDraft } from "./draft-model";
 import { recoverAttendance } from "./draft-recovery";
 import type { DraftStorage } from "./draft-storage";
 import { DateBar, formatDay } from "./dates";
-import { EntryControl, EntryPage } from "./entry-form";
+import { DraftStatus, EntryControl, EntryPage } from "./entry-form";
 import { displayField, FieldInput } from "./fields";
 import { BackButton } from "./navigation";
-import { DetailLine, matchesRegister, RegisterHeader, RegisterLedger, RegisterToolbar } from "./register";
-import { Button, Copy, Failure, FieldLabel, FormActions, Loading, Notice, Page, ScreenLayer, Sheet, Title, ui, useTheme } from "./ui";
+import { DetailLine, matchesRegister, RegisterHeader, RegisterLedger, RegisterSearch } from "./register";
+import { Button, Copy, Failure, FieldLabel, FormActions, Group, Loading, Notice, Page, ScreenLayer, Sheet, Title, ui, useTheme } from "./ui";
 
 type Row = AttendanceDay["rows"][number];
 const fieldKey = (row: Row, field: string) => row.employeeId + ":" + field;
@@ -23,11 +23,12 @@ function statusLabel(mark: AttendanceStatus | undefined) {
 }
 
 export function Attendance({ api, site, today, day, selectDay, onGuard, openConfigured, store, restored,
-  recoveredSave, onEditing, backAction, onSavedDay }: {
+  recoveredSave, onEditing, registerBack, onSavedDay, startRecording }: {
   api: MobileApi; site: Site; today: string; day: string; selectDay: (day: string) => void;
   onGuard: FormGuard; store: DraftStorage; restored?: AttendanceDraft; recoveredSave?: boolean;
-  openConfigured: (id?: string) => void;
-  onEditing: (editing: boolean) => void; backAction: RefObject<(() => void) | null>; onSavedDay: () => void;
+  openConfigured: (id?: string, create?: boolean) => void;
+  startRecording?: boolean;
+  onEditing: (editing: boolean) => void; registerBack: (action: (() => void) | null) => void; onSavedDay: () => void;
 }) {
   const color = useTheme();
   const path = api.sitePath(site.id, "attendance", day);
@@ -65,6 +66,21 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
   const markFor = (row: Row) => editing && sheet?.canEdit ? draft[row.employeeId] ?? row.saved : row.saved;
   const rows = sheet?.rows ?? [];
   const marked = rows.filter(row => markFor(row)).length;
+  const began = useRef(false);
+  const begin = useCallback((saved: AttendanceDay) => {
+    setSavedNotice(false);
+    setStarting({ key: randomUUID(), baseline: attendanceStamp(saved), revision: saved.revision });
+    setEditing(true);
+  }, []);
+  useEffect(() => {
+    if (!startRecording || !sheet || began.current) return;
+    const frame = requestAnimationFrame(() => {
+      began.current = true;
+      if (sheet.configured) openConfigured(undefined, true);
+      else if (sheet.canEdit && sheet.revision) begin(sheet);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [begin, openConfigured, sheet, startRecording]);
 
   function changeRow(row: Row, mark: Mark) {
     setDraft(current => ({ ...current, [row.employeeId]: mark }));
@@ -147,8 +163,8 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
     return () => onEditing(false);
   }, [onEditing, showingEditor]);
   useEffect(() => {
-    backAction.current = showingEditor ? cancel : null;
-    return () => { if (backAction.current === cancel) backAction.current = null; };
+    registerBack(showingEditor ? cancel : null);
+    return () => registerBack(null);
   });
 
   function reviewSaved() {
@@ -193,7 +209,7 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
           setValidation(undefined);
         }} />
       </View>
-      <View>
+      <Group style={{ paddingHorizontal: 11 }}>
         {rows.map((row, index) => {
           const mark = markFor(row);
           const noteOpen = openNotes[row.employeeId] ?? !!restored?.marks[row.employeeId]?.notes;
@@ -201,7 +217,7 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
           return <View key={row.employeeId} style={{
             gap: 6, borderTopWidth: index === 0 ? 1 : 0, borderBottomWidth: 1, borderColor: color.line, paddingVertical: 10,
           }}>
-            <EntryControl id={fieldKey(row, "mark")}>{({ anchorRef, controlRef }) => <View ref={anchorRef} collapsable={false} style={ui.stack}>
+            <EntryControl id={fieldKey(row, "mark")}>{({ attachAnchor, attachControl }) => <View ref={attachAnchor} collapsable={false} style={ui.stack}>
               <View style={[ui.wrap, { justifyContent: "space-between", alignItems: "flex-start", gap: 6 }]}>
                 <View style={{ minWidth: 95, flex: 1, gap: 1 }}>
                   <Text style={[ui.copy, { fontWeight: "700", color: color.text }]}>{row.name}</Text>
@@ -210,7 +226,7 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
                 <View style={[ui.wrap, { gap: 5 }]}>
                   {(["present", "absent"] as const).map(status => <Button key={status} compact
                     label={statusLabel(status)} accessibilityLabel={statusLabel(status) + " · " + row.name} attendance={status}
-                    ref={status === "present" ? controlRef : undefined} invalid={!!statusError}
+                    ref={status === "present" ? attachControl : undefined} invalid={!!statusError}
                     icon={mark?.status === status ? status === "present" ? Check : X : undefined}
                     selected={mark?.status === status} disabled={inputDisabled}
                     onPress={() => changeRow(row, { status, notes: mark?.notes ?? "", values: mark?.values ?? {} })} />)}
@@ -224,10 +240,10 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
                   label={noteOpen ? "Hide note" : mark.notes ? "Show note" : "Add note"} trailingIcon={noteOpen ? ChevronDown : ChevronRight}
                   onPress={() => setOpenNotes(current => ({ ...current, [row.employeeId]: !noteOpen }))} disabled={busy} />
               </View>
-              {noteOpen && <EntryControl id={fieldKey(row, "notes")}>{({ anchorRef, controlRef, onFocus, onBlur }) => <View ref={anchorRef}
+              {noteOpen && <EntryControl id={fieldKey(row, "notes")}>{({ attachAnchor, attachControl, onFocus, onBlur }) => <View ref={attachAnchor}
                 collapsable={false} style={ui.stack}>
                 <FieldLabel>Notes</FieldLabel>
-                <TextInput ref={controlRef} onFocus={onFocus} onBlur={onBlur} testID={"attendance-notes-" + row.employeeId}
+                <TextInput ref={attachControl} onFocus={onFocus} onBlur={onBlur} testID={"attendance-notes-" + row.employeeId}
                   accessibilityLabel={"Notes for " + row.name} editable={!inputDisabled} value={mark.notes}
                   onChangeText={notes => changeRow(row, { ...mark, notes })} multiline maxLength={2000}
                   placeholder="Add a note (optional)" placeholderTextColor={color.subtle}
@@ -242,7 +258,8 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
             </>}
           </View>;
         })}
-      </View>
+      </Group>
+      {dirty && !recovery.pending && <DraftStatus saved={recovery.savedLocally} />}
     </EntryPage>;
 
   const records: (RegisterRow & { employee?: Row })[] = [
@@ -255,8 +272,11 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
   ];
   return <View style={ui.fill}>
     <ScreenLayer hidden={showingEditor}>
-    <Page>
-    <RegisterHeader title={sheet?.label ?? "Daily Attendance"} />
+    <Page search={sheet && <RegisterSearch value={search} change={setSearch} placeholder="Search attendance…" />}>
+    <RegisterHeader title={sheet?.label ?? "Daily Attendance"}
+      control={!editing && sheet?.canEdit && !!sheet.revision && rows.length > 0 &&
+        <Button kind="primary" icon={Plus} label={marked ? "Edit attendance" : "Mark attendance"}
+          onPress={() => begin(sheet)} />} />
     <DateBar day={day} today={today} minimum={site.earliestDay} select={selectDay} disabled={busy} />
     {!sheet && resource.loading && <Loading label="Loading attendance…" />}
     {!sheet && resource.error && <Failure message={resource.error} retry={resource.retry} />}
@@ -271,13 +291,6 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
         <Button label="Keep draft and close" kind="text" onPress={() => { store.flush(); closeEditor(); }} />
       </>}
       {savedNotice && <View accessibilityLiveRegion="polite"><Copy>Attendance saved for {formatDay(day)}.</Copy></View>}
-      <RegisterToolbar value={search} change={setSearch} placeholder="Search attendance…"
-        action={!editing && sheet.canEdit && !!sheet.revision && rows.length > 0 && <Button kind="primary" icon={Plus} label={marked ? "Edit attendance" : "Mark attendance"}
-          onPress={() => {
-            setSavedNotice(false);
-            setStarting({ key: randomUUID(), baseline: attendanceStamp(sheet), revision: sheet.revision });
-            setEditing(true);
-          }} />} />
       {!!rows.length && <Copy tone="muted" small>
         {rows.filter(row => row.saved?.status === "present").length} present
         {" · "}{rows.filter(row => row.saved?.status === "absent").length} absent

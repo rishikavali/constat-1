@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, View } from "react-native";
 import { ChevronRight } from "lucide-react-native";
 import type { MetricGroup, Site } from "../shared/contracts";
@@ -11,8 +11,9 @@ import { Button, Copy, Title, ui, useTheme } from "./ui";
 
 export type DraftLaunch = { draft: LocalDraft; saved: boolean };
 
-export function DraftNotices({ api, sites, store, open }: {
+export function DraftNotices({ api, sites, store, open, compact, heading }: {
   api: MobileApi; sites: Site[]; store: DraftStorage; open: (launch: DraftLaunch) => void;
+  compact?: boolean; heading?: ReactNode;
 }) {
   const color = useTheme();
   const [items, setItems] = useState<DraftSummary[]>([]);
@@ -74,10 +75,12 @@ export function DraftNotices({ api, sites, store, open }: {
 
   if (!items.length && !warning) return null;
   return <View style={ui.stack}>
+    {items.length > 0 && heading}
     {items.map(item => <View key={item.key} style={[ui.wrap, { backgroundColor: color.pale, padding: 10, borderRadius: 8, gap: 2 }]}>
       <View style={{ flexGrow: 1, flexBasis: 155 }}>
-        <Title small>Unfinished entry</Title>
-        <Copy tone="muted" small>{sites.find(site => site.id === item.siteId)?.name} · {item.label} · {formatDay(item.date)}</Copy>
+        <Title small>{compact ? item.label : "Unfinished entry"}</Title>
+        <Copy tone="muted" small>{compact ? formatDay(item.date) :
+          [sites.find(site => site.id === item.siteId)?.name, item.label, formatDay(item.date)].filter(Boolean).join(" · ")}</Copy>
       </View>
       <View style={[ui.row, { gap: 0 }]}>
         <Button testID="draft-discard" label="Discard" compact kind="text" subdued disabled={!!working} onPress={() => discard(item)} />

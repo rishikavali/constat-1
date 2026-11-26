@@ -7,9 +7,9 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync } from "expo-image-picker";
 import { isAvailableAsync, shareAsync } from "expo-sharing";
 import { Camera, ChevronRight, FileText, FolderOpen, Images } from "lucide-react-native";
-import type { Attachment, AttachmentDraft } from "../shared/contracts";
+import type { Attachment, AttachmentDraft, JournalEntry, Site } from "../shared/contracts";
 import { errorMessage, useResource, type MobileApi } from "./client";
-import { useEntryField } from "./entry-form";
+import { EntryControl } from "./entry-form";
 import { Button, Copy, Sheet, Title, ui, useTheme } from "./ui";
 
 const maxFileBytes = 1024 * 1024;
@@ -63,13 +63,26 @@ async function prepareAttachment(asset: { uri: string; mimeType?: string; name?:
 
 function PhotoPreview({ uri, label, testID }: { uri: string; label: string; testID?: string }) {
   const color = useTheme();
-  return <Image testID={testID} accessibilityLabel={label} source={{ uri }} resizeMode="cover"
+  return <Image testID={testID} alt={label} source={{ uri }} resizeMode="cover"
     style={{ width: "100%", aspectRatio: 1.4, borderRadius: 7, backgroundColor: color.pale }} />;
 }
 
 type Media = { mime: string; base64: string };
 const mediaPath = (basePath: string, id: string) => basePath + "&attachment=" + encodeURIComponent(id);
 const mediaUri = (media: Media) => `data:${media.mime};base64,${media.base64}`;
+
+export function JournalThumbnail({ api, site, entry, visible }: { api: MobileApi; site: Site; entry: JournalEntry; visible: boolean }) {
+  const color = useTheme();
+  const photo = entry.photo;
+  const photoPath = photo ? mediaPath(api.sitePath(site.id, "records/media", entry.date) +
+    "&metric=daily-work-notes&id=" + encodeURIComponent(entry.id), photo.id) : null;
+  const result = useResource<Media>(api, photoPath, 0, { enabled: visible });
+  if (result.error) return null;
+  const style = { width: "100%" as const, aspectRatio: 2.65, backgroundColor: color.pale };
+  return result.data ? <Image testID="journal-thumbnail" alt={photo?.caption || "Site journal photo"}
+    source={{ uri: mediaUri(result.data) }} resizeMode="cover" resizeMethod="resize" fadeDuration={0} style={style} />
+    : <View aria-hidden style={style} />;
+}
 
 function StoredPhoto({ api, basePath, item, label, onOpen }: {
   api: MobileApi; basePath: string; item: Attachment; label: string; onOpen?: (photo?: Media) => void;
@@ -93,7 +106,6 @@ export function AttachmentEditor({ api, basePath, bill, attachments, update, add
   add: (source: AttachmentSource) => void; disabled: boolean; preparing: boolean; error?: string;
 }) {
   const color = useTheme();
-  const field = useEntryField("attachments");
   const [choosingSource, setChoosingSource] = useState(false);
   const sourceToOpen = useRef<AttachmentSource | undefined>(undefined);
   const canAttach = bill || attachments.length < 8;
@@ -102,7 +114,7 @@ export function AttachmentEditor({ api, basePath, bill, attachments, update, add
     sourceToOpen.current = undefined;
     if (source) add(source);
   }
-  return <View style={{ gap: 8 }}>
+  return <EntryControl id="attachments">{field => <View style={{ gap: 8 }}>
     <Title small>{bill ? "Expense bill" : "Diary photos"}</Title>
     {attachments.map((item, index) => <View key={item.id} style={ui.stack}>
       <View style={[ui.row, { gap: 10 }]}>
@@ -121,12 +133,12 @@ export function AttachmentEditor({ api, basePath, bill, attachments, update, add
           onChangeText={caption => update(attachments.map(photo => photo.id === item.id ? { ...photo, caption } : photo))}
           keyboardAppearance={color.mode === "dark" ? "dark" : "light"}
           style={[ui.input, { color: color.text, borderColor: color.frame, backgroundColor: color.surface }]} />
-        <Button ref={!canAttach && index === attachments.length - 1 ? field.controlRef : undefined} label="Remove photo" kind="text" disabled={disabled}
+        <Button ref={!canAttach && index === attachments.length - 1 ? field.attachControl : undefined} label="Remove photo" kind="text" disabled={disabled}
           onPress={() => update(attachments.filter(photo => photo.id !== item.id))} />
       </>}
     </View>)}
-    {(canAttach || error) && <View ref={field.anchorRef} collapsable={false} style={{ gap: 10 }}>
-      {canAttach && <Button ref={field.controlRef} invalid={!!error} testID="choose-attachment" label={preparing ? "Preparing…" : bill ?
+    {(canAttach || error) && <View ref={field.attachAnchor} collapsable={false} style={{ gap: 10 }}>
+      {canAttach && <Button ref={field.attachControl} invalid={!!error} testID="choose-attachment" label={preparing ? "Preparing…" : bill ?
           attachments.length ? "Replace bill" : "Choose bill" : "Add photo"} disabled={disabled}
           onPress={() => { Keyboard.dismiss(); setChoosingSource(true); }} />}
       {error && <Copy tone="error">{error}</Copy>}
@@ -142,7 +154,7 @@ export function AttachmentEditor({ api, basePath, bill, attachments, update, add
         }} />)}
       <Button testID="attachment-source-cancel" label="Cancel" kind="text" subdued onPress={() => setChoosingSource(false)} />
     </Sheet>
-  </View>;
+  </View>}</EntryControl>;
 }
 
 export function SavedAttachments({ api, basePath, attachments }: { api: MobileApi; basePath: string; attachments: Attachment[] }) {
@@ -184,7 +196,7 @@ export function SavedAttachments({ api, basePath, attachments }: { api: MobileAp
       trailingIcon={ChevronRight} disabled={!!busy} onPress={() => void open(item)} />)}
     {error && <Copy tone="error">{error}</Copy>}
     {image && <Sheet title={image.title} close={() => setImage(undefined)}>
-      <Image accessibilityLabel={image.title} source={{ uri: image.uri }} resizeMode="contain"
+      <Image alt={image.title} source={{ uri: image.uri }} resizeMode="contain"
         style={{ width: "100%", height: 360 }} />
     </Sheet>}
   </View>;

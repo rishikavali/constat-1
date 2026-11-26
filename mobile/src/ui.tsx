@@ -1,6 +1,7 @@
-import { createContext, useContext, useState, type ComponentRef, type ReactNode, type Ref } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import {
-  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  AccessibilityInfo, ActivityIndicator, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet,
+  Text, TextInput, Vibration, View,
   type ScrollViewProps, type StyleProp, type ViewStyle,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,8 +10,9 @@ import { Search, X, type LucideIcon } from "lucide-react-native";
 export const palettes = {
   light: {
     mode: "light",
-    background: "#ffffff", pale: "#efefef", surface: "#ffffff", text: "#111214", muted: "#55565a",
-    subtle: "#696b71", line: "#e2e2e4", frame: "#cbcccf", soft: "#f6f6f6", hover: "#f0f0f0",
+    background: "#ececec", pale: "#e5e5e5", surface: "#f6f6f6", text: "#151515", muted: "#4e4e50",
+    subtle: "#646467", line: "#dbdbdd", frame: "#c9c9cc", soft: "#e7e7e8", hover: "#e9e9ea",
+    chrome: "#f7f7f7e8", chromeEdge: "#ffffff", tab: "#dededf",
     action: "#111214", actionText: "#ffffff", selected: "#000000", selectedText: "#ffffff", selectedBorder: "transparent",
     focus: "#525760", error: "#a33232", backdrop: "#0007",
     active: { text: "#145b32", background: "#e5f5e9", border: "#75bd8b", dot: "#19834a" },
@@ -19,8 +21,9 @@ export const palettes = {
   },
   dark: {
     mode: "dark",
-    background: "#151515", pale: "#262626", surface: "#202020", text: "#f5f5f5", muted: "#c4c4c4",
-    subtle: "#a7a7a7", line: "#373737", frame: "#555555", soft: "#252525", hover: "#303030",
+    background: "#151515", pale: "#292929", surface: "#242424", text: "#f5f5f5", muted: "#c4c4c4",
+    subtle: "#a7a7a7", line: "#3b3b3b", frame: "#555555", soft: "#282828", hover: "#303030",
+    chrome: "#2b2b2bed", chromeEdge: "#464646", tab: "#414141",
     action: "#f6f6f6", actionText: "#151515", selected: "#2a2a2a", selectedText: "#f6f6f6", selectedBorder: "#565656",
     focus: "#eeeeee", error: "#ffaaaa", backdrop: "#0009",
     active: { text: "#7ce0a0", background: "#0e281b", border: "#286b45", dot: "#73d997" },
@@ -33,23 +36,55 @@ export type Palette = typeof palettes.light;
 export const Theme = createContext<Palette>(palettes.light);
 export const useTheme = () => useContext(Theme);
 export const PageHeaderHeight = createContext(0);
+export const DockSpace = createContext(0);
+
+const NativeSettings = createContext({ reduceMotion: true, reduceTransparency: true });
+export function NativePreferences({ children }: { children: ReactNode }) {
+  const [reduceMotion, motion] = useState(true);
+  const [reduceTransparency, transparency] = useState(true);
+  useEffect(() => {
+    let mounted = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then(value => { if (mounted) motion(value); }).catch(() => {});
+    const movement = AccessibilityInfo.addEventListener("reduceMotionChanged", motion);
+    const material = Platform.OS === "ios" ? AccessibilityInfo.addEventListener("reduceTransparencyChanged", transparency) : undefined;
+    if (Platform.OS === "ios") {
+      void AccessibilityInfo.isReduceTransparencyEnabled().then(value => { if (mounted) transparency(value); }).catch(() => {});
+    }
+    return () => { mounted = false; movement.remove(); material?.remove(); };
+  }, []);
+  return <NativeSettings.Provider value={{ reduceMotion, reduceTransparency }}>{children}</NativeSettings.Provider>;
+}
+
+export function useChrome() {
+  const color = useTheme();
+  const settings = useContext(NativeSettings);
+  return { ...settings, backgroundColor: settings.reduceTransparency ? color.surface : color.chrome };
+}
+
+export function useSelectionFeedback() {
+  const { reduceMotion } = useContext(NativeSettings);
+  return () => { if (Platform.OS === "android" && !reduceMotion) Vibration.vibrate(8); };
+}
 
 export const ui = StyleSheet.create({
   fill: { flex: 1 },
-  body: { padding: 16, gap: 12, flexGrow: 1 },
+  body: { padding: 16, gap: 14, flexGrow: 1 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   wrap: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   stack: { gap: 6 },
-  title: { fontSize: 25, lineHeight: 31, fontWeight: "700", letterSpacing: -0.65 },
-  heading: { fontSize: 18, lineHeight: 23, fontWeight: "700", letterSpacing: -0.25 },
+  title: { fontSize: 31, lineHeight: 36, fontWeight: "700", letterSpacing: -0.9 },
+  heading: { fontSize: 18, lineHeight: 24, fontWeight: "600", letterSpacing: -0.28 },
   label: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
   copy: { fontSize: 16, lineHeight: 22 },
   small: { fontSize: 14, lineHeight: 19 },
-  input: { borderWidth: 1, borderRadius: 7, minHeight: 44, paddingHorizontal: 10, paddingVertical: 8, fontSize: 16, lineHeight: 22 },
-  card: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 10 },
+  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 11, minHeight: 46, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16, lineHeight: 22 },
+  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 12, gap: 10 },
+  group: { borderRadius: 16, overflow: "hidden" },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth },
+  floating: { shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
   touch: {
-    borderWidth: 1, borderRadius: 7, minHeight: 44, minWidth: 44,
+    borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, minHeight: 44, minWidth: 44,
     flexDirection: "row", gap: 7, justifyContent: "center", alignItems: "center",
     paddingVertical: 7, paddingHorizontal: 10,
   },
@@ -75,14 +110,19 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[ui.card, { backgroundColor: color.surface, borderColor: color.frame }, style]}>{children}</View>;
 }
 
+export function Group({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const color = useTheme();
+  return <View style={[ui.group, { backgroundColor: color.surface }, style]}>{children}</View>;
+}
+
 export function Button({
   label, onPress, kind = "secondary", disabled = false, selected, accessibilityLabel, flex = false,
-  icon: Icon, trailingIcon: TrailingIcon, leading = false, subdued = false, compact = false, labelMinWidth, testID, ref, invalid, attendance,
+  icon: Icon, trailingIcon: TrailingIcon, leading = false, subdued = false, compact = false, labelMinWidth, testID, ref, invalid, attendance, pill,
 }: {
   label?: string; onPress: () => void; kind?: "primary" | "secondary" | "text"; disabled?: boolean;
   selected?: boolean; accessibilityLabel?: string; flex?: boolean; icon?: LucideIcon; trailingIcon?: LucideIcon;
   leading?: boolean; subdued?: boolean; compact?: boolean; testID?: string; ref?: Ref<ComponentRef<typeof View>>; invalid?: boolean;
-  attendance?: "present" | "absent"; labelMinWidth?: number;
+  attendance?: "present" | "absent"; labelMinWidth?: number; pill?: boolean;
 }) {
   const color = useTheme();
   const [focused, setFocused] = useState(false);
@@ -92,7 +132,7 @@ export function Button({
   return <Pressable ref={ref} testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel}
     accessibilityState={{ disabled, selected }} disabled={disabled} onPress={onPress}
     onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-    style={({ pressed }) => [ui.touch, flex && ui.fill, {
+    style={({ pressed }) => [ui.touch, flex && ui.fill, pill && { borderRadius: 999 }, {
       justifyContent: leading ? "flex-start" : "center",
       paddingHorizontal: !label || (leading && kind === "text") ? 0 : compact ? 6 : 10,
       gap: compact ? 5 : 7,
@@ -109,19 +149,21 @@ export function Button({
   </Pressable>;
 }
 
-export function SearchInput({ value, change, placeholder, label, testID }: {
-  value: string; change: (value: string) => void; placeholder: string; label?: string; testID?: string;
+export function SearchInput({ value, change, placeholder, label, testID, floating }: {
+  value: string; change: (value: string) => void; placeholder: string; label?: string; testID?: string; floating?: boolean;
 }) {
   const color = useTheme();
+  const chrome = useChrome();
   const [focused, setFocused] = useState(false);
-  return <View style={[ui.row, {
-    minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: 8, paddingLeft: 10,
-    borderColor: focused ? color.focus : "transparent", backgroundColor: color.pale,
+  return <View style={[ui.row, floating && ui.floating, {
+    minWidth: 0, minHeight: 46, borderWidth: 1, borderRadius: floating ? 999 : 12, paddingLeft: floating ? 14 : 10,
+    borderColor: focused ? color.focus : floating ? color.chromeEdge : "transparent",
+    backgroundColor: floating ? chrome.backgroundColor : color.pale,
   }]}>
     <Search size={16} color={color.subtle} />
     <TextInput testID={testID} accessibilityLabel={label ?? placeholder} value={value} onChangeText={change} placeholder={placeholder}
       autoCapitalize="none" autoCorrect={false} placeholderTextColor={color.muted} returnKeyType="search"
-      keyboardAppearance={color.mode === "dark" ? "dark" : "light"}
+      keyboardAppearance={color.mode === "dark" ? "dark" : "light"} accessibilityRole="search"
       onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
       style={{ flex: 1, minWidth: 0, minHeight: 42, paddingRight: value ? 0 : 10, paddingVertical: 8,
         fontSize: 15, lineHeight: 20, color: color.text }} />
@@ -135,17 +177,17 @@ export function FieldLabel({ children, required }: { children: ReactNode; requir
 }
 
 export function FormActions({ cancel, save, saveAnother, label, busy, disabled, feedback }: {
-  cancel: () => void; save: () => void; saveAnother?: () => void;
+  cancel?: () => void; save: () => void; saveAnother?: () => void;
   label: string; busy?: boolean; disabled?: boolean; feedback?: ReactNode;
 }) {
   const color = useTheme();
   return <View style={{
-    backgroundColor: color.surface, borderTopWidth: 1, borderTopColor: color.line, gap: 6,
+    backgroundColor: color.background, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, gap: 6,
     paddingHorizontal: 16, paddingVertical: 10,
   }}>
     {feedback && <View accessibilityLiveRegion="polite">{feedback}</View>}
     <View style={ui.row}>
-      <Button testID="entry-cancel" label="Cancel" kind="text" onPress={cancel} disabled={busy} />
+      {cancel && <Button testID="entry-cancel" label="Cancel" kind="text" onPress={cancel} disabled={busy} />}
       <Button testID="entry-submit" label={busy ? "Saving…" : label} kind="primary" flex onPress={save}
         disabled={busy || disabled} />
     </View>
@@ -173,24 +215,34 @@ export function Failure({ message, retry }: { message: string; retry: () => void
   </View>;
 }
 
-export function Page({ children, footer, pale = false, scrollRef, ...scrollProps }: ScrollViewProps & {
-  children: ReactNode; footer?: ReactNode; pale?: boolean; scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+export function Page({ children, header, footer, search, pale = false, scrollRef, ...scrollProps }: ScrollViewProps & {
+  children: ReactNode; header?: ReactNode; footer?: ReactNode; search?: ReactNode; pale?: boolean; scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
 }) {
   const color = useTheme();
   const { top } = useSafeAreaInsets();
   const headerHeight = useContext(PageHeaderHeight);
+  const dock = useContext(DockSpace);
+  const [searchHeight, setSearchHeight] = useState(50);
+  const searchBottom = dock + 8;
+  const clearance = dock + (search ? searchHeight + 16 : 0);
   return <KeyboardAvoidingView style={[ui.fill, { backgroundColor: pale ? color.pale : color.background }]}
     behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={top + headerHeight}>
-    <ScrollView {...scrollProps} ref={scrollRef} style={ui.fill} contentContainerStyle={[ui.body, scrollProps.contentContainerStyle]}
-      keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">{children}</ScrollView>
-    {footer}
+    <View style={ui.fill}>
+      {header}
+      <ScrollView {...scrollProps} ref={scrollRef} style={ui.fill}
+        contentContainerStyle={[ui.body, scrollProps.contentContainerStyle, clearance > 0 && { paddingBottom: 18 + clearance }]}
+        keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">{children}</ScrollView>
+      {search && <View pointerEvents="box-none" onLayout={event => setSearchHeight(event.nativeEvent.layout.height)}
+        style={{ position: "absolute", left: 16, right: 16, bottom: searchBottom }}>{search}</View>}
+      {footer}
+    </View>
   </KeyboardAvoidingView>;
 }
 
-export function ScreenLayer({ hidden, children }: { hidden: boolean; children: ReactNode }) {
+export function ScreenLayer({ hidden, children, keepVisible }: { hidden: boolean; children: ReactNode; keepVisible?: boolean }) {
   // Keep scroll positions and search state while another screen covers this one.
   return <View aria-hidden={hidden} accessibilityElementsHidden={hidden} importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
-    pointerEvents={hidden ? "none" : "auto"} style={[StyleSheet.absoluteFill, hidden && { opacity: 0 }]}>{children}</View>;
+    pointerEvents={hidden ? "none" : "auto"} style={[StyleSheet.absoluteFill, hidden && !keepVisible && { opacity: 0 }]}>{children}</View>;
 }
 
 export function Sheet({ title, close, children, avoidKeyboard, footer, closeID = "sheet-close", visible = true, onDismiss }: {
@@ -198,23 +250,31 @@ export function Sheet({ title, close, children, avoidKeyboard, footer, closeID =
   closeID?: string; visible?: boolean; onDismiss?: () => void;
 }) {
   const color = useTheme();
+  const { reduceMotion } = useContext(NativeSettings);
+  const gesture = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_event, { dx, dy }) => dy > 9 && dy > Math.abs(dx) * 1.4,
+    onPanResponderRelease: (_event, { dy, vy }) => { if (dy > 48 || (dy > 18 && vy > 0.9)) close(); },
+  }), [close]);
   const content = <View accessibilityViewIsModal style={{
-    backgroundColor: color.surface, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 16, paddingBottom: 12,
-    paddingTop: 8, gap: 4, maxHeight: "86%", borderTopWidth: 1, borderColor: color.frame,
+    backgroundColor: color.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingBottom: 12,
+    gap: 4, maxHeight: "93%", borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.frame,
   }}>
-    <View aria-hidden style={{ height: 4, width: 38, borderRadius: 2, backgroundColor: color.frame, alignSelf: "center" }} />
+    <View {...gesture.panHandlers} aria-hidden style={{ height: 18, justifyContent: "center", alignItems: "center" }}>
+      <View style={{ height: 4, width: 36, borderRadius: 2, backgroundColor: color.frame }} />
+    </View>
     <View style={ui.between}>
       <View style={{ flex: 1 }}><Title small>{title}</Title></View>
-      <Button testID={closeID} icon={X} kind="text" accessibilityLabel="Close" onPress={close} />
+      <Button testID={closeID} icon={X} pill kind="text" accessibilityLabel="Close" onPress={close} />
     </View>
-    <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled"
+    <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       contentContainerStyle={{ gap: 8, paddingBottom: footer ? 8 : 4 }}>{children}</ScrollView>
     {footer}
   </View>;
-  return <Modal animationType="fade" transparent visible={visible} onRequestClose={close} onDismiss={onDismiss}>
+  return <Modal animationType={reduceMotion ? "none" : "slide"} transparent visible={visible} onRequestClose={close} onDismiss={onDismiss}>
     <SafeAreaView style={[ui.fill, { backgroundColor: color.backdrop, justifyContent: "flex-end" }]}>
+      <Pressable accessible={false} importantForAccessibility="no" style={StyleSheet.absoluteFill} onPress={close} />
       {avoidKeyboard ? <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={[ui.fill, { justifyContent: "flex-end" }]}>{content}</KeyboardAvoidingView> : content}
+        pointerEvents="box-none" style={[ui.fill, { justifyContent: "flex-end" }]}>{content}</KeyboardAvoidingView> : content}
     </SafeAreaView>
   </Modal>;
 }

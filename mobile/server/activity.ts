@@ -5,6 +5,7 @@ import { permittedTrackingItems } from "@/lib/tracking-access";
 import { workspaceTrackingItems } from "@/lib/tracking-workspace";
 import type { DailyActivity } from "../shared/contracts";
 import { machineChoices } from "./machine-choices";
+import { diaryPreview } from "./journal";
 import { writable, type Client, type SiteContext } from "./workspace";
 
 export async function dailyActivity(client: Client, context: SiteContext, day: string): Promise<DailyActivity> {
@@ -35,11 +36,7 @@ export async function dailyActivity(client: Client, context: SiteContext, day: s
       })),
     };
   }
-  if (report.canViewDiary) activity.diary = report.diary ? {
-    works: report.diary.works ?? "",
-    remarks: report.diary.remarks ?? "",
-    photoCount: report.diary.photos.length,
-  } : null;
+  if (report.canViewDiary) activity.diary = report.diary ? diaryPreview(report.diary) : null;
   const quick = new Set(["accounts", "steel", "cement", "fine-aggregate", "coarse-aggregate", "stores", "issues"]);
   const links = permittedTrackingItems(workspaceTrackingItems(source.db, siteId), context.viewIds)
     .filter(item => quick.has(item.id)).map(item => ({ id: item.id, label: item.label }));

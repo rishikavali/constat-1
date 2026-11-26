@@ -115,6 +115,15 @@ export type RecordsDay = {
   workItems?: { id: string; label: string; detail?: string }[];
 };
 export type Attachment = { id: string; caption: string; mime: "image/jpeg" | "application/pdf" };
+export type JournalEntry = {
+  id: string; date: string; works: string; remarks: string; photoCount: number;
+  photo?: Attachment;
+};
+export type JournalPage = { entries: JournalEntry[]; before?: string };
+export type QuickRecordChoices = {
+  actions: { id: "attendance" | "work-log" | "daily-machinery-usage" | "diesel" | "accounts" | "issues"; label: string }[];
+  materials: { id: string; label: string }[];
+};
 export type AttachmentDraft = Attachment & { base64?: string };
 export type EntryForm = {
   id: string; date: string; revision: string | null; label: string;
@@ -140,7 +149,7 @@ export type DailyActivity = {
     recorded: boolean;
     rows: { id: string; name: string; type: string; quantity: number; unit: string }[];
   };
-  diary?: { works: string; remarks: string; photoCount: number } | null;
+  diary?: Omit<JournalEntry, "date"> | null;
   recordingLinks?: { id: string; label: string }[];
 };
 

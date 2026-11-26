@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
-import { ChevronLeft, ChevronRight } from "lucide-react-native";
+import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react-native";
 import type { RegisterRow } from "../shared/contracts";
-import { Button, Copy, SearchInput, Title, ui, useTheme } from "./ui";
+import { Button, Copy, Group, SearchInput, Title, ui, useTheme } from "./ui";
 
 export function RegisterHeader({ title, description, control }: {
   title: string; description?: string; control?: ReactNode;
@@ -16,15 +16,10 @@ export function RegisterHeader({ title, description, control }: {
   </View>;
 }
 
-export function RegisterToolbar({ value, change, placeholder = "Search entries", action }: {
-  value: string; change: (text: string) => void; placeholder?: string; action?: ReactNode;
+export function RegisterSearch({ value, change, placeholder = "Search entries" }: {
+  value: string; change: (text: string) => void; placeholder?: string;
 }) {
-  return <View style={ui.wrap}>
-    <View style={{ flexGrow: 1, flexBasis: 140, minWidth: 0 }}>
-      <SearchInput testID="register-search" value={value} change={change} placeholder={placeholder} />
-    </View>
-    {action}
-  </View>;
+  return <SearchInput testID="register-search" value={value} change={change} placeholder={placeholder} floating />;
 }
 
 export function matchesRegister(row: RegisterRow, search: string) {
@@ -49,6 +44,7 @@ type Summary = {
   note?: string;
   value?: string;
   status?: boolean;
+  icon?: LucideIcon;
 };
 const pageSize = 20;
 
@@ -63,22 +59,23 @@ export function RegisterLedger<Row extends RegisterRow>({
   const pages = Math.max(1, Math.ceil(rows.length / pageSize));
   const current = Math.min(page, pages - 1);
   const offset = current * pageSize;
-  return <View>
+  return <Group>
     {(heading || valueHeading) && <View style={[ui.between, styles.columnHead, { borderColor: color.line }]}>
       <Text style={[ui.label, { color: color.muted, flexShrink: 1 }]}>{heading}</Text>
       <Text style={[ui.label, { color: color.muted, flexShrink: 1, textAlign: "right" }]}>{valueHeading}</Text>
     </View>}
     {rows.slice(offset, offset + pageSize).map(row => {
-      const { title, supporting, note, value, status } = summary(row);
+      const { title, supporting, note, value, status, icon: Icon } = summary(row);
       const tone = !status || !value ? color.text
         : /overdue/i.test(value) ? color.overdue.text
         : /^(active|resolved|present|used)$/i.test(value) ? color.active.text
         : /^absent$/i.test(value) ? color.absent.text : color.muted;
       return <Pressable key={row.id} testID={"register-row-" + row.id} accessibilityRole="button"
         onPress={() => { Keyboard.dismiss(); onOpen(row); }}
-        style={({ pressed }) => [ui.between, styles.row, { borderColor: color.line, backgroundColor: pressed ? color.hover : color.background }]}>
+        style={({ pressed }) => [ui.between, styles.row, { borderColor: color.line, backgroundColor: pressed ? color.hover : color.surface }]}>
+        {Icon && <Icon color={color.text} size={23} strokeWidth={1.65} />}
         <View style={styles.identity}>
-          <Text style={[ui.copy, { color: color.text, fontWeight: "700" }]}>{title}</Text>
+          <Text style={[ui.copy, { color: color.text, fontWeight: "600" }]}>{title}</Text>
           {!!supporting && <Text numberOfLines={2} style={[ui.small, { color: color.muted }]}>{supporting}</Text>}
           {!!note && <Text numberOfLines={2} style={[ui.small, { color: color.muted }]}>{note}</Text>}
         </View>
@@ -87,8 +84,8 @@ export function RegisterLedger<Row extends RegisterRow>({
         </View>}
       </Pressable>;
     })}
-    {!rows.length && <View style={{ paddingVertical: 14 }}><Copy tone="muted">{empty}</Copy></View>}
-    {!!rows.length && <View style={[ui.between, { minHeight: 37, paddingVertical: 4 }]}>
+    {!rows.length && <View style={{ padding: 13 }}><Copy tone="muted">{empty}</Copy></View>}
+    {!!rows.length && <View style={[ui.between, { minHeight: 40, paddingHorizontal: 12, paddingVertical: 4 }]}>
       <Copy tone="muted" small>{rows.length} {rows.length === 1 ? countLabel : countLabel === "entry" ? "entries" : countLabel + "s"}</Copy>
       {pages > 1 && <View style={ui.row}>
         <Button icon={ChevronLeft} accessibilityLabel="Previous page" disabled={current === 0} onPress={() => setPage(current - 1)} />
@@ -96,12 +93,12 @@ export function RegisterLedger<Row extends RegisterRow>({
         <Button icon={ChevronRight} accessibilityLabel="Next page" disabled={current === pages - 1} onPress={() => setPage(current + 1)} />
       </View>}
     </View>}
-  </View>;
+  </Group>;
 }
 
 const styles = StyleSheet.create({
-  columnHead: { borderBottomWidth: 1, paddingVertical: 8, gap: 10 },
-  row: { minHeight: 53, borderBottomWidth: 1, paddingVertical: 9, gap: 12 },
+  columnHead: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 8, paddingHorizontal: 12, gap: 10 },
+  row: { minHeight: 53, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 9, paddingHorizontal: 12, gap: 11 },
   identity: { flex: 1, minWidth: 0, gap: 1 },
-  detail: { borderBottomWidth: 1, paddingVertical: 9, alignItems: "flex-start" },
+  detail: { borderBottomWidth: StyleSheet.hairlineWidth, minHeight: 43, paddingVertical: 9, alignItems: "flex-start" },
 });

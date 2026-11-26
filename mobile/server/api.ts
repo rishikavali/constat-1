@@ -3,6 +3,8 @@ import { createClient, isAuthRefreshDiscardedError, type AuthError, type User } 
 import { z } from "zod";
 import type { Database } from "@/lib/supabase/database.types";
 import { dailyActivity } from "./activity";
+import { siteJournal } from "./journal";
+import { quickRecord } from "./quick-record";
 import { attendanceDay, saveAttendance } from "./attendance";
 import { ApiError } from "./errors";
 import { machineryDay, machineryForm, machineryValidationError, previousClosing, saveMachinery } from "./machinery";
@@ -193,7 +195,7 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
     }
 
     // No forwarding to other ConStat routes. Mobile sessions only authorize this API.
-    const siteRoute = /^\/v1\/sites\/([^/]+)\/(metrics|on-site|attendance|references|reference-register|machinery-usage|diesel|records)(?:\/(entry|previous-closing|media))?$/.exec(path);
+    const siteRoute = /^\/v1\/sites\/([^/]+)\/(metrics|on-site|attendance|references|reference-register|machinery-usage|diesel|records|journal|quick-record)(?:\/(entry|previous-closing|media))?$/.exec(path);
     const action = siteRoute?.[2];
     const child = siteRoute?.[3];
     const machineryMetric = action === "machinery-usage" ? "daily-machinery-usage" : action === "diesel" ? "diesel" : null;
@@ -227,14 +229,17 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
     }
     const [, siteId] = siteRoute!;
     const accessStarted = performance.now();
-    const includeTracking = method === "GET" && (action === "on-site" || action === "metrics" || action === "records" && child !== "media");
+    const includeTracking = method === "GET" && (action === "on-site" || action === "metrics" ||
+      action === "journal" || action === "quick-record" || action === "records" && child !== "media");
     const context = await requireSite(client, user, siteId, includeTracking);
     timings?.elapsed("site-access", accessStarted);
     if (action === "metrics") return json(200, await metricGroups(client, context));
     if (action === "references") return json(200, await references(client, context, url.searchParams.get("metric")));
     if (action === "reference-register") return json(200, await referenceRegister(client, context, url.searchParams.get("metric")));
+    if (action === "journal") return json(200, await siteJournal(client, context, url.searchParams.get("before")));
     const date = requireDay(context, url.searchParams.get("date"));
     if (action === "on-site") return json(200, await dailyActivity(client, context, date));
+    if (action === "quick-record") return json(200, await quickRecord(client, context, date));
     if (action === "records") {
       const metric = url.searchParams.get("metric");
       const recordId = url.searchParams.get("id");

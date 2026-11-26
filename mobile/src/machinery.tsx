@@ -11,10 +11,10 @@ import { useDraftSave, useLocalDraft, type FormGuard } from "./draft";
 import type { EntryDraft } from "./draft-model";
 import { checkEntryDraft, draftEntryPath, draftMeterUnit, entryTemplate, recoverEntry, type SaveResult } from "./draft-recovery";
 import type { DraftStorage } from "./draft-storage";
-import { EntryControl, EntryPage, SavedFeedback } from "./entry-form";
+import { DraftStatus, EntryControl, EntryPage, SavedFeedback } from "./entry-form";
 import { displayField, FieldInput } from "./fields";
-import { DetailLine, matchesRegister, RegisterHeader, RegisterLedger, RegisterToolbar } from "./register";
-import { Button, Copy, Failure, FieldLabel, FormActions, Loading, Notice, Page, ScreenLayer, SearchInput, Sheet, Title, ui, useTheme } from "./ui";
+import { DetailLine, matchesRegister, RegisterHeader, RegisterLedger, RegisterSearch } from "./register";
+import { Button, Copy, Failure, FieldLabel, FormActions, Group, Loading, Notice, Page, ScreenLayer, SearchInput, Sheet, Title, ui, useTheme } from "./ui";
 
 export type MachineryEntry = { id?: string; editing: boolean; justSaved?: boolean; afterSave?: string; draft?: EntryDraft };
 type Context = { api: MobileApi; site: Site; register: MachineryRegister; today: string; day: string };
@@ -32,8 +32,9 @@ function MachinePicker({ machines, selected, select, close }: {
   const [search, setSearch] = useState("");
   const terms = search.trim().toLowerCase().split(/\s+/);
   const matched = machines.filter(machine => terms.every(term => (machine.name + " " + machine.type).toLowerCase().includes(term)));
-  return <Sheet title="Select machine" close={close} avoidKeyboard>
-    <SearchInput testID="machine-search" label="Search machines by name or type" placeholder="Search name or type" value={search} change={setSearch} />
+  return <Sheet title="Select machine" close={close} avoidKeyboard footer={
+    <SearchInput testID="machine-search" label="Search machines by name or type" placeholder="Search name or type" value={search} change={setSearch} floating />
+  }>
     {!matched.length && <Copy tone="muted">No matching machines.</Copy>}
     {matched.map(machine => <Pressable key={machine.id} testID={"machine-option-" + machine.id} accessibilityRole="button"
       accessibilityState={{ selected: machine.id === selected }}
@@ -133,7 +134,8 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
     fieldError === "machineId" && form.machineField || fields.some(field => field.id === fieldError));
   const hasFeedback = recovery.storageWarning || recovery.pending && !saving || error && !localError;
   return <EntryPage fields={fields} error={localError ? error : undefined} errorField={fieldError}
-    footer={<FormActions cancel={cancel} save={() => save(false)} saveAnother={form.record ? undefined : () => save(true)} busy={saving}
+    close={cancel} siteName={site.name} heading={form.record ? "Edit diesel entry" : usage ? "Record usage" : "Record diesel"}
+    footer={<FormActions save={() => save(false)} saveAnother={form.record ? undefined : () => save(true)} busy={saving}
     label={form.record ? "Save changes" : usage ? "Save usage" : "Save diesel"}
     disabled={form.machineField && !form.machines.length && !originalMachine}
     feedback={hasFeedback ? <>
@@ -141,15 +143,14 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
       {recovery.pending && !saving && <Copy small tone="muted">The last save may have gone through. Tap Save to check and retry.</Copy>}
       {error && !localError && <Copy tone="error">{error.message}</Copy>}
     </> : undefined} />}>
-    <Title>{form.record ? "Edit diesel entry" : usage ? "Record usage" : "Record diesel"}</Title>
     {entry.afterSave && <SavedFeedback />}
-    <View style={{ gap: 12 }}>
+    <Group style={{ gap: 10, padding: 12 }}>
       <EntryDate day={date} today={today} minimum={form.minimumDay} disabled={busy} editable={form.allowDateChange}
         select={next => { setDate(next); setError(undefined); }} error={error?.field === "date" ? error.message : undefined} />
-      {form.machineField && <EntryControl id="machineId">{({ anchorRef, controlRef }) => <View ref={anchorRef} collapsable={false} style={ui.stack}>
+      {form.machineField && <EntryControl id="machineId">{({ attachAnchor, attachControl }) => <View ref={attachAnchor} collapsable={false} style={ui.stack}>
         <FieldLabel required>Machine</FieldLabel>
         <Button testID="machine-select" label={machineName ?? "Select machine"} disabled={busy || !form.machines.length}
-          ref={controlRef} invalid={fieldError === "machineId"} accessibilityLabel={machineName ? "Machine, " + machineName : "Machine"}
+          ref={attachControl} invalid={fieldError === "machineId"} accessibilityLabel={machineName ? "Machine, " + machineName : "Machine"}
           leading trailingIcon={ChevronDown}
           onPress={() => { Keyboard.dismiss(); setPicking(true); }} />
         {(machine || originalMachine) && <Copy small tone="muted">
@@ -158,10 +159,10 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
         {!form.machines.length && !originalMachine && <Copy tone="muted">No active machines at this site. Ask your site administrator.</Copy>}
         {fieldError === "machineId" && <Copy small tone="error">{error?.message}</Copy>}
       </View>}</EntryControl>}
-      {manualUnit && <EntryControl id="unit">{({ anchorRef, controlRef }) => <View ref={anchorRef} collapsable={false} style={ui.stack}>
+      {manualUnit && <EntryControl id="unit">{({ attachAnchor, attachControl }) => <View ref={attachAnchor} collapsable={false} style={ui.stack}>
         <FieldLabel required>Meter unit</FieldLabel>
         <View style={ui.wrap}>{["Hours", "Kilometres"].map(option =>
-          <Button key={option} ref={option === (values.unit || "Hours") ? controlRef : undefined} invalid={fieldError === "unit"}
+          <Button key={option} ref={option === (values.unit || "Hours") ? attachControl : undefined} invalid={fieldError === "unit"}
             label={option} selected={values.unit === option} disabled={busy} onPress={() => change("unit", option)} />)}
         </View>
         {fieldError === "unit" && <Copy small tone="error">{error?.message}</Copy>}
@@ -181,7 +182,8 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
         <Copy>{usage ? "Calculated usage" : "Total amount"}</Copy>
         <Title small>{usage ? measure(unit ? result : null, unitText(unit)) : result === null ? "—" : money.format(result)}</Title>
       </View>
-    </View>
+    </Group>
+    {dirty && !recovery.pending && <DraftStatus saved={recovery.savedLocally} />}
     {picking && <MachinePicker machines={form.machines} selected={values.machineId ?? ""} select={chooseMachine} close={() => setPicking(false)} />}
   </EntryPage>;
 }
@@ -192,7 +194,7 @@ export function Machinery({ api, site, register, today, day, selectDay, entry, r
 }) {
   const [search, setSearch] = useState("");
   return <View style={ui.fill}>
-    <ScreenLayer hidden={!!entry?.editing}>
+    <ScreenLayer hidden={!!entry?.editing} keepVisible>
       <Register api={api} site={site} register={register} day={day} today={today} selectDay={selectDay} open={open}
         search={search} setSearch={setSearch} refresh={refresh} />
     </ScreenLayer>
@@ -202,7 +204,8 @@ export function Machinery({ api, site, register, today, day, selectDay, entry, r
 }
 
 function Register({ api, site, register, today, day, selectDay, open, search, setSearch, refresh }: Context & {
-  selectDay: (day: string) => void; open: (entry: MachineryEntry) => void; search: string; setSearch: (value: string) => void; refresh?: number;
+  selectDay: (day: string) => void; open: (entry: MachineryEntry) => void; search: string; setSearch: (value: string) => void;
+  refresh?: number;
 }) {
   const { data, error, loading, retry } = useResource<MachineryDay>(api, api.sitePath(site.id, register, day), refresh);
   const usage = register === "machinery-usage";
@@ -216,16 +219,15 @@ function Register({ api, site, register, today, day, selectDay, open, search, se
       amount: record.amount == null ? "—" : money.format(record.amount),
     },
   }));
-  return <Page>
-    <RegisterHeader title={data?.label ?? (usage ? "Machinery Usage" : "Diesel Log")} />
+  return <Page search={data && <RegisterSearch value={search} change={setSearch} placeholder="Search machines" />}>
+    <RegisterHeader title={data?.label ?? (usage ? "Machinery Usage" : "Diesel Log")}
+      control={data?.canAdd && <Button testID="register-add" icon={Plus} pill accessibilityLabel="Record entry"
+        kind="primary" onPress={() => open({ editing: true })} />} />
     <DateBar day={day} today={today} minimum={site.earliestDay} select={selectDay} />
     {loading && <Loading label="Loading records…" />}
     {error && <Failure message={error} retry={retry} />}
     {data && <>
       {data.notice && <Notice>{data.notice}</Notice>}
-      <RegisterToolbar value={search} change={setSearch} placeholder="Search machines"
-        action={data.canAdd && <Button testID="register-add" label="Record" icon={Plus}
-          kind="primary" onPress={() => open({ editing: true })} />} />
       <RegisterLedger key={day + ":" + search} heading="Machine" valueHeading={usage ? "Usage" : "Amount"}
         rows={rows.filter(row => matchesRegister(row, search))} empty={search.trim() ? "No matching records." : undefined}
         summary={({ record, note, cells }) => {

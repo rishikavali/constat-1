@@ -10,7 +10,8 @@ import { test } from "node:test";
 import { dailyRecordHref } from "@/lib/daily-report-navigation";
 import { shiftDay } from "@/lib/format";
 import { WORK_QUANTITY, WORK_REMARKS } from "@/lib/work-sheet";
-import type { AttachmentDraft, AttendanceDay, DailyActivity, EntryForm, EntrySave, MetricGroup, RecordsDay, Workspace } from "../shared/contracts";
+import type { AttachmentDraft, AttendanceDay, DailyActivity, EntryForm, EntrySave, JournalPage, MetricGroup,
+  QuickRecordChoices, RecordsDay, Workspace } from "../shared/contracts";
 import { createMobileApi } from "./node-api";
 import { localStack } from "./local-fixture";
 import { billPdf } from "./qa-document";
@@ -176,6 +177,46 @@ test("day recording preserves operational rules, history and permissions", { tim
     const resolved = await form("issues", issueId);
     assert.equal(resolved.values.status, "Resolved");
     assert.equal(resolved.values.resolutionNotes, "QA barrier secured");
+  });
+
+  await t.test("Quick Record offers only writable actions and journal pages keep diary photos private", async () => {
+    const quick = (site: string, day = date) => sitePath(site, "quick-record?date=" + day);
+    assert.equal((await request(quick(north))).status, 401);
+    const choices = await get<QuickRecordChoices>(quick(north));
+    assert.ok(["attendance", "accounts", "work-log", "issues"].every(id => choices.actions.some(action => action.id === id)));
+    assert.ok(choices.materials.some(item => item.id === material));
+    assert.deepEqual(await get(quick(south)), { actions: [], materials: [] });
+    assert.deepEqual(await get(quick(north, shiftDay(date, -8))), { actions: [], materials: [] });
+
+    const history = await fixture.admin.from("default_tracking_entries").select("definition")
+      .eq("project_id", north).eq("id", diaryId).single();
+    assert.ok(history.data);
+    const added = await ownerClient.from("default_tracking_entries").insert(
+      Array.from({ length: 13 }, (_, i) => ({
+        id: randomUUID(), organization_id: fixture.companyId, project_id: north, metric_id: "daily-work-notes",
+        record_date: shiftDay(date, -(i + 1)), definition: history.data!.definition,
+        field_values: { date: shiftDay(date, -(i + 1)), works: "Journal history " + (i + 1), remarks: "" },
+      })),
+    );
+    assert.equal(added.error, null, added.error?.message ?? "");
+    const path = sitePath(north, "journal");
+    const first = await get<JournalPage>(path);
+    assert.equal(first.entries.length, 12);
+    assert.equal(first.entries[0].id, diaryId);
+    assert.equal(first.entries[0].remarks, "Corrected diary note");
+    assert.equal(first.entries[0].photo?.caption, "QA concrete");
+    assert.doesNotMatch(JSON.stringify(first), /storage\/v1|"base64"|"path"/);
+    assert.ok(first.before);
+    const second = await get<JournalPage>(path + "?before=" + first.before);
+    assert.equal(second.entries.length, 2);
+    assert.ok(second.entries.every(entry => entry.date < first.before!));
+    assert.equal(second.before, undefined);
+    assert.equal((await request(path + "?before=invalid", employee)).status, 400);
+    assert.equal((await request(path, coAdmin)).status, 403);
+    assert.equal((await request(sitePath(fixture.otherCompanySite, "journal"), employee)).status, 403);
+    assert.equal((await get<JournalPage>(sitePath(south, "journal"))).entries.length, 0);
+    const daily = await get<DailyActivity>(sitePath(north, "on-site?date=" + date));
+    assert.equal(daily.diary?.photo?.id, first.entries[0].photo?.id);
   });
 
   await t.test("configured attendance records and custom schema versions can be corrected", async () => {
