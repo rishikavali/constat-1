@@ -728,6 +728,14 @@ export async function deleteCloudRecord(
 ) {
   if (collection === "customTrackingEntries" || collection === "trackingWorkspaces")
     throw new Error("Custom Tracking history cannot be deleted.");
+  if (collection === "attendance") {
+    const { error } = await supabase.rpc("delete_technical_attendance_mark", {
+      target_project_id: projectId,
+      target_record_id: id,
+    });
+    if (error) throw error;
+    return;
+  }
   if (collection === "defaultTrackingEntries") {
     if (metricId !== MACHINERY_USAGE_METRIC && metricId !== "daily-work-notes" && metricId !== "stores" && metricId !== "attendance")
       throw new Error("This tracking record cannot be deleted.");

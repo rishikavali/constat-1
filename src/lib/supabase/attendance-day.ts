@@ -13,6 +13,7 @@ type SavedDay = {
 };
 
 export type AttendanceMarkInput = Pick<TechnicalAttendance, "employeeId" | "status" | "trackingValues"> & { notes: string };
+export type AttendanceSubmission = { revision: string; id: string; retry: boolean };
 
 export class AttendanceDayRequestError extends Error {
   constructor(error: { code: string; message: string }, readonly status: number) {
@@ -34,6 +35,8 @@ export async function readAttendanceDay(client: Client, projectId: string, date:
   const saved = result.data as unknown as SavedDay;
   if (!saved?.revision) throw new Error("The attendance day could not be loaded. Try again.");
   return {
+    projectId,
+    date,
     revision: saved.revision,
     submissionApplied: saved.submissionApplied,
     entries: saved.legacy.map(attendanceFromRow),
@@ -46,7 +49,7 @@ export async function saveCloudAttendanceDay(
   projectId: string,
   date: string,
   entries: AttendanceMarkInput[],
-  submission: { revision: string; id: string; retry: boolean },
+  submission: AttendanceSubmission,
 ) {
   if (submission.retry && (await readAttendanceDay(client, projectId, date, submission.id)).submissionApplied) return;
   const result = await client.rpc("save_web_technical_attendance_day", {
@@ -60,6 +63,19 @@ export async function saveCloudAttendanceDay(
       notes: entry.notes,
       ...(entry.trackingValues ? { tracking_values: entry.trackingValues } : {}),
     })),
+  });
+  if (result.error) throw new AttendanceDayRequestError(result.error, result.status);
+}
+
+export async function clearCloudAttendanceDay(
+  client: Client, projectId: string, date: string, submission: AttendanceSubmission,
+) {
+  if (submission.retry && (await readAttendanceDay(client, projectId, date, submission.id)).submissionApplied) return;
+  const result = await client.rpc("clear_technical_attendance_day", {
+    target_project_id: projectId,
+    target_date: date,
+    expected_revision: submission.revision,
+    target_submission_id: submission.id,
   });
   if (result.error) throw new AttendanceDayRequestError(result.error, result.status);
 }

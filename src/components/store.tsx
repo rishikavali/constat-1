@@ -29,7 +29,7 @@ import { BrowserStorage, Repository, STORAGE_KEY } from "@/lib/repository";
 import type { Collection, Database, RecordFor } from "@/lib/models";
 import { createDemoSeed, createSeed, samplePhoto } from "@/lib/seed";
 import { createClient } from "@/lib/supabase/client";
-import { saveCloudAttendanceDay, type AttendanceMarkInput } from "@/lib/supabase/attendance-day";
+import { clearCloudAttendanceDay, saveCloudAttendanceDay, type AttendanceMarkInput, type AttendanceSubmission } from "@/lib/supabase/attendance-day";
 import { readAllRows } from "@/lib/supabase/read-all";
 import {
   authUserFromResult,
@@ -171,9 +171,9 @@ type ContextValue = {
     projectId: string,
     date: string,
     entries: AttendanceMarkInput[],
-    submission?: { revision: string; id: string; retry: boolean },
+    submission?: AttendanceSubmission,
   ) => Promise<void>;
-  clearAttendanceDay: (date: string) => Promise<void>;
+  clearAttendanceDay: (projectId: string, date: string, submission?: AttendanceSubmission) => Promise<void>;
 };
 
 type CloudDailyWorkState = {
@@ -1853,7 +1853,7 @@ export function StoreProvider({
     projectId: string,
     date: string,
     entries: AttendanceMarkInput[],
-    submission?: { revision: string; id: string; retry: boolean },
+    submission?: AttendanceSubmission,
   ) {
     if (modeRef.current === "demo") {
       repo.saveAttendance(projectId, date, entries);
@@ -1865,21 +1865,15 @@ export function StoreProvider({
     if (selectionRef.current.projectId === projectId) refreshCloudDomain("workforce");
   }
 
-  async function clearAttendanceDay(date: string) {
-    const organizationId = selectionRef.current.companyId;
-    const projectId = selectionRef.current.projectId;
+  async function clearAttendanceDay(projectId: string, date: string, submission?: AttendanceSubmission) {
     if (modeRef.current === "demo") {
       repo.clearAttendance(projectId, date);
       return;
     }
-    const result = await supabase
-      .from("technical_attendance")
-      .delete()
-      .eq("organization_id", organizationId)
-      .eq("project_id", projectId)
-      .eq("record_date", date);
-    if (result.error) throw new Error(operationalErrorMessage(result.error));
-    refreshCloudDomain("workforce");
+    if (!submission || selectionRef.current.projectId !== projectId)
+      throw new Error("Open the attendance day for your selected site before clearing it.");
+    await clearCloudAttendanceDay(supabase, projectId, date, submission);
+    if (selectionRef.current.projectId === projectId) refreshCloudDomain("workforce");
   }
 
   return (

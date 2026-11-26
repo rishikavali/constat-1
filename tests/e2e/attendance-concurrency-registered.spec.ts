@@ -7,6 +7,7 @@ import { createLocalOwnerFixture } from "./local-owner-fixture";
 
 const employees = ["First QA engineer", "Second QA engineer"];
 const guardedSave = "/rest/v1/rpc/save_web_technical_attendance_day";
+const guardedClear = "/rest/v1/rpc/clear_technical_attendance_day";
 const mobileBase = process.env.CONSTAT_MOBILE_QA_URL;
 type OpenDay = { revision: string; legacy: Array<{ status: string; notes: string }> };
 type MobileDay = { revision: string; rows: Array<{ employeeId: string }> };
@@ -19,11 +20,12 @@ async function signIn(page: Page, fixture: { email: string; password: string }) 
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
-async function attendanceFixture(page: Page) {
+async function attendanceFixture(page: Page, date = businessDay()) {
   const fixturePath = process.env.CONSTAT_WEB_ATTENDANCE_QA_FIXTURE;
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   const hosted = fixturePath && JSON.parse(readFileSync(fixturePath, "utf8")) as {
     email: string; password: string; siteId: string; organizationId: string;
+    writer?: { email: string; password: string };
   };
   if (hosted) {
     expect(process.env.PLAYWRIGHT_TEST_BASE_URL).toBe("https://constat-staging-app.vercel.app");
@@ -32,7 +34,8 @@ async function attendanceFixture(page: Page) {
     expect(hosted.email).toMatch(/^constat-attendance-qa-[0-9a-f-]+@example\.test$/);
     await signIn(page, hosted);
   }
-  const fixture = hosted || await createLocalOwnerFixture(page, "Attendance concurrency QA");
+  const local = hosted ? undefined : await createLocalOwnerFixture(page, "Attendance concurrency QA");
+  const fixture = hosted || local!;
   if (!hosted && mobileBase) expect(new URL(mobileBase).hostname).toMatch(/^(localhost|127\.0\.0\.1)$/);
   const owner = createClient<Database>(supabaseUrl, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     { auth: { persistSession: false, autoRefreshToken: false } });
@@ -43,18 +46,23 @@ async function attendanceFixture(page: Page) {
     })));
     expect(result.error).toBeNull();
   }
-  const scope = { target_project_id: fixture.siteId, target_date: businessDay() };
+  const scope = { target_project_id: fixture.siteId, target_date: date };
   async function savedDay(submissionId?: string) {
     const result = await owner.rpc("read_technical_attendance_day", { ...scope, target_submission_id: submissionId });
     expect(result.error).toBeNull();
     return result.data as OpenDay & { submissionApplied: boolean };
   }
-  return { ...fixture, owner, scope, savedDay };
+  return { ...fixture, owner, scope, savedDay, local, hostedWriter: hosted ? hosted.writer : undefined };
 }
 
-async function openEditor(page: Page) {
-  await page.goto("/attendance");
-  await page.getByRole("button", { name: "Mark attendance", exact: true }).first().click();
+async function openEditor(page: Page, scope?: { target_project_id: string; target_date: string }) {
+  if (scope) {
+    const params = new URLSearchParams({ record: "new", reportSite: scope.target_project_id, reportDate: scope.target_date });
+    await page.goto("/attendance?" + params);
+  } else {
+    await page.goto("/attendance");
+    await page.getByRole("button", { name: "Mark attendance", exact: true }).first().click();
+  }
   const editor = page.getByRole("dialog", { name: /^(Mark|Edit) attendance$/ });
   await expect(editor.getByRole("group", { name: "Attendance for " + employees[0] })).toBeVisible();
   return editor;
@@ -164,6 +172,96 @@ test("browser and mobile keep the winning day and recover a committed lost respo
   } finally {
     await other.close();
     await fixture.owner.auth.signOut();
+  }
+});
+
+test("Clear day keeps a stale draft and replay leaves new marks intact", async ({ page }) => {
+  const fixture = await attendanceFixture(page, process.env.CONSTAT_WEB_ATTENDANCE_QA_CLEAR_DATE ?? businessDay());
+  const { owner, scope, savedDay } = fixture;
+  const actor = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } });
+  const credentials = fixture.hostedWriter ?? await (async () => {
+    const { admin, organizationId, siteId } = fixture.local!;
+    const id = crypto.randomUUID();
+    const email = "attendance-clear-qa-" + id + "@example.test";
+    const password = "QA-" + id + "!";
+    expect((await admin.from("employee_invitations").insert({
+      organization_id: organizationId, invitee_email: email, expires_at: new Date(Date.now() + 86400000).toISOString(),
+    })).error).toBeNull();
+    const account = await admin.auth.admin.createUser({
+      email, password, email_confirm: true,
+      user_metadata: { full_name: "QA Attendance Writer", username: "att_" + id.replaceAll("-", "") },
+    });
+    expect(account.error).toBeNull();
+    const user = account.data.user!.id;
+    expect((await admin.from("organization_memberships").insert({
+      organization_id: organizationId, profile_id: user, role: "employee", status: "approved", approved_at: new Date().toISOString(),
+    })).error).toBeNull();
+    expect((await owner.from("project_memberships").insert({
+      organization_id: organizationId, project_id: siteId, profile_id: user, status: "active",
+      tracking_metric_ids: ["attendance"], tracking_view_metric_ids: ["attendance"],
+    })).error).toBeNull();
+    return { email, password };
+  })();
+  try {
+    if (!fixture.local) expect(credentials.email).toMatch(/^constat-attendance-clear-qa-[0-9a-f-]+@example\.test$/);
+    const writer = await actor.auth.signInWithPassword(credentials);
+    expect(writer.error).toBeNull();
+    expect(writer.data.user!.id).not.toBe((await owner.auth.getUser()).data.user!.id);
+    const people = await owner.from("technical_employees").select("id").eq("project_id", scope.target_project_id);
+    expect(people.error).toBeNull();
+    expect(people.data).toHaveLength(2);
+    const write = (client: typeof owner, revision: string, note: string) => client.rpc("save_web_technical_attendance_day", {
+      ...scope, expected_revision: revision, target_submission_id: crypto.randomUUID(),
+      attendance_entries: people.data!.map(person => ({ employee_id: person.id, status: "present", notes: note })),
+    });
+    const empty = await savedDay();
+    expect(empty.legacy).toHaveLength(0);
+    expect((await write(owner, empty.revision, "Before clear")).error).toBeNull();
+    const original = await savedDay();
+    const editor = await openEditor(page, scope);
+    await editor.getByRole("textbox", { name: "Notes for " + employees[0] }).fill("Retained clear draft");
+    await editor.getByRole("button", { name: "Clear day" }).click();
+    const confirmation = page.getByRole("alertdialog", { name: "Clear this day’s attendance?" });
+    expect((await write(actor, original.revision, "Saved by another user")).error).toBeNull();
+    const winning = await savedDay();
+    const response = page.waitForResponse(result => result.url().endsWith(guardedClear));
+    await confirmation.getByRole("button", { name: "Confirm" }).click();
+    const rejected = await response;
+    expect(rejected.status()).toBe(409);
+    expect(rejected.request().postDataJSON()).toEqual(expect.objectContaining({ ...scope, expected_revision: original.revision }));
+    expect(await savedDay()).toEqual(winning);
+    await review(editor, "Saved by another user", "Retained clear draft");
+    await expect(editor.getByRole("button", { name: "Clear day" })).toBeDisabled();
+    await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Discard changes" }).click();
+
+    const reopened = await openEditor(page, scope);
+    let submitted: Database["public"]["Functions"]["clear_technical_attendance_day"]["Args"] | undefined;
+    await page.route("**" + guardedClear, async route => {
+      submitted = route.request().postDataJSON();
+      expect((await route.fetch()).ok()).toBeTruthy();
+      await route.abort();
+    }, { times: 1 });
+    await reopened.getByRole("button", { name: "Clear day" }).click();
+    await confirmation.getByRole("button", { name: "Confirm" }).click();
+    await expect(reopened.getByRole("alert")).toContainText("The clear could not be confirmed");
+    expect(submitted).toEqual(expect.objectContaining({ ...scope, expected_revision: winning.revision }));
+    const applied = await savedDay(submitted!.target_submission_id);
+    expect(applied.legacy).toHaveLength(0);
+    expect(applied.submissionApplied).toBe(true);
+    expect((await write(actor, applied.revision, "New attendance after clear")).error).toBeNull();
+    const latest = await savedDay();
+    await reopened.getByRole("button", { name: "Retry clear" }).click();
+    await expect(reopened).toBeHidden();
+    await expect(page.getByText("Attendance clear confirmed.")).toBeVisible();
+    expect(await savedDay()).toEqual(latest);
+    // A retry that reaches the write RPC also observes the original receipt.
+    expect((await owner.rpc("clear_technical_attendance_day", submitted!)).error).toBeNull();
+    expect(await savedDay()).toEqual(latest);
+  } finally {
+    await actor.auth.signOut();
+    await owner.auth.signOut();
   }
 });
 

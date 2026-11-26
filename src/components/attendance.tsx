@@ -342,6 +342,9 @@ type DailyAttendanceProps = {
   onBusyChange: (busy: boolean) => void;
 };
 type SavedDay = Awaited<ReturnType<typeof readAttendanceDay>>;
+type AttendanceDayChange =
+  | { kind: "save"; id: string; entries: AttendanceMarkInput[] }
+  | { kind: "clear"; id: string };
 
 function DailyAttendance(props: DailyAttendanceProps) {
   const { projectId, date } = props;
@@ -378,7 +381,7 @@ function DailyAttendanceEditor({
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [markValidation, setMarkValidation] = useState(false);
-  const [pending, setPending] = useState<{ id: string; entries: AttendanceMarkInput[] }>();
+  const [pending, setPending] = useState<AttendanceDayChange>();
   const [saveError, setSaveError] = useState("");
   const [conflict, setConflict] = useState(false);
   const [latest, setLatest] = useState<SavedDay>();
@@ -415,61 +418,70 @@ function DailyAttendanceEditor({
   const absent = employees.filter((e) => get(e.id)?.status === "Absent").length;
   const marked = present + absent;
   const fieldsDisabled = busy || !!pending || conflict;
-  async function save() {
-    if (submitting.current || readOnly || conflict || (!pending && !hasEditable)) return;
+  const canClear = !readOnly && saved.length > 0 && !saved.some(row => rowLocked(row.employeeId));
+  const retryingClear = pending?.kind === "clear";
+  async function submit(change: AttendanceDayChange) {
+    if (submitting.current || readOnly || conflict) return;
+    const retry = pending?.id === change.id;
+    const scope = baseline ?? { projectId, date };
+    const submission = baseline && { revision: baseline.revision, id: change.id, retry };
     submitting.current = true;
     setBusy(true);
     setSaveError("");
+    if (baseline) setPending(change);
     try {
-      let submission = pending;
-      if (!submission) {
-        const entries: AttendanceMarkInput[] = [];
-        for (const person of employees) {
-          const mark = get(person.id);
-          if (!mark?.status) {
-            setMarkValidation(true);
-            requestAnimationFrame(() => document.getElementById(markId(person.id))?.querySelector<HTMLButtonElement>("button:enabled")?.focus());
-            return;
-          }
-          const previous = saved.find(row => row.employeeId === person.id);
-          const trackingValues = mark.trackingValues ?? {};
-          validateDefaultValues(recordDefinition(previous ?? {}, config), trackingValues, !previous);
-          if (window.employee && (!previous || draft[person.id])) {
-            const error = entryTimeError(previous, date, window.now);
-            if (error) throw new Error(error);
-          }
-          entries.push({ employeeId: person.id, status: mark.status, notes: mark.notes ?? "", trackingValues });
-        }
-        setMarkValidation(false);
-        submission = { id: newId(), entries };
-      }
-      if (baseline) setPending(submission);
-      try {
-        await saveAttendanceDay(projectId, date, submission.entries,
-          baseline && { revision: baseline.revision, id: submission.id, retry: !!pending });
-      } catch (error) {
-        if (!baseline) throw error;
-        if (error instanceof AttendanceDayRequestError && error.rejected) {
-          setPending(undefined);
-          setConflict(error.status === 409);
-          setSaveError(error.status === 409 ? `${error.message} Your changes are still here.` : error.message);
-        } else {
-          setSaveError("The save could not be confirmed. Retry the same submission to check whether it went through.");
-        }
-        return;
-      }
+      if (change.kind === "clear") await clearAttendanceDay(scope.projectId, scope.date, submission);
+      else await saveAttendanceDay(scope.projectId, scope.date, change.entries, submission);
       setPending(undefined);
       setDraft({});
-      toast.success("Attendance saved for " + displayDate(date) + ".");
+      toast.success(change.kind === "save" ? "Attendance saved for " + displayDate(scope.date) + "."
+        : retry ? "Attendance clear confirmed." : "Attendance cleared.");
       onSaved();
-    } catch (e) {
-      toast.error(
-        e instanceof Error ? e.message : "Could not save attendance.",
-      );
+    } catch (error) {
+      if (!baseline) {
+        toast.error(error instanceof Error ? error.message : `Could not ${change.kind} attendance.`);
+      } else if (error instanceof AttendanceDayRequestError && error.rejected) {
+        setPending(undefined);
+        setConflict(error.status === 409);
+        setSaveError(error.status === 409 ? `${error.message} Your changes are still here.` : error.message);
+      } else {
+        setSaveError(`The ${change.kind} could not be confirmed. Retry the same submission to check whether it went through.`);
+      }
     } finally {
       submitting.current = false;
       setBusy(false);
     }
+  }
+  function save() {
+    if (submitting.current || readOnly || conflict || retryingClear || (!pending && !hasEditable)) return;
+    if (pending) {
+      void submit(pending);
+      return;
+    }
+    const entries: AttendanceMarkInput[] = [];
+    try {
+      for (const person of employees) {
+        const mark = get(person.id);
+        if (!mark?.status) {
+          setMarkValidation(true);
+          requestAnimationFrame(() => document.getElementById(markId(person.id))?.querySelector<HTMLButtonElement>("button:enabled")?.focus());
+          return;
+        }
+        const previous = saved.find(row => row.employeeId === person.id);
+        const trackingValues = mark.trackingValues ?? {};
+        validateDefaultValues(recordDefinition(previous ?? {}, config), trackingValues, !previous);
+        if (window.employee && (!previous || draft[person.id])) {
+          const error = entryTimeError(previous, date, window.now);
+          if (error) throw new Error(error);
+        }
+        entries.push({ employeeId: person.id, status: mark.status, notes: mark.notes ?? "", trackingValues });
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Check the additional fields.");
+      return;
+    }
+    setMarkValidation(false);
+    void submit({ kind: "save", id: newId(), entries });
   }
   async function reviewLatest() {
     setLoadingLatest(true);
@@ -591,15 +603,16 @@ function DailyAttendanceEditor({
         <div className="attendance-footer">
           <span className="attendance-marked-count">{marked} of {employees.length} marked</span>
           {saved.length > 0 && (
-            <Button disabled={fieldsDisabled || readOnly || saved.some(row => rowLocked(row.employeeId))} variant="ghost" onClick={() => setConfirm(true)}>
+            <Button disabled={busy || readOnly || conflict || (!retryingClear && (!!pending || !canClear))} variant="ghost"
+              onClick={() => pending?.kind === "clear" ? void submit(pending) : setConfirm(true)}>
               <Trash2 size={15} />
-              Clear day
+              {retryingClear ? busy ? "Clearing…" : "Retry clear" : "Clear day"}
             </Button>
           )}
           <Button variant="secondary" onClick={onCancel} disabled={busy}>Cancel</Button>
-          <Button onClick={() => void save()} disabled={busy || conflict || (!pending && !hasEditable)}>
+          <Button onClick={save} disabled={busy || conflict || retryingClear || (!pending && !hasEditable)}>
             <Save size={16} />
-            {busy ? "Saving…" : pending ? "Retry save" : "Save attendance"}
+            {busy && !retryingClear ? "Saving…" : pending?.kind === "save" ? "Retry save" : "Save attendance"}
           </Button>
         </div>
       </div>
@@ -607,27 +620,13 @@ function DailyAttendanceEditor({
         open={confirm}
         onClose={() => setConfirm(false)}
         title="Clear this day’s attendance?"
-        description="All technical and non-technical attendance for this project and date will be deleted. Employee records remain."
+        description="All standard attendance marks for this site and date will be deleted. Employee records remain."
         busy={busy}
-        onConfirm={() =>
-          void (async () => {
-            if (busy || readOnly) return;
-            setBusy(true);
-            try {
-              await clearAttendanceDay(date);
-              setDraft({});
-              setConfirm(false);
-              toast.success("Attendance cleared.");
-              onSaved();
-            } catch (e) {
-              toast.error(
-                e instanceof Error ? e.message : "Could not clear attendance.",
-              );
-            } finally {
-              setBusy(false);
-            }
-          })()
-        }
+        onConfirm={() => {
+          if (submitting.current || !canClear || conflict || pending) return;
+          setConfirm(false);
+          void submit({ kind: "clear", id: newId() });
+        }}
       />
     </>
   );

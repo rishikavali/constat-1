@@ -607,8 +607,11 @@ select is(
   'a rejected attendance save leaves the previous complete day unchanged'
 );
 select lives_ok(
-  $$delete from public.technical_attendance where project_id =
-      '63000000-0000-0000-0000-000000000001' and record_date = current_date$$,
+  $$select public.clear_technical_attendance_day(
+      '63000000-0000-0000-0000-000000000001', current_date,
+      public.read_technical_attendance_day('63000000-0000-0000-0000-000000000001', current_date)->>'revision',
+      gen_random_uuid()
+    )$$,
   'employees retain the existing audited Clear day behavior'
 );
 select is(
