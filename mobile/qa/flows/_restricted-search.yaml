@@ -1,10 +1,15 @@
 appId: ${MAESTRO_APP_ID}
 ---
 - tapOn:
+    id: record-detail-close
+    optional: true
+- tapOn:
     id: navigation-open
+- tapOn:
+    id: navigation-search-clear
+    optional: true
 - tapOn:
     id: navigation-search
 - inputText: ${RESTRICTED}
 - assertVisible: No matching registers.
-- tapOn:
-    id: navigation-close
+- pressKey: Enter

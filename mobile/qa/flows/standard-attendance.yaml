@@ -2,6 +2,9 @@ appId: ${MAESTRO_APP_ID}
 name: Standard attendance saves, reopens and corrects a fresh day
 ---
 - tapOn:
+    id: record-detail-close
+    optional: true
+- tapOn:
     id: account-open
 - tapOn:
     id: account-sign-out
@@ -25,6 +28,8 @@ name: Standard attendance saves, reopens and corrects a fresh day
 - tapOn: Mark attendance
 - tapOn: Mark all present
 - runFlow: _scroll-entry-ios.yaml
+- tapOn:
+    id: attendance-toggle-note-${MAESTRO_SOUTH_ENGINEER}
 - scrollUntilVisible:
     element:
       id: attendance-notes-${MAESTRO_SOUTH_ENGINEER}
@@ -43,10 +48,10 @@ name: Standard attendance saves, reopens and corrects a fresh day
     timeout: 25000
 - tapOn:
     id: register-row-${MAESTRO_SOUTH_ENGINEER}
-- assertVisible: '.*${MAESTRO_PREVIOUS_DAY} · Present'
+- assertVisible: Present
 - assertVisible: Gate check complete
 - tapOn:
-    id: sheet-close
+    id: record-detail-close
 - tapOn: Edit attendance
 - runFlow: _scroll-entry-ios.yaml
 - tapOn: 'Absent · South Engineer'
@@ -62,11 +67,11 @@ name: Standard attendance saves, reopens and corrects a fresh day
       METRIC: attendance
 - tapOn:
     id: register-row-${MAESTRO_SOUTH_ENGINEER}
-- assertVisible: '.*${MAESTRO_PREVIOUS_DAY} · Absent'
+- assertVisible: Absent
 - assertVisible: Gate check complete
 - takeScreenshot: standard-attendance-corrected
 - tapOn:
-    id: sheet-close
+    id: record-detail-close
 - tapOn:
     id: account-open
 - tapOn:

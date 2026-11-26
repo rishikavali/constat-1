@@ -13,7 +13,7 @@ appId: ${MAESTRO_APP_ID}
 - tapOn:
     id: login-submit
 - extendedWaitUntil:
-    visible: 'Company|Could not load or save site data.*|Could not check your session.*'
+    visible: 'On site|Could not load or save site data.*|Could not check your session.*'
     timeout: 45000
 - runFlow:
     when:

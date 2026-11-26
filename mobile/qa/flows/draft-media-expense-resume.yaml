@@ -15,7 +15,5 @@ appId: ${MAESTRO_APP_ID}
     id: entry-cancel
 - tapOn: Discard
 - tapOn:
-    id: navigation-open
-- tapOn:
     id: navigation-on-site
 - assertNotVisible: Unfinished entry

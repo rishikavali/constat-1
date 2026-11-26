@@ -1,26 +1,31 @@
 appId: ${MAESTRO_APP_ID}
-name: Native sign-in, On site, and drawer search
+name: Native sign-in, On site, and register ledger
 ---
 - runFlow: _boot-sign-in.yaml
 - assertVisible: On site
 - tapOn:
     id: account-open
+- assertVisible: Employee
+- takeScreenshot: light-account
 - tapOn:
     id: appearance-light
 - tapOn:
-    id: navigation-open
-- tapOn:
     id: navigation-on-site
 - assertVisible: Workforce
+- takeScreenshot: light-on-site
 - tapOn:
     id: navigation-open
 - assertVisible: Machinery
-- takeScreenshot: light-drawer
+- takeScreenshot: light-registers
+- tapOn:
+    id: navigation-group-Machinery
+- assertNotVisible:
+    id: navigation-metric-machinery
 - tapOn:
     id: navigation-group-Machinery
 - tapOn:
     id: navigation-metric-machinery
-- assertVisible: Records
+- assertVisible: Reference list
 - tapOn:
     id: register-search
 - inputText: Excavator
@@ -30,16 +35,20 @@ name: Native sign-in, On site, and drawer search
 - assertNotVisible:
     id: register-row-${MAESTRO_KILOMETRES}
 - takeScreenshot: light-machines
-- swipe:
-    from:
-      id: register-scroll
-      point: 80%, 25%
-    direction: LEFT
-- assertVisible: Meter unit
-- takeScreenshot: machine-columns-scrolled
 - tapOn:
-    id: navigation-open
+    id: register-row-${MAESTRO_HOURS}
+- assertVisible: Meter unit
+- takeScreenshot: light-machine-details
+- tapOn:
+    id: record-detail-close
+- assertVisible: Excavator
+- assertNotVisible:
+    id: register-row-${MAESTRO_KILOMETRES}
+- tapOn:
+    id: account-open
+- tapOn:
+    id: appearance-dark
 - tapOn:
     id: navigation-on-site
 - assertVisible: Workforce
-- takeScreenshot: light-on-site
+- takeScreenshot: dark-on-site

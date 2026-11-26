@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { TrackingParameter } from "@/lib/custom-tracking";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
 import { emptyDatabase } from "@/lib/models";
-import { localStack } from "./local-fixture";
+import { localStack, saveFixtureAttendance } from "./local-fixture";
 import { makeMachineryFixture } from "./machinery-fixture";
 
 const common = { unit: "", required: false, showOnDashboard: false };
@@ -42,12 +42,8 @@ export async function makeRecordingFixture(stack = localStack(), requireFollowUp
   }
 
   const source = emptyDatabase();
-  const originalMarks = await ownerClient.rpc("save_technical_attendance_day", {
-    target_project_id: north, target_date: fixture.previousDay,
-    attendance_entries: fixture.roster.filter(row => row.project_id === north).map(row =>
-      ({ employee_id: row.id, status: "absent", notes: "Earlier standard attendance" })),
-  });
-  if (originalMarks.error) throw new Error(originalMarks.error.message);
+  await saveFixtureAttendance(ownerClient, north, fixture.previousDay, fixture.roster.filter(row => row.project_id === north).map(row =>
+    ({ employee_id: row.id, status: "absent", notes: "Earlier standard attendance" })));
   const attendance = defaultMetricConfiguration(source, north, "attendance");
   const cement = defaultMetricConfiguration(source, north, "cement");
   const updated = await ownerClient.from("project_tracking_workspaces").update({ default_metric_overrides: [

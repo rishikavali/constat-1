@@ -2,6 +2,7 @@ export type Site = {
   id: string;
   name: string;
   companyName?: string;
+  role?: "Super Admin" | "Co-admin" | "Employee";
   earliestDay: string | null;
   readOnly: boolean;
 };
@@ -92,7 +93,8 @@ export type MachineryForm = {
 export type MachinerySave = { id: string; revision: string | null; version: number; values: Record<string, string> };
 export type PreviousClosing = { date: string; closing: number; unit: string } | null;
 
-export type EntryLink = { id?: string; metric: string; editing: boolean; saved?: boolean; afterSave?: string };
+export type MaterialMovement = "Received" | "Consumed";
+export type EntryLink = { id?: string; metric: string; editing: boolean; saved?: boolean; afterSave?: string; movement?: MaterialMovement };
 export type RecordRow = RegisterRow & { metric: string; detail?: string; value?: string };
 export type RecordsDay = {
   label: string;
@@ -100,6 +102,7 @@ export type RecordsDay = {
   records: RecordRow[];
   columns: RegisterColumn[];
   serial?: boolean;
+  materialMovements?: boolean;
   canAdd: boolean;
   notice?: string;
   workItems?: { id: string; label: string; detail?: string }[];

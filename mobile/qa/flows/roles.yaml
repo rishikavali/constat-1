@@ -26,12 +26,15 @@ name: Employee, Co-admin, and Super Admin stay in the operational app
       QA_EMAIL: ${MAESTRO_CO_ADMIN_EMAIL}
       QA_PASSWORD: ${MAESTRO_CO_ADMIN_PASSWORD}
 - assertVisible: On site
+- tapOn:
+    id: account-open
+- assertVisible: Co-admin
 - runFlow:
     file: _open-register.yaml
     env:
       SEARCH: Diesel Log
       METRIC: diesel
-- assertVisible: Records
+- assertVisible: Diesel Log
 - assertVisible:
     id: register-search
 - assertNotVisible:
@@ -50,6 +53,9 @@ name: Employee, Co-admin, and Super Admin stay in the operational app
       QA_EMAIL: ${MAESTRO_OWNER_EMAIL}
       QA_PASSWORD: ${MAESTRO_OWNER_PASSWORD}
 - assertVisible: On site
+- tapOn:
+    id: account-open
+- assertVisible: Super Admin
 - runFlow:
     file: _restricted-search.yaml
     env:
@@ -69,7 +75,12 @@ name: Employee, Co-admin, and Super Admin stay in the operational app
 - tapOn:
     id: navigation-open
 - tapOn:
-    id: navigation-group-Attendance
+    id: navigation-search-clear
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: navigation-metric-employees
+    direction: DOWN
 - assertVisible:
     id: navigation-metric-employees
 - tapOn:

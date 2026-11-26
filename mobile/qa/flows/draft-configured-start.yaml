@@ -7,6 +7,7 @@ appId: ${MAESTRO_APP_ID}
       METRIC: attendance
 - tapOn:
     id: date-today
+    optional: true
 - tapOn: Open configured attendance
 - tapOn:
     id: register-add

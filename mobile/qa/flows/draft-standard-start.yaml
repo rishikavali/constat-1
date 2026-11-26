@@ -23,6 +23,8 @@ appId: ${MAESTRO_APP_ID}
 - tapOn: Mark attendance
 - tapOn: Mark all present
 - runFlow: _scroll-entry-ios.yaml
+- tapOn:
+    id: attendance-toggle-note-${MAESTRO_SOUTH_ENGINEER}
 - scrollUntilVisible:
     element:
       id: attendance-notes-${MAESTRO_SOUTH_ENGINEER}

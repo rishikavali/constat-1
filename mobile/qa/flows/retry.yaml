@@ -61,7 +61,7 @@ name: Diesel draft, lost save response, correction, and reopen
 - assertVisible: '.*${MAESTRO_TODAY}.*'
 - tapOn:
     id: entry-cancel
-- assertVisible: 1 record
+- assertVisible: 1 entry
 - tapOn:
     id: register-row-.*
     index: 0
@@ -87,8 +87,8 @@ name: Diesel draft, lost save response, correction, and reopen
     timeout: 25000
 - assertVisible: ".*5,974.*"
 - tapOn:
-    id: detail-back
-- assertVisible: 1 record
+    id: record-detail-close
+- assertVisible: 1 entry
 - tapOn:
     id: register-row-.*
     index: 0

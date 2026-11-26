@@ -15,6 +15,12 @@ name: Reopen the app and switch to an isolated view-only site
 - assertVisible: ".*QA North.*"
 - tapOn:
     id: site-switcher
+- takeScreenshot: light-switch-site
+- tapOn:
+    id: site-search
+- inputText: South
+- assertNotVisible:
+    id: site-option-${MAESTRO_NORTH}
 - tapOn:
     id: site-option-${MAESTRO_SOUTH}
 - assertVisible: ".*QA South.*"
@@ -23,7 +29,7 @@ name: Reopen the app and switch to an isolated view-only site
     env:
       SEARCH: Site issues
       METRIC: issues
-- assertVisible: 1 record
+- assertVisible: 1 entry
 - assertNotVisible:
     id: register-add
 - tapOn:
@@ -32,6 +38,8 @@ name: Reopen the app and switch to an isolated view-only site
 - assertVisible: QA South fence check
 - assertNotVisible:
     id: record-edit
+- tapOn:
+    id: record-detail-close
 - tapOn:
     id: site-switcher
 - tapOn:

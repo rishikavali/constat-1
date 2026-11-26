@@ -6,8 +6,6 @@ name: Focus an expense bill error and repeat material and Work Sheet entries
 - tapOn:
     id: appearance-dark
 - tapOn:
-    id: navigation-open
-- tapOn:
     id: navigation-on-site
 - runFlow:
     file: _open-register.yaml
@@ -73,9 +71,9 @@ name: Focus an expense bill error and repeat material and Work Sheet entries
       VALUE: '3'
 - runFlow: _save-record.yaml
 - tapOn:
-    id: detail-back
+    id: record-detail-close
 - extendedWaitUntil:
-    visible: 2 records
+    visible: 2 entries
     timeout: 15000
 - runFlow:
     file: _open-register.yaml
@@ -108,7 +106,7 @@ name: Focus an expense bill error and repeat material and Work Sheet entries
 - runFlow: _save-record.yaml
 - assertNotVisible: Entry value
 - tapOn:
-    id: detail-back
+    id: record-detail-close
 - extendedWaitUntil:
-    visible: 2 records
+    visible: 2 entries
     timeout: 15000

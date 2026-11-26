@@ -96,20 +96,22 @@ export class MobileApi {
   }
 }
 
-export function useResource<T>(api: MobileApi, path: string | null) {
+export function useResource<T>(api: MobileApi, path: string | null, refresh = 0) {
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ api: MobileApi; path: string; attempt: number; data?: T; error?: string }>();
+  const [result, setResult] = useState<{ api: MobileApi; path: string; attempt: number; refresh: number; data?: T; error?: string }>();
   useEffect(() => {
     if (path === null) return;
     const controller = new AbortController();
-    const scope = { api, path, attempt };
+    const scope = { api, path, attempt, refresh };
     void api.request<T>(path, { signal: controller.signal }).then(data => {
       if (!controller.signal.aborted) setResult({ ...scope, data });
     }).catch(error => {
       if (!controller.signal.aborted) setResult({ ...scope, error: errorMessage(error) });
     });
     return () => controller.abort();
-  }, [api, path, attempt]);
+  }, [api, path, attempt, refresh]);
   const current = result?.api === api && result.path === path && result.attempt === attempt ? result : undefined;
-  return { data: current?.data, error: current?.error, loading: path !== null && !current, retry: () => setAttempt(value => value + 1) };
+  const error = current?.refresh === refresh ? current.error : undefined;
+  return { data: current?.data, error, loading: path !== null && current?.data === undefined && !error,
+    retry: () => setAttempt(value => value + 1) };
 }

@@ -25,7 +25,7 @@ function run(bin, args) {
 const output = mkdtempSync(join(tmpdir(), "constat-staging-update-"));
 try {
   run(join(mobile, "node_modules/.bin/expo"), ["export", "--platform", "ios", "--platform", "android",
-    "--dump-assetmap", "--output-dir", output]);
+    "--max-workers", "2", "--dump-assetmap", "--output-dir", output]);
 
   const metadata = JSON.parse(readFileSync(join(output, "metadata.json"), "utf8"));
   for (const platform of ["ios", "android"]) {

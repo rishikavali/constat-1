@@ -7,6 +7,5 @@ name: Open a new disposable employee session
 - tapOn:
     id: appearance-light
 - tapOn:
-    id: navigation-open
-- tapOn:
     id: navigation-on-site
+- takeScreenshot: light-on-site

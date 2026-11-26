@@ -62,8 +62,8 @@ name: Site issues keep assignee and due date when resolved, and diary text can b
     element: Due date
     direction: DOWN
 - assertVisible:
+    id: entry-detail-targetResolutionDate
     text: ${MAESTRO_TODAY}
-    below: Due date
 - runFlow: _edit-record.yaml
 - runFlow: _scroll-entry-ios.yaml
 - runFlow:
@@ -92,8 +92,8 @@ name: Site issues keep assignee and due date when resolved, and diary text can b
     element: Due date
     direction: DOWN
 - assertVisible:
+    id: entry-detail-targetResolutionDate
     text: ${MAESTRO_TODAY}
-    below: Due date
 - takeScreenshot: resolved-issue
 - runFlow:
     file: _open-register.yaml

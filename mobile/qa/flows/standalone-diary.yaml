@@ -8,12 +8,12 @@ name: Save a staging diary entry and reopen both photos
 - takeScreenshot: files-photo-preview
 - runFlow: _save-record.yaml
 - tapOn:
-    id: detail-back
+    id: record-detail-close
 - tapOn:
     id: register-search
 - inputText: ${MAESTRO_DIARY_TEXT}
 - extendedWaitUntil:
-    visible: 1 record
+    visible: 1 entry
     timeout: 15000
 - tapOn:
     id: register-row-.*

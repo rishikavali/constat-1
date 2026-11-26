@@ -26,16 +26,17 @@ async function siteAccess(client: Client, userId: string, siteId?: string): Prom
       return (siteId ? query.eq("id", siteId) : query).order("id").range(from, to);
     }),
     readAllRows((from, to) => client.from("organization_memberships")
-      .select("id,organization_id,role", { count: "exact" }).eq("profile_id", userId)
+      .select("id,organization_id,role,can_view_summaries", { count: "exact" }).eq("profile_id", userId)
       .eq("status", "approved").order("id").range(from, to)),
     readAllRows((from, to) => client.from("project_memberships")
       .select("id,project_id,organization_id,profile_id,status,tracking_view_metric_ids,tracking_metric_ids,view_work_values", { count: "exact" })
       .eq("profile_id", userId).eq("status", "active").order("id").range(from, to)),
   ]);
-  const roles = new Map(memberships.data.map(row => [row.organization_id, row.role]));
+  const roles = new Map(memberships.data.map(row => [row.organization_id, row]));
 
   async function resolve(project: Project): Promise<SiteContext | null> {
-    const role = roles.get(project.organization_id);
+    const membership = roles.get(project.organization_id);
+    const role = membership?.role;
     if (!role || (role !== "super_admin" && !assignments.data.some(row =>
       row.project_id === project.id && row.organization_id === project.organization_id))) return null;
     const result = await client.rpc("project_renewal_status", { target_project_id: project.id });
@@ -51,6 +52,7 @@ async function siteAccess(client: Client, userId: string, siteId?: string): Prom
       site: {
         id: project.id,
         name: location && location !== project.name ? project.name + " — " + location : project.name,
+        role: admin ? "Super Admin" : membership?.can_view_summaries ? "Co-admin" : "Employee",
         earliestDay: typeof access.reportingStart === "string" && isCalendarDay(access.reportingStart)
           ? access.reportingStart : null,
         readOnly: access.canTrack !== true,

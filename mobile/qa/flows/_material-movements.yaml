@@ -2,14 +2,10 @@ appId: ${MAESTRO_APP_ID}
 ---
 - runFlow: _material-receipt.yaml
 - tapOn:
-    id: detail-back
+    id: record-detail-close
 - tapOn:
-    id: register-add
-- runFlow:
-    file: _choose-record-field.yaml
-    env:
-      FIELD: type
-      OPTION: Consumed
+    id: register-consume
+- assertVisible: '.*Consumed.*'
 - runFlow:
     file: _fill-record-field.yaml
     env:

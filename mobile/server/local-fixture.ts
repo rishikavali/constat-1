@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { kolkataDay } from "@/lib/dashboard-date-range";
+import type { Client } from "./workspace";
 
 export function localStack() {
   const workdir = process.env.MOBILE_QA_STACK_DIR;
@@ -26,6 +27,16 @@ export function localStack() {
 function checked<T>(result: { data: T; error: { message: string } | null }) {
   if (result.error) throw new Error(result.error.message);
   return result.data;
+}
+
+export async function saveFixtureAttendance(client: Client, siteId: string, date: string,
+  entries: { employee_id: string; status: "present" | "absent"; notes: string }[]) {
+  const target = { target_project_id: siteId, target_date: date };
+  const snapshot = checked(await client.rpc("read_technical_attendance_day", target)) as { revision?: string } | null;
+  if (!snapshot?.revision) throw new Error("The attendance QA day did not return a revision.");
+  checked(await client.rpc("save_mobile_technical_attendance_day", {
+    ...target, expected_revision: snapshot.revision, target_submission_id: randomUUID(), attendance_entries: entries,
+  }));
 }
 
 export async function makeFixture(stack = localStack(), label = "Mobile QA") {
@@ -97,10 +108,9 @@ export async function makeFixture(stack = localStack(), label = "Mobile QA") {
   const date = kolkataDay();
   for (const project of [south, history]) {
     const person = roster.find(row => row.project_id === project)!;
-    checked(await ownerClient.rpc("save_technical_attendance_day", {
-      target_project_id: project, target_date: date,
-      attendance_entries: [{ employee_id: person.id, status: "present", notes: "Saved site history" }],
-    }));
+    await saveFixtureAttendance(ownerClient, project, date, [
+      { employee_id: person.id, status: "present", notes: "Saved site history" },
+    ]);
   }
   const mode = checked(await ownerClient.rpc("billing_runtime_mode"));
   checked(await admin.rpc("finish_site_completion", {

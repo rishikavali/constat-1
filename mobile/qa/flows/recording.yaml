@@ -6,7 +6,7 @@ name: Native machinery recording, date picker and dark appearance
     env:
       SEARCH: Machinery Usage
       METRIC: daily-machinery-usage
-- assertVisible: Records
+- assertVisible: Machinery Usage
 - tapOn:
     id: date-previous
 - assertVisible: ".*${MAESTRO_PREVIOUS_DAY}.*"
@@ -41,7 +41,7 @@ name: Native machinery recording, date picker and dark appearance
 - inputText: Excavator
 - tapOn:
     id: machine-option-${MAESTRO_HOURS}
-- assertVisible: "Machine type: Excavator"
+- assertVisible: "Excavator · Hours"
 - extendedWaitUntil:
     visible: ".*Previous closing.*98 h.*"
     timeout: 12000
@@ -52,7 +52,7 @@ name: Native machinery recording, date picker and dark appearance
 - tapOn:
     id: entry-field-opening
 - inputText: "100"
-- hideKeyboard
+- runFlow: _dismiss-keyboard.yaml
 - scrollUntilVisible:
     element:
       id: entry-field-closing
@@ -63,7 +63,7 @@ name: Native machinery recording, date picker and dark appearance
 - assertVisible:
     id: entry-submit
 - takeScreenshot: light-form-with-keyboard
-- hideKeyboard
+- runFlow: _dismiss-keyboard.yaml
 - scrollUntilVisible:
     element:
       text: Calculated usage
@@ -75,15 +75,15 @@ name: Native machinery recording, date picker and dark appearance
 - extendedWaitUntil:
     visible: Entry saved.
     timeout: 20000
-- assertVisible: ".*Usage.*8 h.*"
+- assertVisible: "8 h"
 - tapOn:
-    id: detail-back
+    id: record-detail-close
 - tapOn:
     id: register-row-.*
     index: 0
-- assertVisible: ".*Usage.*8 h.*"
+- assertVisible: "8 h"
 - tapOn:
-    id: navigation-open
+    id: record-detail-close
 - tapOn:
     id: navigation-on-site
 - scrollUntilVisible:

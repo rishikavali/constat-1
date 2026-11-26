@@ -2,6 +2,9 @@ appId: ${MAESTRO_APP_ID}
 name: Configured activity resolves and preserves a linked machine selection
 ---
 - tapOn:
+    id: record-detail-close
+    optional: true
+- tapOn:
     id: account-open
 - tapOn:
     id: appearance-dark

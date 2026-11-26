@@ -1,106 +1,107 @@
 import { useState } from "react";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import {
-  Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions,
-} from "react-native";
-import {
-  ChevronDown, ChevronRight, CircleAlert, CircleHelp, ClipboardCheck, Fuel, Gauge, HardHat, Menu,
-  Moon, NotebookPen, Package, Settings2, SlidersHorizontal, Sun, Truck, UserRound, Users, Wallet, Warehouse, X,
-  type LucideIcon,
+  Check, ChevronDown, ChevronLeft, ChevronRight, HardHat, List, LockKeyhole, NotebookPen,
+  Package, SlidersHorizontal, Truck, UserRound, Users, Wallet, Warehouse, type LucideIcon,
 } from "lucide-react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Metric, MetricGroup, Site } from "../shared/contracts";
-import { Brand } from "./brand";
-import { Button, Copy, Failure, Loading, SearchInput, ui, useTheme } from "./ui";
+import { Copy, Failure, Loading, Page, SearchInput, Sheet, Title, ui, useTheme } from "./ui";
 
-export type AccountPanel = "account" | "appearance" | "help";
+export type Section = "on-site" | "registers" | "account";
 
-// Match the workspace’s tracking group and register icons. Custom groups and
-// registers use the same fallback as the website.
 const groupIcons: Record<string, LucideIcon> = {
-  Machinery: Truck,
-  Attendance: SlidersHorizontal,
-  Materials: Package,
-  Accounts: Wallet,
-  "Daily Work": NotebookPen,
-  "Work Diary": NotebookPen,
-  "Site Operations": Warehouse,
+  Machinery: Truck, Attendance: Users, Materials: Package, Accounts: Wallet,
+  "Daily Work": NotebookPen, "Work Diary": NotebookPen, "Site Operations": Warehouse,
 };
-const registerIcons: Record<string, LucideIcon> = {
-  machinery: Truck,
-  diesel: Fuel,
-  "daily-machinery-usage": Gauge,
-  employees: Users,
-  attendance: ClipboardCheck,
-  labour: HardHat,
-  accounts: Wallet,
-  "work-log": NotebookPen,
-  "daily-work-notes": NotebookPen,
-  stores: Warehouse,
-  issues: CircleAlert,
-};
+const tabs = [
+  { id: "on-site", label: "On site", icon: HardHat, testID: "navigation-on-site" },
+  { id: "registers", label: "Registers", icon: List, testID: "navigation-open" },
+  { id: "account", label: "Account", icon: UserRound, testID: "account-open" },
+] as const;
 
-export function SiteHeader({ site, openDrawer, openProject, openAccount, compactContext }: {
-  site?: Site; openDrawer: () => void; openProject: () => void; openAccount: (panel: AccountPanel) => void; compactContext?: boolean;
-}) {
+export function SectionTabs({ active, select }: { active: Section; select: (section: Section) => void }) {
   const color = useTheme();
-  const { width } = useWindowDimensions();
-  const ThemeIcon = color.mode === "dark" ? Moon : Sun;
-  return <View style={{ backgroundColor: color.background }}>
-    <View style={[ui.row, styles.header, { borderColor: color.line }]}>
-      <Button testID="navigation-open" icon={Menu} kind="text" subdued accessibilityLabel="Open navigation" onPress={openDrawer} />
-      <View style={{ flex: 1, minWidth: 0 }}><Brand /></View>
-      {width >= 375 && <Button icon={ThemeIcon} kind="text" subdued accessibilityLabel="Appearance"
-        onPress={() => openAccount("appearance")} />}
-      {width >= 390 && <Button icon={CircleHelp} kind="text" subdued accessibilityLabel="Help"
-        onPress={() => openAccount("help")} />}
-      <Button testID="account-open" icon={UserRound} accessibilityLabel="Account" onPress={() => openAccount("account")} />
-    </View>
-    <View style={[styles.context, { borderColor: color.line }, compactContext && { paddingTop: 0, paddingBottom: 0 }]}>
-      {!compactContext && <View style={{ gap: 2 }}>
-        <Text style={[ui.small, styles.contextLabel, { color: color.subtle }]}>Company</Text>
-        <Text style={[ui.label, { color: color.text }]}>{site?.companyName || "—"}</Text>
-      </View>}
-      <View>
-        {!compactContext && <Text style={[ui.small, styles.contextLabel, { color: color.subtle }]}>Current project</Text>}
-        <Pressable testID="site-switcher" accessibilityRole="button" accessibilityLabel={"Current project, " + (site?.name ?? "no site assigned")}
-          accessibilityState={{ disabled: !site }} disabled={!site} onPress={openProject} style={({ pressed }) =>
-            [ui.between, { minHeight: 44, opacity: pressed ? 0.65 : 1 }]}>
-          <Text style={[ui.label, { color: color.text, flex: 1 }]}>{site?.name ?? "No site assigned"}</Text>
-          {site && <ChevronDown size={16} color={color.muted} />}
-        </Pressable>
-      </View>
-    </View>
+  return <View accessibilityRole="tablist" style={[styles.tabs, { borderColor: color.line, backgroundColor: color.background }]}>
+    {tabs.map(({ id, label, icon: Icon, testID }) => {
+      const selected = id === active;
+      const ink = selected ? color.text : color.muted;
+      return <Pressable key={id} testID={testID} accessibilityRole="tab" accessibilityLabel={label}
+        accessibilityState={{ selected }} onPress={() => { Keyboard.dismiss(); select(id); }}
+        style={({ pressed }) => [styles.tab, { backgroundColor: pressed ? color.hover : color.background }]}>
+        <Icon size={20} color={ink} strokeWidth={selected ? 2.5 : 1.7} />
+        <Text style={[ui.small, { color: ink, fontWeight: selected ? "700" : "500" }]}>{label}</Text>
+      </Pressable>;
+    })}
   </View>;
 }
 
-function NavItem({ icon: Icon, label, onPress, selected = false, expanded, inset, testID }: {
-  icon: LucideIcon; label: string; onPress: () => void; selected?: boolean; expanded?: boolean; inset?: boolean; testID?: string;
-}) {
+export function BackButton({ back, testID = "detail-back" }: { back: () => void; testID?: string }) {
   const color = useTheme();
-  const [focused, setFocused] = useState(false);
-  const ink = selected ? color.selectedText : color.muted;
-  const Chevron = expanded ? ChevronDown : ChevronRight;
-  return <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ selected, expanded }} onPress={onPress}
-    onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-    style={({ pressed }) => [ui.row, styles.navItem, {
-      paddingLeft: inset ? 24 : 11, backgroundColor: selected ? color.selected : pressed ? color.hover : "transparent",
-      borderColor: focused ? color.focus : selected ? color.selectedBorder : "transparent",
-    }]}>
-    <Icon size={17} color={ink} />
-    <Text style={[ui.label, { color: ink, flex: 1, fontWeight: expanded === undefined ? "500" : "600" }]}>{label}</Text>
-    {expanded !== undefined && <Chevron size={15} color={ink} />}
+  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel="Back" onPress={back}
+    style={({ pressed }) => [styles.back, { backgroundColor: pressed ? color.hover : "transparent" }]}>
+    <ChevronLeft size={24} color={color.text} />
   </Pressable>;
 }
 
-export function NavigationDrawer({ active, groups, loading, error, retry, close, home, openMetric, openAccount }: {
-  active: string; groups?: MetricGroup[]; loading: boolean; error?: string; retry: () => void; close: () => void;
-  home: () => void; openMetric: (metric: Metric) => void; openAccount: (panel: AccountPanel) => void;
+export function SiteHeader({ site, choose, back }: { site?: Site; choose: () => void; back?: () => void }) {
+  const color = useTheme();
+  return <View style={[ui.row, styles.context, { borderColor: color.line, backgroundColor: color.background }]}>
+    {back && <BackButton back={back} />}
+    <Pressable testID="site-switcher" accessibilityRole="button" disabled={!site}
+      accessibilityLabel={[site?.companyName, "Current site", site?.name ?? "No site assigned"].filter(Boolean).join(", ")}
+      accessibilityState={{ disabled: !site }} onPress={() => { Keyboard.dismiss(); choose(); }}
+      style={({ pressed }) => [ui.between, styles.siteControl, { backgroundColor: pressed ? color.hover : "transparent" }]}>
+      <View style={styles.siteNames}>
+        {!!site?.companyName && <Text numberOfLines={1} style={[ui.small, { color: color.muted }]}>{site.companyName}</Text>}
+        <Text numberOfLines={2} style={[ui.heading, { color: color.text }]}>{site?.name ?? "No site assigned"}</Text>
+      </View>
+      {site && <ChevronDown size={17} color={color.text} />}
+    </Pressable>
+  </View>;
+}
+
+export function SitePicker({ current, sites, choose, close }: {
+  current?: Site; sites: Site[]; choose: (site: Site) => void; close: () => void;
 }) {
   const color = useTheme();
-  const { top } = useSafeAreaInsets();
   const [search, setSearch] = useState("");
-  const [preferences, setPreferences] = useState(active === "account");
+  const words = search.trim().toLocaleLowerCase().split(/\s+/);
+  const companies = new Map<string, Site[]>();
+  for (const site of sites) {
+    const company = site.companyName ?? "";
+    const searchable = (company + " " + site.name).toLocaleLowerCase();
+    if (words.every(word => searchable.includes(word))) companies.set(company, [...(companies.get(company) ?? []), site]);
+  }
+  return <Sheet title="Switch site" close={close} avoidKeyboard>
+    <SearchInput testID="site-search" value={search} change={setSearch} placeholder="Search sites" />
+    {!companies.size && <Copy tone="muted">No matching sites.</Copy>}
+    {[...companies].map(([company, options]) => <View key={company}>
+      {!!company && <Text style={[ui.label, { color: color.muted, paddingTop: 6, paddingBottom: 8 }]}>{company}</Text>}
+      {options.map(site => {
+        const selected = site.id === current?.id;
+        return <Pressable key={site.id} testID={"site-option-" + site.id} accessibilityRole="button"
+          accessibilityState={{ selected }} onPress={() => { Keyboard.dismiss(); choose(site); }}
+          style={({ pressed }) => [ui.between, styles.siteOption, { borderColor: color.line,
+            backgroundColor: pressed || selected ? color.pale : color.surface }]}>
+          <View style={styles.siteNames}>
+            <Text style={[ui.label, { color: color.text }]}>{site.name}</Text>
+            <Copy small tone="muted">{selected ? site.readOnly ? "Current site · Read-only" : "Current site"
+              : site.readOnly ? "Read-only" : "Available site"}</Copy>
+          </View>
+          {selected ? <Check size={18} color={color.text} /> : site.readOnly ? <LockKeyhole size={17} color={color.muted} /> : null}
+        </Pressable>;
+      })}
+    </View>)}
+  </Sheet>;
+}
+
+export function RegisterDirectory({ active, groups, loading, error, retry, openMetric }: {
+  active?: string; groups?: MetricGroup[]; loading: boolean; error?: string; retry: () => void; openMetric: (metric: Metric) => void;
+}) {
+  const color = useTheme();
+  const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [searchExpanded, setSearchExpanded] = useState<Record<string, boolean>>({});
   const query = search.trim().toLocaleLowerCase();
   const navigation = groups?.flatMap(group => {
     const groupMatches = group.name.toLocaleLowerCase().includes(query);
@@ -108,59 +109,52 @@ export function NavigationDrawer({ active, groups, loading, error, retry, close,
       (groupMatches || metric.name.toLocaleLowerCase().includes(query)));
     return metrics.length ? [{ ...group, metrics }] : [];
   }) ?? [];
-  const go = (action: () => void) => {
-    Keyboard.dismiss();
-    close();
-    action();
-  };
-  const ThemeIcon = color.mode === "dark" ? Moon : Sun;
-  return <KeyboardAvoidingView accessibilityViewIsModal
-    behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={top}
-    style={[StyleSheet.absoluteFill, { backgroundColor: color.background, padding: 16, gap: 10 }]}>
-    <View style={[ui.between, { gap: 6 }]}>
-      <Brand drawer />
-      <Text style={[ui.small, styles.beta, { borderColor: color.frame, color: color.muted }]}>BETA</Text>
-      <View style={ui.fill} />
-      <Button testID="navigation-close" label="Close" icon={X} onPress={() => go(() => {})} />
-    </View>
-    <NavItem testID="navigation-on-site" icon={ClipboardCheck} label="On site" selected={active === "on-site"} onPress={() => go(home)} />
-    <SearchInput testID="navigation-search" value={search} change={setSearch} placeholder="Search" label="Search navigation" />
-    <ScrollView style={ui.fill} keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ gap: 7, paddingTop: 3, paddingBottom: 8 }}>
-      {loading && <Loading label="Loading tracking areas…" />}
-      {error && <Failure message={error} retry={retry} />}
-      {groups && !navigation.length && <Copy tone="muted">{query ? "No matching registers." : "No tracking access assigned."}</Copy>}
+  return <Page contentContainerStyle={{ gap: 10 }}>
+    <Title>Registers</Title>
+    <SearchInput testID="navigation-search" value={search}
+      change={value => { setSearch(value); setSearchExpanded({}); }} placeholder="Search registers" />
+    {loading && <Loading label="Loading tracking areas…" />}
+    {error && <Failure message={error} retry={retry} />}
+    {groups && !navigation.length && <Copy tone="muted">{query ? "No matching registers." : "No tracking access assigned."}</Copy>}
+    <View>
       {navigation.map(group => {
-        const open = !!query || (expanded[group.id] ?? group.metrics.some(metric => metric.id === active));
+        const open = query ? (searchExpanded[group.id] ?? true)
+          : (expanded[group.id] ?? (group.metrics.some(metric => metric.id === active) ||
+          ["Machinery", "Attendance", "Materials"].includes(group.id)));
         const Icon = groupIcons[group.id] ?? SlidersHorizontal;
-        // When a group name matches search, all of its permitted registers are available.
-        return <View key={group.id} style={{ gap: 3 }}>
-          <NavItem testID={"navigation-group-" + group.id} label={group.name} icon={Icon} expanded={open} onPress={() => {
-            if (query) setSearch("");
-            setExpanded(current => ({ ...current, [group.id]: !open }));
-          }} />
-          {open && group.metrics.map(metric => <NavItem key={metric.id} testID={"navigation-metric-" + metric.id} icon={registerIcons[metric.id] ?? Icon}
-            label={metric.name} selected={active === metric.id} onPress={() => go(() => openMetric(metric))} inset />)}
+        const Chevron = open ? ChevronDown : ChevronRight;
+        return <View key={group.id} style={{ borderBottomWidth: 1, borderColor: color.line }}>
+          <Pressable testID={"navigation-group-" + group.id} accessibilityRole="button" accessibilityState={{ expanded: open }}
+            onPress={() => (query ? setSearchExpanded : setExpanded)(state => ({ ...state, [group.id]: !open }))}
+            style={({ pressed }) => [ui.row, styles.group, { backgroundColor: pressed ? color.hover : "transparent" }]}>
+            <Icon size={19} color={color.text} />
+            <Text style={[ui.label, { flex: 1, color: color.text, fontSize: 16 }]}>{group.name}</Text>
+            <Chevron size={16} color={color.text} />
+          </Pressable>
+          {open && <View style={{ paddingLeft: 29 }}>
+            {group.metrics.map((metric, index) => <Pressable key={metric.id} testID={"navigation-metric-" + metric.id}
+              accessibilityRole="button" accessibilityState={{ selected: metric.id === active }}
+              onPress={() => { Keyboard.dismiss(); openMetric(metric); }}
+              style={({ pressed }) => [ui.between, styles.register, { borderColor: color.line, borderTopWidth: index ? 1 : 0,
+                backgroundColor: pressed ? color.hover : "transparent" }]}>
+              <Text style={[ui.copy, { flex: 1, color: color.text, fontWeight: metric.id === active ? "700" : "400" }]}>{metric.name}</Text>
+              <ChevronRight size={15} color={color.muted} />
+            </Pressable>)}
+          </View>}
         </View>;
       })}
-    </ScrollView>
-    <NavItem label="Settings" icon={Settings2} expanded={preferences} selected={active === "account" && !preferences}
-      onPress={() => setPreferences(value => !value)} />
-    {preferences && <>
-      <NavItem label="Account" icon={UserRound} selected={active === "account"} onPress={() => go(() => openAccount("account"))} inset />
-      <NavItem label="Appearance" icon={ThemeIcon} onPress={() => go(() => openAccount("appearance"))} inset />
-    </>}
-    <View style={[ui.between, { borderTopWidth: 1, borderColor: color.line, paddingTop: 4 }]}>
-      <Button icon={ThemeIcon} kind="text" subdued accessibilityLabel="Appearance" onPress={() => go(() => openAccount("appearance"))} />
-      <Button icon={CircleHelp} kind="text" subdued accessibilityLabel="Help" onPress={() => go(() => openAccount("help"))} />
     </View>
-  </KeyboardAvoidingView>;
+  </Page>;
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: 16, minHeight: 52, gap: 3, borderBottomWidth: 1 },
-  context: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 5, gap: 8, borderBottomWidth: 1 },
-  contextLabel: { fontSize: 10, letterSpacing: 0.45 },
-  navItem: { minHeight: 44, gap: 10, paddingRight: 12, borderWidth: 1, borderRadius: 7 },
-  beta: { fontSize: 8, lineHeight: 13, letterSpacing: 0.6, borderWidth: 1, borderRadius: 4, paddingHorizontal: 4 },
+  tabs: { flexDirection: "row", borderTopWidth: 1, paddingHorizontal: 10 },
+  tab: { flex: 1, minHeight: 56, alignItems: "center", justifyContent: "center", gap: 3, paddingVertical: 5 },
+  back: { minHeight: 44, minWidth: 44, borderRadius: 7, alignItems: "center", justifyContent: "center" },
+  context: { borderBottomWidth: 1, paddingHorizontal: 16, gap: 3 },
+  siteControl: { flex: 1, minHeight: 54, paddingVertical: 6 },
+  siteNames: { flex: 1, minWidth: 0, gap: 1 },
+  siteOption: { minHeight: 56, paddingVertical: 8, paddingHorizontal: 10, borderBottomWidth: 1 },
+  group: { minHeight: 46, gap: 10, paddingVertical: 5, paddingRight: 4 },
+  register: { minHeight: 44, paddingVertical: 5, paddingRight: 4 },
 });

@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { Alert, View } from "react-native";
+import { ChevronRight } from "lucide-react-native";
 import type { MetricGroup, Site } from "../shared/contracts";
 import { errorMessage, type MobileApi } from "./client";
 import { formatDay } from "./dates";
 import type { LocalDraft } from "./draft-model";
 import { recoverAttendance, recoverEntry } from "./draft-recovery";
 import type { DraftStorage, DraftSummary } from "./draft-storage";
-import { Button, Card, Copy, Title, ui } from "./ui";
+import { Button, Copy, Title, ui, useTheme } from "./ui";
 
 export type DraftLaunch = { draft: LocalDraft; saved: boolean };
 
 export function DraftNotices({ api, sites, store, open }: {
   api: MobileApi; sites: Site[]; store: DraftStorage; open: (launch: DraftLaunch) => void;
 }) {
+  const color = useTheme();
   const [items, setItems] = useState<DraftSummary[]>([]);
   const [warning, setWarning] = useState("");
   const [working, setWorking] = useState("");
@@ -68,15 +70,17 @@ export function DraftNotices({ api, sites, store, open }: {
 
   if (!items.length && !warning) return null;
   return <View style={ui.stack}>
-    {items.map(item => <Card key={item.key}>
-      <Title small>Unfinished entry</Title>
-      <Copy tone="muted">{sites.find(site => site.id === item.siteId)?.name} · {item.label} · {formatDay(item.date)}</Copy>
-      <View style={ui.wrap}>
-        <Button testID="draft-resume" label={working === item.key ? "Checking…" : "Resume"}
-          disabled={!!working} onPress={() => void resume(item)} />
-        <Button testID="draft-discard" label="Discard" kind="text" subdued disabled={!!working} onPress={() => discard(item)} />
+    {items.map(item => <View key={item.key} style={[ui.wrap, { backgroundColor: color.pale, padding: 10, borderRadius: 8, gap: 2 }]}>
+      <View style={{ flexGrow: 1, flexBasis: 155 }}>
+        <Title small>Unfinished entry</Title>
+        <Copy tone="muted" small>{sites.find(site => site.id === item.siteId)?.name} · {item.label} · {formatDay(item.date)}</Copy>
       </View>
-    </Card>)}
+      <View style={[ui.row, { gap: 0 }]}>
+        <Button testID="draft-discard" label="Discard" compact kind="text" subdued disabled={!!working} onPress={() => discard(item)} />
+        <Button testID="draft-resume" label={working === item.key ? "Checking…" : "Resume"} compact kind="text" trailingIcon={ChevronRight}
+          disabled={!!working} onPress={() => void resume(item)} />
+      </View>
+    </View>)}
     {!!warning && <View accessibilityLiveRegion="polite"><Copy tone="error">{warning}</Copy></View>}
   </View>;
 }

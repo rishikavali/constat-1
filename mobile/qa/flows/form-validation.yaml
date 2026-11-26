@@ -74,9 +74,10 @@ name: Focus machinery validation errors and save consecutive readings
       FIELD: closing
       VALUE: '1310'
 - runFlow: _save-record.yaml
-- assertVisible: '.*Usage.*110 km.*'
+- assertVisible: Usage
+- assertVisible: '110 km'
 - tapOn:
-    id: detail-back
+    id: record-detail-close
 - extendedWaitUntil:
-    visible: 2 records
+    visible: 2 entries
     timeout: 15000

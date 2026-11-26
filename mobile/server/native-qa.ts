@@ -9,7 +9,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import { shiftDay, displayDate } from "@/lib/format";
 import staging from "../staging.json";
 import { createMobileApi } from "./node-api";
-import { localStack } from "./local-fixture";
+import { localStack, saveFixtureAttendance } from "./local-fixture";
 import { billPdf } from "./qa-document";
 import { makeRecordingFixture } from "./recording-fixture";
 import { MobileSessions } from "./sessions";
@@ -54,7 +54,7 @@ const draftMedia = selectedCases.includes("draft-media");
 const draftAccess = selectedCases.includes("draft-access");
 const draftMachineryAccess = selectedCases.includes("draft-machinery-access");
 const dailyFlows = ["configured-attendance", "materials", "work-and-stores", "issues-and-diary", "custom-activity", "standard-attendance"];
-const formCases = ["form-validation", "form-repeat", "form-date"];
+const formCases = ["form-validation", "form-repeat", "form-date", "form-context"];
 const recordingCases = ["recording", ...formCases, "retry", "roles", "everyday", ...dailyFlows,
   "material-receipt", "attendance-conflict", "attendance-retry", "draft-recovery", "draft-media", "draft-access", "draft-machinery-access", platform + "-attachment"];
 const shouldRun = (name: string) => !smoke && (!selectedCases.length || selectedCases.includes(name));
@@ -209,7 +209,7 @@ async function androidDevice() {
     serial = "emulator-" + port;
     if (command(adb, ["devices"]).includes(serial)) throw new Error(serial + " already belongs to another Android device.");
     const child = background(emulator, ["-avd", avdName, "-port", String(port), "-no-window", "-no-audio",
-      "-no-boot-anim", "-no-snapshot-save", "-gpu", "auto"], join(activeRun, "emulator.log"));
+      "-no-boot-anim", "-no-snapshot-save", "-cores", "2", "-memory", "2048", "-gpu", "auto"], join(activeRun, "emulator.log"));
     await waitFor("The Android emulator", () => child.exitCode === null && tryCommand(adb, ["-s", serial!, "get-state"]) === "device", 180_000);
   } else console.log("Reusing " + avdName + ".");
   const call = (args: string[], timeout = 60_000) => command(adb, ["-s", serial!, ...args], { timeout });
@@ -374,13 +374,17 @@ async function pickIosDocument(device: Awaited<ReturnType<typeof iosDevice>>, na
     const cell = iosPickerAt(id, 70, y);
     return cell && pickerHas(cell, item => item.AXLabel?.includes(name) === true || item.AXUniqueId?.includes(name) === true);
   };
-  await waitFor("The disposable file in iOS Files search", () => fileAt(295) || fileAt(331), 50_000);
+  const filePoint = () => [397, 360, 331, 295].find(fileAt);
+  await waitFor("The disposable file in iOS Files search", () => filePoint() !== undefined, 50_000);
+  // Commit the search before selecting the grid result so the touch selects the document.
+  command(axe, ["key", "40", "--udid", id]);
+  await waitFor("The disposable file after committing the search", () => filePoint() !== undefined, 15_000);
   device.screenshot(join(activeRun, "ios-files-search.png"));
-  tap(70, fileAt(295) ? 295 : 331);
-  // The first tap can dismiss the search keyboard. Retry only on the same file.
-  await pause(600);
-  if (fileAt(295)) tap(70, 295);
-  else if (fileAt(331)) tap(70, 331);
+  const location = filePoint();
+  if (location !== undefined) tap(70, location);
+  await pause(1000);
+  const remaining = filePoint();
+  if (remaining !== undefined) tap(70, remaining);
 }
 
 async function metro(apiPort: number) {
@@ -390,7 +394,7 @@ async function metro(apiPort: number) {
   if (existing) throw new Error("Metro port " + metroPort + " is already in use. The existing server was left running.");
   const cli = join(mobile, "node_modules/.bin/expo");
   if (!existsSync(cli)) throw new Error("Run npm ci in mobile to install the pinned Expo dependencies.");
-  const job = background(cli, ["start", "--go", "--localhost", "--port", String(metroPort)], join(activeRun, "metro.log"), {
+  const job = background(cli, ["start", "--go", "--localhost", "--port", String(metroPort), "--max-workers", "2"], join(activeRun, "metro.log"), {
     EXPO_PUBLIC_CONSTAT_API_URL: expectedApi,
     REACT_NATIVE_PACKAGER_HOSTNAME: "127.0.0.1",
     EXPO_NO_DOTENV: "1",
@@ -690,8 +694,9 @@ async function main() {
     if (selectedCases.includes("material-receipt") && !everyday && !selectedCases.includes("materials")) {
       await runFlow(device.id, "material-receipt", values);
     }
-    for (const name of dailyFlows) {
-      if (everyday || selectedCases.includes(name)) await runFlow(device.id, name, values);
+    if (everyday) await runFlow(device.id, "everyday-entries", values);
+    else for (const name of dailyFlows) {
+      if (selectedCases.includes(name)) await runFlow(device.id, name, values);
     }
     if (android && (shouldRun("android-attachment") || everyday)) {
       const bill = join(activeRun, "constat-native-qa-bill.pdf");
@@ -718,14 +723,10 @@ async function main() {
     if (selectedCases.includes("attendance-conflict")) {
       await runFlow(device.id, "draft-standard-start", values);
       const date = shiftDay(fixture.date, -1);
-      const website = await fixture.ownerClient.rpc("save_technical_attendance_day", {
-        target_project_id: fixture.south,
-        target_date: date,
-        attendance_entries: fixture.roster.filter(row => row.project_id === fixture.south).map(row => ({
+      await saveFixtureAttendance(fixture.ownerClient, fixture.south, date,
+        fixture.roster.filter(row => row.project_id === fixture.south).map(row => ({
           employee_id: row.id, status: "absent", notes: "Website attendance won",
-        })),
-      });
-      if (website.error) throw new Error("Could not seed the website attendance change. " + website.error.message);
+        })));
       await runFlow(device.id, "attendance-conflict", values);
       const saved = await fixture.ownerClient.from("technical_attendance").select("status,notes")
         .eq("project_id", fixture.south).eq("record_date", date);

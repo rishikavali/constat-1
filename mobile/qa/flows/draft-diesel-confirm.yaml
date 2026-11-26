@@ -11,15 +11,13 @@ appId: ${MAESTRO_APP_ID}
     timeout: 25000
 - assertVisible: '.*5,871.*'
 - tapOn:
-    id: detail-back
-- assertVisible: 1 record
+    id: record-detail-close
+- assertVisible: 1 entry
 - tapOn:
     id: register-add
 - assertNotVisible: '57'
 - tapOn:
     id: entry-cancel
-- tapOn:
-    id: navigation-open
 - tapOn:
     id: navigation-on-site
 - assertNotVisible: Unfinished entry

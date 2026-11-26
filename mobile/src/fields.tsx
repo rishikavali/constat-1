@@ -36,10 +36,11 @@ function ChoiceList({ options, selected, select }: {
     {options.length > 4 && <SearchInput value={search} change={setSearch} placeholder="Search options" />}
     {!matches.length && <Copy tone="muted">No matching choices.</Copy>}
     {matches.map(option => <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected: option.id === selected }}
-      onPress={() => select(option)} style={({ pressed }) => [ui.touch, { alignItems: "flex-start", borderColor: color.line,
-        backgroundColor: pressed || option.id === selected ? color.soft : color.surface }]}>
-      <Text style={[ui.label, { color: color.text }]}>{option.label}</Text>
-      {option.detail && <Copy tone="muted" small>{option.detail}</Copy>}
+      onPress={() => select(option)} style={({ pressed }) => [{ minHeight: 48, justifyContent: "center", borderBottomWidth: 1,
+        paddingVertical: 7, paddingHorizontal: 8, borderColor: color.line,
+        backgroundColor: pressed || option.id === selected ? color.pale : color.surface }]}>
+      <Text style={[ui.copy, { color: color.text, fontWeight: "600" }]}>{option.label}</Text>
+      {!!option.detail && <Copy tone="muted" small>{option.detail}</Copy>}
     </Pressable>)}
   </>;
 }
@@ -65,35 +66,40 @@ function SourceChoices({ api, siteId, field, selected, select }: {
     select(JSON.stringify({ kind: "record", sourceMetricId: source, recordId: item.id, label: item.label }))} />;
 }
 
-export function FieldInput({ api, siteId, field, value, disabled, change, error, multiline, today, decimal }: {
+export function FieldInput({ api, siteId, field, value, disabled, change, error, multiline, today, decimal, navigationId }: {
   api: MobileApi; siteId: string; field: Field; value: string; disabled: boolean; change: (value: string) => void;
-  error?: string; multiline?: boolean; today?: string; decimal?: boolean;
+  error?: string; multiline?: boolean; today?: string; decimal?: boolean; navigationId?: string;
 }) {
   const [open, setOpen] = useState(false);
   const color = useTheme();
   const title = field.name + (field.unit && !field.name.includes("(" + field.unit + ")") ? " (" + field.unit + ")" : "");
   const [focused, setFocused] = useState(false);
   const disabledInput = disabled || field.locked;
-  const navigation = useEntryField(field.id);
+  const navigation = useEntryField(navigationId ?? field.id);
   const multi = multiline ?? field.multiline;
   const textField = !field.options && (field.dataType === "text" || field.dataType === "number");
+  const unit = field.dataType === "number" && textField ? field.unit : "";
+  const prefix = unit === "₹" ? unit : "";
+  const borderColor = error ? color.error : focused ? color.focus : color.frame;
   const keyboardAppearance = color.mode === "dark" ? "dark" : "light";
   const feedback = error && <View accessibilityLiveRegion="polite"><Copy tone="error" small>{error}</Copy></View>;
+  const selection = value ? displayField(field, value) : "";
   function select(value: string) { change(value); setOpen(false); }
   let selected = value;
   if (field.dataType === "dropdown" && !field.options) {
     try { const saved = JSON.parse(value); selected = saved?.recordId ?? saved?.choiceId ?? ""; } catch { selected = ""; }
   }
   return <View ref={navigation.anchorRef} collapsable={navigation.anchorRef ? false : undefined} style={ui.stack}>
-    <FieldLabel required={field.required}>{title}</FieldLabel>
+    <FieldLabel required={field.required}>{unit ? field.name : title}</FieldLabel>
     {textField && feedback}
-    {field.dataType === "yes_no" && !field.options ? <View style={ui.wrap}>
+    {field.dataType === "yes_no" && !field.options ? <View style={ui.row}>
       {["Yes", "No"].map(choice => <Button key={choice} label={choice} accessibilityLabel={field.name + ": " + choice}
-        ref={choice === (value || "Yes") ? navigation.controlRef : undefined} invalid={!!error}
+        flex ref={choice === (value || "Yes") ? navigation.controlRef : undefined} invalid={!!error}
         selected={value === choice} disabled={disabledInput} onPress={() => change(!field.required && value === choice ? "" : choice)} />)}
     </View> : field.dataType === "dropdown" || field.options ? <>
-      <Button testID={"entry-field-" + field.id} label={value ? displayField(field, value) : "Choose " + field.name} disabled={disabledInput} leading
-        ref={navigation.controlRef} invalid={!!error} trailingIcon={ChevronDown} accessibilityLabel={title}
+      <Button testID={"entry-field-" + field.id} label={selection || "Choose " + field.name} disabled={disabledInput} leading
+        ref={navigation.controlRef} invalid={!!error} trailingIcon={ChevronDown}
+        accessibilityLabel={selection ? title + ", " + selection : title}
         onPress={() => { Keyboard.dismiss(); setOpen(true); }} />
       {open && <Sheet title={field.name} close={() => setOpen(false)} avoidKeyboard>
         {!field.required && <Button label="Clear choice" kind="text" onPress={() => select("")} />}
@@ -106,7 +112,12 @@ export function FieldInput({ api, siteId, field, value, disabled, change, error,
       <DateChoice testID={"entry-field-" + field.id} day={value} fallback={today ?? new Date().toISOString().slice(0, 10)}
         label={title} select={change} disabled={disabledInput} controlRef={navigation.controlRef} invalid={!!error} />
       {!!value && !field.required && <Button label="Clear date" kind="text" onPress={() => change("")} disabled={disabledInput} />}
-    </View> : <TextInput ref={navigation.controlRef} testID={"entry-field-" + field.id} accessibilityLabel={title + (field.required ? ", required" : "")}
+    </View> : <View style={unit ? { flexDirection: "row", borderWidth: 1, borderColor, borderRadius: 7, overflow: "hidden",
+      backgroundColor: disabledInput ? color.soft : color.surface } : undefined}>
+      {!!prefix && <View style={{ minWidth: 36, backgroundColor: color.pale, justifyContent: "center", alignItems: "center" }}>
+        <Copy small>{prefix}</Copy>
+      </View>}
+      <TextInput ref={navigation.controlRef} testID={"entry-field-" + field.id} accessibilityLabel={title + (field.required ? ", required" : "")}
       editable={!disabledInput} value={value} onChangeText={change}
       onFocus={() => { setFocused(true); navigation.onFocus(); }} onBlur={() => { setFocused(false); navigation.onBlur(); }}
       multiline={multi} maxLength={2000}
@@ -115,8 +126,13 @@ export function FieldInput({ api, siteId, field, value, disabled, change, error,
       returnKeyType={multi ? undefined : navigation.returnKeyType}
       submitBehavior={multi ? "newline" : navigation.onSubmitEditing ? "submit" : "blurAndSubmit"}
       onSubmitEditing={multi ? undefined : navigation.onSubmitEditing}
-      style={[ui.input, { minHeight: multi ? 70 : 44, textAlignVertical: multi ? "top" : "center",
-        borderColor: error ? color.error : focused ? color.focus : color.line, color: color.text, backgroundColor: disabledInput ? color.soft : color.surface }]} />}
+      style={[ui.input, { minHeight: multi ? 70 : 44, textAlignVertical: multi ? "top" : "center", borderColor,
+        color: color.text, backgroundColor: disabledInput ? color.soft : color.surface },
+      !!unit && { flex: 1, minWidth: 0, borderWidth: 0 }]} />
+      {!!unit && !prefix && <View style={{ maxWidth: "40%", justifyContent: "center", backgroundColor: color.pale, paddingHorizontal: 10 }}>
+        <Copy small tone="muted">{unit}</Copy>
+      </View>}
+    </View>}
     {!textField && feedback}
   </View>;
 }

@@ -21,7 +21,7 @@ appId: ${MAESTRO_APP_ID}
 - assertVisible: North Engineer
 - assertVisible: Present
 - tapOn:
-    id: navigation-open
+    id: record-detail-close
 - tapOn:
     id: navigation-on-site
 - assertNotVisible: Unfinished entry

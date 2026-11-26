@@ -64,9 +64,10 @@ export async function recordsDay(client: Client, context: SiteContext, metric: s
     recordingChoices(client, context, scope),
     entryNotice(client, context, scope, date),
   ]);
+  const materialMovements = hasMaterialMovement(scope);
   return {
     label: scope.label, description: scope.definition?.description || scope.config?.description, columns: registerColumns(scope),
-    serial: !hasMaterialMovement(scope) && scope.metric !== "issues",
+    serial: !materialMovements && scope.metric !== "issues", materialMovements,
     records: rows.sort((a, b) => b.row.createdAt.localeCompare(a.row.createdAt) || a.row.id.localeCompare(b.row.id))
       .map(row => listRow(scope, row, choices)),
     canAdd: !notice && !(["daily-work-notes", "labour"].includes(scope.metric) && rows.length > 0), notice,

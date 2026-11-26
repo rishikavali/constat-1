@@ -20,8 +20,6 @@ name: A website attendance save blocks the stale mobile draft
     id: sheet-close
 - tapOn: Keep draft and close
 - tapOn:
-    id: navigation-open
-- tapOn:
     id: navigation-on-site
 - extendedWaitUntil:
     visible: Unfinished entry

@@ -9,6 +9,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { dailyRecordHref } from "@/lib/daily-report-navigation";
 import { displayDate, shiftDay } from "@/lib/format";
 import type { AttendanceDay, AttendanceSave, DailyActivity, MetricGroup, RecordsDay, ReferenceRegister, Workspace } from "../shared/contracts";
@@ -79,11 +80,12 @@ test("the mobile API scopes access and persists an attendance sheet on the websi
   await t.test("the app session can only use operational routes for every role", async () => {
     assert.equal((await request("/v1/workspace")).status, 401);
     assert.equal((await request("/v1/session", undefined, "POST", { email: fixture.employee.email, password: "Wrong password" })).status, 401);
-    for (const token of tokens) {
+    for (const [token, role] of [[owner, "Super Admin"], [employee, "Employee"], [coAdmin, "Co-admin"]] as const) {
       const self = await get<Workspace>("/v1/workspace", token);
       assert.equal(self.today, date);
       assert.ok(self.profile.email.endsWith("@example.test"));
       assert.ok(self.sites.every(site => /^Mobile QA /.test(site.companyName ?? "")));
+      assert.equal(self.sites.find(site => site.id === north)?.role, role);
       for (const path of ["/dashboard", "/v1/reports", "/v1/sites/" + north + "/summary",
         "/v1/sites/" + north + "/rates", "/v1/users", "/v1/billing"]) {
         assert.equal((await request(path, token)).status, 404);
@@ -302,20 +304,31 @@ test("the mobile API scopes access and persists an attendance sheet on the websi
     assert.deepEqual(retry.data, confirmation);
   });
 
-  await t.test("the website's existing whole-day save and clear both change the revision", async () => {
+  await t.test("the website's versioned whole-day save and clear both invalidate a stale mobile revision", async () => {
     const threeDaysAgo = shiftDay(date, -3);
     const current = await get<AttendanceDay>(sheet(north, threeDaysAgo), owner);
     const stale = daySubmission(current, "absent", "Old empty day");
     assert.ok(current.rows.every(row => row.saved === null));
-    const wholeDay = await fixture.ownerClient.rpc("save_technical_attendance_day", {
-      target_project_id: north, target_date: threeDaysAgo,
-      attendance_entries: current.rows.map(row => ({ employee_id: row.employeeId, status: "present", notes: "Website day" })),
+    // The website staging migrations add these RPCs independently of the mobile branch's generated types.
+    const website = fixture.ownerClient as SupabaseClient;
+    const target = { target_project_id: north, target_date: threeDaysAgo };
+    const entries = current.rows.map(row => ({ employee_id: row.employeeId, status: "present", notes: "Website day" }));
+    const legacy = await website.rpc("save_technical_attendance_day", { ...target, attendance_entries: entries });
+    assert.equal(legacy.error?.code, "PT428");
+    const wholeDay = await website.rpc("save_web_technical_attendance_day", {
+      ...target, expected_revision: current.revision, target_submission_id: randomUUID(), attendance_entries: entries,
     });
     assert.equal(wholeDay.error, null);
     assert.equal((await request(sheet(north, threeDaysAgo), owner, "PUT", stale)).status, 409);
 
-    const cleared = await fixture.ownerClient.from("technical_attendance").delete()
+    const direct = await fixture.ownerClient.from("technical_attendance").delete()
       .eq("project_id", north).eq("organization_id", fixture.companyId).eq("record_date", threeDaysAgo);
+    assert.equal(direct.error?.code, "42501");
+    const saved = await get<AttendanceDay>(sheet(north, threeDaysAgo), owner);
+    assert.ok(saved.rows.every(row => row.saved?.notes === "Website day"));
+    const cleared = await website.rpc("clear_technical_attendance_day", {
+      ...target, expected_revision: saved.revision, target_submission_id: randomUUID(),
+    });
     assert.equal(cleared.error, null);
     const emptyAgain = await get<AttendanceDay>(sheet(north, threeDaysAgo), owner);
     assert.ok(emptyAgain.rows.every(row => row.saved === null));

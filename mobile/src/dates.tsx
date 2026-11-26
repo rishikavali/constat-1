@@ -1,13 +1,17 @@
 import { useState, type ComponentRef, type Ref } from "react";
-import { Keyboard, Platform, View, useWindowDimensions } from "react-native";
+import { Keyboard, Platform, View } from "react-native";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react-native";
 import { useEntryField } from "./entry-form";
 import { Button, Copy, FieldLabel, Sheet, ui, useTheme } from "./ui";
 
-export function formatDay(day: string) {
-  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
-    .format(new Date(day + "T12:00:00Z"));
+const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function formatDay(day: string, includeYear = true) {
+  const date = new Date(day + "T12:00:00Z");
+  if (Number.isNaN(date.getTime())) return day;
+  const label = date.getUTCDate() + " " + months[date.getUTCMonth()];
+  return includeYear ? label + " " + date.getUTCFullYear() : label;
 }
 
 export function shiftDay(day: string, offset: number) {
@@ -26,9 +30,9 @@ function calendarDay(date: Date) {
     String(part).padStart(index === 0 ? 4 : 2, "0")).join("-");
 }
 
-export function DateChoice({ day, fallback, minimum, maximum, select, disabled, flex, label, compact, testID = "date-picker", controlRef, invalid }: {
+export function DateChoice({ day, fallback, minimum, maximum, select, disabled, flex, label, dayLabel, strip = false, testID = "date-picker", controlRef, invalid }: {
   day: string; fallback: string; minimum?: string | null; maximum?: string;
-  select: (day: string) => void; disabled?: boolean; flex?: boolean; label?: string; compact?: boolean; testID?: string;
+  select: (day: string) => void; disabled?: boolean; flex?: boolean; label?: string; dayLabel?: string; strip?: boolean; testID?: string;
   controlRef?: Ref<ComponentRef<typeof View>>; invalid?: boolean;
 }) {
   const color = useTheme();
@@ -46,8 +50,10 @@ export function DateChoice({ day, fallback, minimum, maximum, select, disabled, 
   }
 
   return <>
-    <Button testID={testID} label={day ? formatDay(day) : "Choose date"} accessibilityLabel={(label ?? "Choose date") + (day ? ", " + formatDay(day) : "")}
-      ref={controlRef} invalid={invalid} icon={CalendarDays} leading compact={compact} onPress={pickDate} flex={flex} disabled={disabled} />
+    <Button testID={testID} label={dayLabel ?? (day ? formatDay(day) : "Choose date")}
+      accessibilityLabel={(label ?? "Choose date") + (day ? ", " + formatDay(day) : "")}
+      ref={controlRef} invalid={invalid} icon={CalendarDays} kind={strip ? "text" : "secondary"}
+      leading={!strip} compact={strip} labelMinWidth={strip ? 110 : undefined} onPress={pickDate} flex={flex} disabled={disabled} />
     {draft && <Sheet title="Choose date" close={() => setDraft(null)}>
       <DateTimePicker {...bounds} value={draft} mode="date" display="spinner"
         themeVariant={color.mode === "dark" ? "dark" : "light"}
@@ -76,12 +82,14 @@ export function EntryDate({ day, today, minimum, editable, disabled, select, err
 export function DateBar({ day, today, minimum, select, disabled = false }: {
   day: string; today: string; minimum: string | null; select: (day: string) => void; disabled?: boolean;
 }) {
-  const compact = useWindowDimensions().width < 360;
-  return <View style={[ui.row, compact && { gap: 5 }]}>
-    <Button testID="date-previous" icon={ChevronLeft} accessibilityLabel="Previous day" onPress={() => select(shiftDay(day, -1))}
+  const color = useTheme();
+  const dayLabel = day === today ? "Today, " + formatDay(day, false) : formatDay(day);
+  return <View style={[ui.row, { gap: 0, borderWidth: 1, borderRadius: 8, borderColor: color.line }]}>
+    <Button testID="date-previous" icon={ChevronLeft} kind="text" accessibilityLabel="Previous day" onPress={() => select(shiftDay(day, -1))}
       disabled={disabled || Boolean(minimum && day <= minimum)} />
-    <DateChoice day={day} fallback={today} minimum={minimum} maximum={today} select={select} flex compact={compact} disabled={disabled} />
-    <Button testID="date-next" icon={ChevronRight} accessibilityLabel="Next day" onPress={() => select(shiftDay(day, 1))} disabled={disabled || day >= today} />
-    <Button testID="date-today" label="Today" compact={compact} onPress={() => select(today)} disabled={disabled || day === today} />
+    <DateChoice day={day} fallback={today} minimum={minimum} maximum={today} select={select} dayLabel={dayLabel} flex strip disabled={disabled} />
+    <Button testID="date-next" icon={ChevronRight} kind="text" accessibilityLabel="Next day" onPress={() => select(shiftDay(day, 1))}
+      disabled={disabled || day >= today} />
+    {day !== today && <Button testID="date-today" label="Today" kind="text" compact onPress={() => select(today)} disabled={disabled} />}
   </View>;
 }

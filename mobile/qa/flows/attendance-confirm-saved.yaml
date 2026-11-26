@@ -15,7 +15,5 @@ appId: ${MAESTRO_APP_ID}
 - tapOn:
     id: sheet-close
 - tapOn:
-    id: navigation-open
-- tapOn:
     id: navigation-on-site
 - assertNotVisible: Unfinished entry

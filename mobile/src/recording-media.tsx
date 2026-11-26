@@ -1,16 +1,16 @@
-import { useState } from "react";
-import { Image, Keyboard, Platform, TextInput, View } from "react-native";
+import { useRef, useState } from "react";
+import { Image, Keyboard, Platform, Pressable, TextInput, View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { getDocumentAsync } from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync } from "expo-image-picker";
 import { isAvailableAsync, shareAsync } from "expo-sharing";
-import { Camera, FolderOpen, Images } from "lucide-react-native";
+import { Camera, ChevronRight, FileText, FolderOpen, Images } from "lucide-react-native";
 import type { Attachment, AttachmentDraft } from "../shared/contracts";
-import { errorMessage, type MobileApi } from "./client";
+import { errorMessage, useResource, type MobileApi } from "./client";
 import { useEntryField } from "./entry-form";
-import { Button, Card, Copy, Sheet, Title, ui, useTheme } from "./ui";
+import { Button, Copy, Sheet, Title, ui, useTheme } from "./ui";
 
 const maxFileBytes = 1024 * 1024;
 const removeLocalCopy = (file: File) => {
@@ -61,60 +61,102 @@ async function prepareAttachment(asset: { uri: string; mimeType?: string; name?:
   }
 }
 
-export function AttachmentEditor({ bill, attachments, update, add, disabled, preparing, error }: {
+function PhotoPreview({ uri, label, testID }: { uri: string; label: string; testID?: string }) {
+  const color = useTheme();
+  return <Image testID={testID} accessibilityLabel={label} source={{ uri }} resizeMode="cover"
+    style={{ width: "100%", aspectRatio: 1.4, borderRadius: 7, backgroundColor: color.pale }} />;
+}
+
+type Media = { mime: string; base64: string };
+const mediaPath = (basePath: string, id: string) => basePath + "&attachment=" + encodeURIComponent(id);
+const mediaUri = (media: Media) => `data:${media.mime};base64,${media.base64}`;
+
+function StoredPhoto({ api, basePath, item, label, onOpen }: {
+  api: MobileApi; basePath: string; item: Attachment; label: string; onOpen?: (photo?: Media) => void;
+}) {
+  const color = useTheme();
+  const photo = useResource<Media>(api, mediaPath(basePath, item.id));
+  const thumbnail = photo.data
+    ? <PhotoPreview uri={mediaUri(photo.data)} label={label} />
+    : <View style={{ justifyContent: "center", alignItems: "center", backgroundColor: color.pale, minHeight: 58, borderRadius: 7 }}>
+      <Images size={22} color={color.muted} />
+    </View>;
+  return onOpen ? <Pressable accessibilityRole="button" accessibilityLabel={label} style={{ minHeight: 44, gap: 5 }} onPress={() => onOpen(photo.data)}>
+    {thumbnail}
+    <Copy small>{label}</Copy>
+  </Pressable> : thumbnail;
+}
+
+export function AttachmentEditor({ api, basePath, bill, attachments, update, add, disabled, preparing, error }: {
+  api: MobileApi; basePath?: string;
   bill: boolean; attachments: AttachmentDraft[]; update: (items: AttachmentDraft[]) => void;
   add: (source: AttachmentSource) => void; disabled: boolean; preparing: boolean; error?: string;
 }) {
   const color = useTheme();
   const field = useEntryField("attachments");
   const [choosingSource, setChoosingSource] = useState(false);
+  const sourceToOpen = useRef<AttachmentSource | undefined>(undefined);
   const canAttach = bill || attachments.length < 8;
-  return <Card>
+  function openSelectedSource() {
+    const source = sourceToOpen.current;
+    sourceToOpen.current = undefined;
+    if (source) add(source);
+  }
+  return <View style={{ gap: 8 }}>
     <Title small>{bill ? "Expense bill" : "Diary photos"}</Title>
-    {bill && <Copy small tone="muted">Choose a photo or a PDF up to 1 MB.</Copy>}
     {attachments.map((item, index) => <View key={item.id} style={ui.stack}>
-      <Copy small>{bill ? item.mime === "application/pdf" ? "PDF bill ready" : "Photo bill ready" : "Photo " + (index + 1)}</Copy>
-      {item.mime === "image/jpeg" && item.base64 && <Image testID={"attachment-thumbnail-" + (index + 1)}
-        accessibilityLabel={bill ? "Expense photo preview" : "Preview of photo " + (index + 1)}
-        source={{ uri: "data:image/jpeg;base64," + item.base64 }} resizeMode="cover"
-        style={{ width: 72, height: 72, borderRadius: 7, backgroundColor: color.soft }} />}
+      <View style={[ui.row, { gap: 10 }]}>
+        {item.mime === "application/pdf" ? <FileText size={22} color={color.muted} />
+          : <View style={{ width: 94 }}>
+            {item.base64 ? <PhotoPreview testID={"attachment-thumbnail-" + (index + 1)}
+              label={bill ? "Expense photo preview" : "Preview of photo " + (index + 1)}
+              uri={mediaUri({ mime: item.mime, base64: item.base64 })} />
+              : basePath && <StoredPhoto api={api} basePath={basePath} item={item} label={item.caption || "Photo " + (index + 1)} />}
+          </View>}
+        <Copy small>{bill ? item.mime === "application/pdf" ? "PDF bill ready" : "Photo bill ready" : "Photo " + (index + 1)}</Copy>
+      </View>
       {!bill && <>
         <TextInput accessibilityLabel={"Caption for photo " + (index + 1)} value={item.caption}
           placeholder="Caption (optional)" maxLength={160} editable={!disabled} placeholderTextColor={color.muted}
           onChangeText={caption => update(attachments.map(photo => photo.id === item.id ? { ...photo, caption } : photo))}
-          style={[ui.input, { color: color.text, borderColor: color.line, backgroundColor: color.surface }]} />
+          keyboardAppearance={color.mode === "dark" ? "dark" : "light"}
+          style={[ui.input, { color: color.text, borderColor: color.frame, backgroundColor: color.surface }]} />
         <Button ref={!canAttach && index === attachments.length - 1 ? field.controlRef : undefined} label="Remove photo" kind="text" disabled={disabled}
           onPress={() => update(attachments.filter(photo => photo.id !== item.id))} />
       </>}
     </View>)}
     {(canAttach || error) && <View ref={field.anchorRef} collapsable={false} style={{ gap: 10 }}>
-      {canAttach && (choosingSource
-        ? <View style={ui.stack}>
-          {sources.map(({ id, label, icon }, index) => <Button key={id} ref={index === 0 ? field.controlRef : undefined}
-            testID={"attachment-source-" + id} label={label} icon={icon}
-            leading disabled={disabled} onPress={() => { setChoosingSource(false); add(id); }} />)}
-          <Button testID="attachment-source-cancel" label="Cancel" kind="text" subdued disabled={disabled} onPress={() => setChoosingSource(false)} />
-        </View>
-        : <Button ref={field.controlRef} invalid={!!error} testID="choose-attachment" label={preparing ? "Preparing…" : bill ?
+      {canAttach && <Button ref={field.controlRef} invalid={!!error} testID="choose-attachment" label={preparing ? "Preparing…" : bill ?
           attachments.length ? "Replace bill" : "Choose bill" : "Add photo"} disabled={disabled}
-          onPress={() => { Keyboard.dismiss(); setChoosingSource(true); }} />)}
+          onPress={() => { Keyboard.dismiss(); setChoosingSource(true); }} />}
       {error && <Copy tone="error">{error}</Copy>}
     </View>}
-  </Card>;
+    {bill && <Copy small tone="muted">Photo or PDF · Up to 1 MB</Copy>}
+    <Sheet title={bill ? "Attach expense bill" : "Add photo"} visible={choosingSource} close={() => setChoosingSource(false)} onDismiss={openSelectedSource}>
+      {sources.map(({ id, label, icon }) => <Button key={id} testID={"attachment-source-" + id}
+        label={label} icon={icon} leading trailingIcon={ChevronRight} kind="text" disabled={disabled} onPress={() => {
+          sourceToOpen.current = id;
+          setChoosingSource(false);
+          // iOS presents the system picker only after the source sheet has dismissed.
+          if (Platform.OS !== "ios") requestAnimationFrame(openSelectedSource);
+        }} />)}
+      <Button testID="attachment-source-cancel" label="Cancel" kind="text" subdued onPress={() => setChoosingSource(false)} />
+    </Sheet>
+  </View>;
 }
 
 export function SavedAttachments({ api, basePath, attachments }: { api: MobileApi; basePath: string; attachments: Attachment[] }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [image, setImage] = useState<{ uri: string; title: string }>();
-  async function open(item: Attachment) {
+  async function open(item: Attachment, preview?: Media) {
     if (busy) return;
     setBusy(item.id);
     setError("");
     try {
-      const result = await api.request<{ mime: string; base64: string }>(basePath + "&attachment=" + encodeURIComponent(item.id));
+      const result = preview ?? await api.request<Media>(mediaPath(basePath, item.id));
       if (result.mime !== "application/pdf") {
-        setImage({ title: item.caption || "Diary photo", uri: `data:${result.mime};base64,${result.base64}` });
+        setImage({ title: item.caption || "Diary photo", uri: mediaUri(result) });
         return;
       }
       if (!await isAvailableAsync()) throw new Error("PDF sharing is unavailable on this device.");
@@ -128,15 +170,22 @@ export function SavedAttachments({ api, basePath, attachments }: { api: MobileAp
     finally { setBusy(""); }
   }
   if (!attachments.length) return null;
-  return <Card>
+  const photos = attachments.filter(item => item.mime === "image/jpeg");
+  return <View style={{ gap: 8, paddingTop: 6 }}>
     <Title small>Attachments</Title>
-    {attachments.map((item, index) => <Button key={item.id}
-      label={busy === item.id ? "Opening…" : item.caption || "View photo " + (index + 1)}
-      disabled={!!busy} onPress={() => void open(item)} />)}
+    {!!photos.length && <View style={[ui.wrap, { alignItems: "flex-start" }]}>
+      {photos.map((item, index) => <View key={item.id} style={{ flexBasis: "46%", flexGrow: 1, maxWidth: "50%" }}>
+        <StoredPhoto api={api} basePath={basePath} item={item} label={item.caption || "View photo " + (index + 1)}
+          onOpen={photo => void open(item, photo)} />
+      </View>)}
+    </View>}
+    {attachments.filter(item => item.mime === "application/pdf").map(item => <Button key={item.id} leading icon={FileText}
+      label={busy === item.id ? "Opening…" : item.caption || "Expense bill"}
+      trailingIcon={ChevronRight} disabled={!!busy} onPress={() => void open(item)} />)}
     {error && <Copy tone="error">{error}</Copy>}
     {image && <Sheet title={image.title} close={() => setImage(undefined)}>
       <Image accessibilityLabel={image.title} source={{ uri: image.uri }} resizeMode="contain"
         style={{ width: "100%", height: 360 }} />
     </Sheet>}
-  </Card>;
+  </View>;
 }

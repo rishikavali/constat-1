@@ -3,7 +3,7 @@ import { Keyboard, Pressable, Text, View } from "react-native";
 import { ChevronDown, Plus } from "lucide-react-native";
 import { calculatedDieselAmount, calculatedMeterUsage, recordedDieselAmounts } from "../../shared/machinery-calculations";
 import type { MachineChoice, MachineryDay, MachineryForm, MachineryRecord, MachineryRegister, MachinerySave,
-  PreviousClosing, RegisterColumn, RegisterRow, Site } from "../shared/contracts";
+  PreviousClosing, Site } from "../shared/contracts";
 import { errorMessage, MobileApi, useResource } from "./client";
 import { DateBar, EntryDate, formatDay } from "./dates";
 import { randomUUID } from "expo-crypto";
@@ -13,8 +13,8 @@ import { checkEntryDraft, draftEntryPath, draftMeterUnit, entryTemplate, recover
 import type { DraftStorage } from "./draft-storage";
 import { EntryControl, EntryPage, SavedFeedback } from "./entry-form";
 import { displayField, FieldInput } from "./fields";
-import { matchesRegister, RegisterHeader, RegisterTable, RegisterToolbar, WorkspaceFootnote } from "./register";
-import { Button, Card, Copy, Failure, FieldLabel, FormActions, Loading, Notice, Page, SearchInput, Sheet, Title, ui, useTheme } from "./ui";
+import { DetailLine, matchesRegister, RegisterHeader, RegisterLedger, RegisterToolbar } from "./register";
+import { Button, Copy, Failure, FieldLabel, FormActions, Loading, Notice, Page, ScreenLayer, SearchInput, Sheet, Title, ui, useTheme } from "./ui";
 
 export type MachineryEntry = { id?: string; editing: boolean; justSaved?: boolean; afterSave?: string; draft?: EntryDraft };
 type Context = { api: MobileApi; site: Site; register: MachineryRegister; today: string; day: string };
@@ -24,14 +24,6 @@ const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR
 const unitText = (unit: string) => unit === "Hours" ? "h" : unit === "Kilometres" ? "km" : unit;
 const measure = (value: number | null, unit: string) =>
   value === null ? "—" : quantity.format(value) + (unit ? " " + unit : "");
-
-function RecordedMachine({ record }: { record: MachineryRecord }) {
-  return <View style={{ gap: 2 }}>
-    <Title small>{record.name}</Title>
-    {!!record.type && <Copy tone="muted" small>{record.type}</Copy>}
-    {!!record.recordedName && <Copy tone="muted" small>Recorded as {record.recordedName}</Copy>}
-  </View>;
-}
 
 function MachinePicker({ machines, selected, select, close }: {
   machines: MachineChoice[]; selected: string; select: (id: string) => void; close: () => void;
@@ -81,6 +73,7 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
   const usage = register === "machinery-usage";
   const machine = form.machines.find(row => row.id === values.machineId);
   const originalMachine = form.record && form.values.machineId === values.machineId ? form.record : undefined;
+  const machineName = machine?.name ?? originalMachine?.name;
   const configuredUnit = machine?.meterUnit;
   const meter = form.definition.fields.find(field => field.id === "meterReading")?.unit;
   const defaultMeter = meter?.toLowerCase() === "machine meter" ? "" : meter;
@@ -150,15 +143,18 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
     </> : undefined} />}>
     <Title>{form.record ? "Edit diesel entry" : usage ? "Record usage" : "Record diesel"}</Title>
     {entry.afterSave && <SavedFeedback />}
-    <Card>
+    <View style={{ gap: 12 }}>
       <EntryDate day={date} today={today} minimum={form.minimumDay} disabled={busy} editable={form.allowDateChange}
         select={next => { setDate(next); setError(undefined); }} error={error?.field === "date" ? error.message : undefined} />
       {form.machineField && <EntryControl id="machineId">{({ anchorRef, controlRef }) => <View ref={anchorRef} collapsable={false} style={ui.stack}>
         <FieldLabel required>Machine</FieldLabel>
-        <Button testID="machine-select" label={machine?.name ?? originalMachine?.name ?? "Select machine"} disabled={busy || !form.machines.length}
-          ref={controlRef} invalid={fieldError === "machineId"} accessibilityLabel="Machine" leading trailingIcon={ChevronDown}
+        <Button testID="machine-select" label={machineName ?? "Select machine"} disabled={busy || !form.machines.length}
+          ref={controlRef} invalid={fieldError === "machineId"} accessibilityLabel={machineName ? "Machine, " + machineName : "Machine"}
+          leading trailingIcon={ChevronDown}
           onPress={() => { Keyboard.dismiss(); setPicking(true); }} />
-        {(machine || originalMachine) && <Copy small tone="muted">Machine type: {machine?.type || originalMachine?.type || "—"}</Copy>}
+        {(machine || originalMachine) && <Copy small tone="muted">
+          {[machine?.type || originalMachine?.type, unit].filter(Boolean).join(" · ")}
+        </Copy>}
         {!form.machines.length && !originalMachine && <Copy tone="muted">No active machines at this site. Ask your site administrator.</Copy>}
         {fieldError === "machineId" && <Copy small tone="error">{error?.message}</Copy>}
       </View>}</EntryControl>}
@@ -181,47 +177,37 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
           decimal={meterField || !usage && ["litres", "costPerLitre"].includes(field.id)}
           error={error?.field === field.id ? error.message : undefined} />;
       })}
-      <View accessibilityLiveRegion="polite" style={[ui.between, { borderTopWidth: 1, borderColor: color.line, paddingTop: 10 }]}>
+      <View accessibilityLiveRegion="polite" style={[ui.between, { backgroundColor: color.pale, padding: 10, borderRadius: 7 }]}>
         <Copy>{usage ? "Calculated usage" : "Total amount"}</Copy>
         <Title small>{usage ? measure(unit ? result : null, unitText(unit)) : result === null ? "—" : money.format(result)}</Title>
       </View>
-    </Card>
+    </View>
     {picking && <MachinePicker machines={form.machines} selected={values.machineId ?? ""} select={chooseMachine} close={() => setPicking(false)} />}
   </EntryPage>;
 }
 
-const identityColumns: RegisterColumn[] = [
-  { key: "date", label: "Date", width: 104, singleLine: true },
-  { key: "name", label: "Machine", width: 112, primary: true },
-  { key: "type", label: "Machine type", width: 105 },
-];
-const usageColumns: RegisterColumn[] = [...identityColumns,
-  { key: "opening", label: "Opening meter", width: 109, numeric: true },
-  { key: "closing", label: "Closing meter", width: 109, numeric: true },
-  { key: "usage", label: "Usage", width: 98, numeric: true },
-];
-const dieselColumns: RegisterColumn[] = [...identityColumns,
-  { key: "quantity", label: "Quantity", width: 92, numeric: true },
-  { key: "amount", label: "Amount", width: 103, numeric: true },
-];
-
-export function Machinery({ api, site, register, today, day, selectDay, entry, open, onGuard, onSaved, back, store }: Context & {
-  selectDay: (day: string) => void; entry?: MachineryEntry; open: (entry: MachineryEntry) => void;
+export function Machinery({ api, site, register, today, day, selectDay, entry, refresh, open, onGuard, onSaved, back, store }: Context & {
+  selectDay: (day: string) => void; entry?: MachineryEntry; refresh?: number; open: (entry: MachineryEntry) => void;
   onGuard: FormGuard; store: DraftStorage; onSaved: (id: string, date: string, another: boolean) => void; back: () => void;
 }) {
   const [search, setSearch] = useState("");
-  if (entry) return <EntryView key={String(entry.draft?.key ?? entry.id ?? entry.afterSave) + ":" + String(entry.editing)} api={api} site={site}
-    register={register} day={day} today={today} entry={entry} open={open} onGuard={onGuard} onSaved={onSaved} back={back} store={store} />;
-  return <Register api={api} site={site} register={register} day={day} today={today} selectDay={selectDay} open={open}
-    search={search} setSearch={setSearch} />;
+  return <View style={ui.fill}>
+    <ScreenLayer hidden={!!entry?.editing}>
+      <Register api={api} site={site} register={register} day={day} today={today} selectDay={selectDay} open={open}
+        search={search} setSearch={setSearch} refresh={refresh} />
+    </ScreenLayer>
+    {entry && <EntryView key={String(entry.draft?.key ?? entry.id ?? entry.afterSave) + ":" + String(entry.editing)} api={api} site={site}
+      register={register} day={day} today={today} entry={entry} open={open} onGuard={onGuard} onSaved={onSaved} back={back} store={store} />}
+  </View>;
 }
 
-function Register({ api, site, register, today, day, selectDay, open, search, setSearch }: Context & {
-  selectDay: (day: string) => void; open: (entry: MachineryEntry) => void; search: string; setSearch: (value: string) => void;
+function Register({ api, site, register, today, day, selectDay, open, search, setSearch, refresh }: Context & {
+  selectDay: (day: string) => void; open: (entry: MachineryEntry) => void; search: string; setSearch: (value: string) => void; refresh?: number;
 }) {
-  const { data, error, loading, retry } = useResource<MachineryDay>(api, api.sitePath(site.id, register, day));
+  const { data, error, loading, retry } = useResource<MachineryDay>(api, api.sitePath(site.id, register, day), refresh);
   const usage = register === "machinery-usage";
-  const rows: RegisterRow[] = (data?.records ?? []).map(record => ({
+  const rows = (data?.records ?? []).map((record: MachineryRecord) => ({
+    record,
     id: record.id, title: record.name, note: record.recordedName ? "Recorded as " + record.recordedName : undefined,
     cells: {
       date: formatDay(day), name: record.name, type: record.type,
@@ -231,20 +217,25 @@ function Register({ api, site, register, today, day, selectDay, open, search, se
     },
   }));
   return <Page>
-    <RegisterHeader title={data?.label ?? (usage ? "Machinery Usage" : "Diesel Log")} metric={register} />
+    <RegisterHeader title={data?.label ?? (usage ? "Machinery Usage" : "Diesel Log")} />
     <DateBar day={day} today={today} minimum={site.earliestDay} select={selectDay} />
     {loading && <Loading label="Loading records…" />}
     {error && <Failure message={error} retry={retry} />}
     {data && <>
       {data.notice && <Notice>{data.notice}</Notice>}
-      <RegisterToolbar value={search} change={setSearch}
-        action={data.canAdd && <Button testID="register-add" label={usage ? "Record usage" : "Record diesel"} icon={Plus}
+      <RegisterToolbar value={search} change={setSearch} placeholder="Search machines"
+        action={data.canAdd && <Button testID="register-add" label="Record" icon={Plus}
           kind="primary" onPress={() => open({ editing: true })} />} />
-      <RegisterTable key={day + ":" + search} columns={usage ? usageColumns : dieselColumns}
+      <RegisterLedger key={day + ":" + search} heading="Machine" valueHeading={usage ? "Usage" : "Amount"}
         rows={rows.filter(row => matchesRegister(row, search))} empty={search.trim() ? "No matching records." : undefined}
+        summary={({ record, note, cells }) => {
+          const readings = record.opening && record.closing ? record.opening + "–" + record.closing : "";
+          return { title: record.name, note, supporting: [record.type,
+            usage ? [readings, readings && record.unit].filter(Boolean).join(" ") : cells.quantity].filter(Boolean).join(" · "),
+          value: usage && record.quantity === null ? record.status || "—" : usage ? cells.usage : cells.amount };
+        }}
         onOpen={row => open({ id: row.id, editing: false })} />
     </>}
-    <WorkspaceFootnote />
   </Page>;
 }
 
@@ -255,8 +246,9 @@ function EntryView(props: Context & {
   const { api, site, register, day, entry, open } = props;
   const path = api.sitePath(site.id, register + "/entry", entry.draft?.revision ? entry.draft.baseDate : day) + (entry.id ? "&id=" + encodeURIComponent(entry.id) : "");
   const { data, loading, error, retry } = useResource<MachineryForm>(api, path);
-  if (loading) return <Loading label="Opening entry…" />;
-  if (error) return <Page>{entry.afterSave && <SavedFeedback />}<Failure message={error} retry={retry} /></Page>;
+  const message = loading ? <Loading label="Opening entry…" /> : error ? <Failure message={error} retry={retry} /> : null;
+  if (message) return entry.editing ? <Page>{entry.afterSave && <SavedFeedback />}{message}</Page>
+    : <Sheet title="Entry details" close={props.back} closeID="record-detail-close">{message}</Sheet>;
   if (!data) return null;
   if (entry.draft) {
     try { checkEntryDraft(entry.draft, data); }
@@ -266,21 +258,20 @@ function EntryView(props: Context & {
   const record = data.record;
   if (!record) return <Page><Copy tone="muted">{data.notice ?? "This entry is unavailable."}</Copy></Page>;
   const usage = register === "machinery-usage";
-  return <Page>
-    <Title>{usage ? "Machinery usage entry" : "Diesel entry"}</Title>
-    <Copy tone="muted">{formatDay(data.date)}</Copy>
-    {entry.justSaved && <View accessibilityLiveRegion="polite"><Copy tone="muted">Entry saved.</Copy></View>}
-    <Card>
-      <RecordedMachine record={record} />
-      <Copy>{usage ? "Usage" : "Diesel filled"} · {record.quantity === null ? record.status ?? "—" : measure(record.quantity, record.unit)}</Copy>
-      {record.amount != null && <Copy>Total amount · {money.format(record.amount)}</Copy>}
+  const detail = <>
+      {entry.justSaved && <SavedFeedback />}
+      <DetailLine label="Date" value={formatDay(data.date)} />
+      {!!record.type && <DetailLine label="Machine type" value={record.type} />}
+      {!!record.recordedName && <Copy tone="muted" small>Recorded as {record.recordedName}</Copy>}
+      <DetailLine label={usage ? "Usage" : "Diesel filled"} value={record.quantity === null ? record.status ?? "—" : measure(record.quantity, record.unit)} />
+      {record.amount != null && <DetailLine label="Total amount" value={money.format(record.amount)} />}
       {data.details.filter(({ field }) => usage || field.id !== "litres").map(({ field, value }) =>
-        <View key={field.id} style={ui.stack}>
-          <Copy small tone="muted">{field.name}{field.unit ? " (" + field.unit + ")" : ""}</Copy>
-          <Copy>{displayField(field, value)}</Copy>
-        </View>)}
-    </Card>
-    {data.notice && <Copy tone="muted">{data.notice}</Copy>}
-    {data.canEdit && <Button testID="record-edit" label="Edit diesel entry" kind="primary" onPress={() => open({ id: record.id, editing: true })} />}
-  </Page>;
+        <DetailLine key={field.id} label={field.name + (field.unit ? " (" + field.unit + ")" : "")} value={displayField(field, value)} />)}
+      {data.notice && <Copy tone="muted">{data.notice}</Copy>}
+  </>;
+  if (entry.editing) return <Page><Title>{record.name}</Title>{detail}</Page>;
+  return <Sheet title={record.name} close={props.back} closeID="record-detail-close"
+    footer={data.canEdit && <Button testID="record-edit" label="Edit entry" kind="primary" onPress={() => open({ id: record.id, editing: true })} />}>
+    {detail}
+  </Sheet>;
 }

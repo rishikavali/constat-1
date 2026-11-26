@@ -1,33 +1,33 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Text, TextInput, View } from "react-native";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Alert, Keyboard, Text, TextInput, View } from "react-native";
 import { randomUUID } from "expo-crypto";
-import { Plus } from "lucide-react-native";
-import type { AttendanceDay, AttendanceInput, AttendanceSave, AttendanceStatus, Mark, RegisterColumn, RegisterRow, Site } from "../shared/contracts";
+import { Check, ChevronDown, ChevronRight, Plus, X } from "lucide-react-native";
+import type { AttendanceDay, AttendanceInput, AttendanceSave, AttendanceStatus, Mark, RegisterRow, Site } from "../shared/contracts";
 import { errorMessage, MobileApi, RequestError, useResource } from "./client";
 import { useLocalDraft, type FormGuard } from "./draft";
 import { attendanceStamp, type AttendanceDraft } from "./draft-model";
 import { recoverAttendance } from "./draft-recovery";
 import type { DraftStorage } from "./draft-storage";
 import { DateBar, formatDay } from "./dates";
+import { EntryControl, EntryPage } from "./entry-form";
 import { displayField, FieldInput } from "./fields";
-import { matchesRegister, RegisterHeader, RegisterTable, RegisterToolbar, WorkspaceFootnote } from "./register";
-import { Button, Card, Copy, Failure, FieldLabel, FormActions, Loading, Notice, Page, Sheet, Title, ui, useTheme } from "./ui";
+import { BackButton } from "./navigation";
+import { DetailLine, matchesRegister, RegisterHeader, RegisterLedger, RegisterToolbar } from "./register";
+import { Button, Copy, Failure, FieldLabel, FormActions, Loading, Notice, Page, ScreenLayer, Sheet, Title, ui, useTheme } from "./ui";
 
 type Row = AttendanceDay["rows"][number];
-const columns: RegisterColumn[] = [
-  { key: "name", label: "Employee", width: 124, primary: true },
-  { key: "designation", label: "Designation", width: 112 },
-  { key: "status", label: "Attendance", width: 100, status: true },
-];
+const fieldKey = (row: Row, field: string) => row.employeeId + ":" + field;
 
 function statusLabel(mark: AttendanceStatus | undefined) {
   return mark === "present" ? "Present" : mark === "absent" ? "Absent" : "Not marked";
 }
 
-export function Attendance({ api, site, today, day, selectDay, onGuard, openConfigured, store, restored, recoveredSave }: {
+export function Attendance({ api, site, today, day, selectDay, onGuard, openConfigured, store, restored,
+  recoveredSave, onEditing, backAction, onSavedDay }: {
   api: MobileApi; site: Site; today: string; day: string; selectDay: (day: string) => void;
   onGuard: FormGuard; store: DraftStorage; restored?: AttendanceDraft; recoveredSave?: boolean;
   openConfigured: (id?: string) => void;
+  onEditing: (editing: boolean) => void; backAction: RefObject<(() => void) | null>; onSavedDay: () => void;
 }) {
   const color = useTheme();
   const path = api.sitePath(site.id, "attendance", day);
@@ -43,7 +43,8 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
   const [saveError, setSaveError] = useState("");
   const [saveBlocked, setSaveBlocked] = useState(false);
   const [reviewing, setReviewing] = useState(false);
-  const [validation, setValidation] = useState<string>();
+  const [validation, setValidation] = useState<{ field: string; message: string }>();
+  const [openNotes, setOpenNotes] = useState<Record<string, boolean>>({});
   const submitting = useRef(false);
   const sheet = savedResult ?? resource.data;
   const snapshot = useMemo<AttendanceDraft | undefined>(() => starting ? {
@@ -57,6 +58,7 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
     !!starting.revision && sheet.revision !== starting.revision || attendanceStamp(sheet) !== starting.baseline);
   const needsReview = editing && !starting?.revision;
   const inputDisabled = busy || !!recovery.pending || needsReview || saveBlocked;
+  const showingEditor = !!(editing && sheet?.canEdit && !changed && !reviewing);
   useEffect(() => { onGuard(hasDraft, busy, recovery.discard); }, [hasDraft, busy, onGuard, recovery.discard]);
   useEffect(() => () => onGuard(false, false), [onGuard]);
 
@@ -71,6 +73,7 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
   }
 
   function closeEditor() {
+    Keyboard.dismiss();
     recovery.reset();
     setStarting(undefined);
     setEditing(false);
@@ -79,6 +82,7 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
     setSaveBlocked(false);
     setReviewing(false);
     setValidation(undefined);
+    setOpenNotes({});
   }
 
   async function save() {
@@ -88,14 +92,12 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
     if (!recovery.pending) for (const row of sheet.rows) {
       const mark = markFor(row);
       if (!mark) {
-        setValidation(row.employeeId);
-        setSaveError("Choose Present or Absent for " + row.name + ".");
+        setValidation({ field: fieldKey(row, "mark"), message: "Choose Present or Absent." });
         return;
       }
       const missing = row.saved === null && row.definition.fields.find(field => field.required && !mark.values[field.id]?.trim());
       if (missing) {
-        setValidation(row.employeeId);
-        setSaveError(row.name + " · " + missing.name + " is required.");
+        setValidation({ field: fieldKey(row, missing.id), message: missing.name + " is required." });
         return;
       }
       entries.push({ employeeId: row.employeeId, ...mark });
@@ -112,6 +114,7 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
       setSavedResult(result);
       closeEditor();
       setSavedNotice(true);
+      onSavedDay();
     } catch (error) {
       const blocked = error instanceof RequestError && (error.status === 409 || error.status === 403);
       setSaveBlocked(blocked);
@@ -122,7 +125,10 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
     }
   }
 
-  const cancel = () => hasDraft ? Alert.alert("Discard changes?", "Your unsaved attendance marks will be cleared.", [
+  const cancel = () => {
+    if (submitting.current) return;
+    if (!hasDraft) { closeEditor(); return; }
+    Alert.alert("Discard changes?", "Your unsaved attendance marks will be cleared.", [
     { text: "Keep editing", style: "cancel" },
     { text: "Discard", style: "destructive", onPress: () => {
       if (submitting.current) return;
@@ -134,7 +140,16 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
         setBusy(false);
       });
     } },
-  ]) : closeEditor();
+    ]);
+  };
+  useEffect(() => {
+    onEditing(showingEditor);
+    return () => onEditing(false);
+  }, [onEditing, showingEditor]);
+  useEffect(() => {
+    backAction.current = showingEditor ? cancel : null;
+    return () => { if (backAction.current === cancel) backAction.current = null; };
+  });
 
   function reviewSaved() {
     store.flush();
@@ -153,60 +168,82 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
   }
 
   const hasFeedback = recovery.storageWarning || recovery.pending && !busy || saveError;
-  if (editing && sheet?.canEdit && !changed && !reviewing) {
-    return <Page footer={<FormActions cancel={cancel} save={() => void save()} label="Save attendance" busy={busy} disabled={needsReview || saveBlocked}
+  const editor = showingEditor && <EntryPage error={validation}
+    fields={rows.flatMap(row => markFor(row) ? row.definition.fields.map(field => ({ ...field, id: fieldKey(row, field.id) })) : [])}
+    footer={<FormActions cancel={cancel} save={() => void save()} label="Save attendance" busy={busy} disabled={needsReview || saveBlocked}
       feedback={hasFeedback ? <>
         {recovery.storageWarning && recovery.storageWarning !== saveError && <Copy tone="error">{recovery.storageWarning}</Copy>}
         {recovery.pending && !busy && <Copy small tone="muted">The last save may have gone through. Tap Save to check and retry.</Copy>}
         {saveError && <Copy tone="error">{saveError}</Copy>}
       </> : undefined} />}>
-      <Title>{rows.some(row => row.saved) ? "Edit attendance" : "Mark attendance"}</Title>
+      <View style={[ui.row, { marginLeft: -8, gap: 2 }]}>
+        <BackButton back={cancel} />
+        <View style={ui.fill}><Title>{rows.some(row => row.saved) ? "Edit attendance" : "Mark attendance"}</Title></View>
+      </View>
       <DateBar day={day} today={today} minimum={site.earliestDay} select={selectDay} disabled={busy} />
-      <Copy tone="muted">{marked} of {rows.length} marked</Copy>
       {needsReview && <Notice>This draft was started before attendance revisions were available. Review the saved attendance before saving it.</Notice>}
       {(needsReview || saveBlocked) && <Button label="Review saved attendance" onPress={reviewSaved} />}
-      <Button label="Mark all present" disabled={inputDisabled} onPress={() => {
-        setDraft(Object.fromEntries(rows.map(row => [
-          row.employeeId, { status: "present" as const, notes: markFor(row)?.notes ?? "", values: markFor(row)?.values ?? {} },
-        ])));
-        setSaveError("");
-        setValidation(undefined);
-      }} />
-      <Card>
+      <View style={[ui.wrap, { justifyContent: "space-between" }]}>
+        <Copy tone="muted" small>{marked} of {rows.length} marked</Copy>
+        <Button label="Mark all present" disabled={inputDisabled} onPress={() => {
+          setDraft(Object.fromEntries(rows.map(row => [
+            row.employeeId, { status: "present" as const, notes: markFor(row)?.notes ?? "", values: markFor(row)?.values ?? {} },
+          ])));
+          setSaveError("");
+          setValidation(undefined);
+        }} />
+      </View>
+      <View>
         {rows.map((row, index) => {
           const mark = markFor(row);
+          const noteOpen = openNotes[row.employeeId] ?? !!restored?.marks[row.employeeId]?.notes;
+          const statusError = validation?.field === fieldKey(row, "mark") ? validation.message : undefined;
           return <View key={row.employeeId} style={{
-            gap: 8, borderTopWidth: index === 0 ? 0 : 1, borderColor: color.line, paddingTop: index === 0 ? 0 : 12,
+            gap: 6, borderTopWidth: index === 0 ? 1 : 0, borderBottomWidth: 1, borderColor: color.line, paddingVertical: 10,
           }}>
-            <View style={ui.between}>
-              <Text style={[ui.label, { flex: 1, color: color.text }]}>{row.name}</Text>
-              <Copy tone={mark ? "normal" : "muted"} small>{statusLabel(mark?.status)}</Copy>
-            </View>
-            {(row.designation || row.category) && <Copy tone="muted" small>{[row.designation, row.category].filter(Boolean).join(" · ")}</Copy>}
-            <View style={ui.row}>
-              {(["present", "absent"] as const).map(status => <Button key={status}
-                label={statusLabel(status)} accessibilityLabel={statusLabel(status) + " · " + row.name}
-                flex selected={mark?.status === status} disabled={inputDisabled}
-                onPress={() => changeRow(row, { status, notes: mark?.notes ?? "", values: mark?.values ?? {} })} />)}
-            </View>
-            {validation === row.employeeId && !mark && <Copy tone="error">Choose Present or Absent.</Copy>}
+            <EntryControl id={fieldKey(row, "mark")}>{({ anchorRef, controlRef }) => <View ref={anchorRef} collapsable={false} style={ui.stack}>
+              <View style={[ui.wrap, { justifyContent: "space-between", alignItems: "flex-start", gap: 6 }]}>
+                <View style={{ minWidth: 95, flex: 1, gap: 1 }}>
+                  <Text style={[ui.copy, { fontWeight: "700", color: color.text }]}>{row.name}</Text>
+                  {(row.designation || row.category) && <Copy tone="muted" small>{row.designation || row.category}</Copy>}
+                </View>
+                <View style={[ui.wrap, { gap: 5 }]}>
+                  {(["present", "absent"] as const).map(status => <Button key={status} compact
+                    label={statusLabel(status)} accessibilityLabel={statusLabel(status) + " · " + row.name} attendance={status}
+                    ref={status === "present" ? controlRef : undefined} invalid={!!statusError}
+                    icon={mark?.status === status ? status === "present" ? Check : X : undefined}
+                    selected={mark?.status === status} disabled={inputDisabled}
+                    onPress={() => changeRow(row, { status, notes: mark?.notes ?? "", values: mark?.values ?? {} })} />)}
+                </View>
+              </View>
+              {statusError && <Copy tone="error" small>{statusError}</Copy>}
+            </View>}</EntryControl>
             {mark && <>
-              <View style={ui.stack}>
+              <View style={{ alignSelf: "flex-start" }}>
+                <Button testID={"attendance-toggle-note-" + row.employeeId} kind="text" leading subdued
+                  label={noteOpen ? "Hide note" : mark.notes ? "Show note" : "Add note"} trailingIcon={noteOpen ? ChevronDown : ChevronRight}
+                  onPress={() => setOpenNotes(current => ({ ...current, [row.employeeId]: !noteOpen }))} disabled={busy} />
+              </View>
+              {noteOpen && <EntryControl id={fieldKey(row, "notes")}>{({ anchorRef, controlRef, onFocus, onBlur }) => <View ref={anchorRef}
+                collapsable={false} style={ui.stack}>
                 <FieldLabel>Notes</FieldLabel>
-                <TextInput testID={"attendance-notes-" + row.employeeId} accessibilityLabel={"Notes for " + row.name} editable={!inputDisabled} value={mark.notes}
+                <TextInput ref={controlRef} onFocus={onFocus} onBlur={onBlur} testID={"attendance-notes-" + row.employeeId}
+                  accessibilityLabel={"Notes for " + row.name} editable={!inputDisabled} value={mark.notes}
                   onChangeText={notes => changeRow(row, { ...mark, notes })} multiline maxLength={2000}
                   placeholder="Add a note (optional)" placeholderTextColor={color.subtle}
-                  style={[ui.input, { color: color.text, borderColor: color.line, textAlignVertical: "top" }]} />
-              </View>
+                  keyboardAppearance={color.mode === "dark" ? "dark" : "light"}
+                  style={[ui.input, { minHeight: 68, color: color.text, borderColor: color.frame, textAlignVertical: "top" }]} />
+              </View>}</EntryControl>}
               {row.definition.fields.map(field => <FieldInput key={field.id} api={api} siteId={site.id}
-                field={field} value={mark.values[field.id] ?? ""} disabled={inputDisabled}
+                field={field} navigationId={fieldKey(row, field.id)}
+                error={validation?.field === fieldKey(row, field.id) ? validation.message : undefined}
+                value={mark.values[field.id] ?? ""} disabled={inputDisabled}
                 change={value => changeRow(row, { ...mark, values: { ...mark.values, [field.id]: value } })} />)}
             </>}
           </View>;
         })}
-      </Card>
-    </Page>;
-  }
+      </View>
+    </EntryPage>;
 
   const records: (RegisterRow & { employee?: Row })[] = [
     ...rows.map(row => ({ id: row.employeeId, title: row.name, employee: row, cells: {
@@ -216,8 +253,10 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
       name: record.name, designation: "", status: record.values.status ?? "Earlier entry",
     } })),
   ];
-  return <Page>
-    <RegisterHeader title={sheet?.label ?? "Daily Attendance"} metric="attendance" />
+  return <View style={ui.fill}>
+    <ScreenLayer hidden={showingEditor}>
+    <Page>
+    <RegisterHeader title={sheet?.label ?? "Daily Attendance"} />
     <DateBar day={day} today={today} minimum={site.earliestDay} select={selectDay} disabled={busy} />
     {!sheet && resource.loading && <Loading label="Loading attendance…" />}
     {!sheet && resource.error && <Failure message={resource.error} retry={resource.retry} />}
@@ -244,23 +283,28 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
         {" · "}{rows.filter(row => row.saved?.status === "absent").length} absent
         {sheet.canEdit ? " · " + (rows.length - marked) + " not marked" : ""}
       </Copy>}
-      <RegisterTable key={search} columns={columns} rows={records.filter(row => matchesRegister(row, search))}
+      <RegisterLedger key={search} heading="Employee" valueHeading="Attendance" rows={records.filter(row => matchesRegister(row, search))}
+        summary={row => ({ title: row.title, supporting: row.cells.designation, value: row.cells.status, status: true })}
+        countLabel="employee"
         empty={search.trim() ? "No matching records." : sheet.notice ? "No saved attendance for this date." : "No employees to mark for this date."}
         onOpen={record => record.employee ? setDetail(record.employee) : openConfigured(record.id)} />
       {sheet.configured && <Button label="Open configured attendance" onPress={() => openConfigured()} />}
     </>}
-    <WorkspaceFootnote />
-    {detail && <Sheet title={detail.name} close={() => setDetail(undefined)}>
-      <Copy tone="muted">{[detail.designation, detail.category].filter(Boolean).join(" · ")}</Copy>
-      <Copy>{formatDay(day)} · {statusLabel(detail.saved?.status)}</Copy>
-      {!!detail.saved?.notes && <Copy>{detail.saved.notes}</Copy>}
-      {detail.saved && detail.definition.fields.map(field => <Copy key={field.id}>
-        {field.name}{field.unit ? " (" + field.unit + ")" : ""} · {displayField(field, detail.saved!.values[field.id])}
-      </Copy>)}
+    </Page>
+    {detail && <Sheet title={detail.name} closeID="record-detail-close" close={() => setDetail(undefined)}>
+      <DetailLine label="Designation" value={detail.designation} />
+      {detail.category && <DetailLine label="Category" value={detail.category} />}
+      <DetailLine label="Date" value={formatDay(day)} />
+      <DetailLine label="Attendance" value={statusLabel(detail.saved?.status)} />
+      {!!detail.saved?.notes && <DetailLine label="Notes" value={detail.saved.notes} wide />}
+      {detail.saved && detail.definition.fields.map(field => <DetailLine key={field.id}
+        label={field.name + (field.unit ? " (" + field.unit + ")" : "")} value={displayField(field, detail.saved!.values[field.id])} />)}
       {sheet?.configured && detail.recordId && <Button label="View earlier mark" onPress={() => {
         setDetail(undefined);
         openConfigured(detail.recordId);
       }} />}
     </Sheet>}
-  </Page>;
+    </ScreenLayer>
+    {editor}
+  </View>;
 }

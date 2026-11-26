@@ -16,7 +16,7 @@ appId: ${MAESTRO_APP_ID}
 - tapOn:
     id: entry-cancel
 - extendedWaitUntil:
-    visible: 1 record
+    visible: 1 entry
     timeout: 15000
 - tapOn:
     id: register-row-.*
