@@ -64,7 +64,7 @@ export function SiteHeader({ site, choose, back, loading, detailTitle, backID }:
   const stacked = !back && fontScale > 1.35 && width < 455;
   return <View style={[ui.row, styles.context, { backgroundColor: color.background },
     stacked && { flexDirection: "column", alignItems: "stretch", gap: 3 }]}>
-    {back ? <BackButton back={back} testID={backID} /> : <View style={styles.siteNames}>
+    {back ? <BackButton back={back} testID={backID} /> : <View style={[styles.siteNames, stacked && { flex: 0 }]}>
       <Text style={[ui.heading, { color: color.text, fontWeight: "800", letterSpacing: -0.5 }]}>ConStat</Text>
       {!!site?.companyName && <Text numberOfLines={2} style={[ui.small, { color: color.muted }]}>{site.companyName}</Text>}
     </View>}
