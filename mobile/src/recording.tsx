@@ -73,9 +73,9 @@ function Register({ api, site, today, day, metric, label, chooseWorkItem, refres
     setChoosing(false);
     open({ metric: target, editing: true, movement });
   };
-  const action = data?.workItems ? "Add entry" : metric === "issues" ? "Report issue"
-    : metric === "stores" ? "Record usage" : metric === "accounts" ? "Record expense"
-      : metric === "daily-work-notes" ? "Add Work Diary" : "Add entry";
+  const action = data?.workItems ? "Record" : metric === "issues" ? "Report"
+    : metric === "stores" ? "Record usage" : metric === "accounts" ? "Add"
+      : metric === "daily-work-notes" ? "Add note" : "Add entry";
   const placeholder = metric === "accounts" ? "Search expenses" : metric === "issues" ? "Search issues"
     : metric === "stores" ? "Search items" : metric === "work-log" ? "Search work items" : "Search entries";
   return <Page>

@@ -626,10 +626,10 @@ async function main() {
   device.reverse(apiPort);
   device.reverse(metroPort);
   device.install(await metroClient());
-  cleanups.push(() => device.stop());
   const iosBill = !android && (selectedCases.includes("ios-attachment") || everyday || draftMedia) && existsSync(axe)
     ? "constat-bill-" + fixture.companyId.slice(0, 8) : undefined;
   if (iosBill) installIosDocument(device.id, iosBill + ".pdf", Buffer.from(billPdf(), "base64"));
+  cleanups.push(() => device.stop());
   const appLink = "exp://127.0.0.1:" + metroPort +
     "?__expo_disable_onboarding=1&__expo_disable_fab=1&__expo_disable_auto_launch=1";
   const launch = async () => {
