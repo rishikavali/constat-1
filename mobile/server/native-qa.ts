@@ -366,12 +366,17 @@ async function pickIosDocument(device: Awaited<ReturnType<typeof iosDevice>>, na
   tap(100, 154);
   await pause(700);
   command(axe, ["type", name, "--udid", id]);
-  await waitFor("The disposable file in iOS Files search", () => {
-    const cell = iosPickerAt(id, 70, 331);
+  const fileAt = (y: number) => {
+    const cell = iosPickerAt(id, 70, y);
     return cell && pickerHas(cell, item => item.AXLabel?.includes(name) === true || item.AXUniqueId?.includes(name) === true);
-  }, 50_000);
+  };
+  await waitFor("The disposable file in iOS Files search", () => fileAt(295) || fileAt(331), 50_000);
   device.screenshot(join(activeRun, "ios-files-search.png"));
-  tap(70, 331);
+  tap(70, fileAt(295) ? 295 : 331);
+  // The first tap can dismiss the search keyboard. Retry only on the same file.
+  await pause(600);
+  if (fileAt(295)) tap(70, 295);
+  else if (fileAt(331)) tap(70, 331);
 }
 
 async function metro(apiPort: number) {

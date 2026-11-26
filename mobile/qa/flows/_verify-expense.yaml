@@ -25,7 +25,7 @@ appId: ${MAESTRO_APP_ID}
 - assertVisible: '1250\.50?'
 - assertVisible: Native QA expense bill
 - scrollUntilVisible:
-    element: Attachments
+    element: Expense bill
     direction: DOWN
 - assertVisible: Expense bill
 - runFlow: _edit-record.yaml
@@ -43,7 +43,7 @@ appId: ${MAESTRO_APP_ID}
 - assertVisible: '1325(\.00?)?'
 - assertVisible: Native QA expense bill
 - scrollUntilVisible:
-    element: Attachments
+    element: Expense bill
     direction: DOWN
 - assertVisible: Expense bill
 - takeScreenshot: corrected-expense-with-pdf
