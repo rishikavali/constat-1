@@ -172,3 +172,26 @@ CONSTAT_STAGING_QA_PHOTO=/path/to/sample.jpg \
 ~~~
 
 Use `--platform ios` and the path to the simulator `.app` for the iOS run. It uses AXe for the iOS system pickers. Both runs verify the thumbnails before saving and reopen both attachments in ConStat.
+
+### Staging over-the-air updates
+
+The ConStat Expo project uses only the `staging` update channel. That channel is embedded in the native config, so local Xcode and Gradle Release builds use the same channel as the EAS staging profiles. The fingerprint runtime policy only serves updates compatible with each platform’s native build. When regenerating native folders in a separate build directory, retain the tracked mobile `.gitignore` after prebuild so the fingerprint matches the checkout used to publish.
+
+From the mobile checkout, typecheck and publish JavaScript, UI or asset changes with the signed-in Expo account.
+
+~~~sh
+npm run typecheck
+npm run update:staging -- "Describe the change"
+~~~
+
+The publisher exports both platforms with automatic dotenv loading disabled and the exact API URL from `staging.json`. It checks the bundles before publishing and reports the resulting update IDs. Release with new native dependencies or native configuration by building and installing a new binary. An OTA update cannot renew the iPhone’s Personal Team provisioning.
+
+At launch, the app opens from its embedded or cached bundle without waiting for a network response. It downloads an available update in the background and uses it the next time the app is fully closed and reopened. The app does not schedule a JavaScript reload while a form is open.
+
+To roll back, find the last good update group for each affected runtime in the EAS staging channel. In a terminal with `CONSTAT_APP_VARIANT=staging` and `EXPO_PUBLIC_CONSTAT_API_URL` set to the URL in `staging.json`, republish that group to staging. Use the matching platform for each group.
+
+~~~sh
+npx eas-cli@27.11.0 update:republish --group <known-good-group> --destination-channel staging --platform ios --message "Restore staging" --non-interactive
+~~~
+
+When the right restore point is the binary’s embedded bundle, use `update:roll-back-to-embedded --channel staging --platform <platform> --runtime-version <installed-runtime>`. Verify the update or embedded rollback on the target device after a subsequent cold launch.

@@ -8,17 +8,28 @@ module.exports = ({ config }) => {
   return {
     ...config,
     name: "ConStat Staging",
+    owner: staging.easOwner,
     scheme: "constat-field-staging",
     icon: "./assets/staging-icon.png",
+    extra: { ...config.extra, eas: { projectId: staging.easProjectId } },
+    runtimeVersion: { policy: "fingerprint" },
+    updates: {
+      enabled: true,
+      url: "https://u.expo.dev/" + staging.easProjectId,
+      requestHeaders: { "expo-channel-name": staging.updateChannel },
+      // Launch the installed or cached bundle immediately. A download is used on a later cold launch.
+      checkAutomatically: "ON_LOAD",
+      fallbackToCacheTimeout: 0,
+    },
     ios: {
       ...config.ios,
       bundleIdentifier: staging.applicationId,
-      buildNumber: "2",
+      buildNumber: "3",
     },
     android: {
       ...config.android,
       package: staging.applicationId,
-      versionCode: 2,
+      versionCode: 3,
       adaptiveIcon: {
         foregroundImage: "./assets/staging-icon-foreground.png",
         backgroundColor: "#FFFFFF",

@@ -6,6 +6,7 @@
     "platforms": ["ios", "android"],
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
+    "updates": { "enabled": false },
     "ios": { "bundleIdentifier": "com.constat.field" },
     "android": { "package": "com.constat.field" },
     "plugins": [
