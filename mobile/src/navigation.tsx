@@ -39,8 +39,8 @@ const registerIcons: Record<string, LucideIcon> = {
   issues: CircleAlert,
 };
 
-export function SiteHeader({ site, openDrawer, openProject, openAccount }: {
-  site?: Site; openDrawer: () => void; openProject: () => void; openAccount: (panel: AccountPanel) => void;
+export function SiteHeader({ site, openDrawer, openProject, openAccount, compactContext }: {
+  site?: Site; openDrawer: () => void; openProject: () => void; openAccount: (panel: AccountPanel) => void; compactContext?: boolean;
 }) {
   const color = useTheme();
   const { width } = useWindowDimensions();
@@ -55,13 +55,13 @@ export function SiteHeader({ site, openDrawer, openProject, openAccount }: {
         onPress={() => openAccount("help")} />}
       <Button testID="account-open" icon={UserRound} accessibilityLabel="Account" onPress={() => openAccount("account")} />
     </View>
-    <View style={[styles.context, { borderColor: color.line }]}>
-      <View style={{ gap: 2 }}>
+    <View style={[styles.context, { borderColor: color.line }, compactContext && { paddingTop: 0, paddingBottom: 0 }]}>
+      {!compactContext && <View style={{ gap: 2 }}>
         <Text style={[ui.small, styles.contextLabel, { color: color.subtle }]}>Company</Text>
         <Text style={[ui.label, { color: color.text }]}>{site?.companyName || "—"}</Text>
-      </View>
+      </View>}
       <View>
-        <Text style={[ui.small, styles.contextLabel, { color: color.subtle }]}>Current project</Text>
+        {!compactContext && <Text style={[ui.small, styles.contextLabel, { color: color.subtle }]}>Current project</Text>}
         <Pressable testID="site-switcher" accessibilityRole="button" accessibilityLabel={"Current project, " + (site?.name ?? "no site assigned")}
           accessibilityState={{ disabled: !site }} disabled={!site} onPress={openProject} style={({ pressed }) =>
             [ui.between, { minHeight: 44, opacity: pressed ? 0.65 : 1 }]}>

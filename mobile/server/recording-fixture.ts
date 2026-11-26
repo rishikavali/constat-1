@@ -7,7 +7,7 @@ import { makeMachineryFixture } from "./machinery-fixture";
 
 const common = { unit: "", required: false, showOnDashboard: false };
 
-export async function makeRecordingFixture(stack = localStack()) {
+export async function makeRecordingFixture(stack = localStack(), requireFollowUp = false) {
   const fixture = await makeMachineryFixture(stack, "Mobile Recording QA");
   const { ownerClient, admin, employee, north, south, history, companyId, date } = fixture;
   const customMaterial = randomUUID();
@@ -24,7 +24,7 @@ export async function makeRecordingFixture(stack = localStack()) {
     { ...common, id: "machine", name: "Machine checked", dataType: "dropdown", sourceMetricId: "machinery", required: true },
     { ...common, id: "checked", name: "Check result", dataType: "dropdown", choices: [inspectionChoice], required: true },
     { ...common, id: "reading", name: "Clearance", dataType: "number", unit: "mm", required: true },
-    { ...common, id: "next_check", name: "Follow-up date", dataType: "date" },
+    { ...common, id: "next_check", name: "Follow-up date", dataType: "date", required: requireFollowUp },
     { ...common, id: "previous_notes", name: "Original QA notes", dataType: "text" },
   ];
   for (const [id, name, group, fields] of [

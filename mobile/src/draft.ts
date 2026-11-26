@@ -17,7 +17,9 @@ export function useDraftSave(dirty: boolean, guard: (dirty: boolean, busy: boole
     try {
       await commit();
     } catch (cause) {
-      setError({ message: errorMessage(cause), field: cause instanceof RequestError ? cause.field : undefined });
+      const field = cause instanceof RequestError ? cause.field ??
+        (cause.message === "Choose a date within this site’s available history." ? "date" : undefined) : undefined;
+      setError({ message: errorMessage(cause), field });
     } finally {
       submitting.current = false;
       setSaving(false);

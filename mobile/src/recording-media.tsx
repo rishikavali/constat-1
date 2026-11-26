@@ -9,6 +9,7 @@ import { isAvailableAsync, shareAsync } from "expo-sharing";
 import { Camera, FolderOpen, Images } from "lucide-react-native";
 import type { Attachment, AttachmentDraft } from "../shared/contracts";
 import { errorMessage, type MobileApi } from "./client";
+import { useEntryField } from "./entry-form";
 import { Button, Card, Copy, Sheet, Title, ui, useTheme } from "./ui";
 
 const maxFileBytes = 1024 * 1024;
@@ -65,7 +66,9 @@ export function AttachmentEditor({ bill, attachments, update, add, disabled, pre
   add: (source: AttachmentSource) => void; disabled: boolean; preparing: boolean; error?: string;
 }) {
   const color = useTheme();
+  const field = useEntryField("attachments");
   const [choosingSource, setChoosingSource] = useState(false);
+  const canAttach = bill || attachments.length < 8;
   return <Card>
     <Title small>{bill ? "Expense bill" : "Diary photos"}</Title>
     {bill && <Copy small tone="muted">Choose a photo or a PDF up to 1 MB.</Copy>}
@@ -80,19 +83,23 @@ export function AttachmentEditor({ bill, attachments, update, add, disabled, pre
           placeholder="Caption (optional)" maxLength={160} editable={!disabled} placeholderTextColor={color.muted}
           onChangeText={caption => update(attachments.map(photo => photo.id === item.id ? { ...photo, caption } : photo))}
           style={[ui.input, { color: color.text, borderColor: color.line, backgroundColor: color.surface }]} />
-        <Button label="Remove photo" kind="text" disabled={disabled} onPress={() => update(attachments.filter(photo => photo.id !== item.id))} />
+        <Button ref={!canAttach && index === attachments.length - 1 ? field.controlRef : undefined} label="Remove photo" kind="text" disabled={disabled}
+          onPress={() => update(attachments.filter(photo => photo.id !== item.id))} />
       </>}
     </View>)}
-    {(bill || attachments.length < 8) && (choosingSource
-      ? <View style={ui.stack}>
-        {sources.map(({ id, label, icon }) => <Button key={id} testID={"attachment-source-" + id} label={label} icon={icon}
-          leading disabled={disabled} onPress={() => { setChoosingSource(false); add(id); }} />)}
-        <Button testID="attachment-source-cancel" label="Cancel" kind="text" subdued disabled={disabled} onPress={() => setChoosingSource(false)} />
-      </View>
-      : <Button testID="choose-attachment" label={preparing ? "Preparing…" : bill ?
-        attachments.length ? "Replace bill" : "Choose bill" : "Add photo"} disabled={disabled}
-        onPress={() => { Keyboard.dismiss(); setChoosingSource(true); }} />)}
-    {error && <Copy tone="error">{error}</Copy>}
+    {(canAttach || error) && <View ref={field.anchorRef} collapsable={false} style={{ gap: 10 }}>
+      {canAttach && (choosingSource
+        ? <View style={ui.stack}>
+          {sources.map(({ id, label, icon }, index) => <Button key={id} ref={index === 0 ? field.controlRef : undefined}
+            testID={"attachment-source-" + id} label={label} icon={icon}
+            leading disabled={disabled} onPress={() => { setChoosingSource(false); add(id); }} />)}
+          <Button testID="attachment-source-cancel" label="Cancel" kind="text" subdued disabled={disabled} onPress={() => setChoosingSource(false)} />
+        </View>
+        : <Button ref={field.controlRef} invalid={!!error} testID="choose-attachment" label={preparing ? "Preparing…" : bill ?
+          attachments.length ? "Replace bill" : "Choose bill" : "Add photo"} disabled={disabled}
+          onPress={() => { Keyboard.dismiss(); setChoosingSource(true); }} />)}
+      {error && <Copy tone="error">{error}</Copy>}
+    </View>}
   </Card>;
 }
 

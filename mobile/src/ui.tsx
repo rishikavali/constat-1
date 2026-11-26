@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import {
   ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type ScrollViewProps, type StyleProp, type ViewStyle,
@@ -75,17 +75,17 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 
 export function Button({
   label, onPress, kind = "secondary", disabled = false, selected, accessibilityLabel, flex = false,
-  icon: Icon, trailingIcon: TrailingIcon, leading = false, subdued = false, compact = false, testID,
+  icon: Icon, trailingIcon: TrailingIcon, leading = false, subdued = false, compact = false, testID, ref, invalid,
 }: {
   label?: string; onPress: () => void; kind?: "primary" | "secondary" | "text"; disabled?: boolean;
   selected?: boolean; accessibilityLabel?: string; flex?: boolean; icon?: LucideIcon; trailingIcon?: LucideIcon;
-  leading?: boolean; subdued?: boolean; compact?: boolean; testID?: string;
+  leading?: boolean; subdued?: boolean; compact?: boolean; testID?: string; ref?: Ref<ComponentRef<typeof View>>; invalid?: boolean;
 }) {
   const color = useTheme();
   const [focused, setFocused] = useState(false);
   const filled = kind === "primary" || selected;
   const ink = filled ? color.actionText : subdued ? color.muted : color.text;
-  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel}
+  return <Pressable ref={ref} testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel}
     accessibilityState={{ disabled, selected }} disabled={disabled} onPress={onPress}
     onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
     style={({ pressed }) => [ui.touch, flex && ui.fill, {
@@ -93,7 +93,7 @@ export function Button({
       paddingHorizontal: !label || (leading && kind === "text") ? 0 : compact ? 6 : 10,
       gap: compact ? 5 : 7,
       backgroundColor: filled ? color.action : pressed ? color.hover : kind === "text" ? "transparent" : color.surface,
-      borderColor: focused ? color.focus : filled ? color.action : kind === "text" ? "transparent" : color.frame,
+      borderColor: invalid ? color.error : focused ? color.focus : filled ? color.action : kind === "text" ? "transparent" : color.frame,
       opacity: disabled ? 0.52 : pressed && filled ? 0.82 : 1,
     }]}>
     {Icon && <Icon size={label ? 16 : 18} strokeWidth={2} color={ink} />}
@@ -129,8 +129,9 @@ export function FieldLabel({ children, required }: { children: ReactNode; requir
   return <Text style={[ui.label, { color: color.text }]}>{children}{required && <Text style={{ color: color.subtle }}> *</Text>}</Text>;
 }
 
-export function FormActions({ cancel, save, label, busy, disabled, feedback }: {
-  cancel: () => void; save: () => void; label: string; busy?: boolean; disabled?: boolean; feedback?: ReactNode;
+export function FormActions({ cancel, save, saveAnother, label, busy, disabled, feedback }: {
+  cancel: () => void; save: () => void; saveAnother?: () => void;
+  label: string; busy?: boolean; disabled?: boolean; feedback?: ReactNode;
 }) {
   const color = useTheme();
   return <View style={{
@@ -139,8 +140,13 @@ export function FormActions({ cancel, save, label, busy, disabled, feedback }: {
   }}>
     {feedback && <View accessibilityLiveRegion="polite">{feedback}</View>}
     <View style={[ui.row, { justifyContent: "flex-end" }]}>
-      <Button testID="entry-cancel" label="Cancel" onPress={cancel} disabled={busy} />
-      <Button testID="entry-submit" label={busy ? "Saving…" : label} kind="primary" onPress={save} disabled={busy || disabled} />
+      <Button testID="entry-cancel" label="Cancel" onPress={cancel} disabled={busy} compact={!!saveAnother} />
+      {saveAnother && <View style={{ flexShrink: 1 }}>
+        <Button testID="entry-submit-another" label="Save and add another" kind="text" subdued compact
+          onPress={saveAnother} disabled={busy || disabled} />
+      </View>}
+      <Button testID="entry-submit" label={busy ? "Saving…" : label} kind="primary" onPress={save}
+        disabled={busy || disabled} compact={!!saveAnother} />
     </View>
   </View>;
 }
@@ -164,14 +170,14 @@ export function Failure({ message, retry }: { message: string; retry: () => void
   </View>;
 }
 
-export function Page({ children, footer, pale = false, ...scrollProps }: ScrollViewProps & {
-  children: ReactNode; footer?: ReactNode; pale?: boolean;
+export function Page({ children, footer, pale = false, scrollRef, ...scrollProps }: ScrollViewProps & {
+  children: ReactNode; footer?: ReactNode; pale?: boolean; scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
 }) {
   const color = useTheme();
   const { top } = useSafeAreaInsets();
   return <KeyboardAvoidingView style={[ui.fill, { backgroundColor: pale ? color.pale : color.background }]}
     behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={top}>
-    <ScrollView {...scrollProps} style={ui.fill} contentContainerStyle={[ui.body, scrollProps.contentContainerStyle]}
+    <ScrollView {...scrollProps} ref={scrollRef} style={ui.fill} contentContainerStyle={[ui.body, scrollProps.contentContainerStyle]}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">{children}</ScrollView>
     {footer}
   </KeyboardAvoidingView>;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
-  Alert, BackHandler, Keyboard, StatusBar, TextInput, View, useColorScheme,
+  Alert, BackHandler, Dimensions, Keyboard, Platform, StatusBar, TextInput, View, useColorScheme,
 } from "react-native";
 import { ChevronLeft } from "lucide-react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -20,7 +20,7 @@ const sessionKey = "constat-field.session";
 const themeKey = "constat-field.appearance";
 type Detail = { kind: "account"; panel: AccountPanel } | { kind: "attendance" } | { kind: "reference"; metric: Metric } |
   { kind: MachineryRegister; entry?: MachineryEntry } |
-  { kind: "records"; metric: string; entry?: EntryLink; fromAttendance?: boolean };
+  { kind: "records"; metric: string; entry?: EntryLink; fromAttendance?: boolean; chooseWorkItem?: boolean };
 
 function SignIn({ accept }: { accept: (token: string) => Promise<void> }) {
   const color = useTheme();
@@ -104,6 +104,14 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   const [detail, setDetail] = useState<Detail | null>(null);
   const [day, setDay] = useState(workspace.today);
   const [selectingSite, setSelectingSite] = useState(false);
+  const [limitedFormSpace, setLimitedFormSpace] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", event => {
+      setLimitedFormSpace(Dimensions.get("screen").height - event.endCoordinates.height < 460);
+    });
+    const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setLimitedFormSpace(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
   const metricGroups = useResource<MetricGroup[]>(api, site ? api.sitePath(site.id, "metrics") : null);
   const groups = useMemo(() => {
     // The website combines both employee categories into a single register. The
@@ -168,12 +176,13 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     : detail?.kind === "records" ? detail.metric
     : detail?.kind === "machinery-usage" ? "daily-machinery-usage" : detail?.kind ?? "on-site";
   const showingEntry = !!(machineryDetail?.entry || detail?.kind === "records" && (detail.entry || detail.fromAttendance));
+  const editingEntry = machineryDetail?.entry?.editing || detail?.kind === "records" && detail.entry?.editing;
   const backLabel = detail?.kind === "account" && detail.panel !== "account" ? "Account" : showingEntry ? "Back" : null;
 
   return <View style={ui.fill}>
     <View style={ui.fill} aria-hidden={drawer} accessibilityElementsHidden={drawer}
       importantForAccessibility={drawer ? "no-hide-descendants" : "auto"} pointerEvents={drawer ? "none" : "auto"}>
-      <SiteHeader site={site} openDrawer={() => { Keyboard.dismiss(); setDrawer(true); }}
+      <SiteHeader site={site} compactContext={!!editingEntry && limitedFormSpace} openDrawer={() => { Keyboard.dismiss(); setDrawer(true); }}
         openProject={() => setSelectingSite(true)} openAccount={openAccount} />
       {backLabel && <View style={{ paddingHorizontal: 16, alignItems: "flex-start", backgroundColor: color.background }}>
         <Button testID="detail-back" label={backLabel} icon={ChevronLeft} kind="text" leading subdued onPress={back} />
@@ -187,16 +196,18 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
             entry: id ? { id, metric: "attendance", editing: false } : undefined })} />
         : detail?.kind === "reference" ? <ReferenceList key={detail.metric.id} api={api} site={site} metric={detail.metric} today={workspace.today} />
         : detail?.kind === "records" ? <Recording key={detail.metric} api={api} site={site} metric={detail.metric}
-          today={workspace.today} day={day} selectDay={selectDay} entry={detail.entry}
-          onGuard={setGuard} open={entry => setDetail({ ...detail, entry })} back={back} onSaved={(id, date, metric) => {
+          today={workspace.today} day={day} selectDay={selectDay} entry={detail.entry} chooseWorkItem={detail.chooseWorkItem}
+          onGuard={setGuard} open={entry => setDetail({ ...detail, entry, chooseWorkItem: false })} back={back} onSaved={(id, date, metric, another) => {
             setDay(date);
-            setDetail({ ...detail, entry: { id, metric, editing: false, saved: true } });
+            const chooseWorkItem = another && detail.metric === "work-log";
+            setDetail({ ...detail, chooseWorkItem, entry: chooseWorkItem ? undefined : another
+              ? { metric, editing: true, afterSave: id } : { id, metric, editing: false, saved: true } });
           }} />
         : machineryDetail ? <Machinery key={machineryDetail.kind} api={api} site={site} register={machineryDetail.kind}
           today={workspace.today} day={day} selectDay={selectDay} entry={machineryDetail.entry} onGuard={setGuard}
-          open={entry => setDetail({ kind: machineryDetail.kind, entry })} back={back} onSaved={(id, date) => {
+          open={entry => setDetail({ kind: machineryDetail.kind, entry })} back={back} onSaved={(id, date, another) => {
             setDay(date);
-            setDetail({ kind: machineryDetail.kind, entry: { id, editing: false, justSaved: true } });
+            setDetail({ kind: machineryDetail.kind, entry: another ? { editing: true, afterSave: id } : { id, editing: false, justSaved: true } });
           }} />
         : <OnSite api={api} site={site} today={workspace.today} day={day}
           selectDay={selectDay} openAttendance={() => setDetail({ kind: "attendance" })}

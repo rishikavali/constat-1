@@ -5,5 +5,10 @@ appId: ${MAESTRO_APP_ID}
 - tapOn:
     id: navigation-search
 - inputText: ${SEARCH}
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
 - tapOn:
     id: navigation-metric-${METRIC}

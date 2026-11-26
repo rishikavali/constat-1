@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { Platform, Pressable, Text, TextInput, View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { Keyboard, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { ChevronDown } from "lucide-react-native";
 import type { Field, ReferenceItem } from "../shared/contracts";
 import { MobileApi, useResource } from "./client";
 import { DateChoice, formatDay } from "./dates";
+import { useEntryField } from "./entry-form";
 import { Button, Copy, Failure, FieldLabel, Loading, SearchInput, Sheet, ui, useTheme } from "./ui";
 
 type Option = NonNullable<Field["options"]>[number];
@@ -43,10 +44,12 @@ function ChoiceList({ options, selected, select }: {
   </>;
 }
 
-export function OptionSheet({ name, options, selected, select, close }: {
+export function OptionSheet({ name, options, selected, select, close, children }: {
   name: string; options: readonly Option[]; selected: string; select: (id: string) => void; close: () => void;
+  children?: ReactNode;
 }) {
   return <Sheet title={name} close={close} avoidKeyboard>
+    {children}
     <ChoiceList options={options} selected={selected} select={item => select(item.id)} />
   </Sheet>;
 }
@@ -62,28 +65,36 @@ function SourceChoices({ api, siteId, field, selected, select }: {
     select(JSON.stringify({ kind: "record", sourceMetricId: source, recordId: item.id, label: item.label }))} />;
 }
 
-export function FieldInput({ api, siteId, field, value, disabled, change, error, multiline, today }: {
+export function FieldInput({ api, siteId, field, value, disabled, change, error, multiline, today, decimal }: {
   api: MobileApi; siteId: string; field: Field; value: string; disabled: boolean; change: (value: string) => void;
-  error?: string; multiline?: boolean; today?: string;
+  error?: string; multiline?: boolean; today?: string; decimal?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const color = useTheme();
   const title = field.name + (field.unit && !field.name.includes("(" + field.unit + ")") ? " (" + field.unit + ")" : "");
   const [focused, setFocused] = useState(false);
   const disabledInput = disabled || field.locked;
+  const navigation = useEntryField(field.id);
+  const multi = multiline ?? field.multiline;
+  const textField = !field.options && (field.dataType === "text" || field.dataType === "number");
+  const keyboardAppearance = color.mode === "dark" ? "dark" : "light";
+  const feedback = error && <View accessibilityLiveRegion="polite"><Copy tone="error" small>{error}</Copy></View>;
   function select(value: string) { change(value); setOpen(false); }
   let selected = value;
   if (field.dataType === "dropdown" && !field.options) {
     try { const saved = JSON.parse(value); selected = saved?.recordId ?? saved?.choiceId ?? ""; } catch { selected = ""; }
   }
-  return <View style={ui.stack}>
+  return <View ref={navigation.anchorRef} collapsable={navigation.anchorRef ? false : undefined} style={ui.stack}>
     <FieldLabel required={field.required}>{title}</FieldLabel>
+    {textField && feedback}
     {field.dataType === "yes_no" && !field.options ? <View style={ui.wrap}>
       {["Yes", "No"].map(choice => <Button key={choice} label={choice} accessibilityLabel={field.name + ": " + choice}
+        ref={choice === (value || "Yes") ? navigation.controlRef : undefined} invalid={!!error}
         selected={value === choice} disabled={disabledInput} onPress={() => change(!field.required && value === choice ? "" : choice)} />)}
     </View> : field.dataType === "dropdown" || field.options ? <>
       <Button testID={"entry-field-" + field.id} label={value ? displayField(field, value) : "Choose " + field.name} disabled={disabledInput} leading
-        trailingIcon={ChevronDown} accessibilityLabel={title} onPress={() => setOpen(true)} />
+        ref={navigation.controlRef} invalid={!!error} trailingIcon={ChevronDown} accessibilityLabel={title}
+        onPress={() => { Keyboard.dismiss(); setOpen(true); }} />
       {open && <Sheet title={field.name} close={() => setOpen(false)} avoidKeyboard>
         {!field.required && <Button label="Clear choice" kind="text" onPress={() => select("")} />}
         {field.options ? <ChoiceList options={field.options} selected={selected} select={item => select(item.id)} />
@@ -92,14 +103,20 @@ export function FieldInput({ api, siteId, field, value, disabled, change, error,
               select(JSON.stringify({ kind: "choice", choiceId: item.id, label: item.label }))} />}
       </Sheet>}
     </> : field.dataType === "date" ? <View style={ui.wrap}>
-      <DateChoice testID={"entry-field-" + field.id} day={value} fallback={today ?? new Date().toISOString().slice(0, 10)} label={title} select={change} disabled={disabledInput} />
+      <DateChoice testID={"entry-field-" + field.id} day={value} fallback={today ?? new Date().toISOString().slice(0, 10)}
+        label={title} select={change} disabled={disabledInput} controlRef={navigation.controlRef} invalid={!!error} />
       {!!value && !field.required && <Button label="Clear date" kind="text" onPress={() => change("")} disabled={disabledInput} />}
-    </View> : <TextInput testID={"entry-field-" + field.id} accessibilityLabel={title + (field.required ? ", required" : "")}
-      editable={!disabledInput} value={value} onChangeText={change} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-      multiline={multiline ?? field.multiline} maxLength={2000}
-      keyboardType={field.dataType === "number" ? Platform.OS === "ios" ? "numbers-and-punctuation" : "numeric" : "default"}
-      style={[ui.input, { minHeight: (multiline ?? field.multiline) ? 70 : 44, textAlignVertical: (multiline ?? field.multiline) ? "top" : "center",
+    </View> : <TextInput ref={navigation.controlRef} testID={"entry-field-" + field.id} accessibilityLabel={title + (field.required ? ", required" : "")}
+      editable={!disabledInput} value={value} onChangeText={change}
+      onFocus={() => { setFocused(true); navigation.onFocus(); }} onBlur={() => { setFocused(false); navigation.onBlur(); }}
+      multiline={multi} maxLength={2000}
+      keyboardAppearance={navigation.anchorRef ? keyboardAppearance : undefined}
+      keyboardType={field.dataType === "number" ? decimal ? "decimal-pad" : Platform.OS === "ios" ? "numbers-and-punctuation" : "numeric" : "default"}
+      returnKeyType={multi ? undefined : navigation.returnKeyType}
+      submitBehavior={multi ? "newline" : navigation.onSubmitEditing ? "submit" : "blurAndSubmit"}
+      onSubmitEditing={multi ? undefined : navigation.onSubmitEditing}
+      style={[ui.input, { minHeight: multi ? 70 : 44, textAlignVertical: multi ? "top" : "center",
         borderColor: error ? color.error : focused ? color.focus : color.line, color: color.text, backgroundColor: disabledInput ? color.soft : color.surface }]} />}
-    {error && <View accessibilityLiveRegion="polite"><Copy tone="error" small>{error}</Copy></View>}
+    {!textField && feedback}
   </View>;
 }

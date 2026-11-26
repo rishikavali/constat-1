@@ -4,13 +4,31 @@ name: Android Files picks a disposable expense bill and retains it after correct
 - runFlow: _expense-form.yaml
 - runFlow:
     when:
-      notVisible: 'constat-native-qa-bill\.pdf'
+      notVisible: 'constat-native-qa-invalid\.pdf'
     commands:
       - tapOn: Show roots
       - tapOn: Downloads
 - extendedWaitUntil:
-    visible: 'constat-native-qa-bill\.pdf'
+    visible: 'constat-native-qa-invalid\.pdf'
     timeout: 12000
 - takeScreenshot: android-files-picker
+- tapOn: 'constat-native-qa-invalid\.pdf'
+- extendedWaitUntil:
+    visible: PDF bill ready
+    timeout: 15000
+- tapOn:
+    id: entry-submit-another
+- extendedWaitUntil:
+    visible: Choose a valid PDF.
+    timeout: 15000
+- assertVisible: Replace bill
+- takeScreenshot: expense-attachment-validation
+- runFlow:
+    file: _attachment-source.yaml
+    env:
+      SOURCE: files
+- extendedWaitUntil:
+    visible: 'constat-native-qa-bill\.pdf'
+    timeout: 12000
 - tapOn: 'constat-native-qa-bill\.pdf'
 - runFlow: _verify-expense.yaml

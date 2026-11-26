@@ -1,17 +1,18 @@
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Keyboard, Pressable, Text, View } from "react-native";
 import { ChevronDown, Plus } from "lucide-react-native";
 import { calculatedDieselAmount, calculatedMeterUsage, recordedDieselAmounts } from "../../shared/machinery-calculations";
 import type { MachineChoice, MachineryDay, MachineryForm, MachineryRecord, MachineryRegister, MachinerySave,
   PreviousClosing, RegisterColumn, RegisterRow, Site } from "../shared/contracts";
 import { MobileApi, useResource } from "./client";
-import { DateBar, DateChoice, formatDay } from "./dates";
+import { DateBar, EntryDate, formatDay } from "./dates";
 import { useDraftSave } from "./draft";
+import { EntryControl, EntryPage, SavedFeedback } from "./entry-form";
 import { displayField, FieldInput } from "./fields";
 import { matchesRegister, RegisterHeader, RegisterTable, RegisterToolbar, WorkspaceFootnote } from "./register";
 import { Button, Card, Copy, Failure, FieldLabel, FormActions, Loading, Notice, Page, SearchInput, Sheet, Title, ui, useTheme } from "./ui";
 
-export type MachineryEntry = { id?: string; editing: boolean; justSaved?: boolean };
+export type MachineryEntry = { id?: string; editing: boolean; justSaved?: boolean; afterSave?: string };
 type Context = { api: MobileApi; site: Site; register: MachineryRegister; today: string; day: string };
 const quantity = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0,
@@ -64,9 +65,9 @@ function PreviousReading({ api, siteId, date, machineId, unit }: {
   return <Copy small tone="muted">Previous closing: {measure(result.data.closing, unitText(unit))} on {formatDay(result.data.date)}.</Copy>;
 }
 
-function EntryEditor({ api, site, register, today, form, onGuard, onSaved, cancel }: Context & {
-  form: MachineryForm; onGuard: (dirty: boolean, busy: boolean) => void;
-  onSaved: (id: string, date: string) => void; cancel: () => void;
+function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved, cancel }: Context & {
+  form: MachineryForm; entry: MachineryEntry; onGuard: (dirty: boolean, busy: boolean) => void;
+  onSaved: (id: string, date: string, another: boolean) => void; cancel: () => void;
 }) {
   const color = useTheme();
   const [date, setDate] = useState(form.date);
@@ -106,55 +107,60 @@ function EntryEditor({ api, site, register, today, form, onGuard, onSaved, cance
     setPicking(false);
   }
 
-  function save() {
+  function save(another: boolean) {
     void submission.save(async () => {
       const body: MachinerySave = { id: form.id, revision: form.revision, version: form.definition.version, values };
       const saved = await api.request<{ id: string; date: string }>(api.sitePath(site.id, register + "/entry", date), {
         method: "PUT", body,
       });
+      Keyboard.dismiss();
       onGuard(false, false);
-      onSaved(saved.id, saved.date);
+      onSaved(saved.id, saved.date, another);
     });
   }
 
   const fields = form.definition.fields.filter(field => !(form.machineField && field.id === "machineId") &&
     !(usage && field.id === "unit"));
-  const fieldError = error?.field && ["date", "machineId", "unit", ...fields.map(field => field.id)].includes(error.field);
-  return <Page footer={<FormActions cancel={cancel} save={save} busy={busy}
+  const manualUnit = usage && !!machine && !configuredUnit;
+  const fieldError = error?.field === "unit" && !manualUnit ? "machineId" : error?.field;
+  const localError = !!fieldError && (fieldError === "date" || fieldError === "unit" && manualUnit ||
+    fieldError === "machineId" && form.machineField || fields.some(field => field.id === fieldError));
+  return <EntryPage fields={fields} error={localError ? error : undefined} errorField={fieldError}
+    footer={<FormActions cancel={cancel} save={() => save(false)} saveAnother={form.record ? undefined : () => save(true)} busy={busy}
     label={form.record ? "Save changes" : usage ? "Save usage" : "Save diesel"}
     disabled={form.machineField && !form.machines.length && !originalMachine}
-    feedback={error && <Copy tone="error">{fieldError ? "Review the field marked above." : error.message}</Copy>} />}>
+    feedback={error && !localError && <Copy tone="error">{error.message}</Copy>} />}>
     <Title>{form.record ? "Edit diesel entry" : usage ? "Record usage" : "Record diesel"}</Title>
+    {entry.afterSave && <SavedFeedback />}
     <Card>
-      <View style={ui.stack}>
-        <FieldLabel required>Date</FieldLabel>
-        {form.allowDateChange ? <DateChoice day={date} fallback={today} maximum={today} minimum={form.minimumDay} disabled={busy}
-          label="Date" select={next => { setDate(next); setError(undefined); }} /> : <Copy tone="muted">{formatDay(date)}</Copy>}
-        {error?.field === "date" && <Copy small tone="error">{error.message}</Copy>}
-      </View>
-      {form.machineField && <View style={ui.stack}>
+      <EntryDate day={date} today={today} minimum={form.minimumDay} disabled={busy} editable={form.allowDateChange}
+        select={next => { setDate(next); setError(undefined); }} error={error?.field === "date" ? error.message : undefined} />
+      {form.machineField && <EntryControl id="machineId">{({ anchorRef, controlRef }) => <View ref={anchorRef} collapsable={false} style={ui.stack}>
         <FieldLabel required>Machine</FieldLabel>
         <Button testID="machine-select" label={machine?.name ?? originalMachine?.name ?? "Select machine"} disabled={busy || !form.machines.length}
-          accessibilityLabel="Machine" leading trailingIcon={ChevronDown} onPress={() => setPicking(true)} />
+          ref={controlRef} invalid={fieldError === "machineId"} accessibilityLabel="Machine" leading trailingIcon={ChevronDown}
+          onPress={() => { Keyboard.dismiss(); setPicking(true); }} />
         {(machine || originalMachine) && <Copy small tone="muted">Machine type: {machine?.type || originalMachine?.type || "—"}</Copy>}
         {!form.machines.length && !originalMachine && <Copy tone="muted">No active machines at this site. Ask your site administrator.</Copy>}
-        {error?.field === "machineId" && <Copy small tone="error">{error.message}</Copy>}
-      </View>}
-      {usage && !!machine && !configuredUnit && <View style={ui.stack}>
+        {fieldError === "machineId" && <Copy small tone="error">{error?.message}</Copy>}
+      </View>}</EntryControl>}
+      {manualUnit && <EntryControl id="unit">{({ anchorRef, controlRef }) => <View ref={anchorRef} collapsable={false} style={ui.stack}>
         <FieldLabel required>Meter unit</FieldLabel>
         <View style={ui.wrap}>{["Hours", "Kilometres"].map(option =>
-          <Button key={option} label={option} selected={values.unit === option} disabled={busy} onPress={() => change("unit", option)} />)}
+          <Button key={option} ref={option === (values.unit || "Hours") ? controlRef : undefined} invalid={fieldError === "unit"}
+            label={option} selected={values.unit === option} disabled={busy} onPress={() => change("unit", option)} />)}
         </View>
-      </View>}
+        {fieldError === "unit" && <Copy small tone="error">{error?.message}</Copy>}
+      </View>}</EntryControl>}
       {usage && !!values.machineId && !!unit && <PreviousReading api={api} siteId={site.id} date={date} machineId={values.machineId} unit={unit} />}
-      {error?.field === "unit" && <Copy small tone="error">{error.message}</Copy>}
       {fields.map(field => {
         const meterField = ["opening", "closing", "meterReading"].includes(field.id);
         const shownField = meterField ? { ...field, unit: unitText(unit),
           name: usage && field.id === "opening" ? "Opening meter" : usage && field.id === "closing" ? "Closing meter" : field.name,
           required: usage || field.required } : field;
         return <FieldInput key={field.id} api={api} siteId={site.id} field={shownField} value={values[field.id] ?? ""}
-          disabled={busy} change={value => change(field.id, value)} multiline={["notes", "remarks"].includes(field.id)}
+          today={today} disabled={busy} change={value => change(field.id, value)} multiline={["notes", "remarks"].includes(field.id) || field.multiline}
+          decimal={meterField || !usage && ["litres", "costPerLitre"].includes(field.id)}
           error={error?.field === field.id ? error.message : undefined} />;
       })}
       <View accessibilityLiveRegion="polite" style={[ui.between, { borderTopWidth: 1, borderColor: color.line, paddingTop: 10 }]}>
@@ -163,7 +169,7 @@ function EntryEditor({ api, site, register, today, form, onGuard, onSaved, cance
       </View>
     </Card>
     {picking && <MachinePicker machines={form.machines} selected={values.machineId ?? ""} select={chooseMachine} close={() => setPicking(false)} />}
-  </Page>;
+  </EntryPage>;
 }
 
 const identityColumns: RegisterColumn[] = [
@@ -183,10 +189,10 @@ const dieselColumns: RegisterColumn[] = [...identityColumns,
 
 export function Machinery({ api, site, register, today, day, selectDay, entry, open, onGuard, onSaved, back }: Context & {
   selectDay: (day: string) => void; entry?: MachineryEntry; open: (entry: MachineryEntry) => void;
-  onGuard: (dirty: boolean, busy: boolean) => void; onSaved: (id: string, date: string) => void; back: () => void;
+  onGuard: (dirty: boolean, busy: boolean) => void; onSaved: (id: string, date: string, another: boolean) => void; back: () => void;
 }) {
   const [search, setSearch] = useState("");
-  if (entry) return <EntryView key={String(entry.id) + ":" + String(entry.editing)} api={api} site={site}
+  if (entry) return <EntryView key={String(entry.id ?? entry.afterSave) + ":" + String(entry.editing)} api={api} site={site}
     register={register} day={day} today={today} entry={entry} open={open} onGuard={onGuard} onSaved={onSaved} back={back} />;
   return <Register api={api} site={site} register={register} day={day} today={today} selectDay={selectDay} open={open}
     search={search} setSearch={setSearch} />;
@@ -226,13 +232,13 @@ function Register({ api, site, register, today, day, selectDay, open, search, se
 
 function EntryView(props: Context & {
   entry: MachineryEntry; open: (entry: MachineryEntry) => void; onGuard: (dirty: boolean, busy: boolean) => void;
-  onSaved: (id: string, date: string) => void; back: () => void;
+  onSaved: (id: string, date: string, another: boolean) => void; back: () => void;
 }) {
   const { api, site, register, day, entry, open } = props;
   const path = api.sitePath(site.id, register + "/entry", day) + (entry.id ? "&id=" + encodeURIComponent(entry.id) : "");
   const { data, loading, error, retry } = useResource<MachineryForm>(api, path);
   if (loading) return <Loading label="Opening entry…" />;
-  if (error) return <Failure message={error} retry={retry} />;
+  if (error) return <Page>{entry.afterSave && <SavedFeedback />}<Failure message={error} retry={retry} /></Page>;
   if (!data) return null;
   if (entry.editing && data.canEdit) return <EntryEditor {...props} form={data} cancel={props.back} />;
   const record = data.record;

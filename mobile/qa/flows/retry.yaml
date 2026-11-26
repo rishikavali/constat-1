@@ -7,6 +7,9 @@ name: Diesel draft, lost save response, correction, and reopen
       SEARCH: Diesel Log
       METRIC: diesel
 - tapOn:
+    id: date-today
+    optional: true
+- tapOn:
     id: register-add
 - tapOn:
     id: machine-select
@@ -19,7 +22,7 @@ name: Diesel draft, lost save response, correction, and reopen
 - tapOn:
     id: entry-field-litres
 - inputText: "57"
-- hideKeyboard
+- runFlow: _dismiss-keyboard.yaml
 - scrollUntilVisible:
     element:
       id: entry-field-costPerLitre
@@ -27,7 +30,7 @@ name: Diesel draft, lost save response, correction, and reopen
 - tapOn:
     id: entry-field-costPerLitre
 - inputText: "103"
-- hideKeyboard
+- runFlow: _dismiss-keyboard.yaml
 - scrollUntilVisible:
     element:
       id: entry-field-meterReading
@@ -35,9 +38,9 @@ name: Diesel draft, lost save response, correction, and reopen
 - tapOn:
     id: entry-field-meterReading
 - inputText: "1320"
-- hideKeyboard
+- runFlow: _dismiss-keyboard.yaml
 - tapOn:
-    id: entry-submit
+    id: entry-submit-another
 - extendedWaitUntil:
     visible: ".*Check your connection and retry.*"
     timeout: 45000
@@ -48,15 +51,16 @@ name: Diesel draft, lost save response, correction, and reopen
     direction: UP
 - assertVisible: "57"
 - assertVisible:
-    id: entry-submit
+    id: entry-submit-another
 - tapOn:
-    id: entry-submit
+    id: entry-submit-another
 - extendedWaitUntil:
     visible: Entry saved.
     timeout: 25000
-- assertVisible: ".*5,871.*"
+- assertNotVisible: '57'
+- assertVisible: '.*${MAESTRO_TODAY}.*'
 - tapOn:
-    id: detail-back
+    id: entry-cancel
 - assertVisible: 1 record
 - tapOn:
     id: register-row-.*
@@ -75,7 +79,7 @@ name: Diesel draft, lost save response, correction, and reopen
     id: entry-field-litres
 - eraseText: 2
 - inputText: "58"
-- hideKeyboard
+- runFlow: _dismiss-keyboard.yaml
 - tapOn:
     id: entry-submit
 - extendedWaitUntil:

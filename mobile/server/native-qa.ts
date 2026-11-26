@@ -20,7 +20,7 @@ const mobile = resolve(__dirname, "..");
 const qaHome = process.env.CONSTAT_NATIVE_QA_HOME ?? "/private/tmp/constat-native-qa";
 const sdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT ?? join(qaHome, "tools/sdk");
 const avdName = "ConStat_Native_QA";
-const simulatorName = "ConStat Native QA";
+const simulatorName = process.env.CONSTAT_QA_SIMULATOR ?? "ConStat Native QA";
 const avdHome = process.env.CONSTAT_QA_AVD_HOME ?? join(qaHome, "avd");
 const java = process.env.JAVA_HOME ?? join(qaHome, "tools/jdk/Contents/Home");
 const maestro = process.env.CONSTAT_MAESTRO_BIN ??
@@ -50,7 +50,9 @@ const standalone = standaloneArg < 0 ? undefined : resolve(args[standaloneArg + 
 const selectedCases = args.flatMap((arg, index) => arg === "--case" ? [args[index + 1] ?? ""] : []);
 const everyday = selectedCases.includes("everyday");
 const dailyFlows = ["configured-attendance", "materials", "work-and-stores", "issues-and-diary", "custom-activity", "standard-attendance"];
-const recordingCases = ["recording", "retry", "roles", "everyday", ...dailyFlows, "material-receipt", platform + "-attachment"];
+const formCases = ["form-validation", "form-repeat", "form-date"];
+const recordingCases = ["recording", ...formCases, "retry", "roles", "everyday", ...dailyFlows,
+  "material-receipt", platform + "-attachment"];
 const shouldRun = (name: string) => !smoke && (!selectedCases.length || selectedCases.includes(name));
 const metroPort = Number(process.env.CONSTAT_QA_METRO_PORT ?? 8097);
 const flowDir = join(mobile, "qa/flows");
@@ -593,7 +595,7 @@ async function main() {
   const stack = await qaStack();
   const android = platform === "android" ? await androidDevice() : undefined;
   const device = android ?? await iosDevice();
-  const fixture = await makeRecordingFixture(stack);
+  const fixture = await makeRecordingFixture(stack, selectedCases.includes("form-date"));
   const server = openApi(stack, fixture);
   const apiPort = await server.started;
   await waitFor("Mobile API", () => waitHttp("http://127.0.0.1:" + apiPort + "/health"));
@@ -640,6 +642,9 @@ async function main() {
       await runFlow(device.id, "resume-site-switch", values);
     }
     if (shouldRun("recording")) await runFlow(device.id, "recording", values);
+    for (const name of formCases) {
+      if (selectedCases.includes(name)) await runFlow(device.id, name, values);
+    }
     if (shouldRun("retry")) {
       server.arm();
       await runFlow(device.id, "retry", values);
@@ -664,10 +669,14 @@ async function main() {
     if (android && (shouldRun("android-attachment") || everyday)) {
       const bill = join(activeRun, "constat-native-qa-bill.pdf");
       writeFileSync(bill, Buffer.from(billPdf(), "base64"), { mode: 0o600 });
-      const target = "/sdcard/Download/constat-native-qa-bill.pdf";
-      android.call(["push", bill, target]);
-      cleanups.push(() => { android.call(["shell", "rm", "-f", target]); });
-      android.call(["shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file://" + target]);
+      const invalid = join(activeRun, "constat-native-qa-invalid.pdf");
+      writeFileSync(invalid, "Disposable invalid PDF", { mode: 0o600 });
+      for (const source of [bill, invalid]) {
+        const target = "/sdcard/Download/" + source.split("/").at(-1);
+        android.call(["push", source, target]);
+        cleanups.push(() => { android.call(["shell", "rm", "-f", target]); });
+        android.call(["shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file://" + target]);
+      }
       await waitFor("The QA PDF in Android Downloads", () => android.call(["shell", "content", "query", "--uri",
         "content://media/external/downloads", "--projection", "_display_name"]).includes("constat-native-qa-bill.pdf"), 12_000);
       await runFlow(device.id, "android-attachment", values);

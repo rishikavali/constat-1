@@ -92,7 +92,7 @@ export type MachineryForm = {
 export type MachinerySave = { id: string; revision: string | null; version: number; values: Record<string, string> };
 export type PreviousClosing = { date: string; closing: number; unit: string } | null;
 
-export type EntryLink = { id?: string; metric: string; editing: boolean; saved?: boolean };
+export type EntryLink = { id?: string; metric: string; editing: boolean; saved?: boolean; afterSave?: string };
 export type RecordRow = RegisterRow & { metric: string; detail?: string; value?: string };
 export type RecordsDay = {
   label: string;

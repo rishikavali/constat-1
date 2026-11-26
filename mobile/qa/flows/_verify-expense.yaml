@@ -3,11 +3,25 @@ appId: ${MAESTRO_APP_ID}
 - extendedWaitUntil:
     visible: PDF bill ready
     timeout: 20000
-- runFlow: _save-record.yaml
-- runFlow:
-    file: _reopen-record.yaml
-    env:
-      COUNT: 1
+- tapOn:
+    id: entry-submit-another
+- extendedWaitUntil:
+    visible: Entry saved.
+    timeout: 25000
+- scrollUntilVisible:
+    element: Choose bill
+    direction: DOWN
+- assertNotVisible: PDF bill ready
+- assertNotVisible: Native QA expense bill
+- tapOn:
+    id: entry-cancel
+- extendedWaitUntil:
+    visible: 1 record
+    timeout: 15000
+- tapOn:
+    id: register-row-.*
+    index: 0
+    point: "15%,50%"
 - assertVisible: '1250\.50?'
 - assertVisible: Native QA expense bill
 - scrollUntilVisible:
