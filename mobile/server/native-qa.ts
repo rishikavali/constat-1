@@ -52,10 +52,11 @@ const everyday = selectedCases.includes("everyday");
 const recovery = selectedCases.includes("draft-recovery");
 const draftMedia = selectedCases.includes("draft-media");
 const draftAccess = selectedCases.includes("draft-access");
+const draftMachineryAccess = selectedCases.includes("draft-machinery-access");
 const dailyFlows = ["configured-attendance", "materials", "work-and-stores", "issues-and-diary", "custom-activity", "standard-attendance"];
 const formCases = ["form-validation", "form-repeat", "form-date"];
 const recordingCases = ["recording", ...formCases, "retry", "roles", "everyday", ...dailyFlows,
-  "material-receipt", "draft-recovery", "draft-media", "draft-access", platform + "-attachment"];
+  "material-receipt", "draft-recovery", "draft-media", "draft-access", "draft-machinery-access", platform + "-attachment"];
 const shouldRun = (name: string) => !smoke && (!selectedCases.length || selectedCases.includes(name));
 const metroPort = Number(process.env.CONSTAT_QA_METRO_PORT ?? 8097);
 const flowDir = join(mobile, "qa/flows");
@@ -760,6 +761,8 @@ async function main() {
       if (changed.error) throw new Error("Could not edit the disposable attendance fixture. " + changed.error.message);
       await launch();
       await runFlow(device.id, "draft-blocked", { ...values, BLOCKED: "This saved record changed.*" });
+    }
+    if (draftAccess || draftMachineryAccess) {
       await runFlow(device.id, "draft-machine-start", values);
       await launch();
       await runFlow(device.id, "draft-machine-resume", values);

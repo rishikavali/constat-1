@@ -12,7 +12,22 @@ appId: ${MAESTRO_APP_ID}
     id: entry-submit
 - tapOn:
     id: draft-discard
-- tapOn: Discard
+- extendedWaitUntil:
+    visible: 'Discard unfinished entry\?'
+    timeout: 8000
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # The iOS alert leaves the underlying Discard action in Maestro's tree.
+      - tapOn:
+          text: '^Discard$'
+          index: 1
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: Discard
 - extendedWaitUntil:
     notVisible: Unfinished entry
     timeout: 10000
