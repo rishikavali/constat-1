@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { AccessibilityInfo, Keyboard, type ScrollView, type TextInput, View } from "react-native";
+import { AccessibilityInfo, Keyboard, Platform, type ScrollView, type TextInput, View } from "react-native";
 import { Check, X } from "lucide-react-native";
 import type { Field } from "../shared/contracts";
 import { Button, Copy, DockSpace, Group, Page, Title, ui, useTheme } from "./ui";
@@ -15,6 +15,7 @@ type Navigation = {
   textBlurred: (id: string) => void;
 };
 const EntryNavigation = createContext<Navigation | null>(null);
+const sheetInset = 12;
 
 function useEntryField(id: string) {
   const navigation = useContext(EntryNavigation);
@@ -102,6 +103,7 @@ export function EntryPage({ children, footer, fields, error, errorField = error?
     </View>
   </View>;
   const page = <Page header={header} footer={footer} scrollRef={scroll} scrollEventThrottle={16}
+    keyboardOffset={heading && Platform.OS === "android" ? sheetInset : 0}
     contentContainerStyle={heading ? { paddingTop: 8 } : undefined}
     onScroll={event => { viewport.current.offset = event.nativeEvent.contentOffset.y; }}
     onLayout={event => {
@@ -116,7 +118,7 @@ export function EntryPage({ children, footer, fields, error, errorField = error?
     textBlurred: id => { if (focused.current === id) focused.current = null; },
   }}>
     <DockSpace.Provider value={0}>
-      {heading ? <View style={[ui.fill, { backgroundColor: color.backdrop, paddingTop: 12 }]}>
+      {heading ? <View style={[ui.fill, { backgroundColor: color.backdrop, paddingTop: sheetInset }]}>
         <View style={[ui.fill, { borderTopLeftRadius: 25, borderTopRightRadius: 25, overflow: "hidden" }]}>{page}</View>
       </View> : page}
     </DockSpace.Provider>

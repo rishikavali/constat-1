@@ -91,7 +91,7 @@ export function DateBar({ day, today, minimum, select, disabled = false }: {
   day: string; today: string; minimum: string | null; select: (day: string) => void; disabled?: boolean;
 }) {
   const color = useTheme();
-  const dayLabel = day === today ? "Today, " + formatDay(day, false) : formatDay(day);
+  const dayLabel = day === today ? (Platform.OS === "ios" ? "Today, " : "") + formatDay(day, false) : formatDay(day);
   return <View style={[ui.row, { gap: 0, borderWidth: 1, borderRadius: 14, borderColor: color.line, backgroundColor: color.surface }]}>
     <Button testID="date-previous" icon={ChevronLeft} kind="text" accessibilityLabel="Previous day" onPress={() => select(shiftDay(day, -1))}
       disabled={disabled || Boolean(minimum && day <= minimum)} />

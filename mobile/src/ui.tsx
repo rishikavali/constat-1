@@ -216,8 +216,9 @@ export function Failure({ message, retry }: { message: string; retry: () => void
   </View>;
 }
 
-export function Page({ children, header, footer, search, pale = false, scrollRef, ...scrollProps }: ScrollViewProps & {
+export function Page({ children, header, footer, search, pale = false, keyboardOffset = 0, scrollRef, ...scrollProps }: ScrollViewProps & {
   children: ReactNode; header?: ReactNode; footer?: ReactNode; search?: ReactNode; pale?: boolean; scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+  keyboardOffset?: number;
 }) {
   const color = useTheme();
   const { top } = useSafeAreaInsets();
@@ -227,7 +228,7 @@ export function Page({ children, header, footer, search, pale = false, scrollRef
   const searchBottom = dock + 8;
   const clearance = dock + (search ? searchHeight + 16 : 0);
   return <KeyboardAvoidingView style={[ui.fill, { backgroundColor: pale ? color.pale : color.background }]}
-    behavior="padding" keyboardVerticalOffset={top + headerHeight}>
+    behavior="padding" keyboardVerticalOffset={top + headerHeight + keyboardOffset}>
     <View style={ui.fill}>
       {header}
       <ScrollView {...scrollProps} ref={scrollRef} style={ui.fill}
