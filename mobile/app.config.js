@@ -24,12 +24,12 @@ module.exports = ({ config }) => {
     ios: {
       ...config.ios,
       bundleIdentifier: staging.applicationId,
-      buildNumber: "3",
+      buildNumber: "4",
     },
     android: {
       ...config.android,
       package: staging.applicationId,
-      versionCode: 3,
+      versionCode: 4,
       adaptiveIcon: {
         foregroundImage: "./assets/staging-icon-foreground.png",
         backgroundColor: "#FFFFFF",
