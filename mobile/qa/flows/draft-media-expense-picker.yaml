@@ -1,6 +1,16 @@
 appId: ${MAESTRO_APP_ID}
 ---
-- runFlow: _expense-form.yaml
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Daily Expenses
+      METRIC: accounts
+- tapOn:
+    id: register-add
+- runFlow:
+    file: _attachment-source.yaml
+    env:
+      SOURCE: files
 - runFlow:
     when:
       platform: Android
