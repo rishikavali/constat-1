@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Keyboard, Text, View } from "react-native";
 import { randomUUID } from "expo-crypto";
-import { Minus, NotebookPen, Plus, ReceiptText } from "lucide-react-native";
+import { Minus, Plus } from "lucide-react-native";
 import type { AttachmentDraft, EntryForm, EntryLink, EntrySave, MaterialMovement, RecordRow, RecordsDay, Site } from "../shared/contracts";
 import { errorMessage, MobileApi, useResource } from "./client";
 import { DateBar, EntryDate, formatDay } from "./dates";
@@ -13,6 +13,8 @@ import { EntryPage, SavedFeedback } from "./entry-form";
 import { FieldInput, displayField, OptionSheet } from "./fields";
 import { AttachmentEditor, pickAttachment, SavedAttachments, type AttachmentSource } from "./recording-media";
 import { DetailLine, matchesRegister, RegisterHeader, RegisterLedger, RegisterSearch } from "./register";
+import { trackingRegisterIcon } from "./tracking-icons";
+import { font } from "./typography";
 import { Button, Copy, Failure, FormActions, Group, Loading, Notice, Page, ScreenLayer, Title, ui, useTheme } from "./ui";
 
 const number = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
@@ -50,7 +52,7 @@ function ledgerSummary(data: RecordsDay, metric: string, row: RecordRow) {
   if (data.materialMovements) return { ...base, supporting: [row.detail, cells.date].filter(Boolean).join(" · "),
     value: cells.type === "Received" && row.value ? "+" + row.value : row.value };
   switch (metric) {
-    case "accounts": return { ...base, icon: ReceiptText, supporting: cells.bill ? "Receipt attached" : cells.date,
+    case "accounts": return { ...base, icon: trackingRegisterIcon(metric), supporting: cells.bill ? "Receipt attached" : cells.date,
       value: base.value?.replace(/\.00$/, "") };
     case "issues": return { ...base, supporting: [cells.assignedTo, cells.due && "Due " + cells.due].filter(Boolean).join(" · "),
       value: cells.status, status: true };
@@ -80,7 +82,7 @@ function Register({ api, site, today, day, metric, label, chooseWorkItem, refres
   const placeholder = metric === "accounts" ? "Search expenses" : metric === "issues" ? "Search issues"
     : metric === "stores" ? "Search items" : metric === "work-log" ? "Search work items" : "Search entries";
   return <Page search={data && <RegisterSearch value={search} change={setSearch} placeholder={placeholder} />}>
-    <RegisterHeader title={data?.label ?? label ?? "Records"}
+    <RegisterHeader title={data?.label ?? label ?? "Records"} metric={metric}
       description={metric.startsWith("custom:") ? data?.description : data ?
         (day === today ? "Today" : formatDay(day, false)) + " · " + data.records.length + (data.records.length === 1 ? " record" : " records") : undefined}
       control={data?.canAdd && !data.materialMovements &&
@@ -92,7 +94,7 @@ function Register({ api, site, today, day, metric, label, chooseWorkItem, refres
     {data && <>
       {data.notice && <Notice>{data.notice}</Notice>}
       {openJournal && <View style={{ alignSelf: "flex-start" }}>
-        <Button testID="register-open-journal" label="Site journal" icon={NotebookPen} onPress={openJournal} />
+        <Button testID="register-open-journal" label="Site journal" icon={trackingRegisterIcon("daily-work-notes")} onPress={openJournal} />
       </View>}
       {data.canAdd && data.materialMovements && <View style={ui.row}>
         <Button testID="register-add" label="Received" icon={Plus} kind="primary" flex onPress={() => create(metric, "Received")} />
@@ -138,21 +140,22 @@ function Entry(props: Props & { entry: RecordingEntry }) {
     {entry.saved && <SavedFeedback />}
     <View style={{ gap: 5 }}>
       <Copy small tone="muted">{formatDay(form.date)}</Copy>
-      <Title>{title ? displayField(title.field, title.value) : form.label}</Title>
+      <Title icon={trackingRegisterIcon(entry.metric)}>{title ? displayField(title.field, title.value) : form.label}</Title>
     </View>
     {value && <View style={{ gap: 2 }}>
       <Copy small tone="muted">Amount</Copy>
-      <Text testID="entry-detail-amount" style={{ color: color.text, fontSize: 41, lineHeight: 49, letterSpacing: -1.3,
-        fontVariant: ["tabular-nums"] }} selectable>{value}</Text>
+      <Text testID="entry-detail-amount" style={[font.semibold, font.tabular,
+        { color: color.text, fontSize: 36, lineHeight: 44, letterSpacing: -0.95 }]} selectable>{value}</Text>
     </View>}
     <Group style={{ paddingHorizontal: 14 }}>
       <DetailLine label="Date" value={formatDay(form.date)} />
-      {core.map(({ field, value }) => <DetailLine key={field.id} wide={field.multiline} testID={"entry-detail-" + field.id}
+      {core.map(({ field, value }) => <DetailLine key={field.id} wide={field.multiline} numeric={field.dataType === "number"}
+        testID={"entry-detail-" + field.id}
         label={field.name + (field.unit && !field.name.includes("(" + field.unit + ")") ? " (" + field.unit + ")" : "")}
         value={displayField(field, value)} />)}
       {form.individualValue && <>
-        <DetailLine label={"Rate / " + form.individualValue.unit} value={money.format(form.individualValue.rate)} />
-        <DetailLine label="Entry value" value={money.format(form.individualValue.value)} />
+        <DetailLine label={"Rate / " + form.individualValue.unit} value={money.format(form.individualValue.rate)} numeric />
+        <DetailLine label="Entry value" value={money.format(form.individualValue.value)} numeric />
       </>}
     </Group>
     <SavedAttachments api={api} attachments={form.attachments} bill={form.attachmentMode === "bill"}
@@ -230,7 +233,7 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
   const localError = !!error?.field && (error.field === "date" || error.field === "attachments" && !!form.attachmentMode ||
     visible.some(field => field.id === error.field));
   const hasFeedback = recovery.storageWarning || recovery.pending && !saving || error && !localError;
-  return <EntryPage fields={visible} error={localError ? error : undefined} siteName={site.name} close={back}
+  return <EntryPage fields={visible} error={localError ? error : undefined} metric={entry.metric} siteName={site.name} close={back}
     heading={entry.id ? metric === "accounts" ? "Edit expense" : form.label : metric === "accounts" ? "New expense" :
       metric === "stores" ? "Record usage" : metric === "work-log" ? "Record work" : metric === "issues" ? "Report issue" : form.label}
     footer={<FormActions save={() => save(false)} saveAnother={repeatable ? () => save(true) : undefined}

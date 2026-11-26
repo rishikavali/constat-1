@@ -2,14 +2,16 @@ import { useState, type ReactNode } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react-native";
 import type { RegisterRow } from "../shared/contracts";
+import { trackingRegisterIcon } from "./tracking-icons";
+import { font } from "./typography";
 import { Button, Copy, Group, SearchInput, Title, ui, useTheme } from "./ui";
 
-export function RegisterHeader({ title, description, control }: {
-  title: string; description?: string; control?: ReactNode;
+export function RegisterHeader({ title, metric, description, control }: {
+  title: string; metric: string; description?: string; control?: ReactNode;
 }) {
   return <View style={{ gap: 2 }}>
     <View style={ui.between}>
-      <View style={ui.fill}><Title>{title}</Title></View>
+      <View style={ui.fill}><Title icon={trackingRegisterIcon(metric)}>{title}</Title></View>
       {control}
     </View>
     {!!description && <Copy tone="muted" small>{description}</Copy>}
@@ -27,12 +29,15 @@ export function matchesRegister(row: RegisterRow, search: string) {
   return search.trim().toLocaleLowerCase().split(/\s+/).every(term => text.includes(term));
 }
 
-export function DetailLine({ label, value, wide, testID }: { label: string; value: string; wide?: boolean; testID?: string }) {
+export function DetailLine({ label, value, wide, numeric, testID }: {
+  label: string; value: string; wide?: boolean; numeric?: boolean; testID?: string;
+}) {
   const color = useTheme();
   const stacked = wide || value.length > 68 || value.includes("\n");
   return <View style={[stacked ? { gap: 2 } : ui.between, styles.detail, { borderColor: color.line }]}>
     <Text style={[ui.small, { color: color.muted, flexShrink: 1 }]}>{label}</Text>
-    <Text testID={testID} style={[ui.copy, !stacked && { flexShrink: 1, maxWidth: "64%", textAlign: "right" }, { color: color.text }]} selectable>
+    <Text testID={testID} style={[ui.copy, numeric && font.tabular, !stacked && { flexShrink: 1, maxWidth: "64%", textAlign: "right" },
+      { color: color.text }]} selectable>
       {value || "—"}
     </Text>
   </View>;
@@ -73,14 +78,14 @@ export function RegisterLedger<Row extends RegisterRow>({
       return <Pressable key={row.id} testID={"register-row-" + row.id} accessibilityRole="button"
         onPress={() => { Keyboard.dismiss(); onOpen(row); }}
         style={({ pressed }) => [ui.between, styles.row, { borderColor: color.line, backgroundColor: pressed ? color.hover : color.surface }]}>
-        {Icon && <Icon color={color.text} size={23} strokeWidth={1.65} />}
+        {Icon && <Icon color={color.text} size={23} />}
         <View style={styles.identity}>
-          <Text style={[ui.copy, { color: color.text, fontWeight: "600" }]}>{title}</Text>
+          <Text style={[ui.copy, font.semibold, { color: color.text }]}>{title}</Text>
           {!!supporting && <Text numberOfLines={2} style={[ui.small, { color: color.muted }]}>{supporting}</Text>}
           {!!note && <Text numberOfLines={2} style={[ui.small, { color: color.muted }]}>{note}</Text>}
         </View>
         {!!value && <View style={{ minWidth: 0, maxWidth: "44%" }}>
-          <Text style={[ui.copy, { color: tone, textAlign: "right", fontWeight: "600", fontVariant: ["tabular-nums"] }]}>{value}</Text>
+          <Text style={[ui.copy, font.semibold, font.tabular, { color: tone, textAlign: "right" }]}>{value}</Text>
         </View>}
       </Pressable>;
     })}

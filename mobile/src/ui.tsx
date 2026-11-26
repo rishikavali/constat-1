@@ -6,6 +6,7 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Search, X, type LucideIcon } from "lucide-react-native";
+import { font } from "./typography";
 
 export const palettes = {
   light: {
@@ -73,12 +74,13 @@ export const ui = StyleSheet.create({
   between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   wrap: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   stack: { gap: 6 },
-  title: { fontSize: 31, lineHeight: 36, fontWeight: "700", letterSpacing: -0.9 },
-  heading: { fontSize: 18, lineHeight: 24, fontWeight: "600", letterSpacing: -0.28 },
-  label: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
-  copy: { fontSize: 16, lineHeight: 22 },
-  small: { fontSize: 14, lineHeight: 19 },
-  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 11, minHeight: 46, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16, lineHeight: 22 },
+  title: { ...(Platform.OS === "android" ? font.bold : font.semibold), fontSize: 26, lineHeight: 34, letterSpacing: -0.91 },
+  heading: { ...font.bold, fontSize: 17, lineHeight: 23, letterSpacing: -0.2 },
+  label: { ...font.medium, fontSize: 14, lineHeight: 20 },
+  copy: { ...font.regular, fontSize: 15, lineHeight: 22 },
+  small: { ...font.regular, fontSize: 14, lineHeight: 20 },
+  input: { ...font.regular, borderWidth: StyleSheet.hairlineWidth, borderRadius: 11, minHeight: 46,
+    paddingHorizontal: 12, paddingVertical: 8, fontSize: 16, lineHeight: 22 },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 12, gap: 10 },
   group: { borderRadius: 16, overflow: "hidden" },
   rule: { borderTopWidth: StyleSheet.hairlineWidth },
@@ -100,9 +102,13 @@ export function Copy({ children, tone = "normal", small = false }: {
   </Text>;
 }
 
-export function Title({ children, small = false }: { children: ReactNode; small?: boolean }) {
+export function Title({ children, small = false, icon: Icon, numeric }: {
+  children: ReactNode; small?: boolean; icon?: LucideIcon; numeric?: boolean;
+}) {
   const color = useTheme();
-  return <Text accessibilityRole="header" style={[small ? ui.heading : ui.title, { color: color.text }]}>{children}</Text>;
+  const heading = <Text accessibilityRole="header"
+    style={[small ? ui.heading : ui.title, numeric && font.tabular, Icon && { flexShrink: 1 }, { color: color.text }]}>{children}</Text>;
+  return Icon ? <View style={ui.row}><Icon size={small ? 17 : 20} aria-hidden color={color.text} />{heading}</View> : heading;
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -141,9 +147,9 @@ export function Button({
       opacity: disabled ? 0.52 : pressed && filled ? 0.82 : 1,
     }]}>
     {Icon && <Icon size={label ? 16 : 18} strokeWidth={2} color={ink} />}
-    {label !== undefined && <Text textBreakStrategy={labelMinWidth ? "simple" : undefined} style={[ui.label, {
+    {label !== undefined && <Text textBreakStrategy={labelMinWidth ? "simple" : undefined} style={[ui.label, !leading && font.semibold, {
       color: ink, flexShrink: 1, flexGrow: leading && TrailingIcon ? 1 : 0,
-      textAlign: leading ? "left" : "center", fontWeight: leading ? "400" : "600", minWidth: labelMinWidth,
+      textAlign: leading ? "left" : "center", minWidth: labelMinWidth,
     }]}>{label}</Text>}
     {TrailingIcon && <TrailingIcon size={15} strokeWidth={2} color={ink} />}
   </Pressable>;
@@ -165,7 +171,7 @@ export function SearchInput({ value, change, placeholder, label, testID, floatin
       autoCapitalize="none" autoCorrect={false} placeholderTextColor={color.muted} returnKeyType="search"
       keyboardAppearance={color.mode === "dark" ? "dark" : "light"} accessibilityRole="search"
       onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-      style={{ flex: 1, minWidth: 0, minHeight: 42, paddingRight: value ? 0 : 10, paddingVertical: 8,
+      style={{ ...font.regular, flex: 1, minWidth: 0, minHeight: 42, paddingRight: value ? 0 : 10, paddingVertical: 8,
         fontSize: 15, lineHeight: 20, color: color.text }} />
     {!!value && <Button testID={testID && testID + "-clear"} icon={X} kind="text" subdued accessibilityLabel="Clear search" onPress={() => change("")} />}
   </View>;

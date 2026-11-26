@@ -27,7 +27,7 @@ export function ReferenceList({ api, site, metric, today }: { api: MobileApi; si
   return <Page search={result.data && <RegisterSearch value={search} change={setSearch} placeholder={
     machines ? "Search machines…" : metric.id === "employees" ? "Search employees…" : "Search records…"
   } />}>
-    <RegisterHeader title={metric.name} description="Reference list" control={datePicker} />
+    <RegisterHeader title={metric.name} metric={metric.id} description="Reference list" control={datePicker} />
     {site.readOnly && <Notice>This site is read-only. Saved records are available.</Notice>}
     {result.loading && <Loading label="Loading the reference list…" />}
     {result.error && <Failure message={result.error} retry={result.retry} />}
@@ -46,7 +46,8 @@ export function ReferenceList({ api, site, metric, today }: { api: MobileApi; si
     </>}
     {detail && <Sheet title={detail.row.title} closeID="record-detail-close" close={() => setDetail(undefined)}>
       <Group style={{ paddingHorizontal: 12 }}>
-        {detail.columns.map(column => <DetailLine key={column.key} label={column.label} value={detail.row.cells[column.key] || "—"} />)}
+        {detail.columns.map(column => <DetailLine key={column.key} label={column.label} numeric={column.numeric}
+          value={detail.row.cells[column.key] || "—"} />)}
       </Group>
     </Sheet>}
     {selectPeriod && <Sheet title="Date range" close={() => setSelectPeriod(false)}>

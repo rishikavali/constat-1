@@ -1,21 +1,16 @@
 import { useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import {
-  Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Coins, Construction, Ellipsis, FileText, HardHat, Layers,
-  List, LockKeyhole, NotebookPen, Pin, PinOff, Plus, SlidersHorizontal, UserRound, Users, type LucideIcon,
-} from "lucide-react-native";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, List, LockKeyhole, Pin, PinOff, Plus, UserRound } from "lucide-react-native";
 import type { Metric, MetricGroup, Site } from "../shared/contracts";
 import { usePinnedRegisters } from "./pinned-registers";
+import { trackingGroupIcon, trackingRegisterIcon } from "./tracking-icons";
+import { font } from "./typography";
 import { Button, Copy, Failure, Group, Loading, Page, SearchInput, Sheet, Title, ui, useChrome, useSelectionFeedback, useTheme } from "./ui";
 
 export type Section = "on-site" | "registers" | "account";
 
-const groupIcons: Record<string, LucideIcon> = {
-  Machinery: Construction, Attendance: Users, Materials: Layers, Accounts: Coins,
-  "Daily Work": FileText, "Work Diary": NotebookPen, "Site Operations": ClipboardList,
-};
 const tabs = [
-  { id: "on-site", label: "On site", icon: HardHat, testID: "navigation-on-site" },
+  { id: "on-site", label: "On site", icon: trackingRegisterIcon("on-site"), testID: "navigation-on-site" },
   { id: "registers", label: "Registers", icon: List, testID: "navigation-open" },
   { id: "account", label: "Account", icon: UserRound, testID: "account-open" },
 ] as const;
@@ -34,8 +29,8 @@ export function SectionTabs({ active, select, disabled, quick }: {
       return <Pressable key={id} testID={testID} accessibilityRole="tab" accessibilityLabel={label}
         disabled={disabled} accessibilityState={{ selected, disabled }} onPress={() => { Keyboard.dismiss(); select?.(id); }}
         style={({ pressed }) => [styles.tab, { backgroundColor: pressed || selected ? color.tab : "transparent" }]}>
-        <Icon size={20} color={ink} strokeWidth={selected ? 2.5 : 1.7} />
-        <Text style={{ fontSize: 11, lineHeight: 15, color: ink, textAlign: "center", fontWeight: selected ? "700" : "500" }}>{label}</Text>
+        <Icon size={20} color={ink} strokeWidth={id === "on-site" ? 2 : selected ? 2.5 : 1.7} />
+        <Text style={[selected ? font.bold : font.medium, { fontSize: 11, lineHeight: 15, color: ink, textAlign: "center" }]}>{label}</Text>
       </Pressable>;
     })}
     </View>
@@ -65,7 +60,7 @@ export function SiteHeader({ site, choose, back, loading, detailTitle, backID }:
   return <View style={[ui.row, styles.context, { backgroundColor: color.background },
     stacked && { flexDirection: "column", alignItems: "stretch", gap: 3 }]}>
     {back ? <BackButton back={back} testID={backID} /> : <View style={[styles.siteNames, stacked && { flex: 0 }]}>
-      <Text style={[ui.heading, { color: color.text, fontWeight: "800", letterSpacing: -0.5 }]}>ConStat</Text>
+      <Text style={[styles.wordmark, { color: color.text }]}>ConStat</Text>
       {!!site?.companyName && <Text numberOfLines={2} style={[ui.small, { color: color.muted }]}>{site.companyName}</Text>}
     </View>}
     <Pressable testID="site-switcher" accessibilityRole="button" disabled={!site || !choose}
@@ -76,7 +71,7 @@ export function SiteHeader({ site, choose, back, loading, detailTitle, backID }:
         stacked && { maxWidth: "100%", alignSelf: "flex-start" }]}>
       {back ? <View style={styles.siteNames}>
         <Text numberOfLines={2} style={[ui.label, { color: color.text, textAlign: "center" }]}>{detailTitle ?? siteLabel}</Text>
-        {!!site?.companyName && <Text numberOfLines={1} style={{ fontSize: 12, color: color.muted, textAlign: "center" }}>
+        {!!site?.companyName && <Text numberOfLines={1} style={[font.regular, { fontSize: 12, color: color.muted, textAlign: "center" }]}>
           {detailTitle ? siteLabel + " · " : ""}{site.companyName}
         </Text>}
       </View> : <Text numberOfLines={2} style={[ui.label, { color: color.text, flexShrink: 1 }]}>{siteLabel}</Text>}
@@ -143,9 +138,8 @@ export function RegisterDirectory({ active, groups, loading, error, retry, openM
       (groupMatches || metric.name.toLocaleLowerCase().includes(query)));
     return metrics.length ? [{ ...group, metrics }] : [];
   }) ?? [];
-  const permitted = groups?.flatMap(group => group.metrics.filter(metric => metric.screen !== "later")
-    .map(metric => ({ metric, Icon: groupIcons[group.id] ?? SlidersHorizontal }))) ?? [];
-  const pinned = pins.ids.flatMap(id => permitted.filter(item => item.metric.id === id));
+  const permitted = groups?.flatMap(group => group.metrics.filter(metric => metric.screen !== "later")) ?? [];
+  const pinned = pins.ids.flatMap(id => permitted.filter(metric => metric.id === id));
   const toggle = (id: string) => { void pins.toggle(id).then(changed => { if (changed) feedback(); }); };
   const launch = (metric: Metric) => { Keyboard.dismiss(); openMetric(metric); };
   return <Page search={<SearchInput testID="navigation-search" value={search}
@@ -161,16 +155,19 @@ export function RegisterDirectory({ active, groups, loading, error, retry, openM
     {!query && pinned.length > 0 && <View style={{ gap: 8 }}>
       <Title small>Pinned</Title>
       <View style={ui.wrap}>
-        {pinned.map(({ metric, Icon }) => <Group key={metric.id} style={[ui.row, { flexBasis: fontScale > 1.3 ? "100%" : "47%", flexGrow: 1, gap: 0 }]}>
-          <Pressable testID={"pinned-register-" + metric.id} accessibilityRole="button" onPress={() => launch(metric)}
-            style={({ pressed }) => [ui.fill, { minHeight: 68, gap: 6, justifyContent: "center", padding: 11,
-              backgroundColor: pressed ? color.hover : color.surface }]}>
-            <Icon size={21} color={color.text} strokeWidth={1.7} />
-            <Text style={[ui.label, { color: color.text }]}>{metric.name}</Text>
-          </Pressable>
-          <View style={{ alignSelf: "flex-start" }}><Button compact kind="text" icon={PinOff} disabled={pins.disabled}
-            accessibilityLabel={"Unpin " + metric.name} onPress={() => toggle(metric.id)} /></View>
-        </Group>)}
+        {pinned.map(metric => {
+          const Icon = trackingRegisterIcon(metric.id);
+          return <Group key={metric.id} style={[ui.row, { flexBasis: fontScale > 1.3 ? "100%" : "47%", flexGrow: 1, gap: 0 }]}>
+            <Pressable testID={"pinned-register-" + metric.id} accessibilityRole="button" onPress={() => launch(metric)}
+              style={({ pressed }) => [ui.fill, { minHeight: 68, gap: 6, justifyContent: "center", padding: 11,
+                backgroundColor: pressed ? color.hover : color.surface }]}>
+              <Icon size={21} color={color.text} />
+              <Text style={[ui.label, { color: color.text }]}>{metric.name}</Text>
+            </Pressable>
+            <View style={{ alignSelf: "flex-start" }}><Button compact kind="text" icon={PinOff} disabled={pins.disabled}
+              accessibilityLabel={"Unpin " + metric.name} onPress={() => toggle(metric.id)} /></View>
+          </Group>;
+        })}
       </View>
     </View>}
     {groups && !navigation.length && <Copy tone="muted">{query ? "No matching registers." : "No tracking access assigned."}</Copy>}
@@ -179,15 +176,15 @@ export function RegisterDirectory({ active, groups, loading, error, retry, openM
       {navigation.map((group, index) => {
         const open = query ? (searchExpanded[group.id] ?? true)
           : (expanded[group.id] ?? group.metrics.some(metric => metric.id === active));
-        const Icon = groupIcons[group.id] ?? SlidersHorizontal;
+        const Icon = trackingGroupIcon(group.id);
         const Chevron = open ? ChevronDown : ChevronRight;
         return <View key={group.id} style={[index > 0 && ui.rule, { borderColor: color.line }]}>
           <Pressable testID={"navigation-group-" + group.id} accessibilityRole="button" accessibilityState={{ expanded: open }}
             onPress={() => (query ? setSearchExpanded : setExpanded)(state => ({ ...state, [group.id]: !open }))}
             style={({ pressed }) => [ui.row, styles.group, { backgroundColor: pressed ? color.hover : "transparent" }]}>
-            <Icon size={24} color={color.text} strokeWidth={1.7} />
+            <Icon size={24} color={color.text} />
             <View style={styles.siteNames}>
-              <Text style={[ui.copy, { color: color.text, fontWeight: "700" }]}>{group.name}</Text>
+              <Text style={[ui.copy, font.semibold, { color: color.text }]}>{group.name}</Text>
               {!open && <Text numberOfLines={fontScale > 1.35 ? 2 : 1} style={[ui.small, { color: color.muted }]}>
                 {group.metrics.map(metric => metric.name).join(" · ")}
               </Text>}
@@ -195,28 +192,33 @@ export function RegisterDirectory({ active, groups, loading, error, retry, openM
             <Chevron size={17} color={color.muted} />
           </Pressable>
           {open && <View style={{ paddingLeft: 14, paddingRight: 5 }}>
-            {group.metrics.map(metric => <View key={metric.id} style={[ui.between, ui.rule, { borderColor: color.line }]}>
-              <Pressable testID={"navigation-metric-" + metric.id}
-              accessibilityRole="button" accessibilityState={{ selected: metric.id === active }}
-              onPress={() => launch(metric)}
-              style={({ pressed }) => [ui.between, styles.register, { flex: 1,
-                backgroundColor: pressed ? color.hover : "transparent" }]}>
-              <Text style={[ui.copy, { flex: 1, color: color.text, fontWeight: metric.id === active ? "700" : "400" }]}>{metric.name}</Text>
-              <ChevronRight size={15} color={color.muted} />
-              </Pressable>
-              <Button testID={"pin-register-" + metric.id} icon={pins.ids.includes(metric.id) ? PinOff : Pin} kind="text"
-                accessibilityLabel={(pins.ids.includes(metric.id) ? "Unpin " : "Pin ") + metric.name}
-                disabled={pins.disabled} onPress={() => toggle(metric.id)} />
-            </View>)}
+            {group.metrics.map(metric => {
+              const MetricIcon = trackingRegisterIcon(metric.id);
+              const isActive = metric.id === active;
+              return <View key={metric.id} style={[ui.between, ui.rule, { borderColor: color.line }]}>
+                <Pressable testID={"navigation-metric-" + metric.id}
+                  accessibilityRole="button" accessibilityState={{ selected: isActive }}
+                  onPress={() => launch(metric)}
+                  style={({ pressed }) => [ui.row, styles.register, { flex: 1,
+                    backgroundColor: pressed ? color.hover : "transparent" }]}>
+                  <MetricIcon size={17} color={color.text} />
+                  <Text style={[ui.copy, isActive ? font.semibold : font.medium, { flex: 1, color: color.text }]}>{metric.name}</Text>
+                  <ChevronRight size={15} color={color.muted} />
+                </Pressable>
+                <Button testID={"pin-register-" + metric.id} icon={pins.ids.includes(metric.id) ? PinOff : Pin} kind="text"
+                  accessibilityLabel={(pins.ids.includes(metric.id) ? "Unpin " : "Pin ") + metric.name}
+                  disabled={pins.disabled} onPress={() => toggle(metric.id)} />
+              </View>;
+            })}
           </View>}
         </View>;
       })}
     </Group>
     {managing && <Sheet title="Pinned registers" close={() => setManaging(false)}>
       {pins.error && <Copy small tone="error">{pins.error}</Copy>}
-      <Group>{permitted.map(({ metric, Icon }, index) => <View key={metric.id}
+      <Group>{permitted.map((metric, index) => <View key={metric.id}
         style={[index > 0 && ui.rule, { borderColor: color.line, paddingHorizontal: 8 }]}>
-        <Button testID={"manage-pin-" + metric.id} label={metric.name} icon={Icon}
+        <Button testID={"manage-pin-" + metric.id} label={metric.name} icon={trackingRegisterIcon(metric.id)}
           trailingIcon={pins.ids.includes(metric.id) ? PinOff : Pin}
           kind="text" leading disabled={pins.disabled} onPress={() => toggle(metric.id)}
           accessibilityLabel={(pins.ids.includes(metric.id) ? "Unpin " : "Pin ") + metric.name} />
@@ -234,6 +236,7 @@ const styles = StyleSheet.create({
   siteControl: { maxWidth: "48%", minHeight: 44, borderWidth: StyleSheet.hairlineWidth, borderRadius: 23, paddingHorizontal: 11, paddingVertical: 6, gap: 4 },
   contextDetail: { flex: 1, minHeight: 44, paddingVertical: 5, justifyContent: "center" },
   siteNames: { flex: 1, minWidth: 0, gap: 1 },
+  wordmark: { fontSize: 18, lineHeight: 24, fontWeight: "800", letterSpacing: -0.5 },
   siteOption: { minHeight: 56, paddingVertical: 8, paddingHorizontal: 10, borderBottomWidth: 1 },
   group: { minHeight: 53, gap: 13, paddingVertical: 7, paddingHorizontal: 12 },
   register: { minHeight: 44, paddingVertical: 5, paddingRight: 4 },

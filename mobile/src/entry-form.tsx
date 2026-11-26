@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AccessibilityInfo, Keyboard, Platform, type ScrollView, type TextInput, View } from "react-native";
 import { Check, X } from "lucide-react-native";
 import type { Field } from "../shared/contracts";
+import { trackingRegisterIcon } from "./tracking-icons";
 import { Button, Copy, DockSpace, Group, Page, Title, ui, useTheme } from "./ui";
 
 type Anchor = ComponentRef<typeof View>;
@@ -39,10 +40,10 @@ export function EntryControl({ id, children }: { id: string; children: (field: R
   return children(useEntryField(id));
 }
 
-export function EntryPage({ children, footer, fields, error, errorField = error?.field, heading, siteName, close }: {
+export function EntryPage({ children, footer, fields, error, errorField = error?.field, heading, metric, siteName, close }: {
   children: ReactNode; footer: ReactNode; fields: readonly Field[];
   error?: { message: string; field?: string }; errorField?: string;
-  heading?: string; siteName?: string; close?: () => void;
+  heading?: string; metric?: string; siteName?: string; close?: () => void;
 }) {
   const color = useTheme();
   const anchors = useRef(new Map<string, Anchor>());
@@ -98,7 +99,10 @@ export function EntryPage({ children, footer, fields, error, errorField = error?
   const header = heading && <View style={{ paddingTop: 8, paddingBottom: 3, paddingHorizontal: 16, gap: 6 }}>
     <View aria-hidden style={{ width: 35, height: 4, borderRadius: 2, backgroundColor: color.frame, alignSelf: "center" }} />
     <View style={[ui.between, { alignItems: "flex-start" }]}>
-      <View style={[ui.fill, { gap: 2 }]}><Title>{heading}</Title>{siteName && <Copy tone="muted" small>{siteName}</Copy>}</View>
+      <View style={[ui.fill, { gap: 2 }]}>
+        <Title icon={metric ? trackingRegisterIcon(metric) : undefined}>{heading}</Title>
+        {siteName && <Copy tone="muted" small>{siteName}</Copy>}
+      </View>
       {close && <Button testID="entry-cancel" accessibilityLabel="Close entry" icon={X} pill onPress={close} />}
     </View>
   </View>;

@@ -1,11 +1,15 @@
 import { useCallback, useContext, useRef, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
-import { ChevronRight, NotebookPen } from "lucide-react-native";
+import { ChevronRight } from "lucide-react-native";
 import type { JournalEntry, JournalPage, Site } from "../shared/contracts";
 import { errorMessage, useResource, type MobileApi } from "./client";
 import { formatDay } from "./dates";
 import { JournalThumbnail } from "./recording-media";
+import { trackingRegisterIcon } from "./tracking-icons";
+import { font } from "./typography";
 import { Button, Copy, DockSpace, Failure, Group, Loading, Title, ui, useTheme } from "./ui";
+
+const DiaryIcon = trackingRegisterIcon("daily-work-notes");
 
 export function JournalCard({ api, site, entry, today, showPhoto, open }: {
   api: MobileApi; site: Site; entry: JournalEntry; today: string; showPhoto: boolean; open: () => void;
@@ -20,9 +24,9 @@ export function JournalCard({ api, site, entry, today, showPhoto, open }: {
       onPress={open} style={({ pressed }) => ({ backgroundColor: pressed ? color.hover : color.surface })}>
       {entry.photo && <JournalThumbnail api={api} site={site} entry={entry} visible={showPhoto} />}
       <View style={[ui.between, { padding: 12, minHeight: 56 }]}>
-        {!entry.photo && <NotebookPen size={22} strokeWidth={1.6} color={color.muted} />}
+        {!entry.photo && <DiaryIcon size={22} color={color.muted} />}
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text numberOfLines={entry.photo ? 2 : 3} style={[ui.copy, { color: color.text, fontWeight: "600" }]}>{title}</Text>
+          <Text numberOfLines={entry.photo ? 2 : 3} style={[ui.copy, font.semibold, { color: color.text }]}>{title}</Text>
           <Copy tone="muted" small>{caption}</Copy>
         </View>
         <ChevronRight size={17} color={color.muted} />
@@ -75,7 +79,7 @@ export function SiteJournal({ api, site, today, enabled, refresh, open }: {
     initialNumToRender={4} maxToRenderPerBatch={4} windowSize={5}
     onViewableItemsChanged={onVisible} viewabilityConfig={viewability}
     onEndReached={() => { if (!pageError) void more(); }} onEndReachedThreshold={0.5}
-    ListHeaderComponent={<Title>Site journal</Title>}
+    ListHeaderComponent={<Title icon={DiaryIcon}>Site journal</Title>}
     ListEmptyComponent={result.loading ? <Loading label="Loading the site journal…" /> : result.error ?
       <Failure message={result.error} retry={result.retry} /> : <Copy tone="muted">No journal entries for this site.</Copy>}
     ListFooterComponent={pageError ? <Failure message={pageError} retry={() => void more()} /> :

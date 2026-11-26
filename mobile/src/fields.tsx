@@ -5,6 +5,7 @@ import type { Field, ReferenceItem } from "../shared/contracts";
 import { MobileApi, useResource } from "./client";
 import { DateChoice, formatDay } from "./dates";
 import { EntryControl } from "./entry-form";
+import { font } from "./typography";
 import { Button, Copy, Failure, FieldLabel, Loading, SearchInput, Sheet, ui, useTheme } from "./ui";
 
 type Option = NonNullable<Field["options"]>[number];
@@ -37,7 +38,7 @@ function ChoiceList({ options, selected, select, search }: {
       onPress={() => select(option)} style={({ pressed }) => [{ minHeight: 48, justifyContent: "center", borderBottomWidth: 1,
         paddingVertical: 7, paddingHorizontal: 8, borderColor: color.line,
         backgroundColor: pressed || option.id === selected ? color.pale : color.surface }]}>
-      <Text style={[ui.copy, { color: color.text, fontWeight: "600" }]}>{option.label}</Text>
+      <Text style={[ui.copy, font.semibold, { color: color.text }]}>{option.label}</Text>
       {!!option.detail && <Copy tone="muted" small>{option.detail}</Copy>}
     </Pressable>)}
   </>;
@@ -129,9 +130,10 @@ export function FieldInput({ api, siteId, field, value, disabled, change, error,
       returnKeyType={multi ? undefined : navigation.returnKeyType}
       submitBehavior={multi ? "newline" : navigation.onSubmitEditing ? "submit" : "blurAndSubmit"}
       onSubmitEditing={multi ? undefined : navigation.onSubmitEditing}
-      style={[ui.input, { minHeight: multi ? 70 : 44, textAlignVertical: multi ? "top" : "center", borderColor,
-        color: color.text, backgroundColor: disabledInput ? color.soft : color.surface },
-      prominent && { fontSize: 26, lineHeight: 33, fontVariant: ["tabular-nums"] },
+      style={[ui.input, field.dataType === "number" && font.tabular,
+        { minHeight: multi ? 70 : 44, textAlignVertical: multi ? "top" : "center", borderColor,
+          color: color.text, backgroundColor: disabledInput ? color.soft : color.surface },
+        prominent && { fontSize: 26, lineHeight: 33 },
       !!unit && { flex: 1, minWidth: 0, borderWidth: 0 }]} />
       {!!unit && !prefix && <View style={{ maxWidth: "40%", justifyContent: "center", backgroundColor: color.pale, paddingHorizontal: 10 }}>
         <Copy small tone="muted">{unit}</Copy>

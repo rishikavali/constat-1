@@ -14,6 +14,7 @@ import type { DraftStorage } from "./draft-storage";
 import { EntryControl, EntryPage, SavedFeedback } from "./entry-form";
 import { displayField, FieldInput } from "./fields";
 import { DetailLine, matchesRegister, RegisterHeader, RegisterLedger, RegisterSearch } from "./register";
+import { trackingRegisterIcon } from "./tracking-icons";
 import { Button, Copy, Failure, FieldLabel, FormActions, Group, Loading, Notice, Page, ScreenLayer, SearchInput, Sheet, Title, ui, useTheme } from "./ui";
 
 export type MachineryEntry = { id?: string; editing: boolean; justSaved?: boolean; afterSave?: string; draft?: EntryDraft };
@@ -133,7 +134,7 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
   const localError = !!fieldError && (fieldError === "date" || fieldError === "unit" && manualUnit ||
     fieldError === "machineId" && form.machineField || fields.some(field => field.id === fieldError));
   const hasFeedback = recovery.storageWarning || recovery.pending && !saving || error && !localError;
-  return <EntryPage fields={fields} error={localError ? error : undefined} errorField={fieldError}
+  return <EntryPage fields={fields} error={localError ? error : undefined} errorField={fieldError} metric={register}
     close={cancel} siteName={site.name} heading={form.record ? "Edit diesel entry" : usage ? "Record usage" : "Record diesel"}
     footer={<FormActions save={() => save(false)} saveAnother={form.record ? undefined : () => save(true)} busy={saving}
     label={form.record ? "Save changes" : usage ? "Save usage" : "Save diesel"}
@@ -152,7 +153,7 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
         <FieldLabel required>Machine</FieldLabel>
         <Button testID="machine-select" label={machineName ?? "Select machine"} disabled={busy || !form.machines.length}
           ref={attachControl} invalid={fieldError === "machineId"} accessibilityLabel={machineName ? "Machine, " + machineName : "Machine"}
-          leading trailingIcon={ChevronDown}
+          leading icon={trackingRegisterIcon("machinery")} trailingIcon={ChevronDown}
           onPress={() => { Keyboard.dismiss(); setPicking(true); }} />
         {(machine || originalMachine) && <Copy small tone="muted">
           {[machine?.type || originalMachine?.type, unit].filter(Boolean).join(" · ")}
@@ -181,7 +182,7 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
       })}
       <View accessibilityLiveRegion="polite" style={[ui.between, { backgroundColor: color.pale, padding: 10, borderRadius: 7 }]}>
         <Copy>{usage ? "Calculated usage" : "Total amount"}</Copy>
-        <Title small>{usage ? measure(unit ? result : null, unitText(unit)) : result === null ? "—" : money.format(result)}</Title>
+        <Title small numeric>{usage ? measure(unit ? result : null, unitText(unit)) : result === null ? "—" : money.format(result)}</Title>
       </View>
     </Group>
     {picking && <MachinePicker machines={form.machines} selected={values.machineId ?? ""} select={chooseMachine} close={() => setPicking(false)} />}
@@ -220,7 +221,7 @@ function Register({ api, site, register, today, day, selectDay, open, search, se
     },
   }));
   return <Page search={data && <RegisterSearch value={search} change={setSearch} placeholder="Search machines" />}>
-    <RegisterHeader title={data?.label ?? (usage ? "Machinery Usage" : "Diesel Log")}
+    <RegisterHeader title={data?.label ?? (usage ? "Machinery Usage" : "Diesel Log")} metric={register}
       control={data?.canAdd && <Button testID="register-add" icon={Plus} pill accessibilityLabel="Record entry"
         kind="primary" onPress={() => open({ editing: true })} />} />
     <DateBar day={day} today={today} minimum={site.earliestDay} select={selectDay} />
@@ -265,10 +266,12 @@ function EntryView(props: Context & {
       <DetailLine label="Date" value={formatDay(data.date)} />
       {!!record.type && <DetailLine label="Machine type" value={record.type} />}
       {!!record.recordedName && <Copy tone="muted" small>Recorded as {record.recordedName}</Copy>}
-      <DetailLine label={usage ? "Usage" : "Diesel filled"} value={record.quantity === null ? record.status ?? "—" : measure(record.quantity, record.unit)} />
-      {record.amount != null && <DetailLine label="Total amount" value={money.format(record.amount)} />}
+      <DetailLine label={usage ? "Usage" : "Diesel filled"} numeric={record.quantity !== null}
+        value={record.quantity === null ? record.status ?? "—" : measure(record.quantity, record.unit)} />
+      {record.amount != null && <DetailLine label="Total amount" value={money.format(record.amount)} numeric />}
       {data.details.filter(({ field }) => usage || field.id !== "litres").map(({ field, value }) =>
-        <DetailLine key={field.id} label={field.name + (field.unit ? " (" + field.unit + ")" : "")} value={displayField(field, value)} />)}
+        <DetailLine key={field.id} label={field.name + (field.unit ? " (" + field.unit + ")" : "")}
+          value={displayField(field, value)} numeric={field.dataType === "number"} />)}
       {data.notice && <Copy tone="muted">{data.notice}</Copy>}
   </>;
   if (entry.editing) return <Page><Title>{record.name}</Title>{detail}</Page>;

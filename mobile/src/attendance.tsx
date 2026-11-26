@@ -13,6 +13,8 @@ import { EntryControl, EntryPage } from "./entry-form";
 import { displayField, FieldInput } from "./fields";
 import { BackButton } from "./navigation";
 import { DetailLine, matchesRegister, RegisterHeader, RegisterLedger, RegisterSearch } from "./register";
+import { trackingRegisterIcon } from "./tracking-icons";
+import { font } from "./typography";
 import { Button, Copy, Failure, FieldLabel, FormActions, Group, Loading, Notice, Page, ScreenLayer, Sheet, Title, ui, useTheme } from "./ui";
 
 type Row = AttendanceDay["rows"][number];
@@ -195,7 +197,9 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
       </> : undefined} />}>
       <View style={[ui.row, { marginLeft: -8, gap: 2 }]}>
         <BackButton back={cancel} />
-        <View style={ui.fill}><Title>{rows.some(row => row.saved) ? "Edit attendance" : "Mark attendance"}</Title></View>
+        <View style={ui.fill}>
+          <Title icon={trackingRegisterIcon("attendance")}>{rows.some(row => row.saved) ? "Edit attendance" : "Mark attendance"}</Title>
+        </View>
       </View>
       <DateBar day={day} today={today} minimum={site.earliestDay} select={selectDay} disabled={busy} />
       {needsReview && <Notice>This draft was started before attendance revisions were available. Review the saved attendance before saving it.</Notice>}
@@ -221,7 +225,7 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
             <EntryControl id={fieldKey(row, "mark")}>{({ attachAnchor, attachControl }) => <View ref={attachAnchor} collapsable={false} style={ui.stack}>
               <View style={[ui.wrap, { justifyContent: "space-between", alignItems: "flex-start", gap: 6 }]}>
                 <View style={{ minWidth: 95, flex: 1, gap: 1 }}>
-                  <Text style={[ui.copy, { fontWeight: "700", color: color.text }]}>{row.name}</Text>
+                  <Text style={[ui.copy, font.semibold, { color: color.text }]}>{row.name}</Text>
                   {(row.designation || row.category) && <Copy tone="muted" small>{row.designation || row.category}</Copy>}
                 </View>
                 <View style={[ui.wrap, { gap: 5 }]}>
@@ -273,7 +277,7 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
   return <View style={ui.fill}>
     <ScreenLayer hidden={showingEditor}>
     <Page search={sheet && <RegisterSearch value={search} change={setSearch} placeholder="Search attendance…" />}>
-    <RegisterHeader title={sheet?.label ?? "Daily Attendance"}
+    <RegisterHeader title={sheet?.label ?? "Daily Attendance"} metric="attendance"
       control={!editing && sheet?.canEdit && !!sheet.revision && rows.length > 0 &&
         <Button kind="primary" icon={Plus} label={marked ? "Edit attendance" : "Mark attendance"}
           onPress={() => begin(sheet)} />} />
@@ -301,7 +305,7 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
         countLabel="employee"
         empty={search.trim() ? "No matching records." : sheet.notice ? "No saved attendance for this date." : "No employees to mark for this date."}
         onOpen={record => record.employee ? setDetail(record.employee) : openConfigured(record.id)} />
-      {sheet.configured && <Button label="Open configured attendance" onPress={() => openConfigured()} />}
+      {sheet.configured && <Button label="Open configured attendance" icon={trackingRegisterIcon("attendance")} onPress={() => openConfigured()} />}
     </>}
     </Page>
     {detail && <Sheet title={detail.name} closeID="record-detail-close" close={() => setDetail(undefined)}>
