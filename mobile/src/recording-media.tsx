@@ -10,7 +10,7 @@ import { Camera, ChevronRight, FileText, FolderOpen, Images } from "lucide-react
 import type { Attachment, AttachmentDraft, JournalEntry, Site } from "../shared/contracts";
 import { errorMessage, useResource, type MobileApi } from "./client";
 import { EntryControl } from "./entry-form";
-import { Button, Copy, Sheet, Title, ui, useTheme } from "./ui";
+import { Button, Copy, Group, Sheet, Title, ui, useTheme } from "./ui";
 
 const maxFileBytes = 1024 * 1024;
 const removeLocalCopy = (file: File) => {
@@ -61,10 +61,12 @@ async function prepareAttachment(asset: { uri: string; mimeType?: string; name?:
   }
 }
 
-function PhotoPreview({ uri, label, testID }: { uri: string; label: string; testID?: string }) {
+const receiptSize = { width: 58, height: 50 };
+
+function PhotoPreview({ uri, label, testID, compact }: { uri: string; label: string; testID?: string; compact?: boolean }) {
   const color = useTheme();
   return <Image testID={testID} alt={label} source={{ uri }} resizeMode="cover"
-    style={{ width: "100%", aspectRatio: 1.4, borderRadius: 7, backgroundColor: color.pale }} />;
+    style={[compact ? receiptSize : { width: "100%", aspectRatio: 1.4 }, { borderRadius: 7, backgroundColor: color.pale }]} />;
 }
 
 type Media = { mime: string; base64: string };
@@ -84,16 +86,24 @@ export function JournalThumbnail({ api, site, entry, visible }: { api: MobileApi
     : <View aria-hidden style={style} />;
 }
 
-function StoredPhoto({ api, basePath, item, label, onOpen }: {
-  api: MobileApi; basePath: string; item: Attachment; label: string; onOpen?: (photo?: Media) => void;
+function StoredPhoto({ api, basePath, item, label, onOpen, compact }: {
+  api: MobileApi; basePath: string; item: Attachment; label: string; onOpen?: (photo?: Media) => void; compact?: boolean;
 }) {
   const color = useTheme();
   const photo = useResource<Media>(api, mediaPath(basePath, item.id));
   const thumbnail = photo.data
-    ? <PhotoPreview uri={mediaUri(photo.data)} label={label} />
-    : <View style={{ justifyContent: "center", alignItems: "center", backgroundColor: color.pale, minHeight: 58, borderRadius: 7 }}>
+    ? <PhotoPreview uri={mediaUri(photo.data)} label={label} compact={compact} />
+    : <View style={[compact ? receiptSize : { aspectRatio: 1.4 },
+      { justifyContent: "center", alignItems: "center", backgroundColor: color.pale, borderRadius: 7 }]}>
       <Images size={22} color={color.muted} />
     </View>;
+  if (compact && onOpen) return <Pressable testID="expense-receipt" accessibilityRole="button" accessibilityLabel={label}
+    onPress={() => onOpen(photo.data)} style={({ pressed }) => [ui.row, { gap: 12, padding: 10,
+      backgroundColor: pressed ? color.hover : color.surface }]}>
+    {thumbnail}
+    <View style={ui.fill}><Copy>{label}</Copy><Copy tone="muted" small>Tap to open</Copy></View>
+    <ChevronRight size={17} color={color.muted} />
+  </Pressable>;
   return onOpen ? <Pressable accessibilityRole="button" accessibilityLabel={label} style={{ minHeight: 44, gap: 5 }} onPress={() => onOpen(photo.data)}>
     {thumbnail}
     <Copy small>{label}</Copy>
@@ -157,7 +167,9 @@ export function AttachmentEditor({ api, basePath, bill, attachments, update, add
   </View>}</EntryControl>;
 }
 
-export function SavedAttachments({ api, basePath, attachments }: { api: MobileApi; basePath: string; attachments: Attachment[] }) {
+export function SavedAttachments({ api, basePath, attachments, bill }: {
+  api: MobileApi; basePath: string; attachments: Attachment[]; bill?: boolean;
+}) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [image, setImage] = useState<{ uri: string; title: string }>();
@@ -183,17 +195,25 @@ export function SavedAttachments({ api, basePath, attachments }: { api: MobileAp
   }
   if (!attachments.length) return null;
   const photos = attachments.filter(item => item.mime === "image/jpeg");
+  const pdfs = attachments.filter(item => item.mime === "application/pdf");
+  const openPDF = (item: Attachment) => <Button key={item.id} leading icon={FileText}
+    label={busy === item.id ? "Opening…" : item.caption || "Expense bill"}
+    trailingIcon={ChevronRight} disabled={!!busy} kind={bill ? "text" : "secondary"} onPress={() => void open(item)} />;
   return <View style={{ gap: 8, paddingTop: 6 }}>
-    <Title small>Attachments</Title>
-    {!!photos.length && <View style={[ui.wrap, { alignItems: "flex-start" }]}>
-      {photos.map((item, index) => <View key={item.id} style={{ flexBasis: "46%", flexGrow: 1, maxWidth: "50%" }}>
-        <StoredPhoto api={api} basePath={basePath} item={item} label={item.caption || "View photo " + (index + 1)}
-          onOpen={photo => void open(item, photo)} />
-      </View>)}
-    </View>}
-    {attachments.filter(item => item.mime === "application/pdf").map(item => <Button key={item.id} leading icon={FileText}
-      label={busy === item.id ? "Opening…" : item.caption || "Expense bill"}
-      trailingIcon={ChevronRight} disabled={!!busy} onPress={() => void open(item)} />)}
+    {bill ? <Group>
+      {photos.map(item => <StoredPhoto key={item.id} api={api} basePath={basePath} item={item} label={item.caption || "Expense bill"}
+        compact onOpen={photo => void open(item, photo)} />)}
+      {pdfs.map(openPDF)}
+    </Group> : <>
+      <Title small>Attachments</Title>
+      {!!photos.length && <View style={[ui.wrap, { alignItems: "flex-start" }]}>
+        {photos.map((item, index) => <View key={item.id} style={{ flexBasis: "46%", flexGrow: 1, maxWidth: "50%" }}>
+          <StoredPhoto api={api} basePath={basePath} item={item} label={item.caption || "View photo " + (index + 1)}
+            onOpen={photo => void open(item, photo)} />
+        </View>)}
+      </View>}
+      {pdfs.map(openPDF)}
+    </>}
     {error && <Copy tone="error">{error}</Copy>}
     {image && <Sheet title={image.title} close={() => setImage(undefined)}>
       <Image alt={image.title} source={{ uri: image.uri }} resizeMode="contain"

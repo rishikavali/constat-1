@@ -134,7 +134,3 @@ export function SavedFeedback() {
     <Check size={16} color={color.active.text} /><Copy small>Entry saved.</Copy>
   </View></Group>;
 }
-
-export function DraftStatus({ saved }: { saved: boolean }) {
-  return <Copy small tone="muted">{saved ? "Draft saved on this device" : "Unsaved draft"}</Copy>;
-}

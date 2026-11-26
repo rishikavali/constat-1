@@ -9,7 +9,7 @@ import { useDraftSave, useLocalDraft, type FormGuard } from "./draft";
 import type { EntryDraft } from "./draft-model";
 import { checkEntryDraft, draftEntryPath, entryTemplate, recoverEntry, type SaveResult } from "./draft-recovery";
 import type { DraftStorage } from "./draft-storage";
-import { DraftStatus, EntryPage, SavedFeedback } from "./entry-form";
+import { EntryPage, SavedFeedback } from "./entry-form";
 import { FieldInput, displayField, OptionSheet } from "./fields";
 import { AttachmentEditor, pickAttachment, SavedAttachments, type AttachmentSource } from "./recording-media";
 import { DetailLine, matchesRegister, RegisterHeader, RegisterLedger, RegisterSearch } from "./register";
@@ -50,7 +50,8 @@ function ledgerSummary(data: RecordsDay, metric: string, row: RecordRow) {
   if (data.materialMovements) return { ...base, supporting: [row.detail, cells.date].filter(Boolean).join(" · "),
     value: cells.type === "Received" && row.value ? "+" + row.value : row.value };
   switch (metric) {
-    case "accounts": return { ...base, icon: ReceiptText, supporting: [cells.date, cells.bill && "Receipt attached"].filter(Boolean).join(" · ") };
+    case "accounts": return { ...base, icon: ReceiptText, supporting: cells.bill ? "Receipt attached" : cells.date,
+      value: base.value?.replace(/\.00$/, "") };
     case "issues": return { ...base, supporting: [cells.assignedTo, cells.due && "Due " + cells.due].filter(Boolean).join(" · "),
       value: cells.status, status: true };
     case "stores": return { ...base, status: true };
@@ -154,7 +155,8 @@ function Entry(props: Props & { entry: RecordingEntry }) {
         <DetailLine label="Entry value" value={money.format(form.individualValue.value)} />
       </>}
     </Group>
-    <SavedAttachments api={api} attachments={form.attachments} basePath={path(api, site, "/media", entry.metric, form.date, entry.id)} />
+    <SavedAttachments api={api} attachments={form.attachments} bill={form.attachmentMode === "bill"}
+      basePath={path(api, site, "/media", entry.metric, form.date, entry.id)} />
     {notes.map(({ field, value }) => <Group key={field.id} style={{ paddingHorizontal: 14 }}>
       <DetailLine label={field.name} value={displayField(field, value)} wide testID={"entry-detail-" + field.id} />
     </Group>)}
@@ -235,6 +237,7 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
     label={entry.id ? "Save changes" : metric === "accounts" ? "Save expense" : metric === "work-log" ? "Save work"
       : metric === "stores" ? "Save usage" : "Save entry"}
     busy={saving} disabled={preparing}
+    draftSaved={dirty && !recovery.pending && !saving ? recovery.savedLocally : undefined}
     feedback={hasFeedback ? <>
       {recovery.storageWarning && recovery.storageWarning !== error?.message && <Copy tone="error">{recovery.storageWarning}</Copy>}
       {recovery.pending && !saving && <Copy small tone="muted">The last save may have gone through. Tap Save to check and retry.</Copy>}
@@ -257,6 +260,5 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
       update={items => { setAttachments(items); if (error?.field === "attachments") setError(undefined); }}
       add={source => void attach(source)} disabled={disabled} preparing={preparing}
       error={error?.field === "attachments" ? error.message : undefined} /></Group>}
-    {dirty && !recovery.pending && <DraftStatus saved={recovery.savedLocally} />}
   </EntryPage>;
 }

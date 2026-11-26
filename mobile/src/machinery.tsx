@@ -11,7 +11,7 @@ import { useDraftSave, useLocalDraft, type FormGuard } from "./draft";
 import type { EntryDraft } from "./draft-model";
 import { checkEntryDraft, draftEntryPath, draftMeterUnit, entryTemplate, recoverEntry, type SaveResult } from "./draft-recovery";
 import type { DraftStorage } from "./draft-storage";
-import { DraftStatus, EntryControl, EntryPage, SavedFeedback } from "./entry-form";
+import { EntryControl, EntryPage, SavedFeedback } from "./entry-form";
 import { displayField, FieldInput } from "./fields";
 import { DetailLine, matchesRegister, RegisterHeader, RegisterLedger, RegisterSearch } from "./register";
 import { Button, Copy, Failure, FieldLabel, FormActions, Group, Loading, Notice, Page, ScreenLayer, SearchInput, Sheet, Title, ui, useTheme } from "./ui";
@@ -138,6 +138,7 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
     footer={<FormActions save={() => save(false)} saveAnother={form.record ? undefined : () => save(true)} busy={saving}
     label={form.record ? "Save changes" : usage ? "Save usage" : "Save diesel"}
     disabled={form.machineField && !form.machines.length && !originalMachine}
+    draftSaved={dirty && !recovery.pending && !saving ? recovery.savedLocally : undefined}
     feedback={hasFeedback ? <>
       {recovery.storageWarning && recovery.storageWarning !== error?.message && <Copy tone="error">{recovery.storageWarning}</Copy>}
       {recovery.pending && !saving && <Copy small tone="muted">The last save may have gone through. Tap Save to check and retry.</Copy>}
@@ -183,7 +184,6 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
         <Title small>{usage ? measure(unit ? result : null, unitText(unit)) : result === null ? "—" : money.format(result)}</Title>
       </View>
     </Group>
-    {dirty && !recovery.pending && <DraftStatus saved={recovery.savedLocally} />}
     {picking && <MachinePicker machines={form.machines} selected={values.machineId ?? ""} select={chooseMachine} close={() => setPicking(false)} />}
   </EntryPage>;
 }

@@ -9,7 +9,7 @@ import { attendanceStamp, type AttendanceDraft } from "./draft-model";
 import { recoverAttendance } from "./draft-recovery";
 import type { DraftStorage } from "./draft-storage";
 import { DateBar, formatDay } from "./dates";
-import { DraftStatus, EntryControl, EntryPage } from "./entry-form";
+import { EntryControl, EntryPage } from "./entry-form";
 import { displayField, FieldInput } from "./fields";
 import { BackButton } from "./navigation";
 import { DetailLine, matchesRegister, RegisterHeader, RegisterLedger, RegisterSearch } from "./register";
@@ -187,6 +187,7 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
   const editor = showingEditor && <EntryPage error={validation}
     fields={rows.flatMap(row => markFor(row) ? row.definition.fields.map(field => ({ ...field, id: fieldKey(row, field.id) })) : [])}
     footer={<FormActions cancel={cancel} save={() => void save()} label="Save attendance" busy={busy} disabled={needsReview || saveBlocked}
+      draftSaved={dirty && !recovery.pending && !busy ? recovery.savedLocally : undefined}
       feedback={hasFeedback ? <>
         {recovery.storageWarning && recovery.storageWarning !== saveError && <Copy tone="error">{recovery.storageWarning}</Copy>}
         {recovery.pending && !busy && <Copy small tone="muted">The last save may have gone through. Tap Save to check and retry.</Copy>}
@@ -259,7 +260,6 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
           </View>;
         })}
       </Group>
-      {dirty && !recovery.pending && <DraftStatus saved={recovery.savedLocally} />}
     </EntryPage>;
 
   const records: (RegisterRow & { employee?: Row })[] = [

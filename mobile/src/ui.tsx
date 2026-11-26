@@ -176,15 +176,16 @@ export function FieldLabel({ children, required }: { children: ReactNode; requir
   return <Text style={[ui.label, { color: color.text }]}>{children}{required && <Text style={{ color: color.subtle }}> *</Text>}</Text>;
 }
 
-export function FormActions({ cancel, save, saveAnother, label, busy, disabled, feedback }: {
+export function FormActions({ cancel, save, saveAnother, label, busy, disabled, feedback, draftSaved }: {
   cancel?: () => void; save: () => void; saveAnother?: () => void;
-  label: string; busy?: boolean; disabled?: boolean; feedback?: ReactNode;
+  label: string; busy?: boolean; disabled?: boolean; feedback?: ReactNode; draftSaved?: boolean;
 }) {
   const color = useTheme();
   return <View style={{
     backgroundColor: color.background, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, gap: 6,
     paddingHorizontal: 16, paddingVertical: 10,
   }}>
+    {draftSaved !== undefined && <Copy small tone="muted">{draftSaved ? "Draft saved on this device" : "Unsaved draft"}</Copy>}
     {feedback && <View accessibilityLiveRegion="polite">{feedback}</View>}
     <View style={ui.row}>
       {cancel && <Button testID="entry-cancel" label="Cancel" kind="text" onPress={cancel} disabled={busy} />}
