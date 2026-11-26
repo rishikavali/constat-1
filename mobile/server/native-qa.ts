@@ -751,13 +751,13 @@ async function main() {
       await runFlow(device.id, recovery ? "draft-machine-resume" : "draft-configured-resume", values);
       await runFlow(device.id, "draft-stale-start", values);
       device.stop();
-      const record = await fixture.admin.from("default_tracking_entries").select("id,field_values")
+      const record = await fixture.ownerClient.from("default_tracking_entries").select("id,field_values")
         .eq("project_id", fixture.north).eq("metric_id", "attendance").eq("record_date", fixture.date).single();
       if (record.error || !record.data) throw new Error("Expected a saved configured attendance fixture.");
-      const changed = await fixture.admin.from("default_tracking_entries")
+      const changed = await fixture.ownerClient.from("default_tracking_entries")
         .update({ field_values: { ...(record.data.field_values as Record<string, string>), qa_shift: "Newer server correction" } })
         .eq("id", record.data.id).select("id").single();
-      if (changed.error) throw new Error("Could not edit the disposable attendance fixture.");
+      if (changed.error) throw new Error("Could not edit the disposable attendance fixture. " + changed.error.message);
       await launch();
       await runFlow(device.id, "draft-blocked", { ...values, BLOCKED: "This saved record changed.*" });
       await runFlow(device.id, "draft-machine-start", values);
@@ -768,13 +768,13 @@ async function main() {
       await runFlow(device.id, "draft-signout", values);
       await runFlow(device.id, "draft-machine-start", values);
       device.stop();
-      const membership = await fixture.admin.from("project_memberships").select("tracking_metric_ids")
+      const membership = await fixture.ownerClient.from("project_memberships").select("tracking_metric_ids")
         .eq("project_id", fixture.north).eq("profile_id", fixture.employee.id).single();
       if (membership.error || !membership.data) throw new Error("Expected a disposable QA membership.");
-      const revoked = await fixture.admin.from("project_memberships")
+      const revoked = await fixture.ownerClient.from("project_memberships")
         .update({ tracking_metric_ids: membership.data.tracking_metric_ids.filter(id => id !== "daily-machinery-usage") })
         .eq("project_id", fixture.north).eq("profile_id", fixture.employee.id).select("id").single();
-      if (revoked.error) throw new Error("Could not revoke edit permission on the QA fixture.");
+      if (revoked.error) throw new Error("Could not revoke edit permission on the QA fixture. " + revoked.error.message);
       await launch();
       await runFlow(device.id, "draft-blocked", { ...values, BLOCKED: ".*view-only.*" });
     }
