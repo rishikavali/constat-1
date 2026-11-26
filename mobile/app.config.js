@@ -24,15 +24,15 @@ module.exports = ({ config }) => {
     ios: {
       ...config.ios,
       bundleIdentifier: staging.applicationId,
-      buildNumber: "4",
+      buildNumber: "5",
     },
     android: {
       ...config.android,
       package: staging.applicationId,
-      versionCode: 4,
+      versionCode: 5,
       adaptiveIcon: {
         foregroundImage: "./assets/staging-icon-foreground.png",
-        backgroundColor: "#FFFFFF",
+        backgroundColor: "#111214",
       },
       blockedPermissions: [
         "android.permission.READ_EXTERNAL_STORAGE",
