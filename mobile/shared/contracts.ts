@@ -11,6 +11,7 @@ export type Workspace = {
   profile: { id: string; name: string; email: string };
   today: string;
   sites: Site[];
+  initialActivity?: { siteId: string; day: string; activity: DailyActivity };
 };
 
 export type Field = {

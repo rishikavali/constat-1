@@ -11,7 +11,7 @@ import { registersFirst } from "@/lib/tracking-group-navigation";
 import { siteTrackingWorkspace, workspaceTrackingGroups, workspaceTrackingItems } from "@/lib/tracking-workspace";
 import { isWorkspaceSiteId } from "@/lib/workspace-access";
 import { visibleWorkItems } from "@/lib/work-item-selection";
-import type { Definition, Metric, MetricGroup, Site, Workspace } from "../shared/contracts";
+import type { DailyActivity, Definition, Metric, MetricGroup, Site, Workspace } from "../shared/contracts";
 import { ApiError, dataOrThrow } from "./errors";
 
 export type Client = SupabaseClient<Database>;
@@ -28,9 +28,12 @@ async function siteAccess(client: Client, userId: string, siteId?: string): Prom
     readAllRows((from, to) => client.from("organization_memberships")
       .select("id,organization_id,role,can_view_summaries", { count: "exact" }).eq("profile_id", userId)
       .eq("status", "approved").order("id").range(from, to)),
-    readAllRows((from, to) => client.from("project_memberships")
-      .select("id,project_id,organization_id,profile_id,status,tracking_view_metric_ids,tracking_metric_ids,view_work_values", { count: "exact" })
-      .eq("profile_id", userId).eq("status", "active").order("id").range(from, to)),
+    readAllRows((from, to) => {
+      const query = client.from("project_memberships")
+        .select("id,project_id,organization_id,profile_id,status,tracking_view_metric_ids,tracking_metric_ids,view_work_values", { count: "exact" })
+        .eq("profile_id", userId).eq("status", "active");
+      return (siteId ? query.eq("project_id", siteId) : query).order("id").range(from, to);
+    }),
   ]);
   const roles = new Map(memberships.data.map(row => [row.organization_id, row]));
 
@@ -73,20 +76,29 @@ async function siteAccess(client: Client, userId: string, siteId?: string): Prom
   return accessible;
 }
 
-export async function workspace(client: Client, user: User): Promise<Workspace> {
+export async function workspace(client: Client, user: User, initial?: {
+  siteId: string; load: (context: SiteContext, day: string) => Promise<DailyActivity>;
+}): Promise<Workspace> {
   const [profile, contexts] = await Promise.all([
     client.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
     siteAccess(client, user.id),
   ]);
+  const today = kolkataDay();
+  contexts.sort((a, b) => a.site.name.localeCompare(b.site.name) || a.site.id.localeCompare(b.site.id));
+  const selected = initial && (contexts.find(context => context.site.id === initial.siteId) ??
+    contexts.find(context => !context.site.readOnly) ?? contexts[0]);
   const companyIds = [...new Set(contexts.map(context => context.companyId))];
-  const companies = companyIds.length ? await readAllRows((from, to) => client.from("organizations")
-    .select("id,name", { count: "exact" }).in("id", companyIds).order("id").range(from, to)) : { data: [] };
+  const [companies, activity] = await Promise.all([
+    companyIds.length ? readAllRows((from, to) => client.from("organizations")
+      .select("id,name", { count: "exact" }).in("id", companyIds).order("id").range(from, to)) : { data: [] },
+    selected && initial ? initial.load(selected, today).catch(() => undefined) : undefined,
+  ]);
   const names = new Map(companies.data.map(row => [row.id, row.name]));
   return {
     profile: { id: user.id, name: dataOrThrow(profile)?.full_name || user.email || "ConStat account", email: user.email ?? "" },
-    today: kolkataDay(),
-    sites: contexts.map(({ site, companyId }) => ({ ...site, companyName: names.get(companyId) }))
-      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+    today,
+    sites: contexts.map(({ site, companyId }) => ({ ...site, companyName: names.get(companyId) })),
+    ...(selected && activity ? { initialActivity: { siteId: selected.site.id, day: today, activity } } : {}),
   };
 }
 

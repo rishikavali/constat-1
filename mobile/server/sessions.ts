@@ -56,6 +56,11 @@ export class MobileSessions implements SessionAccess, SessionStore {
     return !!this.db.prepare("SELECT 1 FROM mobile_sessions WHERE id = ? AND expires_at > ?").get(id, Date.now());
   }
 
+  read(id: string) {
+    const row = this.db.prepare("SELECT auth_state FROM mobile_sessions WHERE id = ? AND expires_at > ?").get(id, Date.now());
+    return row ? this.cipher.open(id, Buffer.from(row.auth_state as Uint8Array)) : null;
+  }
+
   remove(id: string) {
     this.db.prepare("DELETE FROM mobile_sessions WHERE id = ?").run(id);
   }
@@ -64,12 +69,7 @@ export class MobileSessions implements SessionAccess, SessionStore {
     // The email/password flow only uses the main session key. Supabase writes
     // rotated credentials through this adapter before using the new session.
     return {
-      getItem: key => {
-        if (key !== id) return null;
-        const row = this.db.prepare("SELECT auth_state FROM mobile_sessions WHERE id = ? AND expires_at > ?")
-          .get(id, Date.now());
-        return row ? this.cipher.open(id, Buffer.from(row.auth_state as Uint8Array)) : null;
-      },
+      getItem: key => key === id ? this.read(id) : null,
       setItem: (key, value) => {
         if (key !== id) return;
         // A late refresh must never recreate a session removed by logout.

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { createClient, isAuthRefreshDiscardedError, type User } from "@supabase/supabase-js";
+import { createClient, isAuthRefreshDiscardedError, type AuthError, type User } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/lib/supabase/database.types";
 import { dailyActivity } from "./activity";
@@ -9,7 +9,8 @@ import { machineryDay, machineryForm, machineryValidationError, previousClosing,
 import { recordingError, recordingForm, recordingMedia, recordsDay, saveRecording } from "./recording";
 import { maxEntryBody } from "./recording-media";
 import { referenceRegister, references } from "./references";
-import { sessionKey, type SessionStore } from "./session-state";
+import { sessionKey, type SessionAccess, type SessionStore } from "./session-state";
+import { RequestTimings } from "./timings";
 import { metricGroups, requireDay, requireSite, workspace, type Client } from "./workspace";
 
 const loginSchema = z.object({
@@ -72,45 +73,99 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
   const signedOut = () => new ApiError(401, "Sign in to continue.");
   type Authorization = { user: User; accessToken: string } | { signedOut: true } | { error: ApiError };
 
-  async function authorize(key: string, isSignOut: boolean): Promise<Authorization> {
-    // Release the lock after authentication. Business requests use the verified user JWT
-    // and remain subject to the same site checks and row-level security.
-    return sessions.withSession(key, async access => {
-      if (!await access.has(key)) return { error: signedOut() };
-      const client = createClient<Database>(supabaseUrl, publishableKey, {
-        auth: {
-          storageKey: key, storage: access.storage(key), persistSession: true,
-          autoRefreshToken: false, detectSessionInUrl: false,
-        },
-      });
-      if (isSignOut) {
-        await client.auth.signOut({ scope: "local" }).catch(() => {});
-        await access.remove(key);
-        return { signedOut: true };
-      }
-      let identity = await client.auth.getUser();
-      if (isAuthRefreshDiscardedError(identity.error) && await access.has(key)) identity = await client.auth.getUser();
-      if (!await access.has(key)) return { error: signedOut() };
-      if (identity.error) {
-        const { status, name } = identity.error;
-        if (!isAuthRefreshDiscardedError(identity.error) &&
-            ((status && status < 500 && status !== 429) || name === "AuthSessionMissingError")) {
-          await access.remove(key);
-          return { error: signedOut() };
-        }
-        return { error: new ApiError(503, "Could not check your session. Try again.") };
-      }
-      const session = await client.auth.getSession();
-      if (session.error) return { error: new ApiError(503, "Could not check your session. Try again.") };
-      if (!identity.data.user || !session.data.session) {
-        await access.remove(key);
-        return { error: signedOut() };
-      }
-      return { user: identity.data.user, accessToken: session.data.session.access_token };
+  const unavailable = () => new ApiError(503, "Could not check your session. Try again.");
+  const terminal = (error: AuthError) => !isAuthRefreshDiscardedError(error) &&
+    ((!!error.status && error.status < 500 && error.status !== 429) || error.name === "AuthSessionMissingError");
+
+  function storedToken(state: string | null) {
+    return state ? JSON.parse(state) as { access_token?: string; expires_at?: number } : null;
+  }
+
+  function locked<T>(key: string, timings: RequestTimings | undefined, work: (access: SessionAccess) => Promise<T>) {
+    const start = performance.now();
+    return sessions.withSession(key, access => {
+      timings?.elapsed("session-lock", start);
+      return work(access);
     });
   }
 
-  async function handle(request: Request) {
+  async function authorize(key: string, isSignOut: boolean, timings?: RequestTimings): Promise<Authorization> {
+    const authOptions = { autoRefreshToken: false, detectSessionInUrl: false };
+    if (isSignOut) {
+      let state = await locked(key, timings, async access => {
+        const authState = await access.storage(key).getItem(key);
+        if (authState) await access.remove(key);
+        return authState;
+      });
+      if (!state) return { error: signedOut() };
+      // Revoke the mobile token before contacting Supabase. The detached state
+      // lets its SDK sign out the same session even if it must rotate its JWT.
+      const client = createClient<Database>(supabaseUrl, publishableKey, {
+        global: timings && { fetch: timings.fetch },
+        auth: { ...authOptions, storageKey: key, persistSession: true, storage: {
+          getItem: name => name === key ? state : null,
+          setItem: (name, value) => { if (name === key) state = value; },
+          removeItem: name => { if (name === key) state = null; },
+        } },
+      });
+      await client.auth.signOut({ scope: "local" }).catch(() => {});
+      return { signedOut: true };
+    }
+
+    const reload = () => locked<{ accessToken: string } | { error: ApiError }>(key, timings, async access => {
+      if (!await access.has(key)) return { error: signedOut() };
+      const client = createClient<Database>(supabaseUrl, publishableKey, {
+        global: timings && { fetch: timings.fetch },
+        auth: { ...authOptions, storageKey: key, storage: access.storage(key), persistSession: true },
+      });
+      // The SDK reads the latest state after acquiring the lock. Only a refresh
+      // can rotate the credentials, and its storage adapter commits them here.
+      const session = await client.auth.getSession();
+      if (session.error && !terminal(session.error)) return { error: unavailable() };
+      if (session.error || !session.data.session || !await access.has(key)) {
+        await access.remove(key);
+        return { error: signedOut() };
+      }
+      return { accessToken: session.data.session.access_token };
+    });
+
+    const verifier = createClient<Database>(supabaseUrl, publishableKey, {
+      global: timings && { fetch: timings.fetch }, auth: { ...authOptions, persistSession: false },
+    });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const lookup = performance.now();
+      const state = storedToken(await sessions.read(key));
+      timings?.elapsed("session-read", lookup);
+      if (!state) return { error: signedOut() };
+      const fresh = state.access_token && (state.expires_at ?? 0) * 1000 - Date.now() > 90_000;
+      const current = fresh ? { accessToken: state.access_token! } : await reload();
+      if (!("accessToken" in current)) return current;
+
+      // Verify every request with Supabase, outside the row lock. A session
+      // removed during the Auth call must not authorize this request.
+      const { accessToken } = current;
+      const identity = await verifier.auth.getUser(accessToken);
+      const recheck = performance.now();
+      const active = await sessions.has(key);
+      timings?.elapsed("session-read", recheck);
+      if (!active) return { error: signedOut() };
+      if (identity.error && !terminal(identity.error)) return { error: unavailable() };
+      if (identity.error || !identity.data.user) {
+        const removed = await locked<boolean>(key, timings, async access => {
+          const latest = storedToken(await access.storage(key).getItem(key));
+          if (latest && latest.access_token !== accessToken) return false;
+          await access.remove(key);
+          return true;
+        });
+        if (removed) return { error: signedOut() };
+        continue;
+      }
+      return { user: identity.data.user, accessToken };
+    }
+    return { error: unavailable() };
+  }
+
+  async function handle(request: Request, timings?: RequestTimings) {
     const url = new URL(request.url);
     const path = pathPrefix && !url.pathname.startsWith(pathPrefix + "/") ? "" : url.pathname.slice(pathPrefix.length);
     const method = request.method;
@@ -152,19 +207,30 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
 
     const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(request.headers.get("authorization") ?? "")?.[1];
     if (!token) throw signedOut();
-    const authorization = await authorize(sessionKey(supabaseUrl, token), isSignOut);
+    const authStarted = performance.now();
+    const authorization = await authorize(sessionKey(supabaseUrl, token), isSignOut, timings);
+    timings?.elapsed("authorization", authStarted);
     if ("error" in authorization) throw authorization.error;
     if ("signedOut" in authorization) return json(204);
     const { user, accessToken } = authorization;
-    const client = createClient<Database>(supabaseUrl, publishableKey, { accessToken: async () => accessToken });
-    if (isWorkspace) return json(200, await workspace(client, user));
+    const client = createClient<Database>(supabaseUrl, publishableKey, {
+      accessToken: async () => accessToken, global: timings && { fetch: timings.fetch },
+    });
+    if (isWorkspace) {
+      const siteId = url.searchParams.get("initialSite");
+      return json(200, await workspace(client, user, siteId ? {
+        siteId, load: (context, day) => dailyActivity(client, context, requireDay(context, day)),
+      } : undefined));
+    }
     const [, siteId] = siteRoute!;
+    const accessStarted = performance.now();
     const context = await requireSite(client, user, siteId);
+    timings?.elapsed("site-access", accessStarted);
     if (action === "metrics") return json(200, await metricGroups(client, context));
     if (action === "references") return json(200, await references(client, context, url.searchParams.get("metric")));
     if (action === "reference-register") return json(200, await referenceRegister(client, context, url.searchParams.get("metric")));
     const date = requireDay(context, url.searchParams.get("date"));
-    if (action === "on-site") return json(200, await dailyActivity(client, user.id, context, date));
+    if (action === "on-site") return json(200, await dailyActivity(client, context, date));
     if (action === "records") {
       const metric = url.searchParams.get("metric");
       const recordId = url.searchParams.get("id");
@@ -198,7 +264,11 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
 
   return async (request: Request) => {
     try {
-      return await handle(request);
+      const timings = request.headers.get("x-constat-timing") === "1" && request.headers.has("authorization")
+        ? new RequestTimings() : undefined;
+      const response = await handle(request, timings);
+      if (timings && response.ok) response.headers.set("Server-Timing", timings.header());
+      return response;
     } catch (error) {
       if (error instanceof ApiError) return json(error.status, { error: error.message, field: error.fieldId });
       // Keep credentials, request bodies and raw database errors out of logs.

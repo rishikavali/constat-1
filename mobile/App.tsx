@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   Alert, AppState, BackHandler, Keyboard, Platform, StatusBar, TextInput, View, useColorScheme,
 } from "react-native";
@@ -157,7 +157,9 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     return () => { show.remove(); hide.remove(); };
   }, []);
 
-  const metricGroups = useResource<MetricGroup[]>(api, site ? api.sitePath(site.id, "metrics") : null);
+  const onSite = section === "on-site";
+  const directory = section === "registers" && !detail;
+  const metricGroups = useResource<MetricGroup[]>(api, site ? api.sitePath(site.id, "metrics") : null, 0, { enabled: directory });
   const groups = useMemo(() => {
     // Both employee categories share a read-only register. The API checks each category grant.
     const isEmployeeRegister = (metric: Metric) => metric.id === "employees" || metric.id === "non-technical-employees";
@@ -266,8 +268,6 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   const active = detail?.kind === "reference" ? detail.metric.id : detail?.kind === "records" ? detail.metric
     : detail?.kind === "machinery-usage" ? "daily-machinery-usage" : detail?.kind;
   const editing = !!(machinery?.entry?.editing || (detail?.kind === "records" && detail.entry?.editing) || attendanceEditing);
-  const onSite = section === "on-site";
-  const directory = section === "registers" && !detail;
 
   return <PageHeaderHeight.Provider value={headerHeight}><View style={ui.fill}>
     <View onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)}>
@@ -277,7 +277,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     <View style={ui.fill}>
       <ScreenLayer hidden={!onSite}>
         {site ? <OnSite drafts={onSite ? <DraftNotices api={api} sites={workspace.sites} store={drafts} open={resume} /> : undefined}
-          api={api} site={site} today={workspace.today} day={day} refresh={refreshDaily} selectDay={selectDay}
+          api={api} site={site} today={workspace.today} day={day} refresh={refreshDaily} selectDay={selectDay} enabled={onSite}
           openAttendance={() => showRegister({ kind: "attendance" }, "on-site")}
           openMachinery={() => showRegister({ kind: "machinery-usage" }, "on-site")}
           openRecord={metric => showRegister({ kind: "records", metric }, "on-site")} />
@@ -328,21 +328,24 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   </View></PageHeaderHeight.Provider>;
 }
 
-function SiteSelection({ api, workspace, ...account }: {
-  api: MobileApi; workspace: Workspace; appearance: Appearance; setAppearance: (value: Appearance) => void; signOut: (store?: DraftStorage) => void;
+function SiteSelection({ api, workspace, initialSite, ...account }: {
+  api: MobileApi; workspace: Workspace; initialSite?: string | null; appearance: Appearance; setAppearance: (value: Appearance) => void; signOut: (store?: DraftStorage) => void;
 }) {
   const preference = "constat-field.site." + workspace.profile.id;
-  const [selection, setSelection] = useState<{ siteId: string | null; launch?: DraftLaunch }>();
+  const [selection, setSelection] = useState<{ siteId: string | null; launch?: DraftLaunch } | undefined>(
+    () => initialSite === undefined ? undefined : { siteId: initialSite },
+  );
   const drafts = useMemo(() => new DraftStorage(api, workspace.profile.id), [api, workspace.profile.id]);
   useEffect(() => {
     const state = AppState.addEventListener("change", value => { if (value !== "active") drafts.flush(); });
     return () => { state.remove(); drafts.flush(); };
   }, [drafts]);
   useEffect(() => {
+    if (initialSite !== undefined) return;
     let mounted = true;
     void local.get(preference).catch(() => null).then(siteId => { if (mounted) setSelection({ siteId }); });
     return () => { mounted = false; };
-  }, [preference]);
+  }, [initialSite, preference]);
 
   const site = workspace.sites.find(item => item.id === selection?.siteId) ??
     workspace.sites.find(item => !item.readOnly) ?? workspace.sites[0];
@@ -360,13 +363,35 @@ function SiteSelection({ api, workspace, ...account }: {
 function SignedIn({ api, ...account }: {
   api: MobileApi; appearance: Appearance; setAppearance: (value: Appearance) => void; signOut: (store?: DraftStorage) => void;
 }) {
-  const workspace = useResource<Workspace>(api, "/v1/workspace");
-  if (workspace.loading) return <Loading label="Loading your sites…" />;
+  const [stored, setStored] = useState<{ api: MobileApi; accountId: string | null; siteId: string | null }>();
+  useEffect(() => {
+    let mounted = true;
+    void (async () => {
+      const accountId = await api.draftAccount().catch(() => null);
+      const siteId = accountId ? await local.get("constat-field.site." + accountId).catch(() => null) : null;
+      if (mounted) setStored({ api, accountId, siteId });
+    })();
+    return () => { mounted = false; };
+  }, [api]);
+  const preference = stored?.api === api ? stored : undefined;
+  const workspace = useResource<Workspace>(api, preference ? "/v1/workspace" +
+    (preference.siteId ? "?initialSite=" + encodeURIComponent(preference.siteId) : "") : null);
+  const data = workspace.data;
+  useLayoutEffect(() => {
+    if (!data) return;
+    const initial = data.initialActivity;
+    if (initial?.day === data.today && data.sites.some(site => site.id === initial.siteId)) {
+      api.resources.prime(api.sitePath(initial.siteId, "on-site", initial.day), initial.activity);
+    }
+    void api.rememberDraftAccount(data.profile.id).catch(() => {});
+  }, [api, data]);
+  if (!preference || workspace.loading) return <Loading label="Loading your sites…" />;
   if (!workspace.data) return <View style={ui.fill}>
     <Failure message={workspace.error ?? "Could not open your account."} retry={workspace.retry} />
     <Button label="Sign out" kind="text" onPress={() => account.signOut()} />
   </View>;
-  return <SiteSelection api={api} key={workspace.data.profile.id} workspace={workspace.data} {...account} />;
+  return <SiteSelection api={api} key={workspace.data.profile.id} workspace={workspace.data}
+    initialSite={preference.accountId === workspace.data.profile.id ? preference.siteId : undefined} {...account} />;
 }
 
 function Root() {
@@ -421,6 +446,7 @@ function Root() {
         Alert.alert("Couldn’t clear unfinished entries", "Try signing out again to clear the local copies.");
         return;
       }
+      api.resources.clear();
       void api.request("/v1/session", { method: "DELETE" }).catch(() => {});
       expire(token);
     })();

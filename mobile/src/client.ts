@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CryptoDigestAlgorithm, digestStringAsync } from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
+import { ResourceCache } from "./resource-cache";
 
 export const apiUrl = process.env.EXPO_PUBLIC_CONSTAT_API_URL?.trim().replace(/\/+$/, "");
 const storageOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
@@ -25,6 +26,23 @@ type RequestOptions = { method?: "POST" | "PUT" | "DELETE"; body?: unknown; sign
 
 export class MobileApi {
   constructor(private token?: string, private expire?: (token: string) => void) {}
+  readonly resources = new ResourceCache(path => this.request(path));
+
+  private clearDeniedReads(path: string, message: string) {
+    const prefix = /^\/v1\/sites\/[^/]+\//.exec(path)?.[0];
+    this.resources.invalidate(key => !prefix || key.startsWith(prefix), () => false, message);
+  }
+
+  invalidateAfterSave(path: string) {
+    const match = /^(\/v1\/sites\/[^/]+\/)([^/?]+)/.exec(path);
+    if (!match) return;
+    const [, prefix, resource] = match;
+    const matches = (key: string) => key.startsWith(prefix) && (
+      key.startsWith(prefix + "on-site?") || key.startsWith(prefix + resource + "?") || key.startsWith(prefix + resource + "/") ||
+      (resource === "records" && key.startsWith(prefix + "attendance?"))
+    );
+    this.resources.invalidate(matches, key => !key.includes("/entry?") && !key.includes("/previous-closing?"));
+  }
 
   private draftAccountKey() {
     return this.token ? digestStringAsync(CryptoDigestAlgorithm.SHA256, JSON.stringify([apiUrl, this.token]))
@@ -47,6 +65,7 @@ export class MobileApi {
 
   async forgetDraftAccount() {
     const key = await this.draftAccountKey();
+    await this.draftAccountWrite?.catch(() => {});
     if (key) await local.remove(key);
   }
 
@@ -72,10 +91,18 @@ export class MobileApi {
       if (response.status === 204) return undefined as T;
       const result = await response.json();
       if (!response.ok) {
-        if (response.status === 401 && this.token) this.expire?.(this.token);
-        throw new RequestError(response.status, typeof result?.error === "string" ? result.error : "Try again.",
-          typeof result?.field === "string" ? result.field : undefined);
+        const message = typeof result?.error === "string" ? result.error : "Try again.";
+        if (response.status === 401 && this.token) {
+          this.resources.clear();
+          this.expire?.(this.token);
+        }
+        if (response.status === 403) this.clearDeniedReads(path, message);
+        if (!options.method && [400, 404, 410].includes(response.status)) {
+          this.resources.invalidate(key => key === path, () => false, message);
+        }
+        throw new RequestError(response.status, message, typeof result?.field === "string" ? result.field : undefined);
       }
+      if (options.method === "PUT") this.invalidateAfterSave(path);
       return result as T;
     } catch (error) {
       if (error instanceof RequestError) throw error;
@@ -96,22 +123,33 @@ export class MobileApi {
   }
 }
 
-export function useResource<T>(api: MobileApi, path: string | null, refresh = 0) {
+export function useResource<T>(api: MobileApi, path: string | null, refresh = 0, {
+  fresh = false, enabled = true,
+}: { fresh?: boolean; enabled?: boolean } = {}) {
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ api: MobileApi; path: string; attempt: number; refresh: number; data?: T; error?: string }>();
+  const previousRead = useRef({ refresh, attempt });
+  const [verified, setVerified] = useState<{ api: MobileApi; path: string; attempt: number; refresh: number; data?: T; error?: string }>();
+  const subscribe = useCallback((listener: () => void) => api.resources.subscribe(path, listener), [api, path]);
+  const snapshot = useCallback(() => api.resources.snapshot(path), [api, path]);
+  const cached = useSyncExternalStore(subscribe, snapshot);
+  const previous = verified?.api === api && verified.path === path && verified.attempt === attempt &&
+    verified.refresh === refresh ? verified : undefined;
   useEffect(() => {
-    if (path === null) return;
-    const controller = new AbortController();
+    if (!path || !enabled) return;
+    let mounted = true;
     const scope = { api, path, attempt, refresh };
-    void api.request<T>(path, { signal: controller.signal }).then(data => {
-      if (!controller.signal.aborted) setResult({ ...scope, data });
+    const forced = fresh || refresh !== previousRead.current.refresh || attempt !== previousRead.current.attempt;
+    previousRead.current = { refresh, attempt };
+    void api.resources.read<T>(path, forced).then(data => {
+      if (mounted && fresh) setVerified({ ...scope, data });
     }).catch(error => {
-      if (!controller.signal.aborted) setResult({ ...scope, error: errorMessage(error) });
+      if (mounted && fresh) setVerified({ ...scope, error: errorMessage(error) });
     });
-    return () => controller.abort();
-  }, [api, path, attempt, refresh]);
-  const current = result?.api === api && result.path === path && result.attempt === attempt ? result : undefined;
-  const error = current?.refresh === refresh ? current.error : undefined;
-  return { data: current?.data, error, loading: path !== null && current?.data === undefined && !error,
+    return () => { mounted = false; };
+  }, [api, path, attempt, refresh, fresh, enabled]);
+  const value = fresh ? previous : cached;
+  const data = value?.data as T | undefined;
+  const error = value?.error;
+  return { data, error, loading: enabled && path !== null && data === undefined && !error,
     retry: () => setAttempt(value => value + 1) };
 }

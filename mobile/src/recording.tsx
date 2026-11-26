@@ -108,7 +108,7 @@ function Register({ api, site, today, day, metric, label, chooseWorkItem, refres
 function Entry(props: Props & { entry: RecordingEntry }) {
   const { api, site, day, entry, open, back } = props;
   const formDay = entry.draft?.revision ? entry.draft.baseDate : day;
-  const result = useResource<EntryForm>(api, path(api, site, "/entry", entry.metric, formDay, entry.id));
+  const result = useResource<EntryForm>(api, path(api, site, "/entry", entry.metric, formDay, entry.id), 0, { fresh: entry.editing });
   const message = result.loading ? <Loading label="Opening entry…" />
     : result.error ? <Failure message={result.error} retry={result.retry} /> : null;
   if (message) return entry.editing ? <Page>{entry.afterSave && <SavedFeedback />}{message}</Page>

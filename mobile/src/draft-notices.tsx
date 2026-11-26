@@ -5,7 +5,7 @@ import type { MetricGroup, Site } from "../shared/contracts";
 import { errorMessage, type MobileApi } from "./client";
 import { formatDay } from "./dates";
 import type { LocalDraft } from "./draft-model";
-import { recoverAttendance, recoverEntry } from "./draft-recovery";
+import { draftEntryPath, recoverAttendance, recoverEntry } from "./draft-recovery";
 import type { DraftStorage, DraftSummary } from "./draft-storage";
 import { Button, Copy, Title, ui, useTheme } from "./ui";
 
@@ -26,7 +26,7 @@ export function DraftNotices({ api, sites, store, open }: {
     void store.list().then(async ({ items, warning }) => {
       const available = new Map<string, Set<string>>();
       await Promise.all(sites.filter(site => items.some(item => item.siteId === site.id)).map(async site => {
-        const data = await api.request<MetricGroup[]>(api.sitePath(site.id, "metrics"), { signal: controller.signal }).catch(() => []);
+        const data = await api.resources.read<MetricGroup[]>(api.sitePath(site.id, "metrics"), true).catch(() => []);
         available.set(site.id, new Set(data.flatMap(group => group.metrics.map(metric => metric.id))));
       }));
       if (controller.signal.aborted) return;
@@ -47,7 +47,11 @@ export function DraftNotices({ api, sites, store, open }: {
       });
       if (!draft) throw new Error("This unfinished entry is no longer available.");
       const saved = draft.kind === "attendance" ? await recoverAttendance(api, draft) : await recoverEntry(api, draft);
-      if (saved) await store.remove(draft.key);
+      if (saved) {
+        api.invalidateAfterSave(draft.kind === "attendance" ? api.sitePath(draft.siteId, "attendance", draft.date)
+          : draftEntryPath(api, draft, draft.date, draft.id));
+        await store.remove(draft.key);
+      }
       if (!mounted.current) return;
       open({ draft, saved: !!saved });
     } catch (error) {

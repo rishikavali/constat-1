@@ -112,6 +112,12 @@ test("the mobile API scopes access and persists an attendance sheet on the websi
     assert.ok(work.workItems?.some(item => item.id === "custom:" + workItem && item.detail === "m³"));
     assert.equal((await request(resource(north, "references?metric=employees"), employee)).status, 403);
     const staff = await get<DailyActivity>(daily(north), employee);
+    const startup = await get<Workspace>("/v1/workspace?initialSite=" + north, employee);
+    assert.deepEqual(startup.initialActivity, { siteId: north, day: date, activity: staff });
+    assert.equal((await get<Workspace>("/v1/workspace?initialSite=" + history, employee)).initialActivity?.siteId, history);
+    const deniedHint = await get<Workspace>("/v1/workspace?initialSite=" + otherCompanySite, coAdmin);
+    assert.deepEqual(deniedHint.sites.map(site => site.id), [north]);
+    assert.equal(deniedHint.initialActivity?.siteId, north);
     assert.deepEqual(Object.keys(staff), ["workforce"]);
     assert.equal(staff.workforce?.attendanceWritable, true);
     assert.deepEqual((await get<DailyActivity>(daily(north) + "&view=report", owner)).work,

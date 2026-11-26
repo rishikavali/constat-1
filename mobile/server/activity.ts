@@ -1,17 +1,15 @@
 import { dailyReportActivity } from "@/lib/daily-report";
 import { entryWindowLocked } from "@/lib/entry-edit-window";
-import { readDailySite } from "@/lib/supabase/on-site";
+import { readPermittedDailySite } from "@/lib/supabase/on-site";
 import { permittedTrackingItems } from "@/lib/tracking-access";
 import { workspaceTrackingItems } from "@/lib/tracking-workspace";
 import type { DailyActivity } from "../shared/contracts";
-import { ApiError } from "./errors";
 import { machineChoices } from "./machine-choices";
 import { writable, type Client, type SiteContext } from "./workspace";
 
-export async function dailyActivity(client: Client, userId: string, context: SiteContext, day: string): Promise<DailyActivity> {
+export async function dailyActivity(client: Client, context: SiteContext, day: string): Promise<DailyActivity> {
   const siteId = context.site.id;
-  const source = await readDailySite(client, userId, siteId, day, false);
-  if (!source) throw new ApiError(403, "On site is unavailable for this site.");
+  const source = await readPermittedDailySite(client, { siteId, companyId: context.companyId, viewIds: context.viewIds }, day);
   const report = dailyReportActivity(source.db, siteId, day, source.viewIds, source.fleetNames);
   const activity: DailyActivity = {};
   if (report.canViewAttendance || report.canViewLabour) {

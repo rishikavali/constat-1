@@ -245,7 +245,7 @@ function EntryView(props: Context & {
 }) {
   const { api, site, register, day, entry, open } = props;
   const path = api.sitePath(site.id, register + "/entry", entry.draft?.revision ? entry.draft.baseDate : day) + (entry.id ? "&id=" + encodeURIComponent(entry.id) : "");
-  const { data, loading, error, retry } = useResource<MachineryForm>(api, path);
+  const { data, loading, error, retry } = useResource<MachineryForm>(api, path, 0, { fresh: entry.editing });
   const message = loading ? <Loading label="Opening entry…" /> : error ? <Failure message={error} retry={retry} /> : null;
   if (message) return entry.editing ? <Page>{entry.afterSave && <SavedFeedback />}{message}</Page>
     : <Sheet title="Entry details" close={props.back} closeID="record-detail-close">{message}</Sheet>;

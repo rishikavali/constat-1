@@ -26,41 +26,51 @@ export class PostgresMobileSessions implements SessionStore {
     });
   }
 
+  async read(id: string) {
+    const [row] = await this.sql<{ auth_state: Buffer }[]>`
+      select auth_state from constat_mobile.sessions where id = ${id} and expires_at > clock_timestamp()`;
+    return row ? this.cipher.open(id, row.auth_state) : null;
+  }
+
+  async has(id: string) {
+    return (await this.sql`select 1 from constat_mobile.sessions where id = ${id} and expires_at > clock_timestamp()`).length > 0;
+  }
+
   async withSession<T>(id: string, work: (access: SessionAccess) => Promise<T>): Promise<T> {
     return await this.sql.begin(async tx => {
-      // A second worker must see the latest refresh token, or the deletion from sign-out.
-      await tx.unsafe("select id from constat_mobile.sessions where id = $1 and expires_at > now() for update", [id]);
-      return work(this.access(tx));
+      const [row] = await tx.unsafe<{ auth_state: Buffer; expires_at: Date }[]>(
+        "select auth_state, expires_at from constat_mobile.sessions where id = $1 and expires_at > clock_timestamp() for update", [id],
+      );
+      return work(this.access(tx, id, row));
     }) as T;
   }
 
   close() { return this.sql.end(); }
 
-  private access(tx: TransactionSql): SessionAccess {
-    const has = async (id: string) => !!(await tx.unsafe(
-      "select 1 from constat_mobile.sessions where id = $1 and expires_at > now()", [id],
-    )).length;
-    const remove = async (id: string) => { await tx.unsafe("delete from constat_mobile.sessions where id = $1", [id]); };
+  private access(tx: TransactionSql, id: string, row?: { auth_state: Buffer; expires_at: Date }): SessionAccess {
+    let state = row ? this.cipher.open(id, row.auth_state) : null;
+    const expiresAt = row?.expires_at.getTime() ?? 0;
+    const has = (key: string) => key === id && state !== null && Date.now() < expiresAt;
+    const remove = async (key: string) => {
+      if (key !== id) return;
+      await tx.unsafe("delete from constat_mobile.sessions where id = $1", [id]);
+      state = null;
+    };
     return {
       has,
       remove,
-      storage: id => ({
-        getItem: async key => {
-          if (key !== id) return null;
-          const [row] = await tx.unsafe<{ auth_state: Buffer }[]>(
-            "select auth_state from constat_mobile.sessions where id = $1 and expires_at > now()", [id],
-          );
-          return row ? this.cipher.open(id, row.auth_state) : null;
-        },
-        setItem: async (key, value) => {
-          if (key !== id) return;
-          // Updating only the locked, existing session prevents a late refresh from reviving it.
-          await tx.unsafe(
-            "update constat_mobile.sessions set auth_state = $2 where id = $1 and expires_at > now()",
+      storage: key => ({
+        getItem: name => name === key && has(name) ? state : null,
+        setItem: async (name, value) => {
+          if (name !== key || !has(name)) return;
+          // A late refresh can only update the existing, unexpired row.
+          const saved = await tx.unsafe(
+            "update constat_mobile.sessions set auth_state = $2 where id = $1 and expires_at > clock_timestamp() returning id",
             [id, this.cipher.seal(id, value)],
           );
+          state = saved.length ? value : null;
         },
-        removeItem: async key => { if (key === id) await remove(id); },
+        removeItem: async name => { if (name === key) await remove(name); },
       }),
     };
   }

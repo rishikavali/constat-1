@@ -17,6 +17,8 @@ export interface SessionAccess {
 
 export interface SessionStore {
   add(id: string, authState: string): MaybePromise<boolean>;
+  read(id: string): MaybePromise<string | null>;
+  has(id: string): MaybePromise<boolean>;
   withSession<T>(id: string, work: (access: SessionAccess) => Promise<T>): Promise<T>;
 }
 

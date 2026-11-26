@@ -57,12 +57,12 @@ function WorkforceCounts({ workforce }: { workforce: NonNullable<DailyActivity["
   </View>;
 }
 
-export function OnSite({ api, site, today, day, refresh, selectDay, openAttendance, openMachinery, openRecord, drafts }: {
+export function OnSite({ api, site, today, day, refresh, selectDay, openAttendance, openMachinery, openRecord, drafts, enabled }: {
   api: MobileApi; site: Site; today: string; day: string; selectDay: (day: string) => void; openAttendance: () => void;
   openMachinery: () => void;
-  openRecord: (metric: string) => void; drafts?: ReactNode; refresh?: number;
+  openRecord: (metric: string) => void; drafts?: ReactNode; refresh?: number; enabled: boolean;
 }) {
-  const result = useResource<DailyActivity>(api, api.sitePath(site.id, "on-site", day), refresh);
+  const result = useResource<DailyActivity>(api, api.sitePath(site.id, "on-site", day), refresh, { enabled });
   const report = result.data;
   const workforce = report?.workforce;
   return <Page>

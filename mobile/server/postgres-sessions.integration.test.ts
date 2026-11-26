@@ -34,6 +34,28 @@ test("hosted session storage encrypts state and serializes refreshes across work
   const headers = { Authorization: "Bearer " + token };
   const read = (api: typeof one) => api(request("/v1/workspace", { headers }));
 
+  // An ordinary request must authorize while a healthy session row is locked
+  // by another worker. Refresh and deletion still wait on that row.
+  let entered!: () => void;
+  let release!: () => void;
+  const holding = new Promise<void>(resolve => { entered = resolve; });
+  const released = new Promise<void>(resolve => { release = resolve; });
+  const hold = first.withSession(id, async () => { entered(); await released; });
+  await holding;
+  const healthy = read(two);
+  const deadline = new Promise<null>(resolve => {
+    const timer = setTimeout(() => resolve(null), 2_500);
+    void healthy.then(() => clearTimeout(timer), () => clearTimeout(timer));
+  });
+  try {
+    const response = await Promise.race([healthy, deadline]);
+    assert.equal(response?.status, 200, "A valid read must not wait for the session row lock.");
+  } finally {
+    release();
+    await hold;
+    await healthy;
+  }
+
   let previousRefresh = "";
   await first.withSession(id, async access => {
     const storage = access.storage(id);
