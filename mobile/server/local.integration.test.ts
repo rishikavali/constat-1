@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,9 +8,10 @@ import { join } from "node:path";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
 import { dailyRecordHref } from "@/lib/daily-report-navigation";
 import { displayDate, shiftDay } from "@/lib/format";
-import type { AttendanceDay, DailyActivity, MetricGroup, RecordsDay, ReferenceRegister, Workspace } from "../shared/contracts";
+import type { AttendanceDay, AttendanceSave, DailyActivity, MetricGroup, RecordsDay, ReferenceRegister, Workspace } from "../shared/contracts";
 import { createMobileApi } from "./node-api";
 import { localStack, makeFixture } from "./local-fixture";
 import { MobileSessions } from "./sessions";
@@ -18,7 +21,24 @@ test("the mobile API scopes access and persists an attendance sheet on the websi
   const fixture = await makeFixture(stack);
   const sessionDirectory = mkdtempSync(join(tmpdir(), "constat-permission-"));
   const sessions = new MobileSessions(sessionDirectory);
-  const server = createServer(createMobileApi({ ...stack, sessions }));
+  const api = createMobileApi({ ...stack, sessions });
+  let dropAttendanceReply = false;
+  let droppedReplies = 0;
+  const server = createServer((request, response) => {
+    if (dropAttendanceReply && request.method === "PUT" && request.url?.includes("/attendance?")) {
+      const end = response.end.bind(response);
+      response.end = ((...args: Parameters<typeof end>) => {
+        if (dropAttendanceReply && response.statusCode === 200) {
+          dropAttendanceReply = false;
+          droppedReplies++;
+          response.write("{", () => response.destroy());
+          return response;
+        }
+        return end(...args);
+      }) as typeof response.end;
+    }
+    api(request, response);
+  });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(async () => {
@@ -100,9 +120,13 @@ test("the mobile API scopes access and persists an attendance sheet on the websi
     assert.deepEqual((await get<AttendanceDay>(sheet(north), employee)).rows.map(row => row.name), ["North Engineer", "North Operator"]);
     assert.equal(southDay.canEdit, false);
     assert.equal((await get<AttendanceDay>(sheet(north), coAdmin)).canEdit, false);
-    assert.equal((await request(sheet(north), coAdmin, "PUT", { entries: [{ employeeId: fixture.roster[0].id, status: "present", notes: "", values: {} }] })).status, 403);
-    assert.equal((await get<AttendanceDay>(sheet(history), employee)).rows[0].saved?.status, "present");
-    assert.equal((await request(sheet(history), employee, "PUT", { entries: [{ employeeId: fixture.roster[3].id, status: "present", notes: "", values: {} }] })).status, 403);
+    const northDay = await get<AttendanceDay>(sheet(north), coAdmin);
+    assert.equal((await request(sheet(north), coAdmin, "PUT", { revision: northDay.revision, submissionId: randomUUID(),
+      entries: [{ employeeId: fixture.roster[0].id, status: "present", notes: "", values: {} }] })).status, 403);
+    const historyDay = await get<AttendanceDay>(sheet(history), employee);
+    assert.equal(historyDay.rows[0].saved?.status, "present");
+    assert.equal((await request(sheet(history), employee, "PUT", { revision: historyDay.revision, submissionId: randomUUID(),
+      entries: [{ employeeId: fixture.roster[3].id, status: "present", notes: "", values: {} }] })).status, 403);
     assert.equal((await get<AttendanceDay>(sheet(north, shiftDay(date, -2)), employee)).canEdit, false);
   });
 
@@ -117,13 +141,22 @@ test("the mobile API scopes access and persists an attendance sheet on the websi
       notes: index === 0 ? "Saved via ConStat mobile QA" : "",
       values: {},
     }));
-    assert.equal((await request(sheet(north), employee, "PUT", { entries: entries.slice(1) })).status, 409);
-    assert.ok((await get<AttendanceDay>(sheet(north), employee)).rows.every(row => row.saved === null));
-    const committed = await request<AttendanceDay>(sheet(north), employee, "PUT", { entries });
+    const submission = { revision: before.revision, submissionId: randomUUID(), entries };
+    const olderClient = await request<{ error: string }>(sheet(north), employee, "PUT", { entries });
+    assert.equal(olderClient.status, 428);
+    assert.match(olderClient.data.error, /Update ConStat/);
+    assert.equal((await request(sheet(north), employee, "PUT", { ...submission, entries: entries.slice(1) })).status, 409);
+    const unchanged = await get<AttendanceDay>(sheet(north), employee);
+    assert.equal(unchanged.revision, before.revision);
+    assert.ok(unchanged.rows.every(row => row.saved === null));
+    const committed = await request<AttendanceDay>(sheet(north), employee, "PUT", submission);
     assert.equal(committed.status, 200, JSON.stringify(committed.data));
     assert.deepEqual(committed.data.rows.map(row => row.saved?.status), ["present", "absent"]);
-    // Replay the same payload to model a save whose response was lost.
-    assert.deepEqual((await request<AttendanceDay>(sheet(north), employee, "PUT", { entries })).data, committed.data);
+    assert.notEqual(committed.data.revision, before.revision);
+    assert.equal(committed.data.submissionApplied, true);
+    assert.deepEqual((await request<AttendanceDay>(sheet(north), employee, "PUT", submission)).data, committed.data);
+    assert.equal((await request(sheet(north), employee, "PUT", { ...submission,
+      entries: entries.map(entry => ({ ...entry, notes: "Different request using the same ID" })) })).status, 409);
     assert.deepEqual((await get<AttendanceDay>(sheet(north), employee)).rows, committed.data.rows);
     assert.deepEqual((await get<DailyActivity>(daily(north), employee)).workforce?.attendance, { present: 1, absent: 1 });
     const webActor = fixture.client();
@@ -158,6 +191,136 @@ test("the mobile API scopes access and persists an attendance sheet on the websi
     } finally {
       await browser.close();
     }
+  });
+
+  function daySubmission(day: AttendanceDay, status: "present" | "absent", notes: string): AttendanceSave {
+    return { revision: day.revision, submissionId: randomUUID(), entries: day.rows.map(row =>
+      ({ employeeId: row.employeeId, status, notes, values: row.saved?.values ?? {} })) };
+  }
+
+  // Hold the winning transaction open until PostgREST is waiting on its
+  // advisory lock. This exercises the database guard after both API reads
+  // have seen the same committed revision, without relying on request timing.
+  async function overlap(day: string) {
+    const [ownerDay, employeeDay] = await Promise.all([
+      get<AttendanceDay>(sheet(north, day), owner), get<AttendanceDay>(sheet(north, day), employee),
+    ]);
+    assert.equal(ownerDay.revision, employeeDay.revision);
+    const winner = daySubmission(ownerDay, "present", "First client");
+    const loser = daySubmission(employeeDay, "absent", "Stale client");
+    const docker = ["exec", "-i", stack.container, "psql", "-X", "-qAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres"];
+    const child = spawn("docker", docker, { stdio: ["pipe", "pipe", "pipe"], timeout: 20_000 });
+    const closed = once(child, "close");
+    let stderr = "";
+    child.stderr.setEncoding("utf8").on("data", chunk => { stderr += chunk; });
+    const quote = (value: string) => "'" + value.replaceAll("'", "''") + "'";
+    const entries = winner.entries.map(entry => ({
+      employee_id: entry.employeeId, status: entry.status, notes: entry.notes, tracking_values: entry.values,
+    }));
+
+    let contender: Promise<Awaited<ReturnType<typeof request<{ error: string }>>>> | undefined;
+    try {
+      const ready = new Promise<number>((resolve, reject) => {
+        let output = "";
+        child.stdout.setEncoding("utf8").on("data", chunk => {
+          output += chunk;
+          const match = /ready:(\d+)\n/.exec(output);
+          if (match) resolve(Number(match[1]));
+        });
+        child.once("error", reject);
+        child.once("close", () => reject(new Error(stderr || "The first attendance transaction ended early.")));
+      });
+      child.stdin.write(`begin;
+        set local idle_in_transaction_session_timeout = '15s';
+        set local role authenticated;
+        select set_config('request.jwt.claims', ${quote(JSON.stringify({ sub: fixture.owner.id, role: "authenticated" }))}, true);
+        select public.save_mobile_technical_attendance_day(
+          ${quote(north)}, ${quote(day)}, ${quote(winner.revision)}, ${quote(winner.submissionId)}, ${quote(JSON.stringify(entries))});
+        select 'ready:' || pg_backend_pid();
+      `);
+      const pid = await ready;
+      contender = request<{ error: string }>(sheet(north, day), employee, "PUT", loser);
+      const deadline = Date.now() + 7000;
+      let blocked = false;
+      while (!blocked && Date.now() < deadline) {
+        blocked = execFileSync("docker", [...docker, "-c", `select exists (
+          select from pg_stat_activity where wait_event = 'advisory' and ${pid} = any(pg_blocking_pids(pid))
+        );`], { encoding: "utf8", timeout: 3000 }).trim() === "t";
+        if (!blocked) await pause(50);
+      }
+      assert.ok(blocked, "The competing API write must reach the database lock before the first one commits.");
+      child.stdin.end("commit;\n");
+      assert.equal((await closed)[0], 0, stderr);
+      const rejected = await contender;
+      assert.equal(rejected.status, 409);
+      assert.match(rejected.data.error, /Newer attendance was saved/);
+
+      const current = await get<AttendanceDay>(sheet(north, day), employee);
+      assert.notEqual(current.revision, winner.revision);
+      assert.deepEqual(current.rows.map(row => [row.saved?.status, row.saved?.notes]), [
+        ["present", "First client"], ["present", "First client"],
+      ]);
+      assert.equal((await get<AttendanceDay>(sheet(north, day) + "&submissionId=" + winner.submissionId, owner)).submissionApplied, true);
+      assert.equal((await get<AttendanceDay>(sheet(north, day) + "&submissionId=" + winner.submissionId, employee)).submissionApplied, false);
+      assert.equal((await get<AttendanceDay>(sheet(north, day) + "&submissionId=" + loser.submissionId, employee)).submissionApplied, false);
+    } finally {
+      if (!child.stdin.writableEnded) child.stdin.end("rollback;\n");
+      await closed.catch(() => {});
+      await contender?.catch(() => {});
+    }
+  }
+
+  await t.test("two overlapping first saves of an empty day produce exactly one complete set of marks", async () => {
+    const previous = shiftDay(date, -1);
+    assert.ok((await get<AttendanceDay>(sheet(north, previous), employee)).rows.every(row => row.saved === null));
+    await overlap(previous);
+  });
+
+  await t.test("two overlapping corrections cannot replace each other's marks", async () => {
+    await overlap(date);
+  });
+
+  await t.test("website corrections invalidate a mobile draft and a lost response still has a receipt", async () => {
+    const before = await get<AttendanceDay>(sheet(north), employee);
+    const lost = daySubmission(before, "absent", "Committed with a lost reply");
+    dropAttendanceReply = true;
+    await assert.rejects(request(sheet(north), employee, "PUT", lost));
+    assert.equal(droppedReplies, 1);
+    const after = await get<AttendanceDay>(sheet(north), employee);
+    const stale = daySubmission(after, "absent", "Would overwrite website notes");
+    const { error } = await fixture.ownerClient.from("technical_attendance")
+      .update({ status: "present", notes: "Website single-mark correction" }).eq("id", after.rows[0].recordId!);
+    assert.equal(error, null);
+    assert.equal((await request(sheet(north), employee, "PUT", stale)).status, 409);
+
+    const confirmation = await get<AttendanceDay>(sheet(north) + "&submissionId=" + lost.submissionId, employee);
+    assert.equal(confirmation.submissionApplied, true);
+    assert.notEqual(confirmation.revision, after.revision);
+    assert.deepEqual(confirmation.rows.map(row => row.saved?.notes), ["Website single-mark correction", "Committed with a lost reply"]);
+    const retry = await request<AttendanceDay>(sheet(north), employee, "PUT", lost);
+    assert.equal(retry.status, 200);
+    assert.deepEqual(retry.data, confirmation);
+  });
+
+  await t.test("the website's existing whole-day save and clear both change the revision", async () => {
+    const threeDaysAgo = shiftDay(date, -3);
+    const current = await get<AttendanceDay>(sheet(north, threeDaysAgo), owner);
+    const stale = daySubmission(current, "absent", "Old empty day");
+    assert.ok(current.rows.every(row => row.saved === null));
+    const wholeDay = await fixture.ownerClient.rpc("save_technical_attendance_day", {
+      target_project_id: north, target_date: threeDaysAgo,
+      attendance_entries: current.rows.map(row => ({ employee_id: row.employeeId, status: "present", notes: "Website day" })),
+    });
+    assert.equal(wholeDay.error, null);
+    assert.equal((await request(sheet(north, threeDaysAgo), owner, "PUT", stale)).status, 409);
+
+    const cleared = await fixture.ownerClient.from("technical_attendance").delete()
+      .eq("project_id", north).eq("organization_id", fixture.companyId).eq("record_date", threeDaysAgo);
+    assert.equal(cleared.error, null);
+    const emptyAgain = await get<AttendanceDay>(sheet(north, threeDaysAgo), owner);
+    assert.ok(emptyAgain.rows.every(row => row.saved === null));
+    assert.notEqual(emptyAgain.revision, current.revision);
+    assert.equal((await request(sheet(north, threeDaysAgo), owner, "PUT", stale)).status, 409);
   });
 
   await t.test("the Employees register exposes only the permitted categories and is read-only", async () => {

@@ -138,8 +138,11 @@ export type AttendanceStatus = "present" | "absent";
 export type Mark = { status: AttendanceStatus; notes: string; values: Record<string, string> };
 export type AttendanceInput = Mark & { employeeId: string };
 
+export type AttendanceSave = { revision: string; submissionId: string; entries: AttendanceInput[] };
 export type AttendanceDay = {
   date: string;
+  revision: string;
+  submissionApplied: boolean;
   label: string;
   canEdit: boolean;
   notice?: string;

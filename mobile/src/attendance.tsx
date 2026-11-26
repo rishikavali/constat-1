@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Text, TextInput, View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { Plus } from "lucide-react-native";
-import type { AttendanceDay, AttendanceInput, AttendanceStatus, Mark, RegisterColumn, RegisterRow, Site } from "../shared/contracts";
+import type { AttendanceDay, AttendanceInput, AttendanceSave, AttendanceStatus, Mark, RegisterColumn, RegisterRow, Site } from "../shared/contracts";
 import { errorMessage, MobileApi, RequestError, useResource } from "./client";
 import { useLocalDraft, type FormGuard } from "./draft";
 import { attendanceStamp, type AttendanceDraft } from "./draft-model";
@@ -36,24 +36,27 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
   const [detail, setDetail] = useState<Row>();
   const [savedResult, setSavedResult] = useState<AttendanceDay>();
   const [draft, setDraft] = useState<Record<string, Mark>>(restored?.marks ?? {});
-  const [starting, setStarting] = useState<{ key: string; baseline: string } | undefined>(restored);
+  const [starting, setStarting] = useState<Pick<AttendanceDraft, "key" | "baseline" | "revision"> | undefined>(restored);
   const [editing, setEditing] = useState(!!restored);
   const [busy, setBusy] = useState(false);
   const [savedNotice, setSavedNotice] = useState(!!recoveredSave);
   const [saveError, setSaveError] = useState("");
-  const [needsReload, setNeedsReload] = useState(false);
+  const [saveBlocked, setSaveBlocked] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const [validation, setValidation] = useState<string>();
   const submitting = useRef(false);
   const sheet = savedResult ?? resource.data;
   const snapshot = useMemo<AttendanceDraft | undefined>(() => starting ? {
     kind: "attendance", key: starting.key, siteId: site.id, metric: "attendance", label: sheet?.label ?? "Daily Attendance",
-    date: day, baseline: starting.baseline, marks: draft, submitted: restored?.submitted,
+    date: day, baseline: starting.baseline, revision: starting.revision, marks: draft, submitted: restored?.submitted,
   } : undefined, [day, draft, restored?.submitted, sheet?.label, site.id, starting]);
   const dirty = Object.keys(draft).length > 0;
   const recovery = useLocalDraft(store, snapshot, dirty);
   const hasDraft = dirty || !!recovery.pending;
-  const inputDisabled = busy || !!recovery.pending;
-  const changed = !!restored && !!sheet && attendanceStamp(sheet) !== starting?.baseline;
+  const changed = !!starting && !!sheet && (
+    !!starting.revision && sheet.revision !== starting.revision || attendanceStamp(sheet) !== starting.baseline);
+  const needsReview = editing && !starting?.revision;
+  const inputDisabled = busy || !!recovery.pending || needsReview || saveBlocked;
   useEffect(() => { onGuard(hasDraft, busy, recovery.discard); }, [hasDraft, busy, onGuard, recovery.discard]);
   useEffect(() => () => onGuard(false, false), [onGuard]);
 
@@ -73,12 +76,14 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
     setEditing(false);
     setDraft({});
     setSaveError("");
-    setNeedsReload(false);
+    setSaveBlocked(false);
+    setReviewing(false);
     setValidation(undefined);
   }
 
   async function save() {
-    if (submitting.current || !sheet?.canEdit || !snapshot || changed) return;
+    if (submitting.current || !sheet?.canEdit || !snapshot?.revision || changed || saveBlocked || reviewing) return;
+    const revision = snapshot.revision;
     const entries: AttendanceInput[] = recovery.pending ?? [];
     if (!recovery.pending) for (const row of sheet.rows) {
       const mark = markFor(row);
@@ -99,17 +104,18 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
     onGuard(hasDraft, true, recovery.discard);
     setBusy(true);
     setSaveError("");
-    setNeedsReload(false);
     try {
+      const body: AttendanceSave = { revision, submissionId: snapshot.key, entries };
       const result = await recovery.commit({ ...snapshot, submitted: entries },
-        () => recoverAttendance(api, { ...snapshot, submitted: recovery.pending }),
-        () => api.request<AttendanceDay>(path, { method: "PUT", body: { entries } }));
+        () => recovery.pending ? recoverAttendance(api, { ...snapshot, submitted: recovery.pending }) : Promise.resolve(undefined),
+        () => api.request<AttendanceDay>(path, { method: "PUT", body }));
       setSavedResult(result);
       closeEditor();
       setSavedNotice(true);
     } catch (error) {
-      setSaveError(errorMessage(error));
-      setNeedsReload(error instanceof RequestError && (error.status === 409 || error.status === 403));
+      const blocked = error instanceof RequestError && (error.status === 409 || error.status === 403);
+      setSaveBlocked(blocked);
+      setSaveError(errorMessage(error) + (blocked && hasDraft ? " Your draft is still on this device." : ""));
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -130,9 +136,25 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
     } },
   ]) : closeEditor();
 
+  function reviewSaved() {
+    store.flush();
+    setReviewing(true);
+    setSavedResult(undefined);
+    resource.retry();
+  }
+
+  function adoptReviewedRevision() {
+    if (!starting || starting.revision || !sheet?.revision || !sheet.canEdit || changed) return;
+    recovery.reset();
+    setStarting({ ...starting, revision: sheet.revision });
+    setReviewing(false);
+    setSaveBlocked(false);
+    setSaveError("");
+  }
+
   const hasFeedback = recovery.storageWarning || recovery.pending && !busy || saveError;
-  if (editing && sheet?.canEdit && !changed) {
-    return <Page footer={<FormActions cancel={cancel} save={() => void save()} label="Save attendance" busy={busy}
+  if (editing && sheet?.canEdit && !changed && !reviewing) {
+    return <Page footer={<FormActions cancel={cancel} save={() => void save()} label="Save attendance" busy={busy} disabled={needsReview || saveBlocked}
       feedback={hasFeedback ? <>
         {recovery.storageWarning && recovery.storageWarning !== saveError && <Copy tone="error">{recovery.storageWarning}</Copy>}
         {recovery.pending && !busy && <Copy small tone="muted">The last save may have gone through. Tap Save to check and retry.</Copy>}
@@ -141,11 +163,8 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
       <Title>{rows.some(row => row.saved) ? "Edit attendance" : "Mark attendance"}</Title>
       <DateBar day={day} today={today} minimum={site.earliestDay} select={selectDay} disabled={busy} />
       <Copy tone="muted">{marked} of {rows.length} marked</Copy>
-      {needsReload && <Button label="Reload roster" onPress={() => {
-        setSavedResult(undefined);
-        setNeedsReload(false);
-        resource.retry();
-      }} />}
+      {needsReview && <Notice>This draft was started before attendance revisions were available. Review the saved attendance before saving it.</Notice>}
+      {(needsReview || saveBlocked) && <Button label="Review saved attendance" onPress={reviewSaved} />}
       <Button label="Mark all present" disabled={inputDisabled} onPress={() => {
         setDraft(Object.fromEntries(rows.map(row => [
           row.employeeId, { status: "present" as const, notes: markFor(row)?.notes ?? "", values: markFor(row)?.values ?? {} },
@@ -205,15 +224,19 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
     {sheet && <>
       {sheet.notice && <Notice>{sheet.notice}</Notice>}
       {editing && <>
-        {changed && <Notice>Attendance or its form changed for this date. Review the saved attendance before starting again.</Notice>}
-        <Button label="Close editor" onPress={cancel} />
+        {changed && <Notice>Attendance or its form changed for this date. Your draft is still on this device.</Notice>}
+        {reviewing && needsReview && sheet.canEdit && !changed && !!sheet.revision &&
+          <Button label="Use this reviewed attendance for the draft" onPress={adoptReviewedRevision} />}
+        {reviewing && !needsReview && sheet.canEdit && !changed &&
+          <Button label="Return to draft" onPress={() => { setReviewing(false); setSaveBlocked(false); setSaveError(""); }} />}
+        <Button label="Keep draft and close" kind="text" onPress={() => { store.flush(); closeEditor(); }} />
       </>}
       {savedNotice && <View accessibilityLiveRegion="polite"><Copy>Attendance saved for {formatDay(day)}.</Copy></View>}
       <RegisterToolbar value={search} change={setSearch} placeholder="Search attendance…"
-        action={!editing && sheet.canEdit && rows.length > 0 && <Button kind="primary" icon={Plus} label={marked ? "Edit attendance" : "Mark attendance"}
+        action={!editing && sheet.canEdit && !!sheet.revision && rows.length > 0 && <Button kind="primary" icon={Plus} label={marked ? "Edit attendance" : "Mark attendance"}
           onPress={() => {
             setSavedNotice(false);
-            setStarting({ key: randomUUID(), baseline: attendanceStamp(sheet) });
+            setStarting({ key: randomUUID(), baseline: attendanceStamp(sheet), revision: sheet.revision });
             setEditing(true);
           }} />} />
       {!!rows.length && <Copy tone="muted" small>

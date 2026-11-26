@@ -25,6 +25,7 @@ export type EntryDraft = DraftLocation & {
 export type AttendanceDraft = DraftLocation & {
   kind: "attendance";
   baseline: string;
+  revision?: string;
   marks: Record<string, Mark>;
   submitted?: AttendanceInput[];
 };

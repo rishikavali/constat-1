@@ -89,10 +89,12 @@ export async function recoverEntry(api: MobileApi, draft: EntryDraft): Promise<S
 }
 
 export async function recoverAttendance(api: MobileApi, draft: AttendanceDraft) {
-  const sheet = await api.request<AttendanceDay>(api.sitePath(draft.siteId, "attendance", draft.date));
-  if (draft.submitted && savedAttendanceMatches(sheet, draft.submitted)) return sheet;
+  const path = api.sitePath(draft.siteId, "attendance", draft.date);
+  const receipt = draft.submitted && draft.revision ? "&submissionId=" + encodeURIComponent(draft.key) : "";
+  const sheet = await api.request<AttendanceDay>(path + receipt);
+  if (draft.submitted && (draft.revision ? sheet.submissionApplied : savedAttendanceMatches(sheet, draft.submitted))) return sheet;
   requireEditable(sheet);
-  if (draft.baseline !== attendanceStamp(sheet))
-    throw new Error("Attendance or its form changed for this date. Review the saved attendance before starting again.");
+  if (draft.revision && sheet.revision !== draft.revision || draft.baseline !== attendanceStamp(sheet))
+    throw new RequestError(409, "Attendance or its form changed for this date. Your draft is still on this device. Review the saved attendance before starting again.");
   return undefined;
 }

@@ -67,7 +67,7 @@ export function useLocalDraft<T extends LocalDraft>(store: DraftStorage, draft: 
           result = await send();
         }
       } catch (error) {
-        const rejected = sent && error instanceof RequestError && [400, 403, 404, 409, 422].includes(error.status);
+        const rejected = sent && error instanceof RequestError && [400, 403, 404, 409, 422, 428].includes(error.status);
         if (!sent && !pending || rejected) {
           setPending(undefined);
           try {

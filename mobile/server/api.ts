@@ -192,7 +192,7 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
     }
     const day = method === "PUT"
       ? await saveAttendance(client, context, date, await readJson(request))
-      : await attendanceDay(client, context, date);
+      : await attendanceDay(client, context, date, url.searchParams.get("submissionId"));
     return json(200, day);
   }
 

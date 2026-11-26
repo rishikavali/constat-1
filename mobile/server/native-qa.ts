@@ -56,7 +56,7 @@ const draftMachineryAccess = selectedCases.includes("draft-machinery-access");
 const dailyFlows = ["configured-attendance", "materials", "work-and-stores", "issues-and-diary", "custom-activity", "standard-attendance"];
 const formCases = ["form-validation", "form-repeat", "form-date"];
 const recordingCases = ["recording", ...formCases, "retry", "roles", "everyday", ...dailyFlows,
-  "material-receipt", "draft-recovery", "draft-media", "draft-access", "draft-machinery-access", platform + "-attachment"];
+  "material-receipt", "attendance-conflict", "attendance-retry", "draft-recovery", "draft-media", "draft-access", "draft-machinery-access", platform + "-attachment"];
 const shouldRun = (name: string) => !smoke && (!selectedCases.length || selectedCases.includes(name));
 const metroPort = Number(process.env.CONSTAT_QA_METRO_PORT ?? 8097);
 const flowDir = join(mobile, "qa/flows");
@@ -445,7 +445,7 @@ function openApi(stack: ReturnType<typeof localStack>, fixture: Fixture) {
   const sessionDir = join(activeRun, "sessions");
   const sessions = new MobileSessions(sessionDir);
   const api = createMobileApi({ ...stack, sessions });
-  let armed = false;
+  let dropReplyFor: string | undefined;
   let expireWorkspace = false;
   let lost = 0;
   const server = createServer((request, response) => {
@@ -460,13 +460,13 @@ function openApi(stack: ReturnType<typeof localStack>, fixture: Fixture) {
       if (response.statusCode >= 400) appendFileSync(join(activeRun, "api.log"),
         `${new Date().toISOString()} ${request.method} ${target} ${response.statusCode}\n`, { mode: 0o600 });
     });
-    if (armed && request.method === "PUT" && target === "/v1/sites/" + fixture.north + "/diesel/entry") {
+    if (request.method === "PUT" && target === dropReplyFor) {
       const end = response.end.bind(response);
       response.end = ((...args: Parameters<typeof end>) => {
-        if (armed && response.statusCode === 200) {
-          armed = false;
+        if (target === dropReplyFor && response.statusCode === 200) {
+          dropReplyFor = undefined;
           lost++;
-          console.log("Dropped one committed diesel save reply for the retry check.");
+          console.log("Dropped one committed save reply for the retry check.");
           response.write("{", () => response.destroy());
           return response;
         }
@@ -487,7 +487,8 @@ function openApi(stack: ReturnType<typeof localStack>, fixture: Fixture) {
       else reject(new Error("Could not start the isolated mobile API."));
     });
   });
-  return { started, arm: () => { armed = true; }, lost: () => lost, expire: () => { expireWorkspace = true; } };
+  return { started, arm: (route = fixture.north + "/diesel/entry") => { dropReplyFor = "/v1/sites/" + route; },
+    lost: () => lost, expire: () => { expireWorkspace = true; } };
 }
 
 async function runFlow(id: string, name: string, variables: Record<string, string>) {
@@ -713,6 +714,42 @@ async function main() {
       await runFlow(device.id, "ios-attachment", values);
     } else if (platform === "ios" && everyday) {
       console.log("iOS attachment check skipped because AXe is unavailable.");
+    }
+    if (selectedCases.includes("attendance-conflict")) {
+      await runFlow(device.id, "draft-standard-start", values);
+      const date = shiftDay(fixture.date, -1);
+      const website = await fixture.ownerClient.rpc("save_technical_attendance_day", {
+        target_project_id: fixture.south,
+        target_date: date,
+        attendance_entries: fixture.roster.filter(row => row.project_id === fixture.south).map(row => ({
+          employee_id: row.id, status: "absent", notes: "Website attendance won",
+        })),
+      });
+      if (website.error) throw new Error("Could not seed the website attendance change. " + website.error.message);
+      await runFlow(device.id, "attendance-conflict", values);
+      const saved = await fixture.ownerClient.from("technical_attendance").select("status,notes")
+        .eq("project_id", fixture.south).eq("record_date", date);
+      if (saved.error || !saved.data?.length || saved.data.some(row => row.status !== "absent" || row.notes !== "Website attendance won"))
+        throw new Error("The stale mobile save changed the website's attendance.");
+    }
+    if (selectedCases.includes("attendance-retry")) {
+      await runFlow(device.id, "draft-standard-start", values);
+      const before = server.lost();
+      server.arm(fixture.south + "/attendance");
+      await runFlow(device.id, "attendance-reply-lost", values);
+      if (server.lost() !== before + 1) throw new Error("The committed attendance reply was not dropped.");
+      const date = shiftDay(fixture.date, -1);
+      const edit = await fixture.ownerClient.from("technical_attendance")
+        .update({ notes: "Website changed attendance after the save", status: "absent" })
+        .eq("project_id", fixture.south).eq("record_date", date).select("id").single();
+      if (edit.error) throw new Error("Could not correct the saved QA attendance. " + edit.error.message);
+      await launch();
+      await runFlow(device.id, "attendance-confirm-saved", values);
+      const saved = await fixture.ownerClient.from("technical_attendance").select("id,status,notes")
+        .eq("project_id", fixture.south).eq("record_date", date).single();
+      if (saved.error || saved.data.id !== edit.data.id || saved.data.status !== "absent" ||
+        saved.data.notes !== "Website changed attendance after the save")
+        throw new Error("Attendance recovery overwrote the newer correction.");
     }
     if (recovery) {
       await runFlow(device.id, "draft-standard-start", values);

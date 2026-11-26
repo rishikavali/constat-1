@@ -2011,6 +2011,20 @@ export type Database = {
         Args: { target_project_id: string }
         Returns: undefined
       }
+      read_technical_attendance_day: {
+        Args: { target_project_id: string; target_date: string; target_submission_id?: string }
+        Returns: Json
+      }
+      save_mobile_technical_attendance_day: {
+        Args: {
+          target_project_id: string
+          target_date: string
+          expected_revision: string
+          target_submission_id: string
+          attendance_entries: Json
+        }
+        Returns: undefined
+      }
       save_technical_attendance_day: {
         Args: {
           attendance_entries: Json

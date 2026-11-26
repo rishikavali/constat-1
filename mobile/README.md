@@ -159,6 +159,8 @@ supabase functions deploy constat-mobile \
   --project-ref ckyhjqyswmswewmkwcnb --workdir dist/hosting --use-api --no-verify-jwt
 ~~~
 
+For attendance concurrency, apply `supabase/migrations/20261126082525_mobile_attendance_concurrency.sql` to staging before deploying the function, then publish the staging OTA. Older mobile clients can read attendance and receive an update-required response when saving. Website saves, single-mark corrections and clear-day actions advance the same database revision. Protecting a stale website submission itself requires the website to send the revision in a later release.
+
 This function checks the app’s opaque bearer token for protected routes. Its Supabase gateway JWT check is disabled because the bearer token is not a Supabase JWT. The hosted bundle omits the local SQLite store and QA fault injection code.
 
 The EAS profiles are `staging-apk` for an installable Android APK, `staging-simulator` for an iOS simulator build, and `staging-testflight` for a signed iPhone archive. To build locally, prebuild in a clean checkout with `CONSTAT_APP_VARIANT=staging` and `EXPO_PUBLIC_CONSTAT_API_URL` set to the URL in `staging.json`. Build the native Release configuration in Gradle or Xcode. Use the same private staging key to sign Android updates. Build for the iOS Simulator with `CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=-` so Xcode embeds the simulator’s Keychain entitlement. TestFlight requires an Apple Developer team authorized to sign `com.constat.field.staging`.
