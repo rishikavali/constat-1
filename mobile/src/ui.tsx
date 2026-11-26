@@ -227,7 +227,7 @@ export function Page({ children, header, footer, search, pale = false, scrollRef
   const searchBottom = dock + 8;
   const clearance = dock + (search ? searchHeight + 16 : 0);
   return <KeyboardAvoidingView style={[ui.fill, { backgroundColor: pale ? color.pale : color.background }]}
-    behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={top + headerHeight}>
+    behavior="padding" keyboardVerticalOffset={top + headerHeight}>
     <View style={ui.fill}>
       {header}
       <ScrollView {...scrollProps} ref={scrollRef} style={ui.fill}
@@ -274,7 +274,7 @@ export function Sheet({ title, close, children, avoidKeyboard, footer, closeID =
   return <Modal animationType={reduceMotion ? "none" : "slide"} transparent visible={visible} onRequestClose={close} onDismiss={onDismiss}>
     <SafeAreaView style={[ui.fill, { backgroundColor: color.backdrop, justifyContent: "flex-end" }]}>
       <Pressable accessible={false} importantForAccessibility="no" style={StyleSheet.absoluteFill} onPress={close} />
-      {avoidKeyboard ? <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}
+      {avoidKeyboard ? <KeyboardAvoidingView behavior="padding"
         pointerEvents="box-none" style={[ui.fill, { justifyContent: "flex-end" }]}>{content}</KeyboardAvoidingView> : content}
     </SafeAreaView>
   </Modal>;

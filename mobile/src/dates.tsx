@@ -62,7 +62,7 @@ export function DateChoice({ day, fallback, minimum, maximum, select, disabled, 
       accessibilityLabel={(label ?? "Choose date") + (day ? ", " + formatDay(day) : "")}
       ref={controlRef} invalid={invalid} icon={CalendarDays} kind={strip ? "text" : "secondary"}
       pill={pill} leading={!strip && !pill} compact={strip || pill}
-      labelMinWidth={strip ? 88 : undefined} onPress={pickDate} flex={flex} disabled={disabled} />
+      labelMinWidth={strip && Platform.OS === "ios" ? 88 : undefined} onPress={pickDate} flex={flex} disabled={disabled} />
     {draft && <Sheet title="Choose date" close={() => setDraft(null)}>
       <DateTimePicker {...bounds} value={draft} mode="date" display="spinner"
         themeVariant={color.mode === "dark" ? "dark" : "light"}
