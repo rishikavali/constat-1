@@ -1,8 +1,8 @@
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import { ChevronRight } from "lucide-react-native";
 import type { DailyActivity, Site } from "../shared/contracts";
-import { MobileApi, useResource } from "./client";
+import { MobileApi, RequestError, useResource } from "./client";
 import { DateBar, formatDay } from "./dates";
 import { Button, Copy, Failure, Loading, Notice, Page, Title, ui, useTheme } from "./ui";
 
@@ -57,12 +57,16 @@ function WorkforceCounts({ workforce }: { workforce: NonNullable<DailyActivity["
   </View>;
 }
 
-export function OnSite({ api, site, today, day, refresh, selectDay, openAttendance, openMachinery, openRecord, drafts, enabled }: {
+export function OnSite({ api, site, today, day, refresh, selectDay, openAttendance, openMachinery, openRecord, drafts, enabled, siteUnavailable }: {
   api: MobileApi; site: Site; today: string; day: string; selectDay: (day: string) => void; openAttendance: () => void;
   openMachinery: () => void;
   openRecord: (metric: string) => void; drafts?: ReactNode; refresh?: number; enabled: boolean;
+  siteUnavailable: () => void;
 }) {
-  const result = useResource<DailyActivity>(api, api.sitePath(site.id, "on-site", day), refresh, { enabled });
+  const onError = useCallback((error: unknown) => {
+    if (error instanceof RequestError && error.code === "site_unavailable") siteUnavailable();
+  }, [siteUnavailable]);
+  const result = useResource<DailyActivity>(api, api.sitePath(site.id, "on-site", day), refresh, { enabled, onError });
   const report = result.data;
   const workforce = report?.workforce;
   return <Page>

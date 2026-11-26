@@ -9,7 +9,9 @@ import { writable, type Client, type SiteContext } from "./workspace";
 
 export async function dailyActivity(client: Client, context: SiteContext, day: string): Promise<DailyActivity> {
   const siteId = context.site.id;
-  const source = await readPermittedDailySite(client, { siteId, companyId: context.companyId, viewIds: context.viewIds }, day);
+  const source = await readPermittedDailySite(client, {
+    siteId, companyId: context.companyId, viewIds: context.viewIds, trackingWorkspace: context.trackingWorkspace,
+  }, day);
   const report = dailyReportActivity(source.db, siteId, day, source.viewIds, source.fleetNames);
   const activity: DailyActivity = {};
   if (report.canViewAttendance || report.canViewLabour) {

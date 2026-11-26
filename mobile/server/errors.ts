@@ -1,5 +1,5 @@
 export class ApiError extends Error {
-  constructor(readonly status: number, message: string, readonly fieldId?: string) {
+  constructor(readonly status: number, message: string, readonly fieldId?: string, readonly code?: string) {
     super(message);
   }
 }

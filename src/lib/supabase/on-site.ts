@@ -58,16 +58,19 @@ export async function readDailySite(supabase: SupabaseClient<Database>, actorId:
 
 /** Call only after checking the site's billing status, membership and assignment. */
 export async function readPermittedDailySite(supabase: SupabaseClient<Database>, {
-  siteId, companyId, viewIds, canViewWorkValues = false,
+  siteId, companyId, viewIds, canViewWorkValues = false, trackingWorkspace,
 }: {
   siteId: string; companyId: string; viewIds: readonly string[] | null; canViewWorkValues?: boolean;
+  trackingWorkspace?: Database["public"]["Tables"]["project_tracking_workspaces"]["Row"] | null;
 }, day: string, db = emptyDatabase()) {
   if (viewIds?.length === 0) return { db, viewIds, canViewWorkValues };
 
   const customIds = viewIds?.filter(metric => metric.startsWith("custom:")).map(metric => metric.slice(7)).filter(isWorkspaceSiteId);
   const [workspace, definitions] = await Promise.all([
-    readAllRows((from, to) => supabase.from("project_tracking_workspaces").select("*", { count: "exact" })
-      .eq("organization_id", companyId).eq("project_id", siteId).order("id").range(from, to)),
+    trackingWorkspace === undefined
+      ? readAllRows((from, to) => supabase.from("project_tracking_workspaces").select("*", { count: "exact" })
+        .eq("organization_id", companyId).eq("project_id", siteId).order("id").range(from, to))
+      : { data: trackingWorkspace ? [trackingWorkspace] : [] },
     !customIds || customIds.length ? readAllRows((from, to) => {
       const query = supabase.from("custom_tracking_definitions").select("*", { count: "exact" })
         .eq("organization_id", companyId).eq("project_id", siteId);

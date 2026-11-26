@@ -14,6 +14,12 @@ export type Workspace = {
   initialActivity?: { siteId: string; day: string; activity: DailyActivity };
 };
 
+export type Startup = Pick<Workspace, "profile" | "today"> & {
+  site: Site | null;
+  activity?: DailyActivity;
+  sites?: Site[];
+};
+
 export type Field = {
   id: string;
   name: string;

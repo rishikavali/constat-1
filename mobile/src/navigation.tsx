@@ -19,14 +19,14 @@ const tabs = [
   { id: "account", label: "Account", icon: UserRound, testID: "account-open" },
 ] as const;
 
-export function SectionTabs({ active, select }: { active: Section; select: (section: Section) => void }) {
+export function SectionTabs({ active, select, disabled }: { active: Section; select?: (section: Section) => void; disabled?: boolean }) {
   const color = useTheme();
   return <View accessibilityRole="tablist" style={[styles.tabs, { borderColor: color.line, backgroundColor: color.background }]}>
     {tabs.map(({ id, label, icon: Icon, testID }) => {
       const selected = id === active;
       const ink = selected ? color.text : color.muted;
       return <Pressable key={id} testID={testID} accessibilityRole="tab" accessibilityLabel={label}
-        accessibilityState={{ selected }} onPress={() => { Keyboard.dismiss(); select(id); }}
+        disabled={disabled} accessibilityState={{ selected, disabled }} onPress={() => { Keyboard.dismiss(); select?.(id); }}
         style={({ pressed }) => [styles.tab, { backgroundColor: pressed ? color.hover : color.background }]}>
         <Icon size={20} color={ink} strokeWidth={selected ? 2.5 : 1.7} />
         <Text style={[ui.small, { color: ink, fontWeight: selected ? "700" : "500" }]}>{label}</Text>
@@ -43,25 +43,27 @@ export function BackButton({ back, testID = "detail-back" }: { back: () => void;
   </Pressable>;
 }
 
-export function SiteHeader({ site, choose, back }: { site?: Site; choose: () => void; back?: () => void }) {
+export function SiteHeader({ site, choose, back, loading }: { site?: Site; choose?: () => void; back?: () => void; loading?: boolean }) {
   const color = useTheme();
+  const siteLabel = site?.name ?? (loading ? "Opening site…" : "No site assigned");
   return <View style={[ui.row, styles.context, { borderColor: color.line, backgroundColor: color.background }]}>
     {back && <BackButton back={back} />}
     <Pressable testID="site-switcher" accessibilityRole="button" disabled={!site}
-      accessibilityLabel={[site?.companyName, "Current site", site?.name ?? "No site assigned"].filter(Boolean).join(", ")}
-      accessibilityState={{ disabled: !site }} onPress={() => { Keyboard.dismiss(); choose(); }}
+      accessibilityLabel={[site?.companyName, "Current site", siteLabel].filter(Boolean).join(", ")}
+      accessibilityState={{ disabled: !site }} onPress={() => { Keyboard.dismiss(); choose?.(); }}
       style={({ pressed }) => [ui.between, styles.siteControl, { backgroundColor: pressed ? color.hover : "transparent" }]}>
       <View style={styles.siteNames}>
         {!!site?.companyName && <Text numberOfLines={1} style={[ui.small, { color: color.muted }]}>{site.companyName}</Text>}
-        <Text numberOfLines={2} style={[ui.heading, { color: color.text }]}>{site?.name ?? "No site assigned"}</Text>
+        <Text numberOfLines={2} style={[ui.heading, { color: color.text }]}>{siteLabel}</Text>
       </View>
       {site && <ChevronDown size={17} color={color.text} />}
     </Pressable>
   </View>;
 }
 
-export function SitePicker({ current, sites, choose, close }: {
+export function SitePicker({ current, sites, choose, close, loading, error, retry }: {
   current?: Site; sites: Site[]; choose: (site: Site) => void; close: () => void;
+  loading?: boolean; error?: string; retry: () => void;
 }) {
   const color = useTheme();
   const [search, setSearch] = useState("");
@@ -74,7 +76,9 @@ export function SitePicker({ current, sites, choose, close }: {
   }
   return <Sheet title="Switch site" close={close} avoidKeyboard>
     <SearchInput testID="site-search" value={search} change={setSearch} placeholder="Search sites" />
-    {!companies.size && <Copy tone="muted">No matching sites.</Copy>}
+    {loading && <Loading label="Loading other sites…" />}
+    {error && <Failure message={error} retry={retry} />}
+    {!loading && !error && !companies.size && <Copy tone="muted">No matching sites.</Copy>}
     {[...companies].map(([company, options]) => <View key={company}>
       {!!company && <Text style={[ui.label, { color: color.muted, paddingTop: 6, paddingBottom: 8 }]}>{company}</Text>}
       {options.map(site => {

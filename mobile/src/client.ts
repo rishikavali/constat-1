@@ -4,6 +4,7 @@ import * as SecureStore from "expo-secure-store";
 import { ResourceCache } from "./resource-cache";
 
 export const apiUrl = process.env.EXPO_PUBLIC_CONSTAT_API_URL?.trim().replace(/\/+$/, "");
+export const startupSiteKey = "constat-field.startup-site";
 const storageOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
 
 export const local = {
@@ -13,7 +14,7 @@ export const local = {
 };
 
 export class RequestError extends Error {
-  constructor(readonly status: number, message: string, readonly field?: string) {
+  constructor(readonly status: number, message: string, readonly field?: string, readonly code?: string) {
     super(message);
   }
 }
@@ -44,10 +45,46 @@ export class MobileApi {
     this.resources.invalidate(matches, key => !key.includes("/entry?") && !key.includes("/previous-closing?"));
   }
 
-  private draftAccountKey() {
-    return this.token ? digestStringAsync(CryptoDigestAlgorithm.SHA256, JSON.stringify([apiUrl, this.token]))
-      .then(hash => "constat-field.draft-account." + hash) : undefined;
+  private sessionDigest?: Promise<string>;
+
+  private identity() {
+    if (this.token) return this.sessionDigest ??= digestStringAsync(CryptoDigestAlgorithm.SHA256, JSON.stringify([apiUrl, this.token]));
   }
+
+  private async draftAccountKey() {
+    const hash = await this.identity();
+    return hash ? "constat-field.draft-account." + hash : undefined;
+  }
+
+  async startupSite(saved: string | null) {
+    const hash = await this.identity();
+    if (saved && hash) {
+      try {
+        const hint: unknown = JSON.parse(saved);
+        if (Array.isArray(hint) && hint[0] === hash && (hint[1] === null || typeof hint[1] === "string")) {
+          return hint[1] as string | null;
+        }
+      } catch { /* Treat unreadable preferences as a missing hint. */ }
+    }
+    const account = await this.draftAccount();
+    return account ? local.get("constat-field.site." + account) : null;
+  }
+
+  private siteWrite = Promise.resolve();
+
+  rememberStartupSite(account: string, site: string | null) {
+    const saved = this.siteWrite.then(async () => {
+      const hash = await this.identity();
+      if (!hash) return;
+      await Promise.all([
+        local.set(startupSiteKey, JSON.stringify([hash, site])),
+        site ? local.set("constat-field.site." + account, site) : undefined,
+      ]);
+    });
+    this.siteWrite = saved.catch(() => {});
+    return saved;
+  }
+
   private draftAccountWrite?: Promise<void>;
 
   rememberDraftAccount(account: string) {
@@ -66,6 +103,8 @@ export class MobileApi {
   async forgetDraftAccount() {
     const key = await this.draftAccountKey();
     await this.draftAccountWrite?.catch(() => {});
+    await this.siteWrite;
+    await local.remove(startupSiteKey).catch(() => {});
     if (key) await local.remove(key);
   }
 
@@ -100,7 +139,8 @@ export class MobileApi {
         if (!options.method && [400, 404, 410].includes(response.status)) {
           this.resources.invalidate(key => key === path, () => false, message);
         }
-        throw new RequestError(response.status, message, typeof result?.field === "string" ? result.field : undefined);
+        throw new RequestError(response.status, message, typeof result?.field === "string" ? result.field : undefined,
+          typeof result?.code === "string" ? result.code : undefined);
       }
       if (options.method === "PUT") this.invalidateAfterSave(path);
       return result as T;
@@ -124,9 +164,10 @@ export class MobileApi {
 }
 
 export function useResource<T>(api: MobileApi, path: string | null, refresh = 0, {
-  fresh = false, enabled = true,
-}: { fresh?: boolean; enabled?: boolean } = {}) {
+  fresh = false, enabled = true, onError,
+}: { fresh?: boolean; enabled?: boolean; onError?: (error: unknown) => void } = {}) {
   const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt(value => value + 1), []);
   const previousRead = useRef({ refresh, attempt });
   const [verified, setVerified] = useState<{ api: MobileApi; path: string; attempt: number; refresh: number; data?: T; error?: string }>();
   const subscribe = useCallback((listener: () => void) => api.resources.subscribe(path, listener), [api, path]);
@@ -143,13 +184,14 @@ export function useResource<T>(api: MobileApi, path: string | null, refresh = 0,
     void api.resources.read<T>(path, forced).then(data => {
       if (mounted && fresh) setVerified({ ...scope, data });
     }).catch(error => {
-      if (mounted && fresh) setVerified({ ...scope, error: errorMessage(error) });
+      if (!mounted) return;
+      if (fresh) setVerified({ ...scope, error: errorMessage(error) });
+      onError?.(error);
     });
     return () => { mounted = false; };
-  }, [api, path, attempt, refresh, fresh, enabled]);
+  }, [api, path, attempt, refresh, fresh, enabled, onError]);
   const value = fresh ? previous : cached;
   const data = value?.data as T | undefined;
   const error = value?.error;
-  return { data, error, loading: enabled && path !== null && data === undefined && !error,
-    retry: () => setAttempt(value => value + 1) };
+  return { data, error, loading: enabled && path !== null && data === undefined && !error, retry };
 }

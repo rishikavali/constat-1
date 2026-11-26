@@ -11,7 +11,7 @@ import { registersFirst } from "@/lib/tracking-group-navigation";
 import { siteTrackingWorkspace, workspaceTrackingGroups, workspaceTrackingItems } from "@/lib/tracking-workspace";
 import { isWorkspaceSiteId } from "@/lib/workspace-access";
 import { visibleWorkItems } from "@/lib/work-item-selection";
-import type { DailyActivity, Definition, Metric, MetricGroup, Site, Workspace } from "../shared/contracts";
+import type { DailyActivity, Definition, Metric, MetricGroup, Site, Startup, Workspace } from "../shared/contracts";
 import { ApiError, dataOrThrow } from "./errors";
 
 export type Client = SupabaseClient<Database>;
@@ -95,36 +95,70 @@ async function siteAccess(client: Client, userId: string, siteId?: string, inclu
   return accessible;
 }
 
-export async function workspace(client: Client, user: User, initial?: {
-  siteId: string; load: (context: SiteContext, day: string) => Promise<DailyActivity>;
-}): Promise<Workspace> {
-  const [profile, contexts] = await Promise.all([
-    client.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
-    siteAccess(client, user.id),
-  ]);
-  const today = kolkataDay();
-  contexts.sort((a, b) => a.site.name.localeCompare(b.site.name) || a.site.id.localeCompare(b.site.id));
-  const selected = initial && (contexts.find(context => context.site.id === initial.siteId) ??
-    contexts.find(context => !context.site.readOnly) ?? contexts[0]);
+type LoadActivity = (context: SiteContext, day: string) => Promise<DailyActivity>;
+
+async function profileFor(client: Client, user: User): Promise<Workspace["profile"]> {
+  const result = await client.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
+  return { id: user.id, name: dataOrThrow(result)?.full_name || user.email || "ConStat account", email: user.email ?? "" };
+}
+
+async function orderedSites(client: Client, user: User) {
+  const contexts = await siteAccess(client, user.id);
+  return contexts.sort((a, b) => a.site.name.localeCompare(b.site.name) || a.site.id.localeCompare(b.site.id));
+}
+
+async function namedSites(client: Client, contexts: SiteContext[]) {
   const companyIds = [...new Set(contexts.map(context => context.companyId))];
-  const [companies, activity] = await Promise.all([
-    companyIds.length ? readAllRows((from, to) => client.from("organizations")
-      .select("id,name", { count: "exact" }).in("id", companyIds).order("id").range(from, to)) : { data: [] },
+  if (!companyIds.length) return [];
+  const { data } = await readAllRows((from, to) => client.from("organizations")
+    .select("id,name", { count: "exact" }).in("id", companyIds).order("id").range(from, to));
+  const names = new Map(data.map(row => [row.id, row.name]));
+  return contexts.map(({ site, companyId }) => ({ ...site, companyName: names.get(companyId) }));
+}
+
+function defaultSite(contexts: SiteContext[]) {
+  return contexts.find(context => !context.site.readOnly) ?? contexts[0];
+}
+
+export async function workspace(client: Client, user: User, initial?: { siteId: string; load: LoadActivity }): Promise<Workspace> {
+  const [profile, contexts] = await Promise.all([profileFor(client, user), orderedSites(client, user)]);
+  const today = kolkataDay();
+  const selected = initial && (contexts.find(context => context.site.id === initial.siteId) ?? defaultSite(contexts));
+  const [sites, activity] = await Promise.all([
+    namedSites(client, contexts),
     selected && initial ? initial.load(selected, today).catch(() => undefined) : undefined,
   ]);
-  const names = new Map(companies.data.map(row => [row.id, row.name]));
   return {
-    profile: { id: user.id, name: dataOrThrow(profile)?.full_name || user.email || "ConStat account", email: user.email ?? "" },
-    today,
-    sites: contexts.map(({ site, companyId }) => ({ ...site, companyName: names.get(companyId) })),
+    profile, today, sites,
     ...(selected && activity ? { initialActivity: { siteId: selected.site.id, day: today, activity } } : {}),
   };
+}
+
+export async function startup(client: Client, user: User, hint: string | null, load: LoadActivity): Promise<Startup> {
+  const today = kolkataDay();
+  async function select() {
+    const [saved] = hint && isWorkspaceSiteId(hint) ? await siteAccess(client, user.id, hint, true) : [];
+    const contexts = saved ? [saved] : await orderedSites(client, user);
+    const selected = saved ?? defaultSite(contexts);
+    const [sites, activity] = await Promise.all([
+      namedSites(client, contexts),
+      selected ? load(selected, today).catch(() => undefined) : undefined,
+    ]);
+    return {
+      site: sites.find(site => site.id === selected?.site.id) ?? null,
+      activity,
+      // An absent or outdated hint already required discovery. Reuse that list.
+      sites: saved ? undefined : sites,
+    };
+  }
+  const [profile, selection] = await Promise.all([profileFor(client, user), select()]);
+  return { profile, today, ...selection };
 }
 
 export async function requireSite(client: Client, user: User, siteId: string, includeTracking = false) {
   if (!isWorkspaceSiteId(siteId)) throw new ApiError(404, "Site unavailable.");
   const [context] = await siteAccess(client, user.id, siteId, includeTracking);
-  if (!context) throw new ApiError(403, "This site is unavailable for your account.");
+  if (!context) throw new ApiError(403, "This site is unavailable for your account.", undefined, "site_unavailable");
   return context;
 }
 

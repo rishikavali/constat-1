@@ -12,7 +12,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dailyRecordHref } from "@/lib/daily-report-navigation";
 import { displayDate, shiftDay } from "@/lib/format";
-import type { AttendanceDay, AttendanceSave, DailyActivity, MetricGroup, RecordsDay, ReferenceRegister, Workspace } from "../shared/contracts";
+import type { AttendanceDay, AttendanceSave, DailyActivity, MetricGroup, RecordsDay, ReferenceRegister, Startup, Workspace } from "../shared/contracts";
 import { createMobileApi } from "./node-api";
 import { localStack, makeFixture } from "./local-fixture";
 import { MobileSessions } from "./sessions";
@@ -52,12 +52,14 @@ test("the mobile API scopes access and persists an attendance sheet on the websi
   const url = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
   const { date, north, south, history, unassigned, otherCompanySite, workItem } = fixture;
 
-  async function request<T>(path: string, token?: string, method = "GET", body?: unknown) {
+  async function request<T>(path: string, token?: string, method = "GET", body?: unknown, timing = false) {
     const response = await fetch(url + path, { method, headers: {
       ...(token ? { Authorization: "Bearer " + token } : {}),
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      ...(timing ? { "x-constat-timing": "1" } : {}),
     }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-    return { status: response.status, data: response.status === 204 ? undefined as T : await response.json() as T };
+    return { status: response.status, data: response.status === 204 ? undefined as T : await response.json() as T,
+      timing: response.headers.get("server-timing") };
   }
   async function login(account: { email: string; password: string }) {
     const result = await request<{ token: string }>("/v1/session", undefined, "POST", { email: account.email, password: account.password });
@@ -79,6 +81,7 @@ test("the mobile API scopes access and persists an attendance sheet on the websi
 
   await t.test("the app session can only use operational routes for every role", async () => {
     assert.equal((await request("/v1/workspace")).status, 401);
+    assert.equal((await request("/v1/startup?site=" + north)).status, 401);
     assert.equal((await request("/v1/session", undefined, "POST", { email: fixture.employee.email, password: "Wrong password" })).status, 401);
     for (const [token, role] of [[owner, "Super Admin"], [employee, "Employee"], [coAdmin, "Co-admin"]] as const) {
       const self = await get<Workspace>("/v1/workspace", token);
@@ -92,6 +95,36 @@ test("the mobile API scopes access and persists an attendance sheet on the websi
       }
       assert.equal((await request(resource(north, "references?metric=employees"), token, "PUT", {})).status, 404);
     }
+  });
+
+  await t.test("returning startup loads only the authorized selected site and handles missing hints", async () => {
+    const saved = await request<Startup>("/v1/startup?site=" + north, employee, "GET", undefined, true);
+    assert.equal(saved.status, 200);
+    assert.equal(saved.data.profile.id, fixture.employee.id);
+    assert.equal(saved.data.today, date);
+    assert.equal(saved.data.site?.id, north);
+    assert.match(saved.data.site?.companyName ?? "", /^Mobile QA /);
+    assert.equal(saved.data.sites, undefined);
+    assert.deepEqual(saved.data.activity, await get<DailyActivity>(daily(north), employee));
+    const legacy = await request<Workspace>("/v1/workspace?initialSite=" + north, employee, "GET", undefined, true);
+    assert.equal(legacy.status, 200);
+    const reads = (value: string | null) => {
+      const match = /data-http;dur=[\d.]+;desc="(\d+)"/.exec(value ?? "");
+      assert.ok(match);
+      return Number(match[1]);
+    };
+    assert.ok(reads(saved.timing) < reads(legacy.timing));
+
+    for (const hint of [otherCompanySite, unassigned, "invalid-id", null]) {
+      const fallback = await get<Startup>("/v1/startup" + (hint ? "?site=" + hint : ""), coAdmin);
+      assert.equal(fallback.site?.id, north);
+      assert.deepEqual(fallback.sites?.map(site => site.id), [north]);
+      assert.deepEqual(fallback.activity, await get<DailyActivity>(daily(north), coAdmin));
+    }
+    const readOnly = await get<Startup>("/v1/startup?site=" + history, employee);
+    assert.equal(readOnly.site?.id, history);
+    assert.equal(readOnly.site?.readOnly, true);
+    assert.equal(readOnly.activity?.workforce?.attendanceWritable, false);
   });
 
   await t.test("sites, tracking definitions and daily data stay scoped when switching", async () => {
@@ -367,8 +400,14 @@ test("the mobile API scopes access and persists an attendance sheet on the websi
     assert.equal((await request(sheet(north), coAdmin)).status, 403);
     assert.equal((await request(resource(north, "reference-register?metric=employees"), coAdmin)).status, 403);
     assert.deepEqual((await get<Workspace>("/v1/workspace", coAdmin)).sites, []);
+    assert.equal((await request<{ code: string }>(daily(north), coAdmin)).data.code, "site_unavailable");
+    const revoked = await get<Startup>("/v1/startup?site=" + north, coAdmin);
+    assert.equal(revoked.site, null);
+    assert.deepEqual(revoked.sites, []);
+    assert.equal(revoked.activity, undefined);
     assert.equal((await request("/v1/session", employee, "DELETE")).status, 204);
     assert.equal((await request(sheet(north), employee)).status, 401);
+    assert.equal((await request("/v1/startup?site=" + north, employee)).status, 401);
     assert.equal((await request(sheet(north), owner)).status, 200);
   });
 });

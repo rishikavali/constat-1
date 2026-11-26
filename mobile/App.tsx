@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   Alert, AppState, BackHandler, Keyboard, Platform, StatusBar, TextInput, View, useColorScheme,
 } from "react-native";
 import { ChevronRight, UserRound } from "lucide-react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import type { MachineryRegister, Metric, MetricGroup, Site, Workspace } from "./shared/contracts";
+import type { MachineryRegister, Metric, MetricGroup, Site, Startup, Workspace } from "./shared/contracts";
 import { Attendance } from "./src/attendance";
-import { apiUrl, errorMessage, local, MobileApi, useResource } from "./src/client";
+import { apiUrl, errorMessage, local, MobileApi, startupSiteKey, useResource } from "./src/client";
 import type { FormGuard } from "./src/draft";
-import type { AttendanceDraft, EntryDraft } from "./src/draft-model";
+import type { AttendanceDraft } from "./src/draft-model";
 import { DraftNotices, type DraftLaunch } from "./src/draft-notices";
 import { DraftStorage } from "./src/draft-storage";
 import { Machinery, type MachineryEntry } from "./src/machinery";
@@ -133,10 +133,12 @@ function draftDetail({ draft, saved }: DraftLaunch): Detail {
   return { kind: draft.kind, entry: { ...entry, justSaved: saved } };
 }
 
-function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance, signOut, drafts, launch }: {
+function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance, signOut, drafts, launch, siteUnavailable, siteList }: {
   api: MobileApi; workspace: Workspace; site?: Site; chooseSite: (siteId: string, launch?: DraftLaunch) => void;
   drafts: DraftStorage; launch?: DraftLaunch;
   appearance: Appearance; setAppearance: (value: Appearance) => void; signOut: () => void;
+  siteUnavailable: () => void;
+  siteList: { loading: boolean; error?: string; retry: () => void };
 }) {
   const [section, setSection] = useState<Section>(launch ? "registers" : "on-site");
   const [origin, setOrigin] = useState<"on-site" | "registers">(launch ? "on-site" : "registers");
@@ -150,6 +152,21 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   const attendanceBack = useRef<(() => void) | null>(null);
   const [refreshDaily, setRefreshDaily] = useState(0);
   const rereadDaily = useCallback(() => setRefreshDaily(value => value + 1), []);
+  const hasSite = !!site;
+  const retrySiteList = siteList.retry;
+
+  useEffect(() => {
+    let backgrounded = AppState.currentState === "background";
+    const listener = AppState.addEventListener("change", state => {
+      if (state === "background") backgrounded = true;
+      if (state === "active" && backgrounded) {
+        backgrounded = false;
+        rereadDaily();
+        if (!hasSite) retrySiteList();
+      }
+    });
+    return () => listener.remove();
+  }, [hasSite, rereadDaily, retrySiteList]);
 
   useEffect(() => {
     const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", () => setKeyboard(true));
@@ -271,13 +288,17 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
 
   return <PageHeaderHeight.Provider value={headerHeight}><View style={ui.fill}>
     <View onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)}>
-      <SiteHeader site={site} choose={() => setSelectingSite(true)}
+      <SiteHeader site={site} choose={() => {
+        setSelectingSite(true);
+        siteList.retry();
+      }}
         back={detail && !attendanceEditing ? back : undefined} />
     </View>
     <View style={ui.fill}>
       <ScreenLayer hidden={!onSite}>
         {site ? <OnSite drafts={onSite ? <DraftNotices api={api} sites={workspace.sites} store={drafts} open={resume} /> : undefined}
           api={api} site={site} today={workspace.today} day={day} refresh={refreshDaily} selectDay={selectDay} enabled={onSite}
+          siteUnavailable={siteUnavailable}
           openAttendance={() => showRegister({ kind: "attendance" }, "on-site")}
           openMachinery={() => showRegister({ kind: "machinery-usage" }, "on-site")}
           openRecord={metric => showRegister({ kind: "records", metric }, "on-site")} />
@@ -320,7 +341,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
         }} />}
     </View>
     {!editing && !keyboard && <SectionTabs active={section} select={selectSection} />}
-    {selectingSite && <SitePicker current={site} sites={workspace.sites} close={() => setSelectingSite(false)}
+    {selectingSite && <SitePicker current={site} sites={workspace.sites} close={() => setSelectingSite(false)} {...siteList}
       choose={option => {
         setSelectingSite(false);
         if (option.id !== site?.id) navigate(() => chooseSite(option.id));
@@ -328,99 +349,97 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   </View></PageHeaderHeight.Provider>;
 }
 
-function SiteSelection({ api, workspace, initialSite, ...account }: {
-  api: MobileApi; workspace: Workspace; initialSite?: string | null; appearance: Appearance; setAppearance: (value: Appearance) => void; signOut: (store?: DraftStorage) => void;
+function SiteSelection({ api, startup, siteUnavailable, ...account }: {
+  api: MobileApi; startup: Startup; siteUnavailable: () => void;
+  appearance: Appearance; setAppearance: (value: Appearance) => void; signOut: (store?: DraftStorage) => void;
 }) {
-  const preference = "constat-field.site." + workspace.profile.id;
-  const [selection, setSelection] = useState<{ siteId: string | null; launch?: DraftLaunch } | undefined>(
-    () => initialSite === undefined ? undefined : { siteId: initialSite },
-  );
-  const drafts = useMemo(() => new DraftStorage(api, workspace.profile.id), [api, workspace.profile.id]);
+  const [selection, setSelection] = useState<{ siteId?: string; launch?: DraftLaunch }>(() => ({ siteId: startup.site?.id }));
+  // The full site list can finish after the selected site's activity is usable.
+  const siteList = useResource<Workspace>(api, "/v1/workspace");
+  const sites = useMemo(() => siteList.data?.sites ?? startup.sites ?? (startup.site ? [startup.site] : []),
+    [siteList.data?.sites, startup.site, startup.sites]);
+  const site = sites.find(item => item.id === selection.siteId) ?? sites.find(item => !item.readOnly) ?? sites[0];
+  const drafts = useMemo(() => new DraftStorage(api, startup.profile.id), [api, startup.profile.id]);
   useEffect(() => {
     const state = AppState.addEventListener("change", value => { if (value !== "active") drafts.flush(); });
     return () => { state.remove(); drafts.flush(); };
   }, [drafts]);
   useEffect(() => {
-    if (initialSite !== undefined) return;
-    let mounted = true;
-    void local.get(preference).catch(() => null).then(siteId => { if (mounted) setSelection({ siteId }); });
-    return () => { mounted = false; };
-  }, [initialSite, preference]);
+    void api.rememberStartupSite(startup.profile.id, site?.id ?? null).catch(() => {});
+  }, [api, startup.profile.id, site?.id]);
 
-  const site = workspace.sites.find(item => item.id === selection?.siteId) ??
-    workspace.sites.find(item => !item.readOnly) ?? workspace.sites[0];
-  useEffect(() => {
-    if (selection && site) void local.set(preference, site.id).catch(() => {});
-  }, [preference, selection, site]);
-
-  if (!selection) return <Loading label="Opening your site…" />;
   // Drop the previous site UI before rendering the next site.
-  return <SiteShell key={site?.id ?? "no-site"} api={api} workspace={workspace} site={site}
-    drafts={drafts} launch={selection.launch} chooseSite={(siteId, launch) => setSelection({ siteId, launch })}
+  return <SiteShell key={site?.id ?? "no-site"} api={api} workspace={{ ...startup, sites }} site={site} siteList={siteList}
+    drafts={drafts} launch={selection.siteId === site?.id ? selection.launch : undefined}
+    chooseSite={(siteId, launch) => setSelection({ siteId, launch })} siteUnavailable={siteUnavailable}
     {...account} signOut={() => account.signOut(drafts)} />;
 }
 
-function SignedIn({ api, ...account }: {
-  api: MobileApi; appearance: Appearance; setAppearance: (value: Appearance) => void; signOut: (store?: DraftStorage) => void;
+function SignedIn({ api, savedSite, ...account }: {
+  api: MobileApi; savedSite: string | null;
+  appearance: Appearance; setAppearance: (value: Appearance) => void; signOut: (store?: DraftStorage) => void;
 }) {
-  const [stored, setStored] = useState<{ api: MobileApi; accountId: string | null; siteId: string | null }>();
-  useEffect(() => {
-    let mounted = true;
-    void (async () => {
-      const accountId = await api.draftAccount().catch(() => null);
-      const siteId = accountId ? await local.get("constat-field.site." + accountId).catch(() => null) : null;
-      if (mounted) setStored({ api, accountId, siteId });
-    })();
-    return () => { mounted = false; };
+  const [result, setResult] = useState<{ api: MobileApi; data?: Startup; error?: string }>();
+  const [attempt, setAttempt] = useState(0);
+  const discoverSites = useRef(false);
+  const siteUnavailable = useCallback(() => {
+    discoverSites.current = true;
+    api.resources.clear();
+    setResult(undefined);
+    setAttempt(current => current + 1);
   }, [api]);
-  const preference = stored?.api === api ? stored : undefined;
-  const workspace = useResource<Workspace>(api, preference ? "/v1/workspace" +
-    (preference.siteId ? "?initialSite=" + encodeURIComponent(preference.siteId) : "") : null);
-  const data = workspace.data;
-  useLayoutEffect(() => {
-    if (!data) return;
-    const initial = data.initialActivity;
-    if (initial?.day === data.today && data.sites.some(site => site.id === initial.siteId)) {
-      api.resources.prime(api.sitePath(initial.siteId, "on-site", initial.day), initial.activity);
-    }
-    void api.rememberDraftAccount(data.profile.id).catch(() => {});
-  }, [api, data]);
-  if (!preference || workspace.loading) return <Loading label="Loading your sites…" />;
-  if (!workspace.data) return <View style={ui.fill}>
-    <Failure message={workspace.error ?? "Could not open your account."} retry={workspace.retry} />
-    <Button label="Sign out" kind="text" onPress={() => account.signOut()} />
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      const siteId = discoverSites.current ? null : await api.startupSite(savedSite).catch(() => null);
+      if (controller.signal.aborted) return;
+      const data = await api.request<Startup>("/v1/startup" +
+        (siteId ? "?site=" + encodeURIComponent(siteId) : ""), { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      if (data.site && data.activity) api.resources.prime(api.sitePath(data.site.id, "on-site", data.today), data.activity);
+      if (data.sites) api.resources.prime("/v1/workspace", { profile: data.profile, today: data.today, sites: data.sites });
+      void api.rememberDraftAccount(data.profile.id).catch(() => {});
+      setResult({ api, data });
+    })().catch(error => {
+      if (!controller.signal.aborted) setResult({ api, error: errorMessage(error) });
+    });
+    return () => controller.abort();
+  }, [api, attempt, savedSite]);
+
+  const ready = result?.api === api ? result : undefined;
+  if (ready?.data) return <SiteSelection api={api} key={ready.data.profile.id} startup={ready.data}
+    siteUnavailable={siteUnavailable} {...account} />;
+  return <View style={ui.fill}>
+    <SiteHeader loading />
+    <Page>
+      <Title>On site</Title>
+      {ready?.error ? <>
+        <Failure message={ready.error} retry={() => {
+          setResult(undefined);
+          setAttempt(current => current + 1);
+        }} />
+        <Button label="Sign out" kind="text" onPress={() => account.signOut()} />
+      </> : <Loading label="Loading site activity…" />}
+    </Page>
+    <SectionTabs active="on-site" disabled />
   </View>;
-  return <SiteSelection api={api} key={workspace.data.profile.id} workspace={workspace.data}
-    initialSite={preference.accountId === workspace.data.profile.id ? preference.siteId : undefined} {...account} />;
 }
 
 function Root() {
   const systemTheme = useColorScheme();
   const [appearance, setAppearance] = useState<Appearance>("system");
-  const [token, setToken] = useState<string | null>();
+  const [session, setSession] = useState<{ token: string; api: MobileApi } | null>();
+  const [savedSite, setSavedSite] = useState<string | null>(null);
   const [storageError, setStorageError] = useState<"restore" | "clear">();
   const currentToken = useRef<string | null>(null);
   const mode = appearance === "system" ? (systemTheme === "dark" ? "dark" : "light") : appearance;
   const color = palettes[mode];
-  const restore = useCallback(async () => {
-    setStorageError(undefined);
-    try {
-      const [savedToken, savedAppearance] = await Promise.all([local.get(sessionKey), local.get(themeKey)]);
-      if (savedAppearance === "dark" || savedAppearance === "light") setAppearance(savedAppearance);
-      currentToken.current = savedToken;
-      setToken(savedToken);
-    } catch {
-      setStorageError("restore");
-    }
-  }, []);
-  useEffect(() => { void restore(); }, [restore]);
-
   const clearSession = useCallback(async () => {
-    setToken(undefined);
+    setSession(undefined);
     setStorageError(undefined);
     try {
       await local.remove(sessionKey);
-      setToken(null);
+      setSession(null);
     } catch {
       setStorageError("clear");
     }
@@ -430,10 +449,28 @@ function Root() {
     currentToken.current = null;
     void clearSession();
   }, [clearSession]);
-  const api = useMemo(() => token ? new MobileApi(token, expire) : null, [expire, token]);
+  const activateSession = useCallback((token: string | null) => {
+    currentToken.current = token;
+    setSession(token ? { token, api: new MobileApi(token, expire) } : null);
+  }, [expire]);
+  const restore = useCallback(async () => {
+    try {
+      const [savedToken, savedAppearance, hint] = await Promise.all([
+        local.get(sessionKey), local.get(themeKey), local.get(startupSiteKey).catch(() => null),
+      ]);
+      if (savedAppearance === "dark" || savedAppearance === "light") setAppearance(savedAppearance);
+      setSavedSite(hint);
+      setStorageError(undefined);
+      activateSession(savedToken);
+    } catch {
+      setStorageError("restore");
+    }
+  }, [activateSession]);
+  useEffect(() => { void Promise.resolve().then(restore); }, [restore]);
 
   function signOut(store?: DraftStorage) {
-    if (!token || !api) return;
+    if (!session) return;
+    const { token, api } = session;
     void (async () => {
       try {
         if (store) await store.clear();
@@ -456,9 +493,12 @@ function Root() {
     <StatusBar barStyle={mode === "dark" ? "light-content" : "dark-content"} />
     {storageError ? <Failure message={storageError === "restore" ? "Couldn’t open secure storage. Try again."
       : "Couldn’t clear the saved session. Try again."}
-      retry={() => void (storageError === "restore" ? restore() : clearSession())} />
-      : token === undefined ? <Loading label="Opening ConStat…" />
-      : api ? <SignedIn api={api} appearance={appearance} signOut={signOut} setAppearance={value => {
+      retry={() => {
+        setStorageError(undefined);
+        void (storageError === "restore" ? restore() : clearSession());
+      }} />
+      : session === undefined ? <Loading label="Opening ConStat…" />
+      : session ? <SignedIn api={session.api} savedSite={savedSite} appearance={appearance} signOut={signOut} setAppearance={value => {
         setAppearance(value);
         void local.set(themeKey, value).catch(() => {});
       }} /> : <SignIn accept={async next => {
@@ -468,8 +508,8 @@ function Root() {
           void new MobileApi(next).request("/v1/session", { method: "DELETE" }).catch(() => {});
           throw new Error("Couldn’t store your session securely. Try again.");
         }
-        currentToken.current = next;
-        setToken(next);
+        setSavedSite(null);
+        activateSession(next);
       }} />}
   </SafeAreaView></Theme.Provider>;
 }

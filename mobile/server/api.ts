@@ -11,7 +11,7 @@ import { maxEntryBody } from "./recording-media";
 import { referenceRegister, references } from "./references";
 import { sessionKey, type SessionAccess, type SessionStore } from "./session-state";
 import { RequestTimings } from "./timings";
-import { metricGroups, requireDay, requireSite, workspace, type Client } from "./workspace";
+import { metricGroups, requireDay, requireSite, startup, workspace } from "./workspace";
 
 const loginSchema = z.object({
   email: z.email().max(254),
@@ -199,11 +199,12 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
     const machineryMetric = action === "machinery-usage" ? "daily-machinery-usage" : action === "diesel" ? "diesel" : null;
     const isSignOut = method === "DELETE" && path === "/v1/session";
     const isWorkspace = method === "GET" && path === "/v1/workspace";
+    const isStartup = method === "GET" && path === "/v1/startup";
     const isSiteRequest = siteRoute && (child === "entry" ? (machineryMetric || action === "records") && (method === "GET" || method === "PUT")
       : child === "previous-closing" ? action === "machinery-usage" && method === "GET"
         : child === "media" ? action === "records" && method === "GET"
         : method === "GET" || method === "PUT" && action === "attendance");
-    if (!isSignOut && !isWorkspace && !isSiteRequest) throw new ApiError(404, "This mobile action is unavailable.");
+    if (!isSignOut && !isWorkspace && !isStartup && !isSiteRequest) throw new ApiError(404, "This mobile action is unavailable.");
 
     const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(request.headers.get("authorization") ?? "")?.[1];
     if (!token) throw signedOut();
@@ -216,6 +217,8 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
     const client = createClient<Database>(supabaseUrl, publishableKey, {
       accessToken: async () => accessToken, global: timings && { fetch: timings.fetch },
     });
+    if (isStartup) return json(200, await startup(client, user, url.searchParams.get("site"),
+      (context, day) => dailyActivity(client, context, requireDay(context, day))));
     if (isWorkspace) {
       const siteId = url.searchParams.get("initialSite");
       return json(200, await workspace(client, user, siteId ? {
@@ -224,7 +227,7 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
     }
     const [, siteId] = siteRoute!;
     const accessStarted = performance.now();
-    const includeTracking = method === "GET" && (action === "metrics" || action === "records" && child !== "media");
+    const includeTracking = method === "GET" && (action === "on-site" || action === "metrics" || action === "records" && child !== "media");
     const context = await requireSite(client, user, siteId, includeTracking);
     timings?.elapsed("site-access", accessStarted);
     if (action === "metrics") return json(200, await metricGroups(client, context));
@@ -271,7 +274,7 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
       if (timings && response.ok) response.headers.set("Server-Timing", timings.header());
       return response;
     } catch (error) {
-      if (error instanceof ApiError) return json(error.status, { error: error.message, field: error.fieldId });
+      if (error instanceof ApiError) return json(error.status, { error: error.message, field: error.fieldId, code: error.code });
       // Keep credentials, request bodies and raw database errors out of logs.
       console.error("Mobile request failed:", request.method, error instanceof Error ? error.name : "Data API error");
       return json(503, { error: "Could not load or save site data. Try again." });
