@@ -224,7 +224,8 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
     }
     const [, siteId] = siteRoute!;
     const accessStarted = performance.now();
-    const context = await requireSite(client, user, siteId);
+    const includeTracking = method === "GET" && (action === "metrics" || action === "records" && child !== "media");
+    const context = await requireSite(client, user, siteId, includeTracking);
     timings?.elapsed("site-access", accessStarted);
     if (action === "metrics") return json(200, await metricGroups(client, context));
     if (action === "references") return json(200, await references(client, context, url.searchParams.get("metric")));

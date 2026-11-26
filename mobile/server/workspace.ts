@@ -15,16 +15,30 @@ import type { DailyActivity, Definition, Metric, MetricGroup, Site, Workspace } 
 import { ApiError, dataOrThrow } from "./errors";
 
 export type Client = SupabaseClient<Database>;
-type Project = Pick<Database["public"]["Tables"]["projects"]["Row"], "id" | "organization_id" | "name" | "site_name" | "location">;
-export type SiteContext = { site: Site; companyId: string; viewIds: string[] | null; editIds: string[] | null; viewWorkValues: boolean };
+type TrackingWorkspace = Database["public"]["Tables"]["project_tracking_workspaces"]["Row"];
+const projectColumns = "id,organization_id,name,site_name,location";
+type Project = Pick<Database["public"]["Tables"]["projects"]["Row"], "id" | "organization_id" | "name" | "site_name" | "location"> & {
+  project_tracking_workspaces?: TrackingWorkspace[] | TrackingWorkspace | null;
+};
+export type SiteContext = {
+  site: Site; companyId: string; viewIds: string[] | null; editIds: string[] | null; viewWorkValues: boolean;
+  trackingWorkspace?: TrackingWorkspace | null;
+};
 const readableSiteStatuses = ["covered", "legacy", "completed", "history"];
 
-async function siteAccess(client: Client, userId: string, siteId?: string): Promise<SiteContext[]> {
-  const [projects, memberships, assignments] = await Promise.all([
-    readAllRows((from, to) => {
-      const query = client.from("projects").select("id,organization_id,name,site_name,location", { count: "exact" });
+async function siteAccess(client: Client, userId: string, siteId?: string, includeTracking = false): Promise<SiteContext[]> {
+  const projectsRead: PromiseLike<Project[]> = siteId && includeTracking
+    ? client.from("projects").select(`${projectColumns},project_tracking_workspaces!tracking_workspace_project(*)`)
+      .eq("id", siteId).maybeSingle().then(result => {
+        const project = dataOrThrow(result);
+        return project ? [project] : [];
+      })
+    : readAllRows((from, to) => {
+      const query = client.from("projects").select(projectColumns, { count: "exact" });
       return (siteId ? query.eq("id", siteId) : query).order("id").range(from, to);
-    }),
+    }).then(result => result.data);
+  const [projects, memberships, assignments, selectedAccess] = await Promise.all([
+    projectsRead,
     readAllRows((from, to) => client.from("organization_memberships")
       .select("id,organization_id,role,can_view_summaries", { count: "exact" }).eq("profile_id", userId)
       .eq("status", "approved").order("id").range(from, to)),
@@ -34,6 +48,9 @@ async function siteAccess(client: Client, userId: string, siteId?: string): Prom
         .eq("profile_id", userId).eq("status", "active");
       return (siteId ? query.eq("project_id", siteId) : query).order("id").range(from, to);
     }),
+    // The billing RPC enforces its own viewer check. Its result is used only
+    // after the project, organization membership and assignment also match.
+    siteId ? client.rpc("project_renewal_status", { target_project_id: siteId }) : undefined,
   ]);
   const roles = new Map(memberships.data.map(row => [row.organization_id, row]));
 
@@ -42,7 +59,7 @@ async function siteAccess(client: Client, userId: string, siteId?: string): Prom
     const role = membership?.role;
     if (!role || (role !== "super_admin" && !assignments.data.some(row =>
       row.project_id === project.id && row.organization_id === project.organization_id))) return null;
-    const result = await client.rpc("project_renewal_status", { target_project_id: project.id });
+    const result = selectedAccess ?? await client.rpc("project_renewal_status", { target_project_id: project.id });
     if (result.error?.code === "42501") return null;
     const access = dataOrThrow(result);
     if (!access || typeof access !== "object" || Array.isArray(access) ||
@@ -50,8 +67,10 @@ async function siteAccess(client: Client, userId: string, siteId?: string): Prom
     const companyId = project.organization_id;
     const admin = role === "super_admin";
     const location = project.location?.trim() || project.site_name;
+    const settings = project.project_tracking_workspaces;
     return {
       companyId,
+      trackingWorkspace: Array.isArray(settings) ? settings[0] ?? null : settings,
       site: {
         id: project.id,
         name: location && location !== project.name ? project.name + " — " + location : project.name,
@@ -69,8 +88,8 @@ async function siteAccess(client: Client, userId: string, siteId?: string): Prom
 
   // Bound parallel renewal status checks when a company has many sites.
   const accessible: SiteContext[] = [];
-  for (let index = 0; index < projects.data.length; index += 8) {
-    const batch = await Promise.all(projects.data.slice(index, index + 8).map(resolve));
+  for (let index = 0; index < projects.length; index += 8) {
+    const batch = await Promise.all(projects.slice(index, index + 8).map(resolve));
     accessible.push(...batch.filter((site): site is SiteContext => site !== null));
   }
   return accessible;
@@ -102,9 +121,9 @@ export async function workspace(client: Client, user: User, initial?: {
   };
 }
 
-export async function requireSite(client: Client, user: User, siteId: string) {
+export async function requireSite(client: Client, user: User, siteId: string, includeTracking = false) {
   if (!isWorkspaceSiteId(siteId)) throw new ApiError(404, "Site unavailable.");
-  const [context] = await siteAccess(client, user.id, siteId);
+  const [context] = await siteAccess(client, user.id, siteId, includeTracking);
   if (!context) throw new ApiError(403, "This site is unavailable for your account.");
   return context;
 }
@@ -125,8 +144,10 @@ export async function readTracking(client: Client, context: SiteContext) {
   const permittedCustomIds = context.viewIds?.filter(id => id.startsWith("custom:"))
     .map(id => id.slice(7)).filter(isWorkspaceSiteId);
   const [settings, definitions] = await Promise.all([
-    client.from("project_tracking_workspaces").select("*")
-      .eq("organization_id", context.companyId).eq("project_id", projectId).maybeSingle(),
+    context.trackingWorkspace === undefined
+      ? client.from("project_tracking_workspaces").select("*")
+        .eq("organization_id", context.companyId).eq("project_id", projectId).maybeSingle()
+      : { data: context.trackingWorkspace, error: null },
     !permittedCustomIds || permittedCustomIds.length ? readAllRows((from, to) => {
       const query = client.from("custom_tracking_definitions").select("*", { count: "exact" })
         .eq("organization_id", context.companyId).eq("project_id", projectId);
