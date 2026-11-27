@@ -192,7 +192,11 @@ export async function readTracking(client: Client, context: SiteContext) {
   const stored = dataOrThrow(settings);
   if (stored) db.trackingWorkspaces = [trackingWorkspaceFromRow(stored)];
   db.customTrackingDefinitions = definitions.data.map(customDefinitionFromRow);
-  const items = permittedTrackingItems(workspaceTrackingItems(db, projectId), context.viewIds);
+  // Inventory and daily usage have independent grants on the website. Keep
+  // their IDs separate here; aliasing inventory to usage would grant too much.
+  const catalog = workspaceTrackingItems(db, projectId).flatMap(item => item.id === "stores"
+    ? [{ ...item, id: "store-items", label: "Stores inventory" }, item] : [item]);
+  const items = permittedTrackingItems(catalog, context.viewIds);
   return { db, items };
 }
 
@@ -201,7 +205,7 @@ export function fieldDefinition(parameters: TrackingParameter[], version = 1): D
     ({ id, name, dataType, unit, required, choices, sourceMetricId })) };
 }
 
-export const referenceMetrics = new Set(["machinery", "employees", "non-technical-employees", "stores"]);
+export const referenceMetrics = new Set(["machinery", "employees", "non-technical-employees", "store-items"]);
 export const operationalMetrics = new Set<string>([
   "steel", "cement", "fine-aggregate", "coarse-aggregate", "accounts", "issues", "stores", "daily-work-notes", "work-log", "labour",
 ]);
@@ -216,6 +220,8 @@ export async function metricGroups(client: Client, context: SiteContext): Promis
     : [...items, { id: "work-log", label: "Work Sheet", group: "Daily Work", href: "/work-log" }];
   const metrics = catalog.flatMap((item): (Metric & { group: string })[] => {
     if (workIds.has(item.id)) return [];
+    if (item.id === "store-items") return [{ id: item.id, name: item.label, group: item.group, screen: "reference",
+      definition: fieldDefinition([]), earlierDefinitions: [] }];
     if (item.id.startsWith("custom:")) {
       const definition = db.customTrackingDefinitions.find(row => row.id === item.id.slice(7));
       if (!definition) return [];

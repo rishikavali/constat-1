@@ -110,10 +110,12 @@ export function visibleTrackingGroups(
 
 // The access editor must show the same configured groups and metric placement
 // as the Super Admin sidebar, including groups without any eligible items.
+// Earlier records stay editable separately so they cannot inflate the current
+// Work Log selection count or imply access to today's Work Sheet entries.
 export function trackingAccessGroups(db: Database, projectId: string) {
   const workItems = workspaceTrackingItems(db, projectId).filter(item => item.group === "Daily Work" &&
     item.id.startsWith("custom:"));
-  return visibleTrackingGroups(db, projectId, null, true).map((group) => ({
+  const groups = visibleTrackingGroups(db, projectId, null, true).map((group) => ({
     id: group.id,
     name: group.name,
     items: [...group.items.flatMap((item) => item.id === "stores"
@@ -121,7 +123,12 @@ export function trackingAccessGroups(db: Database, projectId: string) {
       : [{ id: item.id, label: item.label }]),
       ...(group.id === "Daily Work" ? [
         ...workItems.map(item => ({ id: item.id, label: item.label })),
-        { id: "work", label: "Earlier Daily Work records" },
       ] : [])],
   }));
+  return groups.some(group => group.id === "Daily Work") ? [...groups, {
+    id: "earlier:work",
+    name: "Earlier records",
+    description: "Access to the earlier Daily Work register. Work Sheet, Work Diary and current work items use their own permissions above.",
+    items: [{ id: "work", label: "Earlier Daily Work records" }],
+  }] : groups;
 }

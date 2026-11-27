@@ -12,14 +12,16 @@ import { readTracking, referenceMetrics, type Client, type SiteContext } from ".
 type Tracking = Awaited<ReturnType<typeof readTracking>>;
 
 async function readReference(client: Client, context: SiteContext, { db, items }: Tracking, metricId: string | null): Promise<ReferenceItem[]> {
-  const metric = items.find(item => item.id === metricId);
+  // Existing linked dropdowns use "stores" as their source. Resolve the list
+  // through the inventory grant, never through the independent usage grant.
+  const metric = items.find(item => item.id === (metricId === "stores" ? "store-items" : metricId));
   const projectId = context.site.id;
   const companyId = context.companyId;
   const custom = metric?.id.startsWith("custom:") ? db.customTrackingDefinitions.find(row => row.id === metric.id.slice(7)) : null;
   if (!metric || !(referenceMetrics.has(metric.id) || custom?.metricRole === "register")) {
     throw new ApiError(403, "This reference list is unavailable for this site.");
   }
-  if (metric.id === "stores") {
+  if (metric.id === "store-items") {
     const { data } = await readAllRows((from, to) => client.from("store_items").select("id,name,status", { count: "exact" })
       .eq("organization_id", companyId).eq("project_id", projectId).order("id").range(from, to));
     return data.map(row => ({ id: row.id, label: row.name, active: row.status === "active" }))

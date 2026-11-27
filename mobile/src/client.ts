@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { AppState } from "react-native";
 import { CryptoDigestAlgorithm, digestStringAsync } from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import { ResourceCache } from "./resource-cache";
+import { onResourceResume } from "./resource-resume";
 
 export const apiUrl = process.env.EXPO_PUBLIC_CONSTAT_API_URL?.trim().replace(/\/+$/, "");
 export const startupSiteKey = "constat-field.startup-site";
@@ -170,6 +172,15 @@ export function useResource<T>(api: MobileApi, path: string | null, refresh = 0,
 }: { fresh?: boolean; enabled?: boolean; onError?: (error: unknown) => void } = {}) {
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt(value => value + 1), []);
+  useEffect(() => {
+    // Fresh entry forms already authorize every open/save. Keep an in-progress
+    // draft mounted; refresh cached displays, pickers and the directory on resume.
+    if (!path || fresh) return;
+    return onResourceResume(AppState, () => {
+      api.resources.invalidate(key => key === path, () => true);
+      if (enabled) retry();
+    });
+  }, [api, path, enabled, fresh, retry]);
   const previousRead = useRef({ refresh, attempt });
   const [verified, setVerified] = useState<{ api: MobileApi; path: string; attempt: number; refresh: number; data?: T; error?: string }>();
   const subscribe = useCallback((listener: () => void) => api.resources.subscribe(path, listener), [api, path]);

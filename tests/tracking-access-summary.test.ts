@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentSiteAccess, currentTrackingAccess } from "@/lib/tracking-access-summary";
+import { canChangeTrackingAccess, currentSiteAccess, currentTrackingAccess } from "@/lib/tracking-access-summary";
 import { trackingAccessGroups } from "@/lib/tracking-group-navigation";
 import { createSeed } from "@/lib/seed";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
@@ -16,6 +16,41 @@ const groups = [
 ];
 
 describe("saved tracking access summary", () => {
+  it("does not count an earlier Daily Work grant as access to current Work Log items", () => {
+    const site = "project-demo";
+    const db = createSeed("data:image/png;base64,test");
+    const settings = siteTrackingWorkspace(db, site);
+    const stamp = "2026-11-27T00:00:00Z";
+    const workItems = ["EarthWork", "Steel", "Concrete", "Centering", "Piers", "Deck"];
+    db.customTrackingDefinitions.push(...workItems.map((name, index) => ({
+      id: `work-item-${index}`, projectId: site, name, description: "", dataType: "number" as const,
+      unit: "m³", showOnDashboard: false, status: "Active" as const, createdAt: stamp, updatedAt: stamp,
+    })));
+    db.trackingWorkspaces = [{ ...settings, customItems: workItems.map((_, index) => ({ definitionId: `work-item-${index}`, group: "Daily Work" })) }];
+    const groups = trackingAccessGroups(db, site);
+    const summary = currentTrackingAccess(groups, { viewIds: ["work"], editIds: [] }, false);
+    const current = summary.groups.find(group => group.id === "Daily Work")!;
+    expect(current.items).toHaveLength(8);
+    expect(current.items.every(item => item.level === "none")).toBe(true);
+    expect(summary.groups.find(group => group.id === "earlier:work")?.items)
+      .toEqual([{ id: "work", label: "Earlier Daily Work records", level: "view" }]);
+    expect(summary.counts.view).toBe(1);
+    expect(summary.retainedCount).toBe(0);
+  });
+  it("counts each enabled metric once and reports hidden or older grants separately", () => {
+    const listed = currentTrackingAccess([...groups, groups[0]], {
+      viewIds: ["attendance", "attendance", "custom:hidden", "work", "work"], editIds: ["attendance", "work"],
+    }, false);
+    expect(listed.counts).toEqual({ edit: 1, view: 0, none: 2 });
+    expect(listed.retainedCount).toBe(2);
+  });
+  it("allows grant editing only while the latest site check permits writes", () => {
+    expect(canChangeTrackingAccess("writable", false)).toBe(true);
+    expect(canChangeTrackingAccess("writable", true)).toBe(false);
+    for (const state of ["loading", "error", "readOnly", "unavailable"] as const) {
+      expect(canChangeTrackingAccess(state, false)).toBe(false);
+    }
+  });
   it("shows saved edit permission as view-only for an active history-only site", () => {
     const siteAccess = currentSiteAccess({
       projectId: "site-a", completed: false, reopened: false, hasCompletion: false,

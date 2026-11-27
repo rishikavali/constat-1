@@ -161,22 +161,6 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   const backTouch = useRef<{ x: number; y: number } | null>(null);
   const [refreshDaily, setRefreshDaily] = useState(0);
   const rereadDaily = useCallback(() => setRefreshDaily(value => value + 1), []);
-  const hasSite = !!site;
-  const retrySiteList = siteList.retry;
-
-  useEffect(() => {
-    let backgrounded = AppState.currentState === "background";
-    const listener = AppState.addEventListener("change", state => {
-      if (state === "background") backgrounded = true;
-      if (state === "active" && backgrounded) {
-        backgrounded = false;
-        rereadDaily();
-        if (!hasSite) retrySiteList();
-      }
-    });
-    return () => listener.remove();
-  }, [hasSite, rereadDaily, retrySiteList]);
-
   useEffect(() => {
     const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", () => setKeyboard(true));
     const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setKeyboard(false));

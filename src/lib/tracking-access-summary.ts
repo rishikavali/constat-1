@@ -10,6 +10,10 @@ export type CurrentAccessLevel = "edit" | "view" | "none";
 
 export type CurrentSiteAccess = "writable" | "readOnly" | "unavailable";
 
+export function canChangeTrackingAccess(siteAccess: CurrentSiteAccess | "loading" | "error", readOnly: boolean) {
+  return !readOnly && siteAccess === "writable";
+}
+
 // Match the authenticated site gate's access result for the selected site.
 export function currentSiteAccess(value: unknown, projectId: string): CurrentSiteAccess {
   const access = expireCachedSiteAccess(renewalState(value, projectId)).access;
@@ -41,5 +45,6 @@ export function currentTrackingAccess(
       return [{ ...item, level }];
     }),
   })).filter((group) => group.items.length);
-  return { groups: listedGroups, counts };
+  const retainedCount = new Set([...saved.viewIds, ...saved.editIds].filter(id => !seen.has(id))).size;
+  return { groups: listedGroups, counts, retainedCount };
 }
