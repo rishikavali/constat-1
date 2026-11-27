@@ -86,7 +86,7 @@ describe("custom metric dropdowns", () => {
       { definitionId: logId, group: "Daily Work", hidden: false },
     ] }];
     const sourceId = `custom:${registerId}`;
-    expect(visibleTrackingGroups(db, site, null, false).flatMap(group => group.items).map(item => item.id)).not.toContain(sourceId);
+    expect(visibleTrackingGroups(db, site, null, false).flatMap(group => group.items).map(item => item.id)).toContain(sourceId);
     const source = linkedMetricSources(db, site, [sourceId], logId, "Daily Work")[0];
     expect(source?.name).toBe("Bridge piers");
     expect(linkedMetricSources(db, site, [], logId, "Daily Work")).toEqual([]);

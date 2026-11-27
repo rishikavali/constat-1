@@ -3032,32 +3032,13 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
 .tracking-access-modal .modal-heading { flex-shrink: 0; margin-bottom: 14px; }
 .tracking-access-site { flex-shrink: 0; min-width: 0; }
 .tracking-access-site select { width: 100%; min-width: 0; }
-.tracking-current-access { flex-shrink: 0; min-width: 0; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; }
-.tracking-current-access > strong { display: block; font-size: 12px; }
-.tracking-current-access > span { display: block; margin-top: 2px; color: var(--muted); }
-.tracking-current-access summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; cursor: pointer; list-style: none; }
-.tracking-current-access summary::-webkit-details-marker { display: none; }
-.tracking-current-access summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; border-radius: 2px; }
-.tracking-current-access summary strong { grid-column: 1; font-size: 12px; }
-.tracking-current-access summary span { grid-column: 1; min-width: 0; color: var(--muted); line-height: 1.4; }
-.tracking-current-access summary svg { grid-column: 2; grid-row: 1 / 3; transition: transform 200ms ease; }
-.tracking-current-access details[open] summary svg { transform: rotate(180deg); }
-.tracking-current-access-details { max-height: min(190px, 26dvh); overflow-y: auto; overscroll-behavior: contain; margin-top: 8px; padding-top: 4px; border-top: 1px solid var(--border); }
-.tracking-current-access-details section + section { margin-top: 8px; }
-.tracking-current-access-details h3 { margin: 5px 0 3px; font-size: 12px; font-weight: 650; }
-.tracking-current-access-item { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; line-height: 1.4; }
-.tracking-current-access-item span:first-child { min-width: 0; overflow-wrap: anywhere; }
-.tracking-current-access-item span:last-child { flex-shrink: 0; color: var(--muted); }
-.tracking-access-site-hint { flex-shrink: 0; }
 .tracking-access-modal .hint { margin: 8px 0; font-size: 12px; line-height: 1.5; }
-.tracking-access-modal .tracking-current-access .hint { margin-bottom: 0; }
 .tracking-access-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; scrollbar-gutter: stable; padding-right: 3px; }
 .tracking-access-modal .form-actions { flex-shrink: 0; margin-top: 12px; padding-top: 12px; }
 .tracking-access-groups { display: grid; gap: 6px; margin-block: 10px; }
 .tracking-access-group { border: 1px solid var(--border, var(--border)); border-radius: 8px; min-width: 0; }
 .tracking-access-group-heading { display: flex; align-items: center; padding: 2px 4px; }
-.tracking-access-select-group { display: grid; place-items: center; flex-shrink: 0; width: 32px; min-height: 36px; cursor: pointer; }
-.tracking-access-toggle { display: flex; align-items: center; flex: 1; min-width: 0; min-height: 36px; gap: 8px; padding: 6px 6px 6px 0; border: 0; border-radius: 4px; background: transparent; text-align: left; font-size: 13px; font-weight: 600; color: inherit; }
+.tracking-access-toggle { display: flex; align-items: center; flex: 1; min-width: 0; min-height: 36px; gap: 8px; padding: 8px 10px; border: 0; border-radius: 4px; background: transparent; text-align: left; font-size: 13px; font-weight: 600; color: inherit; }
 .tracking-access-toggle > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .tracking-access-toggle small { flex-shrink: 0; font-size: 11px; font-weight: 400; color: var(--muted); }
 .tracking-access-toggle svg { flex-shrink: 0; transition: transform 260ms ease; }
@@ -3071,7 +3052,27 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
 .tracking-linked-list-access { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 0 0 8px 10px; font-size: 12px; color: var(--muted); }
 .tracking-linked-list-access button { border: 0; background: transparent; padding: 4px 0; color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .tracking-linked-list-access button:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
-.tracking-access-groups input[type="checkbox"] { flex-shrink: 0; width: 14px; height: 14px; min-height: 0; padding: 0; }
+.tracking-access-metric + .tracking-access-metric { border-top: 1px solid var(--border); }
+.tracking-access-level { font-size: 12px; }
+.tracking-access-level > span { overflow-wrap: anywhere; }
+.tracking-access-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px 10px; }
+.tracking-access-customize { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 4px 0; border: 0; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+.tracking-access-customize[aria-expanded="true"] svg { transform: rotate(180deg); }
+.tracking-access-customize:focus-visible, .tracking-access-more summary:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; border-radius: 4px; }
+.tracking-access-members { margin: 0 0 10px 4px; padding-left: 12px; border-left: 2px solid var(--border); }
+.tracking-access-more { padding: 4px 10px 10px; font-size: 12px; }
+.tracking-access-more summary { display: flex; align-items: center; justify-content: space-between; min-height: 40px; cursor: pointer; list-style: none; color: var(--muted); }
+.tracking-access-more summary::-webkit-details-marker { display: none; }
+.tracking-access-more[open] summary svg { transform: rotate(180deg); }
+.tracking-work-value-grant { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.tracking-work-value-grant input { flex-shrink: 0; width: 16px; height: 16px; min-height: 0; padding: 0; }
+.tracking-access-save-state { margin-right: auto; font-size: 11px; color: var(--muted); }
+@media (max-width: 480px) {
+  .tracking-access-controls { width: 100%; justify-content: space-between; }
+  .tracking-access-controls > select:only-child { margin-left: auto; }
+  .tracking-access-save-state { flex: 1 1 100%; }
+  .tracking-access-save-state:empty { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .tracking-access-panel, .tracking-access-toggle svg { transition: none; }
 }

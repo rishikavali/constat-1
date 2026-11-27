@@ -1211,7 +1211,7 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
 .attendance-mark-modal .attendance-panel { margin: 0; }
 .attendance-mark-modal .attendance-footer { position: sticky; bottom: -23px; z-index: 2; background: var(--surface); border-top: 1px solid var(--border); }
 :root[data-theme="dark"] .attendance-mark-modal .attendance-footer { background: var(--background); }
-.tracking-access-items .tracking-access-level { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
+.tracking-access-modal .tracking-access-level { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
 .tracking-access-level span { min-width: 0; }
 .tracking-access-level select { flex: 0 0 auto; max-width: 145px; min-height: 36px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--foreground); font-size: 12px; }
 .work-record-filters { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
@@ -1396,7 +1396,7 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
   .work-sheet-table th:last-child, .work-sheet-table td:last-child { width: 38%; }
   .work-entry-modal .form-actions { position: sticky; bottom: -20px; z-index: 2; padding: 12px 0 max(18px, env(safe-area-inset-bottom, 0px)); background: var(--surface); }
   :root[data-theme="dark"] .work-entry-modal .form-actions { background: var(--background); }
-  .tracking-access-items .tracking-access-level { flex-wrap: wrap; }
+  .tracking-access-modal .tracking-access-level { flex-wrap: wrap; }
   .tracking-access-level select { max-width: 100%; }
 }
 .dashboard-page .page-heading { margin-bottom: 10px; }

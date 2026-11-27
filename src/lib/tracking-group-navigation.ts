@@ -7,6 +7,7 @@ import {
   workspaceTrackingItems,
 } from "./tracking-workspace";
 import { isWorkItem } from "./work-sheet";
+import { employeeRegisters } from "./employee-register";
 
 // IDs, rather than editable names or fields, define the role of built-in metrics.
 // Stores is one destination with both its inventory register and daily usage.
@@ -85,6 +86,8 @@ export function visibleTrackingGroups(
   includeEmpty: boolean,
   options: { includeDailyWorkCustomMetrics?: boolean } = {},
 ) {
+  const workIds = new Set(db.customTrackingDefinitions.filter(definition => definition.projectId === projectId && isWorkItem(definition))
+    .map(definition => `custom:${definition.id}`));
   const hasWorkItemGrant = metricIds?.some(id => id.startsWith("custom:") &&
     db.customTrackingDefinitions.some(definition => definition.projectId === projectId &&
       definition.id === id.slice(7) && isWorkItem(definition))) ?? false;
@@ -103,32 +106,40 @@ export function visibleTrackingGroups(
       ...group,
       href: trackingGroupHref(group.id),
       items: registersFirst(db, projectId, items.filter((item) => item.group === group.id &&
-        !(group.id === "Daily Work" && item.id.startsWith("custom:") && !options.includeDailyWorkCustomMetrics))),
+        !(group.id === "Daily Work" && workIds.has(item.id) && !options.includeDailyWorkCustomMetrics))),
     }))
     .filter((group) => includeEmpty || group.items.length > 0);
 }
 
-// The access editor must show the same configured groups and metric placement
-// as the Super Admin sidebar, including groups without any eligible items.
-// Earlier records stay editable separately so they cannot inflate the current
-// Work Log selection count or imply access to today's Work Sheet entries.
-export function trackingAccessGroups(db: Database, projectId: string) {
+// Share page names and combined destinations between the sidebar and access
+// editor. Member IDs remain separate grants; this does not grant navigation.
+export function sidebarTrackingGroups(db: Database, projectId: string, metricIds: readonly string[] | null, includeEmpty: boolean) {
+  const groups = visibleTrackingGroups(db, projectId, metricIds, includeEmpty);
+  const isEmployee = (item: { id: string }) => employeeRegisters.some(register => register.id === item.id);
+  const employeeGroups = groups.filter(group => group.items.some(isEmployee));
+  const primary = (employeeGroups.find(group => group.id === "Attendance") ?? employeeGroups[0])?.items.find(isEmployee);
+  const employees = employeeGroups.flatMap(group => group.items.filter(isEmployee));
+  return groups.map(group => ({ ...group, items: group.items.flatMap(item => {
+    if (isEmployee(item)) return item === primary ? [{ ...item, id: "employees", label: "Employees", href: "/employees",
+      members: employees.map(({ id, label }) => ({ id, label })) }] : [];
+    const label = item.href === "/machinery" && item.label === "Machinery" ? "Machines" : item.label;
+    return [{ ...item, label, members: [{ id: item.id, label }] }];
+  }) }));
+}
+
+export type TrackingAccessItem = { id: string; label: string; members: { id: string; label: string }[] };
+export type TrackingAccessGroup = { id: string; name: string; items: TrackingAccessItem[] };
+
+export function trackingAccessGroups(db: Database, projectId: string): TrackingAccessGroup[] {
   const workItems = workspaceTrackingItems(db, projectId).filter(item => item.group === "Daily Work" &&
-    item.id.startsWith("custom:"));
-  const groups = visibleTrackingGroups(db, projectId, null, true).map((group) => ({
-    id: group.id,
-    name: group.name,
-    items: [...group.items.flatMap((item) => item.id === "stores"
-      ? [{ id: "store-items", label: "Stores inventory" }, { id: "stores", label: "Daily store usage" }]
-      : [{ id: item.id, label: item.label }]),
-      ...(group.id === "Daily Work" ? [
-        ...workItems.map(item => ({ id: item.id, label: item.label })),
-      ] : [])],
+    item.id.startsWith("custom:") && db.customTrackingDefinitions.some(definition => definition.projectId === projectId &&
+      item.id === `custom:${definition.id}` && isWorkItem(definition)));
+  return sidebarTrackingGroups(db, projectId, null, true).map(group => ({
+    id: group.id, name: group.name,
+    items: group.items.map(item => ({ id: item.id, label: item.label,
+      members: item.id === "stores" ? [{ id: "store-items", label: "Inventory" }, { id: "stores", label: "Daily usage" }]
+        : item.id === "work-log" && workItems.length ? [{ id: "work-log", label: `${item.label} overview` },
+          ...workItems.map(({ id, label }) => ({ id, label }))] : item.members,
+    })),
   }));
-  return groups.some(group => group.id === "Daily Work") ? [...groups, {
-    id: "earlier:work",
-    name: "Earlier records",
-    description: "Access to the earlier Daily Work register. Work Sheet, Work Diary and current work items use their own permissions above.",
-    items: [{ id: "work", label: "Earlier Daily Work records" }],
-  }] : groups;
 }
