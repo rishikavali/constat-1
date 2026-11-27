@@ -227,15 +227,17 @@ describe("tracking group main pages", () => {
       }],
     }];
     const groups = trackingAccessGroups(db, site);
-    expect(groups.map(({ id, name }) => [id, name])).toEqual(
+    expect(groups.filter(group => group.id !== "earlier:work").map(({ id, name }) => [id, name])).toEqual(
       navigation().map(({ id, name }) => [id, name]),
     );
     expect(groups.find((group) => group.id === "Daily Work")?.items).toEqual([
       { id: "work-log", label: "Work Sheet" },
       { id: "daily-work-notes", label: "Work Diary" },
       { id: "custom:foundation-work", label: "Foundation pour" },
-      { id: "work", label: "Earlier Daily Work records" },
     ]);
+    expect(groups.find(group => group.id === "earlier:work")).toMatchObject({
+      name: "Earlier records", items: [{ id: "work", label: "Earlier Daily Work records" }],
+    });
     expect(groups.find((group) => group.id === "site-quality")?.items).toEqual([
       { id: "cement", label: "Site binder" },
     ]);
@@ -243,7 +245,7 @@ describe("tracking group main pages", () => {
       (item) => item.id === "cement",
     )).toBe(false);
     db.trackingWorkspaces[0].customItems = [];
-    expect(trackingAccessGroups(db, site).find((group) => group.id === "Daily Work")?.items).toEqual([{ id: "work-log", label: "Work Sheet" }, { id: "daily-work-notes", label: "Work Diary" }, { id: "work", label: "Earlier Daily Work records" }]);
+    expect(trackingAccessGroups(db, site).find((group) => group.id === "Daily Work")?.items).toEqual([{ id: "work-log", label: "Work Sheet" }, { id: "daily-work-notes", label: "Work Diary" }]);
     expect(trackingAccessGroups(db, "other-site").some((group) => group.id === "site-quality")).toBe(false);
   });
 });

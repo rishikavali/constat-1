@@ -1,0 +1,36 @@
+import { expect, test } from "@playwright/test";
+
+test("tracking counts follow unsaved selections, persist on save, and discard cleanly", async ({ page }) => {
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/users");
+  await page.getByRole("tab", { name: "Employees" }).click();
+  const open = page.getByRole("button", { name: "Tracking access", exact: true });
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "Tracking access", exact: true });
+  await expect(dialog.getByText("Saved access", { exact: true })).toBeVisible();
+  const groupButtons = dialog.locator(".tracking-access-toggle");
+  for (let index = 0; index < await groupButtons.count(); index++) await groupButtons.nth(index).click();
+  const choices = dialog.locator(".tracking-access-level select");
+  const total = await choices.count();
+  for (let index = 0; index < total; index++) await choices.nth(index).selectOption("none");
+  await dialog.getByRole("combobox", { name: "Daily Attendance access", exact: true }).selectOption("edit");
+  await dialog.getByRole("combobox", { name: "Steel access", exact: true }).selectOption("view");
+  const counts = `1 can edit · 1 view only · ${total - 2} no access`;
+  await expect(dialog.getByText("Access after saving", { exact: true })).toBeVisible();
+  await expect(dialog.locator(".tracking-current-access summary")).toContainText(counts);
+  await expect(dialog.locator(".tracking-access-group").filter({ has: dialog.getByRole("combobox", { name: "Daily Attendance access", exact: true }) }).locator(".tracking-access-toggle")).toContainText("1/4 selected");
+  await dialog.getByRole("button", { name: "Save tracking access", exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await open.click();
+  await expect(dialog.getByText("Saved access", { exact: true })).toBeVisible();
+  await expect(dialog.locator(".tracking-current-access summary")).toContainText(counts);
+  await dialog.getByRole("button", { name: /Workforce/ }).click();
+  await dialog.getByRole("combobox", { name: "Daily Attendance access", exact: true }).selectOption("view");
+  await expect(dialog.locator(".tracking-current-access summary")).toContainText(`0 can edit · 2 view only · ${total - 2} no access`);
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("button", { name: "Discard changes", exact: true }).click();
+  await open.click();
+  await expect(dialog.locator(".tracking-current-access summary")).toContainText(counts);
+});
