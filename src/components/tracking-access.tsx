@@ -3,7 +3,7 @@ import { SmartSelect } from "./smart-select";
 import Link from "next/link";
 import { workspaceHome } from "@/lib/workspace-access";
 import { forwardRef, useContext, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Eye, Minus } from "lucide-react";
 import { toast } from "sonner";
 import { emptyDatabase } from "@/lib/models";
 import {
@@ -14,7 +14,9 @@ import {
   trackingAccessGroups, type TrackingAccessGroup as Group, type TrackingAccessItem,
 } from "@/lib/tracking-group-navigation";
 import { pathTrackingMetric } from "@/lib/tracking-access";
-import { accessItemIds, changeSelectedAccess, selectedAccess, type AccessChoice } from "@/lib/tracking-access-selection";
+import {
+  accessItemIds, changeSelectedAccess, nextAccessChoice, selectedAccess, type AccessChoice, type AccessLevel,
+} from "@/lib/tracking-access-selection";
 import { canChangeTrackingAccess, currentSiteAccess, type CurrentSiteAccess } from "@/lib/tracking-access-summary";
 import { nextAccessCheck, renewalState } from "@/lib/site-renewal";
 import { onSiteAccessChanged } from "@/lib/site-access-refresh";
@@ -28,22 +30,33 @@ import { saveTrackingAccess, type TrackingGrants } from "@/lib/supabase/tracking
 
 type SummarySiteAccess = CurrentSiteAccess | "loading" | "error";
 
-function AccessSelect({ label, level, disabled, onChange }: {
-  label: string; level: AccessChoice | "custom"; disabled: boolean; onChange: (level: AccessChoice) => void;
+const permissionLabels: Record<AccessLevel, string> = {
+  none: "No access",
+  view: "View only",
+  edit: "View & edit",
+  mixed: "Mixed",
+};
+const permissionIcons = { view: Eye, edit: Check, mixed: Minus };
+type UpdateAccess = (ids: string[], level: AccessChoice, label: string) => void;
+
+function AccessControl({ label, level, disabled, onChange }: {
+  label: string; level: AccessLevel; disabled: boolean; onChange: (level: AccessChoice) => void;
 }) {
-  return <select aria-label={`${label} access`} disabled={disabled} value={level}
-    onChange={event => onChange(event.target.value as AccessChoice)}>
-    {level === "custom" && <option value="custom" disabled>Custom</option>}
-    <option value="none">No access</option>
-    <option value="view">View only</option>
-    <option value="edit">View and edit</option>
-  </select>;
+  const Icon = level === "none" ? null : permissionIcons[level];
+  return <button type="button" className="tracking-access-permission" disabled={disabled}
+    aria-label={`${label} access, ${permissionLabels[level]}`}
+    onClick={() => onChange(nextAccessChoice(level))}>
+    <span className="tracking-access-permission-box" aria-hidden="true">
+      {Icon && <Icon size={13} strokeWidth={2} />}
+    </span>
+    <span>{permissionLabels[level]}</span>
+  </button>;
 }
 
 function AccessRow({ item, viewIds, editIds, linkedLists, disabled, onChange }: {
   item: TrackingAccessItem; viewIds: string[]; editIds: string[];
   linkedLists: Record<string, LinkedSource[]>; disabled: boolean;
-  onChange: (ids: string[], level: AccessChoice) => void;
+  onChange: UpdateAccess;
 }) {
   const [customizing, setCustomizing] = useState(false);
   const detailsId = useId();
@@ -59,27 +72,27 @@ function AccessRow({ item, viewIds, editIds, linkedLists, disabled, onChange }: 
         {ids.length > 1 && <button type="button" className="tracking-access-customize"
           aria-label={`Customize ${item.label} access`} aria-expanded={customizing} aria-controls={detailsId}
           onClick={() => setCustomizing(value => !value)}>Customize<ChevronDown size={13} aria-hidden="true" /></button>}
-        <AccessSelect label={item.label} level={selectedAccess(ids, selection)} disabled={disabled}
-          onChange={level => onChange(ids, level)} />
+        <AccessControl label={item.label} level={selectedAccess(ids, selection)} disabled={disabled}
+          onChange={level => onChange(ids, level, item.label)} />
       </div>
     </div>
     {customizing && <div id={detailsId} className="tracking-access-members" role="group" aria-label={`${item.label} permissions`}>
-      {item.members.map(member => <label className="tracking-access-level" key={member.id}>
+      {item.members.map(member => <div className="tracking-access-level" key={member.id}>
         <span>{member.label}</span>
-        <AccessSelect label={member.label} level={selectedAccess([member.id], selection)} disabled={disabled}
-          onChange={level => onChange([member.id], level)} />
-      </label>)}
+        <AccessControl label={member.label} level={selectedAccess([member.id], selection)} disabled={disabled}
+          onChange={level => onChange([member.id], level, member.label)} />
+      </div>)}
     </div>}
     {missingSources.map(source => <div key={source.id} className="tracking-linked-list-access">
       <span>Recording needs view access to {source.name}.</span>
-      <button type="button" disabled={disabled} onClick={() => onChange([source.id], "view")}>Allow viewing</button>
+      <button type="button" disabled={disabled} onClick={() => onChange([source.id], "view", source.name)}>Allow viewing</button>
     </div>)}
   </div>;
 }
 
 export function TrackingAccessGroup({ group, viewIds, editIds, linkedLists, disabled, onChange }: {
   group: Group; viewIds: string[]; editIds: string[]; linkedLists: Record<string, LinkedSource[]>;
-  disabled: boolean; onChange: (ids: string[], level: AccessChoice) => void;
+  disabled: boolean; onChange: UpdateAccess;
 }) {
   const [expanded, setExpanded] = useState(false);
   const id = useId();
@@ -249,6 +262,7 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
   const [linkedLists, setLinkedLists] = useState<Record<string, LinkedSource[]>>({});
   const [viewIds, setViewIds] = useState<string[]>([]);
   const [editIds, setEditIds] = useState<string[]>([]);
+  const [permissionAnnouncement, setPermissionAnnouncement] = useState("");
   const [viewWorkValues, setViewWorkValues] = useState(false);
   const [assignmentId, setAssignmentId] = useState("");
   const [opened, setOpened] = useState<{ viewIds: string[]; editIds: string[]; viewWorkValues: boolean } | null>(null);
@@ -421,9 +435,16 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
       setBusy(false);
     }
   }
+  const updateAccess: UpdateAccess = (ids, level, label) => {
+    const next = changeSelectedAccess({ viewIds, editIds }, ids, level);
+    setViewIds(next.viewIds);
+    setEditIds(next.editIds);
+    setPermissionAnnouncement(`${label}, ${permissionLabels[level]}.`);
+  };
   useImperativeHandle(ref, () => ({ isDirty, save }));
   return (
     <>
+      <span className="visually-hidden" role="status">{permissionAnnouncement}</span>
       <div className="tracking-access-body">
         {summarySiteAccess === "readOnly" && <p className="hint" role="status">This site is read-only.</p>}
         {(summarySiteAccess === "error" || summarySiteAccess === "unavailable") && <p className="error-message" role="alert">
@@ -454,11 +475,7 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
               editIds={editIds}
               linkedLists={linkedLists}
               disabled={editingDisabled}
-              onChange={(ids, level) => {
-                const next = changeSelectedAccess({ viewIds, editIds }, ids, level);
-                setViewIds(next.viewIds);
-                setEditIds(next.editIds);
-              }}
+              onChange={updateAccess}
             />
           ))}
         </div>
@@ -470,14 +487,11 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
             <span>View work rates and values</span>
           </label>
           {(groups.some(group => group.items.some(item => item.id === "work-log")) || opened?.viewIds.includes("work")) &&
-            <label className="tracking-access-level">
+            <div className="tracking-access-level">
               <span>Earlier Daily Work records</span>
-              <AccessSelect label="Earlier Daily Work records" level={selectedAccess(["work"], { viewIds, editIds })}
-                disabled={editingDisabled} onChange={level => {
-                  const next = changeSelectedAccess({ viewIds, editIds }, ["work"], level);
-                  setViewIds(next.viewIds); setEditIds(next.editIds);
-                }} />
-            </label>}
+              <AccessControl label="Earlier Daily Work records" level={selectedAccess(["work"], { viewIds, editIds })}
+                disabled={editingDisabled} onChange={level => updateAccess(["work"], level, "Earlier Daily Work records")} />
+            </div>}
         </details>}
         {assignmentId && !groups.length && <p>No tracking metrics are currently enabled for this site.</p>}
       </div>

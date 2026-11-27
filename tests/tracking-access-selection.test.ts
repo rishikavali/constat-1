@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessItemIds, changeSelectedAccess, selectedAccess } from "@/lib/tracking-access-selection";
+import { accessItemIds, changeSelectedAccess, nextAccessChoice, selectedAccess } from "@/lib/tracking-access-selection";
 
 const sheet = { id: "work-log", label: "Work Sheet", members: [
   { id: "work-log", label: "Work Sheet overview" },
@@ -8,10 +8,17 @@ const sheet = { id: "work-log", label: "Work Sheet", members: [
 ] };
 
 describe("tracking access selections", () => {
-  it("shows mixed grants as Custom without changing them", () => {
+  it("cycles from No access through View only and View & edit, and starts Mixed at View only", () => {
+    expect(nextAccessChoice("none")).toBe("view");
+    expect(nextAccessChoice("view")).toBe("edit");
+    expect(nextAccessChoice("edit")).toBe("none");
+    expect(nextAccessChoice("mixed")).toBe("view");
+  });
+
+  it("shows differing grants as Mixed without changing them", () => {
     const saved = { viewIds: ["work-log", "custom:earth"], editIds: ["custom:earth"] };
     const before = structuredClone(saved);
-    expect(selectedAccess(accessItemIds(sheet), saved)).toBe("custom");
+    expect(selectedAccess(accessItemIds(sheet), saved)).toBe("mixed");
     expect(saved).toEqual(before);
     expect(selectedAccess(["work-log"], saved)).toBe("view");
     expect(selectedAccess(["custom:earth"], saved)).toBe("edit");
@@ -33,7 +40,7 @@ describe("tracking access selections", () => {
   it("lets an individual work item override its parent without changing the material with the same name", () => {
     const saved = { viewIds: ["steel", ...accessItemIds(sheet)], editIds: ["steel", ...accessItemIds(sheet)] };
     const changed = changeSelectedAccess(saved, ["custom:steel"], "none");
-    expect(selectedAccess(accessItemIds(sheet), changed)).toBe("custom");
+    expect(selectedAccess(accessItemIds(sheet), changed)).toBe("mixed");
     expect(selectedAccess(["steel"], changed)).toBe("edit");
     expect(selectedAccess(["custom:earth"], changed)).toBe("edit");
   });
@@ -41,7 +48,7 @@ describe("tracking access selections", () => {
   it.each([["employees", "non-technical-employees"], ["store-items", "stores"]])(
     "preserves independent grants within combined %s rows", (first, second) => {
       const saved = { viewIds: [first, second], editIds: [second] };
-      expect(selectedAccess([first, second], saved)).toBe("custom");
+      expect(selectedAccess([first, second], saved)).toBe("mixed");
       const viewOnly = changeSelectedAccess(saved, [first, second], "view");
       expect(viewOnly).toEqual({ viewIds: [first, second], editIds: [] });
       expect(selectedAccess([first, second], viewOnly)).toBe("view");

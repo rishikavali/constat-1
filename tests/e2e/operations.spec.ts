@@ -1,5 +1,5 @@
 import { test, expect, Page } from "@playwright/test";
-import { login } from "./helpers";
+import { login, setTrackingPermission } from "./helpers";
 test.beforeEach(async ({ page }) => {
   await login(page);
 });
@@ -119,7 +119,7 @@ test("store admin and employee workflows preserve three owned pumps after two ar
   const access = page.getByRole("dialog", { name: "Tracking access" });
   await access.getByRole("combobox", { name: "Site" }).selectOption(siteId);
   await access.getByRole("button", { name: /Site Operations/ }).click();
-  await access.getByRole("combobox", { name: "Stores access" }).selectOption("edit");
+  await setTrackingPermission(access, "Stores", "View & edit");
   await access.getByRole("button", { name: "Save tracking access" }).click();
   await login(page, "siteemployee", "Employee@123");
   await page

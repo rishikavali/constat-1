@@ -1,12 +1,18 @@
 import type { TrackingAccessItem } from "./tracking-group-navigation";
 
 export type AccessChoice = "none" | "view" | "edit";
+export type AccessLevel = AccessChoice | "mixed";
 export type AccessSelection = { viewIds: readonly string[]; editIds: readonly string[] };
 
-export function selectedAccess(ids: readonly string[], selection: AccessSelection): AccessChoice | "custom" {
+export function selectedAccess(ids: readonly string[], selection: AccessSelection): AccessLevel {
   const levels = new Set(ids.map(id => !selection.viewIds.includes(id) ? "none"
     : selection.editIds.includes(id) ? "edit" : "view"));
-  return levels.size > 1 ? "custom" : levels.values().next().value ?? "none";
+  return levels.size > 1 ? "mixed" : levels.values().next().value ?? "none";
+}
+
+export function nextAccessChoice(level: AccessLevel): AccessChoice {
+  if (level === "edit") return "none";
+  return level === "view" ? "edit" : "view";
 }
 
 export function accessItemIds(item: TrackingAccessItem) {

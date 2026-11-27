@@ -3048,14 +3048,43 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
 .tracking-access-panel.is-expanded { grid-template-rows: 1fr; opacity: 1; }
 .tracking-access-clip { min-height: 0; overflow: hidden; }
 .tracking-access-items { display: grid; gap: 2px; padding: 4px 10px 8px 14px; border-top: 1px solid var(--border, var(--border)); }
-.tracking-access-items label { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 12px; overflow-wrap: anywhere; cursor: pointer; }
 .tracking-linked-list-access { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 0 0 8px 10px; font-size: 12px; color: var(--muted); }
 .tracking-linked-list-access button { border: 0; background: transparent; padding: 4px 0; color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .tracking-linked-list-access button:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
 .tracking-access-metric + .tracking-access-metric { border-top: 1px solid var(--border); }
 .tracking-access-level { font-size: 12px; }
 .tracking-access-level > span { overflow-wrap: anywhere; }
-.tracking-access-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px 10px; }
+.tracking-access-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0 8px; margin-inline-start: auto; }
+.tracking-access-permission {
+  display: inline-grid;
+  grid-template-columns: 18px 5.4em;
+  align-items: center;
+  flex: none;
+  gap: 7px;
+  min-height: 44px;
+  margin-inline-start: auto;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.tracking-access-permission-box {
+  display: grid;
+  place-items: center;
+  inline-size: 18px;
+  block-size: 18px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}
+.tracking-access-permission:not(:disabled):hover { background: var(--surface-hover); }
+.tracking-access-permission:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.tracking-access-permission:disabled { color: var(--muted); cursor: default; }
 .tracking-access-customize { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 4px 0; border: 0; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
 .tracking-access-customize[aria-expanded="true"] svg { transform: rotate(180deg); }
 .tracking-access-customize:focus-visible, .tracking-access-more summary:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; border-radius: 4px; }
@@ -3069,8 +3098,7 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
 .tracking-access-save-state { margin-right: auto; font-size: 11px; color: var(--muted); }
 body:has(.tracking-access-modal) [data-sonner-toast].tracking-access-saved-toast { display: none; }
 @media (max-width: 480px) {
-  .tracking-access-controls { width: 100%; justify-content: space-between; }
-  .tracking-access-controls > select:only-child { margin-left: auto; }
+  .tracking-access-modal .tracking-access-level { gap: 2px 8px; }
   .tracking-access-save-state { flex: 1 1 100%; }
   .tracking-access-save-state:empty { display: none; }
 }

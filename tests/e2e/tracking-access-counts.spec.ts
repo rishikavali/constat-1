@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { setTrackingPermission, trackingPermissionControl } from "./helpers";
 
 test("simple metric access supports customization, save, reopen and discard", async ({ page }) => {
   await page.goto("/demo-login");
@@ -12,27 +13,48 @@ test("simple metric access supports customization, save, reopen and discard", as
   await expect(dialog.getByText("Saved access", { exact: true })).toHaveCount(0);
   await expect(dialog.getByText(/grants belong to hidden/)).toHaveCount(0);
   await dialog.getByRole("button", { name: /Work Log.*metrics/ }).click();
-  const workGroup = dialog.locator(".tracking-access-group").filter({ has: page.getByRole("combobox", { name: "Work Sheet access", exact: true }) });
+  const workGroup = dialog.locator(".tracking-access-group").filter({ has: trackingPermissionControl(page, "Work Sheet") });
   await expect(workGroup.locator(".tracking-access-metric > .tracking-access-level > span")).toHaveText(["Work Sheet", "Work Diary"]);
   await dialog.getByRole("button", { name: /Workforce.*metrics/ }).click();
-  await dialog.getByRole("combobox", { name: "Employees access", exact: true }).selectOption("none");
+  await setTrackingPermission(dialog, "Employees", "No access");
   await dialog.getByRole("button", { name: "Customize Employees access", exact: true }).click();
-  await dialog.getByRole("combobox", { name: "Technical Employees access", exact: true }).selectOption("view");
-  await expect(dialog.getByRole("combobox", { name: "Employees access", exact: true })).toHaveValue("custom");
-  await dialog.getByRole("combobox", { name: "Daily Attendance access", exact: true }).selectOption("edit");
+  const employees = trackingPermissionControl(dialog, "Employees");
+  const technical = trackingPermissionControl(dialog, "Technical Employees");
+  const nonTechnical = trackingPermissionControl(dialog, "Non-Technical Employees");
+  await expect(technical).toHaveAccessibleName("Technical Employees access, No access");
+  await expect(technical.locator("svg")).toHaveCount(0);
+  await technical.press("Space");
+  await expect(technical).toHaveAccessibleName("Technical Employees access, View only");
+  await expect(technical.locator(".lucide-eye")).toBeVisible();
+  await expect(dialog.getByRole("status").filter({ hasText: "Technical Employees, View only." })).toHaveCount(1);
+  await technical.press("Enter");
+  await expect(technical).toHaveText("View & edit");
+  await expect(technical.locator(".lucide-check")).toBeVisible();
+  await technical.click();
+  await expect(technical).toHaveText("No access");
+  await technical.click();
+  await expect(employees).toHaveText("Mixed");
+  await expect(employees.locator(".lucide-minus")).toBeVisible();
+  await employees.click();
+  await expect(employees).toHaveText("View only");
+  await expect(technical).toHaveText("View only");
+  await expect(nonTechnical).toHaveText("View only");
+  await setTrackingPermission(dialog, "Non-Technical Employees", "No access");
+  await expect(employees).toHaveText("Mixed");
+  await setTrackingPermission(dialog, "Daily Attendance", "View & edit");
   await expect(dialog.getByText("Unsaved changes", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Save tracking access", exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await open.click();
   await dialog.getByRole("button", { name: /Workforce.*metrics/ }).click();
-  await expect(dialog.getByRole("combobox", { name: "Employees access", exact: true })).toHaveValue("custom");
-  await expect(dialog.getByRole("combobox", { name: "Daily Attendance access", exact: true })).toHaveValue("edit");
-  await dialog.getByRole("combobox", { name: "Daily Attendance access", exact: true }).selectOption("view");
+  await expect(trackingPermissionControl(dialog, "Employees")).toHaveText("Mixed");
+  await expect(trackingPermissionControl(dialog, "Daily Attendance")).toHaveText("View & edit");
+  await setTrackingPermission(dialog, "Daily Attendance", "View only");
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("button", { name: "Discard changes", exact: true }).click();
   await open.click();
   await dialog.getByRole("button", { name: /Workforce.*metrics/ }).click();
-  await expect(dialog.getByRole("combobox", { name: "Daily Attendance access", exact: true })).toHaveValue("edit");
+  await expect(trackingPermissionControl(dialog, "Daily Attendance")).toHaveText("View & edit");
 });
 
 test("saving tracking access keeps the dialog actions reachable on a narrow screen", async ({ page }) => {
@@ -52,6 +74,9 @@ test("saving tracking access keeps the dialog actions reachable on a narrow scre
     const secondSiteId = "tracking-access-second-site";
     database.projects.push({ ...first, id: secondSiteId, name: "Second QA site" });
     accounts.memberships.push({ ...assignment, id: "tracking-access-second-assignment", projectId: secondSiteId });
+    const completedSiteId = "tracking-access-completed-site";
+    database.projects.push({ ...first, id: completedSiteId, name: "Completed QA site", status: "Completed" });
+    accounts.memberships.push({ ...assignment, id: "tracking-access-completed-assignment", projectId: completedSiteId });
     localStorage.setItem(databaseKey, JSON.stringify(database));
     localStorage.setItem(accountsKey, JSON.stringify(accounts));
   });
@@ -62,8 +87,7 @@ test("saving tracking access keeps the dialog actions reachable on a narrow scre
   const save = dialog.getByRole("button", { name: "Save tracking access", exact: true });
   const changeAttendance = async () => {
     await dialog.getByRole("button", { name: /Workforce.*metrics/ }).click();
-    const level = dialog.getByRole("combobox", { name: "Daily Attendance access", exact: true });
-    await level.selectOption(await level.inputValue() === "view" ? "edit" : "view");
+    await trackingPermissionControl(dialog, "Daily Attendance").click();
   };
 
   await trigger.click();
@@ -90,4 +114,9 @@ test("saving tracking access keeps the dialog actions reachable on a narrow scre
       return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
     })).toBe(true);
   }
+  await site.selectOption("tracking-access-completed-site");
+  await expect(dialog.getByText("This site is read-only.", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: /Workforce.*metrics/ }).click();
+  await expect(trackingPermissionControl(dialog, "Daily Attendance")).toBeDisabled();
+  await expect(save).toBeDisabled();
 });
