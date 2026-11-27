@@ -48,8 +48,9 @@ export function trackingPermissionControl(scope: Page | Locator, label: string) 
 export async function setTrackingPermission(scope: Page | Locator, label: string, level: "No access" | "View only" | "View & edit") {
   const control = trackingPermissionControl(scope, label);
   await expect(control).toBeEnabled();
-  for (let i = 0; i < 3 && await control.textContent() !== level; i++) {
+  const status = control.locator(".tracking-access-permission-status");
+  for (let i = 0; i < 3 && await status.textContent() !== level; i++) {
     await control.click();
   }
-  await expect(control).toHaveText(level);
+  await expect(status).toHaveText(level);
 }

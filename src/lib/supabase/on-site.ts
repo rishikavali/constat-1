@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 import { emptyDatabase } from "@/lib/models";
 import { employeeViewMetricIds, permittedTrackingItems } from "@/lib/tracking-access";
+import { expandWorkSheetGrant, WHOLE_WORK_SHEET } from "@/lib/whole-work-sheet-access";
 import { workspaceTrackingItems } from "@/lib/tracking-workspace";
 import { visibleWorkItems } from "@/lib/work-item-selection";
 import { isWorkspaceSiteId } from "@/lib/workspace-access";
@@ -55,7 +56,8 @@ export async function readDailySite(supabase: SupabaseClient<Database>, actorId:
     createdAt: site.created_at, updatedAt: site.updated_at }];
   if (viewIds?.length === 0) return { db, viewIds, canViewWorkValues };
 
-  const customIds = viewIds?.filter(metric => metric.startsWith("custom:")).map(metric => metric.slice(7)).filter(isWorkspaceSiteId);
+  const customIds = viewIds?.includes(WHOLE_WORK_SHEET) ? undefined
+    : viewIds?.filter(metric => metric.startsWith("custom:")).map(metric => metric.slice(7)).filter(isWorkspaceSiteId);
   const [workspace, definitions] = await Promise.all([
     readAllRows((from, to) => supabase.from("project_tracking_workspaces").select("*", { count: "exact" })
       .eq("organization_id", companyId).eq("project_id", siteId).order("id").range(from, to)),
@@ -67,6 +69,7 @@ export async function readDailySite(supabase: SupabaseClient<Database>, actorId:
   ]);
   db.trackingWorkspaces = workspace.data.map(trackingWorkspaceFromRow);
   db.customTrackingDefinitions = definitions.data.map(customDefinitionFromRow);
+  viewIds = expandWorkSheetGrant(viewIds, db, siteId);
   const allowedMetrics = permittedTrackingItems(workspaceTrackingItems(db, siteId), viewIds).map(metric => metric.id);
   const allowedDaily = dailyMetrics.filter(metric => allowedMetrics.includes(metric));
   const workItems = visibleWorkItems(db, siteId, viewIds).map(item => item.definition.id);

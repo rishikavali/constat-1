@@ -15,7 +15,8 @@ import {
 } from "@/lib/tracking-group-navigation";
 import { pathTrackingMetric } from "@/lib/tracking-access";
 import {
-  accessItemIds, changeSelectedAccess, nextAccessChoice, selectedAccess, type AccessChoice, type AccessLevel,
+  accessItemIds, changeSelectedAccess, changeWorkSheetAccess, nextAccessChoice, selectedAccess, selectedItemAccess,
+  type AccessChoice, type AccessLevel,
 } from "@/lib/tracking-access-selection";
 import { canChangeTrackingAccess, currentSiteAccess, type CurrentSiteAccess } from "@/lib/tracking-access-summary";
 import { nextAccessCheck, renewalState } from "@/lib/site-renewal";
@@ -27,6 +28,7 @@ import { Button, Empty, Field, Modal, UnsavedChangesPrompt } from "./ui";
 import { SiteReadOnlyContext } from "./site-read-only";
 import { isWorkItem } from "@/lib/work-sheet";
 import { saveTrackingAccess, type TrackingGrants } from "@/lib/supabase/tracking-access";
+import { WHOLE_WORK_SHEET } from "@/lib/whole-work-sheet-access";
 
 type SummarySiteAccess = CurrentSiteAccess | "loading" | "error";
 
@@ -37,19 +39,20 @@ const permissionLabels: Record<AccessLevel, string> = {
   mixed: "Mixed",
 };
 const permissionIcons = { view: Eye, edit: Check, mixed: Minus };
-type UpdateAccess = (ids: string[], level: AccessChoice, label: string) => void;
+type UpdateAccess = (ids: string[], level: AccessChoice, label: string, wholeWorkSheet?: boolean) => void;
 
 function AccessControl({ label, level, disabled, onChange }: {
   label: string; level: AccessLevel; disabled: boolean; onChange: (level: AccessChoice) => void;
 }) {
   const Icon = level === "none" ? null : permissionIcons[level];
-  return <button type="button" className="tracking-access-permission" disabled={disabled}
+  return <button type="button" className="tracking-access-permission" data-level={level} disabled={disabled}
     aria-label={`${label} access, ${permissionLabels[level]}`}
     onClick={() => onChange(nextAccessChoice(level))}>
     <span className="tracking-access-permission-box" aria-hidden="true">
-      {Icon && <Icon size={13} strokeWidth={2} />}
+      {Icon && <Icon size={12} strokeWidth={1.8} />}
     </span>
-    <span>{permissionLabels[level]}</span>
+    <span className="tracking-access-permission-name">{label}</span>
+    <span className="tracking-access-permission-status">{permissionLabels[level]}</span>
   </button>;
 }
 
@@ -61,27 +64,26 @@ function AccessRow({ item, viewIds, editIds, linkedLists, disabled, onChange }: 
   const [customizing, setCustomizing] = useState(false);
   const detailsId = useId();
   const ids = accessItemIds(item);
+  const wholeWorkSheet = item.id === "work-log";
+  const canCustomize = ids.length > 1 && !wholeWorkSheet && item.id !== "stores";
   const selection = { viewIds, editIds };
-  const missingSources = [...new Map(ids.filter(id => editIds.includes(id))
+  const level = selectedItemAccess(item, selection);
+  const editedIds = wholeWorkSheet && viewIds.includes(WHOLE_WORK_SHEET)
+    ? (level === "edit" ? ids : [])
+    : ids.filter(id => editIds.includes(id));
+  const missingSources = [...new Map(editedIds
     .flatMap(id => linkedLists[id] ?? []).filter(source => !viewIds.includes(source.id))
     .map(source => [source.id, source])).values()];
   return <div className="tracking-access-metric">
-    <div className="tracking-access-level">
-      <span>{item.label}</span>
-      <div className="tracking-access-controls">
-        {ids.length > 1 && <button type="button" className="tracking-access-customize"
-          aria-label={`Customize ${item.label} access`} aria-expanded={customizing} aria-controls={detailsId}
-          onClick={() => setCustomizing(value => !value)}>Customize<ChevronDown size={13} aria-hidden="true" /></button>}
-        <AccessControl label={item.label} level={selectedAccess(ids, selection)} disabled={disabled}
-          onChange={level => onChange(ids, level, item.label)} />
-      </div>
-    </div>
-    {customizing && <div id={detailsId} className="tracking-access-members" role="group" aria-label={`${item.label} permissions`}>
-      {item.members.map(member => <div className="tracking-access-level" key={member.id}>
-        <span>{member.label}</span>
-        <AccessControl label={member.label} level={selectedAccess([member.id], selection)} disabled={disabled}
-          onChange={level => onChange([member.id], level, member.label)} />
-      </div>)}
+    <AccessControl label={item.label} level={level} disabled={disabled}
+      onChange={level => onChange(ids, level, item.label, wholeWorkSheet)} />
+    {canCustomize && <button type="button" className="tracking-access-customize"
+      aria-label={`Customize ${item.label} access`} aria-expanded={customizing} aria-controls={detailsId}
+      onClick={() => setCustomizing(value => !value)}>Customize<ChevronDown size={13} aria-hidden="true" /></button>}
+    {canCustomize && <div hidden={!customizing} id={detailsId} className="tracking-access-members" role="group" aria-label={`${item.label} permissions`}>
+      {item.members.map(member =>
+        <AccessControl key={member.id} label={member.label} level={selectedAccess([member.id], selection)} disabled={disabled}
+          onChange={level => onChange([member.id], level, member.label)} />)}
     </div>}
     {missingSources.map(source => <div key={source.id} className="tracking-linked-list-access">
       <span>Recording needs view access to {source.name}.</span>
@@ -183,6 +185,7 @@ export function TrackingAccessEditor({
           </SmartSelect>
         </Field>
         {!project && <p className="hint">Choose an assigned site.</p>}
+        {project && <p className="hint">Select a box to change access.</p>}
       </div>
       {project ? (
         <SiteTrackingAccessForm
@@ -435,8 +438,9 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
       setBusy(false);
     }
   }
-  const updateAccess: UpdateAccess = (ids, level, label) => {
-    const next = changeSelectedAccess({ viewIds, editIds }, ids, level);
+  const updateAccess: UpdateAccess = (ids, level, label, wholeWorkSheet) => {
+    const next = wholeWorkSheet ? changeWorkSheetAccess({ viewIds, editIds }, ids, level)
+      : changeSelectedAccess({ viewIds, editIds }, ids, level);
     setViewIds(next.viewIds);
     setEditIds(next.editIds);
     setPermissionAnnouncement(`${label}, ${permissionLabels[level]}.`);
@@ -487,11 +491,8 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
             <span>View work rates and values</span>
           </label>
           {(groups.some(group => group.items.some(item => item.id === "work-log")) || opened?.viewIds.includes("work")) &&
-            <div className="tracking-access-level">
-              <span>Earlier Daily Work records</span>
-              <AccessControl label="Earlier Daily Work records" level={selectedAccess(["work"], { viewIds, editIds })}
-                disabled={editingDisabled} onChange={level => updateAccess(["work"], level, "Earlier Daily Work records")} />
-            </div>}
+            <AccessControl label="Earlier Daily Work records" level={selectedAccess(["work"], { viewIds, editIds })}
+              disabled={editingDisabled} onChange={level => updateAccess(["work"], level, "Earlier Daily Work records")} />}
         </details>}
         {assignmentId && !groups.length && <p>No tracking metrics are currently enabled for this site.</p>}
       </div>

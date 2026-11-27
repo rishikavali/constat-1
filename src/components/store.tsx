@@ -1,5 +1,6 @@
 "use client";
 import { employeeMetricIds, employeeViewMetricIds } from "@/lib/tracking-access";
+import { expandWorkSheetGrant, WHOLE_WORK_SHEET } from "@/lib/whole-work-sheet-access";
 import { sameAccessIds } from "@/lib/unsaved-changes";
 import { onSiteAccessChanged } from "@/lib/site-access-refresh";
 import { saveProjectAssignment } from "@/lib/supabase/projects";
@@ -2019,12 +2020,15 @@ export function useStore() {
   const readOnly = useContext(SiteReadOnlyContext) || ctx.mode === "supabase" && ctx.workspace.projects.some(p => p.id === ctx.selection.projectId && p.status === "completed");
   // Demo login can briefly have an empty saved selection. Match the visible
   // site selector's existing fallback, using only this user's authorized sites.
-  const trackingMetricIds = role !== "Employee" ? null : ctx.mode === "supabase"
+  const editIds = role !== "Employee" ? null : ctx.mode === "supabase"
     ? employeeMetricIds(ctx.workspace.projectMemberships,ctx.selection.companyId,ctx.selection.projectId,ctx.workspace.authUser?.id ?? "")
     : ctx.auth.getAccess()?.trackingMetricIds?.[demoProjectId] ?? [];
-  const trackingViewMetricIds = role !== "Employee" ? null : ctx.mode === "supabase"
+  const viewIds = role !== "Employee" ? null : ctx.mode === "supabase"
     ? employeeViewMetricIds(ctx.workspace.projectMemberships,ctx.selection.companyId,ctx.selection.projectId,ctx.workspace.authUser?.id ?? "")
-    : ctx.auth.getAccess()?.trackingViewMetricIds?.[demoProjectId] ?? trackingMetricIds;
+    : ctx.auth.getAccess()?.trackingViewMetricIds?.[demoProjectId] ?? editIds;
+  const projectId = ctx.mode === "demo" ? demoProjectId : ctx.selection.projectId;
+  const trackingMetricIds = expandWorkSheetGrant(editIds, operationalDb, projectId, viewIds?.includes(WHOLE_WORK_SHEET) ?? false);
+  const trackingViewMetricIds = expandWorkSheetGrant(viewIds, operationalDb, projectId);
   const canViewSummaries = ctx.mode === "demo" ? role === "Super Admin" : workspaceSummaryAccess(ctx.workspace, ctx.selection.companyId);
   return { ...ctx, db: operationalDb, ...account, purchaseRequests, role, readOnly, trackingMetricIds, trackingViewMetricIds, canViewWorkValues, canViewSummaries };
 }
