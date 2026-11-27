@@ -123,7 +123,12 @@ test("saving tracking access keeps the dialog actions reachable on a narrow scre
       return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
     })).toBe(true);
   }
+  await changeAttendance();
   await site.selectOption("tracking-access-completed-site");
+  const confirmation = page.getByRole("alertdialog", { name: "Unsaved changes" });
+  await confirmation.getByRole("button", { name: "Stay here", exact: true }).click();
+  await site.selectOption("tracking-access-completed-site");
+  await confirmation.getByRole("button", { name: "Discard and switch", exact: true }).click();
   await expect(dialog.getByText("This site is read-only.", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: /Workforce.*metrics/ }).click();
   await expect(trackingPermissionControl(dialog, "Daily Attendance")).toBeDisabled();

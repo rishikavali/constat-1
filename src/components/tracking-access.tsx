@@ -214,7 +214,7 @@ export function TrackingAccessEditor({
       )}
     </Modal>
     <UnsavedChangesPrompt open={pending !== null} switching={pending?.kind === "switch"} busy={busy}
-      onStay={() => setPending(null)}
+      onStay={() => setPending(current => current === pending ? null : current)}
       onDiscard={() => {
         if (pending?.kind === "switch") switchSite(pending.siteId);
         else onClose();
