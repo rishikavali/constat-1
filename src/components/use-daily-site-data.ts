@@ -14,12 +14,13 @@ export async function fetchDailySiteData<T>(projectId: string, date: string, vie
 }
 
 export function useDailySiteData<T>(projectId: string, date: string, view: "card" | "report", enabled: boolean) {
-  const { mode, workspace, trackingMetricIds, trackingViewMetricIds } = useStore();
+  const { mode, workspace, trackingMetricIds, trackingViewMetricIds, canViewSummaries, canViewWorkValues } = useStore();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ key: string; data?: T; error: string }>();
   const grants = trackingViewMetricIds ?? trackingMetricIds;
-  const key = enabled && mode === "supabase" ? JSON.stringify([workspace.authUser?.id, projectId,
-    date, grants, view, attempt]) : "";
+  const key = enabled && mode === "supabase" && (view === "card" || canViewSummaries)
+    ? JSON.stringify([workspace.authUser?.id, projectId, date, grants, view, attempt, view === "report" && canViewWorkValues]) : "";
+  if (result && result.key !== key) setResult(undefined);
   useEffect(() => {
     if (!key) return;
     const controller = new AbortController();

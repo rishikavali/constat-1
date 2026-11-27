@@ -252,4 +252,11 @@ describe("tracking group main pages", () => {
       expect(employees[0].members.map(item => item.id)).toEqual(grants);
     }
   });
+
+  it("includes both Employees grants in the editor when the sidebar hides one category", () => {
+    const db = state.db;
+    db.trackingWorkspaces = [{ ...siteTrackingWorkspace(db, site), hiddenItems: ["employees"] }];
+    const employees = trackingAccessGroups(db, site).flatMap(group => group.items).find(item => item.id === "employees");
+    expect(employees?.members.map(item => item.id)).toEqual(["employees", "non-technical-employees"]);
+  });
 });

@@ -43,6 +43,7 @@ import {
   emptyCloudWorkspace,
   publicUserFromWorkspace,
   workspaceSummaryAccess,
+  workspaceWorkValueAccess,
   type CloudWorkspace,
 } from "@/lib/supabase/workspace";
 import type { CustomTrackingDefinition, TrackingMetricRevision } from "@/lib/custom-tracking";
@@ -301,6 +302,12 @@ export function StoreProvider({
   const membership = workspace.organizationMemberships.find(row =>
     row.organization_id === selection.companyId && row.profile_id === workspace.authUser?.id &&
     row.status === "approved");
+  const mayViewWorkValues = mode === "supabase" && workspaceWorkValueAccess(workspace, selection.companyId, selection.projectId);
+  const cachedTracking = cloudDomains.customTracking;
+  if (!mayViewWorkValues && cachedTracking.data.workItemRateEvents?.length) {
+    setCloudDomains({ ...cloudDomains, customTracking: { ...cachedTracking,
+      data: { ...cachedTracking.data, workItemRateEvents: [] } } });
+  }
   const summaryRoute = isSummaryRoute(pathname);
   const coAdminSummarySite = mode === "supabase" && summaryRoute && membership?.role === "employee" &&
     membership.can_view_summaries ? selection.projectId : "";
@@ -1034,7 +1041,7 @@ export function StoreProvider({
     if (!userId || companyMembership?.role !== "employee") return false;
 
     const [company, site] = await Promise.all([
-      supabase.from("organization_memberships").select("id, status, can_view_summaries")
+      supabase.from("organization_memberships").select("id, role, status, can_view_summaries")
         .eq("organization_id", companyId).eq("profile_id", userId).maybeSingle(),
       projectId
         ? supabase.from("project_memberships").select("*").eq("project_id", projectId)
@@ -1046,7 +1053,8 @@ export function StoreProvider({
 
     const previous = current.projectMemberships.find(row =>
       row.organization_id === companyId && row.project_id === projectId && row.profile_id === userId);
-    if (company.data?.id !== companyMembership.id || company.data.status !== companyMembership.status ||
+    if (company.data?.id !== companyMembership.id || company.data.role !== companyMembership.role ||
+        company.data.status !== companyMembership.status ||
         site.data?.id !== previous?.id || site.data?.status !== previous?.status) {
       refreshSiteData(projectId);
       await loadWorkspace(current.authUser);
@@ -1068,9 +1076,10 @@ export function StoreProvider({
       workspaceRef.current = next;
       setWorkspace(next);
       if (assignmentChanged) refreshSiteData(projectId);
+      else if (summaryAccessChanged) refreshCloudDomain("customTracking");
     }
     return assignment?.status === "active" && !assignmentChanged && !summaryAccessChanged;
-  }, [loadWorkspace, refreshSiteData, supabase]);
+  }, [loadWorkspace, refreshCloudDomain, refreshSiteData, supabase]);
 
   // Refresh visible permissions after returning to the workspace and while it is open.
   useEffect(() => {
@@ -1185,9 +1194,7 @@ export function StoreProvider({
             labour: (labour.data ?? []).map(labourFromRow),
           };
         } else if (domain === "customTracking") {
-          const userId = workspaceRef.current.authUser?.id;
-          const admin = workspaceRef.current.organizationMemberships.some(row => row.organization_id === organizationId && row.profile_id === userId && row.role === "super_admin" && row.status === "approved");
-          const valuationGrant = workspaceRef.current.projectMemberships.some(row => row.organization_id === organizationId && row.project_id === projectId && row.profile_id === userId && row.status === "active" && row.view_work_values);
+          const readRates = !metadataOnly && workspaceWorkValueAccess(workspaceRef.current, organizationId, projectId);
           const [definitions, entries, trackingWorkspace, versionedEntries, rateEvents] =
             await Promise.all([
               readAllRows((from, to) => supabase
@@ -1213,7 +1220,7 @@ export function StoreProvider({
                 .eq("organization_id", organizationId)
                 .eq("project_id", projectId)
                 .order("record_date", { ascending: false }).order("id").range(from, to)),
-              !metadataOnly && (admin || valuationGrant) ? readAllRows((from, to) => supabase
+              readRates ? readAllRows((from, to) => supabase
                 .from("work_item_rate_events")
                 .select("*", { count: "exact" })
                 .eq("organization_id", organizationId)
@@ -1231,7 +1238,8 @@ export function StoreProvider({
               customDefinitionFromRow,
             ),
             customTrackingEntries: (entries.data ?? []).map(customEntryFromRow),
-            workItemRateEvents: (rateEvents.data ?? []).map(workItemRateEventFromRow),
+            workItemRateEvents: workspaceWorkValueAccess(workspaceRef.current, organizationId, projectId)
+              ? (rateEvents.data ?? []).map(workItemRateEventFromRow) : [],
             trackingWorkspaces: (trackingWorkspace.data ?? []).map(
               trackingWorkspaceFromRow,
             ),
@@ -1583,7 +1591,7 @@ export function StoreProvider({
               ),
             ],
             trackingWorkspaces: [workspaceSettings],
-            workItemRateEvents: result.rate_event
+            workItemRateEvents: result.rate_event && workspaceWorkValueAccess(workspaceRef.current, companyId, projectId)
               ? [...(active.data.workItemRateEvents ?? []), workItemRateEventFromRow(result.rate_event)]
               : active.data.workItemRateEvents,
           },
@@ -1609,6 +1617,7 @@ export function StoreProvider({
     setCloudDomains(current => {
       const active = current.customTracking;
       if (active.projectId !== projectId || active.organizationId !== companyId) return current;
+      if (!workspaceWorkValueAccess(workspaceRef.current, companyId, projectId)) return current;
       return { ...current, customTracking: { ...active, data: { ...active.data,
         workItemRateEvents: [...(active.data.workItemRateEvents ?? []), workItemRateEventFromRow(row)],
       } } };
@@ -1971,10 +1980,8 @@ export function useStore() {
   // A changed grant clears valuation data from the rendered store immediately,
   // even if an earlier site fetch is still held in a cloud-domain snapshot.
   const demoProjectId = resolveDemoProjectSelection(db, ctx.selection);
-  const canViewWorkValues = role === "Super Admin" || (ctx.mode === "supabase"
-    ? ctx.workspace.projectMemberships.some(row => row.organization_id === ctx.selection.companyId && row.project_id === ctx.selection.projectId &&
-      row.profile_id === ctx.workspace.authUser?.id && row.status === "active" && row.view_work_values)
-    : ctx.auth.getAccess()?.viewWorkValues?.[demoProjectId] === true);
+  const canViewWorkValues = ctx.mode === "demo" ? role === "Super Admin"
+    : workspaceWorkValueAccess(ctx.workspace, ctx.selection.companyId, ctx.selection.projectId);
   const scopedCloudWork =
     ctx.cloudDailyWork.organizationId === ctx.selection.companyId &&
     ctx.cloudDailyWork.projectId === ctx.selection.projectId;

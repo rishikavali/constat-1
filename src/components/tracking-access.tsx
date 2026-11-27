@@ -6,6 +6,7 @@ import { forwardRef, useContext, useEffect, useId, useImperativeHandle, useRef, 
 import { Check, ChevronDown, Eye, Minus } from "lucide-react";
 import { toast } from "sonner";
 import { emptyDatabase } from "@/lib/models";
+import { employeeRegisters } from "@/lib/employee-register";
 import {
   customDefinitionFromRow,
   trackingWorkspaceFromRow,
@@ -61,11 +62,8 @@ function AccessRow({ item, viewIds, editIds, linkedLists, disabled, onChange }: 
   linkedLists: Record<string, LinkedSource[]>; disabled: boolean;
   onChange: UpdateAccess;
 }) {
-  const [customizing, setCustomizing] = useState(false);
-  const detailsId = useId();
   const ids = accessItemIds(item);
   const wholeWorkSheet = item.id === "work-log";
-  const canCustomize = ids.length > 1 && !wholeWorkSheet && item.id !== "stores";
   const selection = { viewIds, editIds };
   const level = selectedItemAccess(item, selection);
   const editedIds = wholeWorkSheet && viewIds.includes(WHOLE_WORK_SHEET)
@@ -77,18 +75,14 @@ function AccessRow({ item, viewIds, editIds, linkedLists, disabled, onChange }: 
   return <div className="tracking-access-metric">
     <AccessControl label={item.label} level={level} disabled={disabled}
       onChange={level => onChange(ids, level, item.label, wholeWorkSheet)} />
-    {canCustomize && <button type="button" className="tracking-access-customize"
-      aria-label={`Customize ${item.label} access`} aria-expanded={customizing} aria-controls={detailsId}
-      onClick={() => setCustomizing(value => !value)}>Customize<ChevronDown size={13} aria-hidden="true" /></button>}
-    {canCustomize && <div hidden={!customizing} id={detailsId} className="tracking-access-members" role="group" aria-label={`${item.label} permissions`}>
-      {item.members.map(member =>
-        <AccessControl key={member.id} label={member.label} level={selectedAccess([member.id], selection)} disabled={disabled}
-          onChange={level => onChange([member.id], level, member.label)} />)}
-    </div>}
-    {missingSources.map(source => <div key={source.id} className="tracking-linked-list-access">
-      <span>Recording needs view access to {source.name}.</span>
-      <button type="button" disabled={disabled} onClick={() => onChange([source.id], "view", source.name)}>Allow viewing</button>
-    </div>)}
+    {missingSources.map(source => {
+      const employeeSource = employeeRegisters.some(register => register.id === source.id);
+      return <div key={source.id} className="tracking-linked-list-access">
+        <span>Recording needs view access to {source.name}.{employeeSource && " Change access in Employees."}</span>
+        {!employeeSource && <button type="button" disabled={disabled}
+          onClick={() => onChange([source.id], "view", source.name)}>Allow viewing</button>}
+      </div>;
+    })}
   </div>;
 }
 
@@ -258,7 +252,11 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
     db: localDb,
     memberships,
     auth,
+    workspace,
   } = useStore();
+  const canManageWorkValues = mode === "supabase" && workspace.organizationMemberships.some(row =>
+    row.organization_id === companyId && row.profile_id === profileId && row.role === "employee" &&
+    row.status === "approved" && row.can_view_summaries);
   const demoDb = mode === "demo" ? localDb : null;
   const demoMemberships = mode === "demo" ? memberships : null;
   const [groups, setGroups] = useState<Group[]>([]);
@@ -411,16 +409,18 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
     demoDb,
     demoMemberships,
   ]);
+  const savedWorkValueChoice = canManageWorkValues ? viewWorkValues : opened?.viewWorkValues ?? false;
+  const showEarlierWork = groups.some(group => group.items.some(item => item.id === "work-log")) || opened?.viewIds.includes("work");
   const isDirty = () => Boolean(opened && assignmentId &&
-    (!sameAccessIds(editIds, opened.editIds) || !sameAccessIds(viewIds, opened.viewIds) || viewWorkValues !== opened.viewWorkValues));
+    (!sameAccessIds(editIds, opened.editIds) || !sameAccessIds(viewIds, opened.viewIds) || savedWorkValueChoice !== opened.viewWorkValues));
   async function save(): Promise<boolean> {
     if (savingRef.current || editingDisabled || !opened) return false;
     savingRef.current = true;
     setBusy(true);
     setError("");
     try {
-      let saved: TrackingGrants = { editIds: [...editIds], viewIds: [...viewIds], viewWorkValues };
-      if (mode === "demo") auth.setTrackingAccess(profileId, projectId, editIds, viewIds, viewWorkValues);
+      let saved: TrackingGrants = { editIds: [...editIds], viewIds: [...viewIds], viewWorkValues: savedWorkValueChoice };
+      if (mode === "demo") auth.setTrackingAccess(profileId, projectId, editIds, viewIds, savedWorkValueChoice);
       else {
         saved = await saveTrackingAccess(supabase, { assignmentId, companyId, projectId, profileId }, opened, saved);
       }
@@ -483,14 +483,14 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
             />
           ))}
         </div>
-        {assignmentId && <details className="tracking-access-more">
+        {assignmentId && (canManageWorkValues || showEarlierWork) && <details className="tracking-access-more">
           <summary>More permissions<ChevronDown size={14} aria-hidden="true" /></summary>
-          <label className="tracking-work-value-grant">
+          {canManageWorkValues && <label className="tracking-work-value-grant">
             <input type="checkbox" checked={viewWorkValues} disabled={editingDisabled}
               onChange={event => setViewWorkValues(event.target.checked)} />
             <span>View work rates and values</span>
-          </label>
-          {(groups.some(group => group.items.some(item => item.id === "work-log")) || opened?.viewIds.includes("work")) &&
+          </label>}
+          {showEarlierWork &&
             <AccessControl label="Earlier Daily Work records" level={selectedAccess(["work"], { viewIds, editIds })}
               disabled={editingDisabled} onChange={level => updateAccess(["work"], level, "Earlier Daily Work records")} />}
         </details>}

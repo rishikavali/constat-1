@@ -88,7 +88,7 @@ function ReportConfiguration({ option, projectId, storeItems }: {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
   const activeExport = useRef<AbortController | null>(null);
-  useEffect(() => () => activeExport.current?.abort(), []);
+  useEffect(() => () => activeExport.current?.abort(), [projectId, canViewSummaries, canViewWorkValues]);
   const needsRoster = option.id === "attendance" && viewIds !== null &&
     !(viewIds.includes("employees") && viewIds.includes("non-technical-employees"));
   const roster = useAttendanceRoster(projectId, needsRoster);
@@ -147,7 +147,7 @@ function ReportConfiguration({ option, projectId, storeItems }: {
       printWindow?.close();
       if (!signal.aborted) setExportError(error instanceof Error ? error.message : "Could not export the report.");
     } finally {
-      if (!signal.aborted) setExporting(false);
+      setExporting(false);
       activeExport.current = null;
     }
   }

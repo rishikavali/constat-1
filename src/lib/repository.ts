@@ -152,7 +152,7 @@ export class Repository {
       return;
     }
     if (access.allProjects ?? access.role === "Super Admin") {
-      this.visible = this.db;
+      this.visible = access.role === "Employee" ? { ...this.db, workItemRateEvents: [] } : this.db;
       return;
     }
     const ids = new Set(access.projectIds);
@@ -174,7 +174,7 @@ export class Repository {
       ) as Database[K];
     };
     for (const key of projectCollections) filter(key);
-    if (access.role === "Employee") next.workItemRateEvents = next.workItemRateEvents.filter(event => access.viewWorkValues?.[event.projectId] === true);
+    if (access.role === "Employee") next.workItemRateEvents = [];
     this.visible = next;
   }
   // Deliberately minimal discovery catalogue: no location, costs, records or statistics.

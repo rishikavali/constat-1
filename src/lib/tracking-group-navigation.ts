@@ -136,7 +136,8 @@ export function trackingAccessGroups(db: Database, projectId: string): TrackingA
   return sidebarTrackingGroups(db, projectId, null, true).map(group => ({
     id: group.id, name: group.name,
     items: group.items.map(item => ({ id: item.id, label: item.label,
-      members: item.id === "stores" ? [{ id: "store-items", label: "Inventory" }, { id: "stores", label: "Daily usage" }]
+      members: item.id === "employees" ? employeeRegisters.map(({ id, heading }) => ({ id, label: heading }))
+        : item.id === "stores" ? [{ id: "store-items", label: "Inventory" }, { id: "stores", label: "Daily usage" }]
         : item.id === "work-log" ? [{ id: "work-log", label: item.label },
           ...workItems.map(definition => ({ id: `custom:${definition.id}`, label: definition.name }))] : item.members,
     })),

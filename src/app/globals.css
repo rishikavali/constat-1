@@ -3087,10 +3087,7 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
 .tracking-access-permission:not(:disabled):hover { background: var(--surface-hover); }
 .tracking-access-permission:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .tracking-access-permission:disabled { color: var(--muted); cursor: default; }
-.tracking-access-customize { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; margin-inline-start: 29px; padding: 4px 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; }
-.tracking-access-customize[aria-expanded="true"] svg { transform: rotate(180deg); }
-.tracking-access-customize:focus-visible, .tracking-access-more summary:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; border-radius: 4px; }
-.tracking-access-members { margin: 0 0 10px 4px; padding-left: 12px; border-left: 2px solid var(--border); }
+.tracking-access-more summary:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; border-radius: 4px; }
 .tracking-access-more { padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 8px; font-size: 12px; }
 .tracking-access-more summary { display: flex; align-items: center; justify-content: space-between; min-height: 36px; cursor: pointer; list-style: none; font-size: 13px; font-weight: 600; }
 .tracking-access-more summary::-webkit-details-marker { display: none; }

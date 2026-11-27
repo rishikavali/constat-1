@@ -14,6 +14,26 @@ const request = (id: string, overrides: Partial<ReportRequest> = {}): ReportRequ
 });
 
 describe("Data Management reports", () => {
+  it("keeps Earlier Daily Work and dated Work Sheet exports quantity-only", () => {
+    const db = createSeed("");
+    const date = today();
+    const stamp = `${date}T10:00:00Z`;
+    db.defaultTrackingEntries.push({
+      id: "qa-earlier-sheet", projectId: site, metricId: "work-log", date,
+      definition: defaultMetricConfiguration(db, site, "work-log"),
+      values: { date, description: "QA earlier sheet", quantity: "2", unit: "m³", remarks: "Saved note" },
+      createdAt: stamp, updatedAt: stamp,
+    });
+    const context = { db, projectId: site, viewIds: ["work", "work-log"], canViewWorkValues: false };
+    const priorWork = prepareSiteReport(context, request("work"))!;
+    expect(priorWork.report.recordCount).toBeGreaterThan(0);
+    expect(csvReport(priorWork.report)).not.toMatch(/₹|Rate \(|Total value of work/);
+    const oldSheet = prepareSiteReport(context, request("earlier-work-sheets"))!;
+    const csv = csvReport(oldSheet.report);
+    expect(csv).toContain('"QA earlier sheet","2","m³","Saved note"');
+    expect(csv).not.toMatch(/₹|Rate \(|Total value of work/);
+  });
+
   it("uses saved Machine types and dates, preserves missing types and scopes results to the selected site", () => {
     const db = createSeed("");
     const machine = db.machines[0];
