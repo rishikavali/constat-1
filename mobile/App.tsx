@@ -163,6 +163,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   const rereadDaily = useCallback(() => setRefreshDaily(value => value + 1), []);
   const hasSite = !!site;
   const retrySiteList = siteList.retry;
+  const checkWorkValuesOnResume = site?.canViewWorkValues === true;
 
   useEffect(() => {
     let backgrounded = AppState.currentState === "background";
@@ -171,11 +172,11 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
       if (state === "active" && backgrounded) {
         backgrounded = false;
         rereadDaily();
-        if (!hasSite) retrySiteList();
+        if (!hasSite || checkWorkValuesOnResume) retrySiteList();
       }
     });
     return () => listener.remove();
-  }, [hasSite, rereadDaily, retrySiteList]);
+  }, [hasSite, checkWorkValuesOnResume, rereadDaily, retrySiteList]);
 
   useEffect(() => {
     const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", () => setKeyboard(true));
@@ -427,6 +428,9 @@ function SiteSelection({ api, startup, siteUnavailable, ...account }: {
   const site = sites.find(item => item.id === selection.siteId) ?? sites.find(item => !item.readOnly) ?? sites[0];
   const drafts = useMemo(() => new DraftStorage(api, startup.profile.id), [api, startup.profile.id]);
   useEffect(() => {
+    if (siteList.data) api.updateWorkValueAccess(siteList.data.sites);
+  }, [api, siteList.data]);
+  useEffect(() => {
     const state = AppState.addEventListener("change", value => { if (value !== "active") drafts.flush(); });
     return () => { state.remove(); drafts.flush(); };
   }, [drafts]);
@@ -462,6 +466,7 @@ function SignedIn({ api, savedSite, ...account }: {
       const data = await api.request<Startup>("/v1/startup" +
         (siteId ? "?site=" + encodeURIComponent(siteId) : ""), { signal: controller.signal });
       if (controller.signal.aborted) return;
+      api.updateWorkValueAccess(data.sites ?? (data.site ? [data.site] : []));
       if (data.site && data.activity) api.resources.prime(api.sitePath(data.site.id, "on-site", data.today), data.activity);
       if (data.sites) api.resources.prime("/v1/workspace", { profile: data.profile, today: data.today, sites: data.sites });
       void api.rememberDraftAccount(data.profile.id).catch(() => {});

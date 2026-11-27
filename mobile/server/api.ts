@@ -247,7 +247,8 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
         client, context, metric, date, recordId, url.searchParams.get("attachment"),
       ));
       if (child !== "entry") return json(200, await recordsDay(client, context, metric, date));
-      if (method === "GET") return json(200, await recordingForm(client, context, metric, date, recordId));
+      if (method === "GET") return json(200, await recordingForm(client, context, metric, date, recordId,
+        url.searchParams.get("quantitiesOnly") !== "1"));
       const body = await readJson(request, metric === "accounts" || metric === "daily-work-notes" ? maxEntryBody : undefined);
       const saved = await saveRecording(client, context, metric, date, user.id, body).catch(error => {
         throw recordingError(error);

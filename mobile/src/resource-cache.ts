@@ -99,6 +99,15 @@ export class ResourceCache {
     }
   }
 
+  updateData(transform: (path: string, data: unknown) => unknown) {
+    for (const [path, entry] of this.entries) {
+      const data = transform(path, entry.snapshot.data);
+      if (data === entry.snapshot.data) continue;
+      entry.snapshot = { ...entry.snapshot, data };
+      this.notify(path);
+    }
+  }
+
   clear() {
     this.entries.clear();
     for (const path of this.listeners.keys()) this.notify(path);

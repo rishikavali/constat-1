@@ -3,6 +3,7 @@ export type Site = {
   name: string;
   companyName?: string;
   role?: "Super Admin" | "Co-admin" | "Employee";
+  canViewWorkValues?: boolean;
   earliestDay: string | null;
   readOnly: boolean;
 };

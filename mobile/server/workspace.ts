@@ -67,6 +67,8 @@ async function siteAccess(client: Client, userId: string, siteId?: string, inclu
         !readableSiteStatuses.includes(String(access.access)) || access.deleting === true) return null;
     const companyId = project.organization_id;
     const admin = role === "super_admin";
+    const viewWorkValues = admin || (membership.can_view_summaries && assignments.data.some(row =>
+      row.project_id === project.id && row.organization_id === companyId && row.view_work_values));
     const location = project.location?.trim() || project.site_name;
     const settings = project.project_tracking_workspaces;
     return {
@@ -76,14 +78,14 @@ async function siteAccess(client: Client, userId: string, siteId?: string, inclu
         id: project.id,
         name: location && location !== project.name ? project.name + " — " + location : project.name,
         role: admin ? "Super Admin" : membership?.can_view_summaries ? "Co-admin" : "Employee",
+        canViewWorkValues: viewWorkValues,
         earliestDay: typeof access.reportingStart === "string" && isCalendarDay(access.reportingStart)
           ? access.reportingStart : null,
         readOnly: access.canTrack !== true,
       },
       viewIds: admin ? null : employeeViewMetricIds(assignments.data, companyId, project.id, userId),
       editIds: admin ? null : employeeMetricIds(assignments.data, companyId, project.id, userId),
-      viewWorkValues: admin || assignments.data.some(row => row.project_id === project.id &&
-        row.organization_id === companyId && row.view_work_values === true),
+      viewWorkValues,
     };
   }
 

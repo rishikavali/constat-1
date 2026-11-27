@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { CryptoDigestAlgorithm, digestStringAsync } from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import { ResourceCache } from "./resource-cache";
+import type { Site } from "../shared/contracts";
+import { canShowWorkValues, removeHiddenWorkValues } from "./work-value-access";
 
 export const apiUrl = process.env.EXPO_PUBLIC_CONSTAT_API_URL?.trim().replace(/\/+$/, "");
 export const startupSiteKey = "constat-field.startup-site";
@@ -28,6 +30,15 @@ type RequestOptions = { method?: "POST" | "PUT" | "DELETE"; body?: unknown; sign
 export class MobileApi {
   constructor(private token?: string, private expire?: (token: string) => void) {}
   readonly resources = new ResourceCache(path => this.request(path));
+  private readonly workValueSites = new Set<string>();
+
+  updateWorkValueAccess(sites: readonly Site[]) {
+    this.workValueSites.clear();
+    for (const site of sites) {
+      if (canShowWorkValues(site)) this.workValueSites.add(site.id);
+    }
+    this.resources.updateData((path, data) => removeHiddenWorkValues(path, data, this.workValueSites));
+  }
 
   private clearDeniedReads(path: string, message: string) {
     const prefix = /^\/v1\/sites\/[^/]+\//.exec(path)?.[0];
@@ -134,6 +145,7 @@ export class MobileApi {
       if (!response.ok) {
         const message = typeof result?.error === "string" ? result.error : "Try again.";
         if (response.status === 401 && this.token) {
+          this.workValueSites.clear();
           this.resources.clear();
           this.expire?.(this.token);
         }
@@ -145,7 +157,7 @@ export class MobileApi {
           typeof result?.code === "string" ? result.code : undefined);
       }
       if (options.method === "PUT") this.invalidateAfterSave(path);
-      return result as T;
+      return removeHiddenWorkValues(path, result, this.workValueSites) as T;
     } catch (error) {
       if (error instanceof RequestError) throw error;
       throw new Error("Couldn’t connect to ConStat. Check your connection and retry.");

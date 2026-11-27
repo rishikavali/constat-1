@@ -180,6 +180,35 @@ test("day recording preserves operational rules, history and permissions", { tim
     assert.equal(resolved.values.resolutionNotes, "QA barrier secured");
   });
 
+  await t.test("an Employee's legacy valuation flag cannot expose rates or stop quantity recording", async () => {
+    const membership = await ownerClient.from("organization_memberships").select("id").eq("organization_id", fixture.companyId)
+      .eq("profile_id", fixture.employee.id).single();
+    assert.equal(membership.error, null);
+    const setRole = (enabled: boolean) => ownerClient.rpc("set_employee_summary_access", {
+      target_membership_id: membership.data!.id, enabled,
+    });
+    const assignment = () => ownerClient.from("project_memberships");
+    assert.equal((await setRole(true)).error, null);
+    assert.equal((await assignment().update({ view_work_values: true }).eq("project_id", north).eq("profile_id", fixture.employee.id)).error, null);
+    const valued = await form(work, workId);
+    assert.deepEqual(valued.individualValue, { rate: 48731, value: 633503, unit: "m³" });
+    const quantitiesOnly = await get<EntryForm>(route(work, north, "/entry", workId) + "&quantitiesOnly=1");
+    assert.equal(quantitiesOnly.individualValue, undefined);
+
+    assert.equal((await setRole(false)).error, null);
+    assert.equal((await assignment().select("view_work_values").eq("project_id", north).eq("profile_id", fixture.employee.id)
+      .single()).data?.view_work_values, true);
+    const workspace = await get<Workspace>("/v1/workspace");
+    assert.equal(workspace.sites.find(site => site.id === north)?.role, "Employee");
+    assert.equal(workspace.sites.find(site => site.id === north)?.canViewWorkValues, false);
+    const quantity = await form(work, workId);
+    assert.equal(quantity.values[WORK_QUANTITY], "13");
+    assert.equal(quantity.canEdit, true);
+    assert.doesNotMatch(JSON.stringify(quantity), /individualValue|48731|633503/);
+    assert.equal((await put(work, payload(quantity, { [WORK_QUANTITY]: "13" }))).status, 200);
+    assert.equal((await form(work, workId, admin)).individualValue?.rate, 48731);
+  });
+
   await t.test("Quick Record offers only writable actions and journal pages keep diary photos private", async () => {
     const quick = (site: string, day = date) => sitePath(site, "quick-record?date=" + day);
     assert.equal((await request(quick(north))).status, 401);

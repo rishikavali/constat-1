@@ -74,7 +74,8 @@ export async function recordsDay(client: Client, context: SiteContext, metric: s
   };
 }
 
-export async function recordingForm(client: Client, context: SiteContext, metric: string | null, date: string, id: string | null): Promise<EntryForm> {
+export async function recordingForm(client: Client, context: SiteContext, metric: string | null, date: string, id: string | null,
+  includeWorkValues = true): Promise<EntryForm> {
   const scope = await recordingScope(client, context, metric);
   if (id && !z.uuid().safeParse(id).success) throw new ApiError(404, "This record is unavailable.");
   if (scope.metric === "work-log" && !scope.item) throw new ApiError(403, "This register is unavailable for this site.");
@@ -102,7 +103,7 @@ export async function recordingForm(client: Client, context: SiteContext, metric
     const unit = definition.fields.find(field => field.id === "quantity" && field.dataType === "number")?.unit;
     if (unit) form.stock = { unit, available: (await materialStock(client, context, scope, unit, record?.row.id)).available };
   }
-  if (context.viewWorkValues && isWork(scope) && record?.kind === "custom" && values[WORK_QUANTITY]?.trim()) {
+  if (includeWorkValues && context.viewWorkValues && isWork(scope) && record?.kind === "custom" && values[WORK_QUANTITY]?.trim()) {
     const unit = record.row.definition ? workItemUnit(record.row.definition) : "";
     const quantity = Number(values[WORK_QUANTITY]);
     if (unit && Number.isFinite(quantity)) {

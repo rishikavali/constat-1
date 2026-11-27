@@ -15,6 +15,7 @@ import { AttachmentEditor, pickAttachment, SavedAttachments, type AttachmentSour
 import { DetailLine, matchesRegister, RegisterHeader, RegisterLedger, RegisterSearch } from "./register";
 import { trackingRegisterIcon } from "./tracking-icons";
 import { font } from "./typography";
+import { canShowWorkValues } from "./work-value-access";
 import { Button, Copy, Failure, FormActions, Group, Loading, Notice, Page, ScreenLayer, Title, ui, useTheme } from "./ui";
 
 const number = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
@@ -117,7 +118,8 @@ function Entry(props: Props & { entry: RecordingEntry }) {
   const { api, site, day, entry, open } = props;
   const color = useTheme();
   const formDay = entry.draft?.revision ? entry.draft.baseDate : day;
-  const result = useResource<EntryForm>(api, path(api, site, "/entry", entry.metric, formDay, entry.id), 0, { fresh: entry.editing });
+  const entryPath = path(api, site, "/entry", entry.metric, formDay, entry.id);
+  const result = useResource<EntryForm>(api, entry.editing ? entryPath + "&quantitiesOnly=1" : entryPath, 0, { fresh: entry.editing });
   const message = result.loading ? <Loading label="Opening entry…" />
     : result.error ? <Failure message={result.error} retry={result.retry} /> : null;
   if (message) return <Page>{entry.afterSave && <SavedFeedback />}{message}</Page>;
@@ -153,7 +155,7 @@ function Entry(props: Props & { entry: RecordingEntry }) {
         testID={"entry-detail-" + field.id}
         label={field.name + (field.unit && !field.name.includes("(" + field.unit + ")") ? " (" + field.unit + ")" : "")}
         value={displayField(field, value)} />)}
-      {form.individualValue && <>
+      {canShowWorkValues(site) && form.individualValue && <>
         <DetailLine label={"Rate / " + form.individualValue.unit} value={money.format(form.individualValue.rate)} numeric />
         <DetailLine label="Entry value" value={money.format(form.individualValue.value)} numeric />
       </>}
