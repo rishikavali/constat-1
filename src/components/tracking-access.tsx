@@ -16,7 +16,7 @@ import {
 } from "@/lib/tracking-group-navigation";
 import { pathTrackingMetric } from "@/lib/tracking-access";
 import {
-  accessItemIds, changeSelectedAccess, changeWorkSheetAccess, nextAccessChoice, selectedAccess, selectedItemAccess,
+  accessItemIds, changeSelectedAccess, changeWorkSheetAccess, nextAccessChoice, selectedItemAccess,
   type AccessChoice, type AccessLevel,
 } from "@/lib/tracking-access-selection";
 import { canChangeTrackingAccess, currentSiteAccess, type CurrentSiteAccess } from "@/lib/tracking-access-summary";
@@ -410,7 +410,6 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
     demoMemberships,
   ]);
   const savedWorkValueChoice = canManageWorkValues ? viewWorkValues : opened?.viewWorkValues ?? false;
-  const showEarlierWork = groups.some(group => group.items.some(item => item.id === "work-log")) || opened?.viewIds.includes("work");
   const isDirty = () => Boolean(opened && assignmentId &&
     (!sameAccessIds(editIds, opened.editIds) || !sameAccessIds(viewIds, opened.viewIds) || savedWorkValueChoice !== opened.viewWorkValues));
   async function save(): Promise<boolean> {
@@ -483,16 +482,13 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
             />
           ))}
         </div>
-        {assignmentId && (canManageWorkValues || showEarlierWork) && <details className="tracking-access-more">
+        {assignmentId && canManageWorkValues && <details className="tracking-access-more">
           <summary>More permissions<ChevronDown size={14} aria-hidden="true" /></summary>
-          {canManageWorkValues && <label className="tracking-work-value-grant">
+          <label className="tracking-work-value-grant">
             <input type="checkbox" checked={viewWorkValues} disabled={editingDisabled}
               onChange={event => setViewWorkValues(event.target.checked)} />
             <span>View work rates and values</span>
-          </label>}
-          {showEarlierWork &&
-            <AccessControl label="Earlier Daily Work records" level={selectedAccess(["work"], { viewIds, editIds })}
-              disabled={editingDisabled} onChange={level => updateAccess(["work"], level, "Earlier Daily Work records")} />}
+          </label>
         </details>}
         {assignmentId && !groups.length && <p>No tracking metrics are currently enabled for this site.</p>}
       </div>

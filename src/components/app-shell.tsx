@@ -52,7 +52,6 @@ import { PublicBrand } from "./public-brand";
 import { Empty } from "./ui";
 import { CustomTrackingPage } from "./custom-tracking";
 import { MachineryPage } from "./cloud-machinery";
-import { DailyWorkPage } from "./cloud-daily-work";
 import { WorkActivitiesPage } from "./work-activities";
 import { WorkRecordsPage } from "./work-records";
 import { DailyMachineryUsagePage } from "./daily-machinery-usage";
@@ -120,7 +119,6 @@ const groups = [
     label: "SITE OPERATIONS",
     items: [
       { href: "/stores", label: "Stores", icon: Warehouse },
-      { href: "/work", label: "Daily Work", icon: NotebookPen },
       { href: "/accounts", label: "Site Accounts", icon: Wallet },
       { href: "/issues", label: "Site issues", icon: CircleAlert },
     ],
@@ -551,8 +549,6 @@ export function AppShell() {
       <CloudDomainGate domains={["customTracking"]}>
         <TrackingGroupPage key={`${projectId}:${activeGroupId}`} projectId={projectId} groupId={activeGroupId} />
       </CloudDomainGate>
-    ) : pathname === "/work" ? (
-      <DailyWorkPage key={projectId} {...props} />
     ) : employeesPage ? (
       <CloudDomainGate domains={["workforce", "customTracking"]}>
         <EmployeesPage {...props} legacyNonTechnical={pathname === "/non-technical-employees"} />
@@ -612,9 +608,10 @@ export function AppShell() {
         action={<Link href={home}>Go to {homeLabel}</Link>}
       />
     );
-  const selectedTemplate = !employeesPage && trackingItems.find(item=>item.href===pathname&&!("retired" in item)&&!["work-log","daily-work-notes","daily-machinery-usage"].includes(item.id));
+  const selectedTemplate = !employeesPage && trackingItems.find(item =>
+    item.href === pathname && !("retired" in item) && !("legacyOnly" in item) &&
+    !["work-log", "daily-work-notes", "daily-machinery-usage"].includes(item.id));
   const content = selectedTemplate && selectedTemplate.id !== "stores" && projectId ? <CloudDomainGate domains={["customTracking"]}>
-    {selectedTemplate.id === "work" && <div className="metric-record-toolbar">{canViewSummaries && <Link href="/work-activities">Work activities</Link>}<span>Earlier Daily Work records · original history and fields</span></div>}
     <VersionedTrackingPage key={`${projectId}:${selectedTemplate.id}`} id={selectedTemplate.id as import("@/lib/default-tracking").DefaultMetricId} projectId={projectId} legacy={baseContent}/></CloudDomainGate> : baseContent;
   const trackingPage = pathname.startsWith("/tracking-groups/") ||
     pathname.startsWith("/custom-tracking/") ||
@@ -622,7 +619,7 @@ export function AppShell() {
     [
       "/machinery", "/diesel", "/daily-machinery-usage", "/employees", "/non-technical-employees",
       "/labour", "/materials", "/inventory", "/steel", "/cement",
-      "/fine-aggregate", "/coarse-aggregate", "/stores", "/work", "/work-log", "/daily-work-notes",
+      "/fine-aggregate", "/coarse-aggregate", "/stores", "/work-log", "/daily-work-notes",
       "/accounts", "/issues", "/concrete",
     ].includes(pathname);
   const reportingPage = !!projectId && (!isSummaryRoute(pathname) || summaryAccess === "allowed") && (pathname === "/dashboard" ||
@@ -630,8 +627,7 @@ export function AppShell() {
     pathname.startsWith("/custom-tracking/") ||
     ["/work-activities", "/work-log", "/attendance", "/daily-work-notes", "/diesel", "/daily-machinery-usage", "/labour", "/materials", "/steel",
       "/cement", "/fine-aggregate", "/coarse-aggregate",
-      "/accounts", "/issues", "/concrete", "/stores"].includes(pathname) ||
-    (pathname === "/work" && mode === "demo"));
+      "/accounts", "/issues", "/concrete", "/stores"].includes(pathname));
   // Overview headers remain available while their period boundary loads. Their
   // summary sections gate themselves so no provisional dates reach statistics.
   const overviewPage = pathname === "/dashboard" || pathname.startsWith("/tracking-groups/");

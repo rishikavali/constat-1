@@ -262,7 +262,7 @@ export function OperationsOverview({
               ) : s.recentWork.length ? (
                 s.recentWork.map((r) => (
                   <p key={r.id}>
-                    {canOpenMetric("work") ? <Link href="/work">{r.description}</Link> : r.description}
+                    {r.description}
                     <Badge>{r.status}</Badge>
                   </p>
                 ))

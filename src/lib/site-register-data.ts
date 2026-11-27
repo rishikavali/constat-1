@@ -279,26 +279,6 @@ export function registerReportData(context: RegisterReportContext, id: string, r
     })).sort(descending), [...new Set(entries.map(row => row.area))].map(label => ({ id: label, label })));
   }
 
-  if (id === "work-activity-types") {
-    return table(["Activity", "Default unit", "Status"], scoped(db.workActivities)
-      .toSorted((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
-      .map(row => ({ ...row, date: "", cells: [row.name, textValue(row.defaultUnit), row.status] })));
-  }
-
-  if (id === "work") {
-    const activities = new Map(scoped(db.workActivities).map(row => [row.id, row.name]));
-    const logs: ReportRecord[] = scoped(projectVersionedEntries(db).workLogs).map(row => ({
-      ...row, filterId: row.activityId,
-      cells: [formattedDate(row.date), activities.get(row.activityId) ?? "Unavailable", textValue(row.location),
-        row.quantity === null ? "—" : `${numericCell(row.quantity)} ${row.unit}`.trim(), row.status, row.description],
-      search: [row.notes], measures: measure("Quantity", row.quantity, row.unit),
-    }));
-    const report = table(["Date", "Activity", "Location", "Quantity", "Status", "Description"], logs.sort(descending),
-      namedOptions([...activities].map(([id, name]) => ({ id, name }))));
-    report.tables.push(...earlierFields(configured(id), logs, row => row.values.activityId));
-    return report;
-  }
-
   if (id === "earlier-work-sheets") {
     return table(["Date", "Work item", "Quantity executed", "Unit", "Remarks"], configured("work-log").map(row => ({
       ...row, cells: [formattedDate(row.date), textValue(row.values.description), numericCell(row.values.quantity),

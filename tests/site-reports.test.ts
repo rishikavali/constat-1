@@ -14,7 +14,7 @@ const request = (id: string, overrides: Partial<ReportRequest> = {}): ReportRequ
 });
 
 describe("Data Management reports", () => {
-  it("keeps Earlier Daily Work and dated Work Sheet exports quantity-only", () => {
+  it("retires Earlier Daily Work reports and keeps dated Work Sheet exports quantity-only", () => {
     const db = createSeed("");
     const date = today();
     const stamp = `${date}T10:00:00Z`;
@@ -25,9 +25,11 @@ describe("Data Management reports", () => {
       createdAt: stamp, updatedAt: stamp,
     });
     const context = { db, projectId: site, viewIds: ["work", "work-log"], canViewWorkValues: false };
-    const priorWork = prepareSiteReport(context, request("work"))!;
-    expect(priorWork.report.recordCount).toBeGreaterThan(0);
-    expect(csvReport(priorWork.report)).not.toMatch(/₹|Rate \(|Total value of work/);
+    const options = siteReportOptions(db, site, context.viewIds, false);
+    expect(options.map(option => option.id)).not.toContain("work");
+    expect(options.map(option => option.id)).not.toContain("work-activity-types");
+    expect(prepareSiteReport(context, request("work"))).toBeNull();
+    expect(prepareSiteReport(context, request("work-activity-types"))).toBeNull();
     const oldSheet = prepareSiteReport(context, request("earlier-work-sheets"))!;
     const csv = csvReport(oldSheet.report);
     expect(csv).toContain('"QA earlier sheet","2","m³","Saved note"');

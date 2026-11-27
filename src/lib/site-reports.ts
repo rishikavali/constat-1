@@ -35,7 +35,6 @@ const dateRegisters: Record<string, Pick<SiteReportOption, "domains" | "filter">
   issues: { domains: ["issues"], filter: { name: "Status", all: "All statuses" } },
   materials: { domains: ["materials"] },
   concrete: { domains: ["materials"], filter: { name: "Consumption area", all: "All areas" } },
-  work: { domains: [], filter: { name: "Activity", all: "All activities" } },
   "earlier-work-sheets": { domains: [] },
 };
 
@@ -75,11 +74,9 @@ export function siteReportOptions(db: Database, projectId: string, viewIds: read
     if (canView("stores")) options.push(addRange("store-usage", "Stores · Usage"));
   }
   // These earlier registers still have direct, permission-checked routes.
-  for (const id of ["materials", "concrete", "work"]) {
+  for (const id of ["materials", "concrete"]) {
     if (!canView(id) || settings.deletedItems?.some(item => item === id)) continue;
     options.push(addRange(id, titleFor(id)));
-    if (id === "work")
-      options.push({ id: "work-activity-types", title: "Earlier work activity types", dates: "none", domains: [] });
   }
 
   return options;

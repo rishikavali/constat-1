@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { setReportingPreset, reportingDateTrigger } from "./helpers";
+import { setReportingPreset } from "./helpers";
 
 test("configured columns, historical units, View, Edit and shared period stay usable at 390px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -68,38 +68,6 @@ test("configured columns, historical units, View, Edit and shared period stay us
   await sheet!.getByRole("button", { name: "Close" }).click();
   await setReportingPreset(page, "30 days");
   await expect(page.getByRole("button", { name: /^Date range:/ })).toContainText("30 days");
-});
-
-test("earlier Daily Work records use compact actions and date selection", async ({ page }) => {
-  await page.goto("/demo-login");
-  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await page.evaluate(() => {
-    const key = "constat.database.v1";
-    const db = JSON.parse(localStorage.getItem(key)!);
-    const projectId = db.projects[0].id;
-    const stamp = new Date().toISOString();
-    db.workLogs.push({ id: "qa-earlier-work", projectId, createdAt: stamp, updatedAt: stamp,
-      date: stamp.slice(0, 10), activityId: "activity-earthwork", location: "QA test area",
-      quantity: 25, unit: "m³", description: "QA historical excavation", status: "Ongoing", notes: "" });
-    localStorage.setItem(key, JSON.stringify(db));
-  });
-  await page.goto("/work-log");
-  await page.getByRole("link", { name: "Earlier Daily Work records" }).click();
-  const period = reportingDateTrigger(page);
-  await expect(period).toBeVisible();
-  await setReportingPreset(page, "All time");
-  await expect(page.getByRole("combobox", { name: "Filter Activity type" })).toContainText("All activity types");
-  await expect(page.getByRole("combobox", { name: "Filter Status" })).toContainText("All statuses");
-  const row = page.locator(".daily-work-record-table tbody tr").first();
-  await expect(row).toBeVisible();
-  await row.getByRole("button", { name: /^View / }).click();
-  const details = page.getByRole("dialog", { name: /^Work Entry ·/ });
-  await expect(details).toContainText("Quantity");
-  await expect(details.getByRole("button", { name: "Edit record" })).toBeVisible();
-  await expect(details.getByRole("button", { name: "Delete record" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(details).toBeHidden();
 });
 
 test("a long custom Add form can scroll to Save and Cancel with a keyboard-sized viewport", async ({ page }) => {

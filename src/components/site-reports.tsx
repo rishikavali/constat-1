@@ -47,16 +47,6 @@ export function SiteReports({ projectId }: { projectId: string }) {
 }
 
 function SelectedReport({ option, projectId }: { option: SiteReportOption; projectId: string }) {
-  const { mode, cloudDailyWork, refreshDailyWork, selection } = useStore();
-  if (mode === "supabase" && ["work", "work-activity-types"].includes(option.id)) {
-    if (cloudDailyWork.projectId !== projectId || cloudDailyWork.organizationId !== selection.companyId || cloudDailyWork.loading)
-      return <p className="hint" role="status">Loading earlier work records…</p>;
-    if (cloudDailyWork.error)
-      return <div className="error-message" role="alert">
-        <p>{cloudDailyWork.error}</p>
-        <Button variant="secondary" onClick={refreshDailyWork}>Retry work records</Button>
-      </div>;
-  }
   return option.id === "store-usage"
     ? <StoreUsageReport option={option} projectId={projectId} />
     : <ReportConfiguration option={option} projectId={projectId} />;

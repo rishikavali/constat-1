@@ -1,6 +1,8 @@
 -- All fixtures, settings and authorization changes roll back, including on failure.
 -- No payments, subscriptions or persistent sites/accounts are created.
 begin;
+-- The rollback fixture represents legacy records created before retirement.
+alter table public.work_logs disable trigger b_block_earlier_daily_work_insert;
 select set_config('constat.test_site',p.id::text,true),set_config('constat.test_org',p.organization_id::text,true),
  set_config('constat.test_owner',p.created_by::text,true),
  set_config('request.jwt.claims',jsonb_build_object('sub',p.created_by,'role','authenticated')::text,true)
@@ -139,5 +141,7 @@ begin
  if exists(select 1 from public.project_tracking_workspaces where id=site) then raise exception 'Unrelated identity can read configuration';end if;
  begin insert into public.project_tracking_workspaces(id,organization_id,project_id) values(site,org,site) on conflict(id) do update set default_group_overrides='[]';raise exception 'Unrelated identity can configure defaults';exception when insufficient_privilege then null;end;
 end $$;
+reset role;
+alter table public.work_logs enable trigger b_block_earlier_daily_work_insert;
 rollback;
 select true as passed,'All six groups and fourteen metrics, typed values, preserved IDs/units/history, combined attendance, zero counts, required-new-only fields, effective deletion placement and role/site isolation; all writes rolled back' as coverage;

@@ -10,8 +10,8 @@ test("one Employees control cycles from Mixed and preserves independent metric g
     const accounts = JSON.parse(localStorage.getItem(key)!);
     const assignment = accounts.memberships.find((row: { userId: string }) => row.userId === "user-demo-employee");
     if (!assignment) throw new Error("Missing demo Employee assignment.");
-    assignment.trackingViewMetricIds = ["employees", "labour"];
-    assignment.trackingMetricIds = ["labour"];
+    assignment.trackingViewMetricIds = ["employees", "labour", "work"];
+    assignment.trackingMetricIds = ["labour", "work"];
     assignment.viewWorkValues = true;
     localStorage.setItem(key, JSON.stringify(accounts));
   });
@@ -55,13 +55,20 @@ test("one Employees control cycles from Mixed and preserves independent metric g
   await employees.click();
   await expect(employees).toHaveAccessibleName("Employees access, View only");
   await expect(trackingPermissionControl(dialog, "Labour Count / Day")).toHaveAccessibleName("Labour Count / Day access, View & edit");
-  await dialog.getByText("More permissions", { exact: true }).click();
+  await expect(dialog.getByText("More permissions", { exact: true })).toHaveCount(0);
   await expect(dialog.getByRole("checkbox", { name: "View work rates and values" })).toHaveCount(0);
-  await expect(trackingPermissionControl(dialog, "Earlier Daily Work records")).toBeVisible();
+  await expect(trackingPermissionControl(dialog, "Earlier Daily Work records")).toHaveCount(0);
   await setTrackingPermission(dialog, "Daily Attendance", "View & edit");
   await expect(dialog.getByText("Unsaved changes", { exact: true })).toBeVisible();
   await save.click();
   await expect(dialog).not.toBeVisible();
+  const storedGrants = await page.evaluate(() => {
+    const accounts = JSON.parse(localStorage.getItem("constat.accounts.v1")!);
+    const assignment = accounts.memberships.find((row: { userId: string }) => row.userId === "user-demo-employee");
+    return { view: assignment.trackingViewMetricIds, edit: assignment.trackingMetricIds };
+  });
+  expect(storedGrants.view).toContain("work");
+  expect(storedGrants.edit).toContain("work");
   await open.click();
   await dialog.getByRole("button", { name: /Workforce.*metrics/ }).click();
   await expect(employees).toHaveAccessibleName("Employees access, View only");
