@@ -10,8 +10,7 @@ test("three tracking levels control record navigation and actions after refresh"
   await page.getByRole("button", { name: "Tracking access" }).click();
   const access = page.getByRole("dialog", { name: "Tracking access" });
   await access.getByRole("button", { name: /Workforce/ }).click();
-  await access.getByRole("combobox", { name: "Technical Employees access", exact: true }).selectOption("none");
-  await access.getByRole("combobox", { name: "Non-Technical Employees access", exact: true }).selectOption("none");
+  await access.getByRole("combobox", { name: "Employees access", exact: true }).selectOption("none");
   await access.getByRole("combobox", { name: "Daily Attendance access" }).selectOption("view");
   await access.getByRole("button", { name: /Work Log/ }).click();
   await access.getByRole("combobox", { name: "Work Sheet access" }).selectOption("edit");
@@ -52,8 +51,7 @@ test("attendance edit can use its roster without Employees metric access", async
   await page.getByRole("button", { name: "Tracking access" }).click();
   const access = page.getByRole("dialog", { name: "Tracking access" });
   await access.getByRole("button", { name: /Workforce/ }).click();
-  await access.getByRole("combobox", { name: "Technical Employees access", exact: true }).selectOption("none");
-  await access.getByRole("combobox", { name: "Non-Technical Employees access", exact: true }).selectOption("none");
+  await access.getByRole("combobox", { name: "Employees access", exact: true }).selectOption("none");
   await access.getByRole("combobox", { name: "Daily Attendance access" }).selectOption("edit");
   await access.getByRole("button", { name: "Save tracking access" }).click();
   await page.getByRole("button", { name: "Open account menu" }).click();

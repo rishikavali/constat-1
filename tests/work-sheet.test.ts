@@ -173,7 +173,7 @@ describe("Work Sheet identity and totals", () => {
     };
     repo.saveTrackingMetric(generic, "Daily Work");
     expect(visibleTrackingGroups(repo.getSnapshot(), site, null, true)
-      .find(group => group.id === "Daily Work")?.items.some(row => row.id === `custom:${generic.id}`)).toBe(false);
+      .find(group => group.id === "Daily Work")?.items.some(row => row.id === `custom:${generic.id}`)).toBe(true);
     expect(trackingAccessGroups(repo.getSnapshot(), site).find(group => group.id === "Daily Work")?.items
       .some(row => row.id === `custom:${generic.id}`)).toBe(true);
     expect(isWorkItem(generic)).toBe(false);

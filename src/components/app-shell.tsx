@@ -61,8 +61,7 @@ import { CloudDomainGate } from "./cloud-domain";
 import { CloudBillingGate } from "./cloud-billing-gate";
 import { SidebarGroup } from "./sidebar-group";
 import { TrackingEntryGate } from "./tracking-access";
-import { trackingGroupIdFromPath, visibleTrackingGroups } from "@/lib/tracking-group-navigation";
-import { employeeRegisters } from "@/lib/employee-register";
+import { trackingGroupIdFromPath, sidebarTrackingGroups } from "@/lib/tracking-group-navigation";
 import { visibleWorkItems } from "@/lib/work-item-selection";
 import { searchSidebarGroups, trackingSearchEmptyMessage } from "@/lib/sidebar-search";
 import {
@@ -371,11 +370,7 @@ export function AppShell() {
   const searchValue =
     groupSearch.projectId === projectId ? groupSearch.value : "";
   const activeGroupId = trackingGroupIdFromPath(pathname);
-  const trackingGroups = visibleTrackingGroups(db, projectId, trackingViewMetricIds ?? trackingMetricIds, role === "Super Admin");
-  const isEmployeeRegister = (item: { id: string }) => employeeRegisters.some(register => register.id === item.id);
-  const employeeGroups = trackingGroups.filter(group => group.items.some(isEmployeeRegister));
-  const employeesGroup = employeeGroups.find(group => group.id === "Attendance") ?? employeeGroups[0];
-  const employeesEntry = employeesGroup?.items.find(isEmployeeRegister);
+  const trackingGroups = sidebarTrackingGroups(db, projectId, trackingViewMetricIds ?? trackingMetricIds, role === "Super Admin");
   const navigationGroups = [
     { label: "", id: "dashboard", items: [{ href: home, label: homeLabel, icon: canViewSummaries ? LayoutDashboard : ClipboardCheck }] },
     ...trackingGroups
@@ -384,11 +379,9 @@ export function AppShell() {
         label: group.name,
         description: group.description,
         href: canViewSummaries ? group.href : undefined,
-        items: group.items
-          .filter(item => !isEmployeeRegister(item) || item === employeesEntry)
-          .map((item) => item === employeesEntry ? { href: "/employees", label: "Employees", icon: Users } : ({
+        items: group.items.map((item) => ({
             href: item.href,
-            label: item.href === "/machinery" && item.label === "Machinery" ? "Machines" : item.label,
+            label: item.label,
             icon:
               groups
                 .flatMap((original) => original.items)
