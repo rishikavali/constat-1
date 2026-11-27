@@ -38,7 +38,7 @@ export async function dailyActivity(client: Client, context: SiteContext, day: s
   }
   if (report.canViewDiary) activity.diary = report.diary ? diaryPreview(report.diary) : null;
   const quick = new Set(["accounts", "steel", "cement", "fine-aggregate", "coarse-aggregate", "stores", "issues"]);
-  const links = permittedTrackingItems(workspaceTrackingItems(source.db, siteId), context.viewIds)
+  const links = permittedTrackingItems(workspaceTrackingItems(source.db, siteId), source.viewIds)
     .filter(item => quick.has(item.id)).map(item => ({ id: item.id, label: item.label }));
   if (links.length) activity.recordingLinks = links;
   return activity;

@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { dailyRecordHref } from "@/lib/daily-report-navigation";
 import { shiftDay } from "@/lib/format";
 import { WORK_QUANTITY, WORK_REMARKS } from "@/lib/work-sheet";
+import { WHOLE_WORK_SHEET } from "@/lib/whole-work-sheet-access";
 import type { AttachmentDraft, AttendanceDay, DailyActivity, EntryForm, EntrySave, JournalPage, MetricGroup,
   QuickRecordChoices, RecordsDay, Workspace } from "../shared/contracts";
 import { createMobileApi } from "./node-api";
@@ -309,5 +310,89 @@ test("day recording preserves operational rules, history and permissions", { tim
       await check("/custom-tracking/" + customMaterial, "Consumed");
       await check("/custom-tracking/" + customActivity, "Historical inspection text");
     } finally { await browser.close(); }
+  });
+
+  await t.test("whole Work Sheet and Stores grants apply to existing and new items under RLS and the mobile API", async () => {
+    const worker = fixture.client();
+    assert.equal((await worker.auth.signInWithPassword(fixture.employee)).error, null);
+    const { data: assignment, error: assignmentError } = await ownerClient.from("project_memberships")
+      .select("tracking_view_metric_ids,tracking_metric_ids").eq("project_id", north).eq("profile_id", fixture.employee.id).single();
+    assert.equal(assignmentError, null);
+    const unaffected = (ids: string[]) => ids.filter(id => ![work, "work-log", "stores", "store-items"].includes(id));
+    const wholeGrants = [WHOLE_WORK_SHEET, "stores", "store-items"];
+    async function grant(level: "view" | "edit" | "none") {
+      const result = await ownerClient.from("project_memberships").update({
+        tracking_view_metric_ids: [...unaffected(assignment!.tracking_view_metric_ids), ...(level !== "none" ? wholeGrants : [])],
+        tracking_metric_ids: [...unaffected(assignment!.tracking_metric_ids), ...(level === "edit" ? wholeGrants : [])],
+      }).eq("project_id", north).eq("profile_id", fixture.employee.id).select("id").single();
+      assert.equal(result.error, null, result.error?.message ?? "");
+    }
+    const workCorrection = await form(work, workId);
+    const usageId = (await list("stores")).records[0].id;
+    const usageCorrection = await form("stores", usageId);
+    await grant("view");
+    const future = randomUUID();
+    const [definition, workspace] = await Promise.all([
+      ownerClient.from("custom_tracking_definitions").select("parameters").eq("id", workItem).single(),
+      ownerClient.from("project_tracking_workspaces").select("updated_at").eq("project_id", north).single(),
+    ]);
+    assert.equal(definition.error, null);
+    assert.equal(workspace.error, null);
+    const item = await ownerClient.rpc("create_work_item_with_rate", {
+      target_project_id: north, metric_id: future, metric_name: "QA future work item", metric_description: "",
+      metric_parameters: definition.data!.parameters!, sidebar_group: "Daily Work", metric_status: "active",
+      save_mode: "create", expected_updated_at: null, expected_workspace_updated_at: workspace.data!.updated_at,
+      metric_role: "activity", rate_unit: "m³", rate_amount: 200,
+    });
+    assert.equal(item.error, null, item.error?.message ?? "");
+    const inventory = await ownerClient.from("store_items").insert({
+      organization_id: fixture.companyId, project_id: north, name: "QA future store item",
+      unit: "Nos", total_quantity: 1, status: "active",
+    }).select("id").single();
+    assert.equal(inventory.error, null, inventory.error?.message ?? "");
+    const futureStore = inventory.data!.id;
+    const workDefinitions = () => worker.from("custom_tracking_definitions").select("id").in("id", [workItem, future]);
+    const inventoryItems = () => worker.from("store_items").select("id").in("id", [fixture.northStore, futureStore]);
+    assert.equal((await workDefinitions()).data?.length, 2);
+    assert.equal((await inventoryItems()).data?.length, 2);
+    assert.equal((await list("work-log")).canAdd, false);
+    assert.equal((await list("stores")).canAdd, false);
+    assert.equal((await form(work, workId)).canEdit, false);
+    assert.equal((await form("stores", usageId)).canEdit, false);
+    assert.equal((await put(work, payload(workCorrection, { [WORK_QUANTITY]: "21" }))).status, 403);
+    assert.equal((await put("stores", payload(usageCorrection, { used: "Yes" }))).status, 403);
+    const directWork = () => worker.from("custom_tracking_entries").update({ parameter_values: { [WORK_QUANTITY]: "21" } })
+      .eq("id", workId).select("id");
+    const directInventory = () => worker.from("store_items").update({ name: "QA updated future store item" })
+      .eq("id", futureStore).select("id");
+    const directUsage = () => worker.from("store_usage").update({ used: true }).eq("id", usageId).select("id");
+    for (const result of [await directWork(), await directInventory(), await directUsage()]) {
+      assert.equal(result.data?.length ?? 0, 0);
+      if (result.error) assert.equal(result.error.code, "42501");
+    }
+    await grant("edit");
+    const workMetrics = (await list("work-log")).workItems?.map(item => item.id).sort();
+    assert.deepEqual(workMetrics, [work, "custom:" + future].sort());
+    assert.equal((await put(work, payload(await form(work, workId), { [WORK_QUANTITY]: "14" }))).status, 200);
+    const futureId = await enter("custom:" + future, { [WORK_QUANTITY]: "2" });
+    assert.equal((await form("custom:" + future, futureId)).individualValue, undefined);
+    assert.equal((await worker.from("work_item_rate_events").select("id").eq("definition_id", future)).data?.length, 0);
+    assert.ok((await worker.rpc("set_work_item_rate", {
+      target_project_id: north, work_item_id: future, rate_unit: "m³", rate_amount: 300,
+    })).error);
+    assert.equal((await directInventory()).data?.length, 1);
+    const nextInventory = await form("stores");
+    assert.ok(nextInventory.definition.fields.find(field => field.id === "storeItemId")?.options?.some(option => option.id === futureStore));
+    await enter("stores", { storeItemId: futureStore, used: "Yes" });
+    assert.ok((await get<DailyActivity>(sitePath(north, "on-site") + "?date=" + date)).work?.some(item => item.quantity === 2));
+    assert.ok((await get<QuickRecordChoices>(sitePath(north, "quick-record") + "?date=" + date)).actions.some(action => action.id === "work-log"));
+    assert.equal((await request(route("custom:" + future, south), employee)).status, 403);
+    assert.equal((await list("stores", south)).canAdd, false);
+    await grant("none");
+    assert.equal((await workDefinitions()).data?.length, 0);
+    assert.equal((await inventoryItems()).data?.length, 0);
+    assert.equal((await request(route("work-log"), employee)).status, 403);
+    assert.equal((await request(route("stores"), employee)).status, 403);
+    assert.ok((await list("steel")).records.length > 0);
   });
 });

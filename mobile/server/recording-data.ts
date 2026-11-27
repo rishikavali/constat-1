@@ -19,13 +19,13 @@ export type MaterialMetric = keyof typeof materialNames;
 export function isMaterialMetric(metric: string): metric is MaterialMetric { return Object.hasOwn(materialNames, metric); }
 
 export async function recordingScope(client: Client, context: SiteContext, metric: string | null) {
-  return recordingScopeFromTracking(await readTracking(client, context), context, metric);
+  return recordingScopeFromTracking(await readTracking(client, context), metric);
 }
 
-export function recordingScopeFromTracking({ db, items }: Awaited<ReturnType<typeof readTracking>>, context: SiteContext, metric: string | null) {
-  const projectId = context.site.id;
+export function recordingScopeFromTracking({ db, items, access }: Awaited<ReturnType<typeof readTracking>>, metric: string | null) {
+  const projectId = access.site.id;
   const item = items.find(item => item.id === metric);
-  const workItems = metric === "work-log" ? visibleWorkItems(db, projectId, context.viewIds) : [];
+  const workItems = metric === "work-log" ? visibleWorkItems(db, projectId, access.viewIds) : [];
   if (!metric || !item && !workItems.length) throw new ApiError(403, "This register is unavailable for this site.");
   const definition = metric.startsWith("custom:") ? db.customTrackingDefinitions.find(row => row.id === metric.slice(7)) : undefined;
   if (definition?.metricRole === "register") {
@@ -35,7 +35,7 @@ export function recordingScopeFromTracking({ db, items }: Awaited<ReturnType<typ
     throw new ApiError(404, "This mobile recording action is unavailable.");
   }
   return {
-    db, metric, item, definition, workItems, label: item?.label ?? "Work Sheet",
+    db, access, metric, item, definition, workItems, label: item?.label ?? "Work Sheet",
     config: definition ? undefined : defaultMetricConfiguration(db, projectId, metric as DefaultMetricId),
   };
 }

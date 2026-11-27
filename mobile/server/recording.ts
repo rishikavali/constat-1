@@ -35,7 +35,7 @@ async function configuredAttendance(client: Client, context: SiteContext, scope:
 async function entryNotice(client: Client, context: SiteContext, scope: RecordingScope, date: string, record?: Stored) {
   return scope.metric === "work-log" ? "Earlier work records can be reviewed here."
     : scope.definition?.status === "Inactive" ? "This tracking area is inactive. Saved records are available."
-    : recordingNotice(context, scope.metric, date, record) ??
+    : recordingNotice(scope.access, scope.metric, date, record) ??
     (scope.metric === "attendance" && !record && !await configuredAttendance(client, context, scope) ?
       "Use Daily Attendance to mark the site roster." : undefined);
 }
@@ -50,7 +50,7 @@ export async function recordsDay(client: Client, context: SiteContext, metric: s
         const workScope = { ...scope, metric: item.id, label: item.label, definition: item.definition, config: undefined };
         const quantityUnit = workItemUnit(item.definition);
         return { id: item.id, label: item.label, detail: quantityUnit, records: rows.map(row => listRow(workScope, row)),
-          notice: recordingNotice(context, item.id, date) };
+          notice: recordingNotice(scope.access, item.id, date) };
       }),
     ]);
     const workItems = work.filter(item => !item.notice).map(({ id, label, detail }) => ({ id, label, detail }));

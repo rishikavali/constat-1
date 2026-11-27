@@ -7,6 +7,7 @@ import { customDefinitionFromRow, trackingWorkspaceFromRow } from "@/lib/supabas
 import { readAllRows } from "@/lib/supabase/read-all";
 import type { Database } from "@/lib/supabase/database.types";
 import { employeeMetricIds, employeeViewMetricIds, permittedTrackingItems } from "@/lib/tracking-access";
+import { expandWorkSheetGrant, WHOLE_WORK_SHEET } from "@/lib/whole-work-sheet-access";
 import { registersFirst } from "@/lib/tracking-group-navigation";
 import { siteTrackingWorkspace, workspaceTrackingGroups, workspaceTrackingItems } from "@/lib/tracking-workspace";
 import { isWorkspaceSiteId } from "@/lib/workspace-access";
@@ -21,7 +22,7 @@ type Project = Pick<Database["public"]["Tables"]["projects"]["Row"], "id" | "org
   project_tracking_workspaces?: TrackingWorkspace[] | TrackingWorkspace | null;
 };
 export type SiteContext = {
-  site: Site; companyId: string; viewIds: string[] | null; editIds: string[] | null; viewWorkValues: boolean;
+  site: Site; companyId: string; viewIds: readonly string[] | null; editIds: readonly string[] | null; viewWorkValues: boolean;
   trackingWorkspace?: TrackingWorkspace | null;
 };
 const readableSiteStatuses = ["covered", "legacy", "completed", "history"];
@@ -175,8 +176,9 @@ export function requireDay(context: SiteContext, day: string | null) {
 
 export async function readTracking(client: Client, context: SiteContext) {
   const projectId = context.site.id;
-  const permittedCustomIds = context.viewIds?.filter(id => id.startsWith("custom:"))
-    .map(id => id.slice(7)).filter(isWorkspaceSiteId);
+  const wholeWorkSheet = context.viewIds?.includes(WHOLE_WORK_SHEET) ?? false;
+  const permittedCustomIds = wholeWorkSheet ? undefined
+    : context.viewIds?.filter(id => id.startsWith("custom:")).map(id => id.slice(7)).filter(isWorkspaceSiteId);
   const [settings, definitions] = await Promise.all([
     context.trackingWorkspace === undefined
       ? client.from("project_tracking_workspaces").select("*")
@@ -192,8 +194,13 @@ export async function readTracking(client: Client, context: SiteContext) {
   const stored = dataOrThrow(settings);
   if (stored) db.trackingWorkspaces = [trackingWorkspaceFromRow(stored)];
   db.customTrackingDefinitions = definitions.data.map(customDefinitionFromRow);
-  const items = permittedTrackingItems(workspaceTrackingItems(db, projectId), context.viewIds);
-  return { db, items };
+  const access: SiteContext = {
+    ...context,
+    viewIds: expandWorkSheetGrant(context.viewIds, db, projectId, wholeWorkSheet),
+    editIds: expandWorkSheetGrant(context.editIds, db, projectId, wholeWorkSheet),
+  };
+  const items = permittedTrackingItems(workspaceTrackingItems(db, projectId), access.viewIds);
+  return { db, items, access };
 }
 
 export function fieldDefinition(parameters: TrackingParameter[], version = 1): Definition {
@@ -207,10 +214,10 @@ export const operationalMetrics = new Set<string>([
 ]);
 
 export async function metricGroups(client: Client, context: SiteContext): Promise<MetricGroup[]> {
-  const { db, items } = await readTracking(client, context);
+  const { db, items, access } = await readTracking(client, context);
   const projectId = context.site.id;
   const settings = siteTrackingWorkspace(db, projectId);
-  const workItems = visibleWorkItems(db, projectId, context.viewIds);
+  const workItems = visibleWorkItems(db, projectId, access.viewIds);
   const workIds = new Set(workItems.map(item => item.id));
   const catalog = items.some(item => item.id === "work-log") || !workItems.length ? items
     : [...items, { id: "work-log", label: "Work Sheet", group: "Daily Work", href: "/work-log" }];
