@@ -120,6 +120,7 @@ export function TrackingAccessEditor({
 }) {
   const [siteId, setSiteId] = useState(projects[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
+  const [savedOnSwitch, setSavedOnSwitch] = useState(false);
   const [pending, setPending] = useState<{ kind: "close" } | { kind: "switch"; siteId: string } | null>(null);
   const formRef = useRef<AccessFormHandle>(null);
   const project = projects.find((site) => site.id === siteId) ?? projects[0];
@@ -132,10 +133,14 @@ export function TrackingAccessEditor({
     return true;
   }
   function requestClose() { if (beforeClose()) onClose(); }
+  function switchSite(nextSiteId: string, saved = false) {
+    setSiteId(nextSiteId);
+    setSavedOnSwitch(saved);
+  }
   function requestSite(nextSiteId: string) {
     if (busy || nextSiteId === siteId) return;
     if (formRef.current?.isDirty()) setPending({ kind: "switch", siteId: nextSiteId });
-    else setSiteId(nextSiteId);
+    else switchSite(nextSiteId);
   }
   return (
     <>
@@ -176,6 +181,7 @@ export function TrackingAccessEditor({
           readOnly={Boolean(project.completed)}
           busy={busy}
           setBusy={setBusy}
+          savedOnSwitch={savedOnSwitch}
           onClose={onClose}
           onRequestClose={requestClose}
         />
@@ -194,7 +200,7 @@ export function TrackingAccessEditor({
     <UnsavedChangesPrompt open={pending !== null} switching={pending?.kind === "switch"} busy={busy}
       onStay={() => setPending(null)}
       onDiscard={() => {
-        if (pending?.kind === "switch") setSiteId(pending.siteId);
+        if (pending?.kind === "switch") switchSite(pending.siteId);
         else onClose();
         setPending(null);
       }}
@@ -202,7 +208,7 @@ export function TrackingAccessEditor({
         const target = pending.siteId;
         const saved = await formRef.current?.save();
         setPending(null);
-        if (saved) setSiteId(target);
+        if (saved) switchSite(target, true);
       })() : undefined} />
     </>
   );
@@ -215,6 +221,7 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
   readOnly: boolean;
   busy: boolean;
   setBusy: (busy: boolean) => void;
+  savedOnSwitch: boolean;
   onClose: () => void;
   onRequestClose: () => void;
 }>(function SiteTrackingAccessForm({
@@ -224,6 +231,7 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
   readOnly,
   busy,
   setBusy,
+  savedOnSwitch,
   onClose,
   onRequestClose,
 }, ref) {
@@ -404,7 +412,6 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
       setViewIds(saved.viewIds);
       setViewWorkValues(saved.viewWorkValues);
       if (mode !== "demo") await refreshWorkspace().catch(() => {});
-      toast.success("Tracking access saved.");
       return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Tracking access could not be saved.");
@@ -475,12 +482,18 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
         {assignmentId && !groups.length && <p>No tracking metrics are currently enabled for this site.</p>}
       </div>
       <div className="form-actions">
-        <span className="tracking-access-save-state" role="status">{isDirty() ? "Unsaved changes" : ""}</span>
+        <span className="tracking-access-save-state" role="status">
+          {isDirty() ? "Unsaved changes" : savedOnSwitch ? "Previous site saved." : ""}
+        </span>
         <Button variant="secondary" disabled={busy} onClick={onRequestClose}>Cancel</Button>
         <Button
           disabled={editingDisabled}
           aria-label="Save tracking access"
-          onClick={() => void save().then(saved => { if (saved) onClose(); })}
+          onClick={() => void save().then(saved => {
+            if (!saved) return;
+            onClose();
+            toast.success("Tracking access saved.", { className: "tracking-access-saved-toast" });
+          })}
         >
           {busy ? "Saving…" : "Save"}
         </Button>

@@ -3067,6 +3067,7 @@ main > .tracking-section[aria-labelledby="workspace-tracking-title"] { width: 10
 .tracking-work-value-grant { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .tracking-work-value-grant input { flex-shrink: 0; width: 16px; height: 16px; min-height: 0; padding: 0; }
 .tracking-access-save-state { margin-right: auto; font-size: 11px; color: var(--muted); }
+body:has(.tracking-access-modal) [data-sonner-toast].tracking-access-saved-toast { display: none; }
 @media (max-width: 480px) {
   .tracking-access-controls { width: 100%; justify-content: space-between; }
   .tracking-access-controls > select:only-child { margin-left: auto; }
