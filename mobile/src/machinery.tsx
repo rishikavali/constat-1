@@ -93,7 +93,7 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
     label: usage ? "Machinery Usage" : "Diesel Log", date, baseDate: entry.draft?.baseDate ?? form.date,
     id: entry.draft?.id ?? form.id, revision: form.revision, version: form.definition.version,
     template: entryTemplate(form), machineUnit: draftMeterUnit(form, values), values,
-    attachments: form.photoSlots?.length ? photos.toSorted((a, b) => String(a.slot).localeCompare(String(b.slot))) : undefined,
+    attachments: form.photoSlots?.length ? [...photos].sort((a, b) => String(a.slot).localeCompare(String(b.slot))) : undefined,
     submitted: entry.draft?.submitted,
   }), [date, entry.draft, form, key, register, site.id, usage, values, photos]);
   const recovery = useLocalDraft(store, snapshot, dirty);

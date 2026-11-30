@@ -117,3 +117,20 @@ name: Native machinery recording, date picker and dark appearance
 - takeScreenshot: dark-usage-form
 - tapOn:
     id: entry-cancel
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Diesel Log
+      METRIC: diesel
+- tapOn:
+    id: register-add
+- assertVisible:
+    id: machine-select
+- scrollUntilVisible:
+    element:
+      id: choose-photo
+    direction: DOWN
+- assertVisible:
+    id: entry-submit
+- tapOn:
+    id: entry-cancel
