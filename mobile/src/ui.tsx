@@ -253,12 +253,15 @@ export function ScreenLayer({ hidden, children, keepVisible }: { hidden: boolean
     pointerEvents={hidden ? "none" : "auto"} style={[StyleSheet.absoluteFill, hidden && !keepVisible && { opacity: 0 }]}>{children}</View>;
 }
 
+export const SiteContentReady = createContext(true);
+
 export function Sheet({ title, close, children, avoidKeyboard, footer, closeID = "sheet-close", visible = true, onDismiss }: {
   title: string; close: () => void; children: ReactNode; avoidKeyboard?: boolean; footer?: ReactNode;
   closeID?: string; visible?: boolean; onDismiss?: () => void;
 }) {
   const color = useTheme();
   const { reduceMotion } = useContext(NativeSettings);
+  const authorized = useContext(SiteContentReady);
   const gesture = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_event, { dx, dy }) => dy > 9 && dy > Math.abs(dx) * 1.4,
     onPanResponderRelease: (_event, { dy, vy }) => { if (dy > 48 || (dy > 18 && vy > 0.9)) close(); },
@@ -278,7 +281,7 @@ export function Sheet({ title, close, children, avoidKeyboard, footer, closeID =
       contentContainerStyle={{ gap: 8, paddingBottom: footer ? 8 : 4 }}>{children}</ScrollView>
     {footer}
   </View>;
-  return <Modal animationType={reduceMotion ? "none" : "slide"} transparent visible={visible} onRequestClose={close} onDismiss={onDismiss}>
+  return <Modal animationType={reduceMotion ? "none" : "slide"} transparent visible={authorized && visible} onRequestClose={close} onDismiss={onDismiss}>
     <SafeAreaView style={[ui.fill, { backgroundColor: color.backdrop, justifyContent: "flex-end" }]}>
       <Pressable accessible={false} importantForAccessibility="no" style={StyleSheet.absoluteFill} onPress={close} />
       {avoidKeyboard ? <KeyboardAvoidingView behavior="padding"

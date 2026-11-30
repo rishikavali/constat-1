@@ -12,14 +12,12 @@ import { shiftDay } from "@/lib/format";
 import { WORK_QUANTITY, WORK_REMARKS } from "@/lib/work-sheet";
 import { WHOLE_WORK_SHEET } from "@/lib/whole-work-sheet-access";
 import type { AttachmentDraft, AttendanceDay, DailyActivity, EntryForm, EntrySave, JournalPage, MetricGroup,
-  QuickRecordChoices, RecordsDay, Workspace } from "../shared/contracts";
+  QuickRecordChoices, RecordsDay, ReferenceRegister, SiteAccess, Workspace } from "../shared/contracts";
 import { createMobileApi } from "./node-api";
 import { localStack } from "./local-fixture";
-import { billPdf } from "./qa-document";
+import { billPdf, qaJpeg as jpeg } from "./qa-document";
 import { makeRecordingFixture } from "./recording-fixture";
 import { MobileSessions } from "./sessions";
-
-const jpeg = "/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAAaADAAQAAAABAAAAAQAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgAAQABAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMAAgICAgICAwICAwUDAwMFBgUFBQUGCAYGBgYGCAoICAgICAgKCgoKCgoKCgwMDAwMDA4ODg4ODw8PDw8PDw8PD//bAEMBAgICBAQEBwQEBxALCQsQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEP/dAAQAAf/aAAwDAQACEQMRAD8A/YCiiigD/9k=";
 
 test("day recording preserves operational rules, history and permissions", { timeout: 120000 }, async t => {
   const stack = localStack();
@@ -359,7 +357,14 @@ test("day recording preserves operational rules, history and permissions", { tim
     const workCorrection = await form(work, workId);
     const usageId = (await list("stores")).records[0].id;
     const usageCorrection = await form("stores", usageId);
+    const access = () => get<SiteAccess>(sitePath(north, "access"));
+    const originalAccess = await access();
+    assert.equal(originalAccess.site.canViewWorkValues, false);
+    assert.equal((await access()).site.accessVersion, originalAccess.site.accessVersion);
     await grant("view");
+    const viewAccess = await access();
+    assert.notEqual(viewAccess.site.accessVersion, originalAccess.site.accessVersion);
+    assert.equal(viewAccess.site.canViewStoresInventory, true);
     const future = randomUUID();
     const [definition, workspace] = await Promise.all([
       ownerClient.from("custom_tracking_definitions").select("parameters").eq("id", workItem).single(),
@@ -384,6 +389,11 @@ test("day recording preserves operational rules, history and permissions", { tim
     const inventoryItems = () => worker.from("store_items").select("id").in("id", [fixture.northStore, futureStore]);
     assert.equal((await workDefinitions()).data?.length, 2);
     assert.equal((await inventoryItems()).data?.length, 2);
+    const inventoryRoute = (site: string) => sitePath(site, "reference-register?metric=stores");
+    const visibleInventory = (await get<ReferenceRegister>(inventoryRoute(north))).sections[0].records;
+    assert.ok(visibleInventory.some(row => row.id === futureStore && row.cells.unit === "Nos" && row.cells.quantity === "1"));
+    assert.ok(!visibleInventory.some(row => row.id === fixture.southStore));
+    assert.equal((await request(inventoryRoute(north), employee, "PUT", {})).status, 404);
     assert.equal((await list("work-log")).canAdd, false);
     assert.equal((await list("stores")).canAdd, false);
     assert.equal((await form(work, workId)).canEdit, false);
@@ -400,6 +410,7 @@ test("day recording preserves operational rules, history and permissions", { tim
       if (result.error) assert.equal(result.error.code, "42501");
     }
     await grant("edit");
+    assert.notEqual((await access()).site.accessVersion, viewAccess.site.accessVersion);
     const workMetrics = (await list("work-log")).workItems?.map(item => item.id).sort();
     assert.deepEqual(workMetrics, [work, "custom:" + future].sort());
     assert.equal((await put(work, payload(await form(work, workId), { [WORK_QUANTITY]: "14" }))).status, 200);
@@ -418,6 +429,8 @@ test("day recording preserves operational rules, history and permissions", { tim
     assert.equal((await request(route("custom:" + future, south), employee)).status, 403);
     assert.equal((await list("stores", south)).canAdd, false);
     await grant("none");
+    assert.equal((await access()).site.canViewStoresInventory, false);
+    assert.equal((await request(inventoryRoute(north), employee)).status, 403);
     assert.equal((await workDefinitions()).data?.length, 0);
     assert.equal((await inventoryItems()).data?.length, 0);
     assert.equal((await request(route("work-log"), employee)).status, 403);

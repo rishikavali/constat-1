@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Keyboard, Pressable, Text, View } from "react-native";
 import { ChevronDown, Plus } from "lucide-react-native";
 import { calculatedDieselAmount, calculatedMeterUsage, recordedDieselAmounts } from "../../shared/machinery-calculations";
-import type { MachineChoice, MachineryDay, MachineryForm, MachineryRecord, MachineryRegister, MachinerySave,
+import type { AttachmentDraft, DieselPhotoSlot, MachineChoice, MachineryDay, MachineryForm, MachineryRecord, MachineryRegister, MachinerySave,
   PreviousClosing, Site } from "../shared/contracts";
 import { errorMessage, MobileApi, useResource } from "./client";
 import { DateBar, EntryDate, formatDay } from "./dates";
@@ -12,6 +12,7 @@ import type { EntryDraft } from "./draft-model";
 import { checkEntryDraft, draftEntryPath, draftMeterUnit, entryTemplate, recoverEntry, type SaveResult } from "./draft-recovery";
 import type { DraftStorage } from "./draft-storage";
 import { EntryControl, EntryPage, SavedFeedback } from "./entry-form";
+import { AttachmentEditor, pickAttachment, SavedAttachments, type AttachmentSource } from "./recording-media";
 import { displayField, FieldInput } from "./fields";
 import { DetailLine, matchesRegister, RegisterHeader, RegisterLedger, RegisterSearch } from "./register";
 import { trackingRegisterIcon } from "./tracking-icons";
@@ -72,29 +73,38 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
   const [date, setDate] = useState(entry.draft?.date ?? form.date);
   const [values, setValues] = useState(entry.draft?.values ?? form.values);
   const [picking, setPicking] = useState(false);
+  const [photos, setPhotos] = useState<AttachmentDraft[]>(entry.draft?.attachments ?? form.attachments ?? []);
+  const [preparingPhoto, setPreparingPhoto] = useState<DieselPhotoSlot>();
+  const pickingPhoto = useRef(false);
   const usage = register === "machinery-usage";
   const machine = form.machines.find(row => row.id === values.machineId);
   const originalMachine = form.record && form.values.machineId === values.machineId ? form.record : undefined;
   const machineName = machine?.name ?? originalMachine?.name;
-  const configuredUnit = machine?.meterUnit;
+  const configuredUnit = usage && originalMachine ? form.savedUnit : machine?.meterUnit;
   const meter = form.definition.fields.find(field => field.id === "meterReading")?.unit;
   const defaultMeter = meter?.toLowerCase() === "machine meter" ? "" : meter;
   const unit = usage ? configuredUnit || values.unit || ""
     : originalMachine ? form.savedUnit ?? "" : configuredUnit || defaultMeter || "";
-  const dirty = date !== form.date || Object.entries(values).some(([key, value]) => value !== form.values[key]);
+  const photosChanged = photos.some(photo => !!photo.base64) || photos.length !== (form.attachments?.length ?? 0);
+  const dirty = photosChanged || date !== form.date || Object.entries(values).some(([key, value]) => value !== form.values[key]);
+  const basePath = form.record ? api.sitePath(site.id, "diesel/media", form.date) + "&id=" + encodeURIComponent(form.id) : undefined;
   const snapshot = useMemo<EntryDraft>(() => ({
     kind: register, key, siteId: site.id, metric: usage ? "daily-machinery-usage" : "diesel", register,
     label: usage ? "Machinery Usage" : "Diesel Log", date, baseDate: entry.draft?.baseDate ?? form.date,
     id: entry.draft?.id ?? form.id, revision: form.revision, version: form.definition.version,
-    template: entryTemplate(form), machineUnit: draftMeterUnit(form, values), values, submitted: entry.draft?.submitted,
-  }), [date, entry.draft, form, key, register, site.id, usage, values]);
+    template: entryTemplate(form), machineUnit: draftMeterUnit(form, values), values,
+    attachments: form.photoSlots?.length ? photos.toSorted((a, b) => String(a.slot).localeCompare(String(b.slot))) : undefined,
+    submitted: entry.draft?.submitted,
+  }), [date, entry.draft, form, key, register, site.id, usage, values, photos]);
   const recovery = useLocalDraft(store, snapshot, dirty);
-  const submission = useDraftSave(dirty || !!recovery.pending, onGuard, false, recovery.discard);
+  const submission = useDraftSave(dirty || !!recovery.pending, onGuard, !!preparingPhoto, recovery.discard);
   const { saving, error, setError } = submission;
-  const busy = saving || !!recovery.pending;
+  const busy = saving || !!recovery.pending || !!preparingPhoto;
   const priceUnchanged = values.litres === form.values.litres && values.costPerLitre === form.values.costPerLitre;
   const litres = Number(values.litres), rate = Number(values.costPerLitre);
-  let result = usage ? calculatedMeterUsage(values.opening ?? "", values.closing ?? "") : null;
+  const usageInput = form.usageInput ?? "meter";
+  let result = usageInput === "direct" && values.quantity?.trim() ? Number(values.quantity)
+    : usage && usageInput === "meter" ? calculatedMeterUsage(values.opening ?? "", values.closing ?? "") : null;
   if (!usage && form.record && priceUnchanged) result = form.record.amount ?? null;
   else if (!usage && values.costPerLitre?.trim() && litres > 0 && rate >= 0) {
     result = form.legacyDiesel ? calculatedDieselAmount(litres, rate)
@@ -115,9 +125,23 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
     setPicking(false);
   }
 
+  function choosePhoto(slot: DieselPhotoSlot, label: string, source: AttachmentSource) {
+    if (pickingPhoto.current || busy) return;
+    pickingPhoto.current = true;
+    setPreparingPhoto(slot);
+    setError(undefined);
+    void pickAttachment(source, false).then(photo => {
+      if (photo) setPhotos(current => [...current.filter(item => item.slot !== slot), { ...photo, slot, caption: label }]);
+    }).catch(cause => setError({ message: errorMessage(cause), field: slot })).finally(() => {
+      pickingPhoto.current = false;
+      setPreparingPhoto(undefined);
+    });
+  }
+
   function save(another: boolean) {
     void submission.save(async () => {
-      const body: MachinerySave = { id: snapshot.id, revision: snapshot.revision, version: snapshot.version, values };
+      const body: MachinerySave = { id: snapshot.id, revision: snapshot.revision, version: snapshot.version, values,
+        ...(photosChanged ? { attachments: snapshot.attachments } : {}) };
       const saved = await recovery.commit({ ...snapshot, submitted: true },
         () => recoverEntry(api, { ...snapshot, submitted: recovery.pending }),
         () => api.request<SaveResult>(draftEntryPath(api, snapshot, date), { method: "PUT", body }));
@@ -129,16 +153,17 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
 
   const fields = form.definition.fields.filter(field => !(form.machineField && field.id === "machineId") &&
     !(usage && field.id === "unit"));
-  const manualUnit = usage && !!machine && !configuredUnit;
+  const manualUnit = usage && !originalMachine && !!machine && !configuredUnit;
   const fieldError = error?.field === "unit" && !manualUnit ? "machineId" : error?.field;
   const localError = !!fieldError && (fieldError === "date" || fieldError === "unit" && manualUnit ||
-    fieldError === "machineId" && form.machineField || fields.some(field => field.id === fieldError));
+    fieldError === "machineId" && form.machineField || fields.some(field => field.id === fieldError) ||
+    form.photoSlots?.some(slot => slot.id === fieldError));
   const hasFeedback = recovery.storageWarning || recovery.pending && !saving || error && !localError;
   return <EntryPage fields={fields} error={localError ? error : undefined} errorField={fieldError} metric={register}
-    close={cancel} siteName={site.name} heading={form.record ? "Edit diesel entry" : usage ? "Record usage" : "Record diesel"}
+    close={cancel} siteName={site.name} heading={form.record ? usage ? "Edit usage" : "Edit diesel entry" : usage ? "Record usage" : "Record diesel"}
     footer={<FormActions save={() => save(false)} saveAnother={form.record ? undefined : () => save(true)} busy={saving}
     label={form.record ? "Save changes" : usage ? "Save usage" : "Save diesel"}
-    disabled={form.machineField && !form.machines.length && !originalMachine}
+    disabled={!!preparingPhoto || form.machineField && !form.machines.length && !originalMachine}
     draftSaved={dirty && !recovery.pending && !saving ? recovery.savedLocally : undefined}
     feedback={hasFeedback ? <>
       {recovery.storageWarning && recovery.storageWarning !== error?.message && <Copy tone="error">{recovery.storageWarning}</Copy>}
@@ -151,7 +176,7 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
         select={next => { setDate(next); setError(undefined); }} error={error?.field === "date" ? error.message : undefined} />
       {form.machineField && <EntryControl id="machineId">{({ attachAnchor, attachControl }) => <View ref={attachAnchor} collapsable={false} style={ui.stack}>
         <FieldLabel required>Machine</FieldLabel>
-        <Button testID="machine-select" label={machineName ?? "Select machine"} disabled={busy || !form.machines.length}
+        <Button testID="machine-select" label={machineName ?? "Select machine"} disabled={busy || !form.machines.length || usage && !!form.record}
           ref={attachControl} invalid={fieldError === "machineId"} accessibilityLabel={machineName ? "Machine, " + machineName : "Machine"}
           leading icon={trackingRegisterIcon("machinery")} trailingIcon={ChevronDown}
           onPress={() => { Keyboard.dismiss(); setPicking(true); }} />
@@ -169,9 +194,9 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
         </View>
         {fieldError === "unit" && <Copy small tone="error">{error?.message}</Copy>}
       </View>}</EntryControl>}
-      {usage && !!values.machineId && !!unit && <PreviousReading api={api} siteId={site.id} date={date} machineId={values.machineId} unit={unit} />}
+      {usage && usageInput === "meter" && !!values.machineId && !!unit && <PreviousReading api={api} siteId={site.id} date={date} machineId={values.machineId} unit={unit} />}
       {fields.map(field => {
-        const meterField = ["opening", "closing", "meterReading"].includes(field.id);
+        const meterField = ["opening", "closing", "meterReading", "quantity"].includes(field.id);
         const shownField = meterField ? { ...field, unit: unitText(unit),
           name: usage && field.id === "opening" ? "Opening meter" : usage && field.id === "closing" ? "Closing meter" : field.name,
           required: usage || field.required } : field;
@@ -182,8 +207,13 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
       })}
       <View accessibilityLiveRegion="polite" style={[ui.between, { backgroundColor: color.pale, padding: 10, borderRadius: 7 }]}>
         <Copy>{usage ? "Calculated usage" : "Total amount"}</Copy>
-        <Title small numeric>{usage ? measure(unit ? result : null, unitText(unit)) : result === null ? "—" : money.format(result)}</Title>
+        <Title small numeric>{usage ? usageInput === "none" ? form.record?.status ?? "—" : measure(unit ? result : null, unitText(unit)) : result === null ? "—" : money.format(result)}</Title>
       </View>
+      {form.photoSlots?.map(slot => <AttachmentEditor key={slot.id} api={api} basePath={basePath} bill={false}
+        slot={slot.id} label={slot.label} required={slot.required} attachments={photos.filter(photo => photo.slot === slot.id)}
+        update={items => setPhotos(current => [...current.filter(photo => photo.slot !== slot.id), ...items])}
+        add={source => choosePhoto(slot.id, slot.label, source)} disabled={busy} preparing={preparingPhoto === slot.id}
+        error={fieldError === slot.id ? error?.message : undefined} />)}
     </Group>
     {picking && <MachinePicker machines={form.machines} selected={values.machineId ?? ""} select={chooseMachine} close={() => setPicking(false)} />}
   </EntryPage>;
@@ -272,6 +302,8 @@ function EntryView(props: Context & {
       {data.details.filter(({ field }) => usage || field.id !== "litres").map(({ field, value }) =>
         <DetailLine key={field.id} label={field.name + (field.unit ? " (" + field.unit + ")" : "")}
           value={displayField(field, value)} numeric={field.dataType === "number"} />)}
+      {!!data.attachments?.length && <SavedAttachments api={api} basePath={api.sitePath(site.id, "diesel/media", day) +
+        "&id=" + encodeURIComponent(record.id)} attachments={data.attachments} />}
       {data.notice && <Copy tone="muted">{data.notice}</Copy>}
   </>;
   if (entry.editing) return <Page><Title>{record.name}</Title>{detail}</Page>;

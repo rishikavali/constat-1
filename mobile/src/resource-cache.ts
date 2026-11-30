@@ -76,9 +76,8 @@ export class ResourceCache {
       this.notify(path);
       return data as T;
     }).catch(error => {
-      if (this.entries.get(path) === entry && entry.snapshot.data === undefined) {
-        entry.snapshot = { error: error instanceof Error ? error.message : "Something went wrong. Try again." };
-        entry.checkedAt = Date.now();
+      if (this.entries.get(path) === entry) {
+        entry.snapshot = { ...entry.snapshot, error: error instanceof Error ? error.message : "Something went wrong. Try again." };
         this.notify(path);
       }
       throw error;

@@ -7,7 +7,7 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync } from "expo-image-picker";
 import { isAvailableAsync, shareAsync } from "expo-sharing";
 import { Camera, ChevronRight, FileText, FolderOpen, Images } from "lucide-react-native";
-import type { Attachment, AttachmentDraft, JournalEntry, Site } from "../shared/contracts";
+import type { Attachment, AttachmentDraft, DieselPhotoSlot, JournalEntry, Site } from "../shared/contracts";
 import { errorMessage, useResource, type MobileApi } from "./client";
 import { EntryControl } from "./entry-form";
 import { Button, Copy, Group, Sheet, Title, ui, useTheme } from "./ui";
@@ -46,7 +46,7 @@ async function prepareAttachment(asset: { uri: string; mimeType?: string; name?:
   const file = new File(asset.uri);
   try {
     if (asset.mimeType === "application/pdf" || /\.pdf$/i.test(asset.name ?? "")) {
-      if (!bill) throw new Error("Choose a diary photo.");
+      if (!bill) throw new Error("Choose a photo.");
       if (file.size > maxFileBytes) throw new Error("Choose a PDF no larger than 1 MB.");
       return { id: randomUUID(), caption: "Expense bill", mime: "application/pdf", base64: await file.base64() };
     }
@@ -110,34 +110,37 @@ function StoredPhoto({ api, basePath, item, label, onOpen, compact }: {
   </Pressable> : thumbnail;
 }
 
-export function AttachmentEditor({ api, basePath, bill, attachments, update, add, disabled, preparing, error }: {
+export function AttachmentEditor({ api, basePath, bill, slot, label, required, attachments, update, add, disabled, preparing, error }: {
   api: MobileApi; basePath?: string;
-  bill: boolean; attachments: AttachmentDraft[]; update: (items: AttachmentDraft[]) => void;
+  bill: boolean; slot?: DieselPhotoSlot; label?: string; required?: boolean;
+  attachments: AttachmentDraft[]; update: (items: AttachmentDraft[]) => void;
   add: (source: AttachmentSource) => void; disabled: boolean; preparing: boolean; error?: string;
 }) {
   const color = useTheme();
   const [choosingSource, setChoosingSource] = useState(false);
   const sourceToOpen = useRef<AttachmentSource | undefined>(undefined);
-  const canAttach = bill || attachments.length < 8;
+  const multiple = !bill && !slot;
+  const canAttach = !multiple || attachments.length < 8;
+  const title = label ?? (bill ? "Expense bill" : "Diary photos");
   function openSelectedSource() {
     const source = sourceToOpen.current;
     sourceToOpen.current = undefined;
     if (source) add(source);
   }
-  return <EntryControl id="attachments">{field => <View style={{ gap: 8 }}>
-    <Title small>{bill ? "Expense bill" : "Diary photos"}</Title>
+  return <EntryControl id={slot ?? "attachments"}>{field => <View style={{ gap: 8 }}>
+    <Title small>{title}{required ? " *" : ""}</Title>
     {attachments.map((item, index) => <View key={item.id} style={ui.stack}>
       <View style={[ui.row, { gap: 10 }]}>
         {item.mime === "application/pdf" ? <FileText size={22} color={color.muted} />
           : <View style={{ width: 94 }}>
             {item.base64 ? <PhotoPreview testID={"attachment-thumbnail-" + (index + 1)}
-              label={bill ? "Expense photo preview" : "Preview of photo " + (index + 1)}
+              label={multiple ? "Preview of photo " + (index + 1) : title + " preview"}
               uri={mediaUri({ mime: item.mime, base64: item.base64 })} />
               : basePath && <StoredPhoto api={api} basePath={basePath} item={item} label={item.caption || "Photo " + (index + 1)} />}
           </View>}
-        <Copy small>{bill ? item.mime === "application/pdf" ? "PDF bill ready" : "Photo bill ready" : "Photo " + (index + 1)}</Copy>
+        <Copy small>{multiple ? "Photo " + (index + 1) : item.mime === "application/pdf" ? "PDF ready" : "Photo ready"}</Copy>
       </View>
-      {!bill && <>
+      {multiple && <>
         <TextInput accessibilityLabel={"Caption for photo " + (index + 1)} value={item.caption}
           placeholder="Caption (optional)" maxLength={160} editable={!disabled} placeholderTextColor={color.muted}
           onChangeText={caption => update(attachments.map(photo => photo.id === item.id ? { ...photo, caption } : photo))}
@@ -148,13 +151,13 @@ export function AttachmentEditor({ api, basePath, bill, attachments, update, add
       </>}
     </View>)}
     {(canAttach || error) && <View ref={field.attachAnchor} collapsable={false} style={{ gap: 10 }}>
-      {canAttach && <Button ref={field.attachControl} invalid={!!error} testID="choose-attachment" label={preparing ? "Preparing…" : bill ?
-          attachments.length ? "Replace bill" : "Choose bill" : "Add photo"} disabled={disabled}
+      {canAttach && <Button ref={field.attachControl} invalid={!!error} testID={slot ? "choose-" + slot : "choose-attachment"} label={preparing ? "Preparing…" : slot ?
+          attachments.length ? "Replace photo" : "Choose photo" : bill ? attachments.length ? "Replace bill" : "Choose bill" : "Add photo"} disabled={disabled}
           onPress={() => { Keyboard.dismiss(); setChoosingSource(true); }} />}
       {error && <Copy tone="error">{error}</Copy>}
     </View>}
     {bill && <Copy small tone="muted">Photo or PDF · Up to 1 MB</Copy>}
-    <Sheet title={bill ? "Attach expense bill" : "Add photo"} visible={choosingSource} close={() => setChoosingSource(false)} onDismiss={openSelectedSource}>
+    <Sheet title={slot ? title : bill ? "Attach expense bill" : "Add photo"} visible={choosingSource} close={() => setChoosingSource(false)} onDismiss={openSelectedSource}>
       {sources.map(({ id, label, icon }) => <Button key={id} testID={"attachment-source-" + id}
         label={label} icon={icon} leading trailingIcon={ChevronRight} kind="text" disabled={disabled} onPress={() => {
           sourceToOpen.current = id;

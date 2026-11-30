@@ -154,7 +154,7 @@ test("the mobile API scopes access and persists an attendance sheet on the websi
     assert.deepEqual(Object.keys(staff), ["workforce"]);
     assert.equal(staff.workforce?.attendanceWritable, true);
     assert.deepEqual((await get<DailyActivity>(daily(north) + "&view=report", owner)).work,
-      [{ id: "custom:" + workItem + ":m³", label: "Mobile QA excavation", quantity: 9, unit: "m³" }]);
+      [{ id: "custom:" + workItem + ":m³", itemId: "custom:" + workItem, label: "Mobile QA excavation", quantity: 9, unit: "m³" }]);
     assert.doesNotMatch(JSON.stringify(await get<DailyActivity>(daily(north), owner)), /48731|438579/);
     const southDay = await get<AttendanceDay>(sheet(south), employee);
     assert.deepEqual(southDay.rows.map(row => row.name), ["South Engineer"]);

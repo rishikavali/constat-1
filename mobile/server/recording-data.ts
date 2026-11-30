@@ -59,18 +59,22 @@ function legacyRow<K extends Legacy["kind"], Row extends Extract<Legacy, { kind:
   return { kind, revision: metadata.updated_at, row: { ...row, ...trackingValuesFromRow(metadata) } } as Extract<Legacy, { kind: K }>;
 }
 
+export async function storedWorkItems(client: Client, context: SiteContext, definitions: readonly string[], filter?: RecordFilter) {
+  if (!definitions.length) return [];
+  const conditions = filter ? "day" in filter ? { record_date: filter.day } : { id: filter.id } : {};
+  const { data } = await readAllRows((from, to) => client.from("custom_tracking_entries").select("*", { count: "exact" })
+    .match({ project_id: context.site.id, organization_id: context.companyId, ...conditions })
+    .in("definition_id", definitions).is("archived_at", null).order("id").range(from, to));
+  return data.map(row => ({ kind: "custom" as const, revision: row.updated_at, row: customEntryFromRow(row) }))
+    .filter(entry => entry.row.values?.[WORK_REMOVED] !== "Yes");
+}
+
 export async function storedRecords(client: Client, context: SiteContext, metric: string, filter?: RecordFilter): Promise<Stored[]> {
+  if (metric.startsWith("custom:")) return storedWorkItems(client, context, [metric.slice(7)], filter);
   const site = context.site;
   const scope = { project_id: site.id, organization_id: context.companyId };
   const conditions = filter ? "day" in filter ? { record_date: filter.day } : { id: filter.id } : {};
   const matches = { ...scope, ...conditions };
-  if (metric.startsWith("custom:")) {
-    const definition = metric.slice(7);
-    const { data } = await readAllRows((from, to) => client.from("custom_tracking_entries").select("*", { count: "exact" })
-      .match(matches).eq("definition_id", definition).is("archived_at", null).order("id").range(from, to));
-    return data.map(row => ({ kind: "custom" as const, revision: row.updated_at, row: customEntryFromRow(row) }))
-      .filter(entry => entry.row.values?.[WORK_REMOVED] !== "Yes");
-  }
 
   const versioned = readAllRows((from, to) => {
     let query = client.from("default_tracking_entries").select("*", { count: "exact" }).match(matches).eq("metric_id", metric);

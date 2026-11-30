@@ -31,6 +31,34 @@ export class MobileApi {
   constructor(private token?: string, private expire?: (token: string) => void) {}
   readonly resources = new ResourceCache(path => this.request(path));
   private readonly workValueSites = new Set<string>();
+  private readonly siteAccessVersions = new Map<string, string>();
+  private readonly checkingSiteAccess = new Set<string>();
+  private readonly siteAccessListeners = new Set<(siteId: string) => void>();
+
+  subscribeSiteAccess(listener: (siteId: string) => void) {
+    this.siteAccessListeners.add(listener);
+    return () => { this.siteAccessListeners.delete(listener); };
+  }
+
+  private signalSiteAccessChange(siteId: string) {
+    if (!this.siteAccessVersions.has(siteId) || this.checkingSiteAccess.has(siteId)) return;
+    this.checkingSiteAccess.add(siteId);
+    this.workValueSites.delete(siteId);
+    const prefix = this.sitePath(siteId, "");
+    this.resources.invalidate(key => key.startsWith(prefix), () => false);
+    this.siteAccessListeners.forEach(listener => listener(siteId));
+  }
+
+  acceptSiteAccess(site: Site) {
+    const previous = this.siteAccessVersions.get(site.id);
+    if (previous !== undefined && previous !== site.accessVersion) {
+      const prefix = this.sitePath(site.id, "");
+      this.resources.invalidate(key => key.startsWith(prefix), () => false);
+    }
+    if (site.accessVersion) this.siteAccessVersions.set(site.id, site.accessVersion);
+    this.checkingSiteAccess.delete(site.id);
+    this.updateWorkValueAccess([site]);
+  }
 
   updateWorkValueAccess(sites: readonly Site[]) {
     this.workValueSites.clear();
@@ -130,6 +158,9 @@ export class MobileApi {
     const timer = setTimeout(cancel, 25000);
     if (options.signal?.aborted) cancel();
     else options.signal?.addEventListener("abort", cancel, { once: true });
+    const siteRequest = /^\/v1\/sites\/([^/]+)\/(?!access$)/.exec(path);
+    const siteId = siteRequest?.[1];
+    const versionAtStart = siteId && this.siteAccessVersions.get(siteId);
     try {
       const response = await fetch(apiUrl + path, {
         method: options.method ?? "GET",
@@ -146,15 +177,28 @@ export class MobileApi {
         const message = typeof result?.error === "string" ? result.error : "Try again.";
         if (response.status === 401 && this.token) {
           this.workValueSites.clear();
+          this.siteAccessVersions.clear();
+          this.checkingSiteAccess.clear();
           this.resources.clear();
           this.expire?.(this.token);
         }
-        if (response.status === 403) this.clearDeniedReads(path, message);
+        if (response.status === 403) {
+          this.clearDeniedReads(path, message);
+          if (siteId && result?.code === "site_unavailable") this.signalSiteAccessChange(siteId);
+        }
         if (!options.method && [400, 404, 410].includes(response.status)) {
           this.resources.invalidate(key => key === path, () => false, message);
         }
         throw new RequestError(response.status, message, typeof result?.field === "string" ? result.field : undefined,
           typeof result?.code === "string" ? result.code : undefined);
+      }
+      const version = response.headers.get("x-constat-site-access");
+      if (siteId && versionAtStart) {
+        const currentVersion = this.siteAccessVersions.get(siteId);
+        if (version && version !== versionAtStart && versionAtStart === currentVersion) this.signalSiteAccessChange(siteId);
+        if (!options.method && (this.checkingSiteAccess.has(siteId) || currentVersion !== versionAtStart)) {
+          throw new RequestError(409, "Site access changed. Loading the latest permissions.");
+        }
       }
       if (options.method === "PUT") this.invalidateAfterSave(path);
       return removeHiddenWorkValues(path, result, this.workValueSites) as T;

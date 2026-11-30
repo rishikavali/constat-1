@@ -6,7 +6,7 @@ import { flexibleTemplate } from "@/lib/versioned-tracking";
 import { workItemUnit, WORK_QUANTITY } from "@/lib/work-sheet";
 import type { EntryForm, RecordsDay } from "../shared/contracts";
 import { ApiError, dataOrThrow } from "./errors";
-import { defaultSnapshot, newStoredKind, recordingScope, storedRecords, type RecordingScope, type Stored } from "./recording-data";
+import { defaultSnapshot, newStoredKind, recordingScope, storedRecords, storedWorkItems, type RecordingScope, type Stored } from "./recording-data";
 import { entryFields, hasMaterialMovement, isWork, listRow, recordDetails, registerColumns, recordingChoices, recordValues } from "./recording-fields";
 import { attachmentInput, attachmentMetadata, deleteUnreferencedAttachments, prepareAttachments, readAttachment,
   savedAttachments, uploadAttachments } from "./recording-media";
@@ -43,16 +43,23 @@ async function entryNotice(client: Client, context: SiteContext, scope: Recordin
 export async function recordsDay(client: Client, context: SiteContext, metric: string | null, date: string): Promise<RecordsDay> {
   const scope = await recordingScope(client, context, metric);
   if (scope.metric === "work-log") {
-    const [earlier, ...work] = await Promise.all([
+    const [earlier, records] = await Promise.all([
       scope.item ? storedRecords(client, context, scope.metric, { day: date }) : [],
-      ...scope.workItems.map(async item => {
-        const rows = await storedRecords(client, context, item.id, { day: date });
-        const workScope = { ...scope, metric: item.id, label: item.label, definition: item.definition, config: undefined };
-        const quantityUnit = workItemUnit(item.definition);
-        return { id: item.id, label: item.label, detail: quantityUnit, records: rows.map(row => listRow(workScope, row)),
-          notice: recordingNotice(scope.access, item.id, date) };
-      }),
+      storedWorkItems(client, context, scope.workItems.map(item => item.definition.id), { day: date }),
     ]);
+    const byItem = new Map<string, typeof records>();
+    for (const record of records) {
+      const id = record.row.definitionId;
+      const rows = byItem.get(id) ?? [];
+      rows.push(record);
+      byItem.set(id, rows);
+    }
+    const work = scope.workItems.map(item => {
+      const workScope = { ...scope, metric: item.id, label: item.label, definition: item.definition, config: undefined };
+      return { id: item.id, label: item.label, detail: workItemUnit(item.definition),
+        records: (byItem.get(item.definition.id) ?? []).map(row => listRow(workScope, row)),
+        notice: recordingNotice(scope.access, item.id, date) };
+    });
     const workItems = work.filter(item => !item.notice).map(({ id, label, detail }) => ({ id, label, detail }));
     return {
       label: scope.label, columns: registerColumns(scope), canAdd: workItems.length > 0, workItems, notice: workItems.length ? undefined : work[0]?.notice,

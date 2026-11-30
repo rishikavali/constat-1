@@ -1,3 +1,4 @@
+import { kolkataDay } from "@/lib/dashboard-date-range";
 import { randomBytes } from "node:crypto";
 import { createClient, isAuthRefreshDiscardedError, type AuthError, type User } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -7,7 +8,7 @@ import { siteJournal } from "./journal";
 import { quickRecord } from "./quick-record";
 import { attendanceDay, saveAttendance } from "./attendance";
 import { ApiError } from "./errors";
-import { machineryDay, machineryForm, machineryValidationError, previousClosing, saveMachinery } from "./machinery";
+import { dieselMedia, machineryDay, machineryForm, machineryValidationError, previousClosing, saveMachinery } from "./machinery";
 import { recordingError, recordingForm, recordingMedia, recordsDay, saveRecording } from "./recording";
 import { maxEntryBody } from "./recording-media";
 import { referenceRegister, references } from "./references";
@@ -195,7 +196,7 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
     }
 
     // No forwarding to other ConStat routes. Mobile sessions only authorize this API.
-    const siteRoute = /^\/v1\/sites\/([^/]+)\/(metrics|on-site|attendance|references|reference-register|machinery-usage|diesel|records|journal|quick-record)(?:\/(entry|previous-closing|media))?$/.exec(path);
+    const siteRoute = /^\/v1\/sites\/([^/]+)\/(access|metrics|on-site|attendance|references|reference-register|machinery-usage|diesel|records|journal|quick-record)(?:\/(entry|previous-closing|media))?$/.exec(path);
     const action = siteRoute?.[2];
     const child = siteRoute?.[3];
     const machineryMetric = action === "machinery-usage" ? "daily-machinery-usage" : action === "diesel" ? "diesel" : null;
@@ -204,7 +205,7 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
     const isStartup = method === "GET" && path === "/v1/startup";
     const isSiteRequest = siteRoute && (child === "entry" ? (machineryMetric || action === "records") && (method === "GET" || method === "PUT")
       : child === "previous-closing" ? action === "machinery-usage" && method === "GET"
-        : child === "media" ? action === "records" && method === "GET"
+        : child === "media" ? (action === "records" || action === "diesel") && method === "GET"
         : method === "GET" || method === "PUT" && action === "attendance");
     if (!isSignOut && !isWorkspace && !isStartup && !isSiteRequest) throw new ApiError(404, "This mobile action is unavailable.");
 
@@ -230,46 +231,54 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
     const [, siteId] = siteRoute!;
     const accessStarted = performance.now();
     const includeTracking = method === "GET" && (action === "on-site" || action === "metrics" ||
-      action === "journal" || action === "quick-record" || action === "records" && child !== "media");
+      action === "journal" || action === "quick-record" || action === "references" || action === "reference-register" ||
+      action === "records" && child !== "media");
     const context = await requireSite(client, user, siteId, includeTracking);
     timings?.elapsed("site-access", accessStarted);
-    if (action === "metrics") return json(200, await metricGroups(client, context));
-    if (action === "references") return json(200, await references(client, context, url.searchParams.get("metric")));
-    if (action === "reference-register") return json(200, await referenceRegister(client, context, url.searchParams.get("metric")));
-    if (action === "journal") return json(200, await siteJournal(client, context, url.searchParams.get("before")));
+    const siteJson = (status: number, body: unknown) => {
+      const response = json(status, body);
+      if (context.site.accessVersion) response.headers.set("X-Constat-Site-Access", context.site.accessVersion);
+      return response;
+    };
+    if (action === "access") return siteJson(200, { site: context.site, today: kolkataDay() });
+    if (action === "metrics") return siteJson(200, await metricGroups(client, context));
+    if (action === "references") return siteJson(200, await references(client, context, url.searchParams.get("metric")));
+    if (action === "reference-register") return siteJson(200, await referenceRegister(client, context, url.searchParams.get("metric")));
+    if (action === "journal") return siteJson(200, await siteJournal(client, context, url.searchParams.get("before")));
     const date = requireDay(context, url.searchParams.get("date"));
-    if (action === "on-site") return json(200, await dailyActivity(client, context, date));
-    if (action === "quick-record") return json(200, await quickRecord(client, context, date));
+    if (action === "on-site") return siteJson(200, await dailyActivity(client, context, date));
+    if (action === "quick-record") return siteJson(200, await quickRecord(client, context, date));
     if (action === "records") {
       const metric = url.searchParams.get("metric");
       const recordId = url.searchParams.get("id");
-      if (child === "media") return json(200, await recordingMedia(
+      if (child === "media") return siteJson(200, await recordingMedia(
         client, context, metric, date, recordId, url.searchParams.get("attachment"),
       ));
-      if (child !== "entry") return json(200, await recordsDay(client, context, metric, date));
-      if (method === "GET") return json(200, await recordingForm(client, context, metric, date, recordId,
+      if (child !== "entry") return siteJson(200, await recordsDay(client, context, metric, date));
+      if (method === "GET") return siteJson(200, await recordingForm(client, context, metric, date, recordId,
         url.searchParams.get("quantitiesOnly") !== "1"));
       const body = await readJson(request, metric === "accounts" || metric === "daily-work-notes" ? maxEntryBody : undefined);
       const saved = await saveRecording(client, context, metric, date, user.id, body).catch(error => {
         throw recordingError(error);
       });
-      return json(200, saved);
+      return siteJson(200, saved);
     }
     if (machineryMetric) {
-      if (child === "previous-closing") return json(200, await previousClosing(
+      if (child === "media") return siteJson(200, await dieselMedia(client, context, date, url.searchParams.get("id"), url.searchParams.get("attachment")));
+      if (child === "previous-closing") return siteJson(200, await previousClosing(
         client, context, date, url.searchParams.get("machine"), url.searchParams.get("unit"),
       ));
-      if (child !== "entry") return json(200, await machineryDay(client, context, machineryMetric, date));
-      if (method === "GET") return json(200, await machineryForm(client, context, machineryMetric, date, url.searchParams.get("id")));
-      const saved = await saveMachinery(client, context, machineryMetric, date, await readJson(request)).catch(error => {
+      if (child !== "entry") return siteJson(200, await machineryDay(client, context, machineryMetric, date));
+      if (method === "GET") return siteJson(200, await machineryForm(client, context, machineryMetric, date, url.searchParams.get("id")));
+      const saved = await saveMachinery(client, context, machineryMetric, date, await readJson(request, machineryMetric === "diesel" ? maxEntryBody : undefined), user.id).catch(error => {
         throw machineryValidationError(error);
       });
-      return json(200, saved);
+      return siteJson(200, saved);
     }
     const day = method === "PUT"
       ? await saveAttendance(client, context, date, await readJson(request))
       : await attendanceDay(client, context, date, url.searchParams.get("submissionId"));
-    return json(200, day);
+    return siteJson(200, day);
   }
 
   return async (request: Request) => {

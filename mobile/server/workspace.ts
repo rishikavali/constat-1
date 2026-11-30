@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { metricParameters, type TrackingParameter } from "@/lib/custom-tracking";
 import { defaultMetricConfiguration, type DefaultMetricId } from "@/lib/default-tracking";
@@ -8,10 +9,9 @@ import { readAllRows } from "@/lib/supabase/read-all";
 import type { Database } from "@/lib/supabase/database.types";
 import { employeeMetricIds, employeeViewMetricIds, permittedTrackingItems } from "@/lib/tracking-access";
 import { expandWorkSheetGrant, WHOLE_WORK_SHEET } from "@/lib/whole-work-sheet-access";
-import { registersFirst } from "@/lib/tracking-group-navigation";
-import { siteTrackingWorkspace, workspaceTrackingGroups, workspaceTrackingItems } from "@/lib/tracking-workspace";
+import { sidebarTrackingGroups } from "@/lib/tracking-group-navigation";
+import { siteTrackingWorkspace, workspaceTrackingItems } from "@/lib/tracking-workspace";
 import { isWorkspaceSiteId } from "@/lib/workspace-access";
-import { visibleWorkItems } from "@/lib/work-item-selection";
 import type { DailyActivity, Definition, Metric, MetricGroup, Site, Startup, Workspace } from "../shared/contracts";
 import { ApiError, dataOrThrow } from "./errors";
 
@@ -69,6 +69,14 @@ async function siteAccess(client: Client, userId: string, siteId?: string, inclu
     const admin = role === "super_admin";
     const viewWorkValues = admin || (membership.can_view_summaries && assignments.data.some(row =>
       row.project_id === project.id && row.organization_id === companyId && row.view_work_values));
+    const viewIds = admin ? null : employeeViewMetricIds(assignments.data, companyId, project.id, userId);
+    const editIds = admin ? null : employeeMetricIds(assignments.data, companyId, project.id, userId);
+    const earliestDay = typeof access.reportingStart === "string" && isCalendarDay(access.reportingStart) ? access.reportingStart : null;
+    const readOnly = access.canTrack !== true;
+    const accessVersion = createHash("sha256").update(JSON.stringify([
+      role, membership.can_view_summaries, viewWorkValues, readOnly, earliestDay,
+      viewIds?.toSorted() ?? null, editIds?.toSorted() ?? null,
+    ])).digest("base64url");
     const location = project.location?.trim() || project.site_name;
     const settings = project.project_tracking_workspaces;
     return {
@@ -79,12 +87,12 @@ async function siteAccess(client: Client, userId: string, siteId?: string, inclu
         name: location && location !== project.name ? project.name + " — " + location : project.name,
         role: admin ? "Super Admin" : membership?.can_view_summaries ? "Co-admin" : "Employee",
         canViewWorkValues: viewWorkValues,
-        earliestDay: typeof access.reportingStart === "string" && isCalendarDay(access.reportingStart)
-          ? access.reportingStart : null,
-        readOnly: access.canTrack !== true,
+        earliestDay, readOnly, accessVersion,
+        canViewStoresInventory: viewIds === null || viewIds.includes("store-items"),
+        canCreateRecords: !readOnly && (editIds === null || editIds.some(id => id.startsWith("custom:") ||
+          id === WHOLE_WORK_SHEET || ["attendance", "daily-machinery-usage", "diesel"].includes(id) || operationalMetrics.has(id))),
       },
-      viewIds: admin ? null : employeeViewMetricIds(assignments.data, companyId, project.id, userId),
-      editIds: admin ? null : employeeMetricIds(assignments.data, companyId, project.id, userId),
+      viewIds, editIds,
       viewWorkValues,
     };
   }
@@ -216,39 +224,34 @@ export const operationalMetrics = new Set<string>([
 ]);
 
 export async function metricGroups(client: Client, context: SiteContext): Promise<MetricGroup[]> {
-  const { db, items, access } = await readTracking(client, context);
+  const { db, access } = await readTracking(client, context);
   const projectId = context.site.id;
   const settings = siteTrackingWorkspace(db, projectId);
-  const workItems = visibleWorkItems(db, projectId, access.viewIds);
-  const workIds = new Set(workItems.map(item => item.id));
-  const catalog = items.some(item => item.id === "work-log") || !workItems.length ? items
-    : [...items, { id: "work-log", label: "Work Sheet", group: "Daily Work", href: "/work-log" }];
-  const metrics = catalog.flatMap((item): (Metric & { group: string })[] => {
-    if (workIds.has(item.id)) return [];
-    if (item.id.startsWith("custom:")) {
-      const definition = db.customTrackingDefinitions.find(row => row.id === item.id.slice(7));
-      if (!definition) return [];
+  return sidebarTrackingGroups(db, projectId, access.viewIds, false).flatMap(({ id, name, items }) => {
+    const metrics = items.flatMap((item): Metric[] => {
+      if (item.id.startsWith("custom:")) {
+        const definition = db.customTrackingDefinitions.find(row => row.id === item.id.slice(7));
+        if (!definition) return [];
+        return [{
+          id: item.id, name: item.label,
+          screen: definition.metricRole === "register" ? "reference" : "records",
+          definition: fieldDefinition(metricParameters(definition), definition.version),
+          earlierDefinitions: (definition.configurationVersions ?? []).map(version => fieldDefinition(metricParameters(version), version.version)),
+        }];
+      }
+      const config = defaultMetricConfiguration(db, projectId, item.id as DefaultMetricId);
+      const inventory = item.id === "stores" && (access.viewIds === null || access.viewIds.includes("store-items"));
+      const inventoryOnly = inventory && access.viewIds !== null && !access.viewIds.includes("stores");
       return [{
-        id: item.id, name: item.label, group: item.group,
-        screen: definition.metricRole === "register" ? "reference" : "records",
-        definition: fieldDefinition(metricParameters(definition), definition.version),
-        earlierDefinitions: (definition.configurationVersions ?? []).map(version => fieldDefinition(metricParameters(version), version.version)),
+        id: item.id, name: item.label, inventory: inventory || undefined,
+        screen: item.id === "daily-machinery-usage" ? "machinery-usage"
+          : item.id === "attendance" || item.id === "diesel" ? item.id
+          : inventoryOnly ? "reference" : operationalMetrics.has(item.id) ? "records" : referenceMetrics.has(item.id) ? "reference" : "later",
+        definition: fieldDefinition(config.parameters, config.version),
+        earlierDefinitions: (settings.defaultMetricVersions ?? []).filter(version => version.id === item.id)
+          .map(version => fieldDefinition(version.parameters, version.version)),
       }];
-    }
-    const config = defaultMetricConfiguration(db, projectId, item.id as DefaultMetricId);
-    return [{
-      id: item.id, name: item.id === "machinery" && item.label === "Machinery" ? "Machines" : item.label, group: item.group,
-      screen: item.id === "daily-machinery-usage" ? "machinery-usage"
-        : item.id === "attendance" || item.id === "diesel" ? item.id
-        : operationalMetrics.has(item.id) ? "records" : referenceMetrics.has(item.id) ? "reference" : "later",
-      definition: fieldDefinition(config.parameters, config.version),
-      earlierDefinitions: (settings.defaultMetricVersions ?? []).filter(version => version.id === item.id)
-        .map(version => fieldDefinition(version.parameters, version.version)),
-    }];
-  });
-  return workspaceTrackingGroups(settings).filter(group => !group.hidden).flatMap(group => {
-    const entries = registersFirst(db, projectId, metrics.filter(metric => metric.group === group.id))
-      .map(({ group: _group, ...metric }) => metric);
-    return entries.length ? [{ id: group.id, name: group.name, metrics: entries }] : [];
+    });
+    return metrics.length ? [{ id, name, metrics }] : [];
   });
 }

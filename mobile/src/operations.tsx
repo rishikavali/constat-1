@@ -58,10 +58,11 @@ function WorkforceCounts({ workforce }: { workforce: NonNullable<DailyActivity["
   </View>;
 }
 
-export function OnSite({ api, site, today, day, refresh, selectDay, openAttendance, openMachinery, openRecord, openJournal, openDiary,
+export function OnSite({ api, site, today, day, refresh, selectDay, openAttendance, openMachinery, openRecord, openJournal, openDiary, startRecord,
   drafts, enabled, siteUnavailable }: {
-  api: MobileApi; site: Site; today: string; day: string; selectDay: (day: string) => void; openAttendance: () => void;
-  openMachinery: () => void; openRecord: (metric: string) => void; openJournal: () => void; openDiary: (entry: JournalEntry) => void;
+  api: MobileApi; site: Site; today: string; day: string; selectDay: (day: string) => void; openAttendance: (startRecording: boolean) => void;
+  openMachinery: (id?: string) => void; openRecord: (metric: string, workItem?: { id: string; label: string }) => void;
+  openJournal: () => void; openDiary: (entry: JournalEntry) => void; startRecord: (metric: string) => void;
   drafts?: ReactNode; refresh?: number; enabled: boolean; siteUnavailable: () => void;
 }) {
   const color = useTheme();
@@ -71,6 +72,7 @@ export function OnSite({ api, site, today, day, refresh, selectDay, openAttendan
   const result = useResource<DailyActivity>(api, api.sitePath(site.id, "on-site", day), refresh, { enabled, onError });
   const report = result.data;
   const workforce = report?.workforce;
+  const markAttendance = !!(workforce?.attendance === null && workforce.attendanceWritable && !site.readOnly);
   const [visibleDiary, setVisibleDiary] = useState<string>();
   const viewport = useRef({ top: 0, height: 0, journal: Infinity });
   const diary = report?.diary?.id ? { ...report.diary, date: day } : undefined;
@@ -99,32 +101,38 @@ export function OnSite({ api, site, today, day, refresh, selectDay, openAttendan
         <Title small icon={trackingGroupIcon("Attendance")}>Workforce</Title>
         <WorkforceCounts workforce={workforce} />
         {workforce.attendance !== undefined && <View style={[ui.rule, { borderColor: color.line }]}>
-          <Button testID="on-site-attendance" label={workforce.attendance === null && workforce.attendanceWritable ?
-            "Mark attendance" : "View attendance"} icon={trackingRegisterIcon("attendance")}
-            kind="text" leading trailingIcon={ChevronRight} onPress={openAttendance} />
+          <Button testID="on-site-attendance" label={markAttendance ? "Mark attendance" : "View attendance"}
+            icon={trackingRegisterIcon("attendance")} kind="text" leading trailingIcon={ChevronRight}
+            onPress={() => openAttendance(markAttendance)} />
+        </View>}
+        {workforce.attendance === undefined && workforce.labour !== undefined && <View style={[ui.rule, { borderColor: color.line }]}>
+          <Button label="View labour records" icon={trackingRegisterIcon("labour")} kind="text" leading
+            trailingIcon={ChevronRight} onPress={() => openRecord("labour")} />
         </View>}
       </Group>}
       {report.work && <DailySection title="Work executed" group="Daily Work">
         <Group>
           {report.work.map((row, index) => <ValueRow key={row.id} label={row.label} detail="Work Sheet"
             value={quantity.format(row.quantity) + " " + row.unit} icon={trackingRegisterIcon("work-log")}
-            divided={index > 0} open={() => openRecord("work-log")} />)}
+            divided={index > 0} open={() => openRecord("work-log", row.itemId ? { id: row.itemId, label: row.label } : undefined)} />)}
           {!report.work.length && <View style={{ paddingHorizontal: 12, paddingTop: 10 }}>
             <Copy tone="muted" small>No work quantities recorded for this day.</Copy>
-            <Button label="Open Work Sheet" icon={trackingRegisterIcon("work-log")} kind="text" leading
-              trailingIcon={ChevronRight} onPress={() => openRecord("work-log")} />
+            <Button label={report.workWritable ? "Record work" : "Open Work Sheet"} icon={trackingRegisterIcon("work-log")}
+              kind="text" leading trailingIcon={ChevronRight}
+              onPress={() => report.workWritable ? startRecord("work-log") : openRecord("work-log")} />
           </View>}
         </Group>
       </DailySection>}
-      {report.machinery && <DailySection title="Machinery" group="Machinery">
+      {report.machinery && <DailySection title={report.machinery.label ?? "Machinery Usage"} group="Machinery">
         <Group>
           {report.machinery.rows.map((row, index) => <ValueRow key={row.id} label={row.name} detail={row.type}
             value={quantity.format(row.quantity) + " " + row.unit} icon={trackingRegisterIcon("daily-machinery-usage")}
-            divided={index > 0} open={openMachinery} />)}
+            divided={index > 0} open={() => openMachinery(row.id)} />)}
           {!report.machinery.rows.length && <View style={{ paddingHorizontal: 12, paddingTop: 10 }}>
             <Copy tone="muted" small>{report.machinery.recorded ? "0 machines marked used." : "No machinery usage recorded for this day."}</Copy>
-            <Button label="View usage sheet" icon={trackingRegisterIcon("daily-machinery-usage")} kind="text" leading
-              trailingIcon={ChevronRight} onPress={openMachinery} />
+            <Button label={!report.machinery.recorded && report.machinery.writable ? "Record usage" : "View usage sheet"}
+              icon={trackingRegisterIcon("daily-machinery-usage")} kind="text" leading trailingIcon={ChevronRight}
+              onPress={() => !report.machinery?.recorded && report.machinery?.writable ? startRecord("daily-machinery-usage") : openMachinery()} />
           </View>}
         </Group>
       </DailySection>}
@@ -138,8 +146,9 @@ export function OnSite({ api, site, today, day, refresh, selectDay, openAttendan
           open={() => openDiary(diary)} /> :
           <Group style={{ paddingHorizontal: 12, paddingTop: 10 }}>
             <Copy tone="muted" small>No diary entry for this day.</Copy>
-            <Button label="Open diary" icon={trackingRegisterIcon("daily-work-notes")} kind="text" leading
-              trailingIcon={ChevronRight} onPress={() => openRecord("daily-work-notes")} />
+            <Button label={report.diaryWritable ? "Add diary note" : "Open diary"} icon={trackingRegisterIcon("daily-work-notes")}
+              kind="text" leading trailingIcon={ChevronRight}
+              onPress={() => report.diaryWritable ? startRecord("daily-work-notes") : openRecord("daily-work-notes")} />
           </Group>}
       </View>}
       {!!report.recordingLinks?.length && <DailySection title="Site records">

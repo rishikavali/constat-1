@@ -17,8 +17,8 @@ export const attachmentInput = z.object({
   base64: z.string().max(4 * Math.ceil(maxFileBytes / 3)).optional(),
 }).strict();
 
-type PrivateAttachment = Attachment & { path: string };
-type Scope = "accounts" | "diary";
+export type PrivateAttachment = Attachment & { path: string };
+type Scope = "accounts" | "diary" | "diesel" | "issues";
 type Upload = { path: string; body: Buffer<ArrayBuffer>; mime: Attachment["mime"] };
 
 export function savedAttachments(record?: Stored): PrivateAttachment[] {
@@ -28,6 +28,9 @@ export function savedAttachments(record?: Stored): PrivateAttachment[] {
     return [{ id: record.row.id, path, caption: "Expense bill",
       mime: isPrivateBillPdf(path) || isEmbeddedBillPdf(path) ? "application/pdf" : "image/jpeg" }];
   }
+  if (record.kind === "issue" && record.row.photo) {
+    return [{ id: record.row.id, path: record.row.photo, caption: "Issue attachment", mime: "image/jpeg" }];
+  }
   if (record.kind === "versioned" && record.row.metricId === "daily-work-notes") {
     return (record.row.diaryPhotos ?? []).map(photo => ({ ...photo, mime: "image/jpeg" }));
   }
@@ -35,7 +38,7 @@ export function savedAttachments(record?: Stored): PrivateAttachment[] {
 }
 
 export function attachmentMetadata(attachments: PrivateAttachment[]): Attachment[] {
-  return attachments.map(({ id, caption, mime }) => ({ id, caption, mime }));
+  return attachments.map(({ path: _path, ...metadata }) => metadata);
 }
 
 export async function prepareAttachments(context: SiteContext, recordId: string, mode: Scope | undefined,
@@ -45,13 +48,13 @@ export async function prepareAttachments(context: SiteContext, recordId: string,
   if (!mode || submitted.length > (mode === "diary" ? 8 : 1) || new Set(submitted.map(item => item.id)).size !== submitted.length)
     throw new ApiError(400, "Review the selected attachments.", "attachments");
   const attachments: PrivateAttachment[] = [];
-  for (const { id, caption, mime, base64 } of submitted) {
+  for (const { id, caption, mime, base64, slot } of submitted) {
     const old = prior.find(item => item.id === id && item.mime === mime);
     if (base64 === undefined && old) {
       attachments.push({ ...old, caption: mode === "accounts" ? old.caption : caption });
       continue;
     }
-    if (!base64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) || (mode === "diary" && mime !== "image/jpeg"))
+    if (!base64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) || (mode !== "accounts" && mime !== "image/jpeg"))
       throw new ApiError(400, "Choose a valid photo or bill.", "attachments");
     const body = Buffer.from(base64, "base64");
     if (!body.length || body.length > maxFileBytes) throw new ApiError(400, "Choose a file no larger than 1 MB.", "attachments");
@@ -70,7 +73,7 @@ export async function prepareAttachments(context: SiteContext, recordId: string,
     const path = `${context.companyId}/${context.site.id}/${mode}/${recordId}/${name}`;
     if (!mediaPathBelongsToRecord(path, context.companyId, context.site.id, mode, recordId))
       throw new ApiError(400, "The attachment could not be assigned to this record.", "attachments");
-    attachments.push({ id, caption: mode === "accounts" ? "Expense bill" : caption, mime, path });
+    attachments.push({ id, caption: mode === "accounts" ? "Expense bill" : caption, mime, path, slot });
     uploads.push({ path, mime, body });
   }
   if (mode === "accounts" && prior.length && !attachments.length)
@@ -103,14 +106,18 @@ export async function deleteUnreferencedAttachments(client: Client, mode: Scope,
 export async function readAttachment(client: Client, context: SiteContext, record: Stored, id: string | null) {
   const attachment = savedAttachments(record).find(item => item.id === id);
   if (!attachment) throw new ApiError(404, "This attachment is unavailable.");
+  const mode = record.kind === "account" ? "accounts" : record.kind === "issue" ? "issues" : "diary";
+  return readPrivateAttachment(client, context, mode, record.row.id, attachment);
+}
+
+export async function readPrivateAttachment(client: Client, context: SiteContext, mode: Scope, recordId: string, attachment: PrivateAttachment) {
   const { path, mime } = attachment;
   if (isEmbeddedPhoto(path) || isEmbeddedBillPdf(path)) {
     const actualMime = path.slice(5, path.indexOf(";"));
     if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(actualMime)) throw new ApiError(404, "This attachment is unavailable.");
     return { mime: actualMime, base64: path.slice(path.indexOf(",") + 1) };
   }
-  const mode = record.kind === "account" ? "accounts" : "diary";
-  if (!mediaPathBelongsToRecord(path, context.companyId, context.site.id, mode, record.row.id))
+  if (!mediaPathBelongsToRecord(path, context.companyId, context.site.id, mode, recordId))
     throw new ApiError(404, "This attachment is unavailable.");
   const { data, error } = await bucket(client, mode).download(path, { cacheNonce: crypto.randomUUID() }, { cache: "no-store" });
   if (error || !data.size) throw new ApiError(404, "This attachment could not be opened. Try again.");

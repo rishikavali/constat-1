@@ -44,7 +44,7 @@ test("a refresh keeps visible data and an invalidated response cannot fill the c
   const offline = cache.read(north, true);
   requests[2].reject(new Error("offline"));
   await assert.rejects(offline, /offline/);
-  assert.deepEqual(cache.snapshot(north), { data: { count: 1 } });
+  assert.deepEqual(cache.snapshot(north), { data: { count: 1 }, error: "offline" });
   unsubscribe();
 });
 

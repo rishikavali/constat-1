@@ -18,9 +18,10 @@ import { RegisterDirectory, SectionTabs, SiteHeader, SitePicker, type Section } 
 import { OnSite } from "./src/operations";
 import { QuickRecord } from "./src/quick-record";
 import { ReferenceList } from "./src/reference-register";
+import { useSiteAccess } from "./src/site-access";
 import { Recording, type RecordingEntry } from "./src/recording";
 import { Button, Copy, DockSpace, Failure, FieldLabel, Group, Loading, NativePreferences, Notice, Page, PageHeaderHeight, palettes,
-  ScreenLayer, Sheet, Theme, Title, ui, useTheme } from "./src/ui";
+  ScreenLayer, Sheet, SiteContentReady, Theme, Title, ui, useTheme } from "./src/ui";
 import staging from "./staging.json";
 
 type Appearance = "system" | "light" | "dark";
@@ -29,7 +30,7 @@ const themeKey = "constat-field.appearance";
 type AttendanceRoute = { kind: "attendance"; draft?: AttendanceDraft; recoveredSave?: boolean; startRecording?: boolean };
 type Detail = AttendanceRoute | { kind: "reference"; metric: Metric } |
   { kind: MachineryRegister; entry?: MachineryEntry; refresh?: number } |
-  { kind: "records"; metric: string; label?: string; entry?: RecordingEntry; fromAttendance?: boolean; chooseWorkItem?: "new" | "another"; refresh?: number };
+  { kind: "records"; metric: string; label?: string; entry?: RecordingEntry; fromAttendance?: boolean; chooseWorkItem?: "new" | "another"; initialWorkItem?: { id: string; label: string }; refresh?: number };
 type Origin = "on-site" | "registers" | "journal";
 
 function SignIn({ accept }: { accept: (token: string) => Promise<void> }) {
@@ -137,11 +138,12 @@ function draftDetail({ draft, saved }: DraftLaunch): Detail {
   return { kind: draft.kind, entry: { ...entry, justSaved: saved } };
 }
 
-function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance, signOut, drafts, launch, siteUnavailable, siteList }: {
+function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance, signOut, drafts, launch, siteUnavailable, siteList, access }: {
   api: MobileApi; workspace: Workspace; site?: Site; chooseSite: (siteId: string, launch?: DraftLaunch) => void;
   drafts: DraftStorage; launch?: DraftLaunch;
   appearance: Appearance; setAppearance: (value: Appearance) => void; signOut: () => void;
   siteUnavailable: () => void;
+  access: { ready: boolean; error?: string; retry: () => void; revision: number };
   siteList: { loading: boolean; error?: string; retry: () => void };
 }) {
   const [section, setSection] = useState<Section>(launch ? "registers" : "on-site");
@@ -161,22 +163,15 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   const backTouch = useRef<{ x: number; y: number } | null>(null);
   const [refreshDaily, setRefreshDaily] = useState(0);
   const rereadDaily = useCallback(() => setRefreshDaily(value => value + 1), []);
-  const hasSite = !!site;
-  const retrySiteList = siteList.retry;
-  const checkWorkValuesOnResume = site?.canViewWorkValues === true;
-
+  const refreshedDay = useRef(workspace.today);
   useEffect(() => {
-    let backgrounded = AppState.currentState === "background";
-    const listener = AppState.addEventListener("change", state => {
-      if (state === "background") backgrounded = true;
-      if (state === "active" && backgrounded) {
-        backgrounded = false;
-        rereadDaily();
-        if (!hasSite || checkWorkValuesOnResume) retrySiteList();
-      }
-    });
-    return () => listener.remove();
-  }, [hasSite, checkWorkValuesOnResume, rereadDaily, retrySiteList]);
+    if (!access.ready) return;
+    const previous = refreshedDay.current;
+    refreshedDay.current = workspace.today;
+    if (previous !== workspace.today && !guard.current.dirty) {
+      setDay(selected => selected === previous ? workspace.today : selected);
+    }
+  }, [access.ready, workspace.today]);
 
   useEffect(() => {
     const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", () => setKeyboard(true));
@@ -186,7 +181,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
 
   const onSite = section === "on-site";
   const directory = section === "registers" && !detail && !journal;
-  const metricGroups = useResource<MetricGroup[]>(api, site ? api.sitePath(site.id, "metrics") : null, 0, { enabled: directory });
+  const metricGroups = useResource<MetricGroup[]>(api, site ? api.sitePath(site.id, "metrics") : null, access.revision, { enabled: directory && access.ready });
   const groups = useMemo(() => {
     // Both employee categories share a read-only register. The API checks each category grant.
     const isEmployeeRegister = (metric: Metric) => metric.id === "employees" || metric.id === "non-technical-employees";
@@ -351,14 +346,19 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
         detailTitle={reviewing && detail.metric === "accounts" ? "Daily Expenses" : undefined} />
     </View>
     <View style={ui.fill}>
+      {!access.ready && section !== "account" && <Page><Title>On site</Title>{access.error
+        ? <Failure message={access.error} retry={access.retry} /> : <Loading label="Checking site access…" />}</Page>}
+      <SiteContentReady.Provider value={access.ready}>
+      <ScreenLayer hidden={!access.ready && section !== "account"}>
       <ScreenLayer hidden={!onSite}>
-        {site ? <OnSite drafts={onSite ? <DraftNotices api={api} sites={workspace.sites} store={drafts} open={resume} /> : undefined}
-          api={api} site={site} today={workspace.today} day={day} refresh={refreshDaily} selectDay={selectDay} enabled={onSite}
+        {site ? <OnSite drafts={onSite && access.ready ? <DraftNotices api={api} sites={workspace.sites} store={drafts} open={resume} /> : undefined}
+          api={api} site={site} today={workspace.today} day={day} refresh={refreshDaily + access.revision} selectDay={selectDay} enabled={onSite && access.ready}
           siteUnavailable={siteUnavailable}
-          openAttendance={() => showRegister({ kind: "attendance" }, "on-site")}
-          openMachinery={() => showRegister({ kind: "machinery-usage" }, "on-site")}
+          openAttendance={startRecording => showRegister({ kind: "attendance", startRecording }, "on-site")}
+          openMachinery={id => showRegister({ kind: "machinery-usage", entry: id ? { id, editing: false } : undefined }, "on-site")}
           openJournal={() => showJournal("on-site")} openDiary={entry => openDiary(entry, "on-site")}
-          openRecord={metric => showRegister({ kind: "records", metric }, "on-site")} />
+          openRecord={(metric, initialWorkItem) => showRegister({ kind: "records", metric, initialWorkItem }, "on-site")}
+          startRecord={startRecord} />
           : <Page><Title>On site</Title><Notice>No accessible sites. Ask your site administrator for access.</Notice></Page>}
       </ScreenLayer>
       <ScreenLayer hidden={!directory}>
@@ -369,7 +369,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
       {site && journal && <ScreenLayer hidden={!!detail}>
         <SiteJournal api={api} site={site} today={workspace.today} enabled={!detail} refresh={refreshDaily} open={entry => openDiary(entry, "journal")} />
       </ScreenLayer>}
-      {section === "account" && <Account profile={workspace.profile} role={site?.role} appearance={appearance}
+      {section === "account" && <Account profile={workspace.profile} role={access.ready ? site?.role : undefined} appearance={appearance}
         setAppearance={setAppearance} signOut={() => navigate(signOut)} />}
       {site && attendance && <ScreenLayer hidden={!!configuredAttendance}>
         <Attendance key={day + ":" + (attendance.draft?.key ?? "")} api={api} site={site} today={workspace.today} day={day}
@@ -381,9 +381,10 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
               entry: id || create ? { id, metric: "attendance", editing: !!create } : undefined });
           }} />
       </ScreenLayer>}
-      {site && detail?.kind === "reference" && <ReferenceList key={detail.metric.id} api={api} site={site} metric={detail.metric} today={workspace.today} />}
+      {site && detail?.kind === "reference" && <ReferenceList key={detail.metric.id} api={api} site={site} metric={detail.metric} today={workspace.today} refresh={access.revision} />}
       {site && detail?.kind === "records" && <Recording key={detail.metric} api={api} site={site} metric={detail.metric} label={detail.label}
-        today={workspace.today} day={day} selectDay={selectDay} entry={detail.entry} chooseWorkItem={detail.chooseWorkItem} refresh={detail.refresh}
+        today={workspace.today} day={day} selectDay={selectDay} entry={detail.entry} chooseWorkItem={detail.chooseWorkItem} initialWorkItem={detail.initialWorkItem}
+        refresh={(detail.refresh ?? 0) + access.revision}
         openJournal={detail.metric === "daily-work-notes" ? () => showJournal(origin === "on-site" ? "on-site" : "registers") : undefined}
         onGuard={setGuard} store={drafts} open={entry => setDetail({ ...detail, entry, chooseWorkItem: undefined })}
         back={back} onSaved={(id, date, metric, another) => {
@@ -394,19 +395,21 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
             ? { metric, editing: true, afterSave: id, movement: detail.entry?.movement } : { id, metric, editing: false, saved: true } });
         }} />}
       {site && machinery && <Machinery key={machinery.kind} api={api} site={site} register={machinery.kind}
-        today={workspace.today} day={day} selectDay={selectDay} entry={machinery.entry} refresh={machinery.refresh} onGuard={setGuard} store={drafts}
+        today={workspace.today} day={day} selectDay={selectDay} entry={machinery.entry} refresh={(machinery.refresh ?? 0) + access.revision} onGuard={setGuard} store={drafts}
         open={entry => setDetail({ ...machinery, entry })} back={back} onSaved={(id, date, another) => {
           setDay(date);
           rereadDaily();
           setDetail({ ...machinery, refresh: (machinery.refresh ?? 0) + 1,
             entry: another ? { editing: true, afterSave: id } : { id, editing: false, justSaved: true } });
         }} />}
+      </ScreenLayer>
+      </SiteContentReady.Provider>
     </View>
-    {!editing && !keyboard && <View pointerEvents="box-none" onLayout={event => setDockHeight(event.nativeEvent.layout.height + 9)}
+    {(!editing || !access.ready) && !keyboard && <View pointerEvents="box-none" onLayout={event => setDockHeight(event.nativeEvent.layout.height + 9)}
       style={{ position: "absolute", bottom: 9, left: 14, right: 14 }}>
-      <SectionTabs active={section} select={selectSection} quick={site && onSite ? () => setQuick(true) : undefined} />
+      <SectionTabs active={section} select={selectSection} quick={access.ready && site && !site.readOnly && site.canCreateRecords !== false && onSite ? () => setQuick(true) : undefined} />
     </View>}
-    {quick && site && <QuickRecord api={api} site={site} day={day} store={drafts} close={() => setQuick(false)}
+    {quick && site && access.ready && <QuickRecord api={api} site={site} day={day} store={drafts} close={() => setQuick(false)}
       record={startRecord} resume={resume} />}
     {selectingSite && <SitePicker current={site} sites={workspace.sites} close={() => setSelectingSite(false)} {...siteList}
       choose={option => {
@@ -425,23 +428,24 @@ function SiteSelection({ api, startup, siteUnavailable, ...account }: {
   const siteList = useResource<Workspace>(api, "/v1/workspace");
   const sites = useMemo(() => siteList.data?.sites ?? startup.sites ?? (startup.site ? [startup.site] : []),
     [siteList.data?.sites, startup.site, startup.sites]);
-  const site = sites.find(item => item.id === selection.siteId) ?? sites.find(item => !item.readOnly) ?? sites[0];
+  const target = sites.find(item => item.id === selection.siteId) ?? sites.find(item => !item.readOnly) ?? sites[0];
   const drafts = useMemo(() => new DraftStorage(api, startup.profile.id), [api, startup.profile.id]);
-  useEffect(() => {
-    if (siteList.data) api.updateWorkValueAccess(siteList.data.sites);
-  }, [api, siteList.data]);
+  const flushDrafts = useCallback(() => drafts.flush(), [drafts]);
+  const access = useSiteAccess(api, target, startup, siteUnavailable, flushDrafts);
+  const { site } = access;
   useEffect(() => {
     const state = AppState.addEventListener("change", value => { if (value !== "active") drafts.flush(); });
     return () => { state.remove(); drafts.flush(); };
   }, [drafts]);
   useEffect(() => {
-    void api.rememberStartupSite(startup.profile.id, site?.id ?? null).catch(() => {});
-  }, [api, startup.profile.id, site?.id]);
+    if (access.ready) void api.rememberStartupSite(startup.profile.id, site?.id ?? null).catch(() => {});
+  }, [api, startup.profile.id, site?.id, access.ready]);
 
   // Drop the previous site UI before rendering the next site.
-  return <SiteShell key={site?.id ?? "no-site"} api={api} workspace={{ ...startup, sites }} site={site} siteList={siteList}
+  return <SiteShell key={(site?.id ?? "no-site") + ":" + (site?.accessVersion ?? "")} api={api}
+    workspace={{ ...startup, today: access.today, sites }} site={site} siteList={siteList} access={access}
     drafts={drafts} launch={selection.siteId === site?.id ? selection.launch : undefined}
-    chooseSite={(siteId, launch) => setSelection({ siteId, launch })} siteUnavailable={siteUnavailable}
+    chooseSite={(siteId, launch) => { access.retry(); setSelection({ siteId, launch }); }} siteUnavailable={siteUnavailable}
     {...account} signOut={() => account.signOut(drafts)} />;
 }
 
@@ -466,7 +470,8 @@ function SignedIn({ api, savedSite, ...account }: {
       const data = await api.request<Startup>("/v1/startup" +
         (siteId ? "?site=" + encodeURIComponent(siteId) : ""), { signal: controller.signal });
       if (controller.signal.aborted) return;
-      api.updateWorkValueAccess(data.sites ?? (data.site ? [data.site] : []));
+      if (data.site) api.acceptSiteAccess(data.site);
+      else api.updateWorkValueAccess([]);
       if (data.site && data.activity) api.resources.prime(api.sitePath(data.site.id, "on-site", data.today), data.activity);
       if (data.sites) api.resources.prime("/v1/workspace", { profile: data.profile, today: data.today, sites: data.sites });
       void api.rememberDraftAccount(data.profile.id).catch(() => {});

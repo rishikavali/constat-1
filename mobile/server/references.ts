@@ -1,7 +1,8 @@
+import { entryParameterValues, metricParameters } from "@/lib/custom-tracking";
 import { kolkataDay } from "@/lib/dashboard-date-range";
 import { employeeRegisterRows, employeeRegisters } from "@/lib/employee-register";
 import { machineRegisterFields, machineRegisterValue, siteMachineRecords } from "@/lib/machine-register";
-import { linkedMetricChoices } from "@/lib/linked-metric";
+import { dropdownFieldLabel, linkedMetricChoices } from "@/lib/linked-metric";
 import { machineFromRow } from "@/lib/supabase/machinery";
 import { customEntryFromRow, employeeFromRow, versionedEntryFromRow } from "@/lib/supabase/operations";
 import { readAllRows } from "@/lib/supabase/read-all";
@@ -86,6 +87,29 @@ export async function referenceRegister(client: Client, context: SiteContext, me
     }
     return { sections };
   }
+  if (metricId === "stores") {
+    if (tracking.access.viewIds !== null && !tracking.access.viewIds.includes("store-items")) {
+      throw new ApiError(403, "You don’t have access to Stores inventory.");
+    }
+    const { data } = await readAllRows((from, to) => client.from("store_items")
+      .select("id,name,category,specification,status,total_quantity,unit,notes", { count: "exact" })
+      .eq("organization_id", context.companyId).eq("project_id", projectId).order("id").range(from, to));
+    const columns: RegisterColumn[] = [
+      { key: "name", label: "Item", width: 152, primary: true },
+      { key: "specification", label: "Specification", width: 140 },
+      { key: "category", label: "Category", width: 110 },
+      { key: "quantity", label: "Total quantity", width: 106, numeric: true },
+      { key: "unit", label: "Unit", width: 80 },
+      { key: "notes", label: "Notes", width: 140 },
+      { key: "status", label: "Status", width: 96, status: true },
+    ];
+    const records = data.map(row => ({ id: row.id, title: row.name, cells: {
+      name: row.name, specification: row.specification ?? "", category: row.category ?? "",
+      quantity: new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 }).format(row.total_quantity), unit: row.unit,
+      notes: row.notes ?? "", status: row.status === "active" ? "Active" : row.status === "maintenance" ? "Maintenance" : "Inactive",
+    } })).sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+    return { sections: [{ id: "stores", columns, records }] };
+  }
   const choices = await readReference(client, context, tracking, metricId);
   if (metricId === "machinery") {
     const widths = { name: 112, type: 105, identification: 113, meterUnit: 94, status: 92 };
@@ -100,9 +124,27 @@ export async function referenceRegister(client: Client, context: SiteContext, me
       }));
     return { sections: [{ id: metricId, columns, records }] };
   }
+  const definition = db.customTrackingDefinitions.find(row => "custom:" + row.id === metricId);
+  const savedEntries = new Map(db.customTrackingEntries.map(row => [row.id, row]));
+  const records = choices.map(({ id, label, active }) => {
+    const entry = savedEntries.get(id);
+    const savedDefinition = entry?.definition ?? definition;
+    const values = entry ? entryParameterValues(entry) : {};
+    const savedFields = savedDefinition && metricParameters(savedDefinition).map(field => {
+      const value = field.dataType === "dropdown"
+        ? dropdownFieldLabel(db, projectId, field, values[field.id], tracking.access.viewIds)
+        : values[field.id];
+      return {
+        id: field.id, label: field.name, numeric: field.dataType === "number",
+        value: value && field.unit ? `${value} ${field.unit}` : value || "—",
+      };
+    });
+    const status = active ? "Active" : "Inactive";
+    return { id, title: label, cells: { name: label, status }, savedFields };
+  });
   return { sections: [{
     id: metricId!,
     columns: [{ key: "name", label: "Name", width: 168, primary: true }, { key: "status", label: "Status", width: 92, status: true }],
-    records: choices.map(({ id, label, active }) => ({ id, title: label, cells: { name: label, status: active ? "Active" : "Inactive" } })),
+    records,
   }] };
 }

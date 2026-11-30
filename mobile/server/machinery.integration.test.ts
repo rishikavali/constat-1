@@ -15,6 +15,7 @@ import type { DailyActivity, MachineryDay, MachineryForm, MachineryRegister, Mac
 import { createMobileApi } from "./node-api";
 import { localStack } from "./local-fixture";
 import { makeMachineryFixture } from "./machinery-fixture";
+import { qaJpeg } from "./qa-document";
 import { MobileSessions } from "./sessions";
 
 test("Machinery Usage and Diesel Log use the website's site data and permissions", { timeout: 120000 }, async t => {
@@ -139,11 +140,16 @@ test("Machinery Usage and Diesel Log use the website's site data and permissions
   await t.test("diesel amounts, historical versions, renamed machines and corrections persist", async () => {
     const draft = await form(north, diesel);
     assert.ok(draft.definition.fields.some(field => field.id === fieldId && field.name === "Fuel slip"));
+    assert.deepEqual(draft.photoSlots?.map(slot => slot.id), ["photo", "billPhoto"]);
     const failed = await put(north, diesel, input(draft, { machineId: hours, litres: "57", costPerLitre: "-1", meterReading: "108" }));
     assert.equal(failed.status, 400);
     assert.equal(failed.data.field, "costPerLitre");
     const fill = input(draft, { machineId: hours, litres: "57", costPerLitre: "103", meterReading: "108",
       notes: "Local machinery QA", [fieldId]: "QA-102" });
+    fill.attachments = [
+      { id: randomUUID(), slot: "photo", mime: "image/jpeg", caption: "Meter photo", base64: qaJpeg },
+      { id: randomUUID(), slot: "billPhoto", mime: "image/jpeg", caption: "Diesel bill photo", base64: qaJpeg },
+    ];
     fuelId = fill.id;
     // Parallel sends of the same draft reconcile the single primary key.
     const saves = await Promise.all([put(north, diesel, fill), put(north, diesel, fill)]);
@@ -166,7 +172,25 @@ test("Machinery Usage and Diesel Log use the website's site data and permissions
     assert.equal(usageDetails.record?.unit, "h");
     assert.deepEqual(usageDetails.details.filter(item => /^(opening|closing)$/.test(item.field.id))
       .map(item => [item.field.unit, item.value]), [["h", "100"], ["h", "108"]]);
+    assert.equal(usageDetails.canEdit, true);
+    const correction = input(usageDetails, { closing: "110" });
+    await assert.rejects(put(north, usage, correction, employee, true), /fetch failed/);
+    const retry = await put(north, usage, correction);
+    assert.equal(retry.status, 200, JSON.stringify(retry.data));
+    assert.equal((await put(north, usage, { ...correction, values: { ...correction.values, closing: "112" } })).status, 409);
+    const usageCorrected = await form(north, usage, hourlyId);
+    assert.equal(usageCorrected.record?.unit, "h");
+    assert.equal(usageCorrected.record?.quantity, 10);
+    assert.equal(usageCorrected.record?.recordedName, "QA Excavator");
     const reopened = await form(north, diesel, fuelId);
+    assert.deepEqual(reopened.attachments?.map(photo => photo.slot), ["photo", "billPhoto"]);
+    for (const photo of reopened.attachments!) {
+      const media = (site: string) => resource(site, `diesel/media?date=${date}&id=${fuelId}&attachment=${photo.id}`);
+      assert.equal((await get<{ base64: string }>(media(north), employee)).base64, qaJpeg);
+      assert.equal((await get<{ base64: string }>(media(north), coAdmin)).base64, qaJpeg);
+      assert.equal((await request(media(south), employee)).status, 404);
+      assert.equal((await request(media(fixture.unassigned), employee)).status, 403);
+    }
     assert.equal(reopened.savedUnit, "Hours");
     assert.equal(reopened.values[fieldId], "QA-102");
     assert.equal(reopened.definition.fields.find(field => field.id === fieldId)?.name, "Fuel slip");
@@ -181,6 +205,7 @@ test("Machinery Usage and Diesel Log use the website's site data and permissions
     assert.equal(final.record?.quantity, 58);
     assert.equal(final.savedUnit, "Hours");
     assert.equal(final.values.notes, "Local machinery QA");
+    assert.deepEqual(final.attachments, reopened.attachments);
     assert.equal((await form(north, diesel, fuelId, coAdmin)).canEdit, false);
     assert.equal((await put(north, diesel, corrected, coAdmin)).status, 403);
   });
