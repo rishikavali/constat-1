@@ -236,6 +236,14 @@ test("day recording preserves operational rules, history and permissions", { tim
     const second = await get<RecordsDay>(history("issues", north, { before: first.next }));
     assert.equal(second.records.at(-1)?.id, olderId);
     assert.ok(second.records.every(row => !first.records.some(firstRow => firstRow.id === row.id)));
+    const sameDay = await ownerClient.from("site_issues").insert({
+      id: "ffffffff" + randomUUID().slice(8), organization_id: fixture.companyId, project_id: north,
+      record_date: date, title: "Earlier issue on the same day", description: "", status: "open",
+    });
+    assert.equal(sameDay.error, null, sameDay.error?.message ?? "");
+    const latest = { ...payload(await form("issues"), { title: "QA latest issue" }), id: "00000000" + randomUUID().slice(8) };
+    assert.equal((await put("issues", latest)).status, 200);
+    assert.equal((await get<RecordsDay>(history("issues"))).records[0].id, latest.id);
     const found = await get<RecordsDay>(history("issues", north, { q: "older calibration" }));
     assert.deepEqual(found.records.map(row => [row.id, row.date]), [[olderId, older]]);
     const range = await get<RecordsDay>(history("issues", north, { from: older, to: middle, recordDate: older }));

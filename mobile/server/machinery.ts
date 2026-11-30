@@ -159,16 +159,16 @@ export async function machineryHistory(client: Client, context: SiteContext, met
   request: HistoryRequest): Promise<MachineryDay> {
   const [config, fleet] = await Promise.all([settings(client, context, metric), machineChoices(client, context, metric)]);
   const machines = new Map(fleet.map(machine => [machine.id, machine]));
-  const page = await historyPage<Stored, MachineryRecord>(request, async window => {
+  const page = await historyPage<Stored & { storedAt: string }, MachineryRecord>(request, async window => {
     const [versioned, legacy] = await Promise.all([
       historyRows(versionedQuery(client, context, metric), window),
       metric === "diesel" ? historyRows(dieselQuery(client, context), window) : [],
     ]);
     return [
-      ...versioned.map(row => ({ source: "versioned" as const, row: versionedEntryFromRow(row), revision: row.updated_at })),
-      ...legacy.map(row => ({ source: "legacy" as const, row, revision: row.updated_at })),
+      ...versioned.map(row => ({ source: "versioned" as const, row: versionedEntryFromRow(row), revision: row.updated_at, storedAt: row.created_at })),
+      ...legacy.map(row => ({ source: "legacy" as const, row, revision: row.updated_at, storedAt: row.created_at })),
     ];
-  }, entry => ({ date: recordDay(entry), id: entry.row.id }), entry => describe(entry, machines), row =>
+  }, entry => ({ date: recordDay(entry), createdAt: entry.storedAt, id: entry.row.id }), entry => describe(entry, machines), row =>
     [row.date, row.name, row.recordedName, row.type, row.unit, row.status, row.opening, row.closing,
       row.quantity?.toString(), row.amount?.toString()]);
   const notice = writeNotice(context, metric, request.recordDay);

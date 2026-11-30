@@ -50,7 +50,7 @@ export type Stored = (
   | { kind: "store"; row: StoreUsage }
   | { kind: "labour"; row: LabourAttendance }
   | { kind: "attendance"; row: RecordFor<"attendance"> }
-) & { revision?: string };
+) & { revision?: string; storedAt?: string };
 export type Legacy = Exclude<Stored, { kind: "versioned" } | { kind: "custom" }>;
 export type RecordFilter = { id: string } | { day: string } | { history: HistoryWindow } | undefined;
 
@@ -70,9 +70,9 @@ function readRecords<Row extends { id: string }>(
 }
 
 function legacyRow<K extends Legacy["kind"], Row extends Extract<Legacy, { kind: K }>["row"]>(
-  kind: K, row: Row, metadata: { updated_at: string; tracking_definition?: unknown; tracking_values?: unknown },
+  kind: K, row: Row, metadata: { created_at: string; updated_at: string; tracking_definition?: unknown; tracking_values?: unknown },
 ) {
-  return { kind, revision: metadata.updated_at, row: { ...row, ...trackingValuesFromRow(metadata) } } as Extract<Legacy, { kind: K }>;
+  return { kind, revision: metadata.updated_at, storedAt: metadata.created_at, row: { ...row, ...trackingValuesFromRow(metadata) } } as Extract<Legacy, { kind: K }>;
 }
 
 export async function storedWorkItems(client: Client, context: SiteContext, definitions: readonly string[], filter?: RecordFilter) {
@@ -85,7 +85,7 @@ export async function storedWorkItems(client: Client, context: SiteContext, defi
     // Exclude removed Work Sheet rows before applying a history page limit.
     return history ? query.or(`parameter_values->>${WORK_REMOVED}.is.null,parameter_values->>${WORK_REMOVED}.neq.Yes`) : query;
   });
-  return data.map(row => ({ kind: "custom" as const, revision: row.updated_at, row: customEntryFromRow(row) }))
+  return data.map(row => ({ kind: "custom" as const, revision: row.updated_at, storedAt: row.created_at, row: customEntryFromRow(row) }))
     .filter(entry => entry.row.values?.[WORK_REMOVED] !== "Yes");
 }
 
@@ -136,7 +136,7 @@ export async function storedRecords(client: Client, context: SiteContext, metric
     return [];
   }
   const [entries, old] = await Promise.all([versioned, legacy()]);
-  return [...entries.map(row => ({ kind: "versioned" as const, revision: row.updated_at, row: versionedEntryFromRow(row) })), ...old];
+  return [...entries.map(row => ({ kind: "versioned" as const, revision: row.updated_at, storedAt: row.created_at, row: versionedEntryFromRow(row) })), ...old];
 }
 
 export async function newStoredKind(client: Client, context: SiteContext, scope: RecordingScope): Promise<Stored["kind"]> {

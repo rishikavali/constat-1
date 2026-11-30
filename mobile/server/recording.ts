@@ -86,7 +86,9 @@ export async function recordsHistory(client: Client, context: SiteContext, metri
   request: HistoryRequest, itemId: string | null): Promise<RecordsDay> {
   const scope = await recordingScope(client, context, metric);
   const { recordDay } = request;
-  const identify = (record: Stored) => ({ id: record.row.id, date: record.row.date });
+  const identify = (record: Stored) => ({
+    id: record.row.id, date: record.row.date, createdAt: record.storedAt ?? record.row.createdAt,
+  });
   const searchFields = (row: ReturnType<typeof listRow>) => [row.title, row.date, row.detail, row.note, row.value, ...Object.values(row.cells)];
   if (scope.metric === "work-log") {
     const byId = new Map(scope.workItems.map(item => [item.definition.id, { ...scope,
