@@ -247,7 +247,8 @@ function Register({ api, site, register, today, initialDay, open, search, setSea
       const readings = record.opening && record.closing ? [record.opening + "–" + record.closing, record.unit].filter(Boolean).join(" ") : "";
       const quantity = measure(record.quantity, record.unit);
       return { title: record.name, note: record.recordedName ? "Recorded as " + record.recordedName : undefined,
-        supporting: [formatDay(record.date), record.type, usage ? readings : quantity].filter(Boolean).join(" · "), icon: trackingRegisterIcon(register),
+        date: formatDay(record.date), supporting: [record.type, usage ? readings : quantity].filter(Boolean).join(" · "),
+        icon: trackingRegisterIcon(register),
         value: usage ? record.quantity === null ? record.status || "—" : quantity : record.amount == null ? "—" : money.format(record.amount) };
     }}
     open={row => open({ id: row.id, date: row.date, editing: false })}

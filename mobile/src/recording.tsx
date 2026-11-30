@@ -63,20 +63,19 @@ function ledgerSummary(data: RecordsDay | undefined, metric: string, row: Record
   const cells = row.cells;
   const firstValue = data?.columns.find(column => column.numeric);
   const primary = data?.columns.find(column => column.primary);
-  const supporting = (text?: string) => [cells.date, text].filter(Boolean).join(" · ");
   const base = {
-    title: (primary && cells[primary.key]) || row.title, supporting: supporting(row.detail),
+    title: (primary && cells[primary.key]) || row.title, date: cells.date, supporting: row.detail,
     value: row.value ?? (firstValue && cells[firstValue.key]), icon: trackingRegisterIcon(metric),
   };
   if (data?.materialMovements) return { ...base, value: cells.type === "Received" && row.value ? "+" + row.value : row.value };
   switch (metric) {
-    case "accounts": return { ...base, supporting: supporting(cells.bill ? "Receipt attached" : undefined),
+    case "accounts": return { ...base, supporting: cells.bill ? "Receipt attached" : undefined,
       value: base.value?.replace(/\.00$/, "") };
-    case "issues": return { ...base, supporting: supporting([cells.assignedTo, cells.due && "Due " + cells.due].filter(Boolean).join(" · ")),
+    case "issues": return { ...base, supporting: [cells.assignedTo, cells.due && "Due " + cells.due].filter(Boolean).join(" · "),
       value: cells.status, status: true };
     case "stores": return { ...base, status: true };
-    case "attendance": return { ...base, supporting: supporting(cells.notes), status: true };
-    case "daily-work-notes": return { ...base, title: row.detail || row.title, supporting: cells.date, value: cells.photos };
+    case "attendance": return { ...base, supporting: cells.notes, status: true };
+    case "daily-work-notes": return { ...base, title: row.detail || row.title, supporting: undefined, value: cells.photos };
     default: return base;
   }
 }

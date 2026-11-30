@@ -1,12 +1,13 @@
-import { useState } from "react";
-import { Keyboard, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { useState, type ComponentRef, type RefObject } from "react";
+import { Keyboard, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { BlurTargetView, BlurView } from "expo-blur";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, List, ListFilter, LockKeyhole, Pin, PinOff, UserRound } from "lucide-react-native";
 import type { Metric, MetricGroup, Site } from "../shared/contracts";
 import { usePinnedRegisters } from "./pinned-registers";
 import { RegisterSearch } from "./register";
 import { trackingRegisterIcon } from "./tracking-icons";
 import { font } from "./typography";
-import { Button, Copy, Failure, Group, Loading, Page, ReadFailure, SearchInput, Sheet, Title, type PullRefresh, ui, useSelectionFeedback, useTheme } from "./ui";
+import { Button, Copy, Failure, Group, Loading, Page, ReadFailure, SearchInput, Sheet, Title, type PullRefresh, ui, useReduceTransparency, useSelectionFeedback, useTheme } from "./ui";
 
 export type Section = "on-site" | "registers" | "account";
 
@@ -16,17 +17,29 @@ const tabs = [
   { id: "account", label: "Account", icon: UserRound, testID: "account-open" },
 ] as const;
 
-export function SectionTabs({ active, select, disabled }: {
+const androidDockBlur = Platform.OS === "android" && Number(Platform.Version) >= 31;
+export const DockBackdrop = androidDockBlur ? BlurTargetView : View;
+
+export function SectionTabs({ active, select, disabled, backdrop }: {
   active: Section; select?: (section: Section) => void; disabled?: boolean;
+  backdrop?: RefObject<ComponentRef<typeof View> | null>;
 }) {
   const color = useTheme();
-  return <View accessibilityRole="tablist" style={[styles.tabs, ui.raised, { borderColor: color.line, backgroundColor: color.surface }]}>
+  const reduceTransparency = useReduceTransparency();
+  const glass = !!backdrop && (Platform.OS === "ios" ? !reduceTransparency : androidDockBlur);
+  const selection = glass ? color.dockSelection : color.tab;
+  return <View accessibilityRole="tablist" style={[styles.tabs,
+    { borderColor: glass ? color.chromeEdge : color.line, backgroundColor: glass ? "transparent" : color.surface }]}>
+    {glass && <BlurView pointerEvents="none" aria-hidden style={styles.dockBlur} blurTarget={androidDockBlur ? backdrop : undefined}
+      blurMethod="dimezisBlurViewSdk31Plus" intensity={58} tint={color.mode === "dark" ? "systemThinMaterialDark" : "systemThinMaterialLight"}>
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: color.dockWash }]} />
+    </BlurView>}
     {tabs.map(({ id, label, icon: Icon, testID }) => {
       const selected = id === active;
       const ink = selected ? color.text : color.muted;
       return <Pressable key={id} testID={testID} accessibilityRole="tab" accessibilityLabel={label}
         disabled={disabled} accessibilityState={{ selected, disabled }} onPress={() => { Keyboard.dismiss(); select?.(id); }}
-        style={({ pressed }) => [styles.tab, { backgroundColor: pressed || selected ? color.tab : "transparent" }]}>
+        style={({ pressed }) => [styles.tab, { backgroundColor: pressed ? color.hover : selected ? selection : "transparent" }]}>
         <Icon size={18} color={ink} strokeWidth={1.75} />
         <Text style={[styles.tabLabel, { color: ink }]}>{label}</Text>
       </Pressable>;
@@ -185,7 +198,9 @@ export function RegisterDirectory({ active, groups, loading, error, reload, pull
 }
 
 const styles = StyleSheet.create({
-  tabs: { flexDirection: "row", borderWidth: StyleSheet.hairlineWidth, padding: 4, borderRadius: 24 },
+  tabs: { flexDirection: "row", borderWidth: StyleSheet.hairlineWidth, padding: 4, borderRadius: 24,
+    boxShadow: "0 3px 12px rgba(0, 0, 0, 0.12)" },
+  dockBlur: { ...StyleSheet.absoluteFill, borderRadius: 24, overflow: "hidden" },
   tab: { flex: 1, minWidth: 44, minHeight: 49, alignItems: "center", justifyContent: "center", borderRadius: 19, gap: 2, paddingVertical: 4 },
   tabLabel: { ...font.medium, fontSize: 11, lineHeight: 15, textAlign: "center" },
   back: { minHeight: 44, minWidth: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },

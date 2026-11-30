@@ -15,6 +15,7 @@ export const palettes = {
     background: "#ececec", pale: "#e6e6e6", surface: "#f6f6f6", text: "#151515", muted: "#4e4e50",
     subtle: "#646467", line: "#dbdbdd", frame: "#c9c9cc", soft: "#e7e7e8", hover: "#e9e9ea",
     chrome: "#f7f7f7e8", chromeEdge: "#ffffff", tab: "#e7e7e8",
+    dockWash: "#f6f6f6b3", dockSelection: "#15151512",
     action: "#111214", actionText: "#ffffff", selected: "#000000", selectedText: "#ffffff", selectedBorder: "transparent",
     focus: "#525760", error: "#a33232", backdrop: "#0007",
     active: { text: "#145b32", background: "#e5f5e9", border: "#75bd8b", dot: "#19834a" },
@@ -26,6 +27,7 @@ export const palettes = {
     background: "#151515", pale: "#202020", surface: "#222222", text: "#f5f5f5", muted: "#c4c4c4",
     subtle: "#a7a7a7", line: "#3b3b3b", frame: "#555555", soft: "#282828", hover: "#303030",
     chrome: "#2b2b2bed", chromeEdge: "#464646", tab: "#414141",
+    dockWash: "#222222b3", dockSelection: "#ffffff20",
     action: "#f6f6f6", actionText: "#151515", selected: "#2a2a2a", selectedText: "#f6f6f6", selectedBorder: "#565656",
     focus: "#eeeeee", error: "#ffaaaa", backdrop: "#0009",
     active: { text: "#7ce0a0", background: "#0e281b", border: "#286b45", dot: "#73d997" },
@@ -43,6 +45,8 @@ export const KeyboardShown = createContext(false);
 type RecordAction = { label: string; open: () => void; testID?: string };
 
 const NativeSettings = createContext({ reduceMotion: true, reduceTransparency: true });
+export const useReduceTransparency = () => useContext(NativeSettings).reduceTransparency;
+
 export function NativePreferences({ children }: { children: ReactNode }) {
   const [reduceMotion, motion] = useState(true);
   const [reduceTransparency, transparency] = useState(true);

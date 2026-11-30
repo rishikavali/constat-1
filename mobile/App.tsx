@@ -15,7 +15,7 @@ import { EntryTop } from "./src/entry-form";
 import { Machinery, type MachineryEntry } from "./src/machinery";
 import { Brand } from "./src/brand";
 import { SiteJournal } from "./src/journal";
-import { RegisterDirectory, SectionTabs, SiteHeader, SitePicker, type Section } from "./src/navigation";
+import { DockBackdrop, RegisterDirectory, SectionTabs, SiteHeader, SitePicker, type Section } from "./src/navigation";
 import { OnSite } from "./src/operations";
 import { QuickRecord } from "./src/quick-record";
 import { ReferenceList } from "./src/reference-register";
@@ -173,6 +173,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   const [quick, setQuick] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(0);
   const [dockHeight, setDockHeight] = useState(64);
+  const dockBackdrop = useRef<ComponentRef<typeof View>>(null);
   const [keyboard, setKeyboard] = useState(false);
   const [attendanceEditing, setAttendanceEditing] = useState<BrowseTab>();
   const attendanceBack = useRef<Partial<Record<BrowseTab, (() => void) | null>>>({});
@@ -457,7 +458,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
         backID={reviewing ? "record-detail-close" : undefined}
         detailTitle={reviewing && detail.metric === "accounts" ? "Daily Expenses" : undefined} />
     </View>}
-    <View style={ui.fill}>
+    <DockBackdrop ref={dockBackdrop} style={ui.fill}>
       {!access.ready && section !== "account" && <Page header={editing ? <EntryTop close={back} /> : undefined}>
         <Title>{editing ? "Unfinished entry" : section === "registers" ? "Registers" : "On site"}</Title>
         {access.error ? <Failure message={access.error} retry={access.retry} /> : <LoadingOutline label="Checking site access…" />}
@@ -467,10 +468,10 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
         <Account profile={workspace.profile} role={access.ready ? site?.role : undefined} appearance={appearance}
           setAppearance={setAppearance} signOut={() => navigate(signOut)} />
       </SiteContentReady.Provider></ScreenLayer>}
-    </View>
+    </DockBackdrop>
     {!editing && !keyboard && <View pointerEvents="box-none" onLayout={event => setDockHeight(event.nativeEvent.layout.height + 9)}
       style={[ui.floatingInsets, { position: "absolute", bottom: 9 }]}>
-      <SectionTabs active={section} select={selectSection} />
+      <SectionTabs active={section} select={selectSection} backdrop={access.ready || section === "account" ? dockBackdrop : undefined} />
     </View>}
     {quick && site && canQuickRecord && <QuickRecord api={api} site={site} day={day} close={() => setQuick(false)} record={startRecord} />}
     {selectingSite && <SitePicker current={site} sites={workspace.sites} close={() => setSelectingSite(false)} {...siteList}
