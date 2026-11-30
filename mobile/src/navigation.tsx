@@ -167,19 +167,12 @@ export function RegisterDirectory({ active, groups, loading, error, retry, openM
     {error && <Failure message={error} retry={retry} />}
     {!managing && pins.error && <Copy small tone="error">{pins.error}</Copy>}
     {groups && !rows.length && <Copy tone="muted">{search.trim() || pinnedOnly ? "No matching registers." : "No tracking access assigned."}</Copy>}
-    {!!rows.length && <Group raised style={{ paddingHorizontal: 12 }}>
-      {rows.map((metric, index) => {
-        const MetricIcon = trackingRegisterIcon(metric.id);
-        return <Pressable key={metric.id} testID={"navigation-metric-" + metric.id} accessibilityRole="button"
-          accessibilityState={{ selected: metric.id === active }}
-          onPress={() => { Keyboard.dismiss(); openMetric(metric); }}
-          style={({ pressed }) => [ui.row, styles.register, index > 0 && ui.rule,
-            { borderColor: color.line, backgroundColor: pressed ? color.hover : "transparent" }]}>
-          <MetricIcon size={26} color={color.text} />
-          <Text style={[ui.copy, font.semibold, { flex: 1, fontSize: 17, lineHeight: 23, color: color.text }]}>{metric.name}</Text>
-          <ChevronRight size={16} color={color.muted} />
-        </Pressable>;
-      })}
+    {!!rows.length && <Group raised style={{ paddingHorizontal: 14, gap: 3 }}>
+      {rows.map((metric, index) => <View key={metric.id} style={[index > 0 && ui.rule, { borderColor: color.line }]}>
+        <Button testID={"navigation-metric-" + metric.id} label={metric.name} icon={trackingRegisterIcon(metric.id)}
+          kind="text" leading trailingIcon={ChevronRight} selected={metric.id === active}
+          onPress={() => { Keyboard.dismiss(); openMetric(metric); }} />
+      </View>)}
     </Group>}
     {filtering && <Sheet title="Register groups" close={() => setFiltering(false)}>
       <Button testID="register-group-all" label="All groups" selected={!selectedGroup && !pinnedOnly} onPress={() => chooseGroup("")} />
@@ -211,5 +204,4 @@ const styles = StyleSheet.create({
   siteNames: { flex: 1, minWidth: 0, gap: 1 },
   wordmark: { ...font.bold, fontSize: 20, lineHeight: 24, letterSpacing: -0.5 },
   siteOption: { minHeight: 56, paddingVertical: 8, paddingHorizontal: 10, borderBottomWidth: 1 },
-  register: { minHeight: 56, gap: 14, paddingVertical: 11, paddingHorizontal: 5, borderRadius: 6 },
 });
