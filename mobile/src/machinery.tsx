@@ -159,18 +159,12 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
   const localError = !!fieldError && (fieldError === "date" || fieldError === "unit" && manualUnit ||
     fieldError === "machineId" && form.machineField || fields.some(field => field.id === fieldError) ||
     form.photoSlots?.some(slot => slot.id === fieldError));
-  const hasFeedback = recovery.storageWarning || recovery.pending && !saving || error && !localError;
   return <EntryPage fields={fields} error={localError ? error : undefined} errorField={fieldError} contextTitle={usage ? "Machinery Usage" : "Diesel Log"}
     close={cancel} siteName={site.name} heading={form.record ? usage ? "Edit usage" : "Edit diesel entry" : usage ? "Record usage" : "Record diesel"}
     footer={<FormActions save={() => save(false)} saveAnother={form.record ? undefined : () => save(true)} busy={saving}
     label={form.record ? "Save changes" : usage ? "Save usage" : "Save diesel"}
     disabled={!!preparingPhoto || form.machineField && !form.machines.length && !originalMachine}
-    draftSaved={dirty && !recovery.pending && !saving ? recovery.savedLocally : undefined}
-    feedback={hasFeedback ? <>
-      {recovery.storageWarning && recovery.storageWarning !== error?.message && <Copy tone="error">{recovery.storageWarning}</Copy>}
-      {recovery.pending && !saving && <Copy small tone="muted">The last save may have gone through. Tap Save to check and retry.</Copy>}
-      {error && !localError && <Copy tone="error">{error.message}</Copy>}
-    </> : undefined} />}>
+    draft={recovery} dirty={dirty} error={error?.message} errorShownAtField={localError} />}>
     {entry.afterSave && <SavedFeedback />}
     <Group style={{ gap: 10, padding: 12 }}>
       <EntryDate inline day={date} today={today} minimum={form.minimumDay} disabled={busy} editable={form.allowDateChange}
@@ -258,7 +252,7 @@ function Register({ api, site, register, today, initialDay, open, search, setSea
     }}
     open={row => open({ id: row.id, date: row.date, editing: false })}
     header={<>
-      <RegisterHeader title={data?.label ?? (usage ? "Machinery Usage" : "Diesel Log")} metric={register} description={historySubtitle(range)}
+      <RegisterHeader title={data?.label ?? (usage ? "Machinery Usage" : "Diesel Log")} description={historySubtitle(range)}
         control={<HistoryFilter range={range} today={today} minimum={site.earliestDay} change={setRange} />} />
       {loading && <Loading label="Loading records…" />}
       <ReadFailure {...result} />

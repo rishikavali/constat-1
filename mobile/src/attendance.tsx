@@ -169,16 +169,10 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, leave, o
     setSaveError("");
   }
 
-  const hasFeedback = recovery.storageWarning || recovery.pending && !busy || saveError;
   const editor = showingEditor && <EntryPage error={validation}
     fields={rows.flatMap(row => markFor(row) ? row.definition.fields.map(field => ({ ...field, id: fieldKey(row, field.id) })) : [])}
     footer={<FormActions cancel={cancel} save={() => void save()} label="Save attendance" busy={busy} disabled={needsReview || saveBlocked}
-      draftSaved={dirty && !recovery.pending && !busy ? recovery.savedLocally : undefined}
-      feedback={hasFeedback ? <>
-        {recovery.storageWarning && recovery.storageWarning !== saveError && <Copy tone="error">{recovery.storageWarning}</Copy>}
-        {recovery.pending && !busy && <Copy small tone="muted">The last save may have gone through. Tap Save to check and retry.</Copy>}
-        {saveError && <Copy tone="error">{saveError}</Copy>}
-      </> : undefined} />}>
+      draft={recovery} dirty={dirty} error={saveError} />}>
       <View style={[ui.row, { marginLeft: -8, gap: 2 }]}>
         <BackButton back={cancel} />
         <View style={ui.fill}>
@@ -260,7 +254,7 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, leave, o
   return <View style={ui.fill}>
     <ScreenLayer hidden={showingEditor}>
     <Page search={sheet && <RegisterSearch value={search} change={setSearch} label="Search attendance" />}>
-    <RegisterHeader title={sheet?.label ?? "Daily Attendance"} metric="attendance"
+    <RegisterHeader title={sheet?.label ?? "Daily Attendance"}
       control={!editing && sheet?.canEdit && !!sheet.revision && rows.length > 0 &&
         <Button kind="primary" icon={Plus} label={marked ? "Edit attendance" : "Mark attendance"}
           onPress={() => begin(sheet)} />} />

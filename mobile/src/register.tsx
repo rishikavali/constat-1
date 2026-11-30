@@ -10,7 +10,7 @@ import { font } from "./typography";
 import { Button, Copy, Failure, Group, Loading, PageLayout, SearchInput, Title, ui, useTheme } from "./ui";
 
 export function RegisterHeader({ title, description, control }: {
-  title: string; metric: string; description?: string; control?: ReactNode;
+  title: string; description?: string; control?: ReactNode;
 }) {
   const { width, fontScale } = useWindowDimensions();
   const stackControl = !!control && width / fontScale < 270;

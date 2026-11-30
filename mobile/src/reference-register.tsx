@@ -19,7 +19,7 @@ export function ReferenceList({ api, site, metric, controls, refresh }: {
   return <Page pullRefresh={result} search={result.data && <RegisterSearch value={search} change={setSearch} label={
     machines ? "Search machines" : employees ? "Search employees" : metric.id === "stores" ? "Search inventory" : "Search records"
   } />}>
-    <RegisterHeader title={metric.name} metric={metric.id} description={metric.id === "stores" ? "Inventory" : "Reference list"} />
+    <RegisterHeader title={metric.name} description={metric.id === "stores" ? "Inventory" : "Reference list"} />
     {controls}
     {site.readOnly && <Notice>This site is read-only. Saved records are available.</Notice>}
     {result.loading && <Loading label="Loading the reference list…" />}

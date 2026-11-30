@@ -6,6 +6,7 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Plus, Search, X, type LucideIcon } from "lucide-react-native";
+import type { useLocalDraft } from "./draft";
 import { font } from "./typography";
 
 export const palettes = {
@@ -188,18 +189,27 @@ export function FieldLabel({ children, required }: { children: ReactNode; requir
   return <Text style={[ui.label, font.semibold, { color: color.text }]}>{children}{required && <Text style={{ color: color.subtle }}> *</Text>}</Text>;
 }
 
-export function FormActions({ cancel, save, saveAnother, label, busy, disabled, feedback, draftSaved }: {
+export function FormActions({ cancel, save, saveAnother, label, busy, disabled, draft, dirty, error, errorShownAtField }: {
   cancel?: () => void; save: () => void; saveAnother?: () => void;
-  label: string; busy?: boolean; disabled?: boolean; feedback?: ReactNode; draftSaved?: boolean;
+  label: string; busy: boolean; disabled?: boolean;
+  draft: Pick<ReturnType<typeof useLocalDraft>, "savedLocally" | "storageWarning" | "pending">;
+  dirty: boolean; error?: string; errorShownAtField?: boolean;
 }) {
   const color = useTheme();
   const keyboard = useContext(KeyboardShown);
+  const { savedLocally, storageWarning, pending } = draft;
+  const showSaveError = error && !errorShownAtField;
+  const hasFeedback = storageWarning || pending && !busy || showSaveError;
   return <View style={{
     backgroundColor: color.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, gap: 6,
     paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8,
   }}>
-    {draftSaved !== undefined && <Copy small tone="muted">{draftSaved ? "Draft saved on this device" : "Unsaved draft"}</Copy>}
-    {feedback && <View accessibilityLiveRegion="polite">{feedback}</View>}
+    {dirty && !pending && !busy && <Copy small tone="muted">{savedLocally ? "Draft saved on this device" : "Unsaved draft"}</Copy>}
+    {hasFeedback ? <View accessibilityLiveRegion="polite">
+      {storageWarning && storageWarning !== error && <Copy tone="error">{storageWarning}</Copy>}
+      {pending && !busy && <Copy small tone="muted">The last save may have gone through. Tap Save to check and retry.</Copy>}
+      {showSaveError && <Copy tone="error">{error}</Copy>}
+    </View> : undefined}
     <View style={ui.row}>
       {cancel && <Button testID="entry-cancel" label="Cancel" kind="text" onPress={cancel} disabled={busy} />}
       <Button testID="entry-submit" label={busy ? "Saving…" : label} kind="primary" flex onPress={save}

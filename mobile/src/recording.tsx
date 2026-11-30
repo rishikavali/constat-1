@@ -117,7 +117,7 @@ function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay
       summary={row => ledgerSummary(data, metric, row)}
       open={record => open({ id: record.id, date: record.date, metric: record.metric, editing: false })}
       header={<>
-        <RegisterHeader title={data?.label ?? label ?? "Records"} metric={metric}
+        <RegisterHeader title={data?.label ?? label ?? "Records"}
           description={historySubtitle(range) ?? (metric.startsWith("custom:") ? data?.description : undefined)}
           control={<HistoryFilter range={range} today={today} minimum={site.earliestDay} change={setRange} />} />
         {controls}
@@ -264,20 +264,13 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
   const visible = form.definition.fields.filter(field => !field.showIf || values[field.showIf.id] === field.showIf.value);
   const localError = !!error?.field && (error.field === "date" || error.field === "attachments" && !!form.attachmentMode ||
     visible.some(field => field.id === error.field));
-  const hasFeedback = recovery.storageWarning || recovery.pending && !saving || error && !localError;
   return <EntryPage fields={visible} contextTitle={metric === "work-log" ? "Work Sheet" : form.label} error={localError ? error : undefined} siteName={site.name} close={back}
     heading={entry.id ? metric === "accounts" ? "Edit expense" : form.label : metric === "accounts" ? "New expense" :
       metric === "stores" ? "Record usage" : metric === "work-log" ? "Record work" : metric === "issues" ? "Report issue" : form.label}
     footer={<FormActions save={() => save(false)} saveAnother={repeatable ? () => save(true) : undefined}
     label={entry.id ? "Save changes" : metric === "accounts" ? "Save expense" : metric === "work-log" ? "Save record"
       : metric === "stores" ? "Save usage" : "Save entry"}
-    busy={saving} disabled={preparing}
-    draftSaved={dirty && !recovery.pending && !saving ? recovery.savedLocally : undefined}
-    feedback={hasFeedback ? <>
-      {recovery.storageWarning && recovery.storageWarning !== error?.message && <Copy tone="error">{recovery.storageWarning}</Copy>}
-      {recovery.pending && !saving && <Copy small tone="muted">The last save may have gone through. Tap Save to check and retry.</Copy>}
-      {error && !localError && <Copy tone="error">{error.message}</Copy>}
-    </> : undefined} />}>
+    busy={saving} disabled={preparing} draft={recovery} dirty={dirty} error={error?.message} errorShownAtField={localError} />}>
     {entry.afterSave && <SavedFeedback />}
     <Group raised style={{ gap: 6, paddingHorizontal: 14, paddingVertical: 9 }}>
       <EntryDate inline day={date} today={today} minimum={form.minimumDay} disabled={disabled} editable={form.allowDateChange}
