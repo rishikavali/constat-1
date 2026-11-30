@@ -299,9 +299,12 @@ function EntryView(props: Context & {
       <DetailLine label={usage ? "Usage" : "Diesel filled"} numeric={record.quantity !== null}
         value={record.quantity === null ? record.status ?? "—" : measure(record.quantity, record.unit)} />
       {record.amount != null && <DetailLine label="Total amount" value={money.format(record.amount)} numeric />}
-      {data.details.filter(({ field }) => usage || field.id !== "litres").map(({ field, value }) =>
-        <DetailLine key={field.id} label={field.name + (field.unit ? " (" + field.unit + ")" : "")}
-          value={displayField(field, value)} numeric={field.dataType === "number"} />)}
+      {data.details.filter(({ field }) => usage || field.id !== "litres").map(({ field, value }) => {
+        const name = field.id === "costPerLitre" && field.name === "Cost per litre (₹)" && field.unit.startsWith("₹")
+          ? "Cost per litre" : field.name;
+        return <DetailLine key={field.id} label={name + (field.unit ? " (" + field.unit + ")" : "")}
+          value={displayField(field, value)} numeric={field.dataType === "number"} />;
+      })}
       {!!data.attachments?.length && <SavedAttachments api={api} basePath={api.sitePath(site.id, "diesel/media", day) +
         "&id=" + encodeURIComponent(record.id)} attachments={data.attachments} />}
       {data.notice && <Copy tone="muted">{data.notice}</Copy>}
