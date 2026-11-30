@@ -261,10 +261,25 @@ function FloatingRecordButton({ label, open, testID = "register-add" }: RecordAc
   </Pressable>;
 }
 
-export function Page({ children, header, footer, search, recordAction, pullRefresh, pale = false, keyboardOffset = 0, scrollRef, ...scrollProps }: ScrollViewProps & {
-  children: ReactNode; header?: ReactNode; footer?: ReactNode; search?: ReactNode; recordAction?: RecordAction;
-  pullRefresh?: PullRefresh; pale?: boolean; scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
-  keyboardOffset?: number;
+type PageChrome = {
+  header?: ReactNode; footer?: ReactNode; search?: ReactNode; recordAction?: RecordAction;
+  pullRefresh?: PullRefresh; pale?: boolean; keyboardOffset?: number;
+};
+
+export function Page({ children, scrollRef, header, footer, search, recordAction, pullRefresh, pale, keyboardOffset, ...scrollProps }: ScrollViewProps & PageChrome & {
+  children: ReactNode; scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+}) {
+  return <PageLayout {...{ header, footer, search, recordAction, pullRefresh, pale, keyboardOffset }}
+    contentContainerStyle={scrollProps.contentContainerStyle}>
+    {layout => <ScrollView {...scrollProps} ref={scrollRef} style={ui.fill}
+      refreshControl={layout.refreshControl ?? scrollProps.refreshControl} contentContainerStyle={layout.contentContainerStyle}
+      keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">{children}</ScrollView>}
+  </PageLayout>;
+}
+
+export function PageLayout({ children, header, footer, search, recordAction, pullRefresh, pale, keyboardOffset = 0, contentContainerStyle }: PageChrome & {
+  contentContainerStyle?: ScrollViewProps["contentContainerStyle"];
+  children: (layout: Pick<ScrollViewProps, "contentContainerStyle" | "refreshControl">) => ReactNode;
 }) {
   const color = useTheme();
   const { top } = useSafeAreaInsets();
@@ -280,10 +295,10 @@ export function Page({ children, header, footer, search, recordAction, pullRefre
     behavior="padding" keyboardVerticalOffset={top + headerHeight + keyboardOffset}>
     <View style={ui.fill}>
       {header}
-      <ScrollView {...scrollProps} ref={scrollRef} style={ui.fill}
-        refreshControl={pullRefresh ? refreshControl(pullRefresh, color) : scrollProps.refreshControl}
-        contentContainerStyle={[ui.body, scrollProps.contentContainerStyle, clearance > 0 && { paddingBottom: 18 + clearance }]}
-        keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">{children}</ScrollView>
+      {children({
+        refreshControl: pullRefresh ? refreshControl(pullRefresh, color) : undefined,
+        contentContainerStyle: [ui.body, contentContainerStyle, clearance > 0 && { paddingBottom: 18 + clearance }],
+      })}
       {hasControls && <View pointerEvents="box-none" onLayout={event => setControlsHeight(event.nativeEvent.layout.height)}
         style={[ui.row, ui.floatingInsets, { position: "absolute", bottom: controlsBottom, alignItems: "flex-end", justifyContent: "flex-end", gap: 12 }]}>
         {search && <View style={{ flex: 1, minWidth: 0 }}>{search}</View>}

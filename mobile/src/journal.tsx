@@ -39,13 +39,13 @@ export function JournalCard({ api, site, entry, today, showPhoto, open }: {
 const journalPage = (data: JournalPage) => ({ records: data.entries, next: data.before });
 const viewability = { itemVisiblePercentThreshold: 22 };
 
-export function SiteJournal({ api, site, today, enabled, refresh, open }: {
-  api: MobileApi; site: Site; today: string; enabled: boolean; refresh: number; open: (entry: JournalEntry) => void;
+export function SiteJournal({ api, site, today, enabled, active, refresh, open }: {
+  api: MobileApi; site: Site; today: string; enabled: boolean; active: boolean; refresh: number; open: (entry: JournalEntry) => void;
 }) {
   const color = useTheme();
   const dock = useContext(DockSpace);
   const path = api.sitePath(site.id, "journal");
-  const result = usePagedResource(api, path, refresh, enabled, journalPage);
+  const result = usePagedResource(api, path, refresh, enabled, journalPage, { active });
   const [visible, setVisible] = useState<Set<string>>(() => new Set());
   const onVisible = useCallback(({ viewableItems }: { viewableItems: { item: JournalEntry }[] }) => {
     setVisible(new Set(viewableItems.map(token => token.item.id)));
@@ -53,7 +53,7 @@ export function SiteJournal({ api, site, today, enabled, refresh, open }: {
   return <FlatList testID="site-journal-list" data={result.records} style={{ backgroundColor: color.background }}
     contentContainerStyle={{ padding: 16, paddingBottom: 18 + dock, gap: 12 }} keyExtractor={entry => entry.id}
     initialNumToRender={4} maxToRenderPerBatch={4} windowSize={5}
-    refreshControl={enabled ? refreshControl(result, color) : undefined}
+    refreshControl={active ? refreshControl(result, color) : undefined}
     onViewableItemsChanged={onVisible} viewabilityConfig={viewability}
     onEndReached={() => { if (!result.pageError) result.loadMore(); }} onEndReachedThreshold={0.5}
     ListHeaderComponent={<View style={ui.stack}>
@@ -66,5 +66,5 @@ export function SiteJournal({ api, site, today, enabled, refresh, open }: {
       result.more ? <Button testID="journal-more" label={result.loadingMore ? "Loading earlier entries…" : "Load earlier entries"}
         onPress={result.loadMore} disabled={result.loadingMore || result.refreshing} /> : undefined}
     renderItem={({ item }) => <JournalCard api={api} site={site} entry={item} today={today}
-      showPhoto={enabled && visible.has(item.id)} open={() => open(item)} />} />;
+      showPhoto={active && visible.has(item.id)} open={() => open(item)} />} />;
 }

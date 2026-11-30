@@ -149,7 +149,7 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, leave, o
     return () => onEditing(false);
   }, [onEditing, showingEditor]);
   useEffect(() => {
-    registerBack(showingEditor ? cancel : null);
+    registerBack(showingEditor ? closeEditor : null);
     return () => registerBack(null);
   });
 

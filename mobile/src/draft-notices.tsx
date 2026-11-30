@@ -11,15 +11,17 @@ import { Button, Copy, Title, ui, useTheme } from "./ui";
 
 export type DraftLaunch = { draft: LocalDraft; saved: boolean };
 
-export function DraftNotices({ api, sites, store, open, compact, heading }: {
+export function DraftNotices({ api, sites, store, open, compact, heading, refresh = 0, active = true }: {
   api: MobileApi; sites: Site[]; store: DraftStorage; open: (launch: DraftLaunch) => void;
-  compact?: boolean; heading?: ReactNode;
+  compact?: boolean; heading?: ReactNode; refresh?: number; active?: boolean;
 }) {
   const color = useTheme();
   const [items, setItems] = useState<DraftSummary[]>([]);
   const [warning, setWarning] = useState("");
   const [working, setWorking] = useState("");
   const mounted = useRef(false);
+  const visible = useRef(active);
+  useEffect(() => { visible.current = active; }, [active]);
 
   useEffect(() => {
     mounted.current = true;
@@ -37,7 +39,7 @@ export function DraftNotices({ api, sites, store, open, compact, heading }: {
       if (!controller.signal.aborted) setWarning("Couldn’t check for unfinished entries on this device.");
     });
     return () => { mounted.current = false; controller.abort(); };
-  }, [api, sites, store]);
+  }, [api, sites, store, refresh]);
 
   async function resume(item: DraftSummary) {
     setWorking(item.key);
@@ -53,7 +55,7 @@ export function DraftNotices({ api, sites, store, open, compact, heading }: {
           : draftEntryPath(api, draft, draft.date, draft.id));
         await store.remove(draft.key);
       }
-      if (!mounted.current) return;
+      if (!mounted.current || !visible.current) return;
       open({ draft, saved: !!saved });
     } catch (error) {
       if (mounted.current) setWarning(errorMessage(error));

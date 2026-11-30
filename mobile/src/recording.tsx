@@ -13,7 +13,7 @@ import { EntryPage, EntryTop, SavedFeedback } from "./entry-form";
 import { FieldInput, displayField, OptionSheet } from "./fields";
 import { AttachmentEditor, pickAttachment, SavedAttachments, type AttachmentSource } from "./recording-media";
 import { ReferenceList } from "./reference-register";
-import { DetailLine, HistoryCount, HistoryPaging, historySubtitle, RegisterHeader, RegisterLedger, RegisterSearch } from "./register";
+import { DetailLine, HistoryList, historySubtitle, RegisterHeader, RegisterSearch } from "./register";
 import { useRegisterHistory } from "./register-history";
 import { trackingRegisterIcon } from "./tracking-icons";
 import { font } from "./typography";
@@ -27,7 +27,7 @@ export type RecordingEntry = EntryLink & { draft?: EntryDraft };
 type Props = Context & {
   metric: string; label?: string; entry?: RecordingEntry; chooseWorkItem?: "new" | "another"; nextWorkDay?: string; refresh?: number;
   initialWorkItem?: { id: string; label: string };
-  open: (entry: RecordingEntry) => void; openAttendanceDay?: (day: string) => void; suspended?: boolean;
+  open: (entry: RecordingEntry) => void; openAttendanceDay?: (day: string) => void; suspended?: boolean; authorized: boolean;
   onSaved: (id: string, date: string, metric: string, another: boolean) => void;
   store: DraftStorage; onGuard: FormGuard; back: () => void; openJournal?: () => void;
 };
@@ -59,16 +59,16 @@ export function Recording(props: Props) {
   </View>;
 }
 
-function ledgerSummary(data: RecordsDay, metric: string, row: RecordRow) {
+function ledgerSummary(data: RecordsDay | undefined, metric: string, row: RecordRow) {
   const cells = row.cells;
-  const firstValue = data.columns.find(column => column.numeric);
-  const primary = data.columns.find(column => column.primary);
+  const firstValue = data?.columns.find(column => column.numeric);
+  const primary = data?.columns.find(column => column.primary);
   const supporting = (text?: string) => [cells.date, text].filter(Boolean).join(" · ");
   const base = {
     title: (primary && cells[primary.key]) || row.title, supporting: supporting(row.detail),
     value: row.value ?? (firstValue && cells[firstValue.key]), icon: trackingRegisterIcon(metric),
   };
-  if (data.materialMovements) return { ...base, value: cells.type === "Received" && row.value ? "+" + row.value : row.value };
+  if (data?.materialMovements) return { ...base, value: cells.type === "Received" && row.value ? "+" + row.value : row.value };
   switch (metric) {
     case "accounts": return { ...base, supporting: supporting(cells.bill ? "Receipt attached" : undefined),
       value: base.value?.replace(/\.00$/, "") };
@@ -82,7 +82,7 @@ function ledgerSummary(data: RecordsDay, metric: string, row: RecordRow) {
 }
 
 function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay, refresh, open, search, setSearch, openJournal, workItem, clearItem,
-  controls, range, setRange, openAttendanceDay, visible }: Props & {
+  controls, range, setRange, openAttendanceDay, visible, authorized }: Props & {
   search: string; setSearch: (value: string) => void; workItem?: Props["initialWorkItem"]; clearItem: () => void; controls?: ReactNode;
   range?: HistoryRange; setRange: (range?: HistoryRange) => void; visible: boolean;
 }) {
@@ -92,8 +92,8 @@ function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay
   const recordDay = (chooseDirect ? nextWorkDay : undefined) ?? (range && range.from === range.to ? range.from : today);
   const base = api.sitePath(site.id, "records") + "?view=history&metric=" + encodeURIComponent(metric) +
     (workItem ? "&item=" + encodeURIComponent(workItem.id) : "");
-  const result = useRegisterHistory<RecordRow, RecordsDay>(api, base, range, recordDay, search, refresh, visible);
-  const { data, records } = result;
+  const result = useRegisterHistory<RecordRow, RecordsDay>(api, base, range, recordDay, search, refresh, authorized, visible);
+  const { data } = result;
   const create = (target: string, movement?: MaterialMovement) => {
     setChoosing(false);
     open({ metric: target, date: recordDay, editing: true, movement });
@@ -109,28 +109,28 @@ function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay
   const searchLabel = metric === "accounts" ? "Search expenses" : metric === "issues" ? "Search issues"
     : metric === "stores" ? "Search items" : metric === "work-log" ? "Search work items"
       : metric === "attendance" ? "Search attendance" : "Search entries";
-  return <Page search={<RegisterSearch value={search} change={setSearch} label={searchLabel} />} pullRefresh={visible ? result : undefined}
-    recordAction={add && { label: action, open: add }}>
-    <RegisterHeader title={data?.label ?? label ?? "Records"} metric={metric}
-      description={historySubtitle(range) ?? (metric.startsWith("custom:") ? data?.description : undefined)}
-      control={<HistoryFilter range={range} today={today} minimum={site.earliestDay} change={setRange} />} />
-    {controls}
-    {workItem && <View style={ui.wrap}><Copy tone="muted" small>{workItem.label}</Copy>
-      <Button kind="text" compact label="Clear work item filter" onPress={clearItem} /></View>}
-    {result.loading && <Loading label="Loading records…" />}
-    <ReadFailure {...result} />
+  return <>
+    <HistoryList result={result} visible={visible}
+      search={<RegisterSearch value={search} change={setSearch} label={searchLabel} />}
+      recordAction={add && { label: action, open: add }}
+      empty={result.pageError ? "Search interrupted." : search.trim() ? "No matching records." : "No records in this period."}
+      summary={row => ledgerSummary(data, metric, row)}
+      open={record => open({ id: record.id, date: record.date, metric: record.metric, editing: false })}
+      header={<>
+        <RegisterHeader title={data?.label ?? label ?? "Records"} metric={metric}
+          description={historySubtitle(range) ?? (metric.startsWith("custom:") ? data?.description : undefined)}
+          control={<HistoryFilter range={range} today={today} minimum={site.earliestDay} change={setRange} />} />
+        {controls}
+        {workItem && <View style={ui.wrap}><Copy tone="muted" small>{workItem.label}</Copy>
+          <Button kind="text" compact label="Clear work item filter" onPress={clearItem} /></View>}
+        {result.loading && <Loading label="Loading records…" />}
+        <ReadFailure {...result} />
+        {data?.notice && <Notice>{data.notice}</Notice>}
+        {data && openJournal && <View style={{ alignSelf: "flex-start" }}>
+          <Button testID="register-open-journal" label="Site journal" icon={trackingRegisterIcon("daily-work-notes")} onPress={openJournal} />
+        </View>}
+      </>} />
     {data && <>
-      {data.notice && <Notice>{data.notice}</Notice>}
-      {openJournal && <View style={{ alignSelf: "flex-start" }}>
-        <Button testID="register-open-journal" label="Site journal" icon={trackingRegisterIcon("daily-work-notes")} onPress={openJournal} />
-      </View>}
-      {!result.seeking && <>
-        <HistoryCount count={records.length} more={result.more} />
-        <RegisterLedger paginated rows={records} summary={row => ledgerSummary(data, metric, row)}
-          empty={result.pageError ? "Search interrupted." : search.trim() ? "No matching records." : "No records in this period."}
-          onOpen={record => open({ id: record.id, date: record.date, metric: record.metric, editing: false })} />
-      </>}
-      <HistoryPaging {...result} />
       {visible && choosing && data.canAdd && data.materialMovements &&
         <Sheet title="Record material movement" close={() => setChoosing(false)}>
           <Button testID="register-receive" label="Received" icon={Plus} onPress={() => create(metric, "Received")} />
@@ -139,7 +139,7 @@ function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay
       {visible && (choosing || chooseDirect) && data.workItems && <OptionSheet name="Choose work item" options={data.workItems} selected=""
         select={create} close={() => { setChoosing(false); setDismissed(refresh ?? 0); }}>{chooseDirect && chooseWorkItem === "another" && <SavedFeedback />}</OptionSheet>}
     </>}
-  </Page>;
+  </>;
 }
 
 function Entry(props: Props & { entry: RecordingEntry }) {
