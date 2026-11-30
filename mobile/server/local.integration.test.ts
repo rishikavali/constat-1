@@ -74,7 +74,7 @@ test("the mobile API scopes access and persists an attendance sheet on the websi
   }
   const resource = (siteId: string, suffix: string) => "/v1/sites/" + siteId + "/" + suffix;
   const sheet = (siteId: string, day = date) => resource(siteId, "attendance?date=" + day);
-  const daily = (siteId: string) => resource(siteId, "on-site?date=" + date);
+  const daily = (siteId: string, day = date) => resource(siteId, "on-site?date=" + day);
   const metrics = (siteId: string) => resource(siteId, "metrics");
   const tokens = await Promise.all([login(fixture.owner), login(fixture.employee), login(fixture.coAdmin)]);
   const [owner, employee, coAdmin] = tokens;
@@ -151,8 +151,15 @@ test("the mobile API scopes access and persists an attendance sheet on the websi
     const deniedHint = await get<Workspace>("/v1/workspace?initialSite=" + otherCompanySite, coAdmin);
     assert.deepEqual(deniedHint.sites.map(site => site.id), [north]);
     assert.equal(deniedHint.initialActivity?.siteId, north);
-    assert.deepEqual(Object.keys(staff), ["workforce"]);
+    const { quickActions, ...sections } = staff;
+    assert.deepEqual(Object.keys(sections), ["workforce"]);
     assert.equal(staff.workforce?.attendanceWritable, true);
+    assert.deepEqual(quickActions, [{ id: "attendance", label: "Daily Attendance" }]);
+    for (const [site, day] of [[south, date], [history, date], [north, shiftDay(date, -2)]] as const) {
+      const viewOnly = await get<DailyActivity>(daily(site, day), employee);
+      assert.equal(viewOnly.workforce?.attendanceWritable, false);
+      assert.deepEqual(viewOnly.quickActions, []);
+    }
     assert.deepEqual((await get<DailyActivity>(daily(north) + "&view=report", owner)).work,
       [{ id: "custom:" + workItem + ":m³", itemId: "custom:" + workItem, label: "Mobile QA excavation", quantity: 9, unit: "m³" }]);
     assert.doesNotMatch(JSON.stringify(await get<DailyActivity>(daily(north), owner)), /48731|438579/);
