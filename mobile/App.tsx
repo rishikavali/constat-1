@@ -7,7 +7,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import type { DailyActivity, JournalEntry, MachineryRegister, Metric, MetricGroup, Site, Startup, Workspace } from "./shared/contracts";
 import { Attendance } from "./src/attendance";
 import { apiUrl, errorMessage, local, MobileApi, RequestError, startupSiteKey, useResource } from "./src/client";
-import type { FormGuard } from "./src/draft";
+import type { DraftActions, FormGuard } from "./src/draft";
 import type { AttendanceDraft } from "./src/draft-model";
 import { DraftNotices, type DraftLaunch } from "./src/draft-notices";
 import { DraftStorage } from "./src/draft-storage";
@@ -165,9 +165,10 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   const backTouch = useRef<{ x: number; y: number } | null>(null);
   const [refreshDaily, setRefreshDaily] = useState(0);
   const rereadDaily = useCallback(() => setRefreshDaily(value => value + 1), []);
-  const guard = useRef<{ dirty: boolean; busy: boolean; discard?: () => Promise<void> }>({ dirty: false, busy: false });
-  const setGuard = useCallback<FormGuard>((dirty, busy, discard) => { guard.current = { dirty, busy, discard }; }, []);
-  const discardingNow = useRef(false);
+  const guard = useRef<{ dirty: boolean; busy: boolean; draft?: DraftActions }>({ dirty: false, busy: false });
+  const setGuard = useCallback<FormGuard>((dirty, busy, draft) => { guard.current = { dirty, busy, draft }; }, []);
+  const [leaving, setLeaving] = useState<{ navigate: () => void; action?: keyof DraftActions; error?: string }>();
+  const handlingDraft = useRef(false);
   const refreshedDay = useRef(workspace.today);
   useEffect(() => {
     if (!access.ready) return;
@@ -208,22 +209,34 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   }, [metricGroups.data]);
 
   const navigate = useCallback((action: () => void) => {
-    if (guard.current.busy || discardingNow.current) return;
+    if (guard.current.busy || handlingDraft.current) return;
     if (!guard.current.dirty) {
       action();
       return;
     }
-    Alert.alert("Discard changes?", "Your unsaved changes will be cleared.", [
-      { text: "Keep editing", style: "cancel" },
-      { text: "Discard", style: "destructive", onPress: () => {
-        if (discardingNow.current) return;
-        discardingNow.current = true;
-        void (guard.current.discard?.() ?? Promise.resolve()).then(action, error => {
-          Alert.alert("Draft kept", errorMessage(error));
-        }).finally(() => { discardingNow.current = false; });
-      } },
-    ]);
+    Keyboard.dismiss();
+    setLeaving({ navigate: action });
   }, []);
+
+  async function leaveForm(action: keyof DraftActions) {
+    const draft = guard.current.draft;
+    if (!leaving || !draft || guard.current.busy || handlingDraft.current) return;
+    handlingDraft.current = true;
+    setLeaving({ navigate: leaving.navigate, action });
+    try {
+      await draft[action]();
+      setLeaving(undefined);
+      leaving.navigate();
+    } catch (error) {
+      setLeaving({ navigate: leaving.navigate, error: errorMessage(error) });
+    } finally {
+      handlingDraft.current = false;
+    }
+  }
+
+  function keepEditing() {
+    if (!handlingDraft.current) setLeaving(undefined);
+  }
 
   const back = useCallback(() => {
     if (detail?.kind === "attendance" && attendanceBack.current) {
@@ -387,7 +400,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
       </ScreenLayer>
       <ScreenLayer hidden={!directory}>
         <RegisterDirectory active={active} groups={groups ?? (site ? undefined : [])} loading={metricGroups.loading}
-          error={metricGroups.error} retry={metricGroups.retry} openMetric={openMetric}
+          error={metricGroups.error} reload={metricGroups.reload} pullRefresh={site && directory && access.ready ? metricGroups : undefined} openMetric={openMetric}
           accountId={workspace.profile.id} siteId={site?.id} visible={directory} />
       </ScreenLayer>
       {site && journal && <ScreenLayer hidden={!!detail}>
@@ -398,7 +411,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
       {register && <ScreenLayer hidden={register !== detail}>{renderRecording(register, register !== detail)}</ScreenLayer>}
       {site && attendance && <ScreenLayer hidden={!!configuredAttendance}>
         <Attendance key={attendanceDay + ":" + (attendance.draft?.key ?? "")} api={api} site={site} today={workspace.today} day={attendanceDay}
-          selectDay={date => navigate(() => setDetail({ kind: "attendance", date }))} onGuard={setGuard} store={drafts}
+          selectDay={date => navigate(() => setDetail({ kind: "attendance", date }))} onGuard={setGuard} store={drafts} leave={navigate}
           restored={attendance.draft} recoveredSave={attendance.recoveredSave}
           onEditing={setAttendanceEditing} registerBack={registerAttendanceBack} onSavedDay={rereadDaily} startRecording={attendance.startRecording}
           openConfigured={(id, create) => {
@@ -429,6 +442,15 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
         setSelectingSite(false);
         if (option.id !== site?.id) navigate(() => chooseSite(option.id));
       }} />}
+    {leaving && <Sheet title="Unfinished entry" close={keepEditing}>
+      <Copy tone="muted">Save a draft on this device to finish it later.</Copy>
+      {leaving.error && <View accessibilityLiveRegion="polite"><Copy tone="error">{leaving.error}</Copy></View>}
+      <Button testID="draft-save-and-leave" label={leaving.action === "save" ? "Saving draft…" : "Save draft and leave"}
+        kind="primary" disabled={!!leaving.action} onPress={() => void leaveForm("save")} />
+      <Button label="Keep editing" disabled={!!leaving.action} onPress={keepEditing} />
+      <Button testID="draft-discard-and-leave" label={leaving.action === "discard" ? "Discarding…" : "Discard changes"}
+        kind="text" disabled={!!leaving.action} onPress={() => void leaveForm("discard")} />
+    </Sheet>}
   </View></KeyboardShown.Provider></DockSpace.Provider></PageHeaderHeight.Provider>;
 }
 
@@ -521,6 +543,7 @@ function Root() {
   const [savedSite, setSavedSite] = useState<string | null>(null);
   const [storageError, setStorageError] = useState<"restore" | "clear">();
   const currentToken = useRef<string | null>(null);
+  const signingOut = useRef(false);
   const mode = appearance === "system" ? (systemTheme === "dark" ? "dark" : "light") : appearance;
   const color = palettes[mode];
   const clearSession = useCallback(async () => {
@@ -557,16 +580,33 @@ function Root() {
   }, [activateSession]);
   useEffect(() => { void Promise.resolve().then(restore); }, [restore]);
 
-  function signOut(store?: DraftStorage) {
-    if (!session) return;
+  async function signOut(store?: DraftStorage) {
+    if (!session || signingOut.current) return;
     const { token, api } = session;
-    void (async () => {
+    signingOut.current = true;
+    try {
+      let drafts = store;
+      let count: number;
       try {
-        if (store) await store.clear();
-        else {
+        if (!drafts) {
           const profile = await api.draftAccount();
-          if (profile) await new DraftStorage(api, profile).clear();
+          if (profile) drafts = new DraftStorage(api, profile);
         }
+        count = await drafts?.count() ?? 0;
+      } catch {
+        Alert.alert("Couldn’t check unfinished drafts", "Try signing out again.");
+        return;
+      }
+      if (currentToken.current !== token) return;
+      if (count > 0 && !await new Promise<boolean>(confirm => {
+        Alert.alert("Sign out?", `${count} unfinished ${count === 1 ? "draft" : "drafts"} will be removed from this device.`, [
+          { text: "Go back", style: "cancel", onPress: () => confirm(false) },
+          { text: "Sign out and remove drafts", style: "destructive", onPress: () => confirm(true) },
+        ], { cancelable: true, onDismiss: () => confirm(false) });
+      })) return;
+      if (currentToken.current !== token) return;
+      try {
+        await drafts?.clear();
         await api.forgetDraftAccount();
       } catch {
         Alert.alert("Couldn’t clear unfinished entries", "Try signing out again to clear the local copies.");
@@ -575,7 +615,9 @@ function Root() {
       api.resources.clear();
       void api.request("/v1/session", { method: "DELETE" }).catch(() => {});
       expire(token);
-    })();
+    } finally {
+      signingOut.current = false;
+    }
   }
 
   return <Theme.Provider value={color}><SafeAreaView style={[ui.fill, { backgroundColor: color.background }]}>

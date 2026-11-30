@@ -39,7 +39,8 @@ name: Focus an expense bill error and repeat material and Work Sheet entries
 - takeScreenshot: required-expense-bill-focus
 - tapOn:
     id: entry-cancel
-- tapOn: Discard
+- tapOn:
+    id: draft-discard-and-leave
 - assertVisible: No records in this period.
 - tapOn:
     id: history-filter

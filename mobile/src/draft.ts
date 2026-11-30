@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { errorMessage, RequestError } from "./client";
 import type { LocalDraft } from "./draft-model";
 import type { DraftStorage } from "./draft-storage";
 
-export type FormGuard = (dirty: boolean, busy: boolean, discard?: () => Promise<void>) => void;
+export type DraftActions = { save: () => Promise<void>; discard: () => Promise<void> };
+export type FormGuard = (dirty: boolean, busy: boolean, draft?: DraftActions) => void;
 
 export function useLocalDraft<T extends LocalDraft>(store: DraftStorage, draft: T | undefined, dirty: boolean) {
   const [storageWarning, setStorageWarning] = useState("");
@@ -29,6 +30,19 @@ export function useLocalDraft<T extends LocalDraft>(store: DraftStorage, draft: 
         () => setStorageWarning("The local draft couldn’t be cleared. Try again before leaving this form."));
     }
   }, [dirty, draft, pending, store]);
+
+  const saveDraft = useCallback(async () => {
+    if (!draft || closed.current || writing.current) throw new Error("This draft isn’t ready to save. Try again.");
+    try {
+      await store.persist({ ...draft, submitted: pending } as T);
+      setStorageWarning("");
+      setPersisted(draft);
+    } catch (error) {
+      setStorageWarning(errorMessage(error));
+      setPersisted(undefined);
+      throw error;
+    }
+  }, [draft, pending, store]);
 
   const discard = useCallback(async () => {
     if (!key) return;
@@ -93,20 +107,21 @@ export function useLocalDraft<T extends LocalDraft>(store: DraftStorage, draft: 
     }
   }
 
-  return { storageWarning, pending, savedLocally: dirty && !!draft && persisted === draft, discard, reset, commit };
+  const actions = useMemo(() => ({ save: saveDraft, discard }), [discard, saveDraft]);
+  return { storageWarning, pending, savedLocally: dirty && !!draft && persisted === draft, actions, reset, commit };
 }
 
-export function useDraftSave(dirty: boolean, guard: FormGuard, preparing = false, discard?: () => Promise<void>) {
+export function useDraftSave(dirty: boolean, guard: FormGuard, preparing: boolean, draft: DraftActions) {
   const submitting = useRef(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<{ message: string; field?: string }>();
-  useEffect(() => { guard(dirty, saving || preparing, discard); }, [dirty, guard, preparing, saving, discard]);
-  useEffect(() => () => guard(false, false), [guard]);
+  useLayoutEffect(() => { guard(dirty, saving || preparing, draft); }, [dirty, guard, preparing, saving, draft]);
+  useLayoutEffect(() => () => guard(false, false), [guard]);
 
   async function save(commit: () => Promise<void>) {
     if (submitting.current || preparing) return;
     submitting.current = true;
-    guard(dirty, true, discard);
+    guard(dirty, true, draft);
     setSaving(true);
     setError(undefined);
     try {

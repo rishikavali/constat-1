@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import {
-  AccessibilityInfo, ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet,
+  AccessibilityInfo, ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, RefreshControl, ScrollView, StyleSheet,
   Text, TextInput, Vibration, View,
   type ScrollViewProps, type StyleProp, type ViewStyle,
 } from "react-native";
@@ -229,6 +229,24 @@ export function Failure({ message, retry }: { message: string; retry: () => void
   </View>;
 }
 
+export type PullRefresh = { refreshing: boolean; reload: () => void };
+
+export function refreshControl(refresh: PullRefresh, color: Palette) {
+  return <RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.reload} tintColor={color.muted}
+    colors={[color.text]} progressBackgroundColor={color.surface} />;
+}
+
+export function ReadFailure({ error, data, reload }: { error?: string; data: unknown; reload: () => void }) {
+  if (!error) return null;
+  if (data === undefined) return <Failure message={error} retry={reload} />;
+  return <View accessibilityLiveRegion="polite" style={ui.wrap}>
+    <View style={{ flexGrow: 1, flexBasis: 155 }}>
+      <Copy small tone="muted">Couldn’t refresh. Showing the last loaded data.</Copy>
+    </View>
+    <Button label="Retry refresh" kind="text" onPress={reload} />
+  </View>;
+}
+
 function FloatingRecordButton({ label, open, testID = "register-add" }: RecordAction) {
   const color = useTheme();
   const feedback = useSelectionFeedback();
@@ -243,9 +261,9 @@ function FloatingRecordButton({ label, open, testID = "register-add" }: RecordAc
   </Pressable>;
 }
 
-export function Page({ children, header, footer, search, recordAction, pale = false, keyboardOffset = 0, scrollRef, ...scrollProps }: ScrollViewProps & {
+export function Page({ children, header, footer, search, recordAction, pullRefresh, pale = false, keyboardOffset = 0, scrollRef, ...scrollProps }: ScrollViewProps & {
   children: ReactNode; header?: ReactNode; footer?: ReactNode; search?: ReactNode; recordAction?: RecordAction;
-  pale?: boolean; scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+  pullRefresh?: PullRefresh; pale?: boolean; scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
   keyboardOffset?: number;
 }) {
   const color = useTheme();
@@ -263,6 +281,7 @@ export function Page({ children, header, footer, search, recordAction, pale = fa
     <View style={ui.fill}>
       {header}
       <ScrollView {...scrollProps} ref={scrollRef} style={ui.fill}
+        refreshControl={pullRefresh ? refreshControl(pullRefresh, color) : scrollProps.refreshControl}
         contentContainerStyle={[ui.body, scrollProps.contentContainerStyle, clearance > 0 && { paddingBottom: 18 + clearance }]}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">{children}</ScrollView>
       {hasControls && <View pointerEvents="box-none" onLayout={event => setControlsHeight(event.nativeEvent.layout.height)}

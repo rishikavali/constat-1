@@ -3,7 +3,7 @@ import { Text, View } from "react-native";
 import type { Metric, ReferenceRegister, Site } from "../shared/contracts";
 import { MobileApi, useResource } from "./client";
 import { DetailLine, matchesRegister, RegisterHeader, RegisterLedger, RegisterSearch } from "./register";
-import { Failure, Group, Loading, Notice, Page, Sheet, ui, useTheme } from "./ui";
+import { Group, Loading, Notice, Page, ReadFailure, Sheet, ui, useTheme } from "./ui";
 
 export function ReferenceList({ api, site, metric, controls, refresh }: {
   api: MobileApi; site: Site; metric: Pick<Metric, "id" | "name">; controls?: ReactNode; refresh?: number;
@@ -16,14 +16,14 @@ export function ReferenceList({ api, site, metric, controls, refresh }: {
   const detail = section?.records.find(row => row.id === selection?.row);
   const machines = metric.id === "machinery";
   const employees = metric.id === "employees";
-  return <Page search={result.data && <RegisterSearch value={search} change={setSearch} label={
+  return <Page pullRefresh={result} search={result.data && <RegisterSearch value={search} change={setSearch} label={
     machines ? "Search machines" : employees ? "Search employees" : metric.id === "stores" ? "Search inventory" : "Search records"
   } />}>
     <RegisterHeader title={metric.name} metric={metric.id} description={metric.id === "stores" ? "Inventory" : "Reference list"} />
     {controls}
     {site.readOnly && <Notice>This site is read-only. Saved records are available.</Notice>}
     {result.loading && <Loading label="Loading the reference list…" />}
-    {result.error && <Failure message={result.error} retry={result.retry} />}
+    <ReadFailure {...result} />
     {result.data && <>
       {result.data.sections.map(section => <View key={section.id}>
         {section.heading && <Text accessibilityRole="header" style={[ui.label, { backgroundColor: color.pale, color: color.text,

@@ -7,7 +7,7 @@ import { DateChoice, formatDay, formatLongDay } from "./dates";
 import { JournalCard } from "./journal";
 import { trackingRegisterIcon } from "./tracking-icons";
 import { font } from "./typography";
-import { Button, Copy, Failure, Group, Loading, Notice, Page, Title, ui, useTheme } from "./ui";
+import { Button, Copy, Group, Loading, Notice, Page, ReadFailure, Title, ui, useTheme } from "./ui";
 
 function ValueRow({ label, value, detail, icon: Icon, divided, open }: {
   label: string; value: string; detail?: string; icon: LucideIcon; divided?: boolean; open: () => void;
@@ -81,7 +81,7 @@ export function OnSite({ api, site, today, day, result, selectDay, openAttendanc
     const { top, height, journal } = viewport.current;
     if (enabled && photoKey && journal < top + height - 24 && journal >= top - 180) setVisibleDiary(photoKey);
   }
-  return <Page recordAction={quickRecord && { label: "Quick Record", open: quickRecord, testID: "quick-record" }}
+  return <Page recordAction={quickRecord && { label: "Quick Record", open: quickRecord, testID: "quick-record" }} pullRefresh={enabled ? result : undefined}
     onLayout={event => { viewport.current.height = event.nativeEvent.layout.height; checkDiary(); }}
     onScroll={event => { viewport.current.top = event.nativeEvent.contentOffset.y; checkDiary(); }} scrollEventThrottle={48}
     contentContainerStyle={{ gap: 13 }}>
@@ -96,7 +96,7 @@ export function OnSite({ api, site, today, day, result, selectDay, openAttendanc
     {drafts}
     {site.readOnly && <Notice>Read-only site. Saved records are available.</Notice>}
     {result.loading && <Loading label="Loading site activity…" />}
-    {result.error && <Failure message={result.error} retry={result.retry} />}
+    <ReadFailure {...result} />
     {report && <>
       {workforce && <DailySection title="Workforce">
         <View style={{ paddingVertical: 9 }}><WorkforceCounts workforce={workforce} /></View>

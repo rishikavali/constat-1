@@ -108,6 +108,15 @@ export class DraftStorage {
     });
   }
 
+  count() {
+    this.flush();
+    return this.serial(async () => {
+      const parent = await this.folder();
+      if (!parent.exists) return 0;
+      return parent.list().filter(dir => dir instanceof Directory && draftKey.test(dir.name) && this.snapshots(dir).length > 0).length;
+    });
+  }
+
   load(key: string): Promise<LocalDraft | undefined> {
     return this.serial(async () => {
       const dir = new Directory(await this.folder(), key);

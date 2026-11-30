@@ -18,7 +18,7 @@ import { useRegisterHistory } from "./register-history";
 import { trackingRegisterIcon } from "./tracking-icons";
 import { font } from "./typography";
 import { canShowWorkValues } from "./work-value-access";
-import { Button, Copy, Failure, FormActions, Group, Loading, Notice, Page, ScreenLayer, Sheet, Title, ui, useTheme } from "./ui";
+import { Button, Copy, Failure, FormActions, Group, Loading, Notice, Page, ReadFailure, ScreenLayer, Sheet, Title, ui, useTheme } from "./ui";
 
 const number = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: 0 });
@@ -109,7 +109,7 @@ function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay
   const searchLabel = metric === "accounts" ? "Search expenses" : metric === "issues" ? "Search issues"
     : metric === "stores" ? "Search items" : metric === "work-log" ? "Search work items"
       : metric === "attendance" ? "Search attendance" : "Search entries";
-  return <Page search={<RegisterSearch value={search} change={setSearch} label={searchLabel} />}
+  return <Page search={<RegisterSearch value={search} change={setSearch} label={searchLabel} />} pullRefresh={visible ? result : undefined}
     recordAction={add && { label: action, open: add }}>
     <RegisterHeader title={data?.label ?? label ?? "Records"} metric={metric}
       description={historySubtitle(range) ?? (metric.startsWith("custom:") ? data?.description : undefined)}
@@ -118,7 +118,7 @@ function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay
     {workItem && <View style={ui.wrap}><Copy tone="muted" small>{workItem.label}</Copy>
       <Button kind="text" compact label="Clear work item filter" onPress={clearItem} /></View>}
     {result.loading && <Loading label="Loading records…" />}
-    {result.error && <Failure message={result.error} retry={result.retry} />}
+    <ReadFailure {...result} />
     {data && <>
       {data.notice && <Notice>{data.notice}</Notice>}
       {openJournal && <View style={{ alignSelf: "flex-start" }}>
@@ -227,14 +227,14 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
   }), [attachments, date, entry.draft, entry.metric, form, key, metric, site.id, values]);
   const recovery = useLocalDraft(store, snapshot, dirty);
   const guarded = dirty || !!recovery.pending;
-  const submission = useDraftSave(guarded, onGuard, preparing, recovery.discard);
+  const submission = useDraftSave(guarded, onGuard, preparing, recovery.actions);
   const { saving, error, setError } = submission;
   const disabled = saving || preparing || !!recovery.pending;
 
   async function attach(source: AttachmentSource) {
     if (preparingNow.current || disabled) return;
     preparingNow.current = true;
-    onGuard(guarded, true, recovery.discard);
+    onGuard(guarded, true, recovery.actions);
     setPreparing(true);
     setError(undefined);
     try {

@@ -6,7 +6,7 @@ import { usePinnedRegisters } from "./pinned-registers";
 import { RegisterSearch } from "./register";
 import { trackingRegisterIcon } from "./tracking-icons";
 import { font } from "./typography";
-import { Button, Copy, Failure, Group, Loading, Page, SearchInput, Sheet, Title, ui, useSelectionFeedback, useTheme } from "./ui";
+import { Button, Copy, Failure, Group, Loading, Page, ReadFailure, SearchInput, Sheet, Title, type PullRefresh, ui, useSelectionFeedback, useTheme } from "./ui";
 
 export type Section = "on-site" | "registers" | "account";
 
@@ -119,8 +119,8 @@ export function SitePicker({ current, sites, choose, close, loading, error, retr
   </Sheet>;
 }
 
-export function RegisterDirectory({ active, groups, loading, error, retry, openMetric, accountId, siteId, visible }: {
-  active?: string; groups?: MetricGroup[]; loading: boolean; error?: string; retry: () => void; openMetric: (metric: Metric) => void;
+export function RegisterDirectory({ active, groups, loading, error, reload, pullRefresh, openMetric, accountId, siteId, visible }: {
+  active?: string; groups?: MetricGroup[]; loading: boolean; error?: string; reload: () => void; pullRefresh?: PullRefresh; openMetric: (metric: Metric) => void;
   accountId: string; siteId?: string; visible: boolean;
 }) {
   const color = useTheme();
@@ -144,7 +144,7 @@ export function RegisterDirectory({ active, groups, loading, error, retry, openM
     setPinnedOnly(pinned);
     setFiltering(false);
   }
-  return <Page search={<RegisterSearch testID="navigation-search" value={search} change={setSearch} label="Search registers" />}>
+  return <Page search={<RegisterSearch testID="navigation-search" value={search} change={setSearch} label="Search registers" />} pullRefresh={pullRefresh}>
     <Title>Registers</Title>
     {!!allowed.length && <View style={[ui.wrap, { justifyContent: "space-between" }]}>
       <View style={{ maxWidth: "84%" }}>
@@ -155,7 +155,7 @@ export function RegisterDirectory({ active, groups, loading, error, retry, openM
         onPress={() => { Keyboard.dismiss(); setManaging(true); }} />
     </View>}
     {loading && <Loading label="Loading tracking areas…" />}
-    {error && <Failure message={error} retry={retry} />}
+    <ReadFailure error={error} data={groups} reload={reload} />
     {!managing && pins.error && <Copy small tone="error">{pins.error}</Copy>}
     {groups && !rows.length && <Copy tone="muted">{search.trim() || pinnedOnly ? "No matching registers." : "No tracking access assigned."}</Copy>}
     {!!rows.length && <Group raised style={{ paddingHorizontal: 14, gap: 3 }}>

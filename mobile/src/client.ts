@@ -227,6 +227,21 @@ export function useResource<T>(api: MobileApi, path: string | null, refresh = 0,
 }: { fresh?: boolean; enabled?: boolean; onError?: (error: unknown) => void } = {}) {
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt(value => value + 1), []);
+  const [pull, setPull] = useState<{ api: MobileApi; path: string }>();
+  const pendingPull = useRef<typeof pull>(undefined);
+  const reload = useCallback(() => {
+    if (!enabled || !path || fresh || pendingPull.current?.api === api && pendingPull.current.path === path) return;
+    const read = { api, path };
+    pendingPull.current = read;
+    setPull(read);
+    void api.resources.read<T>(path, true).catch(error => {
+      if (pendingPull.current === read) onError?.(error);
+    }).finally(() => {
+      if (pendingPull.current === read) pendingPull.current = undefined;
+      setPull(current => current === read ? undefined : current);
+    });
+  }, [api, enabled, fresh, onError, path]);
+  useEffect(() => () => { pendingPull.current = undefined; }, [api, enabled, path]);
   const previousRead = useRef({ refresh, attempt });
   const [verified, setVerified] = useState<{ api: MobileApi; path: string; attempt: number; refresh: number; data?: T; error?: string }>();
   const subscribe = useCallback((listener: () => void) => api.resources.subscribe(path, listener), [api, path]);
@@ -252,5 +267,6 @@ export function useResource<T>(api: MobileApi, path: string | null, refresh = 0,
   const value = fresh ? previous : cached;
   const data = value?.data as T | undefined;
   const error = value?.error;
-  return { data, error, loading: enabled && path !== null && data === undefined && !error, retry };
+  return { data, error, loading: enabled && path !== null && data === undefined && !error, retry,
+    refreshing: enabled && pull?.api === api && pull.path === path, reload };
 }

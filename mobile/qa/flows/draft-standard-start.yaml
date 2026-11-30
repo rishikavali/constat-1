@@ -21,7 +21,7 @@ appId: ${MAESTRO_APP_ID}
 - tapOn:
     id: date-previous
 - tapOn: Mark attendance
-- tapOn: Mark all present
+- tapOn: Mark remaining present
 - runFlow: _scroll-entry-ios.yaml
 - tapOn:
     id: attendance-toggle-note-${MAESTRO_SOUTH_ENGINEER}

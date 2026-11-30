@@ -123,10 +123,10 @@ export function HistoryCount({ count, more }: { count: number; more?: string }) 
   </Copy></View>;
 }
 
-export function HistoryPaging({ more, loadMore, loadingMore, pageError }: {
-  more?: string; loadMore: () => void; loadingMore: boolean; pageError?: string;
+export function HistoryPaging({ more, loadMore, loadingMore, refreshing, pageError }: {
+  more?: string; loadMore: () => void; loadingMore: boolean; refreshing: boolean; pageError?: string;
 }) {
   if (pageError) return <Failure message={pageError} retry={loadMore} />;
   if (loadingMore) return <Loading label="Loading more records…" />;
-  return more ? <Button testID="history-more" label="Load more records" onPress={loadMore} /> : null;
+  return more ? <Button testID="history-more" label="Load more records" disabled={refreshing} onPress={loadMore} /> : null;
 }
