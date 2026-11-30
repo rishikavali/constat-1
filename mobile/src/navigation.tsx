@@ -22,14 +22,21 @@ export function SectionTabs({ active, select, disabled, quick, add }: {
   const chrome = useChrome();
   const feedback = useSelectionFeedback();
   const action = quick ? { label: "Quick Record", open: quick } : add;
-  return <View style={[ui.row, { alignSelf: "stretch", gap: 10 }]}>
-    <View accessibilityRole="tablist" style={[styles.tabs, ui.floating, { borderColor: color.chromeEdge, backgroundColor: chrome.backgroundColor }]}>
+  const { fontScale, width } = useWindowDimensions();
+  const fitLabels = fontScale > 1.35;
+  const actionAbove = !!action && fitLabels && width < 455;
+  return <View style={[ui.row, styles.dock, actionAbove && styles.dockWithActionAbove]}>
+    <View accessibilityRole="tablist" style={[
+      styles.tabs, fitLabels && styles.wrappingTabs, actionAbove && styles.fullWidthTabs, ui.floating,
+      { borderColor: color.chromeEdge, backgroundColor: chrome.backgroundColor },
+    ]}>
     {tabs.map(({ id, label, icon: Icon, testID }) => {
       const selected = id === active;
       const ink = selected ? color.text : color.muted;
       return <Pressable key={id} testID={testID} accessibilityRole="tab" accessibilityLabel={label}
         disabled={disabled} accessibilityState={{ selected, disabled }} onPress={() => { Keyboard.dismiss(); select?.(id); }}
-        style={({ pressed }) => [styles.tab, { backgroundColor: pressed || selected ? color.tab : "transparent" }]}>
+        style={({ pressed }) => [styles.tab, fitLabels ? styles.contentTab : styles.equalTab,
+          { backgroundColor: pressed || selected ? color.tab : "transparent" }]}>
         <Icon size={20} color={ink} strokeWidth={id === "on-site" ? 2 : selected ? 2.5 : 1.7} />
         <Text style={[selected ? font.bold : font.medium, { fontSize: 12, lineHeight: 16, color: ink, textAlign: "center" }]}>{label}</Text>
       </Pressable>;
@@ -194,8 +201,14 @@ export function RegisterDirectory({ active, groups, loading, error, retry, openM
 }
 
 const styles = StyleSheet.create({
+  dock: { alignSelf: "stretch", gap: 10 },
+  dockWithActionAbove: { flexDirection: "column-reverse", alignItems: "flex-end" },
   tabs: { flex: 1, flexDirection: "row", borderWidth: 1, padding: 4, borderRadius: 32 },
-  tab: { flex: 1, minHeight: 49, alignItems: "center", justifyContent: "center", borderRadius: 25, gap: 2, paddingVertical: 4 },
+  wrappingTabs: { flexWrap: "wrap" },
+  fullWidthTabs: { flex: 0, alignSelf: "stretch" },
+  tab: { minWidth: 44, minHeight: 49, alignItems: "center", justifyContent: "center", borderRadius: 25, gap: 2, paddingVertical: 4 },
+  equalTab: { flex: 1 },
+  contentTab: { flexGrow: 1, paddingHorizontal: 2 },
   quick: { width: 49, height: 49, borderRadius: 25, justifyContent: "center", alignItems: "center" },
   back: { minHeight: 44, minWidth: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   context: { minHeight: 54, paddingHorizontal: 16, paddingVertical: 5, gap: 6 },

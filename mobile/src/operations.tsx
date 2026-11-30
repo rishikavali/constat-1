@@ -62,11 +62,11 @@ function WorkforceCounts({ workforce }: { workforce: NonNullable<DailyActivity["
   </View>;
 }
 
-export function OnSite({ api, site, today, day, result, selectDay, openAttendance, openMachinery, openRecord, openJournal, openDiary, startRecord,
+export function OnSite({ api, site, today, day, result, selectDay, openAttendance, openMachinery, openRecord, openJournal, openDiary, openRegisters, startRecord,
   drafts, enabled }: {
   api: MobileApi; site: Site; today: string; day: string; selectDay: (day: string) => void; openAttendance: (startRecording: boolean) => void;
   openMachinery: (id?: string) => void; openRecord: (metric: string, workItem?: { id: string; label: string }) => void;
-  openJournal: () => void; openDiary: (entry: JournalEntry) => void; startRecord: (metric: string) => void;
+  openJournal: () => void; openDiary: (entry: JournalEntry) => void; openRegisters: () => void; startRecord: (metric: string) => void;
   drafts?: ReactNode; result: ReturnType<typeof useResource<DailyActivity>>; enabled: boolean;
 }) {
   const color = useTheme();
@@ -146,14 +146,11 @@ export function OnSite({ api, site, today, day, result, selectDay, openAttendanc
           </View>
         </DailySection>
       </View>}
-      {!!report.recordingLinks?.length && <DailySection title="Site records">
-          {report.recordingLinks.map((link, index) => <View key={link.id} style={[index > 0 && ui.rule, { borderColor: color.line }]}>
-            <Button label={link.label} icon={trackingRegisterIcon(link.id)} kind="text" leading
-              trailingIcon={ChevronRight} onPress={() => openRecord(link.id)} />
-          </View>)}
-      </DailySection>}
-      {!workforce && !report.work && !report.machinery && report.diary === undefined && !report.recordingLinks?.length &&
-        <Copy tone="muted">No daily activity sections are available for this site.</Copy>}
+      {!workforce && !report.work && !report.machinery && report.diary === undefined && <View style={ui.stack}>
+        <Copy tone="muted">No daily activity is available for this site.</Copy>
+        <Button testID="on-site-open-registers" label="Open Registers" kind="text" leading
+          trailingIcon={ChevronRight} onPress={openRegisters} />
+      </View>}
     </>}
   </Page>;
 }

@@ -381,6 +381,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
           openAttendance={startRecording => showRegister({ kind: "attendance", date: day, startRecording }, "on-site")}
           openMachinery={id => showRegister({ kind: "machinery-usage", initialDay: day, entry: id ? { id, date: day, editing: false } : undefined }, "on-site")}
           openJournal={() => showJournal("on-site")} openDiary={entry => openDiary(entry, "on-site")}
+          openRegisters={() => selectSection("registers")}
           openRecord={(metric, initialWorkItem) => showRegister({ kind: "records", metric, initialDay: day, initialWorkItem }, "on-site")}
           startRecord={startRecord} />
           : <Page><Title>On site</Title><Notice>No accessible sites. Ask your site administrator for access.</Notice></Page>}
