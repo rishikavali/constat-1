@@ -88,13 +88,17 @@ export function RegisterLedger<Row extends RegisterRow>({
   </Group>;
 }
 
-function RegisterRowView({ id, summary, open, separated }: { id: string; summary: Summary; open: () => void; separated: boolean }) {
+function RegisterRowView({ id, summary, open, separated, stackValue }: {
+  id: string; summary: Summary; open: () => void; separated: boolean; stackValue?: boolean;
+}) {
   const color = useTheme();
   const { title, supporting, note, value, status, icon: Icon } = summary;
   const tone = !status || !value ? color.text
     : /overdue/i.test(value) ? color.overdue.text
     : /^(active|resolved|present|used)$/i.test(value) ? color.active.text
     : /^absent$/i.test(value) ? color.absent.text : color.muted;
+  const amount = !!value && <Text style={[ui.copy, font.semibold, font.tabular,
+    { color: tone, textAlign: stackValue ? "left" : "right", fontSize: 16, lineHeight: 23 }]}>{value}</Text>;
   return <Pressable testID={"register-row-" + id} accessibilityRole="button"
     onPress={() => { Keyboard.dismiss(); open(); }}
     style={({ pressed }) => [ui.between, styles.row, separated && ui.rule, { borderColor: color.line, backgroundColor: pressed ? color.hover : "transparent" }]}>
@@ -103,10 +107,9 @@ function RegisterRowView({ id, summary, open, separated }: { id: string; summary
       <Text style={[ui.copy, font.semibold, { color: color.text, fontSize: 17, lineHeight: 23 }]}>{title}</Text>
       {!!supporting && <Text style={[ui.small, { color: color.muted }]}>{supporting}</Text>}
       {!!note && <Text numberOfLines={2} style={[ui.small, { color: color.muted }]}>{note}</Text>}
+      {stackValue && amount}
     </View>
-    {!!value && <View style={{ minWidth: 0, maxWidth: "44%" }}>
-      <Text style={[ui.copy, font.semibold, font.tabular, { color: tone, textAlign: "right", fontSize: 16, lineHeight: 23 }]}>{value}</Text>
-    </View>}
+    {!stackValue && amount && <View style={{ minWidth: 0, maxWidth: "44%" }}>{amount}</View>}
     <ChevronRight aria-hidden size={16} color={color.muted} />
   </Pressable>;
 }
@@ -167,7 +170,7 @@ export function HistoryList<Row extends { id: string }>({
           style={[styles.historyRow, { backgroundColor: color.surface, borderColor: color.frame },
           first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
           last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 }]}>
-          <RegisterRowView id={item.id} summary={summary(item)} open={() => open(item)} separated={!first} />
+          <RegisterRowView id={item.id} summary={summary(item)} open={() => open(item)} separated={!first} stackValue={width / fontScale < 200} />
         </View>;
       }} />}
   </PageLayout>;
