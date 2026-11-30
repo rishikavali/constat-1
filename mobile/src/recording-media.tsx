@@ -8,7 +8,7 @@ import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsy
 import { Camera, ChevronRight, FileText, FolderOpen, Images } from "lucide-react-native";
 import type { Attachment, AttachmentDraft, DieselPhotoSlot, JournalEntry, Site } from "../shared/contracts";
 import { useResource, type MobileApi } from "./client";
-import { pdfPreview, previewFile, removeLocalCopy } from "./attachment-files";
+import { pdfPreview, removeLocalCopy, writePreviewFile } from "./attachment-files";
 import { AttachmentViewer, mediaPath, type Media } from "./attachment-viewer";
 import { EntryControl } from "./entry-form";
 import { Button, Copy, Group, Sheet, Title, ui, useTheme } from "./ui";
@@ -52,7 +52,7 @@ async function prepareAttachment(asset: { uri: string; mimeType?: string; name?:
       // These characters encode the PDF signature (%PDF-) before the next byte.
       if (!/^JVBERi[0-3]/.test(base64)) throw new Error("Choose a valid PDF.");
       if (pdfPreview) {
-        const copy = previewFile("pdf", base64);
+        const copy = await writePreviewFile("pdf", base64);
         try { await pdfPreview.validate(copy.uri); }
         catch { throw new Error("Choose a readable PDF without password protection."); }
         finally { removeLocalCopy(copy); }

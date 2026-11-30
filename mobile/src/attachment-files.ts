@@ -14,7 +14,8 @@ export function removeLocalCopy(file?: File) {
 }
 
 let cacheInitialized = false;
-export function previewFile(extension: "pdf" | "png" | "jpg" | "webp", base64?: string) {
+type PreviewExtension = "pdf" | "png" | "jpg" | "webp";
+export function previewFile(extension: PreviewExtension) {
   const directory = new Directory(Paths.cache, "constat-attachment-previews");
   // Reap abandoned preview copies on first use after an abrupt termination.
   if (!cacheInitialized) {
@@ -22,15 +23,17 @@ export function previewFile(extension: "pdf" | "png" | "jpg" | "webp", base64?: 
     cacheInitialized = true;
   }
   directory.create({ idempotent: true, intermediates: true });
-  const file = new File(directory, randomUUID() + "." + extension);
-  if (base64 !== undefined) {
-    try {
-      file.create();
-      file.write(base64, { encoding: "base64" });
-    } catch (error) {
-      removeLocalCopy(file);
-      throw error;
-    }
+  return new File(directory, randomUUID() + "." + extension);
+}
+
+export async function writePreviewFile(extension: PreviewExtension, base64: string) {
+  const file = previewFile(extension);
+  try {
+    file.create();
+    await file.write(base64, { encoding: "base64" });
+    return file;
+  } catch (error) {
+    removeLocalCopy(file);
+    throw error;
   }
-  return file;
 }

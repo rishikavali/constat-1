@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Share2 } from "lucide-react-native";
 import { isAvailableAsync, shareAsync } from "expo-sharing";
 import type { File } from "expo-file-system";
 import type { Attachment, AttachmentDraft } from "../shared/contracts";
-import { pdfPreview, previewFile, removeLocalCopy } from "./attachment-files";
+import { pdfPreview, previewFile, removeLocalCopy, writePreviewFile } from "./attachment-files";
 import { AttachmentImage } from "./attachment-zoom";
 import { errorMessage, RequestError, type MobileApi } from "./client";
 import { Button, Copy, SiteContentReady, ui, useTheme } from "./ui";
@@ -139,7 +139,8 @@ function ViewerBody({ api, basePath, item, title }: {
         if (signal.aborted) return;
         if (!media?.base64) throw new Error("This attachment is unavailable.");
         const pdf = media.mime === "application/pdf";
-        copy = previewFile(pdf ? "pdf" : media.mime === "image/png" ? "png" : media.mime === "image/webp" ? "webp" : "jpg", media.base64);
+        copy = await writePreviewFile(pdf ? "pdf" : media.mime === "image/png" ? "png" : media.mime === "image/webp" ? "webp" : "jpg", media.base64);
+        if (signal.aborted) { removeLocalCopy(copy); return; }
         setContent({ file: copy, pdf });
         if (savedPath) scheduleCheck();
       } catch (error) {
@@ -162,7 +163,8 @@ function ViewerBody({ api, basePath, item, title }: {
       if (authorization.signal.aborted) return;
       // Android can background the viewer while its share chooser is open.
       shared = previewFile("pdf");
-      content.file.copy(shared);
+      await content.file.copy(shared);
+      if (authorization.signal.aborted) return;
       await shareAsync(shared.uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf", dialogTitle: "Share expense bill" });
     } catch (error) {
       if (!authorization.signal.aborted) setShareError(errorMessage(error));
