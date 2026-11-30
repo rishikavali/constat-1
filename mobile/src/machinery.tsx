@@ -11,7 +11,7 @@ import { useDraftSave, useLocalDraft, type FormGuard } from "./draft";
 import type { EntryDraft } from "./draft-model";
 import { checkEntryDraft, draftEntryPath, draftMeterUnit, entryTemplate, recoverEntry, type SaveResult } from "./draft-recovery";
 import type { DraftStorage } from "./draft-storage";
-import { EntryControl, EntryPage, SavedFeedback } from "./entry-form";
+import { EntryControl, EntryPage, EntryTop, SavedFeedback } from "./entry-form";
 import { AttachmentEditor, pickAttachment, SavedAttachments, type AttachmentSource } from "./recording-media";
 import { displayField, FieldInput } from "./fields";
 import { DetailLine, HistoryCount, HistoryPaging, historySubtitle, RegisterHeader, RegisterLedger, RegisterSearch } from "./register";
@@ -279,19 +279,20 @@ function EntryView(props: Context & {
 }) {
   const { api, site, register, initialDay, today, entry, open } = props;
   const day = entry.date ?? initialDay ?? today;
+  const header = entry.editing && <EntryTop title={register === "diesel" ? "Diesel Log" : "Machinery Usage"} close={props.back} />;
   const path = api.sitePath(site.id, register + "/entry", entry.draft?.revision ? entry.draft.baseDate : day) + (entry.id ? "&id=" + encodeURIComponent(entry.id) : "");
   const { data, loading, error, retry } = useResource<MachineryForm>(api, path, 0, { fresh: entry.editing });
   const message = loading ? <Loading label="Opening entry…" /> : error ? <Failure message={error} retry={retry} /> : null;
-  if (message) return entry.editing ? <Page>{entry.afterSave && <SavedFeedback />}{message}</Page>
+  if (message) return entry.editing ? <Page header={header}>{entry.afterSave && <SavedFeedback />}{message}</Page>
     : <Sheet title="Entry details" close={props.back} closeID="record-detail-close">{message}</Sheet>;
   if (!data) return null;
   if (entry.draft) {
     try { checkEntryDraft(entry.draft, data); }
-    catch (error) { return <Page><Notice>{errorMessage(error)}</Notice></Page>; }
+    catch (error) { return <Page header={header}><Notice>{errorMessage(error)}</Notice></Page>; }
   }
   if (entry.editing && data.canEdit) return <EntryEditor {...props} form={data} cancel={props.back} />;
   const record = data.record;
-  if (!record) return <Page><Copy tone="muted">{data.notice ?? "This entry is unavailable."}</Copy></Page>;
+  if (!record) return <Page header={header}><Copy tone="muted">{data.notice ?? "This entry is unavailable."}</Copy></Page>;
   const usage = register === "machinery-usage";
   const detail = <>
       {entry.justSaved && <SavedFeedback />}
@@ -311,7 +312,7 @@ function EntryView(props: Context & {
         "&id=" + encodeURIComponent(record.id)} attachments={data.attachments} />}
       {data.notice && <Copy tone="muted">{data.notice}</Copy>}
   </>;
-  if (entry.editing) return <Page><Title>{record.name}</Title>{detail}</Page>;
+  if (entry.editing) return <Page header={header}><Title>{record.name}</Title>{detail}</Page>;
   return <Sheet title={record.name} close={props.back} closeID="record-detail-close"
     footer={data.canEdit && <Button testID="record-edit" label="Edit entry" kind="primary" onPress={() => open({ id: record.id, date: data.date, editing: true })} />}>
     {detail}

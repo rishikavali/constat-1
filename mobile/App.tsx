@@ -20,7 +20,7 @@ import { QuickRecord } from "./src/quick-record";
 import { ReferenceList } from "./src/reference-register";
 import { useSiteAccess } from "./src/site-access";
 import { Recording, type RecordingEntry } from "./src/recording";
-import { Button, Copy, DockSpace, Failure, FieldLabel, Group, Loading, NativePreferences, Notice, Page, PageHeaderHeight, palettes,
+import { Button, Copy, DockSpace, Failure, FieldLabel, Group, KeyboardShown, Loading, NativePreferences, Notice, Page, PageHeaderHeight, palettes,
   RegisterDock, ScreenLayer, Sheet, SiteContentReady, Theme, Title, type DockAction, ui, useTheme } from "./src/ui";
 import staging from "./staging.json";
 
@@ -347,7 +347,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   }
   const browse = detail && !reviewing && !editing && !journal;
   return <PageHeaderHeight.Provider value={editing ? 0 : headerHeight}><DockSpace.Provider value={keyboard || editing ? 0 : dockHeight}>
-    <RegisterDock.Provider value={setRegisterAction}>
+    <RegisterDock.Provider value={setRegisterAction}><KeyboardShown.Provider value={keyboard}>
     <View style={ui.fill}
       onTouchStart={event => {
         const { pageX, pageY } = event.nativeEvent;
@@ -430,7 +430,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
         setSelectingSite(false);
         if (option.id !== site?.id) navigate(() => chooseSite(option.id));
       }} />}
-  </View></RegisterDock.Provider></DockSpace.Provider></PageHeaderHeight.Provider>;
+  </View></KeyboardShown.Provider></RegisterDock.Provider></DockSpace.Provider></PageHeaderHeight.Provider>;
 }
 
 function SiteSelection({ api, startup, siteUnavailable, ...account }: {

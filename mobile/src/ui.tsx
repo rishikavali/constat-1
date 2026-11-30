@@ -38,6 +38,7 @@ export const Theme = createContext<Palette>(palettes.light);
 export const useTheme = () => useContext(Theme);
 export const PageHeaderHeight = createContext(0);
 export const DockSpace = createContext(0);
+export const KeyboardShown = createContext(false);
 export type DockAction = { label: string; open: () => void };
 export const RegisterDock = createContext<(action?: DockAction) => void>(() => {});
 export function useRegisterDock(open: (() => void) | undefined, label: string) {
@@ -202,6 +203,7 @@ export function FormActions({ cancel, save, saveAnother, label, busy, disabled, 
   label: string; busy?: boolean; disabled?: boolean; feedback?: ReactNode; draftSaved?: boolean;
 }) {
   const color = useTheme();
+  const keyboard = useContext(KeyboardShown);
   return <View style={{
     backgroundColor: color.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, gap: 6,
     paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8,
@@ -213,7 +215,7 @@ export function FormActions({ cancel, save, saveAnother, label, busy, disabled, 
       <Button testID="entry-submit" label={busy ? "Saving…" : label} kind="primary" flex onPress={save}
         disabled={busy || disabled} />
     </View>
-    {saveAnother && <Button testID="entry-submit-another" label="Save and add another"
+    {saveAnother && !keyboard && <Button testID="entry-submit-another" label="Save and add another"
       onPress={saveAnother} disabled={busy || disabled} />}
   </View>;
 }

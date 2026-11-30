@@ -38,6 +38,16 @@ export function EntryControl({ id, children }: { id: string; children: (field: R
   return children(useEntryField(id));
 }
 
+export function EntryTop({ title, close }: { title?: string; close?: () => void }) {
+  return <View style={{ paddingTop: 2, paddingHorizontal: 16 }}>
+    <View style={[ui.row, { minHeight: 44 }]}>
+      {close && <Button testID="entry-cancel" label="Cancel" kind="text" leading onPress={close} />}
+      {title && <View style={{ flex: 1, alignItems: "center" }}><Copy>{title}</Copy></View>}
+      {close && <View style={{ width: 55 }} />}
+    </View>
+  </View>;
+}
+
 export function EntryPage({ children, footer, fields, error, errorField = error?.field, heading, contextTitle, siteName, close }: {
   children: ReactNode; footer: ReactNode; fields: readonly Field[];
   error?: { message: string; field?: string }; errorField?: string;
@@ -93,14 +103,7 @@ export function EntryPage({ children, footer, fields, error, errorField = error?
     return () => { cancelAnimationFrame(frame); shown?.remove(); };
   }, [error, errorField, reveal, textError]);
 
-  const header = heading && <View style={{ paddingTop: 2, paddingHorizontal: 16 }}>
-    <View style={[ui.row, { minHeight: 44 }]}>
-      {close && <Button testID="entry-cancel" label="Cancel" kind="text" leading onPress={close} />}
-      {contextTitle && <View style={{ flex: 1, alignItems: "center" }}><Copy>{contextTitle}</Copy></View>}
-      {close && <View style={{ width: 55 }} />}
-    </View>
-  </View>;
-  const page = <Page header={header} footer={footer} scrollRef={scroll} scrollEventThrottle={16}
+  const page = <Page header={heading && <EntryTop title={contextTitle} close={close} />} footer={footer} scrollRef={scroll} scrollEventThrottle={16}
     contentContainerStyle={heading ? { paddingTop: 3 } : undefined}
     onScroll={event => { viewport.current.offset = event.nativeEvent.contentOffset.y; }}
     onLayout={event => {

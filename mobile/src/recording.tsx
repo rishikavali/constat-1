@@ -9,7 +9,7 @@ import { useDraftSave, useLocalDraft, type FormGuard } from "./draft";
 import type { EntryDraft } from "./draft-model";
 import { checkEntryDraft, draftEntryPath, entryTemplate, recoverEntry, type SaveResult } from "./draft-recovery";
 import type { DraftStorage } from "./draft-storage";
-import { EntryPage, SavedFeedback } from "./entry-form";
+import { EntryPage, EntryTop, SavedFeedback } from "./entry-form";
 import { FieldInput, displayField, OptionSheet } from "./fields";
 import { AttachmentEditor, pickAttachment, SavedAttachments, type AttachmentSource } from "./recording-media";
 import { ReferenceList } from "./reference-register";
@@ -143,18 +143,19 @@ function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay
 
 function Entry(props: Props & { entry: RecordingEntry }) {
   const { api, site, today, initialDay, entry, open } = props;
+  const header = entry.editing && <EntryTop title={props.label} close={props.back} />;
   const color = useTheme();
   const formDay = entry.draft?.revision ? entry.draft.baseDate : entry.date ?? initialDay ?? today;
   const entryPath = path(api, site, "/entry", entry.metric, formDay, entry.id);
   const result = useResource<EntryForm>(api, entry.editing ? entryPath + "&quantitiesOnly=1" : entryPath, entry.editing ? 0 : props.refresh, { fresh: entry.editing });
   const message = result.loading ? <Loading label="Opening entry…" />
     : result.error ? <Failure message={result.error} retry={result.retry} /> : null;
-  if (message) return <Page>{entry.afterSave && <SavedFeedback />}{message}</Page>;
+  if (message) return <Page header={header}>{entry.afterSave && <SavedFeedback />}{message}</Page>;
   const form = result.data;
   if (!form) return null;
   if (entry.draft) {
     try { checkEntryDraft(entry.draft, form); }
-    catch (error) { return <Page><Notice>{errorMessage(error)}</Notice></Page>; }
+    catch (error) { return <Page header={header}><Notice>{errorMessage(error)}</Notice></Page>; }
   }
   if (entry.editing && form.canEdit) return <Editor {...props} form={form} />;
   const titleField = { accounts: "description", issues: "title", stores: "storeItemId", attendance: "employeeId" }[entry.metric];
@@ -165,7 +166,7 @@ function Entry(props: Props & { entry: RecordingEntry }) {
   const extra = form.details.filter(item => item.field.id !== "amount" || !value);
   const core = value ? extra.filter(item => !item.field.multiline || item.field.id === titleField) : extra;
   const notes = value ? extra.filter(item => item.field.multiline && item.field.id !== titleField) : [];
-  return <Page>
+  return <Page header={header}>
     <View style={{ gap: 5 }}>
       <Copy small tone="muted">{formatDay(form.date)}</Copy>
       <Title icon={trackingRegisterIcon(entry.metric)}>{title ? displayField(title.field, title.value) : form.label}</Title>

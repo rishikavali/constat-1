@@ -133,7 +133,7 @@ export function FieldInput({ api, siteId, field, value, disabled, change, error,
       style={[ui.input, field.dataType === "number" && font.tabular,
         { minHeight: multi ? 70 : 44, textAlignVertical: multi ? "top" : "center", borderColor,
           color: color.text, backgroundColor: disabledInput ? color.soft : color.surface },
-        prominent && { fontSize: 26, lineHeight: 33 },
+        prominent && font.semibold, prominent && { fontSize: 26, lineHeight: 33 },
       !!unit && { flex: 1, minWidth: 0, borderWidth: 0 }]} />
       {!!unit && !prefix && <View style={{ maxWidth: "40%", justifyContent: "center", backgroundColor: color.pale, paddingHorizontal: 10 }}>
         <Copy small tone="muted">{unit}</Copy>
