@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
+import { Keyboard, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react-native";
 import type { HistoryRange, RegisterRow } from "../shared/contracts";
 import { formatDay, formatLongDay } from "./dates";
@@ -9,8 +9,10 @@ import { Button, Copy, Failure, Group, Loading, SearchInput, Title, ui, useTheme
 export function RegisterHeader({ title, description, control }: {
   title: string; metric: string; description?: string; control?: ReactNode;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const stackControl = !!control && width / fontScale < 270;
   return <View style={[ui.wrap, { alignItems: "flex-start", justifyContent: "space-between" }]}>
-    <View style={{ flexGrow: 1, flexBasis: 155, minWidth: 0, gap: 3 }}>
+    <View style={{ flexGrow: 1, flexBasis: stackControl ? "100%" : 155, minWidth: 0, gap: 3 }}>
       <Title>{title}</Title>
       {!!description && <Copy tone="muted">{description}</Copy>}
     </View>

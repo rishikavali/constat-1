@@ -18,7 +18,7 @@ import { useRegisterHistory } from "./register-history";
 import { trackingRegisterIcon } from "./tracking-icons";
 import { font } from "./typography";
 import { canShowWorkValues } from "./work-value-access";
-import { Button, Copy, Failure, FormActions, Group, Loading, Notice, Page, ScreenLayer, Title, ui, useTheme } from "./ui";
+import { Button, Copy, Failure, FormActions, Group, Loading, Notice, Page, ScreenLayer, Sheet, Title, ui, useTheme } from "./ui";
 
 const number = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: 0 });
@@ -98,12 +98,12 @@ function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay
     setChoosing(false);
     open({ metric: target, date: recordDay, editing: true, movement });
   };
-  const action = data?.workItems ? "Record work" : metric === "issues" ? "Report issue"
+  const action = data?.materialMovements ? "Record material movement" : data?.workItems ? "Record work" : metric === "issues" ? "Report issue"
     : metric === "stores" ? "Record usage" : metric === "accounts" ? "Add expense"
       : metric === "daily-work-notes" ? "Add note" : metric === "attendance" ? "Mark attendance" : "Add entry";
-  const add = visible && data?.canAdd && !data.materialMovements && !choosing && !chooseDirect ? () => {
+  const add = visible && data?.canAdd && !choosing && !chooseDirect ? () => {
     if (openAttendanceDay) openAttendanceDay(recordDay);
-    else if (data.workItems) setChoosing(true);
+    else if (data.workItems || data.materialMovements) setChoosing(true);
     else create(metric);
   } : undefined;
   const searchLabel = metric === "accounts" ? "Search expenses" : metric === "issues" ? "Search issues"
@@ -124,10 +124,6 @@ function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay
       {openJournal && <View style={{ alignSelf: "flex-start" }}>
         <Button testID="register-open-journal" label="Site journal" icon={trackingRegisterIcon("daily-work-notes")} onPress={openJournal} />
       </View>}
-      {data.canAdd && data.materialMovements && <View style={ui.wrap}>
-        <Button testID="register-add" label="Received" icon={Plus} kind="primary" flex onPress={() => create(metric, "Received")} />
-        <Button testID="register-consume" label="Consumed" icon={Minus} flex onPress={() => create(metric, "Consumed")} />
-      </View>}
       {!result.seeking && <>
         <HistoryCount count={records.length} more={result.more} />
         <RegisterLedger paginated rows={records} summary={row => ledgerSummary(data, metric, row)}
@@ -135,6 +131,11 @@ function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay
           onOpen={record => open({ id: record.id, date: record.date, metric: record.metric, editing: false })} />
       </>}
       <HistoryPaging {...result} />
+      {visible && choosing && data.canAdd && data.materialMovements &&
+        <Sheet title="Record material movement" close={() => setChoosing(false)}>
+          <Button testID="register-receive" label="Received" icon={Plus} onPress={() => create(metric, "Received")} />
+          <Button testID="register-consume" label="Consumed" icon={Minus} onPress={() => create(metric, "Consumed")} />
+        </Sheet>}
       {visible && (choosing || chooseDirect) && data.workItems && <OptionSheet name="Choose work item" options={data.workItems} selected=""
         select={create} close={() => { setChoosing(false); setDismissed(refresh ?? 0); }}>{chooseDirect && chooseWorkItem === "another" && <SavedFeedback />}</OptionSheet>}
     </>}
