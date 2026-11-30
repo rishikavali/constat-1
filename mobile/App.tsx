@@ -180,6 +180,8 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   }, []);
 
   const onSite = section === "on-site";
+  const canQuickRecord = access.ready && onSite && site && !site.readOnly && site.canCreateRecords !== false &&
+    (!site.earliestRecordingDay || day >= site.earliestRecordingDay);
   const directory = section === "registers" && !detail && !journal;
   const metricGroups = useResource<MetricGroup[]>(api, site ? api.sitePath(site.id, "metrics") : null, access.revision, { enabled: directory && access.ready });
   const groups = useMemo(() => {
@@ -407,9 +409,9 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     </View>
     {(!editing || !access.ready) && !keyboard && <View pointerEvents="box-none" onLayout={event => setDockHeight(event.nativeEvent.layout.height + 9)}
       style={{ position: "absolute", bottom: 9, left: 14, right: 14 }}>
-      <SectionTabs active={section} select={selectSection} quick={access.ready && site && !site.readOnly && site.canCreateRecords !== false && onSite ? () => setQuick(true) : undefined} />
+      <SectionTabs active={section} select={selectSection} quick={canQuickRecord ? () => setQuick(true) : undefined} />
     </View>}
-    {quick && site && access.ready && <QuickRecord api={api} site={site} day={day} store={drafts} close={() => setQuick(false)}
+    {quick && site && canQuickRecord && <QuickRecord api={api} site={site} day={day} store={drafts} close={() => setQuick(false)}
       record={startRecord} resume={resume} />}
     {selectingSite && <SitePicker current={site} sites={workspace.sites} close={() => setSelectingSite(false)} {...siteList}
       choose={option => {

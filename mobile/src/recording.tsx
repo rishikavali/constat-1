@@ -154,7 +154,6 @@ function Entry(props: Props & { entry: RecordingEntry }) {
   const core = value ? extra.filter(item => !item.field.multiline || item.field.id === titleField) : extra;
   const notes = value ? extra.filter(item => item.field.multiline && item.field.id !== titleField) : [];
   return <Page>
-    {entry.saved && <SavedFeedback />}
     <View style={{ gap: 5 }}>
       <Copy small tone="muted">{formatDay(form.date)}</Copy>
       <Title icon={trackingRegisterIcon(entry.metric)}>{title ? displayField(title.field, title.value) : form.label}</Title>
@@ -187,6 +186,8 @@ function Entry(props: Props & { entry: RecordingEntry }) {
       <Button testID="record-add-another" label="Add another" onPress={() =>
         open({ metric: entry.metric, editing: true, afterSave: form.id, movement: form.values.type === "Consumed" ? "Consumed" :
           material ? "Received" : undefined })} />}
+    {/* Keep the actions in place when the confirmation expires. */}
+    {entry.saved && <SavedFeedback />}
   </Page>;
 }
 

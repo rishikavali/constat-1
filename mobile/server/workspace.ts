@@ -3,6 +3,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { metricParameters, type TrackingParameter } from "@/lib/custom-tracking";
 import { defaultMetricConfiguration, type DefaultMetricId } from "@/lib/default-tracking";
 import { isCalendarDay, kolkataDay } from "@/lib/dashboard-date-range";
+import { earliestEntryDay } from "@/lib/entry-edit-window";
 import { emptyDatabase } from "@/lib/models";
 import { customDefinitionFromRow, trackingWorkspaceFromRow } from "@/lib/supabase/operations";
 import { readAllRows } from "@/lib/supabase/read-all";
@@ -28,6 +29,7 @@ export type SiteContext = {
 const readableSiteStatuses = ["covered", "legacy", "completed", "history"];
 
 async function siteAccess(client: Client, userId: string, siteId?: string, includeTracking = false): Promise<SiteContext[]> {
+  const staffRecordingDay = earliestEntryDay(Date.now());
   const projectsRead: PromiseLike<Project[]> = siteId && includeTracking
     ? client.from("projects").select(`${projectColumns},project_tracking_workspaces!tracking_workspace_project(*)`)
       .eq("id", siteId).maybeSingle().then(result => {
@@ -88,6 +90,7 @@ async function siteAccess(client: Client, userId: string, siteId?: string, inclu
         role: admin ? "Super Admin" : membership?.can_view_summaries ? "Co-admin" : "Employee",
         canViewWorkValues: viewWorkValues,
         earliestDay, readOnly, accessVersion,
+        earliestRecordingDay: admin ? earliestDay : earliestDay && earliestDay > staffRecordingDay ? earliestDay : staffRecordingDay,
         canViewStoresInventory: viewIds === null || viewIds.includes("store-items"),
         canCreateRecords: !readOnly && (editIds === null || editIds.some(id => id.startsWith("custom:") ||
           id === WHOLE_WORK_SHEET || ["attendance", "daily-machinery-usage", "diesel"].includes(id) || operationalMetrics.has(id))),

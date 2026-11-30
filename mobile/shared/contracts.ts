@@ -7,6 +7,7 @@ export type Site = {
   accessVersion?: string;
   canViewStoresInventory?: boolean;
   canCreateRecords?: boolean;
+  earliestRecordingDay?: string | null;
   earliestDay: string | null;
   readOnly: boolean;
 };
@@ -132,7 +133,7 @@ export type JournalEntry = {
 };
 export type JournalPage = { entries: JournalEntry[]; before?: string };
 export type QuickRecordChoices = {
-  actions: { id: "attendance" | "work-log" | "daily-machinery-usage" | "diesel" | "accounts" | "issues"; label: string }[];
+  actions: { id: string; label: string }[];
   materials: { id: string; label: string }[];
 };
 export type AttachmentDraft = Attachment & { base64?: string };

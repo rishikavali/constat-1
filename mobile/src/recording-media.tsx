@@ -48,7 +48,10 @@ async function prepareAttachment(asset: { uri: string; mimeType?: string; name?:
     if (asset.mimeType === "application/pdf" || /\.pdf$/i.test(asset.name ?? "")) {
       if (!bill) throw new Error("Choose a photo.");
       if (file.size > maxFileBytes) throw new Error("Choose a PDF no larger than 1 MB.");
-      return { id: randomUUID(), caption: "Expense bill", mime: "application/pdf", base64: await file.base64() };
+      const base64 = await file.base64();
+      // These characters encode the PDF signature (%PDF-) before the next byte.
+      if (!/^JVBERi[0-3]/.test(base64)) throw new Error("Choose a valid PDF.");
+      return { id: randomUUID(), caption: "Expense bill", mime: "application/pdf", base64 };
     }
     const image = await ImageManipulator.manipulate(file.uri).resize({ width: 1200 }).renderAsync();
     const saved = await image.saveAsync({ compress: 0.72, format: SaveFormat.JPEG, base64: true });

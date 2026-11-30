@@ -213,6 +213,9 @@ test("day recording preserves operational rules, history and permissions", { tim
     const choices = await get<QuickRecordChoices>(quick(north));
     assert.ok(["attendance", "accounts", "work-log", "issues"].every(id => choices.actions.some(action => action.id === id)));
     assert.ok(choices.materials.some(item => item.id === material));
+    assert.ok(choices.actions.some(action => action.id === activity));
+    assert.ok(!choices.actions.some(action => action.id === material || action.id === work));
+    assert.equal((await get<SiteAccess>(sitePath(north, "access"))).site.earliestRecordingDay, shiftDay(date, -1));
     assert.deepEqual(await get(quick(south)), { actions: [], materials: [] });
     assert.deepEqual(await get(quick(north, shiftDay(date, -8))), { actions: [], materials: [] });
 

@@ -1,4 +1,5 @@
 import { isCustomMaterial } from "@/lib/custom-material";
+import { isWorkItem } from "@/lib/work-sheet";
 import { visibleWorkItems } from "@/lib/work-item-selection";
 import type { QuickRecordChoices } from "../shared/contracts";
 import { isMaterialMetric, recordingScopeFromTracking } from "./recording-data";
@@ -19,6 +20,15 @@ export async function quickRecord(client: Client, context: SiteContext, date: st
     { id: "daily-machinery-usage", label: "Machinery Usage" },
     { id: "diesel", label: "Diesel Log" },
     { id: "issues", label: "Site Issues" },
+    { id: "daily-work-notes", label: "Work Diary" },
+    { id: "stores", label: "Stores usage" },
+    { id: "labour", label: "Labour Count" },
+    ...items.flatMap(item => {
+      if (!item.id.startsWith("custom:")) return [];
+      const definition = db.customTrackingDefinitions.find(row => row.id === item.id.slice(7));
+      return definition?.status === "Active" && definition.metricRole !== "register" &&
+        !isWorkItem(definition) && !isCustomMaterial(db, definition) ? [{ id: item.id, label: item.label }] : [];
+    }),
   ];
   return {
     actions: actions.filter(action => action.id === "work-log"

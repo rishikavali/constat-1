@@ -214,7 +214,7 @@ export async function machineryForm(client: Client, context: SiteContext, metric
     details: detailFields.flatMap(field => {
       const value = values[field.id];
       if (!value?.trim()) return [];
-      if (isPhoto(field.id) && metric === "diesel") return [];
+      if (isPhoto(field.id) && field.dataType === "text" && metric === "diesel") return [];
       const unit = ["meterReading", "opening", "closing"].includes(field.id) ? machineryUsageUnitLabel(meterUnit ?? "") : field.unit;
       return [{ field: { ...field, unit }, value }];
     }),
