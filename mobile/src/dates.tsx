@@ -1,7 +1,8 @@
 import { useState, type ComponentRef, type Ref } from "react";
-import { Keyboard, Platform, View } from "react-native";
+import { Keyboard, Platform, View, useWindowDimensions } from "react-native";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react-native";
+import type { HistoryRange } from "../shared/contracts";
 import { EntryControl } from "./entry-form";
 import { Button, Copy, FieldLabel, Sheet, ui, useTheme } from "./ui";
 
@@ -37,11 +38,11 @@ function calendarDay(date: Date) {
     String(part).padStart(index === 0 ? 4 : 2, "0")).join("-");
 }
 
-export function DateChoice({ day, fallback, minimum, maximum, select, disabled, flex, label, dayLabel, strip = false, pill, testID = "date-picker", controlRef, invalid }: {
+export function DateChoice({ day, fallback, minimum, maximum, select, disabled, flex, label, dayLabel, strip = false, pill, testID = "date-picker", controlRef, invalid, inlinePicker }: {
   day: string; fallback: string; minimum?: string | null; maximum?: string;
   select: (day: string) => void; disabled?: boolean; flex?: boolean; label?: string; dayLabel?: string; strip?: boolean; testID?: string;
   controlRef?: Ref<ComponentRef<typeof View>>; invalid?: boolean;
-  pill?: boolean;
+  pill?: boolean; inlinePicker?: boolean;
 }) {
   const color = useTheme();
   const [draft, setDraft] = useState<Date | null>(null);
@@ -57,32 +58,36 @@ export function DateChoice({ day, fallback, minimum, maximum, select, disabled, 
     }
   }
 
+  const picker = draft && <>
+    <DateTimePicker {...bounds} value={draft} mode="date" display="spinner"
+      themeVariant={color.mode === "dark" ? "dark" : "light"}
+      onValueChange={(_event, value) => setDraft(value)} />
+    <Button testID="date-accept" label="Use date" kind="primary" onPress={() => { setDraft(null); select(calendarDay(draft)); }} />
+  </>;
   return <>
     <Button testID={testID} label={dayLabel ?? (day ? formatDay(day) : "Choose date")}
       accessibilityLabel={(label ?? "Choose date") + (day ? ", " + formatDay(day) : "")}
       ref={controlRef} invalid={invalid} icon={CalendarDays} kind={strip ? "text" : "secondary"}
       pill={pill} leading={!strip && !pill} compact={strip || pill}
       labelMinWidth={strip && Platform.OS === "ios" ? 88 : undefined} onPress={pickDate} flex={flex} disabled={disabled} />
-    {draft && <Sheet title="Choose date" close={() => setDraft(null)}>
-      <DateTimePicker {...bounds} value={draft} mode="date" display="spinner"
-        themeVariant={color.mode === "dark" ? "dark" : "light"}
-        onValueChange={(_event, value) => setDraft(value)} />
-      <Button testID="date-accept" label="Use date" kind="primary" onPress={() => { setDraft(null); select(calendarDay(draft)); }} />
-    </Sheet>}
+    {draft && (inlinePicker ? <View>{picker}</View> : <Sheet title="Choose date" close={() => setDraft(null)}>{picker}</Sheet>)}
   </>;
 }
 
-export function EntryDate({ day, today, minimum, editable, disabled, select, error }: {
+export function EntryDate({ day, today, minimum, editable, disabled, select, error, inline }: {
   day: string; today: string; minimum: string | null; editable: boolean; disabled: boolean;
-  select: (day: string) => void; error?: string;
+  select: (day: string) => void; error?: string; inline?: boolean;
 }) {
+  const { width, fontScale } = useWindowDimensions();
   return <EntryControl id="date">{field => <View ref={field.attachAnchor} collapsable={false} style={ui.stack}>
-    <FieldLabel required>Date</FieldLabel>
-    {editable ? <DateChoice day={day} fallback={today} maximum={today} minimum={minimum} disabled={disabled}
-      label="Date" select={select} controlRef={field.attachControl} invalid={!!error} />
-      : <View ref={field.attachControl} accessible accessibilityLabel={"Date, " + formatDay(day)}>
-        <Copy tone="muted">{formatDay(day)}</Copy>
-      </View>}
+    <View style={inline && width >= 345 && fontScale <= 1.3 ? ui.between : ui.stack}>
+      <FieldLabel required>Date</FieldLabel>
+      {editable ? <DateChoice day={day} fallback={today} maximum={today} minimum={minimum} disabled={disabled}
+        label="Date" select={select} controlRef={field.attachControl} invalid={!!error} strip={inline} />
+        : <View ref={field.attachControl} accessible accessibilityLabel={"Date, " + formatDay(day)}>
+          <Copy tone="muted">{formatDay(day)}</Copy>
+        </View>}
+    </View>
     {error && <Copy small tone="error">{error}</Copy>}
   </View>}</EntryControl>;
 }
@@ -100,4 +105,40 @@ export function DateBar({ day, today, minimum, select, disabled = false }: {
       disabled={disabled || day >= today} />
     {day !== today && <Button testID="date-today" label="Today" kind="text" compact onPress={() => select(today)} disabled={disabled} />}
   </View>;
+}
+
+
+export function HistoryFilter({ range, today, minimum, change }: {
+  range?: HistoryRange; today: string; minimum: string | null; change: (range?: HistoryRange) => void;
+}) {
+  const [pending, setPending] = useState<HistoryRange>();
+  function apply(range?: HistoryRange) {
+    setPending(undefined);
+    change(range);
+  }
+  const label = !range ? "All dates" : range.from === range.to ? range.from === today ? "Today" : formatDay(range.from, false) : "Date range";
+  return <>
+    <Button testID="history-filter" icon={CalendarDays} label={label} compact
+      accessibilityLabel={"Filter records, " + label} onPress={() => {
+        Keyboard.dismiss();
+        setPending(range ?? { from: today, to: today });
+      }} />
+    {pending && <Sheet title="Record dates" close={() => setPending(undefined)}>
+      <View style={ui.wrap}>
+        <Button testID="history-all-dates" label="All dates" selected={!range} onPress={() => apply()} />
+        <Button testID="history-today" label="Today" selected={range?.from === today && range.to === today}
+          onPress={() => apply({ from: today, to: today })} />
+        {(!minimum || shiftDay(today, -1) >= minimum) && <Button testID="history-yesterday" label="Yesterday"
+          selected={range?.from === shiftDay(today, -1) && range.to === shiftDay(today, -1)}
+          onPress={() => { const yesterday = shiftDay(today, -1); apply({ from: yesterday, to: yesterday }); }} />}
+      </View>
+      <FieldLabel>From</FieldLabel>
+      <DateChoice testID="history-date-from" label="From" day={pending.from} fallback={today} minimum={minimum}
+        maximum={today} inlinePicker select={from => setPending({ from, to: from > pending.to ? from : pending.to })} />
+      <FieldLabel>To</FieldLabel>
+      <DateChoice testID="history-date-to" label="To" day={pending.to} fallback={today} minimum={minimum}
+        maximum={today} inlinePicker select={to => setPending({ to, from: to < pending.from ? to : pending.from })} />
+      <Button testID="history-apply" label="Apply dates" kind="primary" onPress={() => apply(pending)} />
+    </Sheet>}
+  </>;
 }

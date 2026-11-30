@@ -18,6 +18,7 @@ import { flexibleTemplate, legacyFieldValues, recordDefinition, validateVersione
   type VersionedTrackingEntry } from "@/lib/versioned-tracking";
 import type { DieselPhotoSlot, MachineryDay, MachineryForm, MachineryRecord } from "../shared/contracts";
 import { ApiError, dataOrThrow } from "./errors";
+import { historyPage, historyRows, type HistoryRequest } from "./history";
 import { attachmentInput, attachmentMetadata, deleteUnreferencedAttachments, prepareAttachments, readPrivateAttachment,
   uploadAttachments, type PrivateAttachment } from "./recording-media";
 import { machineChoices, type FleetMachine, type MachineryMetric } from "./machine-choices";
@@ -102,7 +103,7 @@ function describe(entry: Stored, fleet: Map<string, FleetMachine>): MachineryRec
   const values = entry.source === "versioned" ? entry.row.values : null;
   const machine = fleet.get(entry.source === "legacy" ? entry.row.machine_id : entry.row.values.machineId);
   const identity = machineIdentity(machine, values?.machineName);
-  const common = { id: entry.row.id, ...identity, type: machine?.type ?? "" };
+  const common = { id: entry.row.id, date: recordDay(entry), ...identity, type: machine?.type ?? "" };
   if (entry.source === "legacy") {
     const diesel = dieselLog(entry.row);
     return { ...common, quantity: diesel.litres, unit: "L", amount: dieselAmount(diesel) };
@@ -152,6 +153,26 @@ export async function machineryDay(client: Client, context: SiteContext, metric:
   const notice = writeNotice(context, metric, date);
   return { label: config.name, canAdd: !notice, notice,
     records: records.map(record => describe(record, machines)).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)) };
+}
+
+export async function machineryHistory(client: Client, context: SiteContext, metric: MachineryMetric,
+  request: HistoryRequest): Promise<MachineryDay> {
+  const [config, fleet] = await Promise.all([settings(client, context, metric), machineChoices(client, context, metric)]);
+  const machines = new Map(fleet.map(machine => [machine.id, machine]));
+  const page = await historyPage<Stored, MachineryRecord>(request, async window => {
+    const [versioned, legacy] = await Promise.all([
+      historyRows(versionedQuery(client, context, metric), window),
+      metric === "diesel" ? historyRows(dieselQuery(client, context), window) : [],
+    ]);
+    return [
+      ...versioned.map(row => ({ source: "versioned" as const, row: versionedEntryFromRow(row), revision: row.updated_at })),
+      ...legacy.map(row => ({ source: "legacy" as const, row, revision: row.updated_at })),
+    ];
+  }, entry => ({ date: recordDay(entry), id: entry.row.id }), entry => describe(entry, machines), row =>
+    [row.date, row.name, row.recordedName, row.type, row.unit, row.status, row.opening, row.closing,
+      row.quantity?.toString(), row.amount?.toString()]);
+  const notice = writeNotice(context, metric, request.recordDay);
+  return { ...page, label: config.name, canAdd: !notice, notice };
 }
 
 function savedDieselPhotos(config: DefaultMetricOverride, values: Record<string, string>): PrivateAttachment[] {

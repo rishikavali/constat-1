@@ -1,20 +1,20 @@
 import { useState, type ReactNode } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react-native";
-import type { RegisterRow } from "../shared/contracts";
-import { trackingRegisterIcon } from "./tracking-icons";
+import type { HistoryRange, RegisterRow } from "../shared/contracts";
+import { formatDay, formatLongDay } from "./dates";
 import { font } from "./typography";
-import { Button, Copy, Group, SearchInput, Title, ui, useTheme } from "./ui";
+import { Button, Copy, Failure, Group, Loading, SearchInput, Title, ui, useTheme } from "./ui";
 
-export function RegisterHeader({ title, metric, description, control }: {
+export function RegisterHeader({ title, description, control }: {
   title: string; metric: string; description?: string; control?: ReactNode;
 }) {
-  return <View style={{ gap: 2 }}>
-    <View style={ui.between}>
-      <View style={ui.fill}><Title icon={trackingRegisterIcon(metric)}>{title}</Title></View>
-      {control}
+  return <View style={[ui.wrap, { alignItems: "flex-start", justifyContent: "space-between" }]}>
+    <View style={{ flexGrow: 1, flexBasis: 155, minWidth: 0, gap: 3 }}>
+      <Title>{title}</Title>
+      {!!description && <Copy tone="muted">{description}</Copy>}
     </View>
-    {!!description && <Copy tone="muted" small>{description}</Copy>}
+    {control}
   </View>;
 }
 
@@ -54,22 +54,22 @@ type Summary = {
 const pageSize = 20;
 
 export function RegisterLedger<Row extends RegisterRow>({
-  heading, valueHeading, rows, summary, onOpen, empty = "No entries recorded for this day.", countLabel = "entry",
+  heading, valueHeading, rows, summary, onOpen, empty = "No entries recorded for this day.", countLabel = "entry", paginated = false,
 }: {
   heading?: string; valueHeading?: string; rows: readonly Row[]; summary: (row: Row) => Summary; onOpen: (row: Row) => void;
-  empty?: string; countLabel?: string;
+  empty?: string; countLabel?: string; paginated?: boolean;
 }) {
   const color = useTheme();
   const [page, setPage] = useState(0);
   const pages = Math.max(1, Math.ceil(rows.length / pageSize));
   const current = Math.min(page, pages - 1);
   const offset = current * pageSize;
-  return <Group>
+  return <Group raised style={{ paddingHorizontal: 12 }}>
     {(heading || valueHeading) && <View style={[ui.between, styles.columnHead, { borderColor: color.line }]}>
       <Text style={[ui.label, { color: color.muted, flexShrink: 1 }]}>{heading}</Text>
       <Text style={[ui.label, { color: color.muted, flexShrink: 1, textAlign: "right" }]}>{valueHeading}</Text>
     </View>}
-    {rows.slice(offset, offset + pageSize).map(row => {
+    {(paginated ? rows : rows.slice(offset, offset + pageSize)).map((row, index) => {
       const { title, supporting, note, value, status, icon: Icon } = summary(row);
       const tone = !status || !value ? color.text
         : /overdue/i.test(value) ? color.overdue.text
@@ -77,20 +77,21 @@ export function RegisterLedger<Row extends RegisterRow>({
         : /^absent$/i.test(value) ? color.absent.text : color.muted;
       return <Pressable key={row.id} testID={"register-row-" + row.id} accessibilityRole="button"
         onPress={() => { Keyboard.dismiss(); onOpen(row); }}
-        style={({ pressed }) => [ui.between, styles.row, { borderColor: color.line, backgroundColor: pressed ? color.hover : color.surface }]}>
-        {Icon && <Icon color={color.text} size={23} />}
+        style={({ pressed }) => [ui.between, styles.row, index > 0 && ui.rule, { borderColor: color.line, backgroundColor: pressed ? color.hover : "transparent" }]}>
+        {Icon && <Icon color={color.text} size={25} />}
         <View style={styles.identity}>
-          <Text style={[ui.copy, font.semibold, { color: color.text }]}>{title}</Text>
-          {!!supporting && <Text numberOfLines={2} style={[ui.small, { color: color.muted }]}>{supporting}</Text>}
+          <Text style={[ui.copy, font.semibold, { color: color.text, fontSize: 17, lineHeight: 23 }]}>{title}</Text>
+          {!!supporting && <Text style={[ui.small, { color: color.muted }]}>{supporting}</Text>}
           {!!note && <Text numberOfLines={2} style={[ui.small, { color: color.muted }]}>{note}</Text>}
         </View>
         {!!value && <View style={{ minWidth: 0, maxWidth: "44%" }}>
-          <Text style={[ui.copy, font.semibold, font.tabular, { color: tone, textAlign: "right" }]}>{value}</Text>
+          <Text style={[ui.copy, font.semibold, font.tabular, { color: tone, textAlign: "right", fontSize: 16, lineHeight: 23 }]}>{value}</Text>
         </View>}
+        <ChevronRight aria-hidden size={16} color={color.muted} />
       </Pressable>;
     })}
     {!rows.length && <View style={{ padding: 13 }}><Copy tone="muted">{empty}</Copy></View>}
-    {!!rows.length && <View style={[ui.between, { minHeight: 40, paddingHorizontal: 12, paddingVertical: 4 }]}>
+    {!paginated && !!rows.length && <View style={[ui.between, ui.rule, { borderColor: color.line, minHeight: 40, paddingVertical: 4 }]}>
       <Copy tone="muted" small>{rows.length} {rows.length === 1 ? countLabel : countLabel === "entry" ? "entries" : countLabel + "s"}</Copy>
       {pages > 1 && <View style={ui.row}>
         <Button icon={ChevronLeft} accessibilityLabel="Previous page" disabled={current === 0} onPress={() => setPage(current - 1)} />
@@ -102,8 +103,28 @@ export function RegisterLedger<Row extends RegisterRow>({
 }
 
 const styles = StyleSheet.create({
-  columnHead: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 8, paddingHorizontal: 12, gap: 10 },
-  row: { minHeight: 53, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 9, paddingHorizontal: 12, gap: 11 },
-  identity: { flex: 1, minWidth: 0, gap: 1 },
+  columnHead: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 8, paddingHorizontal: 3, gap: 10 },
+  row: { minHeight: 65, paddingVertical: 12, paddingHorizontal: 3, gap: 10, borderRadius: 6 },
+  identity: { flex: 1, minWidth: 0, gap: 3 },
   detail: { borderBottomWidth: StyleSheet.hairlineWidth, minHeight: 43, paddingVertical: 9, alignItems: "flex-start" },
 });
+
+
+export function historySubtitle(range?: HistoryRange) {
+  if (!range) return undefined;
+  return range.from === range.to ? formatLongDay(range.from) : formatDay(range.from) + " – " + formatDay(range.to);
+}
+
+export function HistoryCount({ count, more }: { count: number; more?: string }) {
+  return <View accessibilityLiveRegion="polite"><Copy tone="muted" small>
+    {count} {count === 1 ? "record" : "records"}{more ? " loaded" : ""}
+  </Copy></View>;
+}
+
+export function HistoryPaging({ more, loadMore, loadingMore, pageError }: {
+  more?: string; loadMore: () => void; loadingMore: boolean; pageError?: string;
+}) {
+  if (pageError) return <Failure message={pageError} retry={loadMore} />;
+  if (loadingMore) return <Loading label="Loading more records…" />;
+  return more ? <Button testID="history-more" label="Load more records" onPress={loadMore} /> : null;
+}

@@ -6,9 +6,6 @@ appId: ${MAESTRO_APP_ID}
       SEARCH: Diesel Log
       METRIC: diesel
 - tapOn:
-    id: date-today
-    optional: true
-- tapOn:
     id: register-add
 - tapOn:
     id: machine-select

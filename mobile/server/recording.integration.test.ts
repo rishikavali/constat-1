@@ -11,7 +11,7 @@ import { dailyRecordHref } from "@/lib/daily-report-navigation";
 import { shiftDay } from "@/lib/format";
 import { WORK_QUANTITY, WORK_REMARKS } from "@/lib/work-sheet";
 import { WHOLE_WORK_SHEET } from "@/lib/whole-work-sheet-access";
-import type { AttachmentDraft, AttendanceDay, DailyActivity, EntryForm, EntrySave, JournalPage, MetricGroup,
+import type { AttachmentDraft, AttendanceDay, DailyActivity, EntryForm, EntrySave, JournalPage, MachineryDay, MetricGroup,
   QuickRecordChoices, RecordsDay, ReferenceRegister, SiteAccess, Workspace } from "../shared/contracts";
 import { createMobileApi } from "./node-api";
 import { localStack } from "./local-fixture";
@@ -207,14 +207,83 @@ test("day recording preserves operational rules, history and permissions", { tim
     assert.equal((await form(work, workId, admin)).individualValue?.rate, 48731);
   });
 
+  await t.test("history is keyset-paged, searches past the first page and keeps recording rules", async () => {
+    const older = shiftDay(date, -10);
+    const middle = shiftDay(date, -5);
+    const savedIssues = await ownerClient.from("site_issues").insert([
+      { organization_id: fixture.companyId, project_id: north, record_date: older,
+        title: "QA older calibration issue", description: "", status: "open" },
+      ...Array.from({ length: 24 }, (_, i) => ({
+        organization_id: fixture.companyId, project_id: north, record_date: middle,
+        title: "QA issue filler " + i, description: "", status: "open" as const,
+      })),
+    ]).select("id,record_date");
+    assert.equal(savedIssues.error, null, savedIssues.error?.message ?? "");
+    const olderId = savedIssues.data?.find(row => row.record_date === older)?.id;
+    assert.ok(olderId);
+
+    const history = (metric: string, site = north, params: Record<string, string> = {}) =>
+      sitePath(site, "records?") + new URLSearchParams({ view: "history", metric, ...params }).toString();
+    const ownEarlier = await get<EntryForm>(route("issues", north, "/entry", undefined, fixture.previousDay));
+    assert.equal((await put("issues", payload(ownEarlier, { title: "My saved issue" }),
+      employee, north, false, fixture.previousDay)).status, 200);
+    const first = await get<RecordsDay>(history("issues"));
+    assert.equal(first.records.length, 20);
+    assert.equal(first.records[0].id, issueId);
+    assert.ok(first.records.some(row => row.id === ownEarlier.id && row.date === fixture.previousDay));
+    assert.ok(first.next);
+    assert.ok(!first.records.some(row => row.id === olderId));
+    const second = await get<RecordsDay>(history("issues", north, { before: first.next }));
+    assert.equal(second.records.at(-1)?.id, olderId);
+    assert.ok(second.records.every(row => !first.records.some(firstRow => firstRow.id === row.id)));
+    const found = await get<RecordsDay>(history("issues", north, { q: "older calibration" }));
+    assert.deepEqual(found.records.map(row => [row.id, row.date]), [[olderId, older]]);
+    const range = await get<RecordsDay>(history("issues", north, { from: older, to: middle, recordDate: older }));
+    assert.ok(range.records.every(row => row.date >= older && row.date <= middle));
+    assert.equal(range.canAdd, false);
+    assert.equal((await get<EntryForm>(route("issues", north, "/entry", olderId, older))).canEdit, false);
+    assert.equal((await get<RecordsDay>(history("issues", south))).canAdd, false);
+    assert.equal((await get<RecordsDay>(history("issues", south, { q: "older calibration" }))).records.length, 0);
+    assert.equal((await request(history("issues", fixture.otherCompanySite), employee)).status, 403);
+    assert.equal((await request(history("issues", north, { before: older + ":invalid" }), employee)).status, 400);
+
+    const currentWork = await fixture.admin.from("custom_tracking_entries").select("definition_snapshot,parameter_values")
+      .eq("project_id", north).eq("id", workId).single();
+    assert.ok(currentWork.data);
+    const earlierWork = await ownerClient.from("custom_tracking_entries").insert(Array.from({ length: 21 }, (_, i) => ({
+      organization_id: fixture.companyId, project_id: north, definition_id: workItem, record_date: middle,
+      definition_snapshot: currentWork.data!.definition_snapshot, parameter_values: {
+        ...currentWork.data!.parameter_values as Record<string, string>, work_sheet_remarks: "History work " + i,
+      },
+    }))).select("id");
+    assert.equal(earlierWork.error, null, earlierWork.error?.message ?? "");
+    const workFirst = await get<RecordsDay>(history("work-log", north, { item: work }));
+    assert.equal(workFirst.records.length, 20);
+    assert.ok(workFirst.next);
+    const workNext = await get<RecordsDay>(history("work-log", north, { before: workFirst.next, item: work }));
+    assert.ok(workNext.records.some(row => row.date === middle));
+    assert.ok(workNext.records.every(row => row.metric === work));
+    assert.doesNotMatch(JSON.stringify([workFirst, workNext]), /individualValue|48731|633503/);
+    assert.equal((await get<RecordsDay>(history("work-log", north, { item: material }))).records.length, 0);
+
+    const attendance = await get<RecordsDay>(history("attendance", north, { q: "Earlier standard attendance" }));
+    assert.ok(attendance.records.some(row => row.date === fixture.previousDay));
+    const machinery = await get<MachineryDay>(sitePath(north, "machinery-usage?view=history"));
+    assert.ok(machinery.records.some(row => row.date === fixture.previousDay));
+  });
+
   await t.test("Quick Record offers only writable actions and journal pages keep diary photos private", async () => {
     const quick = (site: string, day = date) => sitePath(site, "quick-record?date=" + day);
     assert.equal((await request(quick(north))).status, 401);
     const choices = await get<QuickRecordChoices>(quick(north));
-    assert.ok(["attendance", "accounts", "work-log", "issues"].every(id => choices.actions.some(action => action.id === id)));
-    assert.ok(choices.materials.some(item => item.id === material));
-    assert.ok(choices.actions.some(action => action.id === activity));
-    assert.ok(!choices.actions.some(action => action.id === material || action.id === work));
+    const dailyChoices = await get<DailyActivity>(sitePath(north, "on-site?date=" + date));
+    assert.deepEqual(choices.actions, dailyChoices.quickActions);
+    const ids = choices.actions.map(action => action.id);
+    assert.ok(["attendance", "work-log", "daily-machinery-usage"].every(id => ids.includes(id)));
+    assert.ok(ids.every(id => ["attendance", "work-log", "daily-machinery-usage", "daily-work-notes", "labour"].includes(id)));
+    assert.deepEqual(choices.materials, []);
+    assert.ok(dailyChoices.recordingLinks?.some(item => item.id === "accounts"));
+    assert.equal((await get<EntryForm>(route("accounts", north, "/entry"))).canEdit, true);
     assert.equal((await get<SiteAccess>(sitePath(north, "access"))).site.earliestRecordingDay, shiftDay(date, -1));
     assert.deepEqual(await get(quick(south)), { actions: [], materials: [] });
     assert.deepEqual(await get(quick(north, shiftDay(date, -8))), { actions: [], materials: [] });

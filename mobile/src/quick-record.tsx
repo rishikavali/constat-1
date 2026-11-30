@@ -1,63 +1,45 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Platform, View } from "react-native";
 import { ChevronRight } from "lucide-react-native";
-import type { MaterialMovement, QuickRecordChoices, Site } from "../shared/contracts";
+import type { QuickRecordChoices, Site } from "../shared/contracts";
 import { useResource, type MobileApi } from "./client";
-import { DraftNotices, type DraftLaunch } from "./draft-notices";
-import type { DraftStorage } from "./draft-storage";
 import { formatDay } from "./dates";
-import { trackingGroupIcon, trackingRegisterIcon } from "./tracking-icons";
-import { Button, Copy, Failure, Group, Loading, Sheet, Title, ui, useSelectionFeedback, useTheme } from "./ui";
+import { trackingRegisterIcon } from "./tracking-icons";
+import { Button, Copy, Failure, Group, Loading, Sheet, ui, useSelectionFeedback, useTheme } from "./ui";
 
-export function QuickRecord({ api, site, day, store, close, record, resume }: {
-  api: MobileApi; site: Site; day: string; store: DraftStorage; close: () => void;
-  record: (id: string, movement?: MaterialMovement) => void; resume: (launch: DraftLaunch) => void;
+export function QuickRecord({ api, site, day, close, record }: {
+  api: MobileApi; site: Site; day: string; close: () => void; record: (id: string) => void;
 }) {
   const color = useTheme();
   const feedback = useSelectionFeedback();
   const result = useResource<QuickRecordChoices>(api, api.sitePath(site.id, "quick-record", day), 0, { fresh: true });
-  const [movement, chooseMovement] = useState<MaterialMovement>();
   const [visible, setVisible] = useState(true);
-  const afterDismiss = useRef<(() => void) | undefined>(undefined);
-  const sites = useMemo(() => [site], [site]);
+  const selection = useRef<string | undefined>(undefined);
 
   function dismissed() {
-    const action = afterDismiss.current;
-    afterDismiss.current = undefined;
+    const action = selection.current;
+    selection.current = undefined;
     close();
-    action?.();
+    if (action) record(action);
   }
-  function finish(action?: () => void) {
-    afterDismiss.current = action;
+
+  function finish(action?: string) {
+    selection.current = action;
     if (action) feedback();
     setVisible(false);
     if (Platform.OS !== "ios") requestAnimationFrame(dismissed);
   }
-  return <Sheet title={movement ? "Choose material" : "Quick Record"} close={() => finish()} closeID="quick-record-close"
-    visible={visible} onDismiss={dismissed}>
+
+  return <Sheet title="Quick Record" close={() => finish()} closeID="quick-record-close" visible={visible} onDismiss={dismissed}>
     <Copy tone="muted" small>{site.name} · {formatDay(day)}</Copy>
-    {movement ? <>
-      <Button label="All actions" kind="text" leading onPress={() => chooseMovement(undefined)} />
-      <Group>{result.data?.materials.map(item => <View key={item.id} style={[ui.rule, { borderColor: color.line, paddingHorizontal: 10 }]}>
-        <Button testID={"quick-material-" + item.id} label={item.label} icon={trackingRegisterIcon(item.id)} kind="text" leading trailingIcon={ChevronRight}
-          onPress={() => finish(() => record(item.id, movement))} />
-      </View>)}</Group>
-    </> : <>
-      {result.loading && <Loading label="Checking available actions…" />}
-      {result.error && <Failure message={result.error} retry={result.retry} />}
-      {result.data && (result.data.actions.length || result.data.materials.length ? <Group>
-        {result.data.actions.map(action => <View key={action.id} style={[ui.rule, { borderColor: color.line, paddingHorizontal: 10 }]}>
-          <Button testID={"quick-action-" + action.id} label={action.label} icon={trackingRegisterIcon(action.id)} kind="text" leading
-            trailingIcon={ChevronRight} onPress={() => finish(() => record(action.id))} />
-        </View>)}
-        {result.data.materials.length > 0 && (["Received", "Consumed"] as const).map(type => <View key={type}
-          style={[ui.rule, { borderColor: color.line, paddingHorizontal: 10 }]}>
-          <Button testID={"quick-action-" + type.toLowerCase()} label={"Material " + type.toLowerCase()} icon={trackingGroupIcon("Materials")}
-            kind="text" leading trailingIcon={ChevronRight} onPress={() => chooseMovement(type)} />
-        </View>)}
-      </Group> : <Copy tone="muted">No recording actions are available for this site and date.</Copy>)}
-      <DraftNotices api={api} sites={sites} store={store} open={launch => finish(() => resume(launch))} compact
-        heading={<Title small>Unfinished drafts</Title>} />
-    </>}
+    {result.loading && <Loading label="Checking available actions…" />}
+    {result.error && <Failure message={result.error} retry={result.retry} />}
+    {result.data && (result.data.actions.length ? <Group>
+      {result.data.actions.map((action, index) => <View key={action.id}
+        style={[index > 0 && ui.rule, { borderColor: color.line, paddingHorizontal: 12 }]}>
+        <Button testID={"quick-action-" + action.id} label={action.label} icon={trackingRegisterIcon(action.id)} kind="text" leading
+          trailingIcon={ChevronRight} onPress={() => finish(action.id)} />
+      </View>)}
+    </Group> : <Copy tone="muted">No recording actions are available for this site and date.</Copy>)}
   </Sheet>;
 }

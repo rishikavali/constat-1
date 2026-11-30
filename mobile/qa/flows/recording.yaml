@@ -8,10 +8,14 @@ name: Native machinery recording, date picker and dark appearance
       METRIC: daily-machinery-usage
 - assertVisible: Machinery Usage
 - tapOn:
-    id: date-previous
+    id: history-filter
+- tapOn:
+    id: history-yesterday
 - assertVisible: ".*${MAESTRO_PREVIOUS_DAY}.*"
 - tapOn:
-    id: date-today
+    id: history-filter
+- tapOn:
+    id: history-today
 - tapOn:
     id: register-add
 - tapOn:

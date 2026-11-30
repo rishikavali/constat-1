@@ -5,11 +5,11 @@ import { z } from "zod";
 import type { Database } from "@/lib/supabase/database.types";
 import { dailyActivity } from "./activity";
 import { siteJournal } from "./journal";
-import { quickRecord } from "./quick-record";
+import { historyRequest } from "./history";
 import { attendanceDay, saveAttendance } from "./attendance";
 import { ApiError } from "./errors";
-import { dieselMedia, machineryDay, machineryForm, machineryValidationError, previousClosing, saveMachinery } from "./machinery";
-import { recordingError, recordingForm, recordingMedia, recordsDay, saveRecording } from "./recording";
+import { dieselMedia, machineryDay, machineryForm, machineryHistory, machineryValidationError, previousClosing, saveMachinery } from "./machinery";
+import { recordingError, recordingForm, recordingMedia, recordsDay, recordsHistory, saveRecording } from "./recording";
 import { maxEntryBody } from "./recording-media";
 import { referenceRegister, references } from "./references";
 import { sessionKey, type SessionAccess, type SessionStore } from "./session-state";
@@ -230,7 +230,9 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
     }
     const [, siteId] = siteRoute!;
     const accessStarted = performance.now();
-    const includeTracking = method === "GET" && (action === "on-site" || action === "metrics" ||
+    const history = method === "GET" && !child && url.searchParams.get("view") === "history" &&
+      (action === "attendance" || action === "records" || !!machineryMetric);
+    const includeTracking = history || method === "GET" && (action === "on-site" || action === "metrics" ||
       action === "journal" || action === "quick-record" || action === "references" || action === "reference-register" ||
       action === "records" && child !== "media");
     const context = await requireSite(client, user, siteId, includeTracking);
@@ -245,9 +247,18 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
     if (action === "references") return siteJson(200, await references(client, context, url.searchParams.get("metric")));
     if (action === "reference-register") return siteJson(200, await referenceRegister(client, context, url.searchParams.get("metric")));
     if (action === "journal") return siteJson(200, await siteJournal(client, context, url.searchParams.get("before")));
+    if (history) {
+      const query = historyRequest(context, url.searchParams);
+      return siteJson(200, machineryMetric ? await machineryHistory(client, context, machineryMetric, query)
+        : await recordsHistory(client, context, action === "attendance" ? "attendance" : url.searchParams.get("metric"),
+          query, url.searchParams.get("item")));
+    }
     const date = requireDay(context, url.searchParams.get("date"));
     if (action === "on-site") return siteJson(200, await dailyActivity(client, context, date));
-    if (action === "quick-record") return siteJson(200, await quickRecord(client, context, date));
+    if (action === "quick-record") return siteJson(200, {
+      actions: context.site.readOnly || context.editIds?.length === 0 ? [] : (await dailyActivity(client, context, date)).quickActions ?? [],
+      materials: [],
+    });
     if (action === "records") {
       const metric = url.searchParams.get("metric");
       const recordId = url.searchParams.get("id");

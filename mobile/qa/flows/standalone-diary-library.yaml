@@ -16,7 +16,9 @@ name: Add a photo from the native photo library
         id: register-add
     commands:
       - tapOn:
-          id: date-previous
+          id: history-filter
+      - tapOn:
+          id: history-yesterday
 - tapOn:
     id: register-add
 - runFlow:

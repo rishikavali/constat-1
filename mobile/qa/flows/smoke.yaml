@@ -15,14 +15,8 @@ name: Native sign-in, On site, and register ledger
 - takeScreenshot: light-on-site
 - tapOn:
     id: navigation-open
-- assertVisible: Machinery
+- assertVisible: All groups
 - takeScreenshot: light-registers
-- tapOn:
-    id: navigation-group-Machinery
-- assertNotVisible:
-    id: navigation-metric-machinery
-- tapOn:
-    id: navigation-group-Machinery
 - tapOn:
     id: navigation-metric-machinery
 - assertVisible: Reference list

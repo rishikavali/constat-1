@@ -81,6 +81,7 @@ export class MobileApi {
     const matches = (key: string) => key.startsWith(prefix) && (
       key.startsWith(prefix + "on-site?") || key.startsWith(prefix + resource + "?") || key.startsWith(prefix + resource + "/") ||
       (resource === "records" && key.startsWith(prefix + "attendance?")) ||
+      (resource === "attendance" && key.startsWith(prefix + "records?") && /[?&]metric=attendance(?:&|$)/.test(key)) ||
       (diary && key.startsWith(prefix + "journal"))
     );
     this.resources.invalidate(matches, key => !key.includes("/entry?") && !key.includes("/previous-closing?"));

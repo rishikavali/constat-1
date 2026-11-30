@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from "react";
 import { Keyboard, Pressable, Text, View } from "react-native";
-import { ChevronDown, Plus } from "lucide-react-native";
+import { ChevronDown } from "lucide-react-native";
 import { calculatedDieselAmount, calculatedMeterUsage, recordedDieselAmounts } from "../../shared/machinery-calculations";
-import type { AttachmentDraft, DieselPhotoSlot, MachineChoice, MachineryDay, MachineryForm, MachineryRecord, MachineryRegister, MachinerySave,
+import type { AttachmentDraft, DieselPhotoSlot, HistoryRange, MachineChoice, MachineryDay, MachineryForm, MachineryRecord, MachineryRegister, MachinerySave,
   PreviousClosing, Site } from "../shared/contracts";
 import { errorMessage, MobileApi, useResource } from "./client";
-import { DateBar, EntryDate, formatDay } from "./dates";
+import { EntryDate, formatDay, HistoryFilter } from "./dates";
 import { randomUUID } from "expo-crypto";
 import { useDraftSave, useLocalDraft, type FormGuard } from "./draft";
 import type { EntryDraft } from "./draft-model";
@@ -14,12 +14,13 @@ import type { DraftStorage } from "./draft-storage";
 import { EntryControl, EntryPage, SavedFeedback } from "./entry-form";
 import { AttachmentEditor, pickAttachment, SavedAttachments, type AttachmentSource } from "./recording-media";
 import { displayField, FieldInput } from "./fields";
-import { DetailLine, matchesRegister, RegisterHeader, RegisterLedger, RegisterSearch } from "./register";
+import { DetailLine, HistoryCount, HistoryPaging, historySubtitle, RegisterHeader, RegisterLedger, RegisterSearch } from "./register";
+import { useRegisterHistory } from "./register-history";
 import { trackingRegisterIcon } from "./tracking-icons";
-import { Button, Copy, Failure, FieldLabel, FormActions, Group, Loading, Notice, Page, ScreenLayer, SearchInput, Sheet, Title, ui, useTheme } from "./ui";
+import { Button, Copy, Failure, FieldLabel, FormActions, Group, Loading, Notice, Page, ScreenLayer, SearchInput, Sheet, Title, ui, useRegisterDock, useTheme } from "./ui";
 
-export type MachineryEntry = { id?: string; editing: boolean; justSaved?: boolean; afterSave?: string; draft?: EntryDraft };
-type Context = { api: MobileApi; site: Site; register: MachineryRegister; today: string; day: string };
+export type MachineryEntry = { id?: string; date?: string; editing: boolean; justSaved?: boolean; afterSave?: string; draft?: EntryDraft };
+type Context = { api: MobileApi; site: Site; register: MachineryRegister; today: string; initialDay?: string };
 const quantity = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0,
   maximumFractionDigits: 2 });
@@ -159,7 +160,7 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
     fieldError === "machineId" && form.machineField || fields.some(field => field.id === fieldError) ||
     form.photoSlots?.some(slot => slot.id === fieldError));
   const hasFeedback = recovery.storageWarning || recovery.pending && !saving || error && !localError;
-  return <EntryPage fields={fields} error={localError ? error : undefined} errorField={fieldError} metric={register}
+  return <EntryPage fields={fields} error={localError ? error : undefined} errorField={fieldError} contextTitle={usage ? "Machinery Usage" : "Diesel Log"}
     close={cancel} siteName={site.name} heading={form.record ? usage ? "Edit usage" : "Edit diesel entry" : usage ? "Record usage" : "Record diesel"}
     footer={<FormActions save={() => save(false)} saveAnother={form.record ? undefined : () => save(true)} busy={saving}
     label={form.record ? "Save changes" : usage ? "Save usage" : "Save diesel"}
@@ -172,7 +173,7 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
     </> : undefined} />}>
     {entry.afterSave && <SavedFeedback />}
     <Group style={{ gap: 10, padding: 12 }}>
-      <EntryDate day={date} today={today} minimum={form.minimumDay} disabled={busy} editable={form.allowDateChange}
+      <EntryDate inline day={date} today={today} minimum={form.minimumDay} disabled={busy} editable={form.allowDateChange}
         select={next => { setDate(next); setError(undefined); }} error={error?.field === "date" ? error.message : undefined} />
       {form.machineField && <EntryControl id="machineId">{({ attachAnchor, attachControl }) => <View ref={attachAnchor} collapsable={false} style={ui.stack}>
         <FieldLabel required>Machine</FieldLabel>
@@ -219,55 +220,55 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
   </EntryPage>;
 }
 
-export function Machinery({ api, site, register, today, day, selectDay, entry, refresh, open, onGuard, onSaved, back, store }: Context & {
-  selectDay: (day: string) => void; entry?: MachineryEntry; refresh?: number; open: (entry: MachineryEntry) => void;
+export function Machinery({ api, site, register, today, initialDay, entry, refresh, open, onGuard, onSaved, back, store }: Context & {
+  entry?: MachineryEntry; refresh?: number; open: (entry: MachineryEntry) => void;
   onGuard: FormGuard; store: DraftStorage; onSaved: (id: string, date: string, another: boolean) => void; back: () => void;
 }) {
   const [search, setSearch] = useState("");
   return <View style={ui.fill}>
     <ScreenLayer hidden={!!entry?.editing} keepVisible>
-      <Register api={api} site={site} register={register} day={day} today={today} selectDay={selectDay} open={open}
+      <Register api={api} site={site} register={register} initialDay={initialDay} today={today} visible={!entry} open={open}
         search={search} setSearch={setSearch} refresh={refresh} />
     </ScreenLayer>
     {entry && <EntryView key={String(entry.draft?.key ?? entry.id ?? entry.afterSave) + ":" + String(entry.editing)} api={api} site={site}
-      register={register} day={day} today={today} entry={entry} open={open} onGuard={onGuard} onSaved={onSaved} back={back} store={store} />}
+      register={register} initialDay={initialDay} today={today} entry={entry} open={open} onGuard={onGuard} onSaved={onSaved} back={back} store={store} />}
   </View>;
 }
 
-function Register({ api, site, register, today, day, selectDay, open, search, setSearch, refresh }: Context & {
-  selectDay: (day: string) => void; open: (entry: MachineryEntry) => void; search: string; setSearch: (value: string) => void;
-  refresh?: number;
+function Register({ api, site, register, today, initialDay, open, search, setSearch, refresh, visible }: Context & {
+  open: (entry: MachineryEntry) => void; search: string; setSearch: (value: string) => void; refresh?: number; visible: boolean;
 }) {
-  const { data, error, loading, retry } = useResource<MachineryDay>(api, api.sitePath(site.id, register, day), refresh);
+  const [range, setRange] = useState<HistoryRange | undefined>(() => initialDay ? { from: initialDay, to: initialDay } : undefined);
+  const recordDay = range && range.from === range.to ? range.from : today;
+  const result = useRegisterHistory<MachineryRecord, MachineryDay>(api, api.sitePath(site.id, register) + "?view=history",
+    range, recordDay, search, refresh, visible);
+  const { data, error, loading, retry } = result;
   const usage = register === "machinery-usage";
-  const rows = (data?.records ?? []).map((record: MachineryRecord) => ({
-    record,
-    id: record.id, title: record.name, note: record.recordedName ? "Recorded as " + record.recordedName : undefined,
-    cells: {
-      date: formatDay(day), name: record.name, type: record.type,
-      opening: record.opening ?? "", closing: record.closing ?? "",
-      usage: measure(record.quantity, record.unit), quantity: measure(record.quantity, record.unit),
-      amount: record.amount == null ? "—" : money.format(record.amount),
-    },
+  useRegisterDock(visible && data?.canAdd ? () => open({ date: recordDay, editing: true }) : undefined, usage ? "Record usage" : "Record diesel");
+  const rows = result.records.map(record => ({
+    record, id: record.id, title: record.name, note: record.recordedName ? "Recorded as " + record.recordedName : undefined,
+    cells: { date: formatDay(record.date), quantity: measure(record.quantity, record.unit),
+      amount: record.amount == null ? "—" : money.format(record.amount) },
   }));
-  return <Page search={data && <RegisterSearch value={search} change={setSearch} placeholder="Search machines" />}>
-    <RegisterHeader title={data?.label ?? (usage ? "Machinery Usage" : "Diesel Log")} metric={register}
-      control={data?.canAdd && <Button testID="register-add" icon={Plus} pill accessibilityLabel="Record entry"
-        kind="primary" onPress={() => open({ editing: true })} />} />
-    <DateBar day={day} today={today} minimum={site.earliestDay} select={selectDay} />
+  return <Page search={<RegisterSearch value={search} change={setSearch} placeholder="Search machines" />}>
+    <RegisterHeader title={data?.label ?? (usage ? "Machinery Usage" : "Diesel Log")} metric={register} description={historySubtitle(range)}
+      control={<HistoryFilter range={range} today={today} minimum={site.earliestDay} change={setRange} />} />
     {loading && <Loading label="Loading records…" />}
     {error && <Failure message={error} retry={retry} />}
     {data && <>
       {data.notice && <Notice>{data.notice}</Notice>}
-      <RegisterLedger key={day + ":" + search} heading="Machine" valueHeading={usage ? "Usage" : "Amount"}
-        rows={rows.filter(row => matchesRegister(row, search))} empty={search.trim() ? "No matching records." : undefined}
-        summary={({ record, note, cells }) => {
-          const readings = record.opening && record.closing ? record.opening + "–" + record.closing : "";
-          return { title: record.name, note, supporting: [record.type,
-            usage ? [readings, readings && record.unit].filter(Boolean).join(" ") : cells.quantity].filter(Boolean).join(" · "),
-          value: usage && record.quantity === null ? record.status || "—" : usage ? cells.usage : cells.amount };
-        }}
-        onOpen={row => open({ id: row.id, editing: false })} />
+      {!result.seeking && <>
+        <HistoryCount count={rows.length} more={result.more} />
+        <RegisterLedger paginated rows={rows} empty={result.pageError ? "Search interrupted." : search.trim() ? "No matching records." : "No records in this period."}
+          summary={({ record, note, cells }) => {
+            const readings = record.opening && record.closing ? [record.opening + "–" + record.closing, record.unit].filter(Boolean).join(" ") : "";
+            return { title: record.name, note, supporting: [cells.date, record.type, usage ? readings : cells.quantity].filter(Boolean).join(" · "),
+              icon: trackingRegisterIcon(register),
+              value: usage && record.quantity === null ? record.status || "—" : usage ? cells.quantity : cells.amount };
+          }}
+          onOpen={row => open({ id: row.id, date: row.record.date, editing: false })} />
+      </>}
+      <HistoryPaging {...result} />
     </>}
   </Page>;
 }
@@ -276,7 +277,8 @@ function EntryView(props: Context & {
   entry: MachineryEntry; open: (entry: MachineryEntry) => void; onGuard: FormGuard; store: DraftStorage;
   onSaved: (id: string, date: string, another: boolean) => void; back: () => void;
 }) {
-  const { api, site, register, day, entry, open } = props;
+  const { api, site, register, initialDay, today, entry, open } = props;
+  const day = entry.date ?? initialDay ?? today;
   const path = api.sitePath(site.id, register + "/entry", entry.draft?.revision ? entry.draft.baseDate : day) + (entry.id ? "&id=" + encodeURIComponent(entry.id) : "");
   const { data, loading, error, retry } = useResource<MachineryForm>(api, path, 0, { fresh: entry.editing });
   const message = loading ? <Loading label="Opening entry…" /> : error ? <Failure message={error} retry={retry} /> : null;
@@ -305,13 +307,13 @@ function EntryView(props: Context & {
         return <DetailLine key={field.id} label={name + (field.unit ? " (" + field.unit + ")" : "")}
           value={displayField(field, value)} numeric={field.dataType === "number"} />;
       })}
-      {!!data.attachments?.length && <SavedAttachments api={api} basePath={api.sitePath(site.id, "diesel/media", day) +
+      {!!data.attachments?.length && <SavedAttachments api={api} basePath={api.sitePath(site.id, "diesel/media", data.date) +
         "&id=" + encodeURIComponent(record.id)} attachments={data.attachments} />}
       {data.notice && <Copy tone="muted">{data.notice}</Copy>}
   </>;
   if (entry.editing) return <Page><Title>{record.name}</Title>{detail}</Page>;
   return <Sheet title={record.name} close={props.back} closeID="record-detail-close"
-    footer={data.canEdit && <Button testID="record-edit" label="Edit entry" kind="primary" onPress={() => open({ id: record.id, editing: true })} />}>
+    footer={data.canEdit && <Button testID="record-edit" label="Edit entry" kind="primary" onPress={() => open({ id: record.id, date: data.date, editing: true })} />}>
     {detail}
   </Sheet>;
 }

@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { businessDay, earliestEntryDay, entryRuleMessage } from "@/lib/entry-edit-window";
+import { earliestEntryDay, entryRuleMessage } from "@/lib/entry-edit-window";
 import { FieldValidationError } from "@/lib/schema-fields";
 import { flexibleTemplate } from "@/lib/versioned-tracking";
 import { workItemUnit, WORK_QUANTITY } from "@/lib/work-sheet";
 import type { EntryForm, RecordsDay } from "../shared/contracts";
 import { ApiError, dataOrThrow } from "./errors";
+import { historyPage, type HistoryRequest } from "./history";
 import { defaultSnapshot, newStoredKind, recordingScope, storedRecords, storedWorkItems, type RecordingScope, type Stored } from "./recording-data";
 import { entryFields, hasMaterialMovement, isWork, listRow, recordDetails, registerColumns, recordingChoices, recordValues } from "./recording-fields";
 import { attachmentInput, attachmentMetadata, deleteUnreferencedAttachments, prepareAttachments, readAttachment,
@@ -79,6 +80,47 @@ export async function recordsDay(client: Client, context: SiteContext, metric: s
       .map(row => listRow(scope, row, choices)),
     canAdd: !notice && !(["daily-work-notes", "labour"].includes(scope.metric) && rows.length > 0), notice,
   };
+}
+
+export async function recordsHistory(client: Client, context: SiteContext, metric: string | null,
+  request: HistoryRequest, itemId: string | null): Promise<RecordsDay> {
+  const scope = await recordingScope(client, context, metric);
+  const { recordDay } = request;
+  const identify = (record: Stored) => ({ id: record.row.id, date: record.row.date });
+  const searchFields = (row: ReturnType<typeof listRow>) => [row.title, row.date, row.detail, row.note, row.value, ...Object.values(row.cells)];
+  if (scope.metric === "work-log") {
+    const byId = new Map(scope.workItems.map(item => [item.definition.id, { ...scope,
+      metric: item.id, label: item.label, definition: item.definition, config: undefined }]));
+    const selected = itemId ? scope.workItems.find(item => item.id === itemId) : undefined;
+    const definitions = selected ? [selected.definition.id] : itemId ? [] : [...byId.keys()];
+    const workItems = scope.workItems.filter(item => !recordingNotice(scope.access, item.id, recordDay))
+      .map(item => ({ id: item.id, label: item.label, detail: workItemUnit(item.definition) }));
+    const page = await historyPage(request, async history => {
+      const [work, earlier] = await Promise.all([
+        storedWorkItems(client, context, definitions, { history }),
+        scope.item && !itemId ? storedRecords(client, context, scope.metric, { history }) : [],
+      ]);
+      return [...work, ...earlier];
+    }, identify, record => listRow(record.kind === "custom" ? byId.get(record.row.definitionId)! : scope, record), searchFields);
+    return { ...page, label: scope.label, columns: registerColumns(scope), canAdd: workItems.length > 0, workItems,
+      notice: !workItems.length ? recordingNotice(scope.access, scope.workItems[0]?.id ?? scope.metric, recordDay) : undefined };
+  }
+
+  const [choices, notice] = await Promise.all([
+    recordingChoices(client, context, scope),
+    // Standard attendance starts in its existing atomic day editor.
+    scope.metric === "attendance" ? recordingNotice(scope.access, scope.metric, recordDay) : entryNotice(client, context, scope, recordDay),
+  ]);
+  const [page, singleEntrySaved] = await Promise.all([
+    historyPage(request, history => storedRecords(client, context, scope.metric, { history }), identify,
+      record => listRow(scope, record, choices), searchFields),
+    !notice && ["daily-work-notes", "labour"].includes(scope.metric)
+      ? storedRecords(client, context, scope.metric, { day: recordDay }).then(rows => rows.length > 0)
+      : false,
+  ]);
+  return { ...page, label: scope.label, description: scope.definition?.description || scope.config?.description,
+    columns: registerColumns(scope), materialMovements: hasMaterialMovement(scope),
+    canAdd: !notice && !singleEntrySaved && (scope.metric !== "attendance" || !!choices?.active.size), notice };
 }
 
 export async function recordingForm(client: Client, context: SiteContext, metric: string | null, date: string, id: string | null,

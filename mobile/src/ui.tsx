@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import {
   AccessibilityInfo, ActivityIndicator, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet,
   Text, TextInput, Vibration, View,
@@ -11,7 +11,7 @@ import { font } from "./typography";
 export const palettes = {
   light: {
     mode: "light",
-    background: "#ececec", pale: "#e5e5e5", surface: "#f6f6f6", text: "#151515", muted: "#4e4e50",
+    background: "#ececec", pale: "#e6e6e6", surface: "#f6f6f6", text: "#151515", muted: "#4e4e50",
     subtle: "#646467", line: "#dbdbdd", frame: "#c9c9cc", soft: "#e7e7e8", hover: "#e9e9ea",
     chrome: "#f7f7f7e8", chromeEdge: "#ffffff", tab: "#dededf",
     action: "#111214", actionText: "#ffffff", selected: "#000000", selectedText: "#ffffff", selectedBorder: "transparent",
@@ -22,7 +22,7 @@ export const palettes = {
   },
   dark: {
     mode: "dark",
-    background: "#151515", pale: "#292929", surface: "#242424", text: "#f5f5f5", muted: "#c4c4c4",
+    background: "#151515", pale: "#202020", surface: "#222222", text: "#f5f5f5", muted: "#c4c4c4",
     subtle: "#a7a7a7", line: "#3b3b3b", frame: "#555555", soft: "#282828", hover: "#303030",
     chrome: "#2b2b2bed", chromeEdge: "#464646", tab: "#414141",
     action: "#f6f6f6", actionText: "#151515", selected: "#2a2a2a", selectedText: "#f6f6f6", selectedBorder: "#565656",
@@ -38,6 +38,19 @@ export const Theme = createContext<Palette>(palettes.light);
 export const useTheme = () => useContext(Theme);
 export const PageHeaderHeight = createContext(0);
 export const DockSpace = createContext(0);
+export type DockAction = { label: string; open: () => void };
+export const RegisterDock = createContext<(action?: DockAction) => void>(() => {});
+export function useRegisterDock(open: (() => void) | undefined, label: string) {
+  const set = useContext(RegisterDock);
+  const callback = useRef(open);
+  const available = !!open;
+  useEffect(() => { callback.current = open; }, [open]);
+  useEffect(() => {
+    if (!available) return;
+    set({ open: () => callback.current?.(), label });
+    return () => set(undefined);
+  }, [available, label, set]);
+}
 
 const NativeSettings = createContext({ reduceMotion: true, reduceTransparency: true });
 export function NativePreferences({ children }: { children: ReactNode }) {
@@ -69,24 +82,25 @@ export function useSelectionFeedback() {
 
 export const ui = StyleSheet.create({
   fill: { flex: 1 },
-  body: { padding: 16, gap: 14, flexGrow: 1 },
+  body: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 20, gap: 16, flexGrow: 1 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   wrap: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   stack: { gap: 6 },
-  title: { ...(Platform.OS === "android" ? font.bold : font.semibold), fontSize: 26, lineHeight: 34, letterSpacing: -0.91 },
-  heading: { ...font.bold, fontSize: 17, lineHeight: 23, letterSpacing: -0.2 },
-  label: { ...font.medium, fontSize: 14, lineHeight: 20 },
+  title: { ...font.bold, fontSize: 33, lineHeight: 39, letterSpacing: -0.98 },
+  heading: { ...font.bold, fontSize: 18, lineHeight: 24, letterSpacing: -0.3 },
+  label: { ...font.medium, fontSize: 15, lineHeight: 21 },
   copy: { ...font.regular, fontSize: 15, lineHeight: 22 },
   small: { ...font.regular, fontSize: 14, lineHeight: 20 },
-  input: { ...font.regular, borderWidth: StyleSheet.hairlineWidth, borderRadius: 11, minHeight: 46,
-    paddingHorizontal: 12, paddingVertical: 8, fontSize: 16, lineHeight: 22 },
+  input: { ...font.regular, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, minHeight: 48,
+    paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, lineHeight: 22 },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 12, gap: 10 },
-  group: { borderRadius: 16, overflow: "hidden" },
+  group: { borderRadius: 17, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
+  raised: { overflow: "visible", shadowColor: "#000", shadowOpacity: 0.055, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   rule: { borderTopWidth: StyleSheet.hairlineWidth },
   floating: { shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
   touch: {
-    borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, minHeight: 44, minWidth: 44,
+    borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, minHeight: 46, minWidth: 44,
     flexDirection: "row", gap: 7, justifyContent: "center", alignItems: "center",
     paddingVertical: 7, paddingHorizontal: 10,
   },
@@ -116,9 +130,10 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[ui.card, { backgroundColor: color.surface, borderColor: color.frame }, style]}>{children}</View>;
 }
 
-export function Group({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Group({ children, style, raised = false }: { children: ReactNode; style?: StyleProp<ViewStyle>; raised?: boolean }) {
   const color = useTheme();
-  return <View style={[ui.group, { backgroundColor: color.surface }, style]}>{children}</View>;
+  return <View style={[ui.group, raised && color.mode === "light" && ui.raised,
+    { backgroundColor: color.surface, borderColor: color.line }, style]}>{children}</View>;
 }
 
 export function Button({
@@ -162,11 +177,11 @@ export function SearchInput({ value, change, placeholder, label, testID, floatin
   const chrome = useChrome();
   const [focused, setFocused] = useState(false);
   return <View style={[ui.row, floating && ui.floating, {
-    minWidth: 0, minHeight: 46, borderWidth: 1, borderRadius: floating ? 999 : 12, paddingLeft: floating ? 14 : 10,
+    minWidth: 0, minHeight: 50, borderWidth: 1, borderRadius: floating ? 999 : 12, paddingLeft: floating ? 14 : 10,
     borderColor: focused ? color.focus : floating ? color.chromeEdge : "transparent",
     backgroundColor: floating ? chrome.backgroundColor : color.pale,
   }]}>
-    <Search size={16} color={color.subtle} />
+    <Search size={19} color={color.subtle} />
     <TextInput testID={testID} accessibilityLabel={label ?? placeholder} value={value} onChangeText={change} placeholder={placeholder}
       autoCapitalize="none" autoCorrect={false} placeholderTextColor={color.muted} returnKeyType="search"
       keyboardAppearance={color.mode === "dark" ? "dark" : "light"} accessibilityRole="search"
@@ -179,7 +194,7 @@ export function SearchInput({ value, change, placeholder, label, testID, floatin
 
 export function FieldLabel({ children, required }: { children: ReactNode; required?: boolean }) {
   const color = useTheme();
-  return <Text style={[ui.label, { color: color.text }]}>{children}{required && <Text style={{ color: color.subtle }}> *</Text>}</Text>;
+  return <Text style={[ui.label, font.semibold, { color: color.text }]}>{children}{required && <Text style={{ color: color.subtle }}> *</Text>}</Text>;
 }
 
 export function FormActions({ cancel, save, saveAnother, label, busy, disabled, feedback, draftSaved }: {
@@ -188,8 +203,8 @@ export function FormActions({ cancel, save, saveAnother, label, busy, disabled, 
 }) {
   const color = useTheme();
   return <View style={{
-    backgroundColor: color.background, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, gap: 6,
-    paddingHorizontal: 16, paddingVertical: 10,
+    backgroundColor: color.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, gap: 6,
+    paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8,
   }}>
     {draftSaved !== undefined && <Copy small tone="muted">{draftSaved ? "Draft saved on this device" : "Unsaved draft"}</Copy>}
     {feedback && <View accessibilityLiveRegion="polite">{feedback}</View>}
@@ -231,8 +246,8 @@ export function Page({ children, header, footer, search, pale = false, keyboardO
   const headerHeight = useContext(PageHeaderHeight);
   const dock = useContext(DockSpace);
   const [searchHeight, setSearchHeight] = useState(50);
-  const searchBottom = dock + 8;
-  const clearance = dock + (search ? searchHeight + 16 : 0);
+  const searchBottom = dock + 10;
+  const clearance = dock + (search ? searchHeight + 20 : 0);
   return <KeyboardAvoidingView style={[ui.fill, { backgroundColor: pale ? color.pale : color.background }]}
     behavior="padding" keyboardVerticalOffset={top + headerHeight + keyboardOffset}>
     <View style={ui.fill}>

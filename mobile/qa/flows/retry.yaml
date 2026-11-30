@@ -7,9 +7,6 @@ name: Diesel draft, lost save response, correction, and reopen
       SEARCH: Diesel Log
       METRIC: diesel
 - tapOn:
-    id: date-today
-    optional: true
-- tapOn:
     id: register-add
 - tapOn:
     id: machine-select

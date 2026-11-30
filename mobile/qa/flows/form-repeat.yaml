@@ -13,7 +13,9 @@ name: Focus an expense bill error and repeat material and Work Sheet entries
       SEARCH: Daily Expenses
       METRIC: accounts
 - tapOn:
-    id: date-previous
+    id: history-filter
+- tapOn:
+    id: history-yesterday
 - tapOn:
     id: register-add
 - runFlow:
@@ -38,9 +40,11 @@ name: Focus an expense bill error and repeat material and Work Sheet entries
 - tapOn:
     id: entry-cancel
 - tapOn: Discard
-- assertVisible: No entries recorded for this day.
+- assertVisible: No records in this period.
 - tapOn:
-    id: date-today
+    id: history-filter
+- tapOn:
+    id: history-today
 - runFlow:
     file: _open-register.yaml
     env:
@@ -81,7 +85,9 @@ name: Focus an expense bill error and repeat material and Work Sheet entries
       SEARCH: Work Sheet
       METRIC: work-log
 - tapOn:
-    id: date-previous
+    id: history-filter
+- tapOn:
+    id: history-yesterday
 - tapOn:
     id: register-add
 - tapOn: 'Mobile QA excavation.*'

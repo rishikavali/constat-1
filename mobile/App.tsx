@@ -4,9 +4,9 @@ import {
 } from "react-native";
 import { ChevronRight, UserRound } from "lucide-react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import type { JournalEntry, MachineryRegister, MaterialMovement, Metric, MetricGroup, Site, Startup, Workspace } from "./shared/contracts";
+import type { DailyActivity, JournalEntry, MachineryRegister, Metric, MetricGroup, Site, Startup, Workspace } from "./shared/contracts";
 import { Attendance } from "./src/attendance";
-import { apiUrl, errorMessage, local, MobileApi, startupSiteKey, useResource } from "./src/client";
+import { apiUrl, errorMessage, local, MobileApi, RequestError, startupSiteKey, useResource } from "./src/client";
 import type { FormGuard } from "./src/draft";
 import type { AttendanceDraft } from "./src/draft-model";
 import { DraftNotices, type DraftLaunch } from "./src/draft-notices";
@@ -21,16 +21,17 @@ import { ReferenceList } from "./src/reference-register";
 import { useSiteAccess } from "./src/site-access";
 import { Recording, type RecordingEntry } from "./src/recording";
 import { Button, Copy, DockSpace, Failure, FieldLabel, Group, Loading, NativePreferences, Notice, Page, PageHeaderHeight, palettes,
-  ScreenLayer, Sheet, SiteContentReady, Theme, Title, ui, useTheme } from "./src/ui";
+  RegisterDock, ScreenLayer, Sheet, SiteContentReady, Theme, Title, type DockAction, ui, useTheme } from "./src/ui";
 import staging from "./staging.json";
 
 type Appearance = "system" | "light" | "dark";
 const sessionKey = "constat-field.session";
 const themeKey = "constat-field.appearance";
-type AttendanceRoute = { kind: "attendance"; draft?: AttendanceDraft; recoveredSave?: boolean; startRecording?: boolean };
-type Detail = AttendanceRoute | { kind: "reference"; metric: Metric } |
-  { kind: MachineryRegister; entry?: MachineryEntry; refresh?: number } |
-  { kind: "records"; metric: string; label?: string; entry?: RecordingEntry; fromAttendance?: boolean; chooseWorkItem?: "new" | "another"; initialWorkItem?: { id: string; label: string }; refresh?: number };
+type AttendanceRoute = { kind: "attendance"; date?: string; draft?: AttendanceDraft; recoveredSave?: boolean; startRecording?: boolean };
+type RecordsRoute = { kind: "records"; metric: string; label?: string; entry?: RecordingEntry; initialDay?: string;
+  fromAttendance?: boolean; chooseWorkItem?: "new" | "another"; nextWorkDay?: string; initialWorkItem?: { id: string; label: string }; refresh?: number; };
+type Detail = AttendanceRoute | { kind: "reference"; metric: Metric } | RecordsRoute |
+  { kind: MachineryRegister; entry?: MachineryEntry; initialDay?: string; refresh?: number };
 type Origin = "on-site" | "registers" | "journal";
 
 function SignIn({ accept }: { accept: (token: string) => Promise<void> }) {
@@ -131,11 +132,11 @@ function Account({ profile, role, appearance, setAppearance, signOut }: {
 }
 
 function draftDetail({ draft, saved }: DraftLaunch): Detail {
-  if (draft.kind === "attendance") return { kind: "attendance", draft: saved ? undefined : draft, recoveredSave: saved };
-  const entry = { id: saved || draft.revision ? draft.id : undefined, editing: !saved, draft: saved ? undefined : draft };
-  if (draft.kind === "records") return { kind: "records", metric: draft.register, fromAttendance: draft.register === "attendance",
+  if (draft.kind === "attendance") return { kind: "attendance", date: draft.date, draft: saved ? undefined : draft, recoveredSave: saved };
+  const entry = { id: saved || draft.revision ? draft.id : undefined, date: draft.date, editing: !saved, draft: saved ? undefined : draft };
+  if (draft.kind === "records") return { kind: "records", metric: draft.register, initialDay: draft.date,
     entry: { ...entry, metric: draft.metric, saved } };
-  return { kind: draft.kind, entry: { ...entry, justSaved: saved } };
+  return { kind: draft.kind, initialDay: draft.date, entry: { ...entry, justSaved: saved } };
 }
 
 function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance, signOut, drafts, launch, siteUnavailable, siteList, access }: {
@@ -150,10 +151,12 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   const [origin, setOrigin] = useState<Origin>(launch ? "on-site" : "registers");
   const [detail, setDetail] = useState<Detail | null>(() => launch ? draftDetail(launch) : null);
   const [attendanceReturn, setAttendanceReturn] = useState<AttendanceRoute>();
+  const [attendanceHistory, setAttendanceHistory] = useState<RecordsRoute>();
+  const [registerAction, setRegisterAction] = useState<DockAction>();
   const [day, setDay] = useState(launch?.draft.date ?? workspace.today);
   const [selectingSite, setSelectingSite] = useState(false);
   const [quick, setQuick] = useState(false);
-  const [journal, setJournal] = useState<{ from: "on-site" | "registers"; day: string; returnDetail: Detail | null }>();
+  const [journal, setJournal] = useState<{ from: "on-site" | "registers"; returnDetail: Detail | null }>();
   const [headerHeight, setHeaderHeight] = useState(0);
   const [dockHeight, setDockHeight] = useState(64);
   const [keyboard, setKeyboard] = useState(false);
@@ -163,6 +166,9 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   const backTouch = useRef<{ x: number; y: number } | null>(null);
   const [refreshDaily, setRefreshDaily] = useState(0);
   const rereadDaily = useCallback(() => setRefreshDaily(value => value + 1), []);
+  const guard = useRef<{ dirty: boolean; busy: boolean; discard?: () => Promise<void> }>({ dirty: false, busy: false });
+  const setGuard = useCallback<FormGuard>((dirty, busy, discard) => { guard.current = { dirty, busy, discard }; }, []);
+  const discardingNow = useRef(false);
   const refreshedDay = useRef(workspace.today);
   useEffect(() => {
     if (!access.ready) return;
@@ -180,8 +186,14 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   }, []);
 
   const onSite = section === "on-site";
-  const canQuickRecord = access.ready && onSite && site && !site.readOnly && site.canCreateRecords !== false &&
-    (!site.earliestRecordingDay || day >= site.earliestRecordingDay);
+  const dailyError = useCallback((error: unknown) => {
+    if (error instanceof RequestError && error.code === "site_unavailable") siteUnavailable();
+  }, [siteUnavailable]);
+  const daily = useResource<DailyActivity>(api, site ? api.sitePath(site.id, "on-site", day) : null, refreshDaily + access.revision, {
+    enabled: onSite && access.ready, onError: dailyError,
+  });
+  const canQuickRecord = !!(access.ready && onSite && site && !site.readOnly && daily.data?.quickActions?.length &&
+    day <= workspace.today && (!site.earliestRecordingDay || day >= site.earliestRecordingDay));
   const directory = section === "registers" && !detail && !journal;
   const metricGroups = useResource<MetricGroup[]>(api, site ? api.sitePath(site.id, "metrics") : null, access.revision, { enabled: directory && access.ready });
   const groups = useMemo(() => {
@@ -196,9 +208,6 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     }) }));
   }, [metricGroups.data]);
 
-  const guard = useRef<{ dirty: boolean; busy: boolean; discard?: () => Promise<void> }>({ dirty: false, busy: false });
-  const setGuard = useCallback<FormGuard>((dirty, busy, discard) => { guard.current = { dirty, busy, discard }; }, []);
-  const discardingNow = useRef(false);
   const navigate = useCallback((action: () => void) => {
     if (guard.current.busy || discardingNow.current) return;
     if (!guard.current.dirty) {
@@ -224,17 +233,19 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     }
     navigate(() => {
       Keyboard.dismiss();
+      if (detail?.kind === "attendance" && attendanceHistory) {
+        setDetail(attendanceHistory);
+        setAttendanceHistory(undefined);
+        return;
+      }
       if (detail?.kind === "records" || detail?.kind === "diesel" || detail?.kind === "machinery-usage") {
-        const draft = detail.entry?.draft;
-        if (draft?.revision) setDay(draft.baseDate);
         if (detail.kind === "records" && detail.entry) {
-          const { id, metric, editing } = detail.entry;
+          const { id, metric, editing, date, draft } = detail.entry;
           if (origin === "journal" && journal && (!editing || !id)) {
             setDetail(null);
-            setDay(journal.day);
             return;
           }
-          setDetail({ ...detail, entry: editing && id ? { id, metric, editing: false } : undefined });
+          setDetail({ ...detail, entry: editing && id ? { id, metric, date: draft?.baseDate ?? date, editing: false } : undefined });
           return;
         }
         if (detail.kind === "records" && detail.fromAttendance) {
@@ -243,18 +254,17 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
           return;
         }
         if (detail.kind !== "records" && detail.entry) {
-          const { id, editing } = detail.entry;
-          setDetail({ ...detail, entry: editing && id ? { id, editing: false } : undefined });
+          const { id, editing, date, draft } = detail.entry;
+          setDetail({ ...detail, entry: editing && id ? { id, date: draft?.baseDate ?? date, editing: false } : undefined });
           return;
         }
       }
       setDetail(null);
       if (journal) {
-        if (detail) setDay(journal.day);
-        else { setSection(journal.from); setDetail(journal.returnDetail); setJournal(undefined); }
+        if (!detail) { setSection(journal.from); setDetail(journal.returnDetail); setJournal(undefined); }
       } else setSection(!detail || origin === "journal" ? "on-site" : origin);
     });
-  }, [attendanceReturn, detail, journal, navigate, origin]);
+  }, [attendanceHistory, attendanceReturn, detail, journal, navigate, origin]);
 
   useEffect(() => {
     const listener = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -266,9 +276,9 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
 
   const selectSection = (next: Section) => navigate(() => {
     setDetail(null);
-    if (journal) setDay(journal.day);
     setJournal(undefined);
     setAttendanceReturn(undefined);
+    setAttendanceHistory(undefined);
     setSection(next);
   });
   function showRegister(next: Detail, from: Origin) {
@@ -279,52 +289,65 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   function showJournal(from: "on-site" | "registers") {
     navigate(() => {
       setDetail(null);
-      setJournal({ from, day, returnDetail: from === "registers" ? detail : null });
+      setJournal({ from, returnDetail: from === "registers" ? detail : null });
       setSection("registers");
     });
   }
   function openDiary(entry: JournalEntry, from: "on-site" | "journal") {
-    setDay(entry.date);
-    showRegister({ kind: "records", metric: "daily-work-notes",
-      entry: { id: entry.id, metric: "daily-work-notes", editing: false } }, from);
+    showRegister({ kind: "records", metric: "daily-work-notes", initialDay: entry.date,
+      entry: { id: entry.id, date: entry.date, metric: "daily-work-notes", editing: false } }, from);
   }
-  function startRecord(id: string, movement?: MaterialMovement) {
-    if (id === "attendance") showRegister({ kind: "attendance", startRecording: true }, "on-site");
-    else if (id === "daily-machinery-usage" || id === "diesel") showRegister({
-      kind: id === "diesel" ? "diesel" : "machinery-usage", entry: { editing: true },
+  function startRecord(id: string) {
+    if (id === "attendance") showRegister({ kind: "attendance", date: day, startRecording: true }, "on-site");
+    else if (id === "daily-machinery-usage") showRegister({
+      kind: "machinery-usage", initialDay: day, entry: { date: day, editing: true },
     }, "on-site");
-    else if (id === "work-log") showRegister({ kind: "records", metric: id, chooseWorkItem: "new" }, "on-site");
-    else showRegister({ kind: "records", metric: id, entry: { metric: id, editing: true, movement } }, "on-site");
+    else if (id === "work-log") showRegister({ kind: "records", metric: id, initialDay: day, chooseWorkItem: "new" }, "on-site");
+    else showRegister({ kind: "records", metric: id, initialDay: day, entry: { metric: id, date: day, editing: true } }, "on-site");
   }
   function resume(resumed: DraftLaunch) {
     if (resumed.draft.siteId !== site?.id) chooseSite(resumed.draft.siteId, resumed);
-    else {
-      setDay(resumed.draft.date);
-      showRegister(draftDetail(resumed), "on-site");
-    }
+    else showRegister(draftDetail(resumed), "on-site");
   }
-  const selectDay = (next: string) => {
-    if (next === day) return;
-    navigate(() => {
-      if (detail?.kind === "attendance" && (detail.draft || detail.recoveredSave)) setDetail({ kind: "attendance" });
-      setDay(next);
-    });
-  };
+  const selectDay = (next: string) => { if (next !== day) navigate(() => setDay(next)); };
   const openMetric = (metric: Metric) => navigate(() => {
     const screen = metric.screen;
     if (screen === "reference") showRegister({ kind: "reference", metric }, "registers");
-    else if (screen === "records") showRegister({ kind: "records", metric: metric.id, label: metric.name }, "registers");
+    else if (screen === "records" || screen === "attendance") showRegister({ kind: "records", metric: metric.id, label: metric.name }, "registers");
     else if (screen !== "later") showRegister({ kind: screen }, "registers");
   });
   const machinery = detail?.kind === "diesel" || detail?.kind === "machinery-usage" ? detail : undefined;
   const configuredAttendance = detail?.kind === "records" && detail.fromAttendance;
   const attendance = detail?.kind === "attendance" ? detail : configuredAttendance ? attendanceReturn : undefined;
+  const attendanceDay = attendance?.date ?? day;
+  const register = detail?.kind === "records" && !detail.fromAttendance ? detail : attendanceHistory;
   const active = detail?.kind === "reference" ? detail.metric.id : detail?.kind === "records" ? detail.metric
     : detail?.kind === "machinery-usage" ? "daily-machinery-usage" : detail?.kind;
   const editing = !!(machinery?.entry?.editing || (detail?.kind === "records" && detail.entry?.editing) || attendanceEditing);
   const reviewing = detail?.kind === "records" && !!detail.entry && !detail.entry.editing;
 
-  return <PageHeaderHeight.Provider value={headerHeight}><DockSpace.Provider value={keyboard ? 0 : dockHeight}>
+  function renderRecording(route: RecordsRoute, suspended = false) {
+    if (!site) return null;
+    return <Recording key={route.metric} api={api} site={site} metric={route.metric} label={route.label}
+      today={workspace.today} initialDay={route.initialDay} entry={route.entry} chooseWorkItem={route.chooseWorkItem} nextWorkDay={route.nextWorkDay} initialWorkItem={route.initialWorkItem}
+      refresh={(route.refresh ?? 0) + access.revision + (route.metric === "attendance" ? refreshDaily : 0)}
+      suspended={suspended}
+      openAttendanceDay={route.metric === "attendance" && !route.fromAttendance ? date => {
+        setAttendanceHistory(route);
+        setDetail({ kind: "attendance", date, startRecording: true });
+      } : undefined}
+      openJournal={route.metric === "daily-work-notes" ? () => showJournal(origin === "on-site" ? "on-site" : "registers") : undefined}
+      onGuard={setGuard} store={drafts} open={entry => setDetail({ ...route, entry, chooseWorkItem: undefined })}
+      back={back} onSaved={(id, date, metric, another) => {
+        rereadDaily();
+        const chooseWorkItem = another && route.metric === "work-log" ? "another" as const : undefined;
+        setDetail({ ...route, refresh: (route.refresh ?? 0) + 1, chooseWorkItem, nextWorkDay: chooseWorkItem ? date : undefined, entry: chooseWorkItem ? undefined : another
+          ? { metric, date, editing: true, afterSave: id, movement: route.entry?.movement } : { id, date, metric, editing: false, saved: true } });
+      }} />;
+  }
+  const browse = detail && !reviewing && !editing && !journal;
+  return <PageHeaderHeight.Provider value={editing ? 0 : headerHeight}><DockSpace.Provider value={keyboard || editing ? 0 : dockHeight}>
+    <RegisterDock.Provider value={setRegisterAction}>
     <View style={ui.fill}
       onTouchStart={event => {
         const { pageX, pageY } = event.nativeEvent;
@@ -338,15 +361,15 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
         const dx = event.nativeEvent.pageX - start.x;
         if (dx > 55 && Math.abs(event.nativeEvent.pageY - start.y) * 1.75 < dx) back();
       }}>
-    <View onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)}>
+    {!editing && <View onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)}>
       <SiteHeader site={site} choose={() => {
         setSelectingSite(true);
         siteList.retry();
       }}
-        back={(detail || journal) && !attendanceEditing ? back : undefined}
+        back={detail || journal ? back : undefined} backLabel={browse ? origin === "on-site" ? "On site" : "Registers" : undefined}
         backID={reviewing ? "record-detail-close" : undefined}
         detailTitle={reviewing && detail.metric === "accounts" ? "Daily Expenses" : undefined} />
-    </View>
+    </View>}
     <View style={ui.fill}>
       {!access.ready && section !== "account" && <Page><Title>On site</Title>{access.error
         ? <Failure message={access.error} retry={access.retry} /> : <Loading label="Checking site access…" />}</Page>}
@@ -354,12 +377,11 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
       <ScreenLayer hidden={!access.ready && section !== "account"}>
       <ScreenLayer hidden={!onSite}>
         {site ? <OnSite drafts={onSite && access.ready ? <DraftNotices api={api} sites={workspace.sites} store={drafts} open={resume} /> : undefined}
-          api={api} site={site} today={workspace.today} day={day} refresh={refreshDaily + access.revision} selectDay={selectDay} enabled={onSite && access.ready}
-          siteUnavailable={siteUnavailable}
-          openAttendance={startRecording => showRegister({ kind: "attendance", startRecording }, "on-site")}
-          openMachinery={id => showRegister({ kind: "machinery-usage", entry: id ? { id, editing: false } : undefined }, "on-site")}
+          api={api} site={site} today={workspace.today} day={day} result={daily} selectDay={selectDay} enabled={onSite && access.ready}
+          openAttendance={startRecording => showRegister({ kind: "attendance", date: day, startRecording }, "on-site")}
+          openMachinery={id => showRegister({ kind: "machinery-usage", initialDay: day, entry: id ? { id, date: day, editing: false } : undefined }, "on-site")}
           openJournal={() => showJournal("on-site")} openDiary={entry => openDiary(entry, "on-site")}
-          openRecord={(metric, initialWorkItem) => showRegister({ kind: "records", metric, initialWorkItem }, "on-site")}
+          openRecord={(metric, initialWorkItem) => showRegister({ kind: "records", metric, initialDay: day, initialWorkItem }, "on-site")}
           startRecord={startRecord} />
           : <Page><Title>On site</Title><Notice>No accessible sites. Ask your site administrator for access.</Notice></Page>}
       </ScreenLayer>
@@ -373,52 +395,42 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
       </ScreenLayer>}
       {section === "account" && <Account profile={workspace.profile} role={access.ready ? site?.role : undefined} appearance={appearance}
         setAppearance={setAppearance} signOut={() => navigate(signOut)} />}
+      {register && <ScreenLayer hidden={register !== detail}>{renderRecording(register, register !== detail)}</ScreenLayer>}
       {site && attendance && <ScreenLayer hidden={!!configuredAttendance}>
-        <Attendance key={day + ":" + (attendance.draft?.key ?? "")} api={api} site={site} today={workspace.today} day={day}
-          selectDay={selectDay} onGuard={setGuard} store={drafts} restored={attendance.draft} recoveredSave={attendance.recoveredSave}
+        <Attendance key={attendanceDay + ":" + (attendance.draft?.key ?? "")} api={api} site={site} today={workspace.today} day={attendanceDay}
+          selectDay={date => navigate(() => setDetail({ kind: "attendance", date }))} onGuard={setGuard} store={drafts}
+          restored={attendance.draft} recoveredSave={attendance.recoveredSave}
           onEditing={setAttendanceEditing} registerBack={registerAttendanceBack} onSavedDay={rereadDaily} startRecording={attendance.startRecording}
           openConfigured={(id, create) => {
             setAttendanceReturn(attendance);
-            setDetail({ kind: "records", metric: "attendance", fromAttendance: true, label: "Daily Attendance",
-              entry: id || create ? { id, metric: "attendance", editing: !!create } : undefined });
+            setDetail({ kind: "records", metric: "attendance", fromAttendance: true, initialDay: attendanceDay, label: "Daily Attendance",
+              entry: id || create ? { id, date: attendanceDay, metric: "attendance", editing: !!create } : undefined });
           }} />
       </ScreenLayer>}
-      {site && detail?.kind === "reference" && <ReferenceList key={detail.metric.id} api={api} site={site} metric={detail.metric} today={workspace.today} refresh={access.revision} />}
-      {site && detail?.kind === "records" && <Recording key={detail.metric} api={api} site={site} metric={detail.metric} label={detail.label}
-        today={workspace.today} day={day} selectDay={selectDay} entry={detail.entry} chooseWorkItem={detail.chooseWorkItem} initialWorkItem={detail.initialWorkItem}
-        refresh={(detail.refresh ?? 0) + access.revision}
-        openJournal={detail.metric === "daily-work-notes" ? () => showJournal(origin === "on-site" ? "on-site" : "registers") : undefined}
-        onGuard={setGuard} store={drafts} open={entry => setDetail({ ...detail, entry, chooseWorkItem: undefined })}
-        back={back} onSaved={(id, date, metric, another) => {
-          setDay(date);
-          rereadDaily();
-          const chooseWorkItem = another && detail.metric === "work-log" ? "another" as const : undefined;
-          setDetail({ ...detail, refresh: (detail.refresh ?? 0) + 1, chooseWorkItem, entry: chooseWorkItem ? undefined : another
-            ? { metric, editing: true, afterSave: id, movement: detail.entry?.movement } : { id, metric, editing: false, saved: true } });
-        }} />}
+      {site && detail?.kind === "reference" && <ReferenceList key={detail.metric.id} api={api} site={site} metric={detail.metric} refresh={access.revision} />}
+      {detail?.kind === "records" && detail.fromAttendance && renderRecording(detail)}
       {site && machinery && <Machinery key={machinery.kind} api={api} site={site} register={machinery.kind}
-        today={workspace.today} day={day} selectDay={selectDay} entry={machinery.entry} refresh={(machinery.refresh ?? 0) + access.revision} onGuard={setGuard} store={drafts}
+        today={workspace.today} initialDay={machinery.initialDay} entry={machinery.entry} refresh={(machinery.refresh ?? 0) + access.revision} onGuard={setGuard} store={drafts}
         open={entry => setDetail({ ...machinery, entry })} back={back} onSaved={(id, date, another) => {
-          setDay(date);
           rereadDaily();
           setDetail({ ...machinery, refresh: (machinery.refresh ?? 0) + 1,
-            entry: another ? { editing: true, afterSave: id } : { id, editing: false, justSaved: true } });
+            entry: another ? { date, editing: true, afterSave: id } : { id, date, editing: false, justSaved: true } });
         }} />}
       </ScreenLayer>
       </SiteContentReady.Provider>
     </View>
     {(!editing || !access.ready) && !keyboard && <View pointerEvents="box-none" onLayout={event => setDockHeight(event.nativeEvent.layout.height + 9)}
       style={{ position: "absolute", bottom: 9, left: 14, right: 14 }}>
-      <SectionTabs active={section} select={selectSection} quick={canQuickRecord ? () => setQuick(true) : undefined} />
+      <SectionTabs active={section} select={selectSection} quick={canQuickRecord ? () => setQuick(true) : undefined}
+        add={access.ready && browse && (detail.kind === "records" || machinery && !machinery.entry) ? registerAction : undefined} />
     </View>}
-    {quick && site && canQuickRecord && <QuickRecord api={api} site={site} day={day} store={drafts} close={() => setQuick(false)}
-      record={startRecord} resume={resume} />}
+    {quick && site && canQuickRecord && <QuickRecord api={api} site={site} day={day} close={() => setQuick(false)} record={startRecord} />}
     {selectingSite && <SitePicker current={site} sites={workspace.sites} close={() => setSelectingSite(false)} {...siteList}
       choose={option => {
         setSelectingSite(false);
         if (option.id !== site?.id) navigate(() => chooseSite(option.id));
       }} />}
-  </View></DockSpace.Provider></PageHeaderHeight.Provider>;
+  </View></RegisterDock.Provider></DockSpace.Provider></PageHeaderHeight.Provider>;
 }
 
 function SiteSelection({ api, startup, siteUnavailable, ...account }: {

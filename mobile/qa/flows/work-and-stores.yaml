@@ -7,7 +7,9 @@ name: Work Sheet quantities and site-specific Stores usage can be corrected
       SEARCH: Work Sheet
       METRIC: work-log
 - tapOn:
-    id: date-previous
+    id: history-filter
+- tapOn:
+    id: history-yesterday
 - assertVisible: '.*${MAESTRO_PREVIOUS_DAY}.*'
 - tapOn:
     id: register-add
@@ -56,7 +58,9 @@ name: Work Sheet quantities and site-specific Stores usage can be corrected
       SEARCH: Stores
       METRIC: stores
 - tapOn:
-    id: date-today
+    id: history-filter
+- tapOn:
+    id: history-today
 - tapOn:
     id: register-add
 - runFlow:

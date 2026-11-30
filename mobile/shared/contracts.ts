@@ -73,6 +73,7 @@ export type MachineChoice = { id: string; name: string; type: string; meterUnit:
 export type MachineryRecord = {
   id: string;
   name: string;
+  date: string;
   recordedName?: string;
   type: string;
   quantity: number | null;
@@ -87,6 +88,7 @@ export type MachineryDay = {
   canAdd: boolean;
   notice?: string;
   records: MachineryRecord[];
+  next?: string;
 };
 export type MachineryForm = {
   id: string;
@@ -112,12 +114,14 @@ export type MachinerySave = { id: string; revision: string | null; version: numb
 export type PreviousClosing = { date: string; closing: number; unit: string } | null;
 
 export type MaterialMovement = "Received" | "Consumed";
-export type EntryLink = { id?: string; metric: string; editing: boolean; saved?: boolean; afterSave?: string; movement?: MaterialMovement };
-export type RecordRow = RegisterRow & { metric: string; detail?: string; value?: string };
+export type HistoryRange = { from: string; to: string };
+export type EntryLink = { id?: string; date?: string; metric: string; editing: boolean; saved?: boolean; afterSave?: string; movement?: MaterialMovement };
+export type RecordRow = RegisterRow & { metric: string; date: string; detail?: string; value?: string };
 export type RecordsDay = {
   label: string;
   description?: string;
   records: RecordRow[];
+  next?: string;
   columns: RegisterColumn[];
   serial?: boolean;
   materialMovements?: boolean;
@@ -167,6 +171,7 @@ export type DailyActivity = {
   diary?: Omit<JournalEntry, "date"> | null;
   diaryWritable?: boolean;
   recordingLinks?: { id: string; label: string }[];
+  quickActions?: QuickRecordChoices["actions"];
 };
 
 export type AttendanceStatus = "present" | "absent";
