@@ -11,12 +11,14 @@ import { Button, Copy, Title, ui, useTheme } from "./ui";
 
 export type DraftLaunch = { draft: LocalDraft; saved: boolean };
 
-export function DraftNotices({ api, sites, store, open, compact, heading, refresh = 0, active = true }: {
+export function DraftNotices({ api, sites, store, open, compact, heading, refresh = 0, active = true, currentSiteId, accessRevision, findSites }: {
   api: MobileApi; sites: Site[]; store: DraftStorage; open: (launch: DraftLaunch) => void;
   compact?: boolean; heading?: ReactNode; refresh?: number; active?: boolean;
+  currentSiteId: string; accessRevision: number; findSites?: () => void;
 }) {
   const color = useTheme();
-  const [items, setItems] = useState<DraftSummary[]>([]);
+  const [checked, setChecked] = useState<{ revision: number; items: DraftSummary[] }>();
+  const items = (checked?.items ?? []).filter(item => item.siteId === currentSiteId || checked?.revision === accessRevision);
   const [warning, setWarning] = useState("");
   const [working, setWorking] = useState("");
   const mounted = useRef(false);
@@ -25,21 +27,28 @@ export function DraftNotices({ api, sites, store, open, compact, heading, refres
 
   useEffect(() => {
     mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!active) return;
     const controller = new AbortController();
     void store.list().then(async ({ items, warning }) => {
+      if (controller.signal.aborted) return;
+      if (findSites && items.some(item => !sites.some(site => site.id === item.siteId))) findSites();
       const available = new Map<string, Set<string>>();
       await Promise.all(sites.filter(site => items.some(item => item.siteId === site.id)).map(async site => {
-        const data = await api.resources.read<MetricGroup[]>(api.sitePath(site.id, "metrics"), true).catch(() => []);
+        const data = await api.resources.read<MetricGroup[]>(api.sitePath(site.id, "metrics"), site.id !== currentSiteId).catch(() => []);
         available.set(site.id, new Set(data.flatMap(group => group.metrics.map(metric => metric.id))));
       }));
       if (controller.signal.aborted) return;
-      setItems(items.filter(item => available.get(item.siteId)?.has(item.register ?? item.metric)));
+      setChecked({ revision: accessRevision, items: items.filter(item => available.get(item.siteId)?.has(item.register ?? item.metric)) });
       if (warning) setWarning("Some unfinished entries couldn’t be read on this device.");
     }).catch(() => {
       if (!controller.signal.aborted) setWarning("Couldn’t check for unfinished entries on this device.");
     });
-    return () => { mounted.current = false; controller.abort(); };
-  }, [api, sites, store, refresh]);
+    return () => controller.abort();
+  }, [api, sites, store, refresh, active, currentSiteId, accessRevision, findSites]);
 
   async function resume(item: DraftSummary) {
     setWorking(item.key);
@@ -69,7 +78,7 @@ export function DraftNotices({ api, sites, store, open, compact, heading, refres
       { text: "Keep draft", style: "cancel" },
       { text: "Discard", style: "destructive", onPress: () => {
         setWorking(item.key);
-        void store.remove(item.key).then(() => setItems(current => current.filter(row => row.key !== item.key)),
+        void store.remove(item.key).then(() => setChecked(current => current && ({ ...current, items: current.items.filter(row => row.key !== item.key) })),
           () => setWarning("Couldn’t discard the local draft. Try again.")).finally(() => setWorking(""));
       } },
     ]);

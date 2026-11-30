@@ -140,7 +140,7 @@ export function HistoryList<Row extends { id: string }>({
   const { data, records, more, hasNewer, hasNewerPage, loadingNewer, newerError, loadingMore, pageError, refreshing } = result;
   const scroll = useHistoryScroll(records, result.scope, result.windowStart, width + ":" + fontScale);
   const newest = () => { scroll.reset(); result.resetWindow(); };
-  return <PageLayout search={search} recordAction={recordAction} pullRefresh={visible ? result : undefined} contentContainerStyle={{ gap: 0 }}>
+  return <PageLayout search={search} recordAction={recordAction} pullRefresh={{ ...result, enabled: visible }} contentContainerStyle={{ gap: 0 }}>
     {layout => <FlatList {...layout} key={result.path} ref={scroll.list} testID="register-history-list" style={ui.fill}
       data={records} keyExtractor={row => row.id} windowSize={5} initialNumToRender={8} maxToRenderPerBatch={10}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"

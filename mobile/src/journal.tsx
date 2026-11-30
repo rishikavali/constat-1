@@ -53,7 +53,7 @@ export function SiteJournal({ api, site, today, enabled, active, refresh, open }
   return <FlatList testID="site-journal-list" data={result.records} style={{ backgroundColor: color.background }}
     contentContainerStyle={{ padding: 16, paddingBottom: 18 + dock, gap: 12 }} keyExtractor={entry => entry.id}
     initialNumToRender={4} maxToRenderPerBatch={4} windowSize={5}
-    refreshControl={active ? refreshControl(result, color) : undefined}
+    refreshControl={refreshControl({ ...result, enabled: active }, color)}
     onViewableItemsChanged={onVisible} viewabilityConfig={viewability}
     onEndReached={() => { if (!result.pageError) result.loadMore(); }} onEndReachedThreshold={0.5}
     ListHeaderComponent={<View style={ui.stack}>

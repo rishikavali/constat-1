@@ -223,16 +223,26 @@ export function Loading({ label }: { label: string }) {
     <Copy tone="muted">{label}</Copy></View>;
 }
 
+export function LoadingOutline({ label }: { label: string }) {
+  const color = useTheme();
+  return <Group style={{ padding: 14, gap: 11 }}>
+    <View accessibilityLiveRegion="polite"><Copy small tone="muted">{label}</Copy></View>
+    <View aria-hidden style={{ height: 8, width: "66%", borderRadius: 4, backgroundColor: color.soft }} />
+    <View aria-hidden style={{ height: 8, width: "43%", borderRadius: 4, backgroundColor: color.soft }} />
+  </Group>;
+}
+
 export function Failure({ message, retry }: { message: string; retry: () => void }) {
   return <View style={[ui.centered, { alignItems: "flex-start" }]} accessibilityLiveRegion="polite">
     <Copy tone="error">{message}</Copy><Button label="Try again" onPress={retry} />
   </View>;
 }
 
-export type PullRefresh = { refreshing: boolean; reload: () => void };
+export type PullRefresh = { refreshing: boolean; reload: () => void; enabled?: boolean };
 
-export function refreshControl(refresh: PullRefresh, color: Palette) {
-  return <RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.reload} tintColor={color.muted}
+export function refreshControl({ refreshing, reload, enabled = true }: PullRefresh, color: Palette) {
+  // Android wraps the scroll view in this control. Disable it in place while the screen is hidden.
+  return <RefreshControl enabled={enabled} refreshing={enabled && refreshing} onRefresh={enabled ? reload : undefined} tintColor={color.muted}
     colors={[color.text]} progressBackgroundColor={color.surface} />;
 }
 

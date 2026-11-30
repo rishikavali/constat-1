@@ -14,21 +14,24 @@ export function useSiteAccess(api: MobileApi, target: Site | undefined, startup:
     tabCheck.current?.abort();
     tabCheck.current = undefined;
   }, []);
-  const retry = useCallback(() => {
+  const checkAgain = useCallback(() => {
     cancelTabCheck();
-    api.updateWorkValueAccess([]);
     setAttempt(value => value + 1);
-  }, [api, cancelTabCheck]);
+  }, [cancelTabCheck]);
+  const retry = useCallback(() => {
+    api.updateWorkValueAccess([]);
+    checkAgain();
+  }, [api, checkAgain]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", state => {
       if (state === "background") {
         setBackgrounded(true);
-        retry();
+        checkAgain();
       } else if (state === "active") setBackgrounded(false);
     });
     return () => subscription.remove();
-  }, [retry]);
+  }, [checkAgain]);
 
   const id = target?.id;
   const companyName = target?.companyName;
@@ -46,7 +49,13 @@ export function useSiteAccess(api: MobileApi, target: Site | undefined, startup:
       if (controller.signal.aborted) return;
       if (previous && previous.accessVersion !== site.accessVersion) flushDrafts();
       api.acceptSiteAccess(site);
-      setChecked({ site: { ...site, companyName }, today, attempt });
+      const next = { ...site, companyName };
+      setChecked(current => {
+        if (current && JSON.stringify(current.site) === JSON.stringify(next)) {
+          return current.today === today && current.attempt === attempt ? current : { ...current, today, attempt };
+        }
+        return { site: next, today, attempt };
+      });
     }).catch(reason => {
       if (controller.signal.aborted) return;
       if (reason instanceof RequestError && (reason.code === "site_unavailable" || reason.status === 403)) {
@@ -73,5 +82,5 @@ export function useSiteAccess(api: MobileApi, target: Site | undefined, startup:
     });
   }, [verified, ready, backgrounded, verify]);
 
-  return { site: verified?.site ?? target, today: verified?.today ?? startup.today, ready, error, retry, revalidate, revision: verified?.attempt ?? 0 };
+  return { site: verified?.site ?? target, today: verified?.today ?? startup.today, ready, previouslyVerified: !!verified, error, retry, revalidate, revision: verified?.attempt ?? 0 };
 }
