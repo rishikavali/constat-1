@@ -276,7 +276,7 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, openConf
   ];
   return <View style={ui.fill}>
     <ScreenLayer hidden={showingEditor}>
-    <Page search={sheet && <RegisterSearch value={search} change={setSearch} placeholder="Search attendance…" />}>
+    <Page search={sheet && <RegisterSearch value={search} change={setSearch} label="Search attendance" />}>
     <RegisterHeader title={sheet?.label ?? "Daily Attendance"} metric="attendance"
       control={!editing && sheet?.canEdit && !!sheet.revision && rows.length > 0 &&
         <Button kind="primary" icon={Plus} label={marked ? "Edit attendance" : "Mark attendance"}

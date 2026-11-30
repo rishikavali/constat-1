@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, List, ListFilter, LockKeyhole, Pin, PinOff, Plus, UserRound } from "lucide-react-native";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, List, ListFilter, LockKeyhole, Pin, PinOff, UserRound } from "lucide-react-native";
 import type { Metric, MetricGroup, Site } from "../shared/contracts";
 import { usePinnedRegisters } from "./pinned-registers";
+import { RegisterSearch } from "./register";
 import { trackingRegisterIcon } from "./tracking-icons";
 import { font } from "./typography";
-import { Button, Copy, type DockAction, Failure, Group, Loading, Page, SearchInput, Sheet, Title, ui, useChrome, useSelectionFeedback, useTheme } from "./ui";
+import { Button, Copy, Failure, Group, Loading, Page, SearchInput, Sheet, Title, ui, useSelectionFeedback, useTheme } from "./ui";
 
 export type Section = "on-site" | "registers" | "account";
 
@@ -15,38 +16,21 @@ const tabs = [
   { id: "account", label: "Account", icon: UserRound, testID: "account-open" },
 ] as const;
 
-export function SectionTabs({ active, select, disabled, quick, add }: {
-  active: Section; select?: (section: Section) => void; disabled?: boolean; quick?: () => void; add?: DockAction;
+export function SectionTabs({ active, select, disabled }: {
+  active: Section; select?: (section: Section) => void; disabled?: boolean;
 }) {
   const color = useTheme();
-  const chrome = useChrome();
-  const feedback = useSelectionFeedback();
-  const action = quick ? { label: "Quick Record", open: quick } : add;
-  const { fontScale, width } = useWindowDimensions();
-  const fitLabels = fontScale > 1.35;
-  const actionAbove = !!action && fitLabels && width < 455;
-  return <View style={[ui.row, styles.dock, actionAbove && styles.dockWithActionAbove]}>
-    <View accessibilityRole="tablist" style={[
-      styles.tabs, fitLabels && styles.wrappingTabs, actionAbove && styles.fullWidthTabs, ui.floating,
-      { borderColor: color.chromeEdge, backgroundColor: chrome.backgroundColor },
-    ]}>
+  return <View accessibilityRole="tablist" style={[styles.tabs, ui.raised, { borderColor: color.line, backgroundColor: color.surface }]}>
     {tabs.map(({ id, label, icon: Icon, testID }) => {
       const selected = id === active;
       const ink = selected ? color.text : color.muted;
       return <Pressable key={id} testID={testID} accessibilityRole="tab" accessibilityLabel={label}
         disabled={disabled} accessibilityState={{ selected, disabled }} onPress={() => { Keyboard.dismiss(); select?.(id); }}
-        style={({ pressed }) => [styles.tab, fitLabels ? styles.contentTab : styles.equalTab,
-          { backgroundColor: pressed || selected ? color.tab : "transparent" }]}>
-        <Icon size={20} color={ink} strokeWidth={id === "on-site" ? 2 : selected ? 2.5 : 1.7} />
-        <Text style={[selected ? font.bold : font.medium, { fontSize: 12, lineHeight: 16, color: ink, textAlign: "center" }]}>{label}</Text>
+        style={({ pressed }) => [styles.tab, { backgroundColor: pressed || selected ? color.tab : "transparent" }]}>
+        <Icon size={18} color={ink} strokeWidth={1.75} />
+        <Text style={[styles.tabLabel, { color: ink }]}>{label}</Text>
       </Pressable>;
     })}
-    </View>
-    {action && <Pressable testID={quick ? "quick-record" : "register-add"} accessibilityRole="button" accessibilityLabel={action.label}
-      onPress={() => { Keyboard.dismiss(); feedback(); action.open(); }} style={({ pressed }) => [styles.quick, ui.floating,
-        { backgroundColor: color.action, opacity: pressed ? 0.8 : 1 }]}>
-      <Plus size={25} color={color.actionText} />
-    </Pressable>}
   </View>;
 }
 
@@ -160,7 +144,7 @@ export function RegisterDirectory({ active, groups, loading, error, retry, openM
     setPinnedOnly(pinned);
     setFiltering(false);
   }
-  return <Page search={<SearchInput testID="navigation-search" value={search} change={setSearch} placeholder="Search registers" floating />}>
+  return <Page search={<RegisterSearch testID="navigation-search" value={search} change={setSearch} label="Search registers" />}>
     <Title>Registers</Title>
     {!!allowed.length && <View style={[ui.wrap, { justifyContent: "space-between" }]}>
       <View style={{ maxWidth: "84%" }}>
@@ -201,15 +185,9 @@ export function RegisterDirectory({ active, groups, loading, error, retry, openM
 }
 
 const styles = StyleSheet.create({
-  dock: { alignSelf: "stretch", gap: 10 },
-  dockWithActionAbove: { flexDirection: "column-reverse", alignItems: "flex-end" },
-  tabs: { flex: 1, flexDirection: "row", borderWidth: 1, padding: 4, borderRadius: 32 },
-  wrappingTabs: { flexWrap: "wrap" },
-  fullWidthTabs: { flex: 0, alignSelf: "stretch" },
-  tab: { minWidth: 44, minHeight: 49, alignItems: "center", justifyContent: "center", borderRadius: 25, gap: 2, paddingVertical: 4 },
-  equalTab: { flex: 1 },
-  contentTab: { flexGrow: 1, paddingHorizontal: 2 },
-  quick: { width: 49, height: 49, borderRadius: 25, justifyContent: "center", alignItems: "center" },
+  tabs: { flexDirection: "row", borderWidth: StyleSheet.hairlineWidth, padding: 4, borderRadius: 24 },
+  tab: { flex: 1, minWidth: 44, minHeight: 49, alignItems: "center", justifyContent: "center", borderRadius: 19, gap: 2, paddingVertical: 4 },
+  tabLabel: { ...font.medium, fontSize: 11, lineHeight: 15, textAlign: "center" },
   back: { minHeight: 44, minWidth: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   context: { minHeight: 54, paddingHorizontal: 16, paddingVertical: 5, gap: 6 },
   siteControl: { maxWidth: "48%", minHeight: 44, borderWidth: StyleSheet.hairlineWidth, borderRadius: 23, paddingHorizontal: 11, paddingVertical: 6, gap: 4 },

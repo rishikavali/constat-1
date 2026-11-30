@@ -63,11 +63,11 @@ function WorkforceCounts({ workforce }: { workforce: NonNullable<DailyActivity["
 }
 
 export function OnSite({ api, site, today, day, result, selectDay, openAttendance, openMachinery, openRecord, openJournal, openDiary, openRegisters, startRecord,
-  drafts, enabled }: {
+  drafts, enabled, quickRecord }: {
   api: MobileApi; site: Site; today: string; day: string; selectDay: (day: string) => void; openAttendance: (startRecording: boolean) => void;
   openMachinery: (id?: string) => void; openRecord: (metric: string, workItem?: { id: string; label: string }) => void;
   openJournal: () => void; openDiary: (entry: JournalEntry) => void; openRegisters: () => void; startRecord: (metric: string) => void;
-  drafts?: ReactNode; result: ReturnType<typeof useResource<DailyActivity>>; enabled: boolean;
+  drafts?: ReactNode; result: ReturnType<typeof useResource<DailyActivity>>; enabled: boolean; quickRecord?: () => void;
 }) {
   const color = useTheme();
   const report = result.data;
@@ -81,7 +81,8 @@ export function OnSite({ api, site, today, day, result, selectDay, openAttendanc
     const { top, height, journal } = viewport.current;
     if (enabled && photoKey && journal < top + height - 24 && journal >= top - 180) setVisibleDiary(photoKey);
   }
-  return <Page onLayout={event => { viewport.current.height = event.nativeEvent.layout.height; checkDiary(); }}
+  return <Page recordAction={quickRecord && { label: "Quick Record", open: quickRecord, testID: "quick-record" }}
+    onLayout={event => { viewport.current.height = event.nativeEvent.layout.height; checkDiary(); }}
     onScroll={event => { viewport.current.top = event.nativeEvent.contentOffset.y; checkDiary(); }} scrollEventThrottle={48}
     contentContainerStyle={{ gap: 13 }}>
     <View style={[ui.wrap, { alignItems: "flex-start", justifyContent: "space-between", marginBottom: 3 }]}>

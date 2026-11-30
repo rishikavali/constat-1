@@ -17,7 +17,7 @@ import { displayField, FieldInput } from "./fields";
 import { DetailLine, HistoryCount, HistoryPaging, historySubtitle, RegisterHeader, RegisterLedger, RegisterSearch } from "./register";
 import { useRegisterHistory } from "./register-history";
 import { trackingRegisterIcon } from "./tracking-icons";
-import { Button, Copy, Failure, FieldLabel, FormActions, Group, Loading, Notice, Page, ScreenLayer, SearchInput, Sheet, Title, ui, useRegisterDock, useTheme } from "./ui";
+import { Button, Copy, Failure, FieldLabel, FormActions, Group, Loading, Notice, Page, ScreenLayer, SearchInput, Sheet, Title, ui, useTheme } from "./ui";
 
 export type MachineryEntry = { id?: string; date?: string; editing: boolean; justSaved?: boolean; afterSave?: string; draft?: EntryDraft };
 type Context = { api: MobileApi; site: Site; register: MachineryRegister; today: string; initialDay?: string };
@@ -244,13 +244,14 @@ function Register({ api, site, register, today, initialDay, open, search, setSea
     range, recordDay, search, refresh, visible);
   const { data, error, loading, retry } = result;
   const usage = register === "machinery-usage";
-  useRegisterDock(visible && data?.canAdd ? () => open({ date: recordDay, editing: true }) : undefined, usage ? "Record usage" : "Record diesel");
   const rows = result.records.map(record => ({
     record, id: record.id, title: record.name, note: record.recordedName ? "Recorded as " + record.recordedName : undefined,
     cells: { date: formatDay(record.date), quantity: measure(record.quantity, record.unit),
       amount: record.amount == null ? "—" : money.format(record.amount) },
   }));
-  return <Page search={<RegisterSearch value={search} change={setSearch} placeholder="Search machines" />}>
+  return <Page search={<RegisterSearch value={search} change={setSearch} label="Search machines" />}
+    recordAction={visible && data?.canAdd ? { label: usage ? "Record usage" : "Record diesel",
+      open: () => open({ date: recordDay, editing: true }) } : undefined}>
     <RegisterHeader title={data?.label ?? (usage ? "Machinery Usage" : "Diesel Log")} metric={register} description={historySubtitle(range)}
       control={<HistoryFilter range={range} today={today} minimum={site.earliestDay} change={setRange} />} />
     {loading && <Loading label="Loading records…" />}

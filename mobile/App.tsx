@@ -21,7 +21,7 @@ import { ReferenceList } from "./src/reference-register";
 import { useSiteAccess } from "./src/site-access";
 import { Recording, type RecordingEntry } from "./src/recording";
 import { Button, Copy, DockSpace, Failure, FieldLabel, Group, KeyboardShown, Loading, NativePreferences, Notice, Page, PageHeaderHeight, palettes,
-  RegisterDock, ScreenLayer, Sheet, SiteContentReady, Theme, Title, type DockAction, ui, useTheme } from "./src/ui";
+  ScreenLayer, Sheet, SiteContentReady, Theme, Title, ui, useTheme } from "./src/ui";
 import staging from "./staging.json";
 
 type Appearance = "system" | "light" | "dark";
@@ -152,7 +152,6 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   const [detail, setDetail] = useState<Detail | null>(() => launch ? draftDetail(launch) : null);
   const [attendanceReturn, setAttendanceReturn] = useState<AttendanceRoute>();
   const [attendanceHistory, setAttendanceHistory] = useState<RecordsRoute>();
-  const [registerAction, setRegisterAction] = useState<DockAction>();
   const [day, setDay] = useState(launch?.draft.date ?? workspace.today);
   const [selectingSite, setSelectingSite] = useState(false);
   const [quick, setQuick] = useState(false);
@@ -347,7 +346,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   }
   const browse = detail && !reviewing && !editing && !journal;
   return <PageHeaderHeight.Provider value={editing ? 0 : headerHeight}><DockSpace.Provider value={keyboard || editing ? 0 : dockHeight}>
-    <RegisterDock.Provider value={setRegisterAction}><KeyboardShown.Provider value={keyboard}>
+    <KeyboardShown.Provider value={keyboard}>
     <View style={ui.fill}
       onTouchStart={event => {
         const { pageX, pageY } = event.nativeEvent;
@@ -381,7 +380,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
           openAttendance={startRecording => showRegister({ kind: "attendance", date: day, startRecording }, "on-site")}
           openMachinery={id => showRegister({ kind: "machinery-usage", initialDay: day, entry: id ? { id, date: day, editing: false } : undefined }, "on-site")}
           openJournal={() => showJournal("on-site")} openDiary={entry => openDiary(entry, "on-site")}
-          openRegisters={() => selectSection("registers")}
+          openRegisters={() => selectSection("registers")} quickRecord={canQuickRecord ? () => setQuick(true) : undefined}
           openRecord={(metric, initialWorkItem) => showRegister({ kind: "records", metric, initialDay: day, initialWorkItem }, "on-site")}
           startRecord={startRecord} />
           : <Page><Title>On site</Title><Notice>No accessible sites. Ask your site administrator for access.</Notice></Page>}
@@ -421,9 +420,8 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
       </SiteContentReady.Provider>
     </View>
     {(!editing || !access.ready) && !keyboard && <View pointerEvents="box-none" onLayout={event => setDockHeight(event.nativeEvent.layout.height + 9)}
-      style={{ position: "absolute", bottom: 9, left: 14, right: 14 }}>
-      <SectionTabs active={section} select={selectSection} quick={canQuickRecord ? () => setQuick(true) : undefined}
-        add={access.ready && browse && (detail.kind === "records" || machinery && !machinery.entry) ? registerAction : undefined} />
+      style={[ui.floatingInsets, { position: "absolute", bottom: 9 }]}>
+      <SectionTabs active={section} select={selectSection} />
     </View>}
     {quick && site && canQuickRecord && <QuickRecord api={api} site={site} day={day} close={() => setQuick(false)} record={startRecord} />}
     {selectingSite && <SitePicker current={site} sites={workspace.sites} close={() => setSelectingSite(false)} {...siteList}
@@ -431,7 +429,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
         setSelectingSite(false);
         if (option.id !== site?.id) navigate(() => chooseSite(option.id));
       }} />}
-  </View></KeyboardShown.Provider></RegisterDock.Provider></DockSpace.Provider></PageHeaderHeight.Provider>;
+  </View></KeyboardShown.Provider></DockSpace.Provider></PageHeaderHeight.Provider>;
 }
 
 function SiteSelection({ api, startup, siteUnavailable, ...account }: {
@@ -512,7 +510,7 @@ function SignedIn({ api, savedSite, ...account }: {
         <Button label="Sign out" kind="text" onPress={() => account.signOut()} />
       </> : <Loading label="Loading site activity…" />}
     </Page>
-    <View style={{ paddingHorizontal: 14, paddingBottom: 9 }}><SectionTabs active="on-site" disabled /></View>
+    <View style={{ paddingHorizontal: 16, paddingBottom: 9 }}><SectionTabs active="on-site" disabled /></View>
   </View>;
 }
 

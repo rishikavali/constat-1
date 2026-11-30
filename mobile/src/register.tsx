@@ -18,10 +18,10 @@ export function RegisterHeader({ title, description, control }: {
   </View>;
 }
 
-export function RegisterSearch({ value, change, placeholder = "Search entries" }: {
-  value: string; change: (text: string) => void; placeholder?: string;
+export function RegisterSearch({ value, change, label = "Search entries", testID = "register-search" }: {
+  value: string; change: (text: string) => void; label?: string; testID?: string;
 }) {
-  return <SearchInput testID="register-search" value={value} change={change} placeholder={placeholder} floating />;
+  return <SearchInput testID={testID} value={value} change={change} label={label} placeholder="Search" floating opaque />;
 }
 
 export function matchesRegister(row: RegisterRow, search: string) {

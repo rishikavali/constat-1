@@ -18,7 +18,7 @@ import { useRegisterHistory } from "./register-history";
 import { trackingRegisterIcon } from "./tracking-icons";
 import { font } from "./typography";
 import { canShowWorkValues } from "./work-value-access";
-import { Button, Copy, Failure, FormActions, Group, Loading, Notice, Page, ScreenLayer, Title, ui, useRegisterDock, useTheme } from "./ui";
+import { Button, Copy, Failure, FormActions, Group, Loading, Notice, Page, ScreenLayer, Title, ui, useTheme } from "./ui";
 
 const number = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: 0 });
@@ -106,11 +106,11 @@ function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay
     else if (data.workItems) setChoosing(true);
     else create(metric);
   } : undefined;
-  useRegisterDock(add, action);
-  const placeholder = metric === "accounts" ? "Search expenses" : metric === "issues" ? "Search issues"
+  const searchLabel = metric === "accounts" ? "Search expenses" : metric === "issues" ? "Search issues"
     : metric === "stores" ? "Search items" : metric === "work-log" ? "Search work items"
       : metric === "attendance" ? "Search attendance" : "Search entries";
-  return <Page search={<RegisterSearch value={search} change={setSearch} placeholder={placeholder} />}>
+  return <Page search={<RegisterSearch value={search} change={setSearch} label={searchLabel} />}
+    recordAction={add && { label: action, open: add }}>
     <RegisterHeader title={data?.label ?? label ?? "Records"} metric={metric}
       description={historySubtitle(range) ?? (metric.startsWith("custom:") ? data?.description : undefined)}
       control={<HistoryFilter range={range} today={today} minimum={site.earliestDay} change={setRange} />} />

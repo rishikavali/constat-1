@@ -16,8 +16,8 @@ export function ReferenceList({ api, site, metric, controls, refresh }: {
   const detail = section?.records.find(row => row.id === selection?.row);
   const machines = metric.id === "machinery";
   const employees = metric.id === "employees";
-  return <Page search={result.data && <RegisterSearch value={search} change={setSearch} placeholder={
-    machines ? "Search machines…" : metric.id === "employees" ? "Search employees…" : metric.id === "stores" ? "Search inventory…" : "Search records…"
+  return <Page search={result.data && <RegisterSearch value={search} change={setSearch} label={
+    machines ? "Search machines" : employees ? "Search employees" : metric.id === "stores" ? "Search inventory" : "Search records"
   } />}>
     <RegisterHeader title={metric.name} metric={metric.id} description={metric.id === "stores" ? "Inventory" : "Reference list"} />
     {controls}

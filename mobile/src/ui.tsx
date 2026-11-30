@@ -1,11 +1,11 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import {
-  AccessibilityInfo, ActivityIndicator, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet,
+  AccessibilityInfo, ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet,
   Text, TextInput, Vibration, View,
   type ScrollViewProps, type StyleProp, type ViewStyle,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { Search, X, type LucideIcon } from "lucide-react-native";
+import { Plus, Search, X, type LucideIcon } from "lucide-react-native";
 import { font } from "./typography";
 
 export const palettes = {
@@ -13,7 +13,7 @@ export const palettes = {
     mode: "light",
     background: "#ececec", pale: "#e6e6e6", surface: "#f6f6f6", text: "#151515", muted: "#4e4e50",
     subtle: "#646467", line: "#dbdbdd", frame: "#c9c9cc", soft: "#e7e7e8", hover: "#e9e9ea",
-    chrome: "#f7f7f7e8", chromeEdge: "#ffffff", tab: "#dededf",
+    chrome: "#f7f7f7e8", chromeEdge: "#ffffff", tab: "#e7e7e8",
     action: "#111214", actionText: "#ffffff", selected: "#000000", selectedText: "#ffffff", selectedBorder: "transparent",
     focus: "#525760", error: "#a33232", backdrop: "#0007",
     active: { text: "#145b32", background: "#e5f5e9", border: "#75bd8b", dot: "#19834a" },
@@ -39,19 +39,7 @@ export const useTheme = () => useContext(Theme);
 export const PageHeaderHeight = createContext(0);
 export const DockSpace = createContext(0);
 export const KeyboardShown = createContext(false);
-export type DockAction = { label: string; open: () => void };
-export const RegisterDock = createContext<(action?: DockAction) => void>(() => {});
-export function useRegisterDock(open: (() => void) | undefined, label: string) {
-  const set = useContext(RegisterDock);
-  const callback = useRef(open);
-  const available = !!open;
-  useEffect(() => { callback.current = open; }, [open]);
-  useEffect(() => {
-    if (!available) return;
-    set({ open: () => callback.current?.(), label });
-    return () => set(undefined);
-  }, [available, label, set]);
-}
+type RecordAction = { label: string; open: () => void; testID?: string };
 
 const NativeSettings = createContext({ reduceMotion: true, reduceTransparency: true });
 export function NativePreferences({ children }: { children: ReactNode }) {
@@ -70,7 +58,7 @@ export function NativePreferences({ children }: { children: ReactNode }) {
   return <NativeSettings.Provider value={{ reduceMotion, reduceTransparency }}>{children}</NativeSettings.Provider>;
 }
 
-export function useChrome() {
+function useChrome() {
   const color = useTheme();
   const settings = useContext(NativeSettings);
   return { ...settings, backgroundColor: settings.reduceTransparency ? color.surface : color.chrome };
@@ -99,6 +87,7 @@ export const ui = StyleSheet.create({
   group: { borderRadius: 17, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
   raised: { overflow: "visible", shadowColor: "#000", shadowOpacity: 0.055, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   rule: { borderTopWidth: StyleSheet.hairlineWidth },
+  floatingInsets: { left: 16, right: 16 },
   floating: { shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
   touch: {
     borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, minHeight: 46, minWidth: 44,
@@ -171,16 +160,17 @@ export function Button({
   </Pressable>;
 }
 
-export function SearchInput({ value, change, placeholder, label, testID, floating }: {
-  value: string; change: (value: string) => void; placeholder: string; label?: string; testID?: string; floating?: boolean;
+export function SearchInput({ value, change, placeholder, label, testID, floating, opaque }: {
+  value: string; change: (value: string) => void; placeholder: string; label?: string; testID?: string;
+  floating?: boolean; opaque?: boolean;
 }) {
   const color = useTheme();
   const chrome = useChrome();
   const [focused, setFocused] = useState(false);
   return <View style={[ui.row, floating && ui.floating, {
     minWidth: 0, minHeight: 50, borderWidth: 1, borderRadius: floating ? 999 : 12, paddingLeft: floating ? 14 : 10,
-    borderColor: focused ? color.focus : floating ? color.chromeEdge : "transparent",
-    backgroundColor: floating ? chrome.backgroundColor : color.pale,
+    borderColor: focused ? color.focus : floating ? (opaque ? color.frame : color.chromeEdge) : "transparent",
+    backgroundColor: floating ? (opaque ? color.surface : chrome.backgroundColor) : color.pale,
   }]}>
     <Search size={19} color={color.subtle} />
     <TextInput testID={testID} accessibilityLabel={label ?? placeholder} value={value} onChangeText={change} placeholder={placeholder}
@@ -239,17 +229,35 @@ export function Failure({ message, retry }: { message: string; retry: () => void
   </View>;
 }
 
-export function Page({ children, header, footer, search, pale = false, keyboardOffset = 0, scrollRef, ...scrollProps }: ScrollViewProps & {
-  children: ReactNode; header?: ReactNode; footer?: ReactNode; search?: ReactNode; pale?: boolean; scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+function FloatingRecordButton({ label, open, testID = "register-add" }: RecordAction) {
+  const color = useTheme();
+  const feedback = useSelectionFeedback();
+  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label}
+    onPress={() => { Keyboard.dismiss(); feedback(); open(); }}
+    style={({ pressed }) => [ui.raised, {
+      width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center",
+      backgroundColor: pressed ? "#3a3a3a" : "#252525",
+      borderWidth: StyleSheet.hairlineWidth, borderColor: color.mode === "dark" ? color.frame : "#252525",
+    }]}>
+    <Plus size={24} strokeWidth={1.75} color="#ffffff" />
+  </Pressable>;
+}
+
+export function Page({ children, header, footer, search, recordAction, pale = false, keyboardOffset = 0, scrollRef, ...scrollProps }: ScrollViewProps & {
+  children: ReactNode; header?: ReactNode; footer?: ReactNode; search?: ReactNode; recordAction?: RecordAction;
+  pale?: boolean; scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
   keyboardOffset?: number;
 }) {
   const color = useTheme();
   const { top } = useSafeAreaInsets();
   const headerHeight = useContext(PageHeaderHeight);
   const dock = useContext(DockSpace);
-  const [searchHeight, setSearchHeight] = useState(50);
-  const searchBottom = dock + 10;
-  const clearance = dock + (search ? searchHeight + 20 : 0);
+  const keyboard = useContext(KeyboardShown);
+  const action = dock && !keyboard ? recordAction : undefined;
+  const hasControls = !!(search || action);
+  const [controlsHeight, setControlsHeight] = useState(50);
+  const controlsBottom = dock + 12;
+  const clearance = hasControls ? controlsBottom + controlsHeight : dock;
   return <KeyboardAvoidingView style={[ui.fill, { backgroundColor: pale ? color.pale : color.background }]}
     behavior="padding" keyboardVerticalOffset={top + headerHeight + keyboardOffset}>
     <View style={ui.fill}>
@@ -257,8 +265,11 @@ export function Page({ children, header, footer, search, pale = false, keyboardO
       <ScrollView {...scrollProps} ref={scrollRef} style={ui.fill}
         contentContainerStyle={[ui.body, scrollProps.contentContainerStyle, clearance > 0 && { paddingBottom: 18 + clearance }]}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">{children}</ScrollView>
-      {search && <View pointerEvents="box-none" onLayout={event => setSearchHeight(event.nativeEvent.layout.height)}
-        style={{ position: "absolute", left: 16, right: 16, bottom: searchBottom }}>{search}</View>}
+      {hasControls && <View pointerEvents="box-none" onLayout={event => setControlsHeight(event.nativeEvent.layout.height)}
+        style={[ui.row, ui.floatingInsets, { position: "absolute", bottom: controlsBottom, alignItems: "flex-end", justifyContent: "flex-end", gap: 12 }]}>
+        {search && <View style={{ flex: 1, minWidth: 0 }}>{search}</View>}
+        {action && <FloatingRecordButton {...action} />}
+      </View>}
       {footer}
     </View>
   </KeyboardAvoidingView>;
