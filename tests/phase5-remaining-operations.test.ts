@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -33,6 +34,7 @@ const stamp = "2026-09-25T10:00:00.000Z";
 const organizationId = "10000000-0000-0000-0000-000000000001";
 const projectId = "20000000-0000-0000-0000-000000000001";
 const id = "30000000-0000-0000-0000-000000000001";
+const validPhoto = `data:image/jpeg;base64,${readFileSync(new URL("./fixtures/attachment-valid.jpg", import.meta.url)).toString("base64")}`;
 const audit = {
   entry_created_at: null,
   created_at: stamp,
@@ -248,7 +250,7 @@ describe("remaining Phase 5 Supabase mappings", () => {
 
   it("keeps media paths private and presents integrity failures clearly", () => {
     const path = `${organizationId}/${projectId}/issues/${id}/photo.jpg`;
-    expect(isEmbeddedPhoto("data:image/jpeg;base64,AA==")).toBe(true);
+    expect(isEmbeddedPhoto(validPhoto)).toBe(true);
     expect(
       mediaPaths({
         id,
@@ -329,8 +331,8 @@ describe("remaining Phase 5 Supabase mappings", () => {
       litres: 25,
       costPerLitre: 92,
       meterReading: 1250,
-      photo: "data:image/jpeg;base64,AA==",
-      billPhoto: "data:image/jpeg;base64,AA==",
+      photo: validPhoto,
+      billPhoto: validPhoto,
       legacyMissingBill: false,
       notes: "",
       createdAt: stamp,
@@ -363,7 +365,7 @@ describe("remaining Phase 5 Supabase mappings", () => {
       storeItemId: "",
       location: "",
       reportedBy: "",
-      photo: "data:image/jpeg;base64,AA==",
+      photo: validPhoto,
       resolutionNotes: "",
       resolvedDate: "",
       createdAt: stamp,
