@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Platform, View } from "react-native";
+import { Platform, View, useWindowDimensions } from "react-native";
 import { requireOptionalNativeModule } from "expo";
 import { isEmbeddedLaunch, updateId } from "expo-updates";
 import { ChevronDown, ChevronRight, UserRound } from "lucide-react-native";
@@ -46,6 +46,8 @@ export function Account({ profile, role, appearance, setAppearance, signOut }: {
   const [help, setHelp] = useState(false);
   const [technical, setTechnical] = useState(false);
   const [{ version, build }] = useState(installedVersion);
+  const { width, fontScale } = useWindowDimensions();
+  const stackAppearance = (width - 60) / fontScale < 195;
   return <Page contentContainerStyle={{ gap: 0 }}>
     <View style={[ui.centered, { gap: 5, paddingBottom: 20 }]}>
       <View style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 1, borderColor: color.frame,
@@ -58,9 +60,9 @@ export function Account({ profile, role, appearance, setAppearance, signOut }: {
     </View>
     <Group style={{ padding: 12, gap: 10 }}>
       <Title small>Appearance</Title>
-      <View style={[ui.row, { gap: 2, borderWidth: 1, borderRadius: 8, borderColor: color.frame, padding: 2 }]}>
+      <View style={[stackAppearance ? ui.stack : ui.row, { gap: 2, borderWidth: 1, borderRadius: 8, borderColor: color.frame, padding: 2 }]}>
         {(["system", "light", "dark"] as const).map(mode =>
-          <Button key={mode} testID={"appearance-" + mode} label={mode[0].toUpperCase() + mode.slice(1)} flex
+          <Button key={mode} testID={"appearance-" + mode} label={mode[0].toUpperCase() + mode.slice(1)} flex={!stackAppearance}
             selected={appearance === mode} kind={appearance === mode ? "primary" : "text"} onPress={() => setAppearance(mode)} />)}
       </View>
     </Group>
