@@ -62,6 +62,7 @@ export type RegisterRow = {
   id: string; title: string; cells: Record<string, string>; note?: string;
 };
 export type ReferenceRegister = {
+  managementPath?: string;
   sections: {
     id: string; heading?: string; columns: RegisterColumn[];
     records: (RegisterRow & { addedOn?: string; savedFields?: { id: string; label: string; value: string; numeric?: boolean }[] })[];

@@ -133,12 +133,12 @@ export function Group({ children, style, raised = false }: { children: ReactNode
 
 export function Button({
   label, onPress, kind = "secondary", disabled = false, selected, accessibilityLabel, flex = false,
-  icon: Icon, trailingIcon: TrailingIcon, leading = false, subdued = false, compact = false, labelMinWidth, testID, ref, invalid, attendance, pill,
+  icon: Icon, trailingIcon: TrailingIcon, leading = false, subdued = false, compact = false, labelMinWidth, testID, ref, invalid, attendance, pill, expanded,
 }: {
   label?: string; onPress: () => void; kind?: "primary" | "secondary" | "text"; disabled?: boolean;
   selected?: boolean; accessibilityLabel?: string; flex?: boolean; icon?: LucideIcon; trailingIcon?: LucideIcon;
   leading?: boolean; subdued?: boolean; compact?: boolean; testID?: string; ref?: Ref<ComponentRef<typeof View>>; invalid?: boolean;
-  attendance?: "present" | "absent"; labelMinWidth?: number; pill?: boolean;
+  attendance?: "present" | "absent"; labelMinWidth?: number; pill?: boolean; expanded?: boolean;
 }) {
   const color = useTheme();
   const [focused, setFocused] = useState(false);
@@ -146,7 +146,7 @@ export function Button({
   const filled = !mark && (kind === "primary" || selected);
   const ink = mark?.text ?? (filled ? color.actionText : subdued ? color.muted : color.text);
   return <Pressable ref={ref} testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel}
-    accessibilityState={{ disabled, selected }} disabled={disabled} onPress={onPress}
+    accessibilityState={{ disabled, selected, expanded }} disabled={disabled} onPress={onPress}
     onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
     style={({ pressed }) => [ui.touch, flex && ui.fill, pill && { borderRadius: 999 }, {
       justifyContent: leading ? "flex-start" : "center",

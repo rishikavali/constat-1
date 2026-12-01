@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } 
 import {
   Alert, AppState, BackHandler, Keyboard, Platform, StatusBar, TextInput, View, useColorScheme,
 } from "react-native";
-import { ChevronRight, UserRound } from "lucide-react-native";
+import { Eye, EyeOff } from "lucide-react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import type { DailyActivity, JournalEntry, MachineryRegister, Metric, MetricGroup, Site, Startup, Workspace } from "./shared/contracts";
+import { Account, type Appearance } from "./src/account";
 import { Attendance } from "./src/attendance";
 import { apiUrl, errorMessage, local, MobileApi, RequestError, startupSiteKey, useResource } from "./src/client";
 import type { DraftActions, FormGuard } from "./src/draft";
@@ -21,11 +22,11 @@ import { QuickRecord } from "./src/quick-record";
 import { ReferenceList } from "./src/reference-register";
 import { useSiteAccess } from "./src/site-access";
 import { Recording, type RecordingEntry } from "./src/recording";
-import { Button, Copy, DockSpace, Failure, FieldLabel, Group, KeyboardShown, LoadingOutline, NativePreferences, Notice, Page, PageHeaderHeight, palettes,
+import { Button, Copy, DockSpace, Failure, FieldLabel, KeyboardShown, LoadingOutline, NativePreferences, Notice, Page, PageHeaderHeight, palettes,
   ScreenLayer, Sheet, SiteContentReady, Theme, Title, ui, useTheme } from "./src/ui";
+import { openWebsite, stagingWebsiteUrl } from "./src/website";
 import staging from "./staging.json";
 
-type Appearance = "system" | "light" | "dark";
 const sessionKey = "constat-field.session";
 const themeKey = "constat-field.appearance";
 type AttendanceRoute = { kind: "attendance"; date?: string; draft?: AttendanceDraft; recoveredSave?: boolean; startRecording?: boolean };
@@ -43,11 +44,13 @@ const browseTabs: BrowseTab[] = ["on-site", "registers"];
 type GuardState = { dirty: boolean; busy: boolean; draft?: DraftActions };
 const emptyGuard: GuardState = { dirty: false, busy: false };
 const noGuard: FormGuard = () => {};
+const recoveryUrl = stagingWebsiteUrl("/forgot-password");
 
 function SignIn({ accept }: { accept: (token: string) => Promise<void> }) {
   const color = useTheme();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
@@ -92,52 +95,26 @@ function SignIn({ accept }: { accept: (token: string) => Promise<void> }) {
       </View>
       <View style={ui.stack}>
         <FieldLabel>Password</FieldLabel>
-        <TextInput ref={passwordInput} testID="login-password" accessibilityLabel="Password" value={password} onChangeText={setPassword}
-          secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" editable={!busy}
-          keyboardAppearance={color.mode === "dark" ? "dark" : "light"}
-          returnKeyType="go" onSubmitEditing={() => void signIn()} style={inputStyle} />
+        <View>
+          <TextInput ref={passwordInput} testID="login-password" accessibilityLabel="Password" value={password} onChangeText={setPassword}
+            secureTextEntry={!showPassword} autoCapitalize="none" autoCorrect={false} spellCheck={false} autoComplete="current-password" editable={!busy}
+            keyboardAppearance={color.mode === "dark" ? "dark" : "light"}
+            returnKeyType="go" onSubmitEditing={() => void signIn()} style={[inputStyle, { paddingRight: 54 }]} />
+          <View style={{ position: "absolute", top: 0, bottom: 0, right: 1, justifyContent: "center" }}>
+            <Button testID="login-password-toggle" kind="text" subdued icon={showPassword ? EyeOff : Eye}
+              accessibilityLabel={showPassword ? "Hide password" : "Show password"} disabled={busy}
+              onPress={() => setShowPassword(value => !value)} />
+          </View>
+        </View>
+        {recoveryUrl && <View style={{ alignSelf: "flex-end" }}>
+          <Button testID="login-forgot-password" label="Forgot password?" kind="text" subdued leading disabled={busy}
+            onPress={() => { setShowPassword(false); Keyboard.dismiss(); openWebsite(recoveryUrl); }} />
+        </View>}
       </View>
       {!!error && <View accessibilityLiveRegion="polite"><Copy tone="error">{error}</Copy></View>}
       <Button testID="login-submit" label={busy ? "Signing in…" : "Sign in"} kind="primary" onPress={() => void signIn()} disabled={busy} />
     </View>
     <View style={{ alignItems: "center" }}><Copy tone="muted" small>{apiUrl === staging.apiUrl ? "ConStat Staging" : "ConStat"}</Copy></View>
-  </Page>;
-}
-
-function Account({ profile, role, appearance, setAppearance, signOut }: {
-  profile: Workspace["profile"]; role?: Site["role"]; appearance: Appearance;
-  setAppearance: (value: Appearance) => void; signOut: () => void;
-}) {
-  const color = useTheme();
-  const [help, setHelp] = useState(false);
-  return <Page contentContainerStyle={{ gap: 0 }}>
-    <View style={[ui.centered, { gap: 5, paddingBottom: 20 }]}>
-      <View style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 1, borderColor: color.frame,
-        alignItems: "center", justifyContent: "center", marginBottom: 6 }}>
-        <UserRound size={32} strokeWidth={1.4} color={color.text} />
-      </View>
-      <Title>{profile.name}</Title>
-      {!!role && <Copy tone="muted">{role}</Copy>}
-      {profile.email !== profile.name && <Copy tone="muted" small>{profile.email}</Copy>}
-    </View>
-    <Group style={{ padding: 12, gap: 10 }}>
-      <Title small>Appearance</Title>
-      <View style={[ui.row, { gap: 2, borderWidth: 1, borderRadius: 8, borderColor: color.frame, padding: 2 }]}>
-        {(["system", "light", "dark"] as const).map(mode =>
-          <Button key={mode} testID={"appearance-" + mode} label={mode[0].toUpperCase() + mode.slice(1)} flex
-            selected={appearance === mode} kind={appearance === mode ? "primary" : "text"} onPress={() => setAppearance(mode)} />)}
-      </View>
-    </Group>
-    <Group style={{ paddingHorizontal: 12, paddingBottom: 10, marginTop: 12 }}>
-      <Button label="Help" kind="text" leading trailingIcon={ChevronRight} onPress={() => setHelp(true)} />
-      <Copy tone="muted" small>Contact your site administrator for site access or permissions.</Copy>
-    </Group>
-    <View style={{ paddingTop: 16 }}>
-      <Button testID="account-sign-out" label="Sign out" onPress={signOut} />
-    </View>
-    {help && <Sheet title="Help" close={() => setHelp(false)}>
-      <Copy>Ask your site administrator if you can’t see a site or tracking area. For attendance corrections outside your editing window, contact your Super Admin.</Copy>
-    </Sheet>}
   </Page>;
 }
 

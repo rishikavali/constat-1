@@ -8,7 +8,7 @@ import { customEntryFromRow, employeeFromRow, versionedEntryFromRow } from "@/li
 import { readAllRows } from "@/lib/supabase/read-all";
 import type { ReferenceItem, ReferenceRegister, RegisterColumn } from "../shared/contracts";
 import { ApiError } from "./errors";
-import { readTracking, referenceMetrics, type Client, type SiteContext } from "./workspace";
+import { readTracking, referenceMetrics, writable, type Client, type SiteContext } from "./workspace";
 
 type Tracking = Awaited<ReturnType<typeof readTracking>>;
 
@@ -85,7 +85,7 @@ export async function referenceRegister(client: Client, context: SiteContext, me
       }));
       sections.push({ id: register.id, heading: register.heading, columns, records });
     }
-    return { sections };
+    return { sections, managementPath: permitted.some(register => writable(tracking.access, register.id)) ? "/employees" : undefined };
   }
   if (metricId === "stores") {
     if (tracking.access.viewIds !== null && !tracking.access.viewIds.includes("store-items")) {
@@ -108,9 +108,14 @@ export async function referenceRegister(client: Client, context: SiteContext, me
       quantity: new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 }).format(row.total_quantity), unit: row.unit,
       notes: row.notes ?? "", status: row.status === "active" ? "Active" : row.status === "maintenance" ? "Maintenance" : "Inactive",
     } })).sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
-    return { sections: [{ id: "stores", columns, records }] };
+    return {
+      sections: [{ id: "stores", columns, records }],
+      managementPath: writable(tracking.access, "store-items") ? "/stores?tab=items" : undefined,
+    };
   }
   const choices = await readReference(client, context, tracking, metricId);
+  const metric = items.find(item => item.id === metricId);
+  const managementPath = metric && writable(tracking.access, metric.id) ? metric.href : undefined;
   if (metricId === "machinery") {
     const widths = { name: 112, type: 105, identification: 113, meterUnit: 94, status: 92 };
     const columns: RegisterColumn[] = machineRegisterFields.map(({ key, title }) => ({
@@ -122,7 +127,7 @@ export async function referenceRegister(client: Client, context: SiteContext, me
         id, title: machineRegisterValue(values, "name"), addedOn: kolkataDay(createdAt),
         cells: Object.fromEntries(machineRegisterFields.map(({ key }) => [key, machineRegisterValue(values, key)])),
       }));
-    return { sections: [{ id: metricId, columns, records }] };
+    return { sections: [{ id: metricId, columns, records }], managementPath };
   }
   const definition = db.customTrackingDefinitions.find(row => "custom:" + row.id === metricId);
   const savedEntries = new Map(db.customTrackingEntries.map(row => [row.id, row]));
@@ -142,7 +147,7 @@ export async function referenceRegister(client: Client, context: SiteContext, me
     const status = active ? "Active" : "Inactive";
     return { id, title: label, cells: { name: label, status }, savedFields };
   });
-  return { sections: [{
+  return { managementPath: definition?.status === "Active" ? managementPath : undefined, sections: [{
     id: metricId!,
     columns: [{ key: "name", label: "Name", width: 168, primary: true }, { key: "status", label: "Status", width: 92, status: true }],
     records,
