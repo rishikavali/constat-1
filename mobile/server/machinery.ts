@@ -9,7 +9,6 @@ import { machineIdentity } from "@/lib/machine-register";
 import { MACHINERY_USAGE_METRIC, machineryUsageUnitLabel, machineryUsageValues, previousMachineryClosing,
   recordedMachineryUsage, savedMachineryUsageUnit } from "@/lib/machinery-usage";
 import { dieselSchema, emptyDatabase } from "@/lib/models";
-import { FieldValidationError } from "@/lib/schema-fields";
 import type { Database } from "@/lib/supabase/database.types";
 import { dieselFromRow, versionedEntryFromRow } from "@/lib/supabase/operations";
 import { readAllRows } from "@/lib/supabase/read-all";
@@ -428,9 +427,4 @@ export async function saveMachinery(client: Client, context: SiteContext, metric
     await deleteUnreferencedAttachments(client, "diesel", uploaded);
     throw error;
   }
-}
-
-export function machineryValidationError(error: unknown) {
-  if (error instanceof FieldValidationError) return new ApiError(400, error.message, error.fieldId);
-  return error;
 }

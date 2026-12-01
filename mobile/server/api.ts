@@ -7,9 +7,9 @@ import { dailyActivity } from "./activity";
 import { siteJournal } from "./journal";
 import { historyRequest } from "./history";
 import { attendanceDay, saveAttendance } from "./attendance";
-import { ApiError } from "./errors";
-import { dieselMedia, machineryDay, machineryForm, machineryHistory, machineryValidationError, previousClosing, saveMachinery } from "./machinery";
-import { recordingError, recordingForm, recordingMedia, recordsDay, recordsHistory, saveRecording } from "./recording";
+import { ApiError, rethrowFieldValidation } from "./errors";
+import { dieselMedia, machineryDay, machineryForm, machineryHistory, previousClosing, saveMachinery } from "./machinery";
+import { recordingForm, recordingMedia, recordsDay, recordsHistory, saveRecording } from "./recording";
 import { maxEntryBody } from "./recording-media";
 import { referenceRegister, references } from "./references";
 import { sessionKey, type SessionAccess, type SessionStore } from "./session-state";
@@ -275,9 +275,7 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
       if (method === "GET") return siteJson(200, await recordingForm(client, context, metric, date, recordId,
         url.searchParams.get("quantitiesOnly") !== "1"));
       const body = await readJson(request, metric === "accounts" || metric === "daily-work-notes" ? maxEntryBody : undefined);
-      const saved = await saveRecording(client, context, metric, date, user.id, body).catch(error => {
-        throw recordingError(error);
-      });
+      const saved = await saveRecording(client, context, metric, date, user.id, body).catch(rethrowFieldValidation);
       return siteJson(200, saved);
     }
     if (machineryMetric) {
@@ -287,9 +285,7 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
       ));
       if (child !== "entry") return siteJson(200, await machineryDay(client, context, machineryMetric, date));
       if (method === "GET") return siteJson(200, await machineryForm(client, context, machineryMetric, date, url.searchParams.get("id")));
-      const saved = await saveMachinery(client, context, machineryMetric, date, await readJson(request, machineryMetric === "diesel" ? maxEntryBody : undefined), user.id).catch(error => {
-        throw machineryValidationError(error);
-      });
+      const saved = await saveMachinery(client, context, machineryMetric, date, await readJson(request, machineryMetric === "diesel" ? maxEntryBody : undefined), user.id).catch(rethrowFieldValidation);
       return siteJson(200, saved);
     }
     const day = method === "PUT"

@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { earliestEntryDay, entryRuleMessage } from "@/lib/entry-edit-window";
-import { FieldValidationError } from "@/lib/schema-fields";
 import { flexibleTemplate } from "@/lib/versioned-tracking";
 import { workItemUnit, WORK_QUANTITY } from "@/lib/work-sheet";
 import type { EntryForm, RecordsDay } from "../shared/contracts";
@@ -256,9 +255,4 @@ export async function recordingMedia(client: Client, context: SiteContext, metri
   const record = await currentRecord(client, context, scope.metric, id);
   if (!record || record.row.date !== day) throw new ApiError(404, "This attachment is unavailable.");
   return readAttachment(client, context, record, media);
-}
-
-export function recordingError(error: unknown) {
-  if (error instanceof FieldValidationError) return new ApiError(400, error.message, error.fieldId);
-  return error;
 }

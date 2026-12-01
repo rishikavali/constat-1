@@ -120,11 +120,6 @@ export function Title({ children, small = false, icon: Icon, numeric }: {
   return Icon ? <View style={ui.row}><Icon size={small ? 17 : 20} aria-hidden color={color.text} />{heading}</View> : heading;
 }
 
-export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  const color = useTheme();
-  return <View style={[ui.card, { backgroundColor: color.surface, borderColor: color.frame }, style]}>{children}</View>;
-}
-
 export function Group({ children, style, raised = false }: { children: ReactNode; style?: StyleProp<ViewStyle>; raised?: boolean }) {
   const color = useTheme();
   return <View style={[ui.group, raised && color.mode === "light" && ui.raised,
@@ -287,13 +282,13 @@ function FloatingRecordButton({ label, open, testID = "register-add" }: RecordAc
 
 type PageChrome = {
   header?: ReactNode; footer?: ReactNode; search?: ReactNode; recordAction?: RecordAction;
-  pullRefresh?: PullRefresh; pale?: boolean; keyboardOffset?: number;
+  pullRefresh?: PullRefresh;
 };
 
-export function Page({ children, scrollRef, header, footer, search, recordAction, pullRefresh, pale, keyboardOffset, ...scrollProps }: ScrollViewProps & PageChrome & {
+export function Page({ children, scrollRef, header, footer, search, recordAction, pullRefresh, ...scrollProps }: ScrollViewProps & PageChrome & {
   children: ReactNode; scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
 }) {
-  return <PageLayout {...{ header, footer, search, recordAction, pullRefresh, pale, keyboardOffset }}
+  return <PageLayout {...{ header, footer, search, recordAction, pullRefresh }}
     contentContainerStyle={scrollProps.contentContainerStyle}>
     {layout => <ScrollView {...scrollProps} ref={scrollRef} style={ui.fill}
       refreshControl={layout.refreshControl ?? scrollProps.refreshControl} contentContainerStyle={layout.contentContainerStyle}
@@ -301,7 +296,7 @@ export function Page({ children, scrollRef, header, footer, search, recordAction
   </PageLayout>;
 }
 
-export function PageLayout({ children, header, footer, search, recordAction, pullRefresh, pale, keyboardOffset = 0, contentContainerStyle }: PageChrome & {
+export function PageLayout({ children, header, footer, search, recordAction, pullRefresh, contentContainerStyle }: PageChrome & {
   contentContainerStyle?: ScrollViewProps["contentContainerStyle"];
   children: (layout: Pick<ScrollViewProps, "contentContainerStyle" | "refreshControl">) => ReactNode;
 }) {
@@ -315,8 +310,8 @@ export function PageLayout({ children, header, footer, search, recordAction, pul
   const [controlsHeight, setControlsHeight] = useState(50);
   const controlsBottom = dock + 12;
   const clearance = hasControls ? controlsBottom + controlsHeight : dock;
-  return <KeyboardAvoidingView style={[ui.fill, { backgroundColor: pale ? color.pale : color.background }]}
-    behavior="padding" keyboardVerticalOffset={top + headerHeight + keyboardOffset}>
+  return <KeyboardAvoidingView style={[ui.fill, { backgroundColor: color.background }]}
+    behavior="padding" keyboardVerticalOffset={top + headerHeight}>
     <View style={ui.fill}>
       {header}
       {children({
