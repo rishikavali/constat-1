@@ -886,7 +886,6 @@ tbody tr:hover { background: var(--surface-hover); }
 .custom-record-details dt { text-transform: none; }
 .tracking-shell .daily-work-record-filters > .dashboard-date-filter { margin-left: auto; max-width: 100%; }
 .tracking-shell .table-scroll { overscroll-behavior-inline: contain; }
-.mobile-machine-actions { display: none; }
 .tracking-shell .filters { gap: 8px; margin-bottom: 12px; }
 .tracking-shell .polished-operation-filters > .search-input { flex: 1 1 220px; max-width: none; min-width: 150px; min-height: 38px; }
 .tracking-shell .polished-operation-filters .smart-select { flex: 0 1 150px; min-width: 110px; min-height: 38px; }
@@ -1018,44 +1017,6 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
     background: var(--background);
   }
   .tracking-shell .machine-name-cell { min-width: 115px; white-space: normal; }
-  .tracking-shell .mobile-machine-actions { display: block; margin-top: 7px; }
-  .tracking-shell .mobile-machine-actions summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 94px;
-    min-height: 36px;
-    padding: 6px 9px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--background);
-    color: var(--foreground);
-    font-size: 10px;
-    font-weight: 600;
-    list-style: none;
-    cursor: pointer;
-  }
-  .tracking-shell .mobile-machine-actions summary::-webkit-details-marker { display: none; }
-  .tracking-shell .mobile-machine-actions summary:hover { background: var(--surface-hover); }
-  .tracking-shell .mobile-machine-actions summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-  .tracking-shell .mobile-machine-actions[open] summary svg { transform: rotate(180deg); }
-  .tracking-shell .mobile-machine-action-list { display: grid; gap: 2px; padding-top: 4px; }
-  .tracking-shell .mobile-machine-action-list button {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 38px;
-    padding: 6px 8px;
-    border: 0;
-    border-radius: 5px;
-    background: transparent;
-    color: var(--foreground);
-    text-align: left;
-    cursor: pointer;
-  }
-  .tracking-shell .mobile-machine-action-list button:hover { background: var(--surface-hover); }
-  .tracking-shell .mobile-machine-action-list button:disabled { opacity: .45; cursor: not-allowed; }
-  .tracking-shell .mobile-machine-action-list .delete-button { color: var(--status-red-text); }
   .tracking-shell .project-bar { min-height: 0; padding-block: 6px; row-gap: 4px; }
   .tracking-shell main { padding-top: 16px; padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
   .tracking-shell .page-heading { align-items: flex-start; gap: 8px; margin-bottom: 12px; }
