@@ -15,6 +15,7 @@ import { siteTrackingWorkspace, workspaceTrackingItems } from "@/lib/tracking-wo
 import { isWorkspaceSiteId } from "@/lib/workspace-access";
 import type { DailyActivity, Definition, Metric, MetricGroup, Site, Startup, Workspace } from "../shared/contracts";
 import { ApiError, dataOrThrow } from "./errors";
+import type { StartupAuthDiagnostics } from "./startup-auth";
 
 export type Client = SupabaseClient<Database>;
 type TrackingWorkspace = Database["public"]["Tables"]["project_tracking_workspaces"]["Row"];
@@ -28,7 +29,8 @@ export type SiteContext = {
 };
 const readableSiteStatuses = ["covered", "legacy", "completed", "history"];
 
-async function siteAccess(client: Client, userId: string, siteId?: string, includeTracking = false): Promise<SiteContext[]> {
+async function siteAccess(client: Client, userId: string, siteId?: string, includeTracking = false,
+  diagnostics?: StartupAuthDiagnostics): Promise<SiteContext[]> {
   const staffRecordingDay = earliestEntryDay(Date.now());
   const projectsRead: PromiseLike<Project[]> = siteId && includeTracking
     ? client.from("projects").select(`${projectColumns},project_tracking_workspaces!tracking_workspace_project(*)`)
@@ -42,9 +44,16 @@ async function siteAccess(client: Client, userId: string, siteId?: string, inclu
     }).then(result => result.data);
   const [projects, memberships, assignments, selectedAccess] = await Promise.all([
     projectsRead,
-    readAllRows((from, to) => client.from("organization_memberships")
-      .select("id,organization_id,role,can_view_summaries", { count: "exact" }).eq("profile_id", userId)
-      .eq("status", "approved").order("id").range(from, to)),
+    readAllRows((from, to) => {
+      const page = client.from("organization_memberships")
+        .select("id,organization_id,role,can_view_summaries", { count: "exact" }).eq("profile_id", userId)
+        .eq("status", "approved").order("id").range(from, to);
+      // readAllRows throws a generic Error, so capture the code here.
+      return diagnostics ? page.then(result => {
+        if (result.error) diagnostics.recordError("membership", result.error);
+        return result;
+      }) : page;
+    }),
     readAllRows((from, to) => {
       const query = client.from("project_memberships")
         .select("id,project_id,organization_id,profile_id,status,tracking_view_metric_ids,tracking_metric_ids,view_work_values", { count: "exact" })
@@ -116,8 +125,8 @@ async function profileFor(client: Client, user: User): Promise<Workspace["profil
   return { id: user.id, name: dataOrThrow(result)?.full_name || user.email || "ConStat account", email: user.email ?? "" };
 }
 
-async function orderedSites(client: Client, user: User) {
-  const contexts = await siteAccess(client, user.id);
+async function orderedSites(client: Client, user: User, diagnostics?: StartupAuthDiagnostics) {
+  const contexts = await siteAccess(client, user.id, undefined, false, diagnostics);
   return contexts.sort((a, b) => a.site.name.localeCompare(b.site.name) || a.site.id.localeCompare(b.site.id));
 }
 
@@ -148,11 +157,12 @@ export async function workspace(client: Client, user: User, initial?: { siteId: 
   };
 }
 
-export async function startup(client: Client, user: User, hint: string | null, load: LoadActivity): Promise<Startup> {
+export async function startup(client: Client, user: User, hint: string | null, load: LoadActivity,
+  diagnostics?: StartupAuthDiagnostics): Promise<Startup> {
   const today = kolkataDay();
   async function select() {
-    const [saved] = hint && isWorkspaceSiteId(hint) ? await siteAccess(client, user.id, hint, true) : [];
-    const contexts = saved ? [saved] : await orderedSites(client, user);
+    const [saved] = hint && isWorkspaceSiteId(hint) ? await siteAccess(client, user.id, hint, true, diagnostics) : [];
+    const contexts = saved ? [saved] : await orderedSites(client, user, diagnostics);
     const selected = saved ?? defaultSite(contexts);
     const [sites, activity] = await Promise.all([
       namedSites(client, contexts),

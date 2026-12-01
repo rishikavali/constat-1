@@ -13,6 +13,7 @@ import { recordingError, recordingForm, recordingMedia, recordsDay, recordsHisto
 import { maxEntryBody } from "./recording-media";
 import { referenceRegister, references } from "./references";
 import { sessionKey, type SessionAccess, type SessionStore } from "./session-state";
+import { StartupAuthDiagnostics } from "./startup-auth";
 import { RequestTimings } from "./timings";
 import { metricGroups, requireDay, requireSite, startup, workspace } from "./workspace";
 
@@ -92,7 +93,9 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
     });
   }
 
-  async function authorize(key: string, isSignOut: boolean, timings?: RequestTimings): Promise<Authorization> {
+  async function authorize(key: string, isSignOut: boolean, { timings, diagnostics, global }: {
+    timings?: RequestTimings; diagnostics?: StartupAuthDiagnostics; global?: { fetch: typeof fetch };
+  }): Promise<Authorization> {
     const authOptions = { autoRefreshToken: false, detectSessionInUrl: false };
     if (isSignOut) {
       let state = await locked(key, timings, async access => {
@@ -104,7 +107,7 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
       // Revoke the mobile token before contacting Supabase. The detached state
       // lets its SDK sign out the same session even if it must rotate its JWT.
       const client = createClient<Database>(supabaseUrl, publishableKey, {
-        global: timings && { fetch: timings.fetch },
+        global,
         auth: { ...authOptions, storageKey: key, persistSession: true, storage: {
           getItem: name => name === key ? state : null,
           setItem: (name, value) => { if (name === key) state = value; },
@@ -118,12 +121,13 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
     const reload = () => locked<{ accessToken: string } | { error: ApiError }>(key, timings, async access => {
       if (!await access.has(key)) return { error: signedOut() };
       const client = createClient<Database>(supabaseUrl, publishableKey, {
-        global: timings && { fetch: timings.fetch },
+        global,
         auth: { ...authOptions, storageKey: key, storage: access.storage(key), persistSession: true },
       });
       // The SDK reads the latest state after acquiring the lock. Only a refresh
       // can rotate the credentials, and its storage adapter commits them here.
       const session = await client.auth.getSession();
+      if (session.error) diagnostics?.recordError("refresh", session.error);
       if (session.error && !terminal(session.error)) return { error: unavailable() };
       if (session.error || !session.data.session || !await access.has(key)) {
         await access.remove(key);
@@ -133,7 +137,7 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
     });
 
     const verifier = createClient<Database>(supabaseUrl, publishableKey, {
-      global: timings && { fetch: timings.fetch }, auth: { ...authOptions, persistSession: false },
+      global, auth: { ...authOptions, persistSession: false },
     });
     for (let attempt = 0; attempt < 2; attempt++) {
       const lookup = performance.now();
@@ -148,6 +152,7 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
       // removed during the Auth call must not authorize this request.
       const { accessToken } = current;
       const identity = await verifier.auth.getUser(accessToken);
+      if (identity.error) diagnostics?.recordError("auth", identity.error);
       const recheck = performance.now();
       const active = await sessions.has(key);
       timings?.elapsed("session-read", recheck);
@@ -168,8 +173,7 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
     return { error: unavailable() };
   }
 
-  async function handle(request: Request, timings?: RequestTimings) {
-    const url = new URL(request.url);
+  async function handle(request: Request, url: URL, timings?: RequestTimings, diagnostics?: StartupAuthDiagnostics) {
     const path = pathPrefix && !url.pathname.startsWith(pathPrefix + "/") ? "" : url.pathname.slice(pathPrefix.length);
     const method = request.method;
     if (method === "GET" && path === "/health") return json(200, { status: "ok" });
@@ -212,16 +216,18 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
     const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(request.headers.get("authorization") ?? "")?.[1];
     if (!token) throw signedOut();
     const authStarted = performance.now();
-    const authorization = await authorize(sessionKey(supabaseUrl, token), isSignOut, timings);
+    const upstream = diagnostics?.observe(timings?.fetch ?? fetch) ?? timings?.fetch;
+    const global = upstream && { fetch: upstream };
+    const authorization = await authorize(sessionKey(supabaseUrl, token), isSignOut, { timings, diagnostics, global });
     timings?.elapsed("authorization", authStarted);
     if ("error" in authorization) throw authorization.error;
     if ("signedOut" in authorization) return json(204);
     const { user, accessToken } = authorization;
     const client = createClient<Database>(supabaseUrl, publishableKey, {
-      accessToken: async () => accessToken, global: timings && { fetch: timings.fetch },
+      accessToken: async () => accessToken, global,
     });
     if (isStartup) return json(200, await startup(client, user, url.searchParams.get("site"),
-      (context, day) => dailyActivity(client, context, requireDay(context, day))));
+      (context, day) => dailyActivity(client, context, requireDay(context, day)), diagnostics));
     if (isWorkspace) {
       const siteId = url.searchParams.get("initialSite");
       return json(200, await workspace(client, user, siteId ? {
@@ -293,17 +299,28 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
   }
 
   return async (request: Request) => {
+    let diagnostics: StartupAuthDiagnostics | undefined;
     try {
+      const url = new URL(request.url);
+      if (request.method === "GET" && url.pathname === pathPrefix + "/v1/startup") {
+        diagnostics = new StartupAuthDiagnostics(supabaseUrl.replace(/\/$/, ""));
+      }
       const timings = request.headers.get("x-constat-timing") === "1" && request.headers.has("authorization")
         ? new RequestTimings() : undefined;
-      const response = await handle(request, timings);
+      const response = await handle(request, url, timings, diagnostics);
       if (timings && response.ok) response.headers.set("Server-Timing", timings.header());
       return response;
     } catch (error) {
-      if (error instanceof ApiError) return json(error.status, { error: error.message, field: error.fieldId, code: error.code });
+      const response = error instanceof ApiError
+        ? json(error.status, { error: error.message, field: error.fieldId, code: error.code })
+        : json(503, { error: "Could not load or save site data. Try again." });
+      const reported = diagnostics?.report(response);
       // Keep credentials, request bodies and raw database errors out of logs.
-      console.error("Mobile request failed:", request.method, error instanceof Error ? error.name : "Data API error");
-      return json(503, { error: "Could not load or save site data. Try again." });
+      if (!reported && !(error instanceof ApiError)) {
+        try { console.error("Mobile request failed:", request.method, error instanceof Error ? "Error" : "Data API error"); }
+        catch { /* Logging must not prevent returning the error response. */ }
+      }
+      return response;
     }
   };
 }
