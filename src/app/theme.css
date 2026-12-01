@@ -729,8 +729,6 @@ tbody tr:hover { background: var(--surface-hover); }
 .attendance-page .page-heading { margin-bottom: 18px; }
 .attendance-page .page-heading p { margin-top: 4px; color: var(--muted); }
 .attendance-page-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-.attendance-page .compact-record-period { margin-bottom: 12px; }
-.attendance-page .compact-record-period .period-label { font-size: 11px; }
 .attendance-day-view { padding: 16px; min-width: 0; }
 .attendance-day-view > h2 { margin: 0; font-size: 18px; }
 .attendance-view-summary { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin: 12px 0 18px; }
@@ -1215,7 +1213,6 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
 .tracking-access-level span { min-width: 0; }
 .work-record-filters { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .work-record-filters > .search-input { flex: 1 1 240px; min-width: 0; }
-.work-record-filters > .compact-record-period { flex: 0 1 auto; margin: 0; }
 .work-records-table td { vertical-align: middle; }
 .work-records-table td:nth-child(2) { max-width: 380px; overflow-wrap: anywhere; }
 .work-records-table .work-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -1380,7 +1377,6 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
 @media (max-width: 700px) {
   .dashboard-totals-settings { padding: 12px; }
   .work-record-filters { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .work-record-filters > .compact-record-period { width: 100%; }
   .work-entry-grid { grid-template-columns: minmax(0, 1fr); }
   .work-log-heading-actions { width: 100%; justify-content: stretch; }
   .work-log-heading-actions .btn { flex: 1 1 auto; }
@@ -1453,7 +1449,6 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
 .dashboard-recorded-activity li span { color: var(--muted); text-align: right; }
 .dashboard-page .dashboard-diesel-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 .dashboard-page .dashboard-charts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); margin-bottom: 14px; }
-.dashboard-page .operations-overview { margin-top: 16px; }
 .dashboard-page .dashboard-section-empty { min-height: 0; padding: 13px 16px; margin-bottom: 12px; border-radius: 7px; background: var(--surface); }
 .dashboard-page .dashboard-section-empty h3 { margin-bottom: 3px; font-size: 13px; }
 .dashboard-page .dashboard-section-empty p { margin: 0; }
@@ -1525,9 +1520,6 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
 .tracking-shell .compact-record-filters { min-width: 0; margin: 0; flex-wrap: nowrap; }
 .tracking-shell .compact-record-filters > .search-input { flex: 1 1 220px; max-width: none; min-width: 100px; }
 .tracking-shell .compact-record-filters > .smart-select { flex: 0 1 170px; min-width: 115px; }
-.tracking-shell .compact-record-period { display: block; margin: 0; min-width: 0; }
-.tracking-shell .compact-record-period .period-label { display: block; margin-bottom: 3px; font-size: 11px; font-weight: 500; }
-.tracking-shell .compact-record-period .dashboard-date-options { width: max-content; max-width: 100%; }
 .tracking-shell .compact-record-table { overflow: hidden; }
 .tracking-shell .compact-record-table .numeric-column { text-align: right; font-variant-numeric: tabular-nums; }
 .tracking-shell .compact-record-table .photo-button { width: 48px; height: 36px; }
@@ -1637,8 +1629,6 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
   .tracking-shell .expenses-page .compact-record-stats { margin-bottom: 14px; }
   .tracking-shell .expenses-page .compact-record-stats .stat { padding: 12px 14px; }
   .tracking-shell .expenses-page .compact-record-controls { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 14px; margin-bottom: 16px; }
-  .tracking-shell .expenses-page .compact-record-period .dashboard-date-options { width: 100%; max-width: none; }
-  .tracking-shell .expenses-page .compact-record-period .period-label { margin-bottom: 7px; font-size: 12px; }
   .tracking-shell .expenses-page .dashboard-date-filter { justify-content: flex-start; gap: 8px; }
   .tracking-shell .expenses-page .dashboard-date-filter:not(.is-custom) { gap: 8px; }
   .tracking-shell .expenses-page .dashboard-date-filter .date-filter-details { order: 1; flex: 1 1 auto; width: auto; min-width: 0; }
@@ -1692,8 +1682,6 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
 
 @media (max-width: 900px) {
   .tracking-shell .compact-record-controls { grid-template-columns: 1fr; }
-  .tracking-shell .compact-record-period { width: 100%; }
-  .tracking-shell .compact-record-period .dashboard-date-options { width: 100%; margin-left: auto; }
 }
 @media (max-width: 700px) {
   .tracking-shell main:has(.tracking-record-table, .machinery-records-table) .page-heading { display: flex; flex-wrap: wrap; }
@@ -1709,7 +1697,6 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
   .tracking-shell .compact-record-filters { flex-wrap: wrap; }
   .tracking-shell .compact-record-filters > .search-input { flex-basis: 100%; }
   .tracking-shell .compact-record-filters > .smart-select { flex: 1 1 calc(50% - 4px); min-width: 0; }
-  .tracking-shell .compact-record-period .period-label { margin-bottom: 2px; }
   .tracking-shell .compact-record-table .table-scroll { display: none; }
   .tracking-shell .compact-record-cards { display: grid; gap: 10px; padding: 10px; }
   .tracking-shell .compact-record-card { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); }
@@ -1809,7 +1796,6 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
 }
 .tracking-shell .tracking-overview-menu-trigger:hover { background: var(--surface-hover); }
 .tracking-shell .tracking-overview-menu-trigger:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
-.tracking-shell .tracking-accordion[id^="manage-group-"] { scroll-margin-top: 80px; }
 .tracking-shell .overview-info { position: absolute; top: 13px; right: 13px; z-index: 2; }
 .tracking-shell .overview-info-trigger {
   display: grid;
