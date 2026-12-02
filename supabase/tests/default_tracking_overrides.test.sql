@@ -1,6 +1,8 @@
 -- All fixtures, settings and authorization changes roll back, including on failure.
 -- No payments, subscriptions or persistent sites/accounts are created.
 begin;
+-- The rollback fixture represents legacy records created before retirement.
+alter table public.work_logs disable trigger b_block_earlier_daily_work_insert;
 select set_config('constat.test_site',p.id::text,true),set_config('constat.test_org',p.organization_id::text,true),
  set_config('constat.test_owner',p.created_by::text,true),
  set_config('request.jwt.claims',jsonb_build_object('sub',p.created_by,'role','authenticated')::text,true)
@@ -45,7 +47,7 @@ begin
  insert into public.technical_employees(organization_id,project_id,name,designation,employee_type) values(org,site,'Rollback nontechnical','Helper','non_technical') returning id into nontechnical;
  while exists(select 1 from public.labour_attendance where project_id=site and record_date=day) or exists(select 1 from public.technical_attendance where project_id=site and record_date=day) loop day:=day-1;end loop;
  select jsonb_agg(jsonb_build_object('employee_id',id,'status','present','notes','Rollback combined attendance')) into sheet from public.technical_employees where project_id=site and status='active';
- perform public.save_technical_attendance_day(site,day,sheet);
+ perform public.save_web_technical_attendance_day(site,day,public.read_technical_attendance_day(site,day)->>'revision',gen_random_uuid(),sheet);
  select array_agg(id order by id) into ids_before from public.technical_attendance where project_id=site and record_date=day;
  insert into public.labour_attendance(organization_id,project_id,record_date,labour_count) values(org,site,day,0) returning id into row_id;
  perform set_config('constat.test_labour',row_id::text,true);
@@ -87,7 +89,7 @@ begin
  update public.diesel_logs set tracking_values=values where project_id=site and machine_id=machine;
  update public.technical_employees set tracking_values=values where id in(technical,nontechnical);
  select jsonb_agg(entry||jsonb_build_object('tracking_values',values)) into sheet from jsonb_array_elements(sheet) entry;
- perform public.save_technical_attendance_day(site,day,sheet);
+ perform public.save_web_technical_attendance_day(site,day,public.read_technical_attendance_day(site,day)->>'revision',gen_random_uuid(),sheet);
  select array_agg(id order by id) into ids_after from public.technical_attendance where project_id=site and record_date=day;
  if ids_before<>ids_after then raise exception 'Combined attendance IDs were changed';end if;
  update public.material_transactions set tracking_values=values where project_id=site and record_date=day and reference='Historical challan';
@@ -139,5 +141,7 @@ begin
  if exists(select 1 from public.project_tracking_workspaces where id=site) then raise exception 'Unrelated identity can read configuration';end if;
  begin insert into public.project_tracking_workspaces(id,organization_id,project_id) values(site,org,site) on conflict(id) do update set default_group_overrides='[]';raise exception 'Unrelated identity can configure defaults';exception when insufficient_privilege then null;end;
 end $$;
+reset role;
+alter table public.work_logs enable trigger b_block_earlier_daily_work_insert;
 rollback;
 select true as passed,'All six groups and fourteen metrics, typed values, preserved IDs/units/history, combined attendance, zero counts, required-new-only fields, effective deletion placement and role/site isolation; all writes rolled back' as coverage;

@@ -1,7 +1,14 @@
+import { FieldValidationError } from "@/lib/schema-fields";
+
 export class ApiError extends Error {
   constructor(readonly status: number, message: string, readonly fieldId?: string, readonly code?: string) {
     super(message);
   }
+}
+
+export function rethrowFieldValidation(error: unknown): never {
+  if (error instanceof FieldValidationError) throw new ApiError(400, error.message, error.fieldId);
+  throw error;
 }
 
 export function dataOrThrow<T>(result: { data: T; error: { code?: string } | null }) {

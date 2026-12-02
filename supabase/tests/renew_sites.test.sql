@@ -106,7 +106,7 @@ do $$ declare site uuid:=current_setting('fixture.site')::uuid; r uuid:=current_
     raise exception 'FAIL: expired insert accepted';
   exception when insufficient_privilege then null; end;
   begin
-    perform public.save_technical_attendance_day(site,current_date,'[]');
+    perform public.save_web_technical_attendance_day(site,current_date,repeat('0',64),gen_random_uuid(),'[]');
     raise exception 'FAIL: expired attendance RPC accepted';
   exception when insufficient_privilege or check_violation then null; end;
   update public.project_tracking_workspaces set hidden_items=hidden_items where project_id=site;

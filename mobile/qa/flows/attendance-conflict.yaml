@@ -18,7 +18,9 @@ name: A website attendance save blocks the stale mobile draft
 - assertVisible: '.*Absent'
 - tapOn:
     id: sheet-close
-- tapOn: Keep draft and close
+- tapOn: Leave editor
+- tapOn:
+    id: draft-save-and-leave
 - tapOn:
     id: navigation-on-site
 - extendedWaitUntil:

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Keyboard, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ChevronDown } from "lucide-react-native";
 import type { Field, ReferenceItem } from "../shared/contracts";
 import { MobileApi, useResource } from "./client";
@@ -34,9 +34,10 @@ function ChoiceList({ options, selected, select, search }: {
   const matches = options.filter(option => terms.every(term => (option.label + " " + (option.detail ?? "")).toLocaleLowerCase().includes(term)));
   return <>
     {!matches.length && <Copy tone="muted">No matching choices.</Copy>}
-    {matches.map(option => <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected: option.id === selected }}
-      onPress={() => select(option)} style={({ pressed }) => [{ minHeight: 48, justifyContent: "center", borderBottomWidth: 1,
-        paddingVertical: 7, paddingHorizontal: 8, borderColor: color.line,
+    {matches.map((option, index) => <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected: option.id === selected }}
+      onPress={() => select(option)} style={({ pressed }) => [{ minHeight: 56, justifyContent: "center",
+        borderBottomWidth: index < matches.length - 1 ? 1 : 0,
+        paddingVertical: 10, paddingHorizontal: 10, borderColor: color.line,
         backgroundColor: pressed || option.id === selected ? color.pale : color.surface }]}>
       <Text style={[ui.copy, font.semibold, { color: color.text }]}>{option.label}</Text>
       {!!option.detail && <Copy tone="muted" small>{option.detail}</Copy>}
@@ -92,7 +93,7 @@ export function FieldInput({ api, siteId, field, value, disabled, change, error,
   }
   return <EntryControl id={navigationId ?? field.id}>{navigation => <View ref={navigation.attachAnchor}
     collapsable={navigation.attachAnchor ? false : undefined} style={ui.stack}>
-    <FieldLabel required={field.required}>{unit ? field.name : title}</FieldLabel>
+    <FieldLabel required={field.required}>{prefix ? field.name.replace(/ \(₹\)$/, "") : unit ? field.name : title}</FieldLabel>
     {textField && feedback}
     {field.dataType === "yes_no" && !field.options ? <View style={ui.row}>
       {["Yes", "No"].map(choice => <Button key={choice} label={choice} accessibilityLabel={field.name + ": " + choice}
@@ -116,9 +117,9 @@ export function FieldInput({ api, siteId, field, value, disabled, change, error,
       <DateChoice testID={"entry-field-" + field.id} day={value} fallback={today ?? new Date().toISOString().slice(0, 10)}
         label={title} select={change} disabled={disabledInput} controlRef={navigation.attachControl} invalid={!!error} />
       {!!value && !field.required && <Button label="Clear date" kind="text" onPress={() => change("")} disabled={disabledInput} />}
-    </View> : <View style={unit ? { flexDirection: "row", borderWidth: 1, borderColor, borderRadius: 11, overflow: "hidden",
+    </View> : <View style={unit ? { flexDirection: "row", borderWidth: StyleSheet.hairlineWidth, borderColor, borderRadius: 12, overflow: "hidden",
       backgroundColor: disabledInput ? color.soft : color.surface } : undefined}>
-      {!!prefix && <View style={{ minWidth: 36, backgroundColor: color.pale, justifyContent: "center", alignItems: "center" }}>
+      {!!prefix && <View style={{ minWidth: 44, backgroundColor: color.pale, justifyContent: "center", alignItems: "center" }}>
         <Copy small>{prefix}</Copy>
       </View>}
       <TextInput ref={navigation.attachControl} testID={"entry-field-" + field.id} accessibilityLabel={title + (field.required ? ", required" : "")}
@@ -131,11 +132,12 @@ export function FieldInput({ api, siteId, field, value, disabled, change, error,
       submitBehavior={multi ? "newline" : navigation.onSubmitEditing ? "submit" : "blurAndSubmit"}
       onSubmitEditing={multi ? undefined : navigation.onSubmitEditing}
       style={[ui.input, field.dataType === "number" && font.tabular,
-        { minHeight: multi ? 70 : 44, textAlignVertical: multi ? "top" : "center", borderColor,
+        { minHeight: multi ? 76 : 48, paddingVertical: multi ? 7 : 11,
+          textAlignVertical: multi ? "top" : "center", borderColor,
           color: color.text, backgroundColor: disabledInput ? color.soft : color.surface },
-        prominent && { fontSize: 26, lineHeight: 33 },
+        prominent && font.semibold, prominent && { fontSize: 25, lineHeight: 32 },
       !!unit && { flex: 1, minWidth: 0, borderWidth: 0 }]} />
-      {!!unit && !prefix && <View style={{ maxWidth: "40%", justifyContent: "center", backgroundColor: color.pale, paddingHorizontal: 10 }}>
+      {!!unit && !prefix && <View style={{ minWidth: 44, maxWidth: "40%", justifyContent: "center", alignItems: "center", backgroundColor: color.pale, paddingHorizontal: 10 }}>
         <Copy small tone="muted">{unit}</Copy>
       </View>}
     </View>}

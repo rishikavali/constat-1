@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import type { Database } from "@/lib/supabase/database.types";
 import { metricGroups, readTracking, type SiteContext } from "../mobile/server/workspace";
-import { referenceRegister } from "../mobile/server/references";
+import { referenceRegister, references } from "../mobile/server/references";
 import { recordingScope } from "../mobile/server/recording-data";
 
 const projectId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -24,43 +24,45 @@ function database() {
   return { client, reads };
 }
 
-describe("mobile tracking grants", () => {
-  it("lists and opens Stores inventory with only the inventory view grant", async () => {
+describe("mobile Stores grants", () => {
+  it("lets an inventory-only user open Stores inventory and its linked dropdown", async () => {
     const { client, reads } = database();
     const access = context(["store-items"]);
     const metrics = (await metricGroups(client, access)).flatMap(group => group.metrics);
-    expect(metrics.map(metric => [metric.id, metric.screen])).toEqual([["store-items", "reference"]]);
-    const register = await referenceRegister(client, access, "store-items");
+    expect(metrics.map(metric => [metric.id, metric.screen])).toEqual([["stores", "reference"]]);
+    const register = await referenceRegister(client, access, "stores");
     expect(register.sections[0].records[0].title).toBe("Water pump");
-    expect(reads).toHaveLength(1);
-    expect(reads[0].searchParams.get("organization_id")).toBe("eq." + companyId);
-    expect(reads[0].searchParams.get("project_id")).toBe("eq." + projectId);
+    await expect(references(client, access, "stores")).resolves.toEqual([
+      { id: "pump", label: "Water pump", active: true },
+    ]);
+    expect(reads).toHaveLength(2);
+    for (const url of reads) {
+      expect(url.searchParams.get("organization_id")).toBe("eq." + companyId);
+      expect(url.searchParams.get("project_id")).toBe("eq." + projectId);
+    }
     await expect(recordingScope(client, access, "stores")).rejects.toMatchObject({ status: 403 });
-    await expect(recordingScope(client, access, "store-items")).rejects.toMatchObject({ status: 404 });
   });
 
-  it("does not turn store usage permission into inventory access", async () => {
+  it("keeps usage editable without granting inventory", async () => {
     const { client, reads } = database();
     const access = context(["stores"], ["stores"]);
-    expect((await metricGroups(client, access)).flatMap(group => group.metrics.map(metric => [metric.id, metric.screen])))
-      .toEqual([["stores", "records"]]);
+    const metrics = (await metricGroups(client, access)).flatMap(group => group.metrics);
+    expect(metrics.map(metric => [metric.id, metric.screen])).toEqual([["stores", "records"]]);
     await expect(recordingScope(client, access, "stores")).resolves.toMatchObject({ metric: "stores" });
-    for (const metric of ["store-items", "stores"]) {
+    for (const metric of ["stores", "store-items"]) {
       await expect(referenceRegister(client, access, metric)).rejects.toMatchObject({ status: 403 });
+      await expect(references(client, access, metric)).rejects.toMatchObject({ status: 403 });
     }
     expect(reads).toHaveLength(0);
   });
 
-  it("keeps both store grants distinct and denies inventory after revocation", async () => {
+  it("denies inventory as soon as the inventory grant is revoked", async () => {
     const { client, reads } = database();
     const access = context(["store-items", "stores"]);
-    expect((await metricGroups(client, access)).flatMap(group => group.metrics.map(metric => metric.id)).sort())
-      .toEqual(["store-items", "stores"]);
-    await referenceRegister(client, access, "store-items");
-    expect((await referenceRegister(client, access, "stores")).sections[0].records[0].title).toBe("Water pump");
-    access.viewIds = [];
-    expect((await readTracking(client, access)).items).toEqual([]);
-    await expect(referenceRegister(client, access, "store-items")).rejects.toMatchObject({ status: 403 });
-    expect(reads).toHaveLength(2);
+    await expect(references(client, access, "store-items")).resolves.toHaveLength(1);
+    access.viewIds = ["stores"];
+    expect((await readTracking(client, access)).items.map(item => item.id)).toContain("stores");
+    await expect(references(client, access, "stores")).rejects.toMatchObject({ status: 403 });
+    expect(reads).toHaveLength(1);
   });
 });

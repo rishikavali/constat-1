@@ -1,31 +1,42 @@
+import { entryParameterValues, metricParameters } from "@/lib/custom-tracking";
 import { kolkataDay } from "@/lib/dashboard-date-range";
 import { employeeRegisterRows, employeeRegisters } from "@/lib/employee-register";
 import { machineRegisterFields, machineRegisterValue, siteMachineRecords } from "@/lib/machine-register";
-import { linkedMetricChoices } from "@/lib/linked-metric";
+import { dropdownFieldLabel, linkedMetricChoices } from "@/lib/linked-metric";
 import { machineFromRow } from "@/lib/supabase/machinery";
 import { customEntryFromRow, employeeFromRow, versionedEntryFromRow } from "@/lib/supabase/operations";
 import { readAllRows } from "@/lib/supabase/read-all";
 import type { ReferenceItem, ReferenceRegister, RegisterColumn } from "../shared/contracts";
+import { workspaceTrackingItems } from "@/lib/tracking-workspace";
 import { ApiError } from "./errors";
-import { readTracking, referenceMetrics, type Client, type SiteContext } from "./workspace";
+import { readTracking, referenceMetrics, writable, type Client, type SiteContext } from "./workspace";
 
 type Tracking = Awaited<ReturnType<typeof readTracking>>;
 
-async function readReference(client: Client, context: SiteContext, { db, items }: Tracking, metricId: string | null): Promise<ReferenceItem[]> {
-  // Existing linked dropdowns use "stores" as their source. Resolve the list
-  // through the inventory grant, never through the independent usage grant.
-  const metric = items.find(item => item.id === (metricId === "stores" ? "store-items" : metricId));
+function requireStoresInventoryAccess(access: Tracking["access"]) {
+  if (access.viewIds !== null && !access.viewIds.includes("store-items")) {
+    throw new ApiError(403, "You don’t have access to Stores inventory.");
+  }
+}
+
+async function readReference(client: Client, context: SiteContext, { db, items, access }: Tracking, metricId: string | null): Promise<ReferenceItem[]> {
   const projectId = context.site.id;
   const companyId = context.companyId;
-  const custom = metric?.id.startsWith("custom:") ? db.customTrackingDefinitions.find(row => row.id === metric.id.slice(7)) : null;
-  if (!metric || !(referenceMetrics.has(metric.id) || custom?.metricRole === "register")) {
-    throw new ApiError(403, "This reference list is unavailable for this site.");
-  }
-  if (metric.id === "store-items") {
+  // Existing linked dropdowns use "stores" as the inventory source.
+  if (metricId === "stores" || metricId === "store-items") {
+    requireStoresInventoryAccess(access);
+    if (!workspaceTrackingItems(db, projectId).some(item => item.id === "stores")) {
+      throw new ApiError(403, "This reference list is unavailable for this site.");
+    }
     const { data } = await readAllRows((from, to) => client.from("store_items").select("id,name,status", { count: "exact" })
       .eq("organization_id", companyId).eq("project_id", projectId).order("id").range(from, to));
     return data.map(row => ({ id: row.id, label: row.name, active: row.status === "active" }))
       .sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
+  }
+  const metric = items.find(item => item.id === metricId);
+  const custom = metric?.id.startsWith("custom:") ? db.customTrackingDefinitions.find(row => row.id === metric.id.slice(7)) : null;
+  if (!metric || !(referenceMetrics.has(metric.id) || custom?.metricRole === "register")) {
+    throw new ApiError(403, "This reference list is unavailable for this site.");
   }
   if (custom) {
     const { data } = await readAllRows((from, to) => client.from("custom_tracking_entries").select("*", { count: "exact" })
@@ -86,9 +97,35 @@ export async function referenceRegister(client: Client, context: SiteContext, me
       }));
       sections.push({ id: register.id, heading: register.heading, columns, records });
     }
-    return { sections };
+    return { sections, managementPath: permitted.some(register => writable(tracking.access, register.id)) ? "/employees" : undefined };
+  }
+  if (metricId === "stores" || metricId === "store-items") {
+    requireStoresInventoryAccess(tracking.access);
+    const { data } = await readAllRows((from, to) => client.from("store_items")
+      .select("id,name,category,specification,status,total_quantity,unit,notes", { count: "exact" })
+      .eq("organization_id", context.companyId).eq("project_id", projectId).order("id").range(from, to));
+    const columns: RegisterColumn[] = [
+      { key: "name", label: "Item", width: 152, primary: true },
+      { key: "specification", label: "Specification", width: 140 },
+      { key: "category", label: "Category", width: 110 },
+      { key: "quantity", label: "Total quantity", width: 106, numeric: true },
+      { key: "unit", label: "Unit", width: 80 },
+      { key: "notes", label: "Notes", width: 140 },
+      { key: "status", label: "Status", width: 96, status: true },
+    ];
+    const records = data.map(row => ({ id: row.id, title: row.name, cells: {
+      name: row.name, specification: row.specification ?? "", category: row.category ?? "",
+      quantity: new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 }).format(row.total_quantity), unit: row.unit,
+      notes: row.notes ?? "", status: row.status === "active" ? "Active" : row.status === "maintenance" ? "Maintenance" : "Inactive",
+    } })).sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+    return {
+      sections: [{ id: "stores", columns, records }],
+      managementPath: writable(tracking.access, "store-items") ? "/stores?tab=items" : undefined,
+    };
   }
   const choices = await readReference(client, context, tracking, metricId);
+  const metric = items.find(item => item.id === metricId);
+  const managementPath = metric && writable(tracking.access, metric.id) ? metric.href : undefined;
   if (metricId === "machinery") {
     const widths = { name: 112, type: 105, identification: 113, meterUnit: 94, status: 92 };
     const columns: RegisterColumn[] = machineRegisterFields.map(({ key, title }) => ({
@@ -100,11 +137,29 @@ export async function referenceRegister(client: Client, context: SiteContext, me
         id, title: machineRegisterValue(values, "name"), addedOn: kolkataDay(createdAt),
         cells: Object.fromEntries(machineRegisterFields.map(({ key }) => [key, machineRegisterValue(values, key)])),
       }));
-    return { sections: [{ id: metricId, columns, records }] };
+    return { sections: [{ id: metricId, columns, records }], managementPath };
   }
-  return { sections: [{
+  const definition = db.customTrackingDefinitions.find(row => "custom:" + row.id === metricId);
+  const savedEntries = new Map(db.customTrackingEntries.map(row => [row.id, row]));
+  const records = choices.map(({ id, label, active }) => {
+    const entry = savedEntries.get(id);
+    const savedDefinition = entry?.definition ?? definition;
+    const values = entry ? entryParameterValues(entry) : {};
+    const savedFields = savedDefinition && metricParameters(savedDefinition).map(field => {
+      const value = field.dataType === "dropdown"
+        ? dropdownFieldLabel(db, projectId, field, values[field.id], tracking.access.viewIds)
+        : values[field.id];
+      return {
+        id: field.id, label: field.name, numeric: field.dataType === "number",
+        value: value && field.unit ? `${value} ${field.unit}` : value || "—",
+      };
+    });
+    const status = active ? "Active" : "Inactive";
+    return { id, title: label, cells: { name: label, status }, savedFields };
+  });
+  return { managementPath: definition?.status === "Active" ? managementPath : undefined, sections: [{
     id: metricId!,
     columns: [{ key: "name", label: "Name", width: 168, primary: true }, { key: "status", label: "Status", width: 92, status: true }],
-    records: choices.map(({ id, label, active }) => ({ id, title: label, cells: { name: label, status: active ? "Active" : "Inactive" } })),
+    records,
   }] };
 }

@@ -15,4 +15,5 @@ appId: ${MAESTRO_APP_ID}
 - takeScreenshot: resumed-machinery-readings
 - tapOn:
     id: entry-cancel
-- tapOn: Discard
+- tapOn:
+    id: draft-discard-and-leave

@@ -55,14 +55,16 @@ async function matchesSubmission(api: MobileApi, draft: EntryDraft, record: Entr
     return field?.dataType === "number" ? Number.isFinite(Number(value)) && Number(value) === Number(fromServer) : value.trim() === fromServer;
   })) return false;
   if (!draft.attachments) return true;
-  if (!("attachments" in record) || record.attachments.length !== draft.attachments.length) return false;
+  const savedAttachments = record.attachments ?? [];
+  if (savedAttachments.length !== draft.attachments.length) return false;
   for (const [index, item] of draft.attachments.entries()) {
-    const actual = record.attachments[index];
-    if (actual.mime !== item.mime || actual.caption !== item.caption.trim()) return false;
+    const actual = item.slot ? savedAttachments.find(photo => photo.slot === item.slot) : savedAttachments[index];
+    if (!actual || actual.mime !== item.mime || actual.caption !== item.caption.trim()) return false;
     if (!item.base64) {
       if (item.id !== actual.id) return false;
     } else {
-      const path = api.sitePath(draft.siteId, "records/media", draft.date) + "&metric=" + encodeURIComponent(draft.metric) +
+      const path = api.sitePath(draft.siteId, draft.kind === "diesel" ? "diesel/media" : "records/media", draft.date) +
+        (draft.kind === "records" ? "&metric=" + encodeURIComponent(draft.metric) : "") +
         "&id=" + encodeURIComponent(draft.id) + "&attachment=" + encodeURIComponent(actual.id);
       const media = await api.request<{ base64: string }>(path);
       if (media.base64 !== item.base64) return false;

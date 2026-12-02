@@ -203,7 +203,7 @@ describe("tracking group main pages", () => {
     expect(state.db).toEqual(before);
   });
 
-  it("uses exactly the sidebar groups and metrics, with work items nested inside Work Sheet", () => {
+  it("uses exactly the sidebar groups and metrics, with work items represented by Work Sheet", () => {
     const db = state.db;
     const stamp = "2026-10-16T06:00:00Z";
     db.customTrackingDefinitions.push({
@@ -229,7 +229,7 @@ describe("tracking group main pages", () => {
     expect(outline(groups)).toEqual(outline(sidebarTrackingGroups(db, site, null, true)));
     expect(groups.find(group => group.id === "Daily Work")?.items.map(item => item.label)).toEqual(["Work Sheet", "Work Diary"]);
     expect(groups.find(group => group.id === "Daily Work")?.items[0].members).toEqual([
-      { id: "work-log", label: "Work Sheet overview" }, { id: "custom:foundation-work", label: "Foundation pour" },
+      { id: "work-log", label: "Work Sheet" }, { id: "custom:foundation-work", label: "Foundation pour" },
     ]);
     expect(groups.find(group => group.id === "Attendance")?.items.map(item => item.label)).toEqual(["Employees", "Daily Attendance", "Labour Count / Day"]);
     expect(groups.find(group => group.id === "Attendance")?.items[0].members.map(item => item.id)).toEqual(["employees", "non-technical-employees"]);
@@ -240,7 +240,7 @@ describe("tracking group main pages", () => {
     expect(trackingAccessGroups(db, "other-site").some(group => group.id === "site-quality")).toBe(false);
     expect(db).toEqual(before);
     db.trackingWorkspaces[0].customItems[0].hidden = true;
-    expect(trackingAccessGroups(db, site).find(group => group.id === "Daily Work")?.items[0].members.map(item => item.id)).toEqual(["work-log"]);
+    expect(trackingAccessGroups(db, site).find(group => group.id === "Daily Work")?.items[0].members.map(item => item.id)).toEqual(["work-log", "custom:foundation-work"]);
   });
 
   it("keeps Employees reachable with either category grant, without duplicating navigation", () => {
@@ -251,5 +251,12 @@ describe("tracking group main pages", () => {
       expect(employees[0].label).toBe("Employees");
       expect(employees[0].members.map(item => item.id)).toEqual(grants);
     }
+  });
+
+  it("includes both Employees grants in the editor when the sidebar hides one category", () => {
+    const db = state.db;
+    db.trackingWorkspaces = [{ ...siteTrackingWorkspace(db, site), hiddenItems: ["employees"] }];
+    const employees = trackingAccessGroups(db, site).flatMap(group => group.items).find(item => item.id === "employees");
+    expect(employees?.members.map(item => item.id)).toEqual(["employees", "non-technical-employees"]);
   });
 });

@@ -1,18 +1,21 @@
+import { createHash } from "node:crypto";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { metricParameters, type TrackingParameter } from "@/lib/custom-tracking";
 import { defaultMetricConfiguration, type DefaultMetricId } from "@/lib/default-tracking";
 import { isCalendarDay, kolkataDay } from "@/lib/dashboard-date-range";
+import { earliestEntryDay } from "@/lib/entry-edit-window";
 import { emptyDatabase } from "@/lib/models";
 import { customDefinitionFromRow, trackingWorkspaceFromRow } from "@/lib/supabase/operations";
 import { readAllRows } from "@/lib/supabase/read-all";
 import type { Database } from "@/lib/supabase/database.types";
 import { employeeMetricIds, employeeViewMetricIds, permittedTrackingItems } from "@/lib/tracking-access";
-import { registersFirst } from "@/lib/tracking-group-navigation";
-import { siteTrackingWorkspace, workspaceTrackingGroups, workspaceTrackingItems } from "@/lib/tracking-workspace";
+import { expandWorkSheetGrant, WHOLE_WORK_SHEET } from "@/lib/whole-work-sheet-access";
+import { sidebarTrackingGroups } from "@/lib/tracking-group-navigation";
+import { siteTrackingWorkspace, workspaceTrackingItems } from "@/lib/tracking-workspace";
 import { isWorkspaceSiteId } from "@/lib/workspace-access";
-import { visibleWorkItems } from "@/lib/work-item-selection";
 import type { DailyActivity, Definition, Metric, MetricGroup, Site, Startup, Workspace } from "../shared/contracts";
 import { ApiError, dataOrThrow } from "./errors";
+import type { StartupAuthDiagnostics } from "./startup-auth";
 
 export type Client = SupabaseClient<Database>;
 type TrackingWorkspace = Database["public"]["Tables"]["project_tracking_workspaces"]["Row"];
@@ -21,12 +24,14 @@ type Project = Pick<Database["public"]["Tables"]["projects"]["Row"], "id" | "org
   project_tracking_workspaces?: TrackingWorkspace[] | TrackingWorkspace | null;
 };
 export type SiteContext = {
-  site: Site; companyId: string; viewIds: string[] | null; editIds: string[] | null; viewWorkValues: boolean;
+  site: Site; companyId: string; viewIds: readonly string[] | null; editIds: readonly string[] | null; viewWorkValues: boolean;
   trackingWorkspace?: TrackingWorkspace | null;
 };
 const readableSiteStatuses = ["covered", "legacy", "completed", "history"];
 
-async function siteAccess(client: Client, userId: string, siteId?: string, includeTracking = false): Promise<SiteContext[]> {
+async function siteAccess(client: Client, userId: string, siteId?: string, includeTracking = false,
+  diagnostics?: StartupAuthDiagnostics): Promise<SiteContext[]> {
+  const staffRecordingDay = earliestEntryDay(Date.now());
   const projectsRead: PromiseLike<Project[]> = siteId && includeTracking
     ? client.from("projects").select(`${projectColumns},project_tracking_workspaces!tracking_workspace_project(*)`)
       .eq("id", siteId).maybeSingle().then(result => {
@@ -39,9 +44,16 @@ async function siteAccess(client: Client, userId: string, siteId?: string, inclu
     }).then(result => result.data);
   const [projects, memberships, assignments, selectedAccess] = await Promise.all([
     projectsRead,
-    readAllRows((from, to) => client.from("organization_memberships")
-      .select("id,organization_id,role,can_view_summaries", { count: "exact" }).eq("profile_id", userId)
-      .eq("status", "approved").order("id").range(from, to)),
+    readAllRows((from, to) => {
+      const page = client.from("organization_memberships")
+        .select("id,organization_id,role,can_view_summaries", { count: "exact" }).eq("profile_id", userId)
+        .eq("status", "approved").order("id").range(from, to);
+      // readAllRows throws a generic Error, so capture the code here.
+      return diagnostics ? page.then(result => {
+        if (result.error) diagnostics.recordError("membership", result.error);
+        return result;
+      }) : page;
+    }),
     readAllRows((from, to) => {
       const query = client.from("project_memberships")
         .select("id,project_id,organization_id,profile_id,status,tracking_view_metric_ids,tracking_metric_ids,view_work_values", { count: "exact" })
@@ -66,6 +78,16 @@ async function siteAccess(client: Client, userId: string, siteId?: string, inclu
         !readableSiteStatuses.includes(String(access.access)) || access.deleting === true) return null;
     const companyId = project.organization_id;
     const admin = role === "super_admin";
+    const viewWorkValues = admin || (membership.can_view_summaries && assignments.data.some(row =>
+      row.project_id === project.id && row.organization_id === companyId && row.view_work_values));
+    const viewIds = admin ? null : employeeViewMetricIds(assignments.data, companyId, project.id, userId);
+    const editIds = admin ? null : employeeMetricIds(assignments.data, companyId, project.id, userId);
+    const earliestDay = typeof access.reportingStart === "string" && isCalendarDay(access.reportingStart) ? access.reportingStart : null;
+    const readOnly = access.canTrack !== true;
+    const accessVersion = createHash("sha256").update(JSON.stringify([
+      role, membership.can_view_summaries, viewWorkValues, readOnly, earliestDay,
+      viewIds?.toSorted() ?? null, editIds?.toSorted() ?? null,
+    ])).digest("base64url");
     const location = project.location?.trim() || project.site_name;
     const settings = project.project_tracking_workspaces;
     return {
@@ -75,14 +97,15 @@ async function siteAccess(client: Client, userId: string, siteId?: string, inclu
         id: project.id,
         name: location && location !== project.name ? project.name + " — " + location : project.name,
         role: admin ? "Super Admin" : membership?.can_view_summaries ? "Co-admin" : "Employee",
-        earliestDay: typeof access.reportingStart === "string" && isCalendarDay(access.reportingStart)
-          ? access.reportingStart : null,
-        readOnly: access.canTrack !== true,
+        canViewWorkValues: viewWorkValues,
+        earliestDay, readOnly, accessVersion,
+        earliestRecordingDay: admin ? earliestDay : earliestDay && earliestDay > staffRecordingDay ? earliestDay : staffRecordingDay,
+        canViewStoresInventory: viewIds === null || viewIds.includes("store-items"),
+        canCreateRecords: !readOnly && (editIds === null || editIds.some(id => id.startsWith("custom:") ||
+          id === WHOLE_WORK_SHEET || ["attendance", "daily-machinery-usage", "diesel"].includes(id) || operationalMetrics.has(id))),
       },
-      viewIds: admin ? null : employeeViewMetricIds(assignments.data, companyId, project.id, userId),
-      editIds: admin ? null : employeeMetricIds(assignments.data, companyId, project.id, userId),
-      viewWorkValues: admin || assignments.data.some(row => row.project_id === project.id &&
-        row.organization_id === companyId && row.view_work_values === true),
+      viewIds, editIds,
+      viewWorkValues,
     };
   }
 
@@ -102,8 +125,8 @@ async function profileFor(client: Client, user: User): Promise<Workspace["profil
   return { id: user.id, name: dataOrThrow(result)?.full_name || user.email || "ConStat account", email: user.email ?? "" };
 }
 
-async function orderedSites(client: Client, user: User) {
-  const contexts = await siteAccess(client, user.id);
+async function orderedSites(client: Client, user: User, diagnostics?: StartupAuthDiagnostics) {
+  const contexts = await siteAccess(client, user.id, undefined, false, diagnostics);
   return contexts.sort((a, b) => a.site.name.localeCompare(b.site.name) || a.site.id.localeCompare(b.site.id));
 }
 
@@ -134,11 +157,12 @@ export async function workspace(client: Client, user: User, initial?: { siteId: 
   };
 }
 
-export async function startup(client: Client, user: User, hint: string | null, load: LoadActivity): Promise<Startup> {
+export async function startup(client: Client, user: User, hint: string | null, load: LoadActivity,
+  diagnostics?: StartupAuthDiagnostics): Promise<Startup> {
   const today = kolkataDay();
   async function select() {
-    const [saved] = hint && isWorkspaceSiteId(hint) ? await siteAccess(client, user.id, hint, true) : [];
-    const contexts = saved ? [saved] : await orderedSites(client, user);
+    const [saved] = hint && isWorkspaceSiteId(hint) ? await siteAccess(client, user.id, hint, true, diagnostics) : [];
+    const contexts = saved ? [saved] : await orderedSites(client, user, diagnostics);
     const selected = saved ?? defaultSite(contexts);
     const [sites, activity] = await Promise.all([
       namedSites(client, contexts),
@@ -175,8 +199,9 @@ export function requireDay(context: SiteContext, day: string | null) {
 
 export async function readTracking(client: Client, context: SiteContext) {
   const projectId = context.site.id;
-  const permittedCustomIds = context.viewIds?.filter(id => id.startsWith("custom:"))
-    .map(id => id.slice(7)).filter(isWorkspaceSiteId);
+  const wholeWorkSheet = context.viewIds?.includes(WHOLE_WORK_SHEET) ?? false;
+  const permittedCustomIds = wholeWorkSheet ? undefined
+    : context.viewIds?.filter(id => id.startsWith("custom:")).map(id => id.slice(7)).filter(isWorkspaceSiteId);
   const [settings, definitions] = await Promise.all([
     context.trackingWorkspace === undefined
       ? client.from("project_tracking_workspaces").select("*")
@@ -192,12 +217,13 @@ export async function readTracking(client: Client, context: SiteContext) {
   const stored = dataOrThrow(settings);
   if (stored) db.trackingWorkspaces = [trackingWorkspaceFromRow(stored)];
   db.customTrackingDefinitions = definitions.data.map(customDefinitionFromRow);
-  // Inventory and daily usage have independent grants on the website. Keep
-  // their IDs separate here; aliasing inventory to usage would grant too much.
-  const catalog = workspaceTrackingItems(db, projectId).flatMap(item => item.id === "stores"
-    ? [{ ...item, id: "store-items", label: "Stores inventory" }, item] : [item]);
-  const items = permittedTrackingItems(catalog, context.viewIds);
-  return { db, items };
+  const access: SiteContext = {
+    ...context,
+    viewIds: expandWorkSheetGrant(context.viewIds, db, projectId, wholeWorkSheet),
+    editIds: expandWorkSheetGrant(context.editIds, db, projectId, wholeWorkSheet),
+  };
+  const items = permittedTrackingItems(workspaceTrackingItems(db, projectId), access.viewIds);
+  return { db, items, access };
 }
 
 export function fieldDefinition(parameters: TrackingParameter[], version = 1): Definition {
@@ -205,47 +231,40 @@ export function fieldDefinition(parameters: TrackingParameter[], version = 1): D
     ({ id, name, dataType, unit, required, choices, sourceMetricId })) };
 }
 
-export const referenceMetrics = new Set(["machinery", "employees", "non-technical-employees", "store-items"]);
+export const referenceMetrics = new Set(["machinery", "employees", "non-technical-employees", "stores"]);
 export const operationalMetrics = new Set<string>([
   "steel", "cement", "fine-aggregate", "coarse-aggregate", "accounts", "issues", "stores", "daily-work-notes", "work-log", "labour",
 ]);
 
 export async function metricGroups(client: Client, context: SiteContext): Promise<MetricGroup[]> {
-  const { db, items } = await readTracking(client, context);
+  const { db, access } = await readTracking(client, context);
   const projectId = context.site.id;
   const settings = siteTrackingWorkspace(db, projectId);
-  const workItems = visibleWorkItems(db, projectId, context.viewIds);
-  const workIds = new Set(workItems.map(item => item.id));
-  const catalog = items.some(item => item.id === "work-log") || !workItems.length ? items
-    : [...items, { id: "work-log", label: "Work Sheet", group: "Daily Work", href: "/work-log" }];
-  const metrics = catalog.flatMap((item): (Metric & { group: string })[] => {
-    if (workIds.has(item.id)) return [];
-    if (item.id === "store-items") return [{ id: item.id, name: item.label, group: item.group, screen: "reference",
-      definition: fieldDefinition([]), earlierDefinitions: [] }];
-    if (item.id.startsWith("custom:")) {
-      const definition = db.customTrackingDefinitions.find(row => row.id === item.id.slice(7));
-      if (!definition) return [];
+  return sidebarTrackingGroups(db, projectId, access.viewIds, false).flatMap(({ id, name, items }) => {
+    const metrics = items.flatMap((item): Metric[] => {
+      if (item.id.startsWith("custom:")) {
+        const definition = db.customTrackingDefinitions.find(row => row.id === item.id.slice(7));
+        if (!definition) return [];
+        return [{
+          id: item.id, name: item.label,
+          screen: definition.metricRole === "register" ? "reference" : "records",
+          definition: fieldDefinition(metricParameters(definition), definition.version),
+          earlierDefinitions: (definition.configurationVersions ?? []).map(version => fieldDefinition(metricParameters(version), version.version)),
+        }];
+      }
+      const config = defaultMetricConfiguration(db, projectId, item.id as DefaultMetricId);
+      const inventory = item.id === "stores" && (access.viewIds === null || access.viewIds.includes("store-items"));
+      const inventoryOnly = inventory && access.viewIds !== null && !access.viewIds.includes("stores");
       return [{
-        id: item.id, name: item.label, group: item.group,
-        screen: definition.metricRole === "register" ? "reference" : "records",
-        definition: fieldDefinition(metricParameters(definition), definition.version),
-        earlierDefinitions: (definition.configurationVersions ?? []).map(version => fieldDefinition(metricParameters(version), version.version)),
+        id: item.id, name: item.label, inventory: inventory || undefined,
+        screen: item.id === "daily-machinery-usage" ? "machinery-usage"
+          : item.id === "attendance" || item.id === "diesel" ? item.id
+          : inventoryOnly ? "reference" : operationalMetrics.has(item.id) ? "records" : referenceMetrics.has(item.id) ? "reference" : "later",
+        definition: fieldDefinition(config.parameters, config.version),
+        earlierDefinitions: (settings.defaultMetricVersions ?? []).filter(version => version.id === item.id)
+          .map(version => fieldDefinition(version.parameters, version.version)),
       }];
-    }
-    const config = defaultMetricConfiguration(db, projectId, item.id as DefaultMetricId);
-    return [{
-      id: item.id, name: item.id === "machinery" && item.label === "Machinery" ? "Machines" : item.label, group: item.group,
-      screen: item.id === "daily-machinery-usage" ? "machinery-usage"
-        : item.id === "attendance" || item.id === "diesel" ? item.id
-        : operationalMetrics.has(item.id) ? "records" : referenceMetrics.has(item.id) ? "reference" : "later",
-      definition: fieldDefinition(config.parameters, config.version),
-      earlierDefinitions: (settings.defaultMetricVersions ?? []).filter(version => version.id === item.id)
-        .map(version => fieldDefinition(version.parameters, version.version)),
-    }];
-  });
-  return workspaceTrackingGroups(settings).filter(group => !group.hidden).flatMap(group => {
-    const entries = registersFirst(db, projectId, metrics.filter(metric => metric.group === group.id))
-      .map(({ group: _group, ...metric }) => metric);
-    return entries.length ? [{ id: group.id, name: group.name, metrics: entries }] : [];
+    });
+    return metrics.length ? [{ id, name, metrics }] : [];
   });
 }

@@ -110,7 +110,7 @@ export function LinkedReportingPeriodProvider({ children }: { children: React.Re
 }
 
 export function openReportingPeriodSelector() {
-  const trigger = [...document.querySelectorAll<HTMLButtonElement>(".register-date-control .dashboard-standing-filter-trigger, .compact-record-period .dashboard-standing-filter-trigger")]
+  const trigger = [...document.querySelectorAll<HTMLButtonElement>(".register-date-control .dashboard-standing-filter-trigger")]
     .find(button => !button.disabled && button.getClientRects().length > 0);
   if (!trigger) return;
   trigger.focus();

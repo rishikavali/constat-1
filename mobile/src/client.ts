@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { AppState } from "react-native";
 import { CryptoDigestAlgorithm, digestStringAsync } from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import { ResourceCache } from "./resource-cache";
-import { onResourceResume } from "./resource-resume";
+import type { Site } from "../shared/contracts";
+import { canShowWorkValues, removeHiddenWorkValues } from "./work-value-access";
 
 export const apiUrl = process.env.EXPO_PUBLIC_CONSTAT_API_URL?.trim().replace(/\/+$/, "");
 export const startupSiteKey = "constat-field.startup-site";
@@ -30,6 +30,43 @@ type RequestOptions = { method?: "POST" | "PUT" | "DELETE"; body?: unknown; sign
 export class MobileApi {
   constructor(private token?: string, private expire?: (token: string) => void) {}
   readonly resources = new ResourceCache(path => this.request(path));
+  private readonly workValueSites = new Set<string>();
+  private readonly siteAccessVersions = new Map<string, string>();
+  private readonly checkingSiteAccess = new Set<string>();
+  private readonly siteAccessListeners = new Set<(siteId: string) => void>();
+
+  subscribeSiteAccess(listener: (siteId: string) => void) {
+    this.siteAccessListeners.add(listener);
+    return () => { this.siteAccessListeners.delete(listener); };
+  }
+
+  private signalSiteAccessChange(siteId: string) {
+    if (!this.siteAccessVersions.has(siteId) || this.checkingSiteAccess.has(siteId)) return;
+    this.checkingSiteAccess.add(siteId);
+    this.workValueSites.delete(siteId);
+    const prefix = this.sitePath(siteId, "");
+    this.resources.invalidate(key => key.startsWith(prefix), () => false);
+    this.siteAccessListeners.forEach(listener => listener(siteId));
+  }
+
+  acceptSiteAccess(site: Site) {
+    const previous = this.siteAccessVersions.get(site.id);
+    if (previous !== undefined && previous !== site.accessVersion) {
+      const prefix = this.sitePath(site.id, "");
+      this.resources.invalidate(key => key.startsWith(prefix), () => false);
+    }
+    if (site.accessVersion) this.siteAccessVersions.set(site.id, site.accessVersion);
+    this.checkingSiteAccess.delete(site.id);
+    this.updateWorkValueAccess([site]);
+  }
+
+  updateWorkValueAccess(sites: readonly Site[]) {
+    this.workValueSites.clear();
+    for (const site of sites) {
+      if (canShowWorkValues(site)) this.workValueSites.add(site.id);
+    }
+    this.resources.updateData((path, data) => removeHiddenWorkValues(path, data, this.workValueSites));
+  }
 
   private clearDeniedReads(path: string, message: string) {
     const prefix = /^\/v1\/sites\/[^/]+\//.exec(path)?.[0];
@@ -44,6 +81,7 @@ export class MobileApi {
     const matches = (key: string) => key.startsWith(prefix) && (
       key.startsWith(prefix + "on-site?") || key.startsWith(prefix + resource + "?") || key.startsWith(prefix + resource + "/") ||
       (resource === "records" && key.startsWith(prefix + "attendance?")) ||
+      (resource === "attendance" && key.startsWith(prefix + "records?") && /[?&]metric=attendance(?:&|$)/.test(key)) ||
       (diary && key.startsWith(prefix + "journal"))
     );
     this.resources.invalidate(matches, key => !key.includes("/entry?") && !key.includes("/previous-closing?"));
@@ -121,6 +159,9 @@ export class MobileApi {
     const timer = setTimeout(cancel, 25000);
     if (options.signal?.aborted) cancel();
     else options.signal?.addEventListener("abort", cancel, { once: true });
+    const siteRequest = /^\/v1\/sites\/([^/]+)\/(?!access$)/.exec(path);
+    const siteId = siteRequest?.[1];
+    const versionAtStart = siteId && this.siteAccessVersions.get(siteId);
     try {
       const response = await fetch(apiUrl + path, {
         method: options.method ?? "GET",
@@ -136,18 +177,32 @@ export class MobileApi {
       if (!response.ok) {
         const message = typeof result?.error === "string" ? result.error : "Try again.";
         if (response.status === 401 && this.token) {
+          this.workValueSites.clear();
+          this.siteAccessVersions.clear();
+          this.checkingSiteAccess.clear();
           this.resources.clear();
           this.expire?.(this.token);
         }
-        if (response.status === 403) this.clearDeniedReads(path, message);
+        if (response.status === 403) {
+          this.clearDeniedReads(path, message);
+          if (siteId && result?.code === "site_unavailable") this.signalSiteAccessChange(siteId);
+        }
         if (!options.method && [400, 404, 410].includes(response.status)) {
           this.resources.invalidate(key => key === path, () => false, message);
         }
         throw new RequestError(response.status, message, typeof result?.field === "string" ? result.field : undefined,
           typeof result?.code === "string" ? result.code : undefined);
       }
+      const version = response.headers.get("x-constat-site-access");
+      if (siteId && versionAtStart) {
+        const currentVersion = this.siteAccessVersions.get(siteId);
+        if (version && version !== versionAtStart && versionAtStart === currentVersion) this.signalSiteAccessChange(siteId);
+        if (!options.method && (this.checkingSiteAccess.has(siteId) || currentVersion !== versionAtStart)) {
+          throw new RequestError(409, "Site access changed. Loading the latest permissions.");
+        }
+      }
       if (options.method === "PUT") this.invalidateAfterSave(path);
-      return result as T;
+      return removeHiddenWorkValues(path, result, this.workValueSites) as T;
     } catch (error) {
       if (error instanceof RequestError) throw error;
       throw new Error("Couldn’t connect to ConStat. Check your connection and retry.");
@@ -172,15 +227,21 @@ export function useResource<T>(api: MobileApi, path: string | null, refresh = 0,
 }: { fresh?: boolean; enabled?: boolean; onError?: (error: unknown) => void } = {}) {
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt(value => value + 1), []);
-  useEffect(() => {
-    // Fresh entry forms already authorize every open/save. Keep an in-progress
-    // draft mounted; refresh cached displays, pickers and the directory on resume.
-    if (!path || fresh) return;
-    return onResourceResume(AppState, () => {
-      api.resources.invalidate(key => key === path, () => true);
-      if (enabled) retry();
+  const [pull, setPull] = useState<{ api: MobileApi; path: string }>();
+  const pendingPull = useRef<typeof pull>(undefined);
+  const reload = useCallback(() => {
+    if (!enabled || !path || fresh || pendingPull.current?.api === api && pendingPull.current.path === path) return;
+    const read = { api, path };
+    pendingPull.current = read;
+    setPull(read);
+    void api.resources.read<T>(path, true).catch(error => {
+      if (pendingPull.current === read) onError?.(error);
+    }).finally(() => {
+      if (pendingPull.current === read) pendingPull.current = undefined;
+      setPull(current => current === read ? undefined : current);
     });
-  }, [api, path, enabled, fresh, retry]);
+  }, [api, enabled, fresh, onError, path]);
+  useEffect(() => () => { pendingPull.current = undefined; }, [api, enabled, path]);
   const previousRead = useRef({ refresh, attempt });
   const [verified, setVerified] = useState<{ api: MobileApi; path: string; attempt: number; refresh: number; data?: T; error?: string }>();
   const subscribe = useCallback((listener: () => void) => api.resources.subscribe(path, listener), [api, path]);
@@ -206,5 +267,6 @@ export function useResource<T>(api: MobileApi, path: string | null, refresh = 0,
   const value = fresh ? previous : cached;
   const data = value?.data as T | undefined;
   const error = value?.error;
-  return { data, error, loading: enabled && path !== null && data === undefined && !error, retry };
+  return { data, error, loading: enabled && path !== null && data === undefined && !error, retry,
+    refreshing: enabled && pull?.api === api && pull.path === path, reload };
 }

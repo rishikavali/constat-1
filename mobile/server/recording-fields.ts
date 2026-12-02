@@ -1,5 +1,5 @@
 import { isCustomMaterial } from "@/lib/custom-material";
-import { entryParameterValues, type TrackingParameter } from "@/lib/custom-tracking";
+import { entryParameterValues } from "@/lib/custom-tracking";
 import { defaultExtraParameters } from "@/lib/default-tracking";
 import { parseDropdownValue } from "@/lib/linked-metric";
 import { businessDay } from "@/lib/entry-edit-window";
@@ -221,7 +221,7 @@ export function listRow(scope: RecordingScope, record: Stored, references?: Choi
   const unit = (scope.metric === "work-log" ? values.unit || field?.unit : field?.unit) ?? "";
   const measured = formatted ? [formatted, unit].filter(Boolean).join(" ") : undefined;
   const ref = references?.choices.find(item => item.id === values[references.field])?.label;
-  const base = { id: record.row.id, metric: scope.metric, title: scope.label };
+  const base = { id: record.row.id, date: record.row.date, metric: scope.metric, title: scope.label };
   const date = displayDate(record.row.date);
   const cells = (parts: Record<string, string | undefined>) =>
     Object.fromEntries(Object.entries({ date, ...parts }).map(([key, value]) => [key, value ?? ""]));

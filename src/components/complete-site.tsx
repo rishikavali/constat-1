@@ -1,15 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useStore } from "./store";
 import { Button, Modal } from "./ui";
-import { SiteSubscription } from "./site-subscriptions";
-import { EditSiteButton } from "./edit-site";
 import type { WorkspaceProject } from "@/lib/supabase/workspace";
-import { RenewSiteButton } from "./renew-site";
 import { notifySiteAccessChanged } from "@/lib/site-access-refresh";
-import { SiteStartDateText } from "./site-start-date";
-import type { SiteStartDate } from "@/lib/site-start-date";
 import { prepaidCoverageMessage, type SiteRenewalState } from "@/lib/site-renewal";
 import { billingDate } from "@/lib/site-billing-display";
 
@@ -67,24 +61,4 @@ export function useCompletedSiteHolds(projects: WorkspaceProject[]) {
     return () => { active = false; };
   }, [ids, supabase]);
   return holds;
-}
-
-export function CompletedSites({ projects, startDates = {}, dateError: startDateError = false }: { projects: WorkspaceProject[]; startDates?: Record<string, SiteStartDate>; dateError?: boolean }) {
-  const { selectWorkspace, role } = useStore();
-  const completed = projects.filter(p => p.status === "completed");
-  const holds = useCompletedSiteHolds(projects);
-  return <section className="content-section" aria-label="Completed sites">
-    <h2>Completed sites</h2>
-    {!completed.length ? <p className="muted">Completed sites will appear here with read-only access to their history.</p> :
-      completed.map(p => <div className="completed-site-row" key={p.id}>
-        <div className="site-row-details"><strong>{p.name}</strong><small className="cell-sub">{p.location}</small><SiteStartDateText value={startDates[p.id]} error={startDateError} /><p className="muted">Read-only history</p>
-          <Link href="/dashboard" onClick={() => selectWorkspace(p.organization_id, p.id)}>View history</Link>
-        </div>
-        {role === "Super Admin" ? <SiteSubscription organizationId={p.organization_id} project={p} actions={<>
-          <EditSiteButton project={p} />
-          {holds[p.id] === "pausing" ? <CompleteSiteButton project={p} label="Retry completion" /> : <RenewSiteButton project={p} />}
-        </>} /> : null}
-        {holds[p.id] === "pausing" && <p role="alert">Read-only. Billing pause is not yet confirmed; retry completion.</p>}
-      </div>)}
-  </section>;
 }

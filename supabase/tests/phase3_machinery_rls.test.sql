@@ -73,15 +73,19 @@ insert into public.projects (
     'Bravo Canal', 'West section', 'Surat', current_date
   );
 
+select set_config('request.jwt.claim.sub', '11000000-0000-0000-0000-000000000001', true);
+select set_config('request.jwt.claims', '{"sub":"11000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+set local role authenticated;
 insert into public.project_memberships (
-  organization_id, project_id, profile_id, status, granted_by
+  organization_id, project_id, profile_id, status, granted_by, tracking_view_metric_ids
 ) values (
   '12000000-0000-0000-0000-000000000001',
   '13000000-0000-0000-0000-000000000001',
   '11000000-0000-0000-0000-000000000003',
   'active',
-  '11000000-0000-0000-0000-000000000001'
+  '11000000-0000-0000-0000-000000000001', array['machinery']
 );
+reset role;
 
 select ok(
   (select relrowsecurity from pg_class where oid = 'public.machines'::regclass),
@@ -135,7 +139,7 @@ select throws_ok(
       'Cross-company machine', 'tractor'
     )$$,
   '42501',
-  'new row violates row-level security policy for table "machines"',
+  'Tracking entry permission is not available for this metric. Contact your company Super Admin.',
   'Super Admin cannot create machinery in another company'
 );
 select throws_ok(
@@ -209,7 +213,7 @@ select throws_ok(
       'Employee machine', 'tractor'
     )$$,
   '42501',
-  'new row violates row-level security policy for table "machines"',
+  'Tracking entry permission is not available for this metric. Contact your company Super Admin.',
   'employee cannot create machinery'
 );
 update public.machines set name = 'Employee edit' where id = '14000000-0000-0000-0000-000000000001';
@@ -272,13 +276,13 @@ insert into storage.objects (id, bucket_id, name, owner_id) values
   );
 insert into public.diesel_logs (
   id, organization_id, project_id, machine_id, record_date, litres,
-  cost_per_litre, meter_reading, meter_photo, bill_photo
+  cost_per_litre, total_amount, meter_reading, meter_photo, bill_photo
 ) values (
   '14000000-0000-0000-0000-000000000003',
   '12000000-0000-0000-0000-000000000001',
   '13000000-0000-0000-0000-000000000001',
   '14000000-0000-0000-0000-000000000001',
-  current_date, 10, 90, 1250,
+  current_date, 10, 90, 900, 1250,
   '12000000-0000-0000-0000-000000000001/13000000-0000-0000-0000-000000000001/diesel/14000000-0000-0000-0000-000000000003/meter.jpg',
   '12000000-0000-0000-0000-000000000001/13000000-0000-0000-0000-000000000001/diesel/14000000-0000-0000-0000-000000000003/bill.jpg'
 );

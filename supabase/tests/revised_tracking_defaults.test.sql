@@ -42,16 +42,16 @@ begin
   end if;
   select jsonb_agg(jsonb_build_object('employee_id',id,'status','present','notes','Rollback fixture')),
     count(*) into payload,expected from public.technical_employees where project_id=site and status='active';
-  perform public.save_technical_attendance_day(site,test_day,payload);
+  perform public.save_web_technical_attendance_day(site,test_day,public.read_technical_attendance_day(site,test_day)->>'revision',gen_random_uuid(),payload);
   select array_agg(id order by id) into before_ids from public.technical_attendance where project_id=site and record_date=test_day;
-  perform public.save_technical_attendance_day(site,test_day,payload);
+  perform public.save_web_technical_attendance_day(site,test_day,public.read_technical_attendance_day(site,test_day)->>'revision',gen_random_uuid(),payload);
   select array_agg(id order by id) into after_ids from public.technical_attendance where project_id=site and record_date=test_day;
   if cardinality(after_ids)<>expected or before_ids<>after_ids
     or (select count(*) from public.technical_attendance where employee_id in(technical,nontechnical) and record_date=test_day)<>2 then
     raise exception 'Combined attendance is incomplete or repeated saves duplicated records.';
   end if;
   begin
-    perform public.save_technical_attendance_day(site,test_day,'[]'::jsonb);
+    perform public.save_web_technical_attendance_day(site,test_day,public.read_technical_attendance_day(site,test_day)->>'revision',gen_random_uuid(),'[]'::jsonb);
     raise exception 'Partial day attendance incorrectly accepted.';
   exception when check_violation then null; end;
   begin
@@ -127,7 +127,7 @@ begin
     raise exception 'Site isolation failed for an unrelated authenticated identity.';
   end if;
   begin
-    perform public.save_technical_attendance_day(site,test_day,payload);
+    perform public.save_web_technical_attendance_day(site,test_day,repeat('0',64),gen_random_uuid(),payload);
     raise exception 'Unauthorized attendance save incorrectly accepted.';
   exception when insufficient_privilege then null; end;
   begin

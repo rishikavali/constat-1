@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { businessDay, earliestEntryDay, entryRuleMessage } from "@/lib/entry-edit-window";
-import { FieldValidationError } from "@/lib/schema-fields";
+import { earliestEntryDay, entryRuleMessage } from "@/lib/entry-edit-window";
 import { flexibleTemplate } from "@/lib/versioned-tracking";
 import { workItemUnit, WORK_QUANTITY } from "@/lib/work-sheet";
 import type { EntryForm, RecordsDay } from "../shared/contracts";
 import { ApiError, dataOrThrow } from "./errors";
-import { defaultSnapshot, newStoredKind, recordingScope, storedRecords, type RecordingScope, type Stored } from "./recording-data";
+import { historyPage, type HistoryRequest } from "./history";
+import { defaultSnapshot, newStoredKind, recordingScope, storedRecords, storedWorkItems, type RecordingScope, type Stored } from "./recording-data";
 import { entryFields, hasMaterialMovement, isWork, listRow, recordDetails, registerColumns, recordingChoices, recordValues } from "./recording-fields";
 import { attachmentInput, attachmentMetadata, deleteUnreferencedAttachments, prepareAttachments, readAttachment,
   savedAttachments, uploadAttachments } from "./recording-media";
@@ -35,7 +35,7 @@ async function configuredAttendance(client: Client, context: SiteContext, scope:
 async function entryNotice(client: Client, context: SiteContext, scope: RecordingScope, date: string, record?: Stored) {
   return scope.metric === "work-log" ? "Earlier work records can be reviewed here."
     : scope.definition?.status === "Inactive" ? "This tracking area is inactive. Saved records are available."
-    : recordingNotice(context, scope.metric, date, record) ??
+    : recordingNotice(scope.access, scope.metric, date, record) ??
     (scope.metric === "attendance" && !record && !await configuredAttendance(client, context, scope) ?
       "Use Daily Attendance to mark the site roster." : undefined);
 }
@@ -43,16 +43,23 @@ async function entryNotice(client: Client, context: SiteContext, scope: Recordin
 export async function recordsDay(client: Client, context: SiteContext, metric: string | null, date: string): Promise<RecordsDay> {
   const scope = await recordingScope(client, context, metric);
   if (scope.metric === "work-log") {
-    const [earlier, ...work] = await Promise.all([
+    const [earlier, records] = await Promise.all([
       scope.item ? storedRecords(client, context, scope.metric, { day: date }) : [],
-      ...scope.workItems.map(async item => {
-        const rows = await storedRecords(client, context, item.id, { day: date });
-        const workScope = { ...scope, metric: item.id, label: item.label, definition: item.definition, config: undefined };
-        const quantityUnit = workItemUnit(item.definition);
-        return { id: item.id, label: item.label, detail: quantityUnit, records: rows.map(row => listRow(workScope, row)),
-          notice: recordingNotice(context, item.id, date) };
-      }),
+      storedWorkItems(client, context, scope.workItems.map(item => item.definition.id), { day: date }),
     ]);
+    const byItem = new Map<string, typeof records>();
+    for (const record of records) {
+      const id = record.row.definitionId;
+      const rows = byItem.get(id) ?? [];
+      rows.push(record);
+      byItem.set(id, rows);
+    }
+    const work = scope.workItems.map(item => {
+      const workScope = { ...scope, metric: item.id, label: item.label, definition: item.definition, config: undefined };
+      return { id: item.id, label: item.label, detail: workItemUnit(item.definition),
+        records: (byItem.get(item.definition.id) ?? []).map(row => listRow(workScope, row)),
+        notice: recordingNotice(scope.access, item.id, date) };
+    });
     const workItems = work.filter(item => !item.notice).map(({ id, label, detail }) => ({ id, label, detail }));
     return {
       label: scope.label, columns: registerColumns(scope), canAdd: workItems.length > 0, workItems, notice: workItems.length ? undefined : work[0]?.notice,
@@ -74,7 +81,51 @@ export async function recordsDay(client: Client, context: SiteContext, metric: s
   };
 }
 
-export async function recordingForm(client: Client, context: SiteContext, metric: string | null, date: string, id: string | null): Promise<EntryForm> {
+export async function recordsHistory(client: Client, context: SiteContext, metric: string | null,
+  request: HistoryRequest, itemId: string | null): Promise<RecordsDay> {
+  const scope = await recordingScope(client, context, metric);
+  const { recordDay } = request;
+  const identify = (record: Stored) => ({
+    id: record.row.id, date: record.row.date, createdAt: record.storedAt ?? record.row.createdAt,
+  });
+  const searchFields = (row: ReturnType<typeof listRow>) => [row.title, row.date, row.detail, row.note, row.value, ...Object.values(row.cells)];
+  if (scope.metric === "work-log") {
+    const byId = new Map(scope.workItems.map(item => [item.definition.id, { ...scope,
+      metric: item.id, label: item.label, definition: item.definition, config: undefined }]));
+    const selected = itemId ? scope.workItems.find(item => item.id === itemId) : undefined;
+    const definitions = selected ? [selected.definition.id] : itemId ? [] : [...byId.keys()];
+    const workItems = scope.workItems.filter(item => !recordingNotice(scope.access, item.id, recordDay))
+      .map(item => ({ id: item.id, label: item.label, detail: workItemUnit(item.definition) }));
+    const page = await historyPage(request, async history => {
+      const [work, earlier] = await Promise.all([
+        storedWorkItems(client, context, definitions, { history }),
+        scope.item && !itemId ? storedRecords(client, context, scope.metric, { history }) : [],
+      ]);
+      return [...work, ...earlier];
+    }, identify, record => listRow(record.kind === "custom" ? byId.get(record.row.definitionId)! : scope, record), searchFields);
+    return { ...page, label: scope.label, columns: registerColumns(scope), canAdd: workItems.length > 0, workItems,
+      notice: !workItems.length ? recordingNotice(scope.access, scope.workItems[0]?.id ?? scope.metric, recordDay) : undefined };
+  }
+
+  const [choices, notice] = await Promise.all([
+    recordingChoices(client, context, scope),
+    // Standard attendance starts in its existing atomic day editor.
+    scope.metric === "attendance" ? recordingNotice(scope.access, scope.metric, recordDay) : entryNotice(client, context, scope, recordDay),
+  ]);
+  const [page, singleEntrySaved] = await Promise.all([
+    historyPage(request, history => storedRecords(client, context, scope.metric, { history }), identify,
+      record => listRow(scope, record, choices), searchFields),
+    !notice && ["daily-work-notes", "labour"].includes(scope.metric)
+      ? storedRecords(client, context, scope.metric, { day: recordDay }).then(rows => rows.length > 0)
+      : false,
+  ]);
+  return { ...page, label: scope.label, description: scope.definition?.description || scope.config?.description,
+    columns: registerColumns(scope), materialMovements: hasMaterialMovement(scope),
+    canAdd: !notice && !singleEntrySaved && (scope.metric !== "attendance" || !!choices?.active.size), notice };
+}
+
+export async function recordingForm(client: Client, context: SiteContext, metric: string | null, date: string, id: string | null,
+  includeWorkValues = true): Promise<EntryForm> {
   const scope = await recordingScope(client, context, metric);
   if (id && !z.uuid().safeParse(id).success) throw new ApiError(404, "This record is unavailable.");
   if (scope.metric === "work-log" && !scope.item) throw new ApiError(403, "This register is unavailable for this site.");
@@ -102,7 +153,7 @@ export async function recordingForm(client: Client, context: SiteContext, metric
     const unit = definition.fields.find(field => field.id === "quantity" && field.dataType === "number")?.unit;
     if (unit) form.stock = { unit, available: (await materialStock(client, context, scope, unit, record?.row.id)).available };
   }
-  if (context.viewWorkValues && isWork(scope) && record?.kind === "custom" && values[WORK_QUANTITY]?.trim()) {
+  if (includeWorkValues && context.viewWorkValues && isWork(scope) && record?.kind === "custom" && values[WORK_QUANTITY]?.trim()) {
     const unit = record.row.definition ? workItemUnit(record.row.definition) : "";
     const quantity = Number(values[WORK_QUANTITY]);
     if (unit && Number.isFinite(quantity)) {
@@ -204,9 +255,4 @@ export async function recordingMedia(client: Client, context: SiteContext, metri
   const record = await currentRecord(client, context, scope.metric, id);
   if (!record || record.row.date !== day) throw new ApiError(404, "This attachment is unavailable.");
   return readAttachment(client, context, record, media);
-}
-
-export function recordingError(error: unknown) {
-  if (error instanceof FieldValidationError) return new ApiError(400, error.message, error.fieldId);
-  return error;
 }

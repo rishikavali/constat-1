@@ -140,7 +140,7 @@ function IssueForm({ record, projectId, onClose }: { record?: SiteIssue; project
   const submitting = useRef(false);
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submitting.current) return;
+    if (submitting.current || entryWindow.locked) return;
     setError("");
     setTitleError("");
     if (!title.trim()) {
@@ -181,9 +181,10 @@ function IssueForm({ record, projectId, onClose }: { record?: SiteIssue; project
       {assignees.loading && <p className="hint" role="status">Loading eligible users…</p>}
       {assignees.error && <p className="hint" role="alert">Could not load eligible users. <button className="text-link" type="button" onClick={assignees.retry}>Retry</button></p>}
       <Field label="Target resolution date"><DateInput label="Target resolution date" value={target} onChange={setTarget} /></Field>
+      {entryWindow.locked && <p className="hint" role="status">{entryWindow.message}</p>}
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="form-actions"><ModalDismiss><Button type="button" variant="secondary" disabled={busy}>Cancel</Button></ModalDismiss>
-        <Button type="submit" disabled={busy}>{busy ? "Saving…" : record ? "Save changes" : "Report issue"}</Button></div>
+        <Button type="submit" disabled={busy || entryWindow.locked}>{busy ? "Saving…" : record ? "Save changes" : "Report issue"}</Button></div>
     </form>
   </Modal>;
 }

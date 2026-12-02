@@ -55,7 +55,7 @@ describe("Work Sheet identity and totals", () => {
     expect(rateFor(item.id, "tonnes")).toBe(0);
     expect(rateFor(item.id, "metres")).toBeUndefined();
   });
-  it("does not expose demo rate events to quantity-only employees or other sites", () => {
+  it("purges cached demo rates when the session becomes Employee, even with a legacy grant", () => {
     const repo = new Repository({ read: () => null, write: () => {} });
     let granted = false;
     let admin = true;
@@ -67,15 +67,16 @@ describe("Work Sheet identity and totals", () => {
     db.workItemRateEvents.push({ id: "local-rate", projectId: site, definitionId: item.id,
       unit: "m³", rate: 100, effectiveAt: stamp });
     repo.replace(db);
+    expect(repo.getSnapshot().workItemRateEvents.map(row => row.rate)).toEqual([100]);
     admin = false;
     repo.refreshAccess();
     expect(repo.getSnapshot().workItemRateEvents).toEqual([]);
     granted = true;
     repo.refreshAccess();
-    expect(repo.getSnapshot().workItemRateEvents.map(row => row.rate)).toEqual([100]);
-    granted = false;
-    repo.refreshAccess();
     expect(repo.getSnapshot().workItemRateEvents).toEqual([]);
+    admin = true;
+    repo.refreshAccess();
+    expect(repo.getSnapshot().workItemRateEvents.map(row => row.rate)).toEqual([100]);
   });
   it("uses active sidebar items for the period-independent overview count and sheet", () => {
     const repo = new Repository({ read: () => null, write: () => {} });

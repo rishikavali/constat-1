@@ -7,6 +7,7 @@ import {
   workspaceTrackingItems,
 } from "./tracking-workspace";
 import { isWorkItem } from "./work-sheet";
+import { workSheetDefinitions } from "./whole-work-sheet-access";
 import { employeeRegisters } from "./employee-register";
 
 // IDs, rather than editable names or fields, define the role of built-in metrics.
@@ -131,15 +132,14 @@ export type TrackingAccessItem = { id: string; label: string; members: { id: str
 export type TrackingAccessGroup = { id: string; name: string; items: TrackingAccessItem[] };
 
 export function trackingAccessGroups(db: Database, projectId: string): TrackingAccessGroup[] {
-  const workItems = workspaceTrackingItems(db, projectId).filter(item => item.group === "Daily Work" &&
-    item.id.startsWith("custom:") && db.customTrackingDefinitions.some(definition => definition.projectId === projectId &&
-      item.id === `custom:${definition.id}` && isWorkItem(definition)));
+  const workItems = workSheetDefinitions(db, projectId);
   return sidebarTrackingGroups(db, projectId, null, true).map(group => ({
     id: group.id, name: group.name,
     items: group.items.map(item => ({ id: item.id, label: item.label,
-      members: item.id === "stores" ? [{ id: "store-items", label: "Inventory" }, { id: "stores", label: "Daily usage" }]
-        : item.id === "work-log" && workItems.length ? [{ id: "work-log", label: `${item.label} overview` },
-          ...workItems.map(({ id, label }) => ({ id, label }))] : item.members,
+      members: item.id === "employees" ? employeeRegisters.map(({ id, heading }) => ({ id, label: heading }))
+        : item.id === "stores" ? [{ id: "store-items", label: "Inventory" }, { id: "stores", label: "Daily usage" }]
+        : item.id === "work-log" ? [{ id: "work-log", label: item.label },
+          ...workItems.map(definition => ({ id: `custom:${definition.id}`, label: definition.name }))] : item.members,
     })),
   }));
 }

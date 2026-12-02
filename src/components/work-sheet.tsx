@@ -54,9 +54,6 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
   const dropFilters = (...keys: string[]) => replaceRegisterQuery(query => keys.forEach(key => query.delete(key)));
   const historical = db.defaultTrackingEntries.filter(entry => entry.projectId === projectId && entry.metricId === "work-log");
   const canViewHistory = viewMetricIds === null || viewMetricIds.includes("work-log");
-  const canViewEarlierWork = viewMetricIds === null || viewMetricIds.includes("work");
-  const hasEarlierWork = db.workLogs.some(entry => entry.projectId === projectId) ||
-    db.defaultTrackingEntries.some(entry => entry.projectId === projectId && entry.metricId === "work");
   const isAdmin = role === "Super Admin";
   const canConfigure = isAdmin && !readOnly;
   const showItems = isAdmin && activeTab === "items";
@@ -151,7 +148,6 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
     {canViewHistory && historical.length > 0 && <div className="work-sheet-history-link">
       <button type="button" className="work-sheet-history-action" onClick={onOpenHistory}>Earlier dated sheets</button>
     </div>}
-    {canViewEarlierWork && hasEarlierWork && <div className="work-sheet-history-link"><Link href="/work">Earlier Daily Work records</Link></div>}
     </div>
     {isAdmin && <div role="tabpanel" id={`${tabId}-items-panel`} aria-labelledby={`${tabId}-items-tab`} hidden={!showItems}>
       {displayedItems.length ? <div className="panel table-panel record-table-frame work-sheet-items-table">

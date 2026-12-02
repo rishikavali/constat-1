@@ -3,9 +3,16 @@ export type Site = {
   name: string;
   companyName?: string;
   role?: "Super Admin" | "Co-admin" | "Employee";
+  canViewWorkValues?: boolean;
+  accessVersion?: string;
+  canViewStoresInventory?: boolean;
+  canCreateRecords?: boolean;
+  earliestRecordingDay?: string | null;
   earliestDay: string | null;
   readOnly: boolean;
 };
+
+export type SiteAccess = { site: Site; today: string };
 
 export type Workspace = {
   profile: { id: string; name: string; email: string };
@@ -40,6 +47,7 @@ export type Definition = { version: number; fields: Field[] };
 export type Metric = {
   id: string;
   name: string;
+  inventory?: boolean;
   screen: "attendance" | "reference" | "records" | "later" | MachineryRegister;
   definition: Definition;
   earlierDefinitions: Definition[];
@@ -54,9 +62,10 @@ export type RegisterRow = {
   id: string; title: string; cells: Record<string, string>; note?: string;
 };
 export type ReferenceRegister = {
+  managementPath?: string;
   sections: {
     id: string; heading?: string; columns: RegisterColumn[];
-    records: (RegisterRow & { addedOn?: string })[];
+    records: (RegisterRow & { addedOn?: string; savedFields?: { id: string; label: string; value: string; numeric?: boolean }[] })[];
   }[];
 };
 
@@ -65,6 +74,7 @@ export type MachineChoice = { id: string; name: string; type: string; meterUnit:
 export type MachineryRecord = {
   id: string;
   name: string;
+  date: string;
   recordedName?: string;
   type: string;
   quantity: number | null;
@@ -79,6 +89,7 @@ export type MachineryDay = {
   canAdd: boolean;
   notice?: string;
   records: MachineryRecord[];
+  next?: string;
 };
 export type MachineryForm = {
   id: string;
@@ -89,24 +100,29 @@ export type MachineryForm = {
   minimumDay: string | null;
   machineField: boolean;
   legacyDiesel?: boolean;
+  usageInput?: "meter" | "direct" | "none";
   machines: MachineChoice[];
   values: Record<string, string>;
   canEdit: boolean;
   notice?: string;
   savedUnit?: string;
+  photoSlots?: { id: DieselPhotoSlot; label: string; required: boolean }[];
+  attachments?: Attachment[];
   record?: MachineryRecord;
   details: { field: Field; value: string }[];
 };
-export type MachinerySave = { id: string; revision: string | null; version: number; values: Record<string, string> };
+export type MachinerySave = { id: string; revision: string | null; version: number; values: Record<string, string>; attachments?: AttachmentDraft[] };
 export type PreviousClosing = { date: string; closing: number; unit: string } | null;
 
 export type MaterialMovement = "Received" | "Consumed";
-export type EntryLink = { id?: string; metric: string; editing: boolean; saved?: boolean; afterSave?: string; movement?: MaterialMovement };
-export type RecordRow = RegisterRow & { metric: string; detail?: string; value?: string };
+export type HistoryRange = { from: string; to: string };
+export type EntryLink = { id?: string; date?: string; metric: string; editing: boolean; saved?: boolean; afterSave?: string; movement?: MaterialMovement };
+export type RecordRow = RegisterRow & { metric: string; date: string; detail?: string; value?: string };
 export type RecordsDay = {
   label: string;
   description?: string;
   records: RecordRow[];
+  next?: string;
   columns: RegisterColumn[];
   serial?: boolean;
   materialMovements?: boolean;
@@ -114,14 +130,15 @@ export type RecordsDay = {
   notice?: string;
   workItems?: { id: string; label: string; detail?: string }[];
 };
-export type Attachment = { id: string; caption: string; mime: "image/jpeg" | "application/pdf" };
+export type DieselPhotoSlot = "photo" | "billPhoto";
+export type Attachment = { id: string; caption: string; mime: "image/jpeg" | "application/pdf"; slot?: DieselPhotoSlot };
 export type JournalEntry = {
   id: string; date: string; works: string; remarks: string; photoCount: number;
   photo?: Attachment;
 };
 export type JournalPage = { entries: JournalEntry[]; before?: string };
 export type QuickRecordChoices = {
-  actions: { id: "attendance" | "work-log" | "daily-machinery-usage" | "diesel" | "accounts" | "issues"; label: string }[];
+  actions: { id: string; label: string }[];
   materials: { id: string; label: string }[];
 };
 export type AttachmentDraft = Attachment & { base64?: string };
@@ -144,13 +161,18 @@ export type DailyActivity = {
     labour?: number | null;
     attendanceWritable: boolean;
   };
-  work?: { id: string; label: string; quantity: number; unit: string }[];
+  work?: { id: string; itemId?: string; label: string; quantity: number; unit: string }[];
+  workWritable?: boolean;
   machinery?: {
+    label?: string;
     recorded: boolean;
+    writable?: boolean;
     rows: { id: string; name: string; type: string; quantity: number; unit: string }[];
   };
   diary?: Omit<JournalEntry, "date"> | null;
+  diaryWritable?: boolean;
   recordingLinks?: { id: string; label: string }[];
+  quickActions?: QuickRecordChoices["actions"];
 };
 
 export type AttendanceStatus = "present" | "absent";

@@ -1,8 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { AccessibilityInfo, Keyboard, Platform, type ScrollView, type TextInput, View } from "react-native";
-import { Check, X } from "lucide-react-native";
+import { AccessibilityInfo, Keyboard, type ScrollView, type TextInput, View } from "react-native";
+import { Check } from "lucide-react-native";
 import type { Field } from "../shared/contracts";
-import { trackingRegisterIcon } from "./tracking-icons";
 import { Button, Copy, DockSpace, Group, Page, Title, ui, useTheme } from "./ui";
 
 type Anchor = ComponentRef<typeof View>;
@@ -16,7 +15,6 @@ type Navigation = {
   textBlurred: (id: string) => void;
 };
 const EntryNavigation = createContext<Navigation | null>(null);
-const sheetInset = 12;
 
 function useEntryField(id: string) {
   const navigation = useContext(EntryNavigation);
@@ -40,12 +38,21 @@ export function EntryControl({ id, children }: { id: string; children: (field: R
   return children(useEntryField(id));
 }
 
-export function EntryPage({ children, footer, fields, error, errorField = error?.field, heading, metric, siteName, close }: {
+export function EntryTop({ title, close }: { title?: string; close?: () => void }) {
+  return <View style={{ paddingTop: 2, paddingHorizontal: 16 }}>
+    <View style={[ui.row, { minHeight: 44 }]}>
+      {close && <Button testID="entry-cancel" label="Cancel" kind="text" leading onPress={close} />}
+      {title && <View style={{ flex: 1, alignItems: "center" }}><Copy>{title}</Copy></View>}
+      {close && <View style={{ width: 55 }} />}
+    </View>
+  </View>;
+}
+
+export function EntryPage({ children, footer, fields, error, errorField = error?.field, heading, contextTitle, siteName, close }: {
   children: ReactNode; footer: ReactNode; fields: readonly Field[];
   error?: { message: string; field?: string }; errorField?: string;
-  heading?: string; metric?: string; siteName?: string; close?: () => void;
+  heading?: string; contextTitle?: string; siteName?: string; close?: () => void;
 }) {
-  const color = useTheme();
   const anchors = useRef(new Map<string, Anchor>());
   const controls = useRef(new Map<string, Control>());
   const bindAnchor = useCallback((id: string, view: Anchor | null) => {
@@ -96,36 +103,24 @@ export function EntryPage({ children, footer, fields, error, errorField = error?
     return () => { cancelAnimationFrame(frame); shown?.remove(); };
   }, [error, errorField, reveal, textError]);
 
-  const header = heading && <View style={{ paddingTop: 8, paddingBottom: 3, paddingHorizontal: 16, gap: 6 }}>
-    <View aria-hidden style={{ width: 35, height: 4, borderRadius: 2, backgroundColor: color.frame, alignSelf: "center" }} />
-    <View style={[ui.between, { alignItems: "flex-start" }]}>
-      <View style={[ui.fill, { gap: 2 }]}>
-        <Title icon={metric ? trackingRegisterIcon(metric) : undefined}>{heading}</Title>
-        {siteName && <Copy tone="muted" small>{siteName}</Copy>}
-      </View>
-      {close && <Button testID="entry-cancel" accessibilityLabel="Close entry" icon={X} pill onPress={close} />}
-    </View>
-  </View>;
-  const page = <Page header={header} footer={footer} scrollRef={scroll} scrollEventThrottle={16}
-    keyboardOffset={heading && Platform.OS === "android" ? sheetInset : 0}
-    contentContainerStyle={heading ? { paddingTop: 8 } : undefined}
+  const page = <Page header={heading && <EntryTop title={contextTitle} close={close} />} footer={footer} scrollRef={scroll} scrollEventThrottle={16}
+    contentContainerStyle={heading ? { paddingTop: 0, gap: 12 } : undefined}
     onScroll={event => { viewport.current.offset = event.nativeEvent.contentOffset.y; }}
     onLayout={event => {
       viewport.current.height = event.nativeEvent.layout.height;
       const target = focused.current ?? errorField;
       if (target) reveal(target, target === errorField);
     }}>
+    {heading && <View style={{ gap: 2 }}><Title>{heading}</Title>
+      {siteName && <Copy tone="muted">{siteName}</Copy>}
+    </View>}
     {children}
   </Page>;
   return <EntryNavigation.Provider value={{ bindAnchor, bindControl, focus, textFields,
     textFocused: id => { focused.current = id; reveal(id, id === errorField); },
     textBlurred: id => { if (focused.current === id) focused.current = null; },
   }}>
-    <DockSpace.Provider value={0}>
-      {heading ? <View style={[ui.fill, { backgroundColor: color.backdrop, paddingTop: sheetInset }]}>
-        <View style={[ui.fill, { borderTopLeftRadius: 25, borderTopRightRadius: 25, overflow: "hidden" }]}>{page}</View>
-      </View> : page}
-    </DockSpace.Provider>
+    <DockSpace.Provider value={0}>{page}</DockSpace.Provider>
   </EntryNavigation.Provider>;
 }
 

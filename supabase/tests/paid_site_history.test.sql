@@ -77,7 +77,7 @@ do $$ declare site uuid:=current_setting('fixture.site')::uuid; status jsonb:=pu
  perform pg_temp.assert(exists(select 1 from storage.objects where name=current_setting('fixture.org')||'/'||site||'/issues/'||current_setting('fixture.custom')||'/photo.jpg'),'historical attachments readable');
  perform pg_temp.denied(format('update public.labour_attendance set labour_count=1 where id=%L',current_setting('fixture.labour')));
  perform pg_temp.denied(format('update public.custom_tracking_entries set parameter_values=''{}'' where id=%L',current_setting('fixture.custom')));
- perform pg_temp.denied(format('select public.save_technical_attendance_day(%L,current_date,''[]'')',site));
+ perform pg_temp.denied(format('select public.save_web_technical_attendance_day(%L,current_date,repeat(''0'',64),gen_random_uuid(),''[]'')',site));
  perform pg_temp.denied(format('insert into public.technical_employees(project_id,organization_id,name,designation,employee_code) values(%L,%L,''Denied'',''Engineer'',''denied'')',site,current_setting('fixture.org')));
  update public.technical_employees set name='Forbidden' where id=current_setting('fixture.employee_record')::uuid;
  if found then raise exception 'FAIL: expired master edit accepted';end if;

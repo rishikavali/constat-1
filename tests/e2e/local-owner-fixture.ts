@@ -61,6 +61,6 @@ export async function createLocalOwnerFixture(page: Page, label: string, credent
   await page.getByRole("textbox", { name: /Email Address/ }).fill(email);
   await page.locator('input[name="password"]').fill(password);
   await page.getByRole("button", { name: "Login", exact: true }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/(?:dashboard|on-site)(?:\?|$)/);
   return { admin, email, password, organizationId, ownerId, siteId: site.data!.id };
 }

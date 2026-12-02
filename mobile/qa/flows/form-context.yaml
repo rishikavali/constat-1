@@ -29,7 +29,8 @@ name: Preserve register search and drafts while navigating sheets
 - takeScreenshot: retained-form
 - tapOn:
     id: entry-cancel
-- tapOn: Discard
+- tapOn:
+    id: draft-discard-and-leave
 - assertVisible: No matching records.
 - assertVisible: Tractor
 - tapOn:

@@ -47,16 +47,6 @@ export function SiteReports({ projectId }: { projectId: string }) {
 }
 
 function SelectedReport({ option, projectId }: { option: SiteReportOption; projectId: string }) {
-  const { mode, cloudDailyWork, refreshDailyWork, selection } = useStore();
-  if (mode === "supabase" && ["work", "work-activity-types"].includes(option.id)) {
-    if (cloudDailyWork.projectId !== projectId || cloudDailyWork.organizationId !== selection.companyId || cloudDailyWork.loading)
-      return <p className="hint" role="status">Loading earlier work records…</p>;
-    if (cloudDailyWork.error)
-      return <div className="error-message" role="alert">
-        <p>{cloudDailyWork.error}</p>
-        <Button variant="secondary" onClick={refreshDailyWork}>Retry work records</Button>
-      </div>;
-  }
   return option.id === "store-usage"
     ? <StoreUsageReport option={option} projectId={projectId} />
     : <ReportConfiguration option={option} projectId={projectId} />;
@@ -88,7 +78,7 @@ function ReportConfiguration({ option, projectId, storeItems }: {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
   const activeExport = useRef<AbortController | null>(null);
-  useEffect(() => () => activeExport.current?.abort(), []);
+  useEffect(() => () => activeExport.current?.abort(), [projectId, canViewSummaries, canViewWorkValues]);
   const needsRoster = option.id === "attendance" && viewIds !== null &&
     !(viewIds.includes("employees") && viewIds.includes("non-technical-employees"));
   const roster = useAttendanceRoster(projectId, needsRoster);
@@ -147,7 +137,7 @@ function ReportConfiguration({ option, projectId, storeItems }: {
       printWindow?.close();
       if (!signal.aborted) setExportError(error instanceof Error ? error.message : "Could not export the report.");
     } finally {
-      if (!signal.aborted) setExporting(false);
+      setExporting(false);
       activeExport.current = null;
     }
   }

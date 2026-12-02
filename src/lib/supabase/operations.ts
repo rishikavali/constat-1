@@ -407,6 +407,55 @@ function commonInsert(record: { id: string; projectId: string }, organizationId:
   };
 }
 
+function accountFields(value: RecordFor<"accounts">) {
+  return {
+    record_date: value.date,
+    entry_type: databaseAccountType[value.type],
+    category_id: optional(value.categoryId),
+    description: value.description.trim(),
+    amount: value.amount,
+    payment_mode: value.paymentMode ? databasePaymentMode[value.paymentMode] : null,
+    party: optional(value.party),
+    reference: optional(value.reference),
+    photo: optional(value.photo),
+    notes: optional(value.notes),
+  };
+}
+
+export class UnconfirmedExpenseSave extends Error {}
+
+export async function saveNewCloudExpense(
+  supabase: Client, expense: RecordFor<"accounts">, organizationId: string, retry: boolean,
+) {
+  const fields = { ...commonInsert(expense, organizationId), ...accountFields(expense) };
+  if (retry) {
+    const { data: saved, error } = await supabase.from("account_entries").select("*")
+      .eq("id", expense.id).eq("organization_id", organizationId).eq("project_id", expense.projectId).maybeSingle();
+    if (error) throw new UnconfirmedExpenseSave("Could not check whether this expense was saved. Try again.");
+    if (saved) {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) throw new UnconfirmedExpenseSave("Could not verify the signed-in account. Try again.");
+      // account_entries.amount stores six decimal places.
+      const amount = Number(fields.amount.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 6 }));
+      const expected = { ...fields, amount, created_by: user.id };
+      const keys = Object.keys(expected) as (keyof typeof expected)[];
+      if (!keys.every(key => saved[key] === expected[key])) {
+        throw new UnconfirmedExpenseSave("The saved expense differs from this draft. Review it in Daily Expenses before making any changes.");
+      }
+      return accountFromRow(saved);
+    }
+  }
+
+  const result = await supabase.from("account_entries").insert({ ...fields, entry_number: "AUTO" }).select("*").single();
+  if (result.error && result.status >= 400 && result.status < 500 && result.status !== 408 && result.error.code !== "23505") {
+    throw result.error;
+  }
+  if (result.error || !result.data) {
+    throw new UnconfirmedExpenseSave("Could not confirm the expense was saved. Select Save expense to check and retry.");
+  }
+  return accountFromRow(result.data);
+}
+
 export function versionedEntryFromRow(row: Tables["default_tracking_entries"]["Row"]) {
  return versionedTrackingEntrySchema.parse({id:row.id,projectId:row.project_id,metricId:row.metric_id,definition:row.definition,values:row.field_values,date:row.record_date,workTypeId:row.work_type_id??undefined,workSheetId:row.work_sheet_id??undefined,diaryPhotos:row.metric_id==="daily-work-notes"?row.diary_photos:undefined,meterUnit:row.meter_unit??undefined,...timestamps(row)});
 }
@@ -592,16 +641,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
         ...commonInsert(value, organizationId),
         ...(value.trackingValues?{tracking_values:value.trackingValues}:{}),
         ...(!exists ? { entry_number: "AUTO" } : {}),
-        record_date: value.date,
-        entry_type: databaseAccountType[value.type],
-        category_id: optional(value.categoryId),
-        description: value.description.trim(),
-        amount: value.amount,
-        payment_mode: value.paymentMode ? databasePaymentMode[value.paymentMode] : null,
-        party: optional(value.party),
-        reference: optional(value.reference),
-        photo: optional(value.photo),
-        notes: optional(value.notes),
+        ...accountFields(value),
       };
       const query = exists
         ? supabase.from("account_entries").update(payload).eq("id", value.id)
@@ -733,6 +773,14 @@ export async function deleteCloudRecord(
 ) {
   if (collection === "customTrackingEntries" || collection === "trackingWorkspaces")
     throw new Error("Custom Tracking history cannot be deleted.");
+  if (collection === "attendance") {
+    const { error } = await supabase.rpc("delete_technical_attendance_mark", {
+      target_project_id: projectId,
+      target_record_id: id,
+    });
+    if (error) throw error;
+    return;
+  }
   if (collection === "defaultTrackingEntries") {
     if (metricId !== MACHINERY_USAGE_METRIC && metricId !== "daily-work-notes" && metricId !== "stores" && metricId !== "attendance")
       throw new Error("This tracking record cannot be deleted.");

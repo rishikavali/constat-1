@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ResourceCache } from "../src/resource-cache";
+import { canShowWorkValues, removeHiddenWorkValues } from "../src/work-value-access";
 
 const north = "/v1/sites/north/records?date=2026-11-26&metric=issues&id=1";
 const south = north.replace("/north/", "/south/");
@@ -43,7 +44,7 @@ test("a refresh keeps visible data and an invalidated response cannot fill the c
   const offline = cache.read(north, true);
   requests[2].reject(new Error("offline"));
   await assert.rejects(offline, /offline/);
-  assert.deepEqual(cache.snapshot(north), { data: { count: 1 } });
+  assert.deepEqual(cache.snapshot(north), { data: { count: 1 }, error: "offline" });
   unsubscribe();
 });
 
@@ -65,4 +66,30 @@ test("access denial and session clear cannot revive an in-flight result", async 
   assert.deepEqual(cache.snapshot(north), {});
   assert.deepEqual(cache.snapshot(south), {});
   unsubscribe();
+});
+
+test("processing an Employee role purges the work value cache without losing quantities or expenses", async () => {
+  const work = "/v1/sites/north/records/entry?metric=custom%3Awork-item";
+  const expense = "/v1/sites/north/records/entry?metric=accounts";
+  const quantity = { values: { work_sheet_quantity: "2" } };
+  const valued = { ...quantity, individualValue: { rate: 25, value: 50, unit: "m³" } };
+  const bill = { values: { amount: "200" } };
+  const access = new Set(["north"]);
+  let respond!: (data: unknown) => void;
+  const cache = new ResourceCache(async path => {
+    const data = await new Promise(resolve => { respond = resolve; });
+    return removeHiddenWorkValues(path, data, access);
+  });
+  cache.prime(work, valued);
+  cache.prime(expense, bill);
+  const pending = cache.read(work, true);
+  assert.equal(canShowWorkValues({ id: "north", name: "QA", earliestDay: null, readOnly: false,
+    role: "Employee", canViewWorkValues: true }), false);
+  access.clear();
+  cache.updateData((path, data) => removeHiddenWorkValues(path, data, access));
+  assert.deepEqual(cache.snapshot(work).data, quantity);
+  assert.deepEqual(cache.snapshot(expense).data, bill);
+  respond(valued);
+  assert.deepEqual(await pending, quantity);
+  assert.deepEqual(cache.snapshot(work).data, quantity);
 });
