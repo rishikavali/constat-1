@@ -7,11 +7,13 @@ import { resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { promisify } from "node:util";
 const [run, website, mobile] = process.argv.slice(2).map(path => resolve(path));
+/* eslint-disable @typescript-eslint/no-require-imports -- Resolve dependencies and TypeScript entry points from the isolated QA worktrees at runtime. */
 const { chromium, expect } = require(resolve(website, "node_modules/@playwright/test"));
 const { createClient } = require(resolve(mobile, "node_modules/@supabase/supabase-js"));
 const { kolkataDay } = require(resolve(mobile, "src/lib/dashboard-date-range.ts"));
 const { createMobileApi } = require(resolve(mobile, "mobile/server/node-api.ts"));
 const { MobileSessions } = require(resolve(mobile, "mobile/server/sessions.ts"));
+/* eslint-enable @typescript-eslint/no-require-imports */
 const device = process.env.EXPENSE_QA_SIMULATOR!;
 const axe = process.env.EXPENSE_QA_AXE ?? "/private/tmp/constat-native-qa/tools/axe/axe";
 const stack = JSON.parse(readFileSync(resolve(run, "stack.private.json"), "utf8"));
