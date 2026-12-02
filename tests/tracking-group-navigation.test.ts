@@ -9,16 +9,20 @@ import {
   builtInMetricRoles,
   hasActivitySummary,
   trackingAccessGroups,
+  sidebarTrackingGroups,
   trackingGroupHref,
   trackingGroupIdFromPath,
   trackingMetricRole,
   visibleTrackingGroups,
 } from "@/lib/tracking-group-navigation";
+import { WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
 import { trackingItems } from "@/lib/tracking-workspace";
 
 const state = vi.hoisted(() => ({
   db: null as unknown as ReturnType<typeof createSeed>,
   role: "Super Admin",
+  canViewSummaries: true,
+  summaryAccess: "allowed",
   trackingMetricIds: null as string[] | null,
   ready: true,
   error: "",
@@ -101,7 +105,7 @@ describe("tracking group main pages", () => {
     for (const group of navigation()) {
       expect(html).toContain(`href="${group.href}"`);
       expect(html).toContain(
-        `aria-label="${group.id === "Materials" ? "Collapse" : "Expand"} ${group.name}"`,
+        `aria-label="Expand ${group.name}"`,
       );
     }
     expect(html).toContain('href="/cement"');
@@ -151,7 +155,7 @@ describe("tracking group main pages", () => {
     ]);
     expect(group.href).toBe("/tracking-groups/blasting");
     expect(renderGroup("blasting")).toContain(
-      'href="/custom-tracking/drilling"',
+      'href="/custom-tracking/drilling?period=Today&amp;reportSite=project-demo"',
     );
     expect(renderGroup("blasting")).toContain("Excavation");
     expect(renderGroup("Materials")).not.toContain("Bag stock");
@@ -174,8 +178,8 @@ describe("tracking group main pages", () => {
     ];
     expect(navigation().map((group) => group.id)).toEqual(["Materials"]);
     const html = renderGroup("Materials");
-    expect(html).toContain('href="/cement"');
-    expect(html).not.toContain('href="/steel"');
+    expect(html).toContain('href="/cement?period=Today&amp;reportSite=project-demo"');
+    expect(html).not.toMatch(/href="\/steel[?"]/);
     expect(html).not.toContain("Manage Metrics");
     for (const id of ["Machinery", "Accounts", "unknown"])
       expect(renderGroup(id)).toContain("Tracking group unavailable");
@@ -199,49 +203,60 @@ describe("tracking group main pages", () => {
     expect(state.db).toEqual(before);
   });
 
-  it("mirrors the selected site's configured sidebar groups and Daily Work activities in the access editor", () => {
+  it("uses exactly the sidebar groups and metrics, with work items represented by Work Sheet", () => {
     const db = state.db;
     const stamp = "2026-10-16T06:00:00Z";
     db.customTrackingDefinitions.push({
-      id: "foundation-work",
-      projectId: site,
-      name: "Foundation pour",
-      description: "",
-      status: "Active",
-      dataType: "number",
-      unit: "m³",
-      showOnDashboard: false,
-      createdAt: stamp,
-      updatedAt: stamp,
+      id: "foundation-work", projectId: site, name: "Foundation pour", description: "",
+      status: "Active", dataType: "number", unit: "m³", showOnDashboard: false,
+      createdAt: stamp, updatedAt: stamp,
+      parameters: [
+        { id: WORK_QUANTITY, name: "Quantity", dataType: "number", unit: "m³", required: true, showOnDashboard: false },
+        { id: WORK_REMARKS, name: "Remarks", dataType: "text", unit: "", required: false, showOnDashboard: false },
+        { id: WORK_REMOVED, name: "Removed", dataType: "yes_no", unit: "", required: false, showOnDashboard: false },
+      ],
     });
     db.trackingWorkspaces = [{
       ...siteTrackingWorkspace(db, site),
       groups: [{ id: "site-quality", name: "Site quality", description: "" }],
       customItems: [{ definitionId: "foundation-work", group: "Daily Work" }],
-      defaultMetricOverrides: [{
-        ...defaultMetricConfiguration(db, site, "cement"),
-        name: "Site binder",
-        group: "site-quality",
-      }],
+      defaultMetricOverrides: [{ ...defaultMetricConfiguration(db, site, "cement"), name: "Site binder", group: "site-quality" }],
+      hiddenItems: ["diesel"],
     }];
+    const before = structuredClone(db);
     const groups = trackingAccessGroups(db, site);
-    expect(groups.map(({ id, name }) => [id, name])).toEqual(
-      navigation().map(({ id, name }) => [id, name]),
-    );
-    expect(groups.find((group) => group.id === "Daily Work")?.items).toEqual([
-      { id: "work-log", label: "Work Sheet" },
-      { id: "daily-work-notes", label: "Work Diary" },
-      { id: "custom:foundation-work", label: "Foundation pour" },
-      { id: "work", label: "Earlier Daily Work records" },
+    const outline = (rows: typeof groups) => rows.map(({ id, name, items }) => ({ id, name, items: items.map(({ id, label }) => ({ id, label })) }));
+    expect(outline(groups)).toEqual(outline(sidebarTrackingGroups(db, site, null, true)));
+    expect(groups.find(group => group.id === "Daily Work")?.items.map(item => item.label)).toEqual(["Work Sheet", "Work Diary"]);
+    expect(groups.find(group => group.id === "Daily Work")?.items[0].members).toEqual([
+      { id: "work-log", label: "Work Sheet" }, { id: "custom:foundation-work", label: "Foundation pour" },
     ]);
-    expect(groups.find((group) => group.id === "site-quality")?.items).toEqual([
-      { id: "cement", label: "Site binder" },
-    ]);
-    expect(groups.find((group) => group.id === "Materials")?.items.some(
-      (item) => item.id === "cement",
-    )).toBe(false);
-    db.trackingWorkspaces[0].customItems = [];
-    expect(trackingAccessGroups(db, site).find((group) => group.id === "Daily Work")?.items).toEqual([{ id: "work-log", label: "Work Sheet" }, { id: "daily-work-notes", label: "Work Diary" }, { id: "work", label: "Earlier Daily Work records" }]);
-    expect(trackingAccessGroups(db, "other-site").some((group) => group.id === "site-quality")).toBe(false);
+    expect(groups.find(group => group.id === "Attendance")?.items.map(item => item.label)).toEqual(["Employees", "Daily Attendance", "Labour Count / Day"]);
+    expect(groups.find(group => group.id === "Attendance")?.items[0].members.map(item => item.id)).toEqual(["employees", "non-technical-employees"]);
+    expect(groups.find(group => group.id === "Site Operations")?.items[0].members.map(item => item.id)).toEqual(["store-items", "stores"]);
+    expect(groups.find(group => group.id === "site-quality")?.items[0]).toMatchObject({ id: "cement", label: "Site binder" });
+    expect(groups.flatMap(group => group.items).some(item => item.id === "diesel")).toBe(false);
+    expect(groups.some(group => group.id === "earlier:work")).toBe(false);
+    expect(trackingAccessGroups(db, "other-site").some(group => group.id === "site-quality")).toBe(false);
+    expect(db).toEqual(before);
+    db.trackingWorkspaces[0].customItems[0].hidden = true;
+    expect(trackingAccessGroups(db, site).find(group => group.id === "Daily Work")?.items[0].members.map(item => item.id)).toEqual(["work-log", "custom:foundation-work"]);
+  });
+
+  it("keeps Employees reachable with either category grant, without duplicating navigation", () => {
+    for (const grants of [["employees"], ["non-technical-employees"], ["employees", "non-technical-employees"]]) {
+      const groups = sidebarTrackingGroups(state.db, site, grants, false);
+      const employees = groups.flatMap(group => group.items).filter(item => item.href === "/employees");
+      expect(employees).toHaveLength(1);
+      expect(employees[0].label).toBe("Employees");
+      expect(employees[0].members.map(item => item.id)).toEqual(grants);
+    }
+  });
+
+  it("includes both Employees grants in the editor when the sidebar hides one category", () => {
+    const db = state.db;
+    db.trackingWorkspaces = [{ ...siteTrackingWorkspace(db, site), hiddenItems: ["employees"] }];
+    const employees = trackingAccessGroups(db, site).flatMap(group => group.items).find(item => item.id === "employees");
+    expect(employees?.members.map(item => item.id)).toEqual(["employees", "non-technical-employees"]);
   });
 });

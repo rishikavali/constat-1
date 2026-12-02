@@ -248,6 +248,29 @@ describe("Test Mode checkout route boundaries", () => {
     expect(mocks.create).toHaveBeenCalledTimes(1);
   });
 
+  it("resumes an interrupted replacement checkout in another session using its existing subscription", async () => {
+    const successor = { ...fixture.link, id: "00000000-0000-4000-8000-000000000005",
+      replaces_link_id: fixture.link.id, subscription_id: "sub_Replacement" };
+    mocks.reserve.mockResolvedValue({ created: false, link: successor });
+    mocks.subscription.mockResolvedValue({ ...fixture.subscription, id: "sub_Replacement",
+      status: "created", notes: subscriptionNotes(successor) });
+    for (const response of [await start(request()), await start(request())]) {
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ subscriptionId: "sub_Replacement", amountPaise: 299900 });
+      expect(response.cookies.get(`${TEST_INTENT_COOKIE}_sub_Replacement`)).toBeDefined();
+    }
+    expect(mocks.reserve).toHaveBeenCalledTimes(2);
+    expect(mocks.replace).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.bind).not.toHaveBeenCalled();
+    mocks.subscription.mockResolvedValue({ ...fixture.subscription, id: "sub_Replacement",
+      status: "authenticated", notes: subscriptionNotes(successor) });
+    const processing = await start(request());
+    expect(processing.status).toBe(409);
+    expect(await processing.json()).toMatchObject({ error: expect.stringContaining("Refresh payment status") });
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
   it("rejects foreign replacement selection and a halted mandate before reserving or charging", async () => {
     mocks.get.mockResolvedValueOnce({ ...fixture.link, organization_id: "00000000-0000-4000-8000-000000000099" });
     expect((await start(request({ organizationId, projectId, replaceLinkId: fixture.link.id }))).status).toBe(409);

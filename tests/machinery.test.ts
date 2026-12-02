@@ -74,6 +74,7 @@ describe("Supabase machinery mapping", () => {
 
   it("turns database permission and history errors into actionable feedback", () => {
     expect(machineryErrorMessage({ code: "42501" })).toMatch(/permission/);
+    expect(machineryErrorMessage({ code: "42501", message: "This site is read-only. Renew verified paid access to resume tracking." })).toMatch(/read-only/);
     expect(machineryErrorMessage({ code: "23503" })).toMatch(/inactive/);
   });
 

@@ -12,7 +12,7 @@ import {
   type DefaultMetricId,
 } from "@/lib/default-tracking";
 import { trackingConsequences } from "@/lib/versioned-tracking";
-import { trackingMetricRole } from "@/lib/tracking-group-navigation";
+import { trackingMetricRoleLabel } from "@/lib/tracking-group-navigation";
 import { useStore } from "./store";
 import { Button, Field, Modal, ModalDismiss } from "./ui";
 import { invalidTrackingField, MetricParametersEditor } from "./tracking-parameters";
@@ -89,7 +89,7 @@ export function DefaultMetricEditor({
       open
       onClose={onClose}
       title={config.name}
-      description={`${workspaceTrackingGroups(settings).find(group => group.id === config.group)?.name ?? config.group} · ${trackingMetricRole(db, projectId, id) === "register" ? "List" : "Activity"}`}
+      description={`${workspaceTrackingGroups(settings).find(group => group.id === config.group)?.name ?? config.group} · ${trackingMetricRoleLabel(db, projectId, id)}`}
     >
       <form className="metric-configuration-form" onSubmit={submit} noValidate>
         <div className="metric-configuration-scroll">

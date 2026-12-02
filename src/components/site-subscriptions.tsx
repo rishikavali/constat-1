@@ -10,11 +10,12 @@ import { DeleteSiteButton } from "./delete-site";
 import { SiteReadOnlyContext } from "./site-read-only";
 import { RazorpayTestCheckout, useSiteCheckout } from "./razorpay-test-checkout";
 import { billingUiMode, billingCheckoutVisible } from "@/lib/billing-mode";
+import { SITE_MONTHLY_PRICE_LABEL } from "@/lib/company-billing";
 import { billingDate, siteBillingDisplay, type SubscriptionDetails } from "@/lib/site-billing-display";
 import { PaymentMethod, usePaymentMethod } from "./payment-method";
 import { SiteBillingSummary, SiteStatusBadge } from "./site-billing-summary";
 import { useSubscriptionDetails } from "./use-subscription-details";
-import { renewalState, replacementRestriction, prepaidCoverageMessage, type SiteRenewalState } from "@/lib/site-renewal";
+import { renewalState, replacementRestriction, prepaidCoverageMessage, stalledRenewalEligible, type SiteRenewalState } from "@/lib/site-renewal";
 
 type State = { status: string; effective_slots: number; period_end: string | null; subscription_status: string | null; requires_payment: boolean };
 type Management = SubscriptionDetails;
@@ -46,7 +47,9 @@ export function SiteSubscription({ organizationId, project, actions, onPaid, tab
     return () => window.clearTimeout(timer);
   }, [state, checkedAt]);
   const replacementBlocked = access?.projectId === project.id ? replacementRestriction(access) : "Checking current site access before renewal…";
-  const checkout = useSiteCheckout({ organizationId, projectId: project.id, siteCount: 1,
+  const canContinuePayment = !!state?.requires_payment && state.status !== "paid" && !deleting &&
+    !replacementBlocked && management?.subscriptionStatus === "created" && billingCheckoutVisible;
+  const checkout = useSiteCheckout({ organizationId, projectId: project.id, siteName: project.name, siteCount: 1,
     disabled: busy, onBusyChange: setBusy, replaceLinkId: confirmReplace ? management?.replacementLinkId ?? undefined : undefined });
   useEffect(() => {
     if (state && verifiedSitePayment(state)) onPaid?.(project.id);
@@ -87,10 +90,10 @@ export function SiteSubscription({ organizationId, project, actions, onPaid, tab
     try {
       const response = await fetch(`/api/razorpay/${billingUiMode}-site-management`, { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ organizationId, projectId: project.id, action: "recover" }) });
-      const data: Management & { error?: string } = await response.json();
+      const data: Management & { error?: string; verified?: number } = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Subscription could not be checked.");
       setMessage(data.result === "checked"
-        ? `Payment status refreshed. ${data.more ? "Another refresh is needed to finish checking." : "No new payment was made."}`
+        ? `Payment status refreshed. ${data.more ? "Another refresh is needed to finish checking." : "Existing provider invoices were checked; no payment was initiated."}`
         : data.result === "in_progress" ? "Another check is running. Try again shortly." : "No linked subscription yet. This site remains pending.");
       await provider.refresh();
       setRetry(n => n + 1);
@@ -98,6 +101,9 @@ export function SiteSubscription({ organizationId, project, actions, onPaid, tab
     finally { reconciling.current = false; setBusy(false); }
   }
   const display = access ? siteBillingDisplay(access, management, checkedAt) : null;
+  const paymentMethodNeedsRefresh = !!paymentMethod.error ||
+    ["open", "pending", "review"].includes(paymentMethod.details?.result ?? "") ||
+    !!paymentMethod.details?.restriction;
   const summary = error || accessError ? <p role="alert">Site status could not be checked. <Button onClick={() => setRetry(n => n + 1)}>Try again</Button></p>
     : display ? <SiteBillingSummary display={display} /> : <p role="status">Checking subscription…</p>;
   const rowStatus = error || accessError ? summary
@@ -108,15 +114,39 @@ export function SiteSubscription({ organizationId, project, actions, onPaid, tab
     if (reconciling.current) return;
     setBusy(true);
     try {
-      await fetch(`/api/razorpay/${billingUiMode}-entitlement`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ organizationId, projectId: project.id }) });
+      const response = await fetch(`/api/razorpay/${billingUiMode}-entitlement`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ organizationId, projectId: project.id }) });
+      if (!response.ok) throw new Error("Signed payment evidence could not be checked.");
     } catch {
       setMessage("Payment status could not be refreshed. Please try again.");
       return;
     } finally { setBusy(false); }
     await recoverPayment();
+    await paymentMethod.refresh();
+  }
+  async function prepareRenewal() {
+    if (busy || reconciling.current) return;
+    reconciling.current = true; setBusy(true); setMessage("");
+    try {
+      const response = await fetch(`/api/razorpay/${billingUiMode}-site-management`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ organizationId, projectId: project.id, action: "prepare_renewal" }) });
+      const data: { result?: string; error?: string } = await response.json();
+      if (!response.ok) throw new Error(data.error || "The old subscription could not be resolved. No new checkout was started.");
+      setMessage(data.result === "payment_reconciled"
+        ? "A verified payment was found. Site access is being refreshed; no new subscription was started."
+        : data.result === "check_pending" ? "Payment history is still being checked. Refresh status before trying again."
+        : data.result === "accepted" || data.result === "already_ended"
+          ? "The old subscription is ending. Refresh payment status; Renew site will become available after Razorpay confirms it has ended."
+          : data.result === "already_requested"
+            ? "A prior cancellation request is still in its review window. Wait one minute from that request, then refresh status before retrying. No new checkout was started."
+            : "The old subscription needs review before renewal. No new checkout was started.");
+      await provider.refresh(); setRetry(n => n + 1);
+    } catch (e) { setMessage(e instanceof Error ? e.message : "The old subscription could not be resolved. No new checkout was started."); }
+    finally { reconciling.current = false; setBusy(false); }
   }
   const statusView = <div className="site-subscription-summary">{rowStatus}{statusNote}</div>;
   const actionsView = <div className="site-row-actions">
+      {display?.label === "Expired — read-only" && <Button type="button" variant="secondary" disabled={busy || !!error || accessError || deleting}
+        onClick={() => { setOpen(true); setMessage(""); void provider.refresh(); }}>Review renewal</Button>}
       <SiteReadOnlyContext.Provider value={deleting || !state || !!error || state.requires_payment &&
         !(state.status === "paid" && !!state.period_end && Date.parse(state.period_end) > checkedAt)}>
         <SiteActionMenu name={project.name}>
@@ -130,28 +160,53 @@ export function SiteSubscription({ organizationId, project, actions, onPaid, tab
   const managementDialog = <Modal open={open} onClose={() => { if (!busy) setOpen(false); }} title={`Subscription — ${project.name}`} description="Manage this site's subscription. Other sites are unaffected.">
       <div className="site-subscription-options">
         {summary}
-        {access && <p><strong>{access.requiresPayment ? "Monthly · ₹2,999 per site, including GST" : "Free site"}</strong></p>}
+        {access && <p><strong>{access.requiresPayment ? SITE_MONTHLY_PRICE_LABEL : "Free site"}</strong></p>}
         {display?.nextPayment && display.accessEnd && <p>Paid access until {billingDate(display.accessEnd)}.</p>}
         {access && prepaidCoverageMessage(access) && <p>{prepaidCoverageMessage(access)}</p>}
         {provider.error && <p role="alert">Renewal details could not be loaded. Your access status is shown above.</p>}
         {message && <p role="status">{message}</p>}
-        {state?.requires_payment && <PaymentMethod controller={paymentMethod} />}
         {access?.accessReason === "refund_review" && <Link href="/policies/support">Contact support</Link>}
         {state && !error && <>
-          {(display?.refreshUseful || provider.error || accessError) && <Button type="button" variant="secondary" disabled={busy} onClick={() => void refreshPayment()}>Refresh payment status</Button>}
+          {(display?.refreshUseful || provider.error || accessError || paymentMethodNeedsRefresh) && <Button type="button" variant="secondary" disabled={busy} onClick={() => void refreshPayment()}>Refresh payment status</Button>}
+          {access && management?.stalledActive && stalledRenewalEligible(access) && !management.replacementLinkId && !management.retryUrl && <div>
+            <p>Check for a recent payment using Refresh payment status. If access is still expired, prepare renewal below.</p>
+            <p className="muted">Preparation checks for missed payments, then ends the old subscription so you can renew. It does not take a payment. Your saved records are preserved.</p>
+            {management.cancellation === "review" && <p>The previous end-of-cycle request did not complete. This action rechecks the provider and ends the expired mandate immediately if it is still active.</p>}
+            <Button type="button" disabled={busy} onClick={() => void prepareRenewal()}>{management.cancellation === "review" ? "Complete renewal preparation" : "Prepare renewal"}</Button>
+          </div>}
           {management?.replacementLinkId && state.requires_payment && state.status !== "paid" && billingCheckoutVisible && !replacementBlocked && <div>
             <p>A new payment starts a new monthly period for this site. Your history is preserved; the inactive gap is not charged.</p>
             {!confirmReplace ? <Button disabled={busy} onClick={() => setConfirmReplace(true)}>Renew site</Button> :
               <RazorpayTestCheckout controller={checkout} siteCount={1} disabled={busy} />}
           </div>}
+          {canContinuePayment && <div>
+            <p>This site already has a {billingUiMode === "test" ? "Test Mode" : "Live Mode"} subscription awaiting its first payment. Continue the same checkout; no new subscription will be created.</p>
+            <RazorpayTestCheckout controller={checkout} siteCount={1} disabled={busy} continuePayment />
+          </div>}
+          {state.requires_payment && state.status !== "paid" && !canContinuePayment &&
+            management?.subscriptionStatus === "authenticated" && <p role="status">Razorpay has authorized this subscription, but its first monthly payment is not yet verified. Refresh payment status; tracking remains read-only.</p>}
+          {state.requires_payment && state.status !== "paid" && !canContinuePayment && !management?.stalledActive && !management?.replacementLinkId && !management?.retryUrl &&
+            management?.subscriptionStatus === "active" && <p role="status">Razorpay reports this subscription as active, but paid access has not been verified. Refresh payment status; tracking remains read-only.</p>}
+          {state.requires_payment && management?.result === "reservation_pending" &&
+            <p role="alert">Checkout creation is still pending. Refresh payment status; if it remains pending, contact support to reconcile this site before retrying.</p>}
           {access && !access.canTrack && !access.completed && access.nextPeriodStart && <p>No additional payment is needed for the scheduled period.</p>}
           {management?.retryUrl && <a className="btn btn-secondary" href={management.retryUrl} target="_blank" rel="noopener noreferrer">Review overdue payment</a>}
-          {access && !access.canTrack && !access.completed && !access.nextPeriodStart && access.accessReason !== "refund_review" && management &&
-            !management.replacementLinkId && !management.retryUrl && management.result === "status" && <p>Renewal is not yet available for this subscription. Refresh payment status or <Link href="/policies/support">contact support</Link>.</p>}
-          {state.requires_payment && state.status === "none" && !access?.completed && !confirmReplace && billingCheckoutVisible &&
+          {access && stalledRenewalEligible(access) && management?.cancellation && management.cancellation !== "none" && !management.stalledActive && !management.replacementLinkId &&
+            <p>{management.cancellation === "accepted"
+              ? "The old subscription is ending. Renew site will become available after Razorpay confirms it has ended."
+              : "The old subscription needs provider review before another checkout can start. Refresh payment status or contact support."}</p>}
+          {access && !access.canTrack && !access.completed && !access.nextPeriodStart && access.accessReason !== "refund_review" && management && !management.stalledActive &&
+            !management.replacementLinkId && !management.retryUrl && !canContinuePayment &&
+            !["created", "authenticated", "active"].includes(management.subscriptionStatus ?? "") &&
+            (!management.cancellation || management.cancellation === "none") && management.result === "status" && <p>Renewal is not yet available for this subscription. Refresh payment status or <Link href="/policies/support">contact support</Link>.</p>}
+          {state.requires_payment && state.status === "none" && !access?.completed && !confirmReplace &&
+            management?.result === "not_started" && billingCheckoutVisible &&
             <RazorpayTestCheckout controller={checkout} siteCount={1} disabled={busy} />}
         </>}
-
+        {state?.requires_payment && (access?.canTrack
+          ? <PaymentMethod controller={paymentMethod} showRefresh={false} />
+          : <details className="site-payment-details"><summary>Payment method</summary>
+            <PaymentMethod controller={paymentMethod} showRefresh={false} /></details>)}
       </div>
     </Modal>;
   if (tableCells) return <>

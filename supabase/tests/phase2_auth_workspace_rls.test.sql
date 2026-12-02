@@ -3,7 +3,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(32);
+select plan(35);
+\ir fixtures/paid-registration.psql
 
 insert into auth.users (
   instance_id,
@@ -109,11 +110,19 @@ select lives_ok(
   $$select public.ensure_my_profile()$$,
   'profile repair RPC is idempotent for the authenticated user'
 );
-select lives_ok(
-  $$select public.create_organization_with_owner('Alpha Construction')$$,
-  'authenticated user can atomically create their first company'
+select throws_ok(
+  $$select public.create_organization_with_owner('Unpaid company')$$,
+  '42501', 'permission denied for function create_organization_with_owner',
+  'authenticated clients cannot use the retired onboarding RPC'
 );
 reset role;
+
+select lives_ok($$
+  select set_config('fixture.alpha_site', project_id::text, true)
+  from pg_temp.register_paid_site(
+    '10000000-0000-0000-0000-000000000001', 'Alpha Construction', 'Alpha Bridge'
+  )
+$$, 'verified payment creates the first site and its company atomically');
 
 select is(
   (
@@ -129,33 +138,24 @@ select is(
   'company creation gives its creator one approved Super Admin membership'
 );
 
-select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
-select set_config(
-  'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated"}',
-  true
-);
-set local role authenticated;
-select throws_ok(
-  $$select public.create_organization_with_owner('Duplicate Company')$$,
-  '23505',
-  'This account already belongs to a company.',
-  'the same user cannot race or repeat company onboarding'
-);
-reset role;
+select set_config('request.jwt.claim.role', 'service_role', true);
+select throws_ok($$
+  select public.reserve_registration_checkout(
+    gen_random_uuid(), 'owner-alpha@example.test', 'Duplicate Company', 'Second site',
+    'QA', null, 'test', 'plan_Test', '10000000-0000-0000-0000-000000000001'
+  )
+$$, '42501', 'This account cannot start a new company checkout.',
+  'payment-first onboarding rejects a second company for the same account');
+select set_config('request.jwt.claim.role', 'authenticated', true);
 
-select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', true);
-select set_config(
-  'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated"}',
-  true
-);
-set local role authenticated;
-select lives_ok(
-  $$select public.create_organization_with_owner('Bravo Construction')$$,
-  'a separate user can create an isolated company'
-);
-reset role;
+select lives_ok($$
+  select set_config('fixture.bravo_site', project_id::text, true),
+    set_config('fixture.bravo_org', organization_id::text, true)
+  from pg_temp.register_paid_site(
+    '10000000-0000-0000-0000-000000000002', 'Bravo Construction', 'Bravo Canal'
+  )
+$$, 'a separate payer gets an isolated company and site');
+
 
 insert into public.organization_memberships (
   organization_id,
@@ -187,102 +187,36 @@ select set_config(
 );
 set local role authenticated;
 select lives_ok(
-  $$
-    insert into public.projects (
-    id, organization_id, name, site_name, location, start_date, requires_payment
-    )
-    select
-      '20000000-0000-0000-0000-000000000001',
-      id,
-      'Alpha Bridge',
-      'North bank',
-    'Pune',
-    current_date, true
-    from public.organizations
-    where name = 'Alpha Construction'
-  $$,
-  'Super Admin can create a project in their company'
+  $$insert into public.projects (id, organization_id, name, site_name, location, requires_payment)
+    select '20000000-0000-0000-0000-000000000002', id, 'Alpha Road', 'East section', 'Pune', true
+    from public.organizations where name = 'Alpha Construction'$$,
+  'Super Admin can create a pending site in their company'
 );
-select lives_ok(
-  $$
-    insert into public.projects (
-    id, organization_id, name, site_name, location, start_date, requires_payment
-    )
-    select
-      '20000000-0000-0000-0000-000000000002',
-      id,
-      'Alpha Road',
-      'East section',
-    'Pune',
-    current_date, true
-    from public.organizations
-    where name = 'Alpha Construction'
-  $$,
-  'Super Admin can create another project in their company'
-);
-reset role;
-
-select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', true);
-select set_config(
-  'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated"}',
-  true
-);
-set local role authenticated;
-select lives_ok(
-  $$
-    insert into public.projects (
-    id, organization_id, name, site_name, location, start_date, requires_payment
-    )
-    select
-      '20000000-0000-0000-0000-000000000003',
-      id,
-      'Bravo Canal',
-      'Canal section',
-    'Surat',
-    current_date, true
-    from public.organizations
-    where name = 'Bravo Construction'
-  $$,
-  'the other company owner can create their own project'
-);
-reset role;
-
-select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
-select set_config(
-  'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated"}',
-  true
-);
-set local role authenticated;
 select throws_ok(
-  $$
-    insert into public.project_memberships (
-      organization_id,
-      project_id,
-      profile_id,
-      status,
-      granted_by
-    )
-    select
-      project.organization_id,
-      project.id,
-      '10000000-0000-0000-0000-000000000003',
-      'active',
-      auth.uid()
-    from public.projects project
-    where project.id = '20000000-0000-0000-0000-000000000001'
-  $$,
+  $$update public.projects set start_date = current_date
+    where id = '20000000-0000-0000-0000-000000000002'$$,
+  '42501', null,
+  'Super Admin cannot manually establish a paid reporting start date'
+);
+select throws_ok(
+  $$insert into public.project_memberships (organization_id, project_id, profile_id, status, granted_by)
+    select organization_id, id, '10000000-0000-0000-0000-000000000003', 'active', auth.uid()
+    from public.projects where id = '20000000-0000-0000-0000-000000000002'$$,
   '42501', null,
   'unpaid project cannot grant operational project assignments'
 );
+select lives_ok(
+  $$insert into public.project_memberships (organization_id, project_id, profile_id, status, granted_by)
+    select organization_id, id, '10000000-0000-0000-0000-000000000003', 'active', auth.uid()
+    from public.projects where id = current_setting('fixture.alpha_site')::uuid$$,
+  'Super Admin can assign an Employee to their covered site'
+);
 reset role;
--- Privileged, transaction-local assignment fixture for metadata isolation below.
--- This does not pay/unlock the site. Paid operational access and assignment to
--- existing free sites are covered by the billing and onboarding suites.
-insert into public.project_memberships(organization_id,project_id,profile_id,status,granted_by)
-  select organization_id,id,'10000000-0000-0000-0000-000000000003','active','10000000-0000-0000-0000-000000000001'
-  from public.projects where id='20000000-0000-0000-0000-000000000001';
+
+select ok(
+  private.billing_project_covered(current_setting('fixture.bravo_site')::uuid),
+  'the other company has independently covered access to its first site'
+);
 
 select ok(
   not has_table_privilege('anon', 'public.organizations', 'select'),
@@ -301,8 +235,14 @@ select ok(
     'anon',
     'public.create_organization_with_owner(text)',
     'execute'
+  ) and not has_function_privilege(
+    'anon', 'public.claim_registration_checkout(uuid,uuid,jsonb,timestamptz)', 'execute'
   ),
-  'anonymous users cannot execute company onboarding'
+  'anonymous users cannot run unpaid onboarding or claim a paid registration'
+);
+select ok(
+  not has_function_privilege('authenticated', 'public.claim_registration_checkout(uuid,uuid,jsonb,timestamptz)', 'execute'),
+  'authenticated users cannot claim a payment directly'
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
@@ -323,20 +263,19 @@ select is(
   'Alpha Super Admin can read every project in Alpha company'
 );
 select is(
-  (select count(*) from public.projects where id = '20000000-0000-0000-0000-000000000003'),
+  (select count(*) from public.projects where id = current_setting('fixture.bravo_site')::uuid),
   0::bigint,
   'Alpha owner cannot read a Bravo project'
 );
 select throws_ok(
   $$
     insert into public.projects (
-      organization_id, name, site_name, location, start_date
+      organization_id, name, site_name, location
     ) values (
-      (select organization_id from public.projects where id = '20000000-0000-0000-0000-000000000003'),
+      current_setting('fixture.bravo_org')::uuid,
       'Cross tenant project',
       'Blocked',
-      'Blocked',
-      current_date
+      'Blocked'
     )
   $$,
   '42501',
@@ -364,20 +303,19 @@ select is(
 );
 select is(
   (select id from public.projects),
-  '20000000-0000-0000-0000-000000000001'::uuid,
+  current_setting('fixture.alpha_site')::uuid,
   'employee project access is isolated to the assigned project'
 );
 select throws_ok(
   $$
     insert into public.projects (
-      organization_id, name, site_name, location, start_date
+      organization_id, name, site_name, location
     )
     select
       organization_id,
       'Employee project',
       'Blocked',
-      'Blocked',
-      current_date
+      'Blocked'
     from public.organization_memberships
     where profile_id = auth.uid()
   $$,

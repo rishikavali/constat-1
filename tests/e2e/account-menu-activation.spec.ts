@@ -33,17 +33,16 @@ test("pointer click reaches Profile after WebKit focusout before pointerup", asy
   expect(events).toEqual(["pointerdown", "focusout", "pointerup", "click"]);
 });
 
-test("Profile, My Sites and Logout activate with pointer clicks", async ({ page }) => {
+test("Profile and Logout activate from the account menu; My Sites remains in Settings", async ({ page }) => {
   await enterDemo(page);
-  for (const [label, path, heading] of [
-    ["Profile", "/profile", "Profile"],
-    ["My Sites", "/my-sites", "My Sites"],
-  ]) {
-    await openMenu(page);
-    await page.getByRole("dialog").getByRole("link", { name: label }).click();
-    await expect(page).toHaveURL(new RegExp(`${path}$`));
-    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
-  }
+  await openMenu(page);
+  await expect(page.getByRole("dialog").getByRole("link", { name: "My Sites" })).toHaveCount(0);
+  await page.getByRole("dialog").getByRole("link", { name: "Profile" }).click();
+  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page.getByRole("heading", { name: "Profile", exact: true })).toBeVisible();
+  await page.locator("aside.sidebar").getByRole("button", { name: "Settings" }).click();
+  await page.locator("aside.sidebar").getByRole("link", { name: "My Sites" }).click();
+  await expect(page).toHaveURL(/\/my-sites$/);
   await openMenu(page);
   await page.getByRole("dialog").getByRole("button", { name: "Logout" }).click();
   await expect(page).toHaveURL(/\/login$/);
@@ -62,7 +61,7 @@ test("account menu keyboard, outside click, logout and sign-in remain usable", a
 
   await openMenu(page);
   await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("dialog").getByRole("link", { name: "My Sites" })).toBeFocused();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Logout" })).toBeFocused();
   await page.keyboard.press("End");
   await expect(page.getByRole("dialog").getByRole("button", { name: "Logout" })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -79,13 +78,16 @@ test("account menu keyboard, outside click, logout and sign-in remain usable", a
 test.describe("touch account menu", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  test("Profile, My Sites and Logout activate with touch", async ({ page }) => {
+  test("Profile and Logout activate with touch; My Sites remains in the drawer", async ({ page }) => {
     await enterDemo(page);
-    for (const [label, path] of [["Profile", "/profile"], ["My Sites", "/my-sites"]]) {
-      await openMenu(page);
-      await page.getByRole("dialog").getByRole("link", { name: label }).tap();
-      await expect(page).toHaveURL(new RegExp(`${path}$`));
-    }
+    await openMenu(page);
+    await expect(page.getByRole("dialog").getByRole("link", { name: "My Sites" })).toHaveCount(0);
+    await page.getByRole("dialog").getByRole("link", { name: "Profile" }).tap();
+    await expect(page).toHaveURL(/\/profile$/);
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    await page.getByRole("dialog", { name: "Navigation menu" }).getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("dialog", { name: "Navigation menu" }).getByRole("link", { name: "My Sites" }).tap();
+    await expect(page).toHaveURL(/\/my-sites$/);
     await openMenu(page);
     await page.getByRole("dialog").getByRole("button", { name: "Logout" }).tap();
     await expect(page).toHaveURL(/\/login$/);

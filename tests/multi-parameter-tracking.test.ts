@@ -171,7 +171,7 @@ describe("multi-parameter sidebar metrics", () => {
       workspaceTrackingItems(repo.getSnapshot(), "project-demo").at(-1)?.group,
     ).toBe("Materials");
     expect(workspaceTrackingItems(repo.getSnapshot(), "other")).toHaveLength(
-      13,
+      16,
     );
   });
   it("keeps legacy values while versioning parameter changes", () => {
@@ -234,6 +234,7 @@ describe("multi-parameter sidebar metrics", () => {
         "Materials",
       ),
     ).toThrow(/another site/);
+    repo.saveTrackingMetric({ ...definition, id: "other-blasting", projectId: "other" }, "Site Operations");
     repo.setAccessProvider(() => ({
       role: "Employee",
       projectIds: ["project-demo"],
@@ -242,14 +243,27 @@ describe("multi-parameter sidebar metrics", () => {
     expect(() => repo.saveTrackingMetric(definition, "Materials")).toThrow(
       /Super Admin/,
     );
+    expect(() => repo.save("customTrackingEntries", entry)).toThrow(/permission/);
+    repo.setAccessProvider(() => ({
+      role: "Employee",
+      projectIds: [definition.projectId],
+      trackingMetricIds: { [definition.projectId]: [`custom:${definition.id}`] },
+    }));
     repo.save("customTrackingEntries", entry);
+    expect(repo.getSnapshot().customTrackingEntries).toContainEqual(expect.objectContaining({ id: entry.id }));
+    repo.setAccessProvider(() => ({
+      role: "Employee",
+      projectIds: [definition.projectId],
+      trackingMetricIds: { other: ["custom:other-blasting"] },
+    }));
     expect(() =>
       repo.save("customTrackingEntries", {
         ...entry,
         id: "outside",
         projectId: "other",
+        definitionId: "other-blasting",
       }),
-    ).toThrow(/access/);
+    ).toThrow(/access to this construction site/);
   });
   it("totals only selected numeric parameters and non-missing values in the dashboard date range", () => {
     const repo = setup();

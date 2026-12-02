@@ -6,6 +6,11 @@ select set_config('constat.test_site', p.id::text, true),
        set_config('constat.test_owner', p.created_by::text, true),
        set_config('request.jwt.claims', jsonb_build_object('sub',p.created_by,'role','authenticated')::text,true)
 from public.projects p where p.name='Staging isolation A — 2026-09-30';
+select set_config('constat.test_expense', gen_random_uuid()::text, true);
+insert into storage.objects(id,bucket_id,name,owner_id)
+select gen_random_uuid(), 'constat-private-media',
+  p.organization_id::text||'/'||p.id::text||'/accounts/'||current_setting('constat.test_expense')||'/bill.jpg',
+  p.created_by::text from public.projects p where p.name='Staging isolation A — 2026-09-30';
 set local role authenticated;
 
 do $$
@@ -37,16 +42,16 @@ begin
   end if;
   select jsonb_agg(jsonb_build_object('employee_id',id,'status','present','notes','Rollback fixture')),
     count(*) into payload,expected from public.technical_employees where project_id=site and status='active';
-  perform public.save_technical_attendance_day(site,test_day,payload);
+  perform public.save_web_technical_attendance_day(site,test_day,public.read_technical_attendance_day(site,test_day)->>'revision',gen_random_uuid(),payload);
   select array_agg(id order by id) into before_ids from public.technical_attendance where project_id=site and record_date=test_day;
-  perform public.save_technical_attendance_day(site,test_day,payload);
+  perform public.save_web_technical_attendance_day(site,test_day,public.read_technical_attendance_day(site,test_day)->>'revision',gen_random_uuid(),payload);
   select array_agg(id order by id) into after_ids from public.technical_attendance where project_id=site and record_date=test_day;
   if cardinality(after_ids)<>expected or before_ids<>after_ids
     or (select count(*) from public.technical_attendance where employee_id in(technical,nontechnical) and record_date=test_day)<>2 then
     raise exception 'Combined attendance is incomplete or repeated saves duplicated records.';
   end if;
   begin
-    perform public.save_technical_attendance_day(site,test_day,'[]'::jsonb);
+    perform public.save_web_technical_attendance_day(site,test_day,public.read_technical_attendance_day(site,test_day)->>'revision',gen_random_uuid(),'[]'::jsonb);
     raise exception 'Partial day attendance incorrectly accepted.';
   exception when check_violation then null; end;
   begin
@@ -73,8 +78,9 @@ begin
 
   perform public.initialize_default_account_categories(site);
   select id into category from public.account_categories where project_id=site and status='active' order by id limit 1;
-  insert into public.account_entries(organization_id,project_id,record_date,entry_type,category_id,description,amount,payment_mode,party)
-    values(org,site,test_day,'expense',category,'Rollback daily expense',350,'cash','Rollback supplier') returning id into expense;
+  insert into public.account_entries(id,organization_id,project_id,record_date,entry_type,category_id,description,amount,payment_mode,party,photo)
+    values(current_setting('constat.test_expense')::uuid,org,site,test_day,'expense',category,'Rollback daily expense',350,'cash','Rollback supplier',
+      org::text||'/'||site::text||'/accounts/'||current_setting('constat.test_expense')||'/bill.jpg') returning id into expense;
   insert into public.account_entries(organization_id,project_id,record_date,entry_type,category_id,description,amount,payment_mode,party)
     values(org,site,test_day,'receipt',category,'Rollback historical receipt',2000,'cash','Rollback customer') returning id into receipt;
   if (select sum(amount) from public.account_entries where id in(expense,receipt) and record_date=test_day and entry_type='expense')<>350
@@ -121,7 +127,7 @@ begin
     raise exception 'Site isolation failed for an unrelated authenticated identity.';
   end if;
   begin
-    perform public.save_technical_attendance_day(site,test_day,payload);
+    perform public.save_web_technical_attendance_day(site,test_day,repeat('0',64),gen_random_uuid(),payload);
     raise exception 'Unauthorized attendance save incorrectly accepted.';
   exception when insufficient_privilege then null; end;
   begin

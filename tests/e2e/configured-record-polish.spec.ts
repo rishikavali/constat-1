@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { setReportingPreset } from "./helpers";
 
 test("configured columns, historical units, View, Edit and shared period stay usable at 390px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -32,7 +33,7 @@ test("configured columns, historical units, View, Edit and shared period stay us
     localStorage.setItem(key, JSON.stringify(db));
   });
   await page.goto("/custom-tracking/fixture-record-polish");
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
+  await setReportingPreset(page, "All time");
   await expect(page.getByRole("columnheader", { name: "Moisture (%)" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Moisture (kg)" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Batches" })).toBeVisible();
@@ -53,49 +54,27 @@ test("configured columns, historical units, View, Edit and shared period stay us
   await expect(page.getByRole("dialog")).not.toContainText("Moisture (%)");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await rows.first().getByRole("button", { name: /^Actions for / }).click();
-  await expect(page.getByRole("menuitem", { name: "Delete" })).toHaveCount(0);
-  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await rows.first().getByRole("button", { name: /^View / }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Edit record" }).click();
   await expect(page.getByRole("dialog", { name: /^Edit Moisture reading record/ })).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-  const period = page.getByRole("combobox", { name: "Date range" });
-  await period.selectOption("Today");
+  await setReportingPreset(page, "Today");
   await expect(page.getByRole("heading", { name: "No records in this period" })).toBeVisible();
-  await period.selectOption("All time");
+  await setReportingPreset(page, "All time");
   await expect(rows).toHaveCount(2);
-  await period.selectOption("Custom");
-  await expect(page.getByRole("textbox", { name: "From date" })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "To date" })).toBeVisible();
-  await period.selectOption("30 days");
-  await expect(page.getByRole("textbox", { name: "From date" })).not.toBeVisible();
-});
-
-test("earlier Daily Work records use compact actions and date selection", async ({ page }) => {
-  await page.goto("/demo-login");
-  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Daily Work", exact: true }).click();
-  await page.getByRole("link", { name: "Earlier Daily Work records" }).click();
-  const period = page.getByRole("combobox", { name: "Date range" });
-  await expect(period).toBeVisible();
-  await period.selectOption("All time");
-  await expect(page.getByRole("combobox", { name: "Filter Activity type" })).toContainText("All activity types");
-  await expect(page.getByRole("combobox", { name: "Filter Status" })).toContainText("All statuses");
-  const row = page.locator(".daily-work-record-table tbody tr").first();
-  await expect(row).toBeVisible();
-  await row.getByRole("button", { name: /^View / }).click();
-  await expect(page.getByRole("dialog", { name: "Work entry details" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await row.getByRole("button", { name: /^Actions for / }).click();
-  await expect(page.getByRole("menuitem", { name: "Edit" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(row.getByRole("button", { name: /^Actions for / })).toBeFocused();
+  const sheet = await setReportingPreset(page, "Custom");
+  await expect(sheet!.getByLabel("From", { exact: true })).toBeVisible();
+  await expect(sheet!.getByLabel("To", { exact: true })).toBeVisible();
+  await sheet!.getByRole("button", { name: "Close" }).click();
+  await setReportingPreset(page, "30 days");
+  await expect(page.getByRole("button", { name: /^Date range:/ })).toContainText("30 days");
 });
 
 test("a long custom Add form can scroll to Save and Cancel with a keyboard-sized viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
   await page.evaluate(() => {
     const key = "constat.database.v1";
     const db = JSON.parse(localStorage.getItem(key)!);
@@ -115,13 +94,8 @@ test("a long custom Add form can scroll to Save and Cancel with a keyboard-sized
     workspace.customItems.push({ definitionId: "fixture-long-form", group: "Site Operations" });
     localStorage.setItem(key, JSON.stringify(db));
   });
-  await page.goto("/demo-login");
-  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await page.getByRole("button", { name: "Open navigation" }).click();
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Site Operations", exact: true }).click();
-  await page.getByRole("link", { name: /Long inspection.*View records/ }).click();
-  await page.getByRole("button", { name: "Add record" }).click();
+  await page.goto("/custom-tracking/fixture-long-form");
+  await page.getByRole("button", { name: "Add record" }).first().click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("textbox", { name: "Field 20" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 500 });

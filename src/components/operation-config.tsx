@@ -1,5 +1,5 @@
 import { Database, RecordFor } from "@/lib/models";
-import { displayDate, money, number } from "@/lib/format";
+import { displayDate, number } from "@/lib/format";
 import { Badge } from "./ui";
 import { CloudMediaImage } from "./cloud-media";
 export type OperationKind =
@@ -7,8 +7,6 @@ export type OperationKind =
   | "storeUsage"
   | "workActivities"
   | "workLogs"
-  | "accountCategories"
-  | "accounts"
   | "issues"
   | "concrete";
 export type OperationRecord = RecordFor<OperationKind>;
@@ -34,18 +32,8 @@ export const operationTitles: Record<OperationKind, [string, string, string]> =
       "Record the construction work completed or underway on site.",
       "Work Entry",
     ],
-    accountCategories: [
-      "Account Categories",
-      "Manage categories for this project’s receipts and expenses.",
-      "Category",
-    ],
-    accounts: [
-      "Site Accounts",
-      "Track site receipts and expenses. Entries are separate from diesel and material logs.",
-      "Account Entry",
-    ],
     issues: [
-      "Reports / Issues",
+      "Site issues",
       "Report site problems and keep their resolution up to date.",
       "Site Issue",
     ],
@@ -55,7 +43,7 @@ export const operationTitles: Record<OperationKind, [string, string, string]> =
       "Concrete Entry",
     ],
   };
-export function relationName(db: Database, key: string, value: string) {
+export function relationName(db: Database, key: string, value: string, projectId?: string) {
   const rows =
     key === "storeItemId"
       ? db.storeItems
@@ -65,14 +53,14 @@ export function relationName(db: Database, key: string, value: string) {
           ? db.accountCategories
           : key === "machineId"
             ? db.machines
-            : [];
-  const found = rows.find((r) => r.id === value);
+            : key === "employeeId" ? db.employees : [];
+  const found = rows.find((r) => r.id === value && (!projectId || r.projectId === projectId));
   return found
     ? found.name +
         ("specification" in found && found.specification
           ? ` · ${found.specification}`
           : "")
-    : value || "—";
+    : projectId && value ? "Saved selection unavailable" : value || "—";
 }
 export function storeUsageQuantity(db: Database, quantity: string, storeItemId: string) {
   if (quantity === "") return "—";
@@ -92,13 +80,15 @@ export function operationColumns(
     format?: (v: string, row: OperationRecord) => React.ReactNode,
   ) => ({
     title,
+    className: ["quantity", "totalQuantity"].includes(key) ? "numeric-column" :
+      key === "unit" || key === "defaultUnit" ? "work-unit" : undefined,
     render: (r: OperationRecord) =>
       format ? format(text(key, r), r) : text(key, r) || "—",
   });
   const date = col("Date", "date", (v) => displayDate(v));
   const status = col("Status", "status", (v) => <Badge>{v}</Badge>);
   const quantity = col("Quantity", "quantity", (v) =>
-    v ? number(Number(v)) : "—",
+    v ? <strong>{number(Number(v))}</strong> : "—",
   );
   const photo = col("Photo", "photo", (v) =>
     v ? (
@@ -117,7 +107,7 @@ export function operationColumns(
     return [
       col("Item", "name"),
       col("Specification", "specification"),
-      col("Owned", "totalQuantity", (v) => number(Number(v))),
+      col("Owned", "totalQuantity", (v) => <strong>{number(Number(v))}</strong>),
       col("Unit", "unit"),
       status,
     ];
@@ -136,7 +126,6 @@ export function operationColumns(
       col("Default unit", "defaultUnit"),
       status,
     ];
-  if (kind === "accountCategories") return [col("Category", "name"), status];
   if (kind === "workLogs")
     return [
       date,
@@ -152,24 +141,10 @@ export function operationColumns(
   if (kind === "concrete")
     return [
       date,
-      col("Concrete", "quantity", (v) => `${number(Number(v))} m³`),
+      col("Concrete", "quantity", (v) => <><strong>{number(Number(v))}</strong>{" "}<span className="work-unit">m³</span></>),
       col("Consumption area", "area"),
       col("Grade", "grade"),
       col("Pour location", "pourLocation"),
-    ];
-  if (kind === "accounts")
-    return [
-      col("Entry no.", "entryNumber"),
-      date,
-      col("Type", "type"),
-      col("Category", "categoryId", (v) => relationName(db, "categoryId", v)),
-      col("Description", "description", (v) => (
-        <span className="truncate-note">{v}</span>
-      )),
-      col("Amount", "amount", (v) => money(Number(v))),
-      col("Payment", "paymentMode"),
-      col("Paid to / from", "party"),
-      photo,
     ];
   return [
     date,

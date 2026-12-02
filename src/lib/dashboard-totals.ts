@@ -29,7 +29,10 @@ export function dashboardTotalOptions(
   projectId: string,
   permittedMetricIds: readonly string[] | null,
 ): DashboardTotalOption[] {
-  const groups = visibleTrackingGroups(db, projectId, permittedMetricIds, permittedMetricIds === null);
+  // Work items share Work Sheet in navigation but remain distinct, eligible
+  // activity sources for each Dashboard section and its saved choices.
+  const groups = visibleTrackingGroups(db, projectId, permittedMetricIds, permittedMetricIds === null,
+    { includeDailyWorkCustomMetrics: true });
   const active = new Set(groups.flatMap((group) => group.items.map((item) => item.id)));
   const stocks = configuredMaterialInventory(db, projectId);
   const defaultSummaries = defaultMetricSummaries(db, projectId, "", "");
@@ -75,7 +78,7 @@ export function dashboardTotalOptions(
     if (id === "accounts" && field("amount"))
       add("operations:expenses", named("Recorded site expenses", "expenses"), field("amount")?.unit ?? "₹");
     if (id === "issues" && field("status", "text"))
-      add("operations:issues", named("Open issues", "open issues"));
+      add("operations:issues", named("Currently open issues", "open issues"));
     if (id === "daily-work-notes")
       add("daily:daily-work-notes", item.label);
     if (id === "steel" && field("quantity") && field("type", "text"))

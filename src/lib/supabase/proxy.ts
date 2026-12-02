@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { DEMO_MODE_COOKIE } from "@/lib/auth-mode";
 import { sameOriginRedirect } from "@/lib/same-origin-redirect";
+import { isSummaryRoute, isWorkspaceSiteId, workspaceAccessFallback, workspaceEntry } from "@/lib/workspace-access";
 import type { Database } from "./database.types";
 
 const PUBLIC_ROUTES = new Set(["/", "/login", "/forgot-password", "/reset-password", "/api/account/password", "/demo-login", "/signup", "/signup/employee", "/pricing", "/policies/terms", "/policies/privacy", "/policies/support", "/policies/cancellation-refunds"]);
@@ -83,8 +84,26 @@ export async function updateSession(request: NextRequest) {
     );
   }
 
+  if (user && isSummaryRoute(pathname)) {
+    const site = request.nextUrl.searchParams.get("reportSite");
+    const membership = await supabase.from("organization_memberships")
+      .select("id, organizations!inner(status)")
+      .eq("profile_id", user.id).eq("status", "approved").eq("organizations.status", "active")
+      .or("role.eq.super_admin,can_view_summaries.eq.true").limit(1).maybeSingle();
+    const siteAccess = site === null ? true : isWorkspaceSiteId(site) &&
+      (await supabase.rpc("can_view_site_summaries", { target_project_id: site })).data === true;
+    response.headers.set("Cache-Control", "private, no-store");
+    if (!membership.data || !siteAccess) {
+      const dailyQuery = new URLSearchParams();
+      if (site) dailyQuery.set("reportSite", site);
+      const day = request.nextUrl.searchParams.get("reportDate");
+      if (day) dailyQuery.set("reportDate", day);
+      return redirectWithSessionCookies(request, response, workspaceAccessFallback("summary", dailyQuery));
+    }
+  }
+
   if ((pathname === "/login" || pathname === "/signup" || pathname === "/signup/employee") && (isAuthenticated || isDemo)) {
-    return redirectWithSessionCookies(request, response, "/dashboard");
+    return redirectWithSessionCookies(request, response, workspaceEntry);
   }
 
   return response;

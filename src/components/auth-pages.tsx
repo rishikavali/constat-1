@@ -11,13 +11,14 @@ import { PublicBrand } from "./public-brand";
 import { Button, Field } from "./ui";
 import { RegistrationProgress } from "./registration-progress";
 import { signupSchema } from "@/lib/auth-models";
+import { workspaceEntry } from "@/lib/workspace-access";
 type FormData = z.infer<typeof signupSchema> & { identifier: string };
 
 function loginDestination() {
   const value = new URLSearchParams(window.location.search).get("next");
   return value?.startsWith("/") && !value.startsWith("//")
     ? value
-    : "/dashboard";
+    : workspaceEntry;
 }
 
 export function AuthPage({
@@ -112,7 +113,7 @@ export function AuthPage({
         const destination = loginDestination();
         let navigationStarted = false;
         await login(values.identifier, values.password, () => {
-          if (destination === "/dashboard") {
+          if (destination === workspaceEntry) {
             router.replace(destination);
             navigationStarted = true;
           }

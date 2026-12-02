@@ -1,6 +1,8 @@
 // Product pricing only. Payment authorization and site activation are separate
 // server-verified workflows; this module cannot grant access.
 export const SITE_MONTHLY_PAISE = 299900;
+export const SITE_MONTHLY_PRICE = `₹${(SITE_MONTHLY_PAISE / 100).toLocaleString("en-IN")}`;
+export const SITE_MONTHLY_PRICE_LABEL = `${SITE_MONTHLY_PRICE} per site/month`;
 
 function siteCount(value: number, name: string) {
   if (!Number.isSafeInteger(value) || value < 0) {

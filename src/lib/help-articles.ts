@@ -127,10 +127,10 @@ export const helpArticles: HelpArticle[] = [
     summary: "Use the matching screen for equipment and other site operations.",
     steps: [
       "Open Machinery for equipment records and Diesel Log for fuel entries.",
-      "Use Site Accounts for expenses, Stores for site stock usage, and Reports / Issues to record and review issues.",
+      "Use Accounts for Daily Expenses. In Site Operations, use Stores for daily item usage and Site issues to report and resolve problems.",
       "Select the correct site and work date before saving. The Dashboard summarizes activity from these records.",
     ],
-    links: [{ label: "Machinery", href: "/machinery" }, { label: "Diesel Log", href: "/diesel" }, { label: "Site Accounts", href: "/accounts" }, { label: "Reports / Issues", href: "/issues" }],
+    links: [{ label: "Machinery", href: "/machinery" }, { label: "Diesel Log", href: "/diesel" }, { label: "Accounts", href: "/accounts" }, { label: "Site issues", href: "/issues" }],
   },
   {
     slug: "record-editing-window",

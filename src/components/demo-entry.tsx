@@ -19,7 +19,7 @@ const roles = [
   {
     role: "employee" as const,
     title: "Employee",
-    description: "See how your team records and updates daily work.",
+    description: "Record quantities in Work Sheet and review site activity.",
     button: "Explore as Employee",
     Icon: HardHat,
   },
@@ -37,7 +37,7 @@ export function DemoEntry() {
     setError("");
     try {
       await startDemo(role);
-      router.push("/dashboard");
+      router.push(role === "employee" ? "/on-site" : "/dashboard");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The sample workspace could not open. Please try again.");
       setOpening(null);

@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { X } from "lucide-react";
 import { toast } from "sonner";
-import { customTrackingDefinitionSchema } from "@/lib/custom-tracking";
+import { customTrackingDefinitionSchema, type TrackingParameter } from "@/lib/custom-tracking";
+import { linkedMetricSources } from "@/lib/linked-metric";
 import { newId } from "@/lib/id";
 import { siteTrackingWorkspace, type TrackingGroup } from "@/lib/tracking-workspace";
 import { useStore } from "./store";
 import { SmartSelect } from "./smart-select";
 import { Button, Field, Modal } from "./ui";
+import { invalidTrackingField, MetricParametersEditor } from "./tracking-parameters";
 
 export function QuickTrackerForm({ projectId, group, groupName, groups, onClose, inline = false }: {
   projectId: string;
@@ -20,11 +22,16 @@ export function QuickTrackerForm({ projectId, group, groupName, groups, onClose,
 }) {
   const { db, saveTrackingMetric } = useStore();
   const [id] = useState(newId);
-  const [fieldId] = useState(newId);
   const [workspaceUpdatedAt] = useState(siteTrackingWorkspace(db, projectId).serverUpdatedAt ?? null);
   const [name, setName] = useState("");
   const [role, setRole] = useState<"register" | "activity">("activity");
   const [selectedGroup, setSelectedGroup] = useState<TrackingGroup>(group ?? groups?.[0]?.id ?? "Machinery");
+  const [parameters, setParameters] = useState<TrackingParameter[]>(() => [{ id: newId(), name: "Details",
+    dataType: "text", unit: "", required: true, showOnDashboard: false }]);
+  const [expandedField, setExpandedField] = useState<string | null>(null);
+  const [invalidField, setInvalidField] = useState<{ id: string; key?: string; nonce: number }>();
+  const invalidSerial = useRef(0);
+  const linkSources = linkedMetricSources(db, projectId, null, "", selectedGroup);
   const selectedGroupName = groups?.find(item => item.id === selectedGroup)?.name ?? groupName ?? "this group";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -34,14 +41,21 @@ export function QuickTrackerForm({ projectId, group, groupName, groups, onClose,
     if (busy) return;
     setError("");
     const stamp = new Date().toISOString();
+    if (parameters.some(field => field.sourceMetricId &&
+      (role !== "activity" || !linkSources.some(source => source.id === field.sourceMetricId)))) {
+      setError("Linked lists must belong to this Activity's tracking group.");
+      return;
+    }
     const parsed = customTrackingDefinitionSchema.safeParse({
       id, projectId, name: name.trim(), description: "", status: "Active", metricRole: role,
       dataType: "text", unit: "", showOnDashboard: false,
-      parameters: [{ id: fieldId, name: role === "register" ? "Name" : "Details",
-        dataType: "text", unit: "", required: true, showOnDashboard: false }],
+      parameters,
       createdAt: stamp, updatedAt: stamp,
     });
     if (!parsed.success) {
+      const field = invalidTrackingField(parsed.error.issues, parameters, ++invalidSerial.current);
+      setInvalidField(field);
+      if (field) setExpandedField(field.id);
       setError(parsed.error.issues[0]?.message ?? "Check the tracker name.");
       return;
     }
@@ -57,7 +71,7 @@ export function QuickTrackerForm({ projectId, group, groupName, groups, onClose,
     }
   }
 
-  const form = <form onSubmit={submit} className="record-form">
+  const form = <form onSubmit={submit} className="record-form" noValidate>
     <fieldset disabled={busy} className="metric-form-fields">
       <Field label="Tracker name" required><input required maxLength={200} value={name}
         onChange={event => setName(event.target.value)} placeholder="e.g. Concrete Pour Log" /></Field>
@@ -66,7 +80,13 @@ export function QuickTrackerForm({ projectId, group, groupName, groups, onClose,
         {groups?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </SmartSelect></Field>}
       <Field label="What do you want to track?" required>
-        <SmartSelect value={role} onChange={event => setRole(event.target.value as typeof role)}>
+        <SmartSelect value={role} onChange={event => {
+          const next = event.target.value as typeof role;
+          setRole(next);
+          setParameters(rows => rows.map((field, index) => index === 0 && !field.sourceMetricId &&
+            (field.name === "Details" || field.name === "Name")
+            ? { ...field, name: next === "register" ? "Name" : "Details" } : field));
+        }}>
           <option value="activity">Record activity by date</option>
           <option value="register">Keep a list</option>
         </SmartSelect>
@@ -74,7 +94,9 @@ export function QuickTrackerForm({ projectId, group, groupName, groups, onClose,
       <p className="hint">{role === "register"
         ? "Keep a list of things, such as machines or bridge piers."
         : "Record dated work, such as concrete pours or site inspections."}</p>
-      <p className="hint">A starter form is ready. Use Edit form later to add or change fields.</p>
+      <MetricParametersEditor parameters={parameters} setParameters={setParameters} reorderable
+        linkSources={role === "activity" ? linkSources : []} linkGroupName={selectedGroupName}
+        invalidField={invalidField} expandedId={expandedField} setExpandedId={setExpandedField} />
     </fieldset>
     {error && <p className="form-error" role="alert">{error}</p>}
     <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>

@@ -1,8 +1,9 @@
 "use client";
+import { DateInput } from "./date-input";
 import { SmartSelect } from "./smart-select";
 
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
-import { CompactRecordActions } from "./compact-record-actions";
+import { RecordViewActions } from "./record-view-actions";
 import { businessDay } from "@/lib/entry-edit-window";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -28,14 +29,19 @@ import {
 import { displayDate, number } from "@/lib/format";
 import { recordFieldColumns, recordedFieldLabel, recordedFields, recordedFieldValue, type RecordedField } from "@/lib/custom-record-presentation";
 import { newId } from "@/lib/id";
+import { FieldValidationError } from "@/lib/schema-fields";
+import { fieldValuesChanged } from "@/lib/unsaved-changes";
 import { useStore } from "./store";
-import { openReportingPeriodSelector, ReportingDateRange, useReportingPeriod } from "./reporting-period";
+import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
+import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { viewableRecordCount } from "@/lib/record-list-state";
-import { Badge, Button, Field, Modal, ModalDismiss, PageHeading, Table } from "./ui";
+import { Badge, Button, Field, focusInvalidField, Modal, ModalDismiss, PageHeading, SearchInput, Table } from "./ui";
 import { TrackingWorkspaceSettings } from "./tracking-workspace";
 import { invalidTrackingField, MetricParametersEditor, newParameter } from "./tracking-parameters";
 import { isWorkItem } from "@/lib/work-sheet";
-import { WorkItemRecordsPage } from "./work-sheet";
+import { WorkItemLegacyRedirect } from "./work-sheet";
+import { isCustomMaterial } from "@/lib/custom-material";
+import { CustomMaterialRecordsPage } from "./custom-material-records";
 import { dropdownFieldLabel, inlineDropdownValue, linkedFieldValue, linkedMetricChoices, linkedMetricSources, parseDropdownValue } from "@/lib/linked-metric";
 
 export function MetricForm({
@@ -43,14 +49,15 @@ export function MetricForm({
   definition,
   initialGroup,
   onClose,
+  onSaved,
 }: {
   projectId: string;
   definition?: CustomTrackingDefinition;
   initialGroup: TrackingGroup;
   onClose: () => void;
+  onSaved?: () => void;
 }) {
   const { db, saveTrackingMetric } = useStore();
-  const linkSources = linkedMetricSources(db, projectId, null, definition?.id);
   const [originalDefinition] = useState(definition);
   const [revision] = useState(() => ({
     mode: definition ? "edit" as const : "create" as const,
@@ -65,6 +72,9 @@ export function MetricForm({
       (row) => row.definitionId === definition?.id,
     )?.group ?? initialGroup,
   );
+  const knownLinkSources = linkedMetricSources(db, projectId, null, definition?.id);
+  const linkSources = knownLinkSources.filter(source => source.groupId === group);
+  const groupName = workspaceTrackingGroups(siteTrackingWorkspace(db, projectId)).find(item => item.id === group)?.name ?? "this group";
   const [status, setStatus] = useState(definition?.status ?? "Active");
   const workItem = !!definition && isWorkItem(definition);
   const [metricRole, setMetricRole] = useState(definition?.metricRole ?? "activity");
@@ -121,6 +131,7 @@ export function MetricForm({
           ? "Tracking metric configured."
           : "Tracking metric added to this site's sidebar.",
       );
+      onSaved?.();
       onClose();
     } catch (caught) {
       setError(
@@ -135,7 +146,7 @@ export function MetricForm({
       open
       onClose={onClose}
       title={definition ? name : workMetric ? "Add tracking metric" : "Add metric"}
-      description={`${workspaceTrackingGroups(siteTrackingWorkspace(db, projectId)).find((item) => item.id === group)?.name ?? "This group"} · ${metricRole === "register" && !workItem ? "List" : "Activity"}`}
+      description={`${groupName} · ${metricRole === "register" && !workItem ? "List" : "Activity"}`}
     >
       <form className="metric-configuration-form" onSubmit={submit} noValidate>
         <div className="metric-configuration-scroll">
@@ -199,7 +210,9 @@ export function MetricForm({
             parameters={parameters}
             setParameters={setParameters}
             reorderable
-            linkSources={linkSources}
+            linkSources={metricRole === "activity" && !workItem ? linkSources : []}
+            knownLinkSources={knownLinkSources}
+            linkGroupName={groupName}
             invalidField={invalidField}
             expandedId={expandedField}
             setExpandedId={setExpandedField}
@@ -245,13 +258,22 @@ function EntryForm({
       : customMetricSnapshot(definition),
   );
   const [recordId] = useState(() => entry?.id ?? newId());
-  const [date, setDate] = useState(entry?.date ?? businessDay());
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    entry ? entryParameterValues(entry) : {},
-  );
-  const [error, setError] = useState("");
+  const [openedDate] = useState(() => entry?.date ?? businessDay());
+  const [date, setDate] = useState(openedDate);
+  const [initialValues] = useState(() => entry ? entryParameterValues(entry) : {});
+  const [values, setValues] = useState(initialValues);
+  const [error, setError] = useState<Error | null>(null);
   const [saving, setSaving] = useState(false);
+  const submitting = useRef(false);
+  const updateValue = (id: string, value: string) => {
+    setValues(current => ({ ...current, [id]: value }));
+    if (error instanceof FieldValidationError && error.fieldId === id) setError(null);
+  };
   const permittedSources = linkedMetricSources(db, definition.projectId, trackingViewMetricIds ?? trackingMetricIds);
+  const entryFields = metricParameters(configuration);
+  const orderedEntryFields = [...entryFields.filter(field => field.dataType === "dropdown" && field.sourceMetricId),
+    ...entryFields.filter(field => !(field.dataType === "dropdown" && field.sourceMetricId))];
+  const fieldError = error instanceof FieldValidationError && entryFields.some(field => field.id === error.fieldId) ? error : undefined;
   const sourceState = (metricId: string) => {
     if (mode !== "supabase") return "ready";
     const domain = metricId === "machinery" ? "machinery" : metricId === "employees" || metricId === "non-technical-employees" ? "workforce" : "customTracking";
@@ -259,10 +281,11 @@ function EntryForm({
     if (state.projectId !== definition.projectId || state.organizationId !== selection.companyId || state.loading) return "loading";
     return state.error ? "error" : "ready";
   };
-  async function submit(event: React.FormEvent) {
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
-    setError("");
+    if (submitting.current) return;
+    const form = event.currentTarget;
+    setError(null);
     const stamp = new Date().toISOString();
     try {
       window.check(date);
@@ -288,23 +311,24 @@ function EntryForm({
         const value = values[parameter.id];
         if (!value) continue;
         const reference = parseDropdownValue(value);
-        if (!reference) throw new Error(`Choose a valid ${parameter.name}.`);
+        if (!reference) throw new FieldValidationError(parameter.id, `Choose a valid ${parameter.name}.`);
         const unchanged = entry && entryParameterValues(entry)[parameter.id] === value;
         if (!unchanged && parameter.sourceMetricId && (reference.kind !== "record" ||
           sourceState(parameter.sourceMetricId) !== "ready" ||
           !permittedSources.some(source => source.id === parameter.sourceMetricId) ||
           !linkedMetricChoices(db, definition.projectId, parameter.sourceMetricId).some(choice => choice.id === reference.recordId && choice.active)))
-          throw new Error(`${parameter.name} is no longer available. Choose an active source record.`);
+          throw new FieldValidationError(parameter.id, `${parameter.name} is no longer available. Choose an active source record.`);
       }
+      submitting.current = true;
       setSaving(true);
       await saveOperationalRecord("customTrackingEntries", record);
       toast.success(entry ? "Record corrected." : "Record added.");
       onClose();
     } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : "Could not save the record.",
-      );
+      setError(caught instanceof Error ? caught : new Error("Could not save the record."));
+      if (caught instanceof FieldValidationError) focusInvalidField(form);
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   }
@@ -312,6 +336,9 @@ function EntryForm({
     <Modal
       open
       onClose={onClose}
+      className="custom-record-entry-modal"
+      onBeforeClose={() => !submitting.current}
+      hasUnsavedChanges={date !== openedDate || fieldValuesChanged(values, initialValues)}
       title={
         entry
           ? `Edit ${configuration.name} record`
@@ -319,93 +346,96 @@ function EntryForm({
       }
       description={entry ? "This record keeps its original fields and units." : "The record date determines its dashboard period."}
     >
-      <form onSubmit={submit}>
-        <EntryWindowNotice record={entry} date={date}/>
-        <fieldset disabled={saving || window.locked} className="metric-form-fields">
-          <Field label="Record date" required>
-            <input
-              type="date"
-              {...window.dateProps}
-              required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </Field>
-          {metricParameters(configuration).map((p) => (
-            <Field
-              key={p.id}
-              label={recordedFieldLabel(p)}
-              required={p.required}
-            >
-              {p.dataType === "dropdown" ? (() => {
-                const sourceId = p.sourceMetricId ?? "";
-                const source = permittedSources.find(item => item.id === sourceId);
-                const state = sourceId ? sourceState(sourceId) : "ready";
-                const linkedChoices = source && state === "ready" ? linkedMetricChoices(db, definition.projectId, sourceId).filter(choice => choice.active) : [];
-                const inlineChoices = p.choices ?? [];
-                const current = values[p.id] ?? "";
-                const currentRef = parseDropdownValue(current);
-                const currentStillActive = currentRef?.kind === "record"
-                  ? linkedChoices.some(choice => choice.id === currentRef.recordId)
-                  : inlineChoices.some(choice => choice.id === currentRef?.choiceId);
-                return <>
-                  <SmartSelect searchable required={p.required} disabled={!!sourceId && (!source || state !== "ready")}
-                    value={current} onChange={event => setValues({ ...values, [p.id]: event.target.value })}>
-                    <option value="">{p.required ? "Choose an item" : "Not selected"}</option>
-                    {current && !currentStillActive && <option value={current}>{currentRef?.label ?? "Earlier selection"} (no longer available)</option>}
-                    {sourceId ? linkedChoices.map(choice => <option key={choice.id}
-                      value={currentRef?.kind === "record" && choice.id === currentRef.recordId ? current : linkedFieldValue(sourceId, choice)}>{choice.pickerLabel}</option>)
-                      : inlineChoices.map(choice => <option key={choice.id}
-                        value={currentRef?.kind === "choice" && choice.id === currentRef.choiceId ? current : inlineDropdownValue(choice)}>{choice.label}</option>)}
-                  </SmartSelect>
-                  {sourceId && (state === "loading" ? <small className="hint">Loading source records…</small>
-                    : state === "error" ? <small className="hint">Source records could not be loaded. Retry this page.</small>
-                    : !source ? <small className="hint">You need access to the source metric to choose a record.</small>
-                    : linkedChoices.length === 0 ? <small className="hint">No active records in {source.name} yet.</small> : null)}
-                </>;
-              })() : p.dataType === "yes_no" ? (
-                <SmartSelect
-                  required={p.required}
-                  value={values[p.id] ?? ""}
-                  onChange={(e) =>
-                    setValues({ ...values, [p.id]: e.target.value })
-                  }
-                >
-                  <option value="">
-                    {p.required ? "Choose Yes or No" : "Not recorded"}
-                  </option>
-                  <option>Yes</option>
-                  <option>No</option>
-                </SmartSelect>
-              ) : p.dataType === "text" ? (
-                <textarea
-                  rows={2}
-                  required={p.required}
-                  maxLength={2000}
-                  value={values[p.id] ?? ""}
-                  onChange={(e) =>
-                    setValues({ ...values, [p.id]: e.target.value })
-                  }
-                />
-              ) : (
-                <input
-                  type={p.dataType === "number" ? "number" : "date"}
-                  step={p.dataType === "number" ? "any" : undefined}
-                  required={p.required}
-                  value={values[p.id] ?? ""}
-                  onChange={(e) =>
-                    setValues({ ...values, [p.id]: e.target.value })
-                  }
-                />
-              )}
+      <form className="record-form" onSubmit={submit}>
+        <div className="custom-record-entry-fields">
+          <EntryWindowNotice record={entry} date={date}/>
+          <fieldset disabled={saving || window.locked} className="metric-form-fields">
+            <Field label="Record date" required>
+              <DateInput label="Record date" {...window.dateProps} required value={date} onChange={setDate} />
             </Field>
-          ))}
-        </fieldset>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+            {orderedEntryFields.map((p) => (
+              <Field
+                key={p.id}
+                label={recordedFieldLabel(p)}
+                required={p.required}
+                error={fieldError?.fieldId === p.id ? fieldError.message : undefined}
+              >
+                {p.dataType === "dropdown" ? (() => {
+                  const sourceId = p.sourceMetricId ?? "";
+                  const source = permittedSources.find(item => item.id === sourceId);
+                  const state = sourceId ? sourceState(sourceId) : "ready";
+                  const linkedChoices = source && state === "ready" ? linkedMetricChoices(db, definition.projectId, sourceId).filter(choice => choice.active) : [];
+                  const inlineChoices = p.choices ?? [];
+                  const current = values[p.id] ?? "";
+                  const currentRef = parseDropdownValue(current);
+                  const selectedSourceChoice = currentRef?.kind === "record" && sourceId && state === "ready"
+                    ? linkedMetricChoices(db, definition.projectId, sourceId).find(choice => choice.id === currentRef.recordId)
+                    : undefined;
+                  const currentStillActive = currentRef?.kind === "record"
+                    ? linkedChoices.some(choice => choice.id === currentRef.recordId)
+                    : inlineChoices.some(choice => choice.id === currentRef?.choiceId);
+                  return <>
+                    <SmartSelect searchable required={p.required} disabled={!!sourceId && (!source || state !== "ready")}
+                      value={current} onChange={event => updateValue(p.id, event.target.value)}>
+                      <option value="">{p.required ? "Choose an item" : "Not selected"}</option>
+                      {current && !currentStillActive && <option value={current}>{selectedSourceChoice?.label ?? currentRef?.label ?? "Earlier selection"}</option>}
+                      {sourceId ? linkedChoices.map(choice => <option key={choice.id}
+                        value={currentRef?.kind === "record" && choice.id === currentRef.recordId ? current : linkedFieldValue(sourceId, choice)}>{choice.pickerLabel}</option>)
+                        : inlineChoices.map(choice => <option key={choice.id}
+                          value={currentRef?.kind === "choice" && choice.id === currentRef.choiceId ? current : inlineDropdownValue(choice)}>{choice.label}</option>)}
+                    </SmartSelect>
+                    {sourceId && (state === "loading" ? <small className="hint">Loading source records…</small>
+                      : state === "error" ? <small className="hint">Source records could not be loaded. Retry this page.</small>
+                      : !source ? <small className="hint">You need access to the source metric to choose a record.</small>
+                      : linkedChoices.length === 0 ? <small className="hint">No active records in {source.name} yet.</small> : null)}
+                    {current && !currentStillActive && <small className="hint">This earlier selection is unavailable for new entries.</small>}
+                  </>;
+                })() : p.dataType === "yes_no" ? (
+                  <SmartSelect
+                    required={p.required}
+                    value={values[p.id] ?? ""}
+                    onChange={(e) =>
+                      updateValue(p.id, e.target.value)
+                    }
+                  >
+                    <option value="">
+                      {p.required ? "Choose Yes or No" : "Not recorded"}
+                    </option>
+                    <option>Yes</option>
+                    <option>No</option>
+                  </SmartSelect>
+                ) : p.dataType === "text" ? (
+                  <textarea
+                    rows={2}
+                    required={p.required}
+                    maxLength={2000}
+                    value={values[p.id] ?? ""}
+                    onChange={(e) =>
+                      updateValue(p.id, e.target.value)
+                    }
+                  />
+                ) : p.dataType === "date" ? (
+                  <DateInput label={recordedFieldLabel(p)} required={p.required} value={values[p.id] ?? ""} onChange={day => updateValue(p.id, day)} />
+                ) : (
+                  <input
+                    type="number"
+                    step="any"
+                    required={p.required}
+                    value={values[p.id] ?? ""}
+                    onChange={(e) =>
+                      updateValue(p.id, e.target.value)
+                    }
+                  />
+                )}
+              </Field>
+            ))}
+          </fieldset>
+          {error && !fieldError && (
+            <p className="form-error" role="alert">
+              {error.message}
+            </p>
+          )}
+        </div>
         <div className="form-actions">
           <ModalDismiss><Button
             type="button"
@@ -439,7 +469,7 @@ export function CustomTrackingPage({
   projectId: string;
   metricId?: string;
 }) {
-  const { db, role, readOnly, trackingViewMetricIds, trackingMetricIds, saveOperationalRecord } = useStore();
+  const { db, role, readOnly, trackingViewMetricIds, trackingMetricIds, canViewSummaries, saveOperationalRecord } = useStore();
   const permittedMetricIds = trackingViewMetricIds ?? trackingMetricIds;
   const [editor, setEditor] = useState<{
     metric: CustomTrackingDefinition | "new";
@@ -449,6 +479,8 @@ export function CustomTrackingPage({
     CustomTrackingEntry | "new" | null
   >(null);
   const [view, setView] = useState<CustomTrackingEntry | null>(null);
+  const [search, setSearch] = useState("");
+  const viewWindow = useEntryWindow(view ?? undefined, !!view && !readOnly);
   const [archiveTarget, setArchiveTarget] = useState<CustomTrackingEntry | null>(null);
   const [archiveSaving, setArchiveSaving] = useState(false);
   const [archiveError, setArchiveError] = useState("");
@@ -462,13 +494,18 @@ export function CustomTrackingPage({
         row.projectId === projectId &&
         row.definitionId === metricId,
     );
-  const entries = scopedEntries
+  const periodEntries = scopedEntries
     .filter((row) => (!from || row.date >= from) && (!to || row.date <= to))
     .sort(
       (a, b) =>
         b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
     );
-  const columns = definition ? recordFieldColumns(definition, entries) : [];
+  const columns = definition ? recordFieldColumns(definition, periodEntries) : [];
+  const term = search.trim().toLowerCase();
+  const entries = term && definition ? periodEntries.filter(row =>
+    [row.date, displayDate(row.date), ...columns.map(column =>
+      displayValue(recordedFieldValue(row, definition, column), column.parameter, db, projectId, permittedMetricIds))]
+      .some(value => typeof value === "string" && value.toLowerCase().includes(term))) : periodEntries;
   const usedAsList = db.customTrackingDefinitions.some(row => row.projectId === projectId &&
     metricParameters(row).some(field => field.dataType === "dropdown" && field.sourceMetricId === `custom:${metricId}`));
   async function toggleArchive() {
@@ -479,6 +516,7 @@ export function CustomTrackingPage({
       await saveOperationalRecord("customTrackingEntries", { ...archiveTarget,
         archivedAt: archiveTarget.archivedAt ? null : new Date().toISOString(), updatedAt: new Date().toISOString() });
       toast.success(archiveTarget.archivedAt ? "Record restored to dropdown choices." : "Record archived. Earlier selections remain readable.");
+      setView(null);
       setArchiveTarget(null);
     } catch (caught) {
       setArchiveError(caught instanceof Error ? caught.message : "Could not update this record.");
@@ -491,22 +529,16 @@ export function CustomTrackingPage({
         description="This metric does not belong to the selected site. Choose a metric from its sidebar."
       />
     );
-  if (definition && isWorkItem(definition)) return <WorkItemRecordsPage definition={definition} />;
+  if (definition && isWorkItem(definition)) return <WorkItemLegacyRedirect definition={definition} />;
+  if (definition && isCustomMaterial(db, definition)) return <CustomMaterialRecordsPage definition={definition} />;
   return (
     <>
-      {definition && <PageHeading
-        title={definition.name}
-        description={definition.description || "Enter and review this site's records."}
-        action={
-          definition && !readOnly && definition.status === "Active" ? (
-            <Button
-              onClick={() => setEntryEditor("new")}
-            >
-              <Plus size={16} /> Add record
-            </Button>
-          ) : undefined
-        }
-      />}
+      {definition && <>
+        <RegisterHeader title={definition.name} description={definition.description || "Enter and review this site's records."} />
+        <RegisterToolbar search={<SearchInput value={search} onChange={setSearch} />}
+          action={!readOnly && definition.status === "Active" &&
+          <Button onClick={() => setEntryEditor("new")}><Plus size={16} /> Add record</Button>} />
+      </>}
       {!definition ? (
         <TrackingWorkspaceSettings
           key={projectId}
@@ -516,11 +548,10 @@ export function CustomTrackingPage({
       ) : (
         <>
           <div className="metric-record-toolbar">
-            {siteTrackingWorkspace(db, projectId).customItems.some(item => item.definitionId === metricId && item.group === "Daily Work") && (
+            {canViewSummaries && siteTrackingWorkspace(db, projectId).customItems.some(item => item.definitionId === metricId && item.group === "Daily Work") && (
               <Link href="/work-activities">Work Log & earlier records</Link>
             )}
             <Badge>{definition.status}</Badge>
-            <div className="metric-history-filter"><ReportingDateRange compact summary /></div>
           </div>
           {definition.status !== "Active" && (
             <p className="info-note">
@@ -532,19 +563,15 @@ export function CustomTrackingPage({
             className="tracking-section"
             aria-label={`${definition.name} recorded values`}
           >
-            <div className="section-heading">
-              <h2>Recorded values</h2>
-              <span>
-                {entries.length} {entries.length === 1 ? "record" : "records"}
-              </span>
-            </div>
             <Table
+              key={`${metricId}:${from}:${to}:${search}`}
               className={`custom-record-table${columns.length <= 2 ? " custom-record-table-compact" : ""}`}
               rows={entries}
+              rowView={{ label: row => `View ${definition.name} ${displayDate(row.date)}`, open: setView }}
               recordList={{
                 totalCount: viewableRecordCount(scopedEntries, minimumDate),
-                periodCount: entries.length,
-                onClear: () => {},
+                periodCount: periodEntries.length,
+                onClear: () => setSearch(""),
                 onChangePeriod: openReportingPeriodSelector,
               }}
               action={!readOnly && definition.status === "Active" ? <Button onClick={() => setEntryEditor("new")}>Add record</Button> : undefined}
@@ -557,19 +584,10 @@ export function CustomTrackingPage({
                 ...columns.map((column: RecordedField) => ({
                   id: column.key,
                   title: column.heading,
+                  role: column.parameter.dataType === "date" ? "date" as const : "data" as const,
                   className: column.parameter.dataType === "number" ? "custom-record-numeric" : "custom-record-value",
                   render: (row: CustomTrackingEntry) => displayValue(recordedFieldValue(row, definition, column), column.parameter, db, projectId, permittedMetricIds),
                 })),
-                {
-                  id: "record-actions",
-                  title: "Actions",
-                  render: (row: CustomTrackingEntry) => (
-                    <CompactRecordActions name={`${definition.name} ${displayDate(row.date)}`} record={row} onView={() => setView(row)}
-                      onEdit={readOnly ? undefined : () => setEntryEditor(row)}
-                      onArchive={!readOnly && usedAsList && !row.archivedAt ? () => setArchiveTarget(row) : undefined}
-                      onRestore={!readOnly && usedAsList && row.archivedAt ? () => setArchiveTarget(row) : undefined} />
-                  ),
-                },
               ]}
               empty="No records in this period"
               illustration={db.customTrackingEntries.some((row) => row.projectId === projectId && row.definitionId === metricId)
@@ -594,18 +612,27 @@ export function CustomTrackingPage({
         />
       )}
       {definition && view && (
-        <Modal open title={`${view.definition?.name ?? definition.name} record details`} description="Saved details for this site." onClose={() => setView(null)}>
+        <Modal open title={definition.metricRole === "register"
+          ? recordedFields(view, definition).filter(field => field.dataType === "text")
+            .map(field => entryParameterValues(view)[field.id]).find(value => value?.trim()) || definition.name
+          : `${view.definition?.name ?? definition.name} · ${displayDate(view.date)}`} description={null} onClose={() => setView(null)}>
           <dl className="details custom-record-details">
             <div><dt>Record date</dt><dd>{displayDate(view.date)}</dd></div>
             {recordedFields(view, definition).map((parameter) => {
               const value = entryParameterValues(view)[parameter.id];
               return <div key={parameter.id}>
                 <dt>{recordedFieldLabel(parameter)}</dt>
-                <dd>{displayValue(value === undefined || value.trim() === "" ? undefined : value, parameter, db, projectId, permittedMetricIds)}</dd>
+                <dd>{displayValue(value === undefined || value.trim() === "" ? undefined : value, parameter, db, projectId, permittedMetricIds)}
+                  {value?.trim() && parameter.dataType === "number" && parameter.unit ? ` ${parameter.unit}` : ""}</dd>
               </div>;
             })}
           </dl>
-          <div className="form-actions"><ModalDismiss><Button type="button" variant="secondary">Close</Button></ModalDismiss></div>
+          <RecordViewActions record={view} onClose={() => setView(null)}
+            onEdit={readOnly ? undefined : () => { setEntryEditor(view); setView(null); }}>
+            {!readOnly && !viewWindow.locked && usedAsList && <Button variant="secondary" onClick={() => setArchiveTarget(view)}>
+              {view.archivedAt ? "Restore record" : "Archive record"}
+            </Button>}
+          </RecordViewActions>
         </Modal>
       )}
       {archiveTarget && <Modal open title={archiveTarget.archivedAt ? "Restore record to dropdown choices?" : "Archive record?"}

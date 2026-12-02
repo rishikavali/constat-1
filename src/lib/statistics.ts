@@ -1,6 +1,7 @@
 import { projectVersionedEntries } from "./versioned-tracking";
 import { Database, materials } from "./models";
 import { inRange, shiftDay } from "./format";
+import { dieselAmount } from "./diesel-amount";
 export function inventory(
   db: Database,
   projectId: string,
@@ -45,7 +46,7 @@ export function statistics(
     (r) => r.projectId === projectId && inRange(r.date, from, to),
   );
   const litres = diesel.reduce((s, r) => s + r.litres, 0),
-    cost = diesel.reduce((s, r) => s + r.litres * r.costPerLitre, 0);
+    cost = diesel.reduce((s, r) => s + (dieselAmount(r) ?? 0), 0);
   const present = attendance.filter((r) => r.status === "Present").length,
     absent = attendance.filter((r) => r.status === "Absent").length,
     labourers = labour.reduce((s, r) => s + r.count, 0);
@@ -82,7 +83,7 @@ export function statistics(
   diesel.forEach((r) => {
     const b = get(r.date);
     b.litres += r.litres;
-    b.cost += r.litres * r.costPerLitre;
+    b.cost += dieselAmount(r) ?? 0;
   });
   attendance.forEach((r) => {
     const b = get(r.date);
@@ -105,7 +106,7 @@ export function statistics(
         .reduce((s, r) => s + r.litres, 0),
       cost: diesel
         .filter((r) => r.machineId === m.id)
-        .reduce((s, r) => s + r.litres * r.costPerLitre, 0),
+        .reduce((s, r) => s + (dieselAmount(r) ?? 0), 0),
     }));
   return {
     litres,

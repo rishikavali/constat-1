@@ -1,3 +1,4 @@
+import { setReportingPreset } from "./helpers";
 import { expect, test } from "@playwright/test";
 import { shiftDay, today } from "../../src/lib/format";
 
@@ -8,20 +9,23 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("Dashboard totals use a saved settings page and Cancel discards a draft", async ({ page }) => {
-  await page.getByRole("link", { name: "Customize dashboard" }).click();
-  await expect(page).toHaveURL(/\/dashboard\/totals$/);
-  const choice = page.getByRole("checkbox").first();
+  const settings = "/dashboard/totals?section=standing";
+  await page.goto(settings);
+  const choice = page.getByRole("checkbox", { name: /^Employees present\b/ });
   await expect(choice).toBeChecked();
   await choice.uncheck();
   await page.getByRole("link", { name: "Cancel" }).click();
-  await page.getByRole("link", { name: "Customize dashboard" }).click();
-  await expect(page.getByRole("checkbox").first()).toBeChecked();
-  await page.getByRole("checkbox").first().uncheck();
+  await expect(page.locator(".dashboard-standing-results").getByRole("link", { name: /Employees present/ })).toBeVisible();
+  await page.goto(settings);
+  await expect(choice).toBeChecked();
+  await choice.uncheck();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/dashboard#site-standing$/);
   await page.reload();
-  await page.getByRole("link", { name: "Customize dashboard" }).click();
-  await expect(page.getByRole("checkbox").first()).not.toBeChecked();
+  await expect(page.getByRole("region", { name: "On site", exact: true }).getByText("Employees present", { exact: true })).toBeVisible();
+  await expect(page.locator(".dashboard-standing-results").getByRole("link", { name: /Employees present/ })).toHaveCount(0);
+  await page.goto(settings);
+  await expect(choice).not.toBeChecked();
 });
 
 test("Work Sheet creates one metric and totals dated entries without a period limit", async ({ page }) => {
@@ -30,12 +34,12 @@ test("Work Sheet creates one metric and totals dated entries without a period li
   await page.getByRole("button", { name: "Add work item" }).click();
   const itemForm = page.getByRole("dialog", { name: "Add work item" });
   await itemForm.getByRole("textbox", { name: "Description of work *" }).fill("Cast pier cap");
-  await itemForm.getByRole("combobox", { name: "Unit *" }).fill("m³");
+  await itemForm.getByRole("combobox", { name: "Unit *" }).selectOption("m³");
   await itemForm.getByRole("button", { name: "Save work item" }).click();
   await expect(page.getByRole("row", { name: /Cast pier cap/ })).toBeVisible();
   await page.getByRole("link", { name: "Cast pier cap" }).first().click();
   for (const [date, quantity] of [["2026-10-01", "3"], ["2026-11-08", "5"]]) {
-    await page.getByRole("button", { name: "Add entry" }).click();
+    await page.getByRole("button", { name: "Add entry" }).first().click();
     const form = page.getByRole("dialog", { name: "Add Cast pier cap entry" });
     await form.locator('input[type="date"]').fill(date);
     await form.getByRole("spinbutton", { name: "Quantity executed (m³) *" }).fill(quantity);
@@ -45,7 +49,7 @@ test("Work Sheet creates one metric and totals dated entries without a period li
   await page.reload();
   await expect(page.getByRole("row", { name: /Cast pier cap.*8 m³/ })).toBeVisible();
   await page.getByRole("link", { name: "Cast pier cap" }).first().click();
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
+  await setReportingPreset(page, "All time");
   await page.getByRole("button", { name: /View Cast pier cap/ }).first().click();
   await expect(page.getByRole("dialog")).toContainText("m³");
   await page.getByRole("button", { name: "Close" }).last().click();
@@ -80,6 +84,7 @@ test("Daily Work Notes shows an existing day instead of saving a duplicate", asy
   await expect(page.getByText(/daily note already exists/i)).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("button", { name: "Save record" })).toBeDisabled();
   await page.getByRole("button", { name: "View existing entry" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard changes" }).click();
   await expect(page.getByRole("dialog")).toContainText("Continued reinforcement fixing");
 });
 

@@ -3,7 +3,7 @@ import { createSeed } from "../src/lib/seed";
 import { defaultMetricConfiguration } from "../src/lib/default-tracking";
 import { dashboardTotalOptions, visibleDashboardTotalIds } from "../src/lib/dashboard-totals";
 import { siteTrackingWorkspace, workspaceTrackingItems } from "../src/lib/tracking-workspace";
-import { acknowledgeMachineryUsageEntry, machineryUsageDrafts, machineryUsageForDate, machineryUsageTotals, machineryUsageUnitIsLocked, machineryUsageValues, pendingMachineryUsageDrafts } from "../src/lib/machinery-usage";
+import { acknowledgeMachineryUsageEntry, calculatedMeterUsage, machineryOverviewRows, machineryUsageDrafts, machineryUsageForDate, machineryUsageMachines, machineryUsageTotals, machineryUsageUnitIsLocked, machineryUsageValues, pendingMachineryUsageDrafts } from "../src/lib/machinery-usage";
 
 const setup = () => {
   const db = createSeed("data:image/png;base64,test");
@@ -14,6 +14,37 @@ const setup = () => {
 };
 
 describe("Machinery Usage", () => {
+  it("calculates decimal meter usage and leaves invalid or incomplete readings blank", () => {
+    expect(calculatedMeterUsage("56", "58.25")).toBe(2.25);
+    expect(calculatedMeterUsage("0", "0")).toBe(0);
+    expect(calculatedMeterUsage("", "58")).toBeNull();
+    expect(calculatedMeterUsage("56", "55")).toBeNull();
+    expect(calculatedMeterUsage("-1", "58")).toBeNull();
+  });
+  it("shows every site machine, separates historical units, and distinguishes zero from no usage", () => {
+    const { db, site, excavator } = setup();
+    const definition = defaultMetricConfiguration(db, site, "daily-machinery-usage");
+    const second = db.machines.find(row => row.projectId === site && row.id !== excavator.id)!;
+    const add = (id: string, machineId: string, name: string, date: string, quantity: string, unit: "Hours" | "Kilometres") =>
+      db.defaultTrackingEntries.push({ id, projectId: site, metricId: "daily-machinery-usage", definition, date,
+        values: { date, machineId, machineName: name, status: "Used", method: "Direct entry", unit,
+          opening: "", closing: "", quantity, remarks: "" },
+        createdAt: "2026-11-09T12:00:00.000Z", updatedAt: "2026-11-09T12:00:00.000Z" });
+    add("usage-a", excavator.id, excavator.name, "2026-11-08", "0", "Hours");
+    add("usage-b", excavator.id, excavator.name, "2026-11-09", "3", "Hours");
+    add("usage-c", excavator.id, excavator.name, "2026-11-10", "2", "Kilometres");
+    add("usage-d", second.id, second.name, "2026-11-09", "8", "Kilometres");
+    const fleet = machineryUsageMachines(db, site);
+    const firstDay = machineryOverviewRows(fleet, machineryUsageTotals(db, site, "2026-11-08", "2026-11-08"));
+    expect(firstDay.find(row => row.id === excavator.id)?.totals).toMatchObject([{ quantity: 0, unit: "Hours" }]);
+    expect(firstDay.find(row => row.id === second.id)?.totals).toEqual([]);
+    const bothDays = machineryOverviewRows(fleet, machineryUsageTotals(db, site, "2026-11-08", "2026-11-10"));
+    expect(bothDays.find(row => row.id === excavator.id)?.totals.map(total => [total.quantity, total.unit])).toEqual([[3, "Hours"], [2, "Kilometres"]]);
+    expect(bothDays).toHaveLength(fleet.length);
+    expect(machineryOverviewRows([...fleet, { ...fleet[0] }], machineryUsageTotals(db, site, "2026-11-08", "2026-11-10"))).toHaveLength(fleet.length);
+    const newMachine = { ...fleet[0], id: "new-machine", name: "New pump" };
+    expect(machineryOverviewRows([...fleet, newMachine], []).at(-1)).toMatchObject({ name: "New pump", totals: [] });
+  });
   it("starts active machines unmarked and never treats a blank row as Not used", () => {
     const { db, site, excavator } = setup();
     const drafts = machineryUsageDrafts(db, site, "2026-11-09");
@@ -29,7 +60,7 @@ describe("Machinery Usage", () => {
     const draft = machineryUsageDrafts(db, site, "2026-11-09")[1];
     expect(() => machineryUsageValues({ ...draft, status: "Used", method: "Direct entry", quantity: "0" }, "2026-11-09")).toThrow(/Choose Hours or Kilometres/);
     expect(machineryUsageValues({ ...draft, status: "Used", method: "Direct entry", unit: "Kilometres", quantity: "0" }, "2026-11-09").quantity).toBe("0");
-    expect(() => machineryUsageValues({ ...draft, status: "Used", unit: "Hours", opening: "1254", closing: "1248" }, "2026-11-09")).toThrow(/Closing reading is below opening/);
+    expect(() => machineryUsageValues({ ...draft, status: "Used", unit: "Hours", opening: "1254", closing: "1248" }, "2026-11-09")).toThrow(/Closing meter must be greater than or equal to opening meter/);
     expect(() => machineryUsageValues({ ...draft, status: "Used", method: "Direct entry", unit: "Hours", quantity: "-1" }, "2026-11-09")).toThrow(/zero or greater/);
   });
 
@@ -65,6 +96,26 @@ describe("Machinery Usage", () => {
       values: machineryUsageValues(marked[0], date), createdAt: "2026-11-09T12:00:00.000Z", updatedAt: "2026-11-09T12:00:00.000Z" };
     const retryDrafts = acknowledgeMachineryUsageEntry(marked, saved);
     expect(pendingMachineryUsageDrafts(retryDrafts, date).map(row => row.machineId)).toEqual([marked[1].machineId]);
+  });
+
+  it("saves only the changed machine when editing a day with other saved rows", () => {
+    const { db, site } = setup();
+    const date = "2026-11-09";
+    const definition = defaultMetricConfiguration(db, site, "daily-machinery-usage");
+    const rows = machineryUsageDrafts(db, site, date).slice(0, 2).map((row, index) => ({
+      ...row, status: "Used" as const, method: "Direct entry" as const,
+      unit: "Hours" as const, quantity: String(index + 2),
+    }));
+    for (const [index, row] of rows.entries()) db.defaultTrackingEntries.push({
+      id: `saved-${index}`, projectId: site, metricId: "daily-machinery-usage", definition, date,
+      values: machineryUsageValues(row, date), createdAt: "2026-11-09T12:00:00.000Z",
+      updatedAt: "2026-11-09T12:00:00.000Z",
+    });
+    const savedDrafts = machineryUsageDrafts(db, site, date).filter(row => row.saved);
+    expect(pendingMachineryUsageDrafts(savedDrafts, date)).toHaveLength(0);
+    const changed = savedDrafts.map((row, index) => index === 0 ? { ...row, quantity: "5" } : row);
+    expect(pendingMachineryUsageDrafts(changed, date).map(row => row.machineId)).toEqual([savedDrafts[0].machineId]);
+    expect(db.defaultTrackingEntries.find(row => row.id === "saved-1")?.values.quantity).toBe("3");
   });
 
   it("keeps inactive historical machines, replaces a same-day contribution, and separates units", () => {

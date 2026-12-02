@@ -36,6 +36,7 @@ import { PageHeading, Field, Table } from "@/components/ui";
 
 const mock = vi.hoisted(() => ({ value: {} as object }));
 vi.mock("@/components/store", () => ({ useStore: () => mock.value }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
 const photo = "data:image/jpeg;base64,test";
 function setup() {
   let stored: string | null = null;
@@ -72,13 +73,9 @@ describe("site-owned default configuration", () => {
       ),
       "utf8",
     );
-    expect(
-      JSON.parse(
-        sql
-          .match(/\$catalog\$\n select '(.*)'::jsonb;/)![1]
-          .replace(/''/g, "'"),
-      ),
-    ).toEqual(defaultTrackingCatalog);
+    const originalCatalog = JSON.parse(sql.match(/\$catalog\$\n select '(.*)'::jsonb;/)![1].replace(/''/g, "'"));
+    // Later migrations add built-ins; this migration remains a historical contract.
+    expect(Object.keys(defaultTrackingCatalog)).toEqual(expect.arrayContaining(Object.keys(originalCatalog)));
   });
   for (const id of Object.keys(defaultTrackingCatalog) as DefaultMetricId[]) {
     it(`${id}: saves an override with stable identity, controls and fallback on another site`, () => {
@@ -93,7 +90,7 @@ describe("site-owned default configuration", () => {
             ...config,
             name: `Named ${id}`,
             description: "Site guidance",
-            group: "Accounts",
+            group: id === "daily-work-notes" ? "Daily Work" : "Accounts",
             parameters: [...config.parameters, extra],
           },
         ],
@@ -106,7 +103,7 @@ describe("site-owned default configuration", () => {
       if (id === "work") expect(item).toBeUndefined();
       else expect(item).toMatchObject({
         label: `Named ${id}`,
-        group: "Accounts",
+        group: id === "daily-work-notes" ? "Daily Work" : "Accounts",
         href: trackingItems.find((row) => row.id === id)!.href,
       });
       expect(defaultMetricConfiguration(saved, "second-site", id)).toEqual(
@@ -136,6 +133,7 @@ describe("site-owned default configuration", () => {
     });
   }
   for (const id of trackingGroups) {
+    if (id === "Work Diary") continue; // Retired group remains valid for migration only.
     it(`${id}: group names and descriptions change without changing the internal group ID`, () => {
       const { repo, projectId } = setup();
       const db = repo.getSnapshot();
@@ -159,20 +157,19 @@ describe("site-owned default configuration", () => {
         workspaceTrackingGroups(
           siteTrackingWorkspace(repo.getSnapshot(), "second-site"),
         ).find((g) => g.id === id)!.name,
-      ).toBe(id === "Attendance" ? "Workforce" : id);
+      ).toBe(id === "Attendance" ? "Workforce" : id === "Daily Work" ? "Work Log" : id);
     });
   }
   it("retains core fields, validation and units for every supported record form", () => {
     for (const id of Object.keys(defaultTrackingCatalog) as DefaultMetricId[]) {
       const spec = defaultTrackingCatalog[id];
-      if (id === "attendance") continue;
+      if (id === "attendance" || id === "work-log" || id === "daily-work-notes") continue;
       for (const field of fields[spec.collection as keyof typeof fields] ??
         []) {
         if (field.key === "material") continue;
-        expect(
-          coreParameters(id).find((p) => p.id === field.key),
-          `${id}:${field.key}`,
-        ).toMatchObject({
+        const configuredField = coreParameters(id).find((p) => p.id === field.key);
+        if (!configuredField && field.optional) continue;
+        expect(configuredField, `${id}:${field.key}`).toMatchObject({
           dataType:
             field.type === "number"
               ? "number"
@@ -355,7 +352,7 @@ describe("site-owned default configuration", () => {
       }),
     );
     expect((html.match(/aria-label="Actions for [^"]+ group"/g) ?? []).length).toBe(6);
-    expect((html.match(/>Edit form</g) ?? []).length).toBe(16);
+    expect((html.match(/aria-label="Actions for (?![^"]+ group")[^"]+"/g) ?? []).length).toBe(16);
     expect(html).not.toContain(">Configure group");
     mock.value = { db: repo.getSnapshot(), role: "Employee" };
     html = renderToStaticMarkup(
@@ -364,7 +361,7 @@ describe("site-owned default configuration", () => {
         onEditMetric: () => {},
       }),
     );
-    expect(html).not.toContain(">Edit form");
+    expect(html).not.toContain('aria-label="Actions for Machinery"');
     repo.setAccessProvider(() => ({
       role: "Employee",
       projectIds: [projectId],

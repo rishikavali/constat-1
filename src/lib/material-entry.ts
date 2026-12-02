@@ -9,6 +9,8 @@ export function materialEntryPayload(
     ...values,
     area: existing?.area ?? "",
     legacyAreaMissing: existing?.legacyAreaMissing ?? false,
+    // Vehicle is no longer edited in the compact form, but remains part of history.
+    vehicle: existing?.vehicle ?? values.vehicle ?? "",
   };
   if (values.type === "Consumed") {
     return {

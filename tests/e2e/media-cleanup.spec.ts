@@ -37,32 +37,37 @@ test("private Storage cleanup follows record detachment and uploader ownership",
   const password = `Local-${suffix}-Test1!`;
   const uploaderEmail = `media-owner-${suffix}@example.test`;
   const editorEmail = `media-editor-${suffix}@example.test`;
+  const organizationId = randomUUID();
+  const northId = randomUUID();
+  const southId = randomUUID();
+  expect((await admin.from("organizations").insert({
+    id: organizationId,
+    name: `Media Test ${suffix}`,
+  })).error).toBeNull();
+  for (const inviteeEmail of [uploaderEmail, editorEmail]) {
+    expect((await admin.from("employee_invitations").insert({
+      organization_id: organizationId,
+      invitee_email: inviteeEmail,
+      expires_at: new Date(Date.now() + 86400000).toISOString(),
+    })).error).toBeNull();
+  }
   const uploaderUser = await admin.auth.admin.createUser({
     email: uploaderEmail,
     password,
     email_confirm: true,
-    user_metadata: { full_name: "Media Owner", username: `owner_${suffix}` },
+    user_metadata: { full_name: "Media Owner", username: `owner_${suffix}`.slice(0, 40) },
   });
   const editorUser = await admin.auth.admin.createUser({
     email: editorEmail,
     password,
     email_confirm: true,
-    user_metadata: { full_name: "Media Editor", username: `editor_${suffix}` },
+    user_metadata: { full_name: "Media Editor", username: `editor_${suffix}`.slice(0, 40) },
   });
   expect(uploaderUser.error).toBeNull();
   expect(editorUser.error).toBeNull();
   const ownerId = uploaderUser.data.user!.id;
   const editorId = editorUser.data.user!.id;
 
-  const organizationId = randomUUID();
-  const northId = randomUUID();
-  const southId = randomUUID();
-  expect(
-    (await admin.from("organizations").insert({
-      id: organizationId,
-      name: `Media Test ${suffix}`,
-    })).error,
-  ).toBeNull();
   expect(
     (await admin.from("organization_memberships").insert([
       {
@@ -90,6 +95,8 @@ test("private Storage cleanup follows record detachment and uploader ownership",
         site_name: "Media North",
         location: "Local test",
         start_date: new Date().toISOString().slice(0, 10),
+        requires_payment: false,
+        created_by: ownerId,
       },
       {
         id: southId,
@@ -98,6 +105,8 @@ test("private Storage cleanup follows record detachment and uploader ownership",
         site_name: "Media South",
         location: "Local test",
         start_date: new Date().toISOString().slice(0, 10),
+        requires_payment: false,
+        created_by: ownerId,
       },
     ])).error,
   ).toBeNull();
@@ -118,6 +127,9 @@ test("private Storage cleanup follows record detachment and uploader ownership",
   });
   expect((await owner.auth.signInWithPassword({ email: uploaderEmail, password })).error).toBeNull();
   expect((await editor.auth.signInWithPassword({ email: editorEmail, password })).error).toBeNull();
+  expect((await owner.from("project_memberships").update({
+    tracking_metric_ids: ["issues"], tracking_view_metric_ids: ["issues"],
+  }).eq("project_id", northId).eq("profile_id", editorId)).error).toBeNull();
 
   const bucket = "constat-private-media";
   const issueId = randomUUID();
@@ -134,7 +146,7 @@ test("private Storage cleanup follows record detachment and uploader ownership",
       contentType: "image/jpeg",
       upsert: false,
     });
-    expect(result.error).toBeNull();
+    if (result.error) throw new Error(`Local private-media upload failed: ${result.error.message}`);
   };
   const exists = async (objectPath: string) => {
     const result = await admin.storage.from(bucket).download(objectPath);

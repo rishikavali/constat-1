@@ -8,6 +8,7 @@ import { createSeed } from "../src/lib/seed";
 import { operationsStatistics } from "../src/lib/operations-statistics";
 import { storeUsageQuantity } from "../src/components/operation-config";
 import { today } from "../src/lib/format";
+import { issueSchema } from "../src/lib/operations-models";
 const photo =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII=";
 class Memory implements StorageAdapter {
@@ -27,6 +28,20 @@ function setup() {
   return { repo, storage, db: repo.getSnapshot() };
 }
 describe("Extended V1 operations", () => {
+  it("accepts an unclassified issue without details and preserves older metadata on edit", () => {
+    const { repo, db } = setup();
+    const old = db.issues[0];
+    const simple = issueSchema.parse({ ...old, id: "simple-issue", type: "", severity: "",
+      title: "Loose handrail", description: "", photo: "", reportedBy: "" });
+    repo.save("issues", simple);
+    expect(repo.getSnapshot().issues.find(issue => issue.id === "simple-issue")).toMatchObject({
+      type: "", severity: "", description: "", status: "Open",
+    });
+    repo.save("issues", { ...old, title: "Hydraulic hose damaged" });
+    expect(repo.getSnapshot().issues.find(issue => issue.id === old.id)).toMatchObject({
+      photo: old.photo, type: old.type, severity: old.severity, reportedBy: old.reportedBy,
+    });
+  });
   it("uses the inventory unit for store usage details, including saved zero", () => {
     const db = createSeed(photo);
     expect(storeUsageQuantity(db, "2", db.storeItems[0].id)).toBe("2 Nos");
@@ -68,11 +83,10 @@ describe("Extended V1 operations", () => {
     expect(result.customTrackingEntries).toEqual([]);
     expect(result.diesel).toHaveLength(db.diesel.length);
   });
-  it("requires a diesel bill but permits steel consumption without area metadata", () => {
+  it("permits photo-free diesel records and steel consumption without area metadata", () => {
     const { repo, db } = setup();
-    expect(() =>
-      repo.save("diesel", { ...db.diesel[0], id: "new", billPhoto: "" }),
-    ).toThrow(/bill/);
+    repo.save("diesel", { ...db.diesel[0], id: "new", photo: "", billPhoto: "" });
+    expect(repo.getSnapshot().diesel.find(row => row.id === "new")).toMatchObject({ photo: "", billPhoto: "", litres: db.diesel[0].litres });
     const consumed = db.transactions.find(
       (r) => r.material === "Steel" && r.type === "Consumed",
     )!;
@@ -91,19 +105,24 @@ describe("Extended V1 operations", () => {
     };
     repo.setAccessProvider(() => ({
       role: "Employee",
-      projectIds: ["project-demo"],
+      projectIds: [db.projects[0].id],
+      trackingMetricIds: { [db.projects[0].id]: ["stores"] },
     }));
     repo.save("storeUsage", entry);
+    // Usage-only employees can write their usage without access to inventory setup.
+    repo.setAccessProvider(() => ({ role: "Super Admin", projectIds: [] }));
     expect(repo.getSnapshot().storeItems[0].totalQuantity).toBe(3);
+    repo.setAccessProvider(() => ({ role: "Employee", projectIds: [db.projects[0].id],
+      trackingMetricIds: { [db.projects[0].id]: ["stores"] } }));
     expect(() =>
       repo.save("storeUsage", { ...entry, id: "duplicate" }),
     ).toThrow(/already exists/);
     expect(() => repo.save("storeUsage", { ...entry, quantity: 4 })).toThrow(
       /Only 3/,
     );
-    expect(() =>
-      repo.save("storeUsage", { ...entry, used: "No", quantity: 2 }),
-    ).toThrow();
+    expect(() => repo.save("storeUsage", { ...entry, used: "No", quantity: 1 })).toThrow(/previously saved/);
+    repo.save("storeUsage", { ...entry, used: "No" });
+    expect(repo.getSnapshot().storeUsage).toContainEqual(expect.objectContaining({ id: entry.id, used: "No", quantity: 2 }));
     expect(() =>
       repo.save("storeItems", { ...db.storeItems[0], totalQuantity: 2 }),
     ).toThrow(/Super Admin/);
@@ -181,6 +200,7 @@ describe("Extended V1 operations", () => {
     const { repo, db } = setup();
     repo.replace({ ...db, accounts: [] });
     const row = { ...db.accounts[1], id: "new", entryNumber: "MANUAL" };
+    expect(() => repo.save("accounts", { ...row, photo: "" })).toThrow(/Upload a bill/);
     repo.save("accounts", row);
     expect(repo.getSnapshot().accounts[0].entryNumber).toBe("SITE-0003");
     repo.save("accounts", {
@@ -215,6 +235,7 @@ describe("Extended V1 operations", () => {
     expect(s.high).toBe(0);
     expect(s.resolved).toBe(1);
     expect(repo.getSnapshot().issues[0].resolvedDate).toBe(today());
+    expect(repo.getSnapshot().issues[0].resolvedAt).toBeTruthy();
     repo.save("issues", { ...repo.getSnapshot().issues[0], status: "Open" });
     s = operationsStatistics(
       repo.getSnapshot(),

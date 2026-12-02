@@ -1,7 +1,7 @@
 import type { Database } from "./models";
 import type { CloudDomain } from "./supabase/operations";
 import { collectionDomain } from "./supabase/operations";
-import { customMetricSummaries } from "./custom-tracking";
+import { customMetricSummaries, metricParameters } from "./custom-tracking";
 import {
   defaultMetricConfiguration,
   defaultMetricRecords,
@@ -17,16 +17,19 @@ import {
   configuredMaterialInventory,
   legacyMetricRecords,
   projectVersionedEntries,
+  recordedMaterialStock,
   versionedNumericSummaries,
 } from "./versioned-tracking";
 import { visibleTrackingGroups } from "./tracking-group-navigation";
 import { visibleWorkItems } from "./work-item-selection";
+import { customMaterialStock, isCustomMaterial } from "./custom-material";
 
 export type GroupMetric = ReturnType<
   typeof visibleTrackingGroups
 >[number]["items"][number];
 export type MetricStatistic = {
   key: string;
+  fieldId?: string;
   label: string;
   unit: string;
   value: number | null;
@@ -54,6 +57,27 @@ export function metricSummaryDomains(item: GroupMetric): CloudDomain[] {
         ? "workforce"
         : collectionDomain[collection as keyof typeof collectionDomain];
   return domain ? ["customTracking", domain] : ["customTracking"];
+}
+
+/** Period movement and closing stock intentionally use different date windows. */
+export function materialClosingStock(db: Database, site: string, item: GroupMetric, end: string, minimum: string | null) {
+  if (!end || (minimum && end < minimum)) return [];
+  const definition = item.id.startsWith("custom:") ? db.customTrackingDefinitions.find(row =>
+    row.projectId === site && row.id === item.id.slice(7)) : undefined;
+  const builtIn = Object.values(materialMetricIds).find(id => id === item.id);
+  const fields = definition && isCustomMaterial(db, definition) ? definition.parameters
+    : builtIn ? defaultMetricConfiguration(db, site, builtIn).parameters : undefined;
+  const quantity = fields?.find(field => field.id === "quantity" && field.dataType === "number");
+  const supportsStock = quantity && fields?.some(field => field.id === "type" && field.dataType === "text");
+  if (!supportsStock) return [];
+  const closing = definition ? customMaterialStock(db.customTrackingEntries, definition, "", end)
+    : builtIn ? recordedMaterialStock(db, site, builtIn, end) : [];
+  const units = new Set([quantity.unit, ...closing.map(row => row.unit)]);
+  const byUnit = new Map(closing.map(row => [row.unit, row.available]));
+  return [...units].map(unit => {
+    const balance = byUnit.get(unit);
+    return { unit, balance: balance !== undefined && balance >= -1e-6 ? Math.max(0, balance) : null };
+  });
 }
 
 function recordDay(record: { createdAt: string; date?: unknown }) {
@@ -87,14 +111,33 @@ export function groupMetricStatistics(
     note = "";
   if (item.id.startsWith("custom:")) {
     const id = item.id.slice(7);
+    const definition = db.customTrackingDefinitions.find(
+      (row) => row.projectId === site && row.id === id,
+    );
+    const fieldOrder = new Map(
+      (definition ? metricParameters(definition) : []).map((field, index) => [field.id, index]),
+    );
+    const material = definition && isCustomMaterial(db, definition);
     dates = db.customTrackingEntries
-      .filter((r) => r.projectId === site && r.definitionId === id && within(r))
+      .filter((r) => r.projectId === site && r.definitionId === id && within(r) && (!material || !r.archivedAt))
       .map(recordDay);
-    for (const row of customMetricSummaries(db, site, from, to).filter(
-      (r) => r.definition.id === id,
-    ))
+    if (material) {
+      if (!db.customTrackingEntries.some((row) => row.projectId === site && row.definitionId === id && !row.archivedAt))
+        note = "No transactions yet.";
+      for (const stock of customMaterialStock(db.customTrackingEntries, definition, from, to)) {
+        values.push({ key: `received:${stock.unit}`, label: "Received", unit: stock.unit, value: stock.received });
+        values.push({ key: `consumed:${stock.unit}`, label: "Consumed", unit: stock.unit, value: stock.consumed });
+        values.push({ key: `net:${stock.unit}`, label: "Net movement", unit: stock.unit, value: stock.available });
+      }
+    } else for (const row of customMetricSummaries(db, site, from, to)
+      .filter((result) => result.definition.id === id)
+      .sort((a, b) =>
+        (fieldOrder.get(a.parameterId) ?? Number.MAX_SAFE_INTEGER) -
+        (fieldOrder.get(b.parameterId) ?? Number.MAX_SAFE_INTEGER),
+      ))
       values.push({
         key: row.key,
+        fieldId: row.parameterId,
         label: row.name,
         unit: row.unit,
         value: row.count ? row.total : null,
@@ -136,7 +179,7 @@ export function groupMetricStatistics(
     } else if (id === "labour") {
       add("count", "Labour count", stats.labourers, "people");
     } else if (id === "accounts") {
-      add("amount", "Expenses", operations.expenses, "₹");
+      add("amount", "Total expenses", operations.expenses, "₹");
     } else if (id === "stores") {
       add("used", "Used entries", operations.used);
       add("notUsed", "Not used entries", operations.notUsed);

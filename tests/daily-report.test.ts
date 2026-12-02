@@ -54,8 +54,8 @@ describe("Dashboard daily report", () => {
       diaryPhotos: [{ id: "photo", path: "private/path", caption: "Foundation" }], createdAt: stamp, updatedAt: stamp,
     });
     const permitted = dailyReport(db, site, date, [`custom:${item.id}`, "daily-work-notes"]);
-    expect(permitted.workItems).toEqual([{ id: `custom:${item.id}`, label: "Earth Work", href: `/custom-tracking/${item.id}`,
-      totals: [{ unit: "m³", quantity: 5 }, { unit: "tonnes", quantity: 2 }] }]);
+    expect(permitted.workItems).toEqual([{ id: `custom:${item.id}`, label: "Earth Work", href: `/work-log?item=${item.id}`,
+      totals: [{ unit: "m³", quantity: 5 }, { unit: "tonnes", quantity: 2 }], records: 2 }]);
     expect(workItemTotals(tonnes, db.customTrackingEntries)).toEqual([{ unit: "m³", quantity: 8 }, { unit: "tonnes", quantity: 2 }]);
     expect(permitted.diary?.diaryPhotos?.[0].caption).toBe("Foundation");
     const hidden = dailyReport(db, site, date, ["attendance"]);

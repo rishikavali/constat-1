@@ -36,8 +36,11 @@ export function defaultMetricConfiguration(
 ): DefaultMetricOverride {
   const settings = siteTrackingWorkspace(db, projectId);
   const item = configuredDefaultItems(settings).find((row) => row.id === id)!;
+  const saved = settings.defaultMetricOverrides?.find((row) => row.id === id);
   return (
-    settings.defaultMetricOverrides?.find((row) => row.id === id) ?? {
+    (saved && id === "issues" && saved.name === "Reports / Issues"
+      ? { ...saved, name: "Site issues" }
+      : saved) ?? {
       id,
       name: item.label,
       description: catalog[id].description,
@@ -61,9 +64,11 @@ export function defaultMetricLabel(
     ...siteTrackingWorkspace(db, projectId),
     defaultMetricOverrides: [],
   }).find((row) => row.id === id)!.label;
-  return override && override.name !== original
-    ? override.name
-    : (fallback ?? override?.name ?? original);
+  const savedName = override?.name === "Reports / Issues" && id === "issues"
+    ? "Site issues" : override?.name;
+  return override && savedName !== original
+    ? savedName!
+    : (fallback ?? savedName ?? original);
 }
 export const materialMetricIds: Record<string, DefaultMetricId> = {
   Steel: "steel",
@@ -110,16 +115,6 @@ export function defaultMetricRecords(
       defaultMetricForRecord(catalog[id].collection as Collection, row) === id,
   );
 }
-export function recordedDefaultParameter(
-  db: Database,
-  projectId: string,
-  id: DefaultMetricId,
-  parameterId: string,
-) {
-  return defaultMetricRecords(db, projectId, id).some(
-    (row) => !!row.trackingValues?.[parameterId]?.trim(),
-  );
-}
 export function defaultExtraParameters(config: DefaultMetricOverride) {
   const ids = new Set(
     coreParameters(config.id as DefaultMetricId).map((p) => p.id),
@@ -159,32 +154,6 @@ export function validateDefaultValues(
       throw new Error(`${p.name} is required for new entries.`);
     if (value) validateCustomTrackingValue(p, value);
   }
-}
-export function lockedDefaultReason(id: DefaultMetricId, key: string) {
-  if (
-    key === "quantity" &&
-    [
-      "steel",
-      "cement",
-      "fine-aggregate",
-      "coarse-aggregate",
-      "stores",
-    ].includes(id)
-  )
-    return "Quantity and its unit are needed to calculate stock.";
-  if (key === "count")
-    return "Headcount must remain a whole number, including a genuine zero.";
-  if (key === "amount")
-    return "Amount must remain in rupees to preserve expense totals.";
-  if (key.endsWith("Id"))
-    return "This field links existing site records; its relationship must stay fixed.";
-  if (key === "date")
-    return "Date is needed for daily records and date-range totals.";
-  if (key === "employeeType")
-    return "Employee type keeps technical and non-technical lists and attendance separate.";
-  if (["type", "status", "used"].includes(key))
-    return "The existing choices drive this workflow and must stay fixed.";
-  return "This existing field keeps its type, unit and validation rules so historical records and workflows remain valid.";
 }
 export function defaultMetricSummaries(
   db: Database,

@@ -1,8 +1,15 @@
 "use client";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { businessDay } from "@/lib/entry-edit-window";
-import { RowActions } from "./records";
-import { useState } from "react";
+import { labourRegisterColumns } from "./records";
+import { machineRegisterColumns, machineTypeColumn } from "./machine-register-columns";
+import { machineRegisterValue, machineTypeField } from "@/lib/machine-register";
+import { useSiteMachineRecords } from "./use-site-machine-records";
+import { FieldValidationError } from "@/lib/schema-fields";
+import { fieldValuesChanged } from "@/lib/unsaved-changes";
+import { useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { replaceRegisterQuery, useRegisterNavigation } from "./register-navigation";
 import { toast } from "sonner";
 import {
   defaultMetricConfiguration,
@@ -10,6 +17,7 @@ import {
   type TrackingValues,
 } from "@/lib/default-tracking";
 import {
+  compatibleDailyLabour,
   recordedMaterialStock,
   hasVersionedDependencies,
   effectiveEntryParameters,
@@ -17,26 +25,30 @@ import {
   flexibleTemplate,
   legacyMetricRecords,
   recordDefinition,
+  projectVersionedEntries,
   trackingConsequences,
   validateVersionedValues,
   type VersionedTrackingEntry,
 } from "@/lib/versioned-tracking";
 import { newId } from "@/lib/id";
-import { displayDate, inRange } from "@/lib/format";
+import { displayDate, inRange, money } from "@/lib/format";
 import { canWrite } from "@/lib/permissions";
 import { defaultTrackingCatalog } from "@/lib/default-tracking";
-import type { Collection } from "@/lib/models";
+import type { Collection, EmployeeType } from "@/lib/models";
 import { useStore } from "./store";
-import { Button, Modal, ModalDismiss, PageHeading, Table } from "./ui";
-import { CompactRecordActions } from "./compact-record-actions";
-import { CompactRecordCard } from "./compact-record-card";
-import { CompactRecordPeriod } from "./compact-record-period";
+import { Badge, Button, focusInvalidField, Modal, ModalDismiss, SearchInput, Table } from "./ui";
+import { relationName } from "./operation-config";
+import { RecordViewActions } from "./record-view-actions";
+import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
-import { CloudMediaImage } from "./cloud-media";
+import { useReportEntryLink } from "./report-entry-link";
+import { RecordAttachment } from "./record-attachment";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { MaterialStockPreview } from "./material-stock-preview";
+import { MaterialRecordDetails } from "./material-record-details";
 import { dieselMeterHistory, dieselMeterReadingLabel, explicitDieselMeterUnit, lowerMeterReadingWarning, meterUnitPhrase, previousDieselMeterReading } from "@/lib/diesel-meter";
+import { calculatedDieselAmount, recordedDieselAmounts } from "@/lib/diesel-amount";
 import { number } from "@/lib/format";
 import {
   defaultTrackingValue,
@@ -49,11 +61,9 @@ const compactTrackingIds = new Set<DefaultMetricId>([
   "steel", "cement", "fine-aggregate", "coarse-aggregate",
 ]);
 const datedTrackingIds = new Set<DefaultMetricId>([
-  "labour", "steel", "cement", "fine-aggregate", "coarse-aggregate",
+  "labour", "steel", "cement", "fine-aggregate", "coarse-aggregate", "diesel", "attendance", "accounts", "issues", "work",
 ]);
-const materialTrackingIds = new Set<DefaultMetricId>([
-  "steel", "cement", "fine-aggregate", "coarse-aggregate",
-]);
+const isMaterialMetric = (id: DefaultMetricId) => defaultTrackingCatalog[id].collection === "transactions";
 
 export function VersionedTrackingPage({
   id,
@@ -64,8 +74,16 @@ export function VersionedTrackingPage({
   projectId: string;
   legacy: React.ReactNode;
 }) {
-  const { db, role, readOnly } = useStore(),
+  const searchParams = useSearchParams();
+  const request = useReportEntryLink(projectId);
+  const machineIdFilter = id === "diesel" ? searchParams.get("machineId") : null;
+  const removeMachineFilter = () => replaceRegisterQuery(params => params.delete("machineId"));
+  const detailParam = id === "issues" ? "issue" : id === "accounts" ? "expense" : "entry";
+  const { search, setSearch, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId, detailParam);
+  const { db, role, readOnly, trackingMetricIds } = useStore(),
     config = defaultMetricConfiguration(db, projectId, id);
+  const machines = useSiteMachineRecords(id === "diesel" ? projectId : undefined);
+  const machineFor = (entry: VersionedTrackingEntry) => machines.get(entry.values.machineId)?.values;
   const entries = db.defaultTrackingEntries.filter(
     (r) => r.projectId === projectId && r.metricId === id,
   );
@@ -77,14 +95,27 @@ export function VersionedTrackingPage({
         ?.defaultMetricVersions?.find((v) => v.id === id && v.version === 1) ??
         config,
     );
-  const [editing, setEditing] = useState<VersionedTrackingEntry | "new" | null>(
-      null,
-    ),
-    [view, setView] = useState<VersionedTrackingEntry | null>(null);
+  const [editing, setEditing] = useState<VersionedTrackingEntry | "new" | null>(null);
   const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
+  const oldRecord = !!detailId && old.some(record => record.id === detailId);
   const compactTarget = compactTrackingIds.has(id);
   const dated = datedTrackingIds.has(id);
-  const visibleEntries = entries.filter((entry) => !dated || inRange(entry.date, from, to)).toSorted((a, b) => b.date.localeCompare(a.date));
+  const view = entries.find(entry => entry.id === detailId && (!dated || !minimumDate || entry.date >= minimumDate));
+  const workforceRegister = id === "labour";
+  const workforceTableStyle = workforceRegister ? " work-value-table workforce-register-table labour-register-table" : "";
+  const machineryTableStyle = id === "machinery" ? " machinery-records-table machinery-register-table work-value-table versioned-machinery-table"
+    : id === "diesel" ? " diesel-record-table machinery-register-table work-value-table versioned-machinery-table" : "";
+  const periodEntries = entries.filter(entry => !dated || inRange(entry.date, from, to));
+  const visibleEntries = periodEntries
+    .filter(entry => !machineIdFilter || entry.values.machineId === machineIdFilter)
+    .filter(entry => !search || [entry.date, displayDate(entry.date), ...Object.values(entry.values),
+      machineFor(entry)?.name, machineFor(entry)?.type]
+      .some(value => value?.toLowerCase().includes(search.trim().toLowerCase())))
+    .toSorted((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+  // The dedicated attendance view combines standard and configured marks for
+  // one employee, including the latest saved update for each date.
+  if (id === "attendance" && searchParams.get("employeeId")) return legacy;
+  if (oldRecord && detailParam !== "entry") return legacy;
   if (
     !flexibleTemplate(config) &&
     !entries.length &&
@@ -94,19 +125,77 @@ export function VersionedTrackingPage({
   const writable = !readOnly && canWrite(
     role,
     defaultTrackingCatalog[id].collection as Collection,
-  );
+  ) && (trackingMetricIds === null || trackingMetricIds.includes(id));
   const consequences = trackingConsequences(config);
-  const stock = recordedMaterialStock(db, projectId, id);
+  const stock = isMaterialMetric(id) ? recordedMaterialStock(db, projectId, id) : [];
+  const addLabel = id === "labour" ? "Record labour count" : "Add entry";
+  const addAction = writable && <Button onClick={() => setEditing("new")}>{addLabel}</Button>;
+  const detailDb = view ? projectVersionedEntries(db) : db;
+  const detailTitle = view && (isMaterialMetric(id) ? `${view.definition.name} entry`
+    : id === "diesel" ? `Diesel entry · ${displayDate(view.date)}`
+    : view.values.title || view.values.name || (dated ? `${view.definition.name} · ${displayDate(view.date)}` : view.definition.name));
+  const totalDieselCost = id === "diesel" && view ? recordedDieselAmounts(view.values).amount : null;
+  const filters = `${id}:${from}:${to}:${search}:${machineIdFilter}`;
+  const viewLabel = (entry: VersionedTrackingEntry) => `View ${entry.values.name || `${entry.definition.name} on ${displayDate(entry.date)}`}`;
   return (
-    <>
-      <PageHeading
-        title={config.name}
-        description={config.description}
-        action={
-          writable ? (
-            <Button onClick={() => setEditing("new")}>Add entry</Button>
-          ) : undefined
-        }
+    <div className={workforceRegister ? "workforce-register" : undefined}>
+      <RegisterHeader title={config.name} description={config.description} dateControl={dated ? undefined : null} />
+      <RegisterToolbar action={addAction} search={<SearchInput value={search} onChange={setSearch} placeholder="Search records…" />} />
+      {machineIdFilter && <div className="machinery-register-filter">
+        <span>Machine: <strong>{machines.get(machineIdFilter)?.values.name ||
+          (entries.some(row => row.values.machineId === machineIdFilter) ? "Historical machine" : "Unavailable machine")}</strong></span>
+        <button className="text-link" type="button" onClick={removeMachineFilter}>Clear filter</button>
+      </div>}
+      {detailId && !view && !oldRecord && <p className="info-note" role="status">
+        This record is unavailable. <button className="text-link" type="button" onClick={closeDetail}>Dismiss</button>
+      </p>}
+      {compactTarget && dated && from && to && from > to && <p className="error-message">{outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}</p>}
+      <Table
+        key={filters}
+        className={`tracking-record-table${isMaterialMetric(id) ? " material-record-table" : ""}${machineryTableStyle}${workforceTableStyle}`}
+        rows={visibleEntries}
+        rowView={{ label: viewLabel, open: entry => openDetail(entry.id) }}
+        showAdditionalFields={false}
+        recordList={{ totalCount: viewableRecordCount(entries, minimumDate), periodCount: periodEntries.length,
+          history: { scope, filters }, onClear: () => { setSearch(""); if (machineIdFilter) removeMachineFilter(); },
+          onChangePeriod: dated ? openReportingPeriodSelector : undefined }}
+        action={addAction}
+        empty={dated ? "No entries in this period." : "No entries in this configuration yet."}
+        columns={isMaterialMetric(id) ? [
+          { title: "Date", render: (entry) => displayDate(entry.date) },
+          { title: "Type", render: (entry) => entry.values.type || "—" },
+          { title: "Quantity", className: "numeric-column", render: (entry) =>
+            entry.values.quantity?.trim() ? <strong>{number(Number(entry.values.quantity))}</strong> : "—" },
+          { title: "Unit", className: "work-unit", render: (entry) => entry.definition.parameters.find((field) => field.id === "quantity")?.unit || "—" },
+        ] : id === "machinery" ? machineRegisterColumns((entry: VersionedTrackingEntry) => entry.values)
+          : id === "labour" ? labourRegisterColumns((entry: VersionedTrackingEntry) => ({
+            date: entry.date,
+            count: compatibleDailyLabour(entry) ? Number(entry.values.count) : undefined,
+            notes: entry.values.notes,
+          })) : id === "diesel" ? [
+            { title: "Date", className: "machine-date-column", render: entry => displayDate(entry.date) },
+            { title: "Machine", className: "machine-name-column", render: entry => machineFor(entry)?.name || "Historical machine" },
+            machineTypeColumn(machineFor),
+            { title: "Quantity", className: "numeric-column", render: entry => {
+              const { quantity } = recordedDieselAmounts(entry.values);
+              const unit = entry.definition.parameters.find(field => field.id === "litres")?.unit;
+              return quantity === null ? "—" : <span className="machinery-register-measure">
+                <strong>{number(quantity, 6)}</strong><span className="work-unit">{unit}</span></span>;
+            } },
+            { title: "Amount", className: "numeric-column", render: entry => {
+              const { amount } = recordedDieselAmounts(entry.values);
+              return amount === null ? "—" : <strong>{money(amount)}</strong>;
+            } },
+          ] : [
+            ...(dated ? [{ title: "Date", render: (entry: VersionedTrackingEntry) => displayDate(entry.date) }] : []),
+            { title: "Recorded values", render: (entry: VersionedTrackingEntry) => <div className="compact-versioned-values">
+              {entry.definition.parameters.map(field => <div key={field.id}>
+                <span className="table-secondary">{field.name}: </span>
+                {field.id === "status" && entry.values[field.id] ? <Badge>{entry.values[field.id]}</Badge>
+                    : defaultTrackingValue(entry.values[field.id], field.dataType, field.unit)}
+              </div>)}
+            </div> },
+          ]}
       />
       <p className="hint">
         Each entry retains the fields and units used when it was created.
@@ -128,7 +217,7 @@ export function VersionedTrackingPage({
         config.parameters.some(
           (p) => p.id === "type" && p.dataType === "text",
         ) && (
-          <div className={compactTarget ? "panel compact-versioned-stock" : "panel"}>
+          <div className={compactTarget ? "panel compact-versioned-stock register-stock-summary" : "panel"}>
             <h2>Stock by recorded unit</h2>
             <p className="hint">
               All dates. Units remain separate; no conversion is applied.
@@ -145,80 +234,6 @@ export function VersionedTrackingPage({
             ))}
           </div>
         )}
-      {compactTarget && dated && <CompactRecordPeriod />}
-      {compactTarget && dated && from && to && from > to && <p className="error-message">{outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}</p>}
-      {compactTarget ? <>
-        <h2 className="compact-versioned-heading">Recorded entries</h2>
-        <Table
-          key={`${id}-${from}-${to}`}
-          className="tracking-record-table"
-          rows={visibleEntries}
-          recordList={{ totalCount: viewableRecordCount(entries, minimumDate), periodCount: visibleEntries.length,
-            onClear: () => {}, onChangePeriod: dated ? openReportingPeriodSelector : undefined }}
-          action={writable ? <Button onClick={() => setEditing("new")}>Add entry</Button> : undefined}
-          empty={dated ? "No entries in this period." : "No entries in this configuration yet."}
-          columns={[
-            { title: "Date", render: (entry) => displayDate(entry.date) },
-            { title: "Recorded values", render: (entry) => <div className="compact-versioned-values">{entry.definition.parameters.map((p) => <div key={p.id}>{p.name}: {defaultTrackingValue(entry.values[p.id], p.dataType, p.unit)}</div>)}</div> },
-            { title: "Actions", render: (entry) => <CompactRecordActions name={`${entry.definition.name} ${displayDate(entry.date)}`} record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined} /> },
-          ]}
-          mobileCard={(entry) => <CompactRecordCard
-            title={entry.values.name || entry.definition.name}
-            date={displayDate(entry.date)}
-            fields={entry.definition.parameters.map((p) => ({
-              label: `${p.name}${p.unit ? ` (${p.unit})` : ""}`,
-              value: defaultTrackingValue(entry.values[p.id], p.dataType, ""),
-            }))}
-            actions={<CompactRecordActions name={`${entry.definition.name} ${displayDate(entry.date)}`} record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined} />}
-          />}
-        />
-      </> : <div className="panel">
-        <h2>Recorded entries</h2>
-        {!entries.length ? (
-          <p className="hint">No entries in this configuration yet.</p>
-        ) : (
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Recorded values</th>
-                  <th className="table-action-column">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {entries
-                  .toSorted((a, b) => b.date.localeCompare(a.date))
-                  .map((entry) => (
-                    <tr key={entry.id}>
-                      <td>{displayDate(entry.date)}</td>
-                      <td>
-                        {entry.definition.parameters.map((p) => (
-                          <div key={p.id}>
-                            {p.name}:{" "}
-                            {id === "diesel" &&
-                            ["photo", "billPhoto"].includes(p.id) &&
-                            p.dataType === "text" &&
-                            entry.values[p.id]
-                              ? "Photo available"
-                              : defaultTrackingValue(
-                                  entry.values[p.id],
-                                  p.dataType,
-                                  p.unit,
-                                )}
-                          </div>
-                        ))}
-                      </td>
-                      <td className="table-action-column">
-                        <RowActions record={entry} onView={() => setView(entry)} onEdit={writable ? () => setEditing(entry) : undefined}/>
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>}
       <details className="tracking-removed">
         <summary>
           Original workflow and historical records ({old.length})
@@ -233,78 +248,113 @@ export function VersionedTrackingPage({
           </TrackingDefinitionProvider>
         </LegacyHistoryProvider>
       </details>
-      {editing && (
+      {writable && (editing || id === "attendance" && request.date) && (
         <VersionedEntryForm
-          key={editing === "new" ? "new" : editing.id}
+          key={editing && editing !== "new" ? editing.id : "new"}
           id={id}
           projectId={projectId}
-          record={editing === "new" ? undefined : editing}
-          onClose={() => setEditing(null)}
+          record={editing && editing !== "new" ? editing : undefined}
+          initialDate={id === "attendance" ? request.date ?? undefined : undefined}
+          onClose={() => { setEditing(null); request.dismiss(); }}
         />
       )}
       {view && (
         <Modal
           open
-          title={view.definition.name}
-          onClose={() => setView(null)}
+          title={detailTitle || view.definition.name}
+          description={null}
+          className={isMaterialMetric(id) ? "material-detail-modal" : undefined}
+          onClose={closeDetail}
         >
-          <dl className="details">
-            {view.definition.parameters.map((p) => (
-              <div key={p.id}>
-                <dt>
-                  {p.name}
-                  {p.unit ? ` (${p.unit})` : ""}
-                </dt>
-                <dd>
-                  {id === "diesel" &&
-                  ["photo", "billPhoto"].includes(p.id) &&
-                  p.dataType === "text" &&
-                  view.values[p.id] ? (
-                    <CloudMediaImage
-                      path={view.values[p.id]}
-                      alt={p.name}
-                      className="detail-photo"
-                    />
-                  ) : (
-                    defaultTrackingValue(view.values[p.id], p.dataType, "")
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          {isMaterialMetric(id) ? <MaterialRecordDetails
+            date={view.values.date || view.date}
+            type={view.values.type ?? ""}
+            quantity={view.values.quantity ?? ""}
+            unit={view.definition.parameters.find((field) => field.id === "quantity")?.unit ?? ""}
+            supplier={view.values.supplier}
+            reference={view.values.reference}
+            notes={view.values.notes}
+            additional={view.definition.parameters.filter((field) => !["date", "type", "quantity", "supplier", "reference", "notes"].includes(field.id) && view.values[field.id]?.trim()).map((field) => ({
+              label: field.name,
+              value: defaultTrackingValue(view.values[field.id], field.dataType, field.unit ?? ""),
+            }))}
+          /> : <dl className="details">
+            {id === "diesel" && <>
+              <div><dt>Machine</dt><dd><strong>{machineFor(view)?.name || "Historical machine"}</strong></dd></div>
+              <div><dt>{machineTypeField.title}</dt><dd>{machineRegisterValue(machineFor(view), "type")}</dd></div>
+            </>}
+            {id === "machinery" && <div><dt>{machineTypeField.title}</dt><dd>{machineRegisterValue(view.values, "type")}</dd></div>}
+            {totalDieselCost !== null && <div><dt>Total cost</dt><dd>{money(totalDieselCost)}</dd></div>}
+            {view.definition.parameters.filter(p => !(id === "issues" && p.id === "severity")
+              && !(id === "diesel" && p.id === "machineId") && !(id === "machinery" && p.id === "type")).map(p => {
+              const value = view.values[p.id];
+              const attachment = (id === "diesel" && ["photo", "billPhoto"].includes(p.id)) ||
+                (["accounts", "issues"].includes(id) && p.id === "photo");
+              if (attachment && !value) return null;
+              const related = ["machineId", "employeeId", "storeItemId", "activityId", "categoryId"].includes(p.id);
+              const meterUnit = view.meterUnit || explicitDieselMeterUnit(p.unit);
+              const savedUnit = id === "diesel" && p.id === "meterReading"
+                ? meterUnit === "Hours" ? "h" : meterUnit === "Kilometres" ? "km" : meterUnit
+                : p.unit;
+              return <div key={p.id}>
+                <dt>{p.name}</dt>
+                <dd>{attachment ? <RecordAttachment path={value} title={p.name} />
+                  : p.id === "status" && value ? <Badge>{value}</Badge>
+                  : related ? relationName(detailDb, p.id, value, projectId)
+                  : p.dataType === "number" && savedUnit === "₹" && value?.trim() ? money(Number(value))
+                  : defaultTrackingValue(value, p.dataType, savedUnit)}</dd>
+              </div>;
+            })}
+          </dl>}
+          <RecordViewActions record={view} onClose={closeDetail}
+            onEdit={writable ? () => { setEditing(view); closeDetail(); } : undefined} />
         </Modal>
       )}
-    </>
+    </div>
   );
 }
-function VersionedEntryForm({
+export function VersionedEntryForm({
   id,
   projectId,
   record,
+  initialDate,
+  title,
+  employeeType,
   onClose,
 }: {
   id: DefaultMetricId;
   projectId: string;
   record?: VersionedTrackingEntry;
+  initialDate?: string;
+  title?: string;
+  employeeType?: EmployeeType;
   onClose: () => void;
 }) {
   const { db, saveOperationalRecord } = useStore();
+  const machines = useSiteMachineRecords(id === "diesel" ? projectId : undefined);
   const window = useEntryWindow(record);
   const [definition] = useState(
       () => record?.definition ?? defaultMetricConfiguration(db, projectId, id),
     ),
-    [values, setValues] = useState<TrackingValues>(
+    [initialValues] = useState<TrackingValues>(() =>
       record?.values ??
-        Object.fromEntries(
-          definition.parameters
-            .filter((p) => p.id === "date" && p.dataType === "date")
-            .map((p) => [p.id, businessDay()]),
-        ),
+        {
+          ...Object.fromEntries(
+            definition.parameters
+              .filter((p) => p.id === "date" && p.dataType === "date")
+              .map((p) => [p.id, initialDate ?? businessDay()]),
+          ),
+          ...(isMaterialMetric(id) && definition.parameters.some((p) => p.id === "type") ? { type: "Received" } : {}),
+          ...(employeeType && definition.parameters.some(p => p.id === "employeeType" && p.dataType === "text") ? { employeeType } : {}),
+          ...(employeeType && definition.parameters.some(p => p.id === "status" && p.dataType === "text") ? { status: "Active" } : {}),
+        },
     ),
-    [error, setError] = useState(""),
+    [values, setValues] = useState(initialValues),
+    [error, setError] = useState<Error | null>(null),
     [saving, setSaving] = useState(false),
     [busyCount, setBusyCount] = useState(0),
     [entryId] = useState(() => record?.id ?? newId());
+  const submitting = useRef(false);
   const workDate = definition.parameters.some(p => p.id === "date" && p.dataType === "date") && values.date ? values.date : record?.date ?? businessDay();
   const machineId = values.machineId ?? "";
   const machine = id === "diesel" ? db.machines.find((row) => row.projectId === projectId && row.id === machineId) : undefined;
@@ -319,8 +369,10 @@ function VersionedEntryForm({
   const enteredReading = values.meterReading?.trim() ?? "";
   const validReading = /^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$/.test(enteredReading);
   const meterWarning = lowerMeterReadingWarning(validReading ? Number(enteredReading) : NaN, meterUnit, previousMeter);
+  const dieselTotal = id === "diesel" && values.costPerLitre?.trim()
+    ? calculatedDieselAmount(Number(values.litres), Number(values.costPerLitre)) : null;
   const compactTarget = compactTrackingIds.has(id);
-  const materialLayout = materialTrackingIds.has(id);
+  const materialLayout = isMaterialMetric(id);
   const quantityField = materialLayout ? definition.parameters.find((field) => field.id === "quantity" && field.dataType === "number") : undefined;
   const supportsStock = Boolean(quantityField && definition.parameters.some((field) => field.id === "type" && field.dataType === "text"));
   const materialBalance = supportsStock
@@ -333,10 +385,14 @@ function VersionedEntryForm({
     ? (record.values.type === "Received" ? 1 : -1) * savedQuantity
     : 0;
   const afterField = (fieldId: string) => {
-    if (fieldId === "quantity" && supportsStock && values.type === "Consumed")
+    if (id === "diesel" && fieldId === "machineId" && machineId)
+      return <small className="machine-type-caption" aria-live="polite">
+        {machineTypeField.title}: {machineRegisterValue(machines.get(machineId)?.values, "type")}
+      </small>;
+    if (fieldId === "quantity" && supportsStock)
       return <MaterialStockPreview
         available={materialBalance}
-        draft={values.quantity}
+        draft={values.type === "Consumed" ? values.quantity : undefined}
         savedContribution={savedMaterialContribution}
         unit={quantityField?.unit ?? ""}
         maximum={1e12}
@@ -348,11 +404,18 @@ function VersionedEntryForm({
       </>;
     return null;
   };
-  async function save(event: React.FormEvent) {
+  const entryParameters = effectiveEntryParameters(definition, values).filter(p =>
+    (id !== "diesel" || !["photo", "billPhoto", "notes"].includes(p.id)) &&
+    !(employeeType && p.id === "employeeType" && p.dataType === "text" && values.employeeType));
+  const fieldError = error instanceof FieldValidationError && entryParameters.some(field => field.id === error.fieldId) ? error : undefined;
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
+    if (submitting.current || busyCount > 0) return;
+    const form = event.currentTarget;
+    submitting.current = true;
     setSaving(true);
-    setError("");
+    setError(null);
     try {
       window.check(workDate);
       validateVersionedValues(definition, values);
@@ -376,8 +439,13 @@ function VersionedEntryForm({
       toast.success("Record saved.");
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save entry.");
+      const failure = e instanceof Error ? e : new Error("Could not save entry.");
+      const validation = materialLayout && /^Insufficient stock\b/i.test(failure.message)
+        ? new FieldValidationError("quantity", failure.message) : failure;
+      setError(validation);
+      if (validation instanceof FieldValidationError) focusInvalidField(form);
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   }
@@ -385,11 +453,13 @@ function VersionedEntryForm({
     <Modal
       open
       onClose={onClose}
-      title={`${record ? "Edit" : "Add"} ${definition.name}`}
-      description={record ? "This record keeps its original fields and units." : "Saved changes apply only to this site."}
-      className={compactTarget ? "compact-entry-modal" : undefined}
+      onBeforeClose={() => !submitting.current && busyCount === 0}
+      hasUnsavedChanges={fieldValuesChanged(values, initialValues)}
+      title={title ?? (id === "diesel" ? record ? "Edit diesel entry" : "Record diesel" : `${record ? "Edit" : "Add"} ${definition.name}`)}
+      description={id === "diesel" || id === "machinery" ? "* Required" : record ? "This record keeps its original fields and units." : "Saved changes apply only to this site."}
+      className={materialLayout ? "compact-entry-modal material-entry-modal" : compactTarget ? `compact-entry-modal${id === "diesel" || id === "machinery" ? " machinery-entry-modal" : ""}` : undefined}
     >
-      <form className={`record-form${compactTarget ? " compact-entry-form" : ""}${materialLayout ? " compact-entry-form--material" : ""}${materialLayout && values.type === "Consumed" ? " compact-entry-form--consumed" : ""}`} onSubmit={save}>
+      <form className={`record-form${compactTarget ? " compact-entry-form" : ""}${id === "diesel" || id === "machinery" ? ` machinery-entry-form machinery-entry-form--${id}` : ""}${materialLayout ? " compact-entry-form--material" : ""}${materialLayout && values.type === "Consumed" ? " compact-entry-form--consumed" : ""}`} onSubmit={save}>
         <EntryWindowNotice record={record} date={workDate}/>
         <fieldset className={`metric-form-fields form-fields${compactTarget ? " compact-entry-fields" : ""}`} disabled={saving || window.locked}>
           <DefaultTrackingFields
@@ -398,18 +468,27 @@ function VersionedEntryForm({
             workDateProps={window.dateProps}
             config={{
               ...definition,
-              parameters: effectiveEntryParameters(definition, values),
+              parameters: entryParameters,
             }}
             values={values}
-            onChange={setValues}
+            onChange={next => { setValues(next); setError(null); }}
+            fieldError={fieldError}
             isNew
-            labelOverrides={id === "diesel" && meterReadingField ? { meterReading: dieselMeterReadingLabel(meterReadingField.name, meterUnit) } : undefined}
+            materialEntry={materialLayout && supportsStock}
+            labelOverrides={id === "diesel"
+              ? { litres: "Quantity (L)", costPerLitre: "Rate (₹/L)",
+                  ...(meterReadingField ? { meterReading: dieselMeterReadingLabel(meterReadingField.name, meterUnit) } : {}) }
+              : materialLayout ? { type: "Transaction type" } : undefined}
             afterField={afterField}
           />
         </fieldset>
-        {error && (
+        {id === "diesel" && <div className="machinery-form-result" aria-live="polite">
+          <div><strong>Total amount</strong>{dieselTotal !== null && <small>{number(Number(values.litres))} L × ₹{number(Number(values.costPerLitre))}/L</small>}</div>
+          <output>{dieselTotal === null ? "—" : `₹${number(dieselTotal, 2)}`}</output>
+        </div>}
+        {error && !fieldError && (
           <p role="alert" className="form-error">
-            {error}
+            {error.message}
           </p>
         )}
         <div className="form-actions">
@@ -421,7 +500,7 @@ function VersionedEntryForm({
             Cancel
           </Button></ModalDismiss>
           <Button type="submit" disabled={window.locked || window.isDateLocked(workDate) || saving || busyCount > 0}>
-            {saving ? "Saving…" : "Save record"}
+            {saving ? "Saving…" : record ? "Save changes" : id === "diesel" ? "Save diesel" : id === "machinery" ? "Save machine" : "Save record"}
           </Button>
         </div>
       </form>

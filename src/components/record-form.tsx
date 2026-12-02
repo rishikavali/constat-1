@@ -1,8 +1,9 @@
 "use client";
+import { DateInput } from "./date-input";
 import { SmartSelect } from "./smart-select";
 import { useEntryWindow } from "./entry-edit-window";
 import { businessDay, timedEntryCollections } from "@/lib/entry-edit-window";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FieldErrors, useForm, useWatch } from "react-hook-form";
 import {
   Collection,
@@ -19,52 +20,56 @@ import { TrackingDefinitionProvider, useLegacyHistory } from "./tracking-display
 import { materialEntryPayload } from "@/lib/material-entry";
 import { defaultMetricConfiguration, defaultMetricForRecord, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
 import { DefaultTrackingFields } from "./default-tracking-fields";
-import { today, money, number } from "@/lib/format";
+import { today, number } from "@/lib/format";
 import { displayDate } from "@/lib/format";
 import { dieselEntryMeterUnit, dieselMeterHistory, dieselMeterReadingLabel, lowerMeterReadingWarning, meterUnitPhrase, previousDieselMeterReading } from "@/lib/diesel-meter";
 import type { DieselLog } from "@/lib/models";
 import { newId } from "@/lib/id";
 import { inventory } from "@/lib/statistics";
+import { calculatedDieselAmount, dieselAmount, dieselDisplayRate } from "@/lib/diesel-amount";
+import { machineRegisterValue, machineTypeField } from "@/lib/machine-register";
+import { fieldValuesChanged } from "@/lib/unsaved-changes";
 import { useStore } from "./store";
+import { useSiteMachineRecords } from "./use-site-machine-records";
 import { Button, Field, Modal, ModalDismiss } from "./ui";
 import { PhotoUpload } from "./photo-upload";
 import { MaterialStockPreview } from "./material-stock-preview";
-import { fields, FormValues } from "./form-fields";
+import { MaterialEntrySections } from "./material-entry-sections";
+import { fields, FormValues, type Config } from "./form-fields";
 import { toast } from "sonner";
-export function RecordForm<K extends Collection>({
+export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>({
   collection,
   record,
   projectId,
   companyId,
   onClose,
-  onSaved,
   title,
   defaults = {},
   lockedFields = [],
-  compactLayout = false,
 }: {
   collection: K;
   record?: RecordFor<K>;
   projectId: string;
   companyId: string;
   onClose: () => void;
-  onSaved?: () => void;
   title: string;
   defaults?: FormValues;
   lockedFields?: string[];
-  compactLayout?: boolean;
 }) {
   const { db, saveOperationalRecord } = useStore();
+  const machines = useSiteMachineRecords(collection === "diesel" ? projectId : undefined);
   const legacyOnly=useLegacyHistory();
   const window = useEntryWindow(record, timedEntryCollections.includes(collection));
   const [busyCount, setBusyCount] = useState(0);
   const [saveError, setSaveError] = useState("");
-  const [trackingValues,setTrackingValues]=useState<TrackingValues>(record && "trackingValues" in record ? record.trackingValues ?? {} : {});
+  const [initialTrackingValues] = useState<TrackingValues>(() => record && "trackingValues" in record ? record.trackingValues ?? {} : {});
+  const [trackingValues, setTrackingValues] = useState(initialTrackingValues);
+  const submitting = useRef(false);
   const config = fields[collection] ?? [];
   const configuredMeterUnit = collection === "diesel"
     ? defaultMetricConfiguration(db, projectId, "diesel").parameters.find((field) => field.id === "meterReading")?.unit ?? ""
     : "";
-  const compactEntry = ["diesel", "machines", "employees", "labour", "transactions"].includes(collection) || (collection === "accounts" && compactLayout);
+  const compactEntry = ["diesel", "machines", "employees", "labour", "transactions"].includes(collection);
   const initial: FormValues = {};
   for (const f of config)
     initial[f.key] =
@@ -79,6 +84,10 @@ export function RecordForm<K extends Collection>({
     for (const [key, value] of Object.entries(record))
       if (typeof value === "string" || typeof value === "number")
         initial[key] = value;
+  if (collection === "diesel" && record) {
+    initial.costPerLitre = dieselDisplayRate(record as DieselLog) ?? "";
+    initial.amount = dieselAmount(record as DieselLog) ?? "";
+  }
   const [id] = useState(() => record?.id ?? newId());
   function payload(values: FormValues) {
     const stamp = new Date().toISOString();
@@ -94,7 +103,15 @@ export function RecordForm<K extends Collection>({
     if (collection === "projects")
       Object.assign(data, projectEntryPayload(data, record as Project | undefined));
     if (collection === "diesel") {
-      data.legacyMissingBill = false;
+      const original = record as DieselLog | undefined;
+      const litres = Number(values.litres), rate = Number(values.costPerLitre);
+      const calculated = calculatedDieselAmount(litres, rate);
+      data.amount = original && litres === original.litres && rate === dieselDisplayRate(original)
+        ? original.amount : calculated;
+      data.photo = original?.photo ?? "";
+      data.billPhoto = original?.billPhoto ?? "";
+      data.legacyMissingBill = original?.legacyMissingBill ?? false;
+      data.notes = original?.notes ?? "";
       const machineId = String(values.machineId ?? "");
       const machine = db.machines.find((row) => row.projectId === projectId && row.id === machineId);
       data.meterUnit = dieselEntryMeterUnit(machine, configuredMeterUnit, machineId, record as DieselLog | undefined);
@@ -123,7 +140,8 @@ export function RecordForm<K extends Collection>({
     handleSubmit,
     control,
     setValue,
-    formState: { errors, isSubmitting },
+    setError,
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<FormValues>({
     defaultValues: initial,
     resolver: async (values) => {
@@ -149,6 +167,9 @@ export function RecordForm<K extends Collection>({
     ? previousDieselMeterReading(dieselMeterHistory(db), projectId, selectedMachineId, String(values.date ?? ""), dieselRecord?.id)
     : undefined;
   const meterWarning = lowerMeterReadingWarning(values.meterReading, meterUnit, previousMeter);
+  const calculatedAmount = collection === "diesel" && String(values.costPerLitre ?? "").trim()
+    ? calculatedDieselAmount(Number(values.litres), Number(values.costPerLitre))
+    : null;
   const material = values.material as MaterialType;
   const materialBalance = collection === "transactions" && material
     ? inventory(db, projectId).find((row) => row.material === material)?.available ?? 0
@@ -180,15 +201,16 @@ export function RecordForm<K extends Collection>({
       )
       .map((r) => ({
         id: r.id,
-        name:
-          r.name +
-          ("specification" in r && r.specification
-            ? ` · ${r.specification}`
-            : "") +
-          (r.status !== "Active" ? ` · ${r.status}` : ""),
+        name: collection === "diesel" && key === "machineId"
+          ? r.name
+          : r.name +
+            ("specification" in r && r.specification
+              ? ` · ${r.specification}`
+              : "") +
+            (r.status !== "Active" ? ` · ${r.status}` : ""),
       }));
   };
-  const submit = handleSubmit(async (values) => {
+  const save = handleSubmit(async (values) => {
     try {
       setSaveError("");
       window.check(String(values.date ?? ""));
@@ -203,10 +225,10 @@ export function RecordForm<K extends Collection>({
             },
             projectId,
           ).find((r) => r.material === values.material)?.available ?? 0;
-        if (Number(values.quantity) > stock + 1e-6)
-          throw new Error(
-            `Only ${number(stock)} ${units[material]} currently available.`,
-          );
+        if (Number(values.quantity) > stock + 1e-6) {
+          setError("quantity", { type: "stock", message: `Only ${number(stock)} ${units[material]} currently available.` }, { shouldFocus: true });
+          return;
+        }
       }
       await saveOperationalRecord(
         collection,
@@ -214,158 +236,143 @@ export function RecordForm<K extends Collection>({
       );
       toast.success(record ? "Changes saved." : "Record added.");
       onClose();
-      onSaved?.();
     } catch (e) {
       setSaveError(
         e instanceof Error ? e.message : "Could not save this record.",
       );
     }
   });
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting.current || busyCount > 0) return;
+    submitting.current = true;
+    try { await save(event); }
+    finally { submitting.current = false; }
+  }
   const entryNotice = window.messageForDate(String(values.date ?? ""));
+  const visibleFields = config.filter((f) => (!f.visible || f.visible(values)) && !lockedFields.includes(f.key));
+  const renderField = (f: Config) => {
+    const field = (
+  <Field
+    key={f.key}
+    className={compactEntry ? `entry-field-${f.key}` : undefined}
+    label={
+      f.key === "quantity" && material
+        ? `Quantity (${units[material]})`
+        : collection === "diesel" && f.key === "meterReading"
+          ? dieselMeterReadingLabel(f.label, meterUnit)
+          : collection === "transactions" && f.optional && ["supplier", "reference", "notes"].includes(f.key)
+            ? `${f.label} (optional)`
+            : f.label
+    }
+    required={!f.optional}
+    error={errors[f.key]?.message as string | undefined}
+  >
+    {f.type === "select" ? (
+      <SmartSelect
+        aria-invalid={!!errors[f.key]}
+        {...register(f.key, {
+          onChange: (e) => {
+            if (f.key === "activityId") {
+              const activity = db.workActivities.find(
+                (r) => r.id === e.target.value,
+              );
+              setValue("unit", activity?.defaultUnit ?? "");
+            }
+          },
+        })}
+      >
+        <option value="" disabled={!f.optional}>
+          {f.optional ? "None" : `Select ${f.label.toLowerCase()}`}
+        </option>
+        {f.options
+          ? f.options.map((o) => <option key={o}>{o}</option>)
+          : choices(f.key).map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+      </SmartSelect>
+    ) : f.type === "textarea" ? (
+      <textarea
+        aria-invalid={!!errors[f.key]}
+        {...register(f.key)}
+        rows={compactEntry ? 2 : 3}
+        placeholder={
+          f.optional ? "Optional details…" : "Describe briefly…"
+        }
+      />
+    ) : f.type === "photo" ? (
+      <PhotoUpload
+        label={f.label}
+        value={String(values[f.key] ?? "")}
+        optional={f.optional}
+        onChange={(v) =>
+          setValue(f.key, v, { shouldDirty: true, shouldValidate: true })
+        }
+        onBusyChange={(busy) =>
+          setBusyCount((n) => n + (busy ? 1 : -1))
+        }
+      />
+    ) : f.type === "date" ? (
+      <DateInput required={!f.optional} {...window.dateProps} value={String(values[f.key] ?? "")}
+        error={errors[f.key]?.message as string | undefined}
+        onChange={day => setValue(f.key, day, { shouldDirty: true, shouldValidate: true })} />
+    ) : (
+      <input
+        aria-invalid={!!errors[f.key]}
+        type={f.type ?? "text"}
+        step={f.key === "count" ? "1" : "any"}
+        min={collection === "diesel" && ["litres", "costPerLitre", "meterReading"].includes(f.key) ? "0" : undefined}
+        placeholder={f.key === "quantity" && collection === "transactions" ? "Enter quantity" : f.placeholder ?? (f.type === "number" ? "0" : undefined)}
+        {...register(f.key, { valueAsNumber: f.type === "number" })}
+      />
+    )}
+    {collection === "transactions" && f.key === "quantity" && material && units[material] && (
+      <MaterialStockPreview
+        available={materialBalance}
+        draft={values.type === "Consumed" ? values.quantity : undefined}
+        savedContribution={savedMaterialContribution}
+        unit={units[material]}
+      />
+    )}
+    {collection === "diesel" && f.key === "meterReading" && previousMeter && <>
+      <small className="meter-previous">
+        Previous: {number(previousMeter.meterReading)}{previousMeter.meterUnit ? ` ${meterUnitPhrase(previousMeter.meterUnit)}` : ""} on {displayDate(previousMeter.date)}.
+      </small>
+      {meterWarning && <small className="meter-warning" role="status">
+        Lower than the previous reading. Check the number or save if the meter was replaced.
+      </small>}
+    </>}
+  </Field>
+    );
+    return collection === "diesel" && f.key === "machineId" ? <div key={f.key} className="machine-selection-field">
+      {field}
+      {selectedMachineId && <small className="machine-type-caption" aria-live="polite">
+        {machineTypeField.title}: {machineRegisterValue(machines.get(selectedMachineId)?.values, "type")}
+      </small>}
+    </div> : field;
+  };
   const content = (
-    <Modal open onClose={onClose} title={title} description={compactEntry ? "Required fields are marked with an asterisk." : undefined} className={compactEntry ? "compact-entry-modal" : undefined}>
-      <form className={`record-form${compactEntry ? ` compact-entry-form compact-entry-form--${collection}` : ""}${collection === "transactions" && values.type === "Consumed" ? " compact-entry-form--consumed" : ""}`} onSubmit={submit} noValidate>
+    <Modal open onClose={onClose} onBeforeClose={() => !submitting.current && busyCount === 0}
+      hasUnsavedChanges={isDirty || fieldValuesChanged(trackingValues, initialTrackingValues)} title={collection === "diesel" ? record ? "Edit diesel" : "Record diesel" : collection === "machines" ? record ? "Edit machine" : "Add machine" : title} description={collection === "diesel" || collection === "machines" ? "* Required" : compactEntry ? "Required fields are marked with an asterisk." : undefined} className={collection === "transactions" ? "compact-entry-modal material-entry-modal" : compactEntry ? `compact-entry-modal${collection === "diesel" || collection === "machines" ? " machinery-entry-modal" : ""}` : undefined}>
+      <form className={`record-form${compactEntry ? ` compact-entry-form compact-entry-form--${collection}` : ""}${collection === "diesel" || collection === "machines" ? " machinery-entry-form" : ""}${collection === "transactions" && values.type === "Consumed" ? " compact-entry-form--consumed" : ""}`} onSubmit={submit} noValidate>
         {entryNotice && <p className="hint" role="status">{entryNotice}</p>}
         <fieldset className={`form-fields entry-window-fields${compactEntry ? " compact-entry-fields" : ""}`} disabled={window.locked}>
           {collection === "accounts" && (
             <p className="hint">
-              {compactEntry ? <>
-                Entry number {record && "entryNumber" in record ? record.entryNumber : "assigned on save"}. Expenses are entered separately from diesel and material logs.
-              </> : <>
-                Entry number: {record && "entryNumber" in record ? record.entryNumber : "Assigned automatically when saved"}. Site accounts are entered separately from diesel and material logs; they are not added automatically.
-              </>}
+              Entry number: {record && "entryNumber" in record ? record.entryNumber : "Assigned automatically when saved"}. Site accounts are entered separately from diesel and material logs; they are not added automatically.
             </p>
           )}
-          {record &&
-            "legacyMissingBill" in record &&
-            record.legacyMissingBill && (
-              <p className="info-note">
-                This older record has a missing bill. Complete the required
-                field before saving changes.
-              </p>
-            )}
-          {config
-            .filter(
-              (f) =>
-                (!f.visible || f.visible(values)) &&
-                !lockedFields.includes(f.key),
-            )
-            .map((f) => (
-              <Field
-                key={f.key}
-                className={compactEntry ? `entry-field-${f.key}` : undefined}
-                label={
-                  f.key === "quantity" && material
-                    ? `Quantity (${units[material]})`
-                    : collection === "diesel" && f.key === "meterReading"
-                      ? dieselMeterReadingLabel(f.label, meterUnit)
-                      : f.label
-                }
-                required={!f.optional}
-                error={errors[f.key]?.message as string | undefined}
-              >
-                {f.type === "select" ? (
-                  <SmartSelect
-                    aria-invalid={!!errors[f.key]}
-                    {...register(f.key, {
-                      onChange: (e) => {
-                        if (f.key === "activityId") {
-                          const activity = db.workActivities.find(
-                            (r) => r.id === e.target.value,
-                          );
-                          setValue("unit", activity?.defaultUnit ?? "");
-                        }
-                      },
-                    })}
-                  >
-                    <option value="" disabled={!f.optional}>
-                      {f.optional ? "None" : `Select ${f.label.toLowerCase()}`}
-                    </option>
-                    {f.options
-                      ? f.options.map((o) => <option key={o}>{o}</option>)
-                      : choices(f.key).map((o) => (
-                          <option key={o.id} value={o.id}>
-                            {o.name}
-                          </option>
-                        ))}
-                  </SmartSelect>
-                ) : f.type === "textarea" ? (
-                  <textarea
-                    aria-invalid={!!errors[f.key]}
-                    {...register(f.key)}
-                    rows={compactEntry ? 2 : 3}
-                    placeholder={
-                      f.optional ? "Optional details…" : "Describe briefly…"
-                    }
-                  />
-                ) : f.type === "photo" ? (
-                  <PhotoUpload
-                    label={f.label}
-                    value={String(values[f.key] ?? "")}
-                    optional={f.optional}
-                    onChange={(v) =>
-                      setValue(f.key, v, { shouldValidate: true })
-                    }
-                    onBusyChange={(busy) =>
-                      setBusyCount((n) => n + (busy ? 1 : -1))
-                    }
-                  />
-                ) : (
-                  <input
-                    aria-invalid={!!errors[f.key]}
-                    type={f.type ?? "text"}
-                    {...(f.key === "date" ? window.dateProps : {})}
-                    step={f.key === "count" ? "1" : "any"}
-                    placeholder={
-                      f.placeholder ?? (f.type === "number" ? "0" : undefined)
-                    }
-                    {...register(f.key, { valueAsNumber: f.type === "number" })}
-                  />
-                )}
-                {collection === "transactions" && f.key === "quantity" && values.type === "Consumed" && material && units[material] && (
-                  <MaterialStockPreview
-                    available={materialBalance}
-                    draft={values.quantity}
-                    savedContribution={savedMaterialContribution}
-                    unit={units[material]}
-                  />
-                )}
-                {collection === "diesel" && f.key === "meterReading" && previousMeter && <>
-                  <small className="meter-previous">
-                    Previous: {number(previousMeter.meterReading)}{previousMeter.meterUnit ? ` ${meterUnitPhrase(previousMeter.meterUnit)}` : ""} on {displayDate(previousMeter.date)}.
-                  </small>
-                  {meterWarning && <small className="meter-warning" role="status">
-                    Lower than the previous reading. Check the number or save if the meter was replaced.
-                  </small>}
-                </>}
-              </Field>
-            ))}
+          {collection === "transactions" ? (
+            <MaterialEntrySections type={String(values.type ?? "")}
+              fields={visibleFields.map((f) => ({ id: f.key, required: !f.optional, node: renderField(f) }))} />
+          ) : visibleFields.map(renderField)}
+          {collection === "diesel" && <div className="machinery-form-result" aria-live="polite">
+            <div><strong>Total amount</strong>{calculatedAmount !== null && <small>{number(Number(values.litres))} L × ₹{number(Number(values.costPerLitre))}/L</small>}</div>
+            <output>{calculatedAmount === null ? "—" : `₹${number(calculatedAmount, 2)}`}</output>
+          </div>}
           {metricConfig && <DefaultTrackingFields config={metricConfig} values={trackingValues} onChange={setTrackingValues} isNew={!record}/>}
-          {collection === "diesel" && (
-            <div className="calculation">
-              <span>
-                {number(Number(values.litres) || 0)} L ×{" "}
-                {money(Number(values.costPerLitre) || 0)}/L
-              </span>
-              <strong>
-                {money(
-                  (Number(values.litres) || 0) *
-                    (Number(values.costPerLitre) || 0),
-                )}
-              </strong>
-              <small>Total diesel cost · calculated automatically</small>
-            </div>
-          )}
-          {collection === "transactions" && material && values.type !== "Consumed" && (
-            <p className="hint">
-              Available stock:{" "}
-              {number(
-                inventory(db, projectId).find((r) => r.material === material)
-                  ?.available ?? 0,
-              )}{" "}
-              {units[material]}. Calculated from all transactions.
-            </p>
-          )}
           {collection === "storeUsage" && (
             <p className="hint">
               Daily usage does not reduce owned inventory.
@@ -380,11 +387,11 @@ export function RecordForm<K extends Collection>({
           )}
         </fieldset>
         <div className="form-actions">
-          <ModalDismiss><Button type="button" variant="secondary">
+          <ModalDismiss><Button type="button" variant="secondary" disabled={isSubmitting || busyCount > 0}>
             Cancel
           </Button></ModalDismiss>
           <Button type="submit" disabled={window.locked || window.isDateLocked(String(values.date ?? "")) || busyCount > 0 || isSubmitting}>
-            {isSubmitting ? "Saving…" : record ? "Save changes" : "Save record"}
+            {isSubmitting ? "Saving…" : record ? "Save changes" : collection === "diesel" ? "Save diesel" : collection === "machines" ? "Save machine" : "Save record"}
           </Button>
         </div>
       </form>

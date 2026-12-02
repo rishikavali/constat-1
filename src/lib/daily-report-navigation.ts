@@ -13,17 +13,25 @@ export function storedReportDate(storage: Pick<Storage, "getItem">, key: string,
   }
 }
 
-export function dashboardReportHref(siteId: string, date: string) {
+export function dashboardReportHref(siteId: string, date: string, path: "/dashboard" | "/on-site" = "/dashboard") {
   const params = new URLSearchParams({ tab: "daily-report", reportSite: siteId, reportDate: date });
-  return `/dashboard?${params}`;
+  return `${path}?${params}`;
 }
 
 export function datedWorkItemHref(href: string, siteId: string, date: string) {
-  const params = new URLSearchParams({ reportSite: siteId, reportDate: date });
-  return `${href}?${params}`;
+  const [path, query = ""] = href.split("?");
+  const params = new URLSearchParams(query);
+  params.set("reportSite", siteId);
+  params.set("reportDate", date);
+  return `${path}?${params}`;
 }
 
 export function reportLinkedDate(params: Pick<URLSearchParams, "get">, siteId: string) {
   const date = params.get("reportDate");
   return params.get("reportSite") === siteId && date && isCalendarDay(date) ? date : null;
+}
+
+export function dailyRecordHref(path: string, siteId: string, date: string, query?: Record<string, string>) {
+  const params = new URLSearchParams({ period: "Custom", from: date, to: date, ...query });
+  return datedWorkItemHref(`${path}?${params}`, siteId, date);
 }

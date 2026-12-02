@@ -160,7 +160,7 @@ describe("same-origin authentication redirects", () => {
     expect(response.cookies.get("sb-test")?.value).toBe("session");
   });
 
-  it("keeps the authenticated login destination unchanged", async () => {
+  it("sends authenticated login visits through authorized workspace selection", async () => {
     authState.user = { id: "user-id" };
     const request = new NextRequest("http://0.0.0.0:3000/login", {
       headers: { host: "localhost:3000" },
@@ -169,7 +169,7 @@ describe("same-origin authentication redirects", () => {
     const response = await updateSession(request);
 
     expect(response.headers.get("location")).toBe(
-      "http://localhost:3000/dashboard",
+      "http://localhost:3000/workspace",
     );
   });
 

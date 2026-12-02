@@ -1,0 +1,56 @@
+.tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #5f6269;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab > svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.tab[aria-selected="true"] {
+  color: #151515;
+}
+
+.tab[aria-selected="true"] > span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+  text-decoration-skip-ink: none;
+}
+
+/* Public tabs sit on a light surface even when dark theme tokens are set. */
+:global(:root[data-theme="dark"]) .tab[role="tab"][aria-selected="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .tab[aria-selected="false"]:hover {
+    color: #393b40;
+  }
+
+  .tab[aria-selected="true"]:hover {
+    color: #000;
+  }
+}
+
+.tab:focus-visible {
+  outline: 2px solid #525760;
+  outline-offset: -3px;
+}

@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "ConStat",
+    "slug": "constat-field",
+    "version": "0.1.0",
+    "platforms": ["ios", "android"],
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "updates": { "enabled": false },
+    "ios": { "bundleIdentifier": "com.constat.field" },
+    "android": { "package": "com.constat.field" },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow ConStat to take photos for Work Diary and expense bills.",
+          "photosPermission": "Allow ConStat to attach photos you choose for Work Diary and expense bills.",
+          "microphonePermission": false
+        }
+      ]
+    ]
+  }
+}

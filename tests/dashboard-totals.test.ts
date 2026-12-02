@@ -85,7 +85,7 @@ describe("personal Dashboard totals", () => {
       { definitionId: "bridge-piers", group: "Daily Work" },
     ] }];
     const group = visibleTrackingGroups(db, site, null, true).find(row => row.id === "Daily Work")!;
-    expect(group.items.map(row => row.id).slice(0, 3)).toEqual(["work-log", "custom:bridge-piers", "daily-work-notes"]);
+    expect(group.items.map(row => row.id)).toEqual(["work-log", "custom:bridge-piers", "daily-work-notes", "custom:concrete-pours"]);
     const options = dashboardTotalOptions(db, site, null);
     expect(options.some(row => row.id.startsWith("summary:bridge-piers:"))).toBe(false);
     expect(options.some(row => row.id.startsWith("summary:concrete-pours:"))).toBe(true);

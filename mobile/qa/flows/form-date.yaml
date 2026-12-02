@@ -1,0 +1,57 @@
+appId: ${MAESTRO_APP_ID}
+name: Reveal and correct a required configured date
+---
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: QA Equipment Inspection
+      METRIC: ${MAESTRO_CUSTOM_ACTIVITY}
+- tapOn:
+    id: register-add
+- assertNotVisible:
+    id: entry-submit-another
+- tapOn:
+    id: entry-submit
+- extendedWaitUntil:
+    visible: 'Machine checked.*required.*'
+    timeout: 12000
+- assertVisible:
+    id: entry-field-machine
+- runFlow:
+    file: _choose-record-field.yaml
+    env:
+      FIELD: machine
+      OPTION: 'QA Excavator.*'
+- runFlow:
+    file: _choose-record-field.yaml
+    env:
+      FIELD: checked
+      OPTION: Checked
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: reading
+      VALUE: '-2.5'
+- tapOn:
+    id: entry-submit
+- extendedWaitUntil:
+    visible: 'Follow-up date.*required.*'
+    timeout: 12000
+- assertVisible:
+    id: entry-field-next_check
+- takeScreenshot: configured-date-validation
+- tapOn:
+    id: entry-field-next_check
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          id: android:id/button1
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: date-accept
+- runFlow: _save-record.yaml

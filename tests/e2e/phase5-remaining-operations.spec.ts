@@ -4,12 +4,11 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/supabase/database.types";
 import { login } from "./helpers";
 import { createLegacyLocalProject } from "./legacy-project-fixture";
+import { createLocalOwnerFixture } from "./local-owner-fixture";
 
 const localSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const localServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
-const photoFixture = path.resolve(
-  "public/images/constat-feature-bridge-background.png",
-);
+const photoFixture = path.resolve("public/images/demo-earth-work.jpg");
 
 function assertDisposableLocalEnvironment() {
   const url = new URL(localSupabaseUrl);
@@ -30,17 +29,9 @@ async function registerOwner(
   password: string,
   suffix: string,
 ) {
-  await page.goto("/signup");
-  await page.getByLabel("Full Name").fill("Phase Five Operations Owner");
-  await page.getByLabel("Email Address").fill(email);
-  await page.getByLabel("Username").fill(username);
-  await page.getByLabel("Password", { exact: false }).first().fill(password);
-  await page.getByLabel("Confirm Password").fill(password);
-  await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page).toHaveURL(/onboarding\/company$/);
-  await page.getByLabel("Company name").fill(`Operations ${suffix}`);
-  await page.getByRole("button", { name: "Create company" }).click();
-  await expect(page).toHaveURL(/my-sites$/);
+  void username;
+  await createLocalOwnerFixture(page, `Operations ${suffix}`, { email, password });
+  await page.goto("/my-sites");
 }
 
 async function createProject(page: Page, name: string, site: string) {
@@ -48,7 +39,7 @@ async function createProject(page: Page, name: string, site: string) {
 }
 
 async function openAdd(page: Page, name: string) {
-  await page.getByRole("button", { name }).first().click();
+  await page.getByRole("button", { name }).first().click({ timeout: 10000 });
   return page.getByRole("dialog");
 }
 
@@ -56,6 +47,7 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   page,
 }) => {
   test.setTimeout(240000);
+  page.setDefaultTimeout(10000);
   assertDisposableLocalEnvironment();
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
   const ownerEmail = `operations-owner-${suffix}@example.test`;
@@ -93,14 +85,14 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   const northProjectId = await createProject(page, northName, "North site");
 
   await page.goto("/machinery");
-  let dialog = await openAdd(page, "Add Machine");
+  let dialog = await openAdd(page, "Add machine");
   await dialog.getByLabel("Machine name").fill(`Excavator ${suffix}`);
   await dialog.getByLabel("Machine type").fill("Excavator");
   await dialog.getByRole("button", { name: "Save record" }).click();
   await expect(dialog).toHaveCount(0);
 
   await page.goto("/employees");
-  dialog = await openAdd(page, "Add Employee");
+  dialog = await openAdd(page, "Add technical employee");
   await dialog.getByLabel("Name").fill(uniqueEmployee);
   await dialog.getByLabel("Designation").fill("Site Engineer");
   await dialog.getByLabel("Employee code").fill("ENG-1");
@@ -108,29 +100,33 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await expect(page.locator("tbody")).toContainText(uniqueEmployee);
 
   await page.goto("/attendance");
-  await page.getByRole("button", { name: "Mark attendance" }).click();
+  await page.getByRole("button", { name: "Mark attendance" }).first().click();
   await page.getByRole("button", { name: "Present", exact: true }).click();
   await page.getByRole("button", { name: "Save attendance" }).click();
   await expect(page.getByText(/Attendance saved/)).toBeVisible();
 
   await page.goto("/labour");
-  dialog = await openAdd(page, "Add Labour Attendance");
+  dialog = await openAdd(page, "Record labour count");
   await dialog.getByLabel("Labourers present").fill("42");
   await dialog.getByRole("button", { name: "Save record" }).click();
   await expect(page.locator("tbody")).toContainText("42");
 
   await page.goto("/custom-tracking");
-  await page.getByRole("button", { name: "Add definition" }).first().click();
-  dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Name").fill(`Water used ${suffix}`);
-  await dialog.getByLabel("Unit").fill("L");
-  await dialog.getByText("Show on project dashboard").click();
-  await dialog.getByRole("button", { name: "Add definition" }).click();
+  await page.getByRole("button", { name: "Add work item" }).click();
+  dialog = page.getByRole("dialog", { name: "Add work item" });
+  await dialog.getByLabel("Description of work").fill(`Water used ${suffix}`);
+  await dialog.getByLabel("Unit").selectOption("custom");
+  await dialog.getByLabel("Custom unit").fill("L");
+  await dialog.getByRole("button", { name: "Save work item" }).click();
+  await page.goto("/work-log");
+  await page.locator(".work-sheet-table").getByRole("link", { name: `Water used ${suffix}` }).click();
+  await expect(page).toHaveURL(/\/custom-tracking\/[0-9a-f-]+$/);
+  const waterMetricId = new URL(page.url()).pathname.split("/").at(-1)!;
   await page.getByRole("button", { name: "Add entry" }).first().click();
-  dialog = page.getByRole("dialog");
-  await dialog.getByLabel(/Value/).fill("225");
+  dialog = page.getByRole("dialog", { name: `Add Water used ${suffix} entry` });
+  await dialog.getByLabel("Quantity executed (L)").fill("225");
   await dialog.getByRole("button", { name: "Save entry" }).click();
-  await expect(page.locator("tbody").last()).toContainText("225 L");
+  await expect(page.getByText("225 L").first()).toBeVisible();
 
   await page.goto("/materials");
   dialog = await openAdd(page, "Add Material Transaction");
@@ -148,12 +144,19 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
     "15",
   );
 
-  await page.goto("/concrete");
-  dialog = await openAdd(page, "Add Concrete Entry");
-  await dialog.getByLabel("Concrete quantity (m³)").fill("8.5");
-  await dialog.getByLabel("Consumption area").selectOption("Foundation");
-  await dialog.getByRole("button", { name: "Save record" }).click();
-  await expect(page.locator("tbody")).toContainText("8.5 m³");
+  await page.goto("/custom-tracking");
+  await page.getByRole("button", { name: "Add work item" }).click();
+  dialog = page.getByRole("dialog", { name: "Add work item" });
+  await dialog.getByLabel("Description of work").fill(`Concrete ${suffix}`);
+  await dialog.getByLabel("Unit").selectOption("m³");
+  await dialog.getByRole("button", { name: "Save work item" }).click();
+  await page.goto("/work-log");
+  await page.locator(".work-sheet-table").getByRole("link", { name: `Concrete ${suffix}` }).click();
+  await page.getByRole("button", { name: "Add entry" }).first().click();
+  dialog = page.getByRole("dialog", { name: `Add Concrete ${suffix} entry` });
+  await dialog.getByLabel("Quantity executed (m³)").fill("8.5");
+  await dialog.getByRole("button", { name: "Save entry" }).click();
+  await expect(page.getByText("8.5 m³").first()).toBeVisible();
 
   await page.goto("/stores");
   await page.getByRole("tab", { name: "Inventory" }).click();
@@ -171,22 +174,15 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await expect(page.locator("tbody")).toContainText("Yes");
 
   await page.goto("/accounts");
-  await page.getByRole("tab", { name: "Categories" }).click();
-  await expect(page.getByRole("heading", { name: "No categories yet" })).toBeVisible();
-  await page.getByRole("button", { name: "Add category" }).click();
-  dialog = page.getByRole("dialog", { name: "Add Category" });
-  await dialog.getByLabel("Category name").fill("Site Expense");
-  await dialog.getByRole("button", { name: "Save record" }).click();
-  await expect(page.locator("tbody")).toContainText("Site Expense");
-  await page.getByRole("tab", { name: "Expenses" }).click();
-  dialog = await openAdd(page, "Add Expense");
-  await dialog.getByLabel("Category").selectOption({ label: "Site Expense" });
+  dialog = await openAdd(page, "Record expense");
   await dialog.getByLabel("Description").fill(`Site purchase ${suffix}`);
   await dialog.getByLabel("Amount (₹)").fill("1200");
-  await dialog.getByLabel("Payment mode").selectOption("Cash");
-  await dialog.getByLabel("Paid to / received from").fill("Test supplier");
-  await dialog.getByRole("button", { name: "Save record" }).click();
-  await expect(page.locator("tbody")).toContainText("SITE-0001");
+  await expect(dialog.getByRole("button", { name: "Save expense" })).toBeDisabled();
+  await dialog.getByLabel("Bill photo").setInputFiles(photoFixture);
+  await dialog.getByRole("button", { name: "Save expense" }).click();
+  await page.getByRole("button", { name: "View expense SITE-0001" }).click();
+  await expect(page.getByRole("dialog")).toContainText("SITE-0001");
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 
   await page.goto("/diesel");
   dialog = await openAdd(page, "Add Diesel Entry");
@@ -220,16 +216,12 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   expect(localDump).not.toContain(`Hydraulic hose ${suffix}`);
 
   await page.goto("/dashboard");
-  const dashboardStat = (label: string) =>
-    page
-      .locator(".stat > .stat-label")
-      .filter({ hasText: new RegExp(`^${label}$`) })
-      .locator("..");
-  await expect(dashboardStat("Diesel filled")).toContainText("25");
-  await expect(dashboardStat("Technical present")).toContainText("1");
-  await expect(dashboardStat("Labourers present")).toContainText("42");
-  await expect(page.getByText(`Water used ${suffix}`)).toBeVisible();
-  await expect(dashboardStat("Site expenses")).toContainText("₹1,200");
+  const coreTotals = page.getByRole("region", { name: "Workforce and diesel totals" });
+  await expect(coreTotals.getByRole("link", { name: /Diesel filled/ })).toContainText("25");
+  await expect(coreTotals.getByRole("link", { name: /Employees present/ })).toContainText("1");
+  await expect(coreTotals.getByRole("link", { name: /Labourers/ })).toContainText("42");
+  await expect(page.getByRole("region", { name: "Work executed in period" })).toContainText(`Water used ${suffix}`);
+  await expect(page.getByRole("region", { name: "Recorded site expenses" })).toContainText("₹1,200");
 
   let failWorkforce = true;
   await page.route("**/rest/v1/technical_employees*", async (route) => {
@@ -244,17 +236,16 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
     await route.continue();
   });
   await page.reload();
-  const workforceStat = dashboardStat("Technical present");
-  await expect(workforceStat.locator("strong")).toHaveText("—");
-  await expect(page.getByText(/Workforce could not be loaded/)).toBeVisible();
+  await expect(page.getByText(/Workforce could not be loaded/).first()).toBeVisible();
+  await expect(coreTotals.getByRole("link", { name: /Employees present/ })).toHaveCount(0);
   failWorkforce = false;
   await page.getByRole("button", { name: "Retry Workforce" }).click();
-  await expect(workforceStat.locator("strong")).toHaveText("1");
+  await expect(coreTotals.getByRole("link", { name: /Employees present/ })).toContainText("1");
   await page.unroute("**/rest/v1/technical_employees*");
 
   const southProjectId = await createProject(page, southName, "South site");
   expect(southProjectId).not.toBe(northProjectId);
-  await page.getByLabel("Current project").selectOption(northProjectId);
+  await page.getByRole("combobox", { name: "Current project" }).first().selectOption(northProjectId);
   await page.goto("/machinery");
   await expect(page.locator("tbody")).toContainText(`Excavator ${suffix}`);
   let releaseMachinerySwitch: (() => void) | undefined;
@@ -265,13 +256,13 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
     if (route.request().method() === "GET") await machinerySwitchGate;
     await route.continue();
   });
-  await page.getByLabel("Current project").selectOption(southProjectId);
+  await page.getByRole("combobox", { name: "Current project" }).first().selectOption(southProjectId);
   await expect(page.getByText("Loading machinery…")).toBeVisible();
   await expect(page.getByText(`Excavator ${suffix}`)).toHaveCount(0);
   releaseMachinerySwitch?.();
   await expect(page.getByText("No entries yet.")).toBeVisible();
   await page.unroute("**/rest/v1/machines*");
-  await page.getByLabel("Current project").selectOption(northProjectId);
+  await page.getByRole("combobox", { name: "Current project" }).first().selectOption(northProjectId);
   await page.goto("/employees");
   await expect(page.locator("tbody")).toContainText(uniqueEmployee);
   let releaseSwitch: (() => void) | undefined;
@@ -282,19 +273,20 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
     if (route.request().method() === "GET") await switchGate;
     await route.continue();
   });
-  await page.getByLabel("Current project").selectOption(southProjectId);
+  await page.getByRole("combobox", { name: "Current project" }).first().selectOption(southProjectId);
   await expect(page.getByText("Loading workforce…")).toBeVisible();
   await expect(page.getByText(uniqueEmployee)).toHaveCount(0);
   releaseSwitch?.();
   await expect(page.getByText("No entries yet.")).toBeVisible();
   await page.unroute("**/rest/v1/technical_employees*");
-  await page.getByLabel("Current project").selectOption(northProjectId);
+  await page.getByRole("combobox", { name: "Current project" }).first().selectOption(northProjectId);
   await expect(page.locator("tbody")).toContainText(uniqueEmployee);
   await page.reload();
   await expect(page.locator("tbody")).toContainText(uniqueEmployee);
 
   await page.goto("/data");
-  await expect(page.getByText(/do not represent a complete cloud export/)).toBeVisible();
+  await expect(page).toHaveURL(/\/help\/about-your-data$/);
+  await expect(page.getByRole("heading", { name: "About your data" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Export All Data" })).toHaveCount(0);
 
   const admin = createClient<Database>(localSupabaseUrl, localServiceRoleKey, {
@@ -306,6 +298,11 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
     .eq("id", northProjectId)
     .single();
   expect(project.error).toBeNull();
+  expect((await admin.from("employee_invitations").insert({
+    organization_id: project.data!.organization_id,
+    invitee_email: employeeEmail,
+    expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+  })).error).toBeNull();
   const employee = await admin.auth.admin.createUser({
     email: employeeEmail,
     password,
@@ -331,33 +328,39 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
       })
     ).error,
   ).toBeNull();
-  expect(
-    (
-      await admin.from("project_memberships").insert({
-        organization_id: organizationId!,
-        project_id: northProjectId,
-        profile_id: employeeId!,
-        status: "active",
-      })
-    ).error,
-  ).toBeNull();
+  const ownerClient = createClient<Database>(localSupabaseUrl, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  expect((await ownerClient.auth.signInWithPassword({ email: ownerEmail, password })).error).toBeNull();
+  expect((await ownerClient.from("project_memberships").insert({
+    organization_id: organizationId!, project_id: northProjectId, profile_id: employeeId!, status: "active",
+    tracking_view_metric_ids: ["labour", `custom:${waterMetricId}`], tracking_metric_ids: ["labour"],
+  })).error).toBeNull();
 
   await page.getByRole("button", { name: "Open account menu" }).click();
   await page.getByRole("button", { name: "Logout", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await login(page, employeeEmail, password);
   await page.goto("/employees");
-  await expect(page.getByRole("button", { name: "Add Employee" })).toBeDisabled();
+  await expect(page.getByRole("heading", { name: "Tracking metric unavailable" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Add (non-)?technical employee$/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Edit record" })).toHaveCount(0);
   await page.goto("/labour");
-  await page.getByRole("button", { name: "Edit record" }).click();
+  await page.getByRole("button", { name: /Actions for labour count \/ day/ }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
   dialog = page.getByRole("dialog");
   await dialog.getByLabel("Labourers present").fill("43");
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(page.locator("tbody")).toContainText("43");
-  await page.goto("/custom-tracking");
-  await expect(page.getByText("Project definitions")).toHaveCount(0);
-  await expect(page.locator("tbody").last()).toContainText("225 L");
+  await page.goto(`/custom-tracking/${waterMetricId}`);
+  await expect(page.locator("tbody")).toContainText("225");
+  await expect(page.getByRole("button", { name: "Add entry" })).toHaveCount(0);
+  await page.goto("/issues");
+  await expect(page.getByRole("heading", { name: "Tracking metric unavailable" })).toBeVisible();
+  await page.getByRole("button", { name: "Open account menu" }).click();
+  await page.getByRole("button", { name: "Logout", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await login(page, ownerEmail, password);
   await page.goto("/issues");
   const issueRow = page
     .locator("tbody tr")

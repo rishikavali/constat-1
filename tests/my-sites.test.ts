@@ -40,9 +40,13 @@ const links = vi.hoisted(
     [] as Array<{ href: string; children?: ReactNode; onClick?: () => void }>,
 );
 const completionRows = vi.hoisted(() => [] as string[]);
+const route = vi.hoisted(() => ({ subscription: "" }));
 vi.mock("../src/components/store", () => ({ useStore: () => store }));
 vi.mock("../src/components/site-action-menu", () => ({ SiteActionMenu: ({ name, children }: { name: string; children: ReactNode }) => createElement("div", { "aria-label": `Manage site: ${name}` }, "Manage site", children) }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams({ subscription: route.subscription }),
+}));
 vi.mock("next/link", () => ({
   default: (props: (typeof links)[number]) => {
     links.push(props);
@@ -88,6 +92,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   links.length = 0;
   completionRows.length = 0;
+  route.subscription = "";
   store.role = "Super Admin";
   store.mode = "supabase";
   store.workspace.projects = [
@@ -182,6 +187,27 @@ describe("consolidated My Sites", () => {
     expect(completionRows).toHaveLength(15);
   });
 
+  it("opens the directory page containing the requested subscription", () => {
+    store.workspace.projects = Array.from({ length: 16 }, (_, i) => project(`site-${i}`));
+    route.subscription = "site-15";
+    const html = render();
+    expect(html).toContain('id="subscription-site-15"');
+    expect(html).toContain("Page 2 of 2");
+    expect(html).not.toContain('id="subscription-site-14"');
+  });
+
+  it("finds completed subscriptions without surfacing other companies or employee billing controls", () => {
+    route.subscription = "finished";
+    expect(render()).toContain('id="subscription-finished"');
+    route.subscription = "unrelated";
+    expect(render()).not.toContain("Site unrelated");
+    store.role = "Employee";
+    route.subscription = "finished";
+    const html = render();
+    expect(html).not.toContain('id="subscription-finished"');
+    expect(html).toContain("Site selected");
+  });
+
   it("puts only lifecycle-completed sites in the Completed category", () => {
     const projects = store.workspace.projects;
     expect(sitesInTab(projects, "completed").map((site) => site.id)).toEqual(["finished"]);
@@ -206,14 +232,14 @@ describe("consolidated My Sites", () => {
     store.role = "Employee";
     store.workspace.projects = [];
     const html = render();
-    expect(html).toContain("No active construction sites assigned yet.");
+    expect(html).toContain("No ongoing construction sites assigned yet.");
     expect(html).not.toContain("Add Site");
   });
 
   it("keeps Completed available when no active sites remain", () => {
     store.workspace.projects = [project("finished", "completed")];
     const html = render();
-    expect(html).toContain("No active sites.");
+    expect(html).toContain("No ongoing sites.");
     expect(html).toContain('my-sites-tab-count">1</span>');
     expect(html).not.toContain("Site finished");
     expect(completionRows).toEqual([]);

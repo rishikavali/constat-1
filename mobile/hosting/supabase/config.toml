@@ -1,0 +1,4 @@
+project_id = "constat-mobile-hosting"
+
+[functions.constat-mobile]
+verify_jwt = false

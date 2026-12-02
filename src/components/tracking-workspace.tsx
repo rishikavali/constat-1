@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Plus, RotateCcw, Search, X } from "lucide-react";
 import { toast } from "sonner";
@@ -21,15 +20,15 @@ import {
   type TrackingDeletionPlan,
 } from "@/lib/tracking-removal";
 import { type CustomTrackingDefinition } from "@/lib/custom-tracking";
-import { trackingMetricRole } from "@/lib/tracking-group-navigation";
+import { trackingMetricRoleLabel } from "@/lib/tracking-group-navigation";
 import { newId } from "@/lib/id";
 import { useStore } from "./store";
-import { Button, Confirm, Field, Modal, ModalDismiss } from "./ui";
+import { Badge, Button, Confirm, Field, Modal, ModalDismiss } from "./ui";
 import { SmartSelect } from "./smart-select";
 import { DefaultMetricEditor } from "./default-metric-editor";
 import { TrackingActionMenu } from "./tracking-action-menu";
 import { defaultMetricLabel, validateDefaultConfiguration, type DefaultMetricId } from "@/lib/default-tracking";
-import { AddWorkItem } from "./work-sheet";
+import { isWorkItem } from "@/lib/work-sheet";
 import { QuickTrackerForm } from "./quick-tracker-form";
 
 type Pending = {
@@ -57,7 +56,6 @@ export function TrackingWorkspaceSettings({
     previewTrackingDeletion,
     permanentlyDeleteTracking,
   } = useStore();
-  const router = useRouter();
   const layout = trackingLayout(db, projectId),
     settings = layout.settings;
   const isAdmin = !useStore().readOnly && role === "Super Admin";
@@ -72,7 +70,7 @@ export function TrackingWorkspaceSettings({
   const [query, setQuery] = useState("");
   const [groupFilter, setGroupFilter] = useState("");
   const [removedOpen, setRemovedOpen] = useState(false);
-  const [setupForm, setSetupForm] = useState<null | { kind: "work" } | { kind: "custom"; group?: string; groupName?: string }>(null);
+  const [setupForm, setSetupForm] = useState<null | { kind: "custom"; group?: string; groupName?: string }>(null);
   useEffect(() => {
     const group = new URLSearchParams(window.location.search).get("group");
     if (!group) return;
@@ -272,18 +270,17 @@ export function TrackingWorkspaceSettings({
   const matches = (value: string) => value.toLocaleLowerCase().includes(term);
   const displayedGroups = layout.active.flatMap((group) => {
     if (groupFilter && group.id !== groupFilter) return [];
-    const items = group.items.filter((item) => !item.hidden && item.id !== "work");
+    const items = group.items.filter((item) => !item.hidden && item.id !== "work" &&
+      !(group.id === "Daily Work" && item.definition && isWorkItem(item.definition)));
     const groupMatches = !term || matches(group.name);
     const visibleItems = groupMatches ? items : items.filter((item) => matches(item.label));
     return groupMatches || visibleItems.length ? [{ group, items: visibleItems }] : [];
   });
   const removedGroups = layout.removedGroups;
   const removedMetrics = layout.removedMetrics;
-  const form = isAdmin && setupForm && (setupForm.kind === "work"
-    ? <AddWorkItem key={`${projectId}:work`} projectId={projectId} onClose={() => setSetupForm(null)} />
-    : <QuickTrackerForm key={`${projectId}:${setupForm.group ?? "all"}`} projectId={projectId} group={setupForm.group}
+  const form = isAdmin && setupForm && <QuickTrackerForm key={`${projectId}:${setupForm.group ?? "all"}`} projectId={projectId} group={setupForm.group}
       groupName={setupForm.groupName} groups={layout.active.map(group => ({ id: group.id, name: group.name }))}
-      onClose={() => setSetupForm(null)} />);
+      onClose={() => setSetupForm(null)} />;
   return (
     <section
       className="tracking-section tracking-directory"
@@ -322,19 +319,20 @@ export function TrackingWorkspaceSettings({
           <div className="tracking-directory-group-heading">
             <h2 id={`directory-group-${encodeURIComponent(group.id)}`}>{group.name}</h2>
             {isAdmin && <div className="tracking-directory-group-actions">
-              {group.id === "Daily Work" && <button type="button" className="tracking-setup-add-work" disabled={busy} onClick={() => setSetupForm({ kind: "work" })}><Plus size={15} /> Add work item</button>}
               <button type="button" className="tracking-setup-add-tracker" disabled={busy} aria-label={`Add tracker to ${group.name}`} onClick={() => setSetupForm({ kind: "custom", group: group.id, groupName: group.name })}><Plus size={15} /> Add tracker</button>
               <TrackingActionMenu name={`${group.name} group`} disabled={busy} onEdit={() => setGroupEditor({ group, settings })} onRemove={() => removeGroup(group)} />
             </div>}
           </div>
           <ul className="tracking-directory-items">
             {items.map(item => {
-              const roleLabel = trackingMetricRole(db, projectId, item.id) === "register" ? "List" : "Activity";
-              const rowContent = <><span className="tracking-directory-name">{item.label}{item.definition?.status === "Inactive" && <small>Inactive · history available</small>}</span><span className="tracking-directory-role">{roleLabel}</span></>;
+              const roleLabel = trackingMetricRoleLabel(db, projectId, item.id);
+              const rowContent = <><span className="tracking-directory-name">{item.label}{item.definition?.status === "Inactive" && <small><Badge>Inactive</Badge> · history available</small>}</span><span className="tracking-directory-role">{roleLabel}</span></>;
               return <li key={item.id} className="tracking-directory-item">
-                {isAdmin ? <button type="button" className="tracking-directory-open" disabled={busy} aria-label={`Edit form for ${item.label}`} onClick={() => item.definition ? onEditMetric(item.definition, group.id) : setDefaultEditor({ id: item.id as DefaultMetricId, settings })}>{rowContent}</button>
-                  : <Link className="tracking-directory-open" href={item.href}>{rowContent}</Link>}
-                {isAdmin && <TrackingActionMenu name={item.label} disabled={busy} onOpen={() => router.push(item.href)} onRemove={() => removeMetric(item)} />}
+                <Link className="tracking-directory-open" href={item.href} aria-disabled={busy || undefined}
+                  onClick={event => { if (busy) event.preventDefault(); }}>{rowContent}</Link>
+                {isAdmin && <TrackingActionMenu name={item.label} disabled={busy}
+                  onEditFields={() => item.definition ? onEditMetric(item.definition, group.id) : setDefaultEditor({ id: item.id as DefaultMetricId, settings })}
+                  onRemove={() => removeMetric(item)} />}
               </li>;
             })}
           </ul>

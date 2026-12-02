@@ -11,7 +11,7 @@ describe("site detail edits", () => {
     expect(siteDetailsSchema.safeParse({ ...details, description: "x".repeat(2001) }).success).toBe(false);
     expect(siteUpdatePayload({ ...details, description: "" }).description).toBeNull();
     expect(pendingSitePayload(details, "company", "new-id")).not.toHaveProperty("starts");
-    expect(projectEntryPayload({ ...details, startDate: "2030-01-01" }).startDate).toBe("");
+    expect(projectEntryPayload({ ...details, startDate: "2030-01-01" }).startDate).toBe("2030-01-01");
   });
   it("targets the row's site/company, requires a returned row and surfaces denial", async () => {
     const query = { update: vi.fn(), eq: vi.fn(), neq: vi.fn(), select: vi.fn(), maybeSingle: vi.fn() };

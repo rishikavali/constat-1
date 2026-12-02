@@ -1,0 +1,23 @@
+appId: ${MAESTRO_APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: entry-field-${FIELD}
+    direction: DOWN
+- tapOn:
+    id: entry-field-${FIELD}
+    point: "93%,30%"
+- runFlow:
+    when:
+      true: ${typeof REPLACE !== 'undefined' && REPLACE === 'true'}
+    commands:
+      - eraseText: 40
+- inputText: ${VALUE}
+- runFlow:
+    when:
+      true: ${typeof KEYBOARD_SCREENSHOT !== 'undefined' && KEYBOARD_SCREENSHOT !== ''}
+    commands:
+      - assertVisible:
+          id: entry-submit
+      - takeScreenshot: ${KEYBOARD_SCREENSHOT}
+- runFlow: _dismiss-keyboard.yaml

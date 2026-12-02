@@ -1,0 +1,11 @@
+appId: ${MAESTRO_APP_ID}
+name: Open a new disposable employee session
+---
+- runFlow: _boot-sign-in.yaml
+- tapOn:
+    id: account-open
+- tapOn:
+    id: appearance-light
+- tapOn:
+    id: navigation-on-site
+- takeScreenshot: light-on-site

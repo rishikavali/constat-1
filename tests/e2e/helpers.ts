@@ -1,19 +1,56 @@
-import { Page, expect } from "@playwright/test";
+import { type Locator, type Page, expect } from "@playwright/test";
 export async function login(
   page: Page,
   identifier = "superadmin",
   password = "Admin@123",
   target = "/dashboard",
 ) {
-  await page.goto("/login");
-  if (!new URL(page.url()).pathname.startsWith("/login")) {
+  const demoRole = ["superadmin", "admin@constat.in"].includes(identifier)
+    ? "Super Admin"
+    : ["siteemployee", "employee@constat.in"].includes(identifier)
+      ? "Employee"
+      : null;
+  await page.goto(demoRole ? "/demo-login" : "/login");
+  if (!new URL(page.url()).pathname.startsWith(demoRole ? "/demo-login" : "/login")) {
     await page.getByRole("button", { name: "Open account menu" }).click();
     await page.getByRole("button", { name: "Logout", exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);
+    await page.goto(demoRole ? "/demo-login" : "/login");
   }
-  await page.getByLabel("Email Address").fill(identifier);
-  await page.getByLabel("Password", { exact: false }).fill(password);
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  if (demoRole) {
+    await page.getByRole("button", { name: `Explore as ${demoRole}` }).click();
+  } else {
+    await page.getByRole("textbox", { name: /Email Address/ }).fill(identifier);
+    await page.locator('input[name="password"]').fill(password);
+    await page.getByRole("button", { name: "Login", exact: true }).click();
+  }
   await expect(page).toHaveURL(new RegExp(`${target}$`));
-  await expect(page.locator(".loading")).toHaveCount(0);
+  if (target === "/dashboard") {
+    await expect(page.getByRole("heading", { name: "Site standing" })).toBeVisible();
+  }
+}
+
+export function reportingDateTrigger(page: Page) {
+  return page.locator(".register-date-control").getByRole("button", { name: /date range:/i });
+}
+
+export async function setReportingPreset(page: Page, preset: "Today" | "7 days" | "30 days" | "All time" | "Custom") {
+  await reportingDateTrigger(page).click();
+  await page.getByRole("menuitem", { name: preset, exact: true }).click();
+  return preset === "Custom" ? page.getByRole("dialog", { name: "Custom date range" }) : null;
+}
+
+export function trackingPermissionControl(scope: Page | Locator, label: string) {
+  const name = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return scope.getByRole("button", { name: new RegExp("^" + name + " access, ") });
+}
+
+export async function setTrackingPermission(scope: Page | Locator, label: string, level: "No access" | "View only" | "View & edit") {
+  const control = trackingPermissionControl(scope, label);
+  await expect(control).toBeEnabled();
+  const status = control.locator(".tracking-access-permission-status");
+  for (let i = 0; i < 3 && await status.textContent() !== level; i++) {
+    await control.click();
+  }
+  await expect(status).toHaveText(level);
 }

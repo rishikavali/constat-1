@@ -1,6 +1,8 @@
 -- All fixtures, settings and authorization changes roll back, including on failure.
 -- No payments, subscriptions or persistent sites/accounts are created.
 begin;
+-- The rollback fixture represents legacy records created before retirement.
+alter table public.work_logs disable trigger b_block_earlier_daily_work_insert;
 select set_config('constat.test_site',p.id::text,true),set_config('constat.test_org',p.organization_id::text,true),
  set_config('constat.test_owner',p.created_by::text,true),
  set_config('request.jwt.claims',jsonb_build_object('sub',p.created_by,'role','authenticated')::text,true)
@@ -11,6 +13,9 @@ declare actor uuid:=gen_random_uuid();diesel_id uuid:=gen_random_uuid();site uui
 begin
  perform set_config('constat.test_employee',actor::text,true);
  perform set_config('constat.test_diesel',diesel_id::text,true);
+ perform set_config('constat.test_expense',gen_random_uuid()::text,true);
+ insert into storage.objects(id,bucket_id,name,owner_id) values(gen_random_uuid(),'constat-private-media',
+   org::text||'/'||site::text||'/accounts/'||current_setting('constat.test_expense')||'/bill.jpg',owner_id::text);
  insert into storage.objects(id,bucket_id,name,owner_id) select gen_random_uuid(),'constat-private-media',org::text||'/'||site::text||'/diesel/'||diesel_id::text||'/'||file,owner_id::text from unnest(array['meter.jpg','bill.jpg']) file;
  insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
  values('00000000-0000-0000-0000-000000000000',actor,'authenticated','authenticated',actor::text||'@example.invalid','',now(),'{"provider":"email","providers":["email"]}',jsonb_build_object('full_name','Rollback employee','username','override_'||substr(actor::text,1,8)),now(),now());
@@ -42,7 +47,7 @@ begin
  insert into public.technical_employees(organization_id,project_id,name,designation,employee_type) values(org,site,'Rollback nontechnical','Helper','non_technical') returning id into nontechnical;
  while exists(select 1 from public.labour_attendance where project_id=site and record_date=day) or exists(select 1 from public.technical_attendance where project_id=site and record_date=day) loop day:=day-1;end loop;
  select jsonb_agg(jsonb_build_object('employee_id',id,'status','present','notes','Rollback combined attendance')) into sheet from public.technical_employees where project_id=site and status='active';
- perform public.save_technical_attendance_day(site,day,sheet);
+ perform public.save_web_technical_attendance_day(site,day,public.read_technical_attendance_day(site,day)->>'revision',gen_random_uuid(),sheet);
  select array_agg(id order by id) into ids_before from public.technical_attendance where project_id=site and record_date=day;
  insert into public.labour_attendance(organization_id,project_id,record_date,labour_count) values(org,site,day,0) returning id into row_id;
  perform set_config('constat.test_labour',row_id::text,true);
@@ -57,7 +62,9 @@ begin
  insert into public.work_activities(organization_id,project_id,name,default_unit) values(org,site,'Rollback activity','m') returning id into activity;
  insert into public.work_logs(organization_id,project_id,activity_id,record_date,quantity,unit,description,status) values(org,site,activity,day,1,'m','Rollback work','ongoing');
  insert into public.account_categories(organization_id,project_id,name) values(org,site,'Rollback expense category') returning id into category;
- insert into public.account_entries(organization_id,project_id,record_date,entry_type,category_id,description,amount,payment_mode,party) values(org,site,day,'expense',category,'Rollback expense',123,'cash','Fixture');
+ insert into public.account_entries(id,organization_id,project_id,record_date,entry_type,category_id,description,amount,payment_mode,party,photo)
+ values(current_setting('constat.test_expense')::uuid,org,site,day,'expense',category,'Rollback expense',123,'cash','Fixture',
+   org::text||'/'||site::text||'/accounts/'||current_setting('constat.test_expense')||'/bill.jpg');
  insert into public.account_entries(organization_id,project_id,record_date,entry_type,category_id,description,amount,payment_mode,party) values(org,site,day,'receipt',category,'Historical receipt',2000,'cash','Fixture') returning id into receipt;
  insert into public.site_issues(organization_id,project_id,record_date,type,title,description,severity,status) values(org,site,day,'other','Rollback report','Fixture report','high','open');
  extra:='[{"id":"extra_number","name":"Additional number","dataType":"number","unit":"m","required":false,"showOnDashboard":true},{"id":"extra_text","name":"Additional text","dataType":"text","unit":"","required":false,"showOnDashboard":false},{"id":"extra_yes","name":"Additional yes/no","dataType":"yes_no","unit":"","required":false,"showOnDashboard":false},{"id":"extra_date","name":"Additional date","dataType":"date","unit":"","required":false,"showOnDashboard":false}]';
@@ -82,7 +89,7 @@ begin
  update public.diesel_logs set tracking_values=values where project_id=site and machine_id=machine;
  update public.technical_employees set tracking_values=values where id in(technical,nontechnical);
  select jsonb_agg(entry||jsonb_build_object('tracking_values',values)) into sheet from jsonb_array_elements(sheet) entry;
- perform public.save_technical_attendance_day(site,day,sheet);
+ perform public.save_web_technical_attendance_day(site,day,public.read_technical_attendance_day(site,day)->>'revision',gen_random_uuid(),sheet);
  select array_agg(id order by id) into ids_after from public.technical_attendance where project_id=site and record_date=day;
  if ids_before<>ids_after then raise exception 'Combined attendance IDs were changed';end if;
  update public.material_transactions set tracking_values=values where project_id=site and record_date=day and reference='Historical challan';
@@ -134,5 +141,7 @@ begin
  if exists(select 1 from public.project_tracking_workspaces where id=site) then raise exception 'Unrelated identity can read configuration';end if;
  begin insert into public.project_tracking_workspaces(id,organization_id,project_id) values(site,org,site) on conflict(id) do update set default_group_overrides='[]';raise exception 'Unrelated identity can configure defaults';exception when insufficient_privilege then null;end;
 end $$;
+reset role;
+alter table public.work_logs enable trigger b_block_earlier_daily_work_insert;
 rollback;
 select true as passed,'All six groups and fourteen metrics, typed values, preserved IDs/units/history, combined attendance, zero counts, required-new-only fields, effective deletion placement and role/site isolation; all writes rolled back' as coverage;

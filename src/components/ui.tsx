@@ -4,7 +4,8 @@ import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { X, ChevronLeft, ChevronRight, Search, FolderOpen, Building2, ClipboardList, Database, LayoutDashboard, Layers3, Package, SlidersHorizontal, Truck, UserRound, Users, Wallet } from "lucide-react";
-import { Children, createContext, useContext, useEffect, useRef, useState } from "react";
+import { Children, Fragment, cloneElement, createContext, isValidElement, useContext, useEffect, useId, useRef, useState } from "react";
+import type { RefObject } from "react";
 import { flushSync } from "react-dom";
 import { clsx } from "clsx";
 import { useTrackingDisplay, trackingFieldLabel, defaultRecordSupports, TrackingRecordValues, renameTrackingText } from "./tracking-display";
@@ -12,6 +13,9 @@ import { defaultExtraParameters } from "@/lib/default-tracking";
 import { EmptyIllustration, type EmptyIllustrationKind } from "./empty-illustration";
 import { interactionEase, useReducedMotion } from "./interaction-motion";
 import { recordListEmptyKind, type RecordListState } from "@/lib/record-list-state";
+import { registerPage, rememberRegisterPage } from "./register-navigation";
+import { DateInput } from "./date-input";
+import { SmartSelect } from "./smart-select";
 
 gsap.registerPlugin(useGSAP);
 const ExternalDialogContext = createContext<null | (() => () => void)>(null);
@@ -37,12 +41,21 @@ function useVisibleDialogViewport(open: boolean) {
         const focused = document.activeElement;
         if (!(focused instanceof HTMLElement) || !content.contains(focused) ||
           !focused.matches("input, select, textarea, [contenteditable]")) return;
+        let scrollRegion = focused.parentElement;
+        while (scrollRegion && scrollRegion !== content) {
+          if (scrollRegion.scrollHeight > scrollRegion.clientHeight && /auto|scroll/.test(getComputedStyle(scrollRegion).overflowY)) break;
+          scrollRegion = scrollRegion.parentElement;
+        }
+        if (!scrollRegion) return;
         const field = focused.getBoundingClientRect();
-        const dialog = content.getBoundingClientRect();
-        const actions = content.querySelector(".record-form > .form-actions")?.getBoundingClientRect();
-        const visibleBottom = Math.min(dialog.bottom, actions?.top ?? dialog.bottom) - 12;
-        if (field.bottom > visibleBottom) content.scrollTop += field.bottom - visibleBottom;
-        else if (field.top < dialog.top + 12) content.scrollTop += field.top - dialog.top - 12;
+        const bounds = scrollRegion.getBoundingClientRect();
+        const actions = content.querySelector<HTMLElement>(".record-form > .form-actions, .attendance-footer");
+        const sticky = actions && getComputedStyle(actions).position === "sticky" ? actions.getBoundingClientRect() : undefined;
+        const error = focused.closest(".field")?.querySelector(".field-error")?.getBoundingClientRect();
+        const visibleBottom = Math.min(bounds.bottom, sticky?.top ?? bounds.bottom) - 12;
+        const fieldBottom = Math.max(field.bottom, error?.bottom ?? field.bottom);
+        if (fieldBottom > visibleBottom) scrollRegion.scrollTop += fieldBottom - visibleBottom;
+        else if (field.top < bounds.top + 12) scrollRegion.scrollTop += field.top - bounds.top - 12;
       });
     };
     update();
@@ -129,22 +142,27 @@ export function Modal({
   open,
   onClose,
   onBeforeClose,
+  hasUnsavedChanges,
   title,
   description,
   className,
+  initialFocusRef,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   onBeforeClose?: () => boolean;
+  hasUnsavedChanges?: boolean;
   title: string;
-  description?: string;
+  description?: string | null;
   className?: string;
+  initialFocusRef?: RefObject<HTMLElement | null>;
   children: React.ReactNode;
 }) {
   const display=useTrackingDisplay();
   const displayTitle=renameTrackingText(display,title);
   const [externalOpen, setExternalOpen] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const contentRef = useVisibleDialogViewport(open && !externalOpen);
   const overlayRef = useRef<HTMLDivElement>(null);
   const [returnFocus, setReturnFocus] = useState<HTMLElement | null>(() =>
@@ -154,7 +172,9 @@ export function Modal({
   const animatedClose = useDialogMotion(open && !externalOpen, onClose, contentRef, overlayRef);
   const requestClose = () => {
     if (onBeforeClose?.() === false) return;
-    animatedClose();
+    const incompleteDate = hasUnsavedChanges !== undefined && contentRef.current?.querySelector("[data-unparsed-date]");
+    if (hasUnsavedChanges || incompleteDate) setConfirmDiscard(true);
+    else animatedClose();
   };
   function handoff() {
     // Unmount Radix's focus/pointer/aria lock before Razorpay mounts its own
@@ -167,24 +187,29 @@ export function Modal({
     <Dialog.Root open={open && !externalOpen} onOpenChange={(v) => !v && !externalOpen && requestClose()}>
       <Dialog.Portal>
         <Dialog.Overlay ref={overlayRef} className="overlay" />
-        <Dialog.Content ref={contentRef} className={clsx("modal", className)} onOpenAutoFocus={() => {
+        <Dialog.Content ref={contentRef} className={clsx("modal", hasUnsavedChanges !== undefined && "record-entry-modal", className)} {...(description === null ? { "aria-describedby": undefined } : {})} onOpenAutoFocus={(event) => {
           if (document.activeElement instanceof HTMLElement && !contentRef.current?.contains(document.activeElement)) {
             setReturnFocus(document.activeElement);
+          }
+          if (initialFocusRef?.current) {
+            event.preventDefault();
+            initialFocusRef.current.focus();
+            initialFocusRef.current.scrollIntoView({ block: "nearest" });
           }
         }} onCloseAutoFocus={(event) => {
           if (!returnFocus?.isConnected) return;
           event.preventDefault();
-          queueMicrotask(() => { if (returnFocus.isConnected) returnFocus.focus(); });
+          queueMicrotask(() => { if (returnFocus.isConnected) returnFocus.focus({ preventScroll: true }); });
         }} onEscapeKeyDown={(event) => {
-          if (document.querySelector(".smart-select-menu")) event.preventDefault();
+          if (document.querySelector(".smart-select-menu, .metric-add-field-menu[data-state='open']")) event.preventDefault();
         }}>
           <div className="modal-heading">
             <div>
               <Dialog.Title>{displayTitle}</Dialog.Title>
-              <Dialog.Description>
+              {description !== null && <Dialog.Description>
                 {description ??
                   "Enter the details below. Required fields are marked with an asterisk."}
-              </Dialog.Description>
+              </Dialog.Description>}
             </div>
             <Dialog.Close className="icon-button" aria-label="Close">
               <X size={20} />
@@ -194,6 +219,14 @@ export function Modal({
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+    {confirmDiscard && <UnsavedChangesPrompt
+      open={open}
+      onStay={() => setConfirmDiscard(false)}
+      onDiscard={() => {
+        setConfirmDiscard(false);
+        animatedClose();
+      }}
+    />}
     </ExternalDialogContext.Provider>
   );
 }
@@ -308,22 +341,31 @@ export function UnsavedChangesPrompt({
 export function PageHeading({
   title,
   description,
+  headingId,
   action,
+  titleLabel,
   hideIcon = false,
 }: {
   title: string;
-  description: string;
+  description?: string;
+  headingId?: string;
   action?: React.ReactNode;
+  titleLabel?: React.ReactNode;
   hideIcon?: boolean;
 }) {
   const display=useTrackingDisplay();
+  const heading = <h1 id={headingId}>{display?.overridden ? display.config.name : title}</h1>;
+  const subtitle = display?.overridden ? display.config.description || description : description;
   return (
     <div className={`page-heading${hideIcon ? " page-heading-no-icon" : ""}`}>
       <div className="page-heading-main">
         <IconTile>{headingIcon(title)}</IconTile>
         <div className="page-heading-copy">
-          <h1>{display?.overridden?display.config.name:title}</h1>
-          <p>{display?.overridden?display.config.description||description:description}</p>
+          {titleLabel ? <div className="page-heading-title">
+            {heading}
+            {titleLabel}
+          </div> : heading}
+          {subtitle && <p>{subtitle}</p>}
         </div>
       </div>
       {action}
@@ -353,7 +395,7 @@ export function Badge({ children, className }: { children: React.ReactNode; clas
         "badge-red": ["Absent", "Inactive", "Critical"].includes(status),
       }, className)}
     >
-      <span />
+      <span aria-hidden="true" />
       {children}
     </span>
   );
@@ -404,10 +446,14 @@ export function SearchInput({
   value,
   onChange,
   placeholder = "Search records…",
+  ariaLabel,
+  type = "text",
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
+  ariaLabel?: string;
+  type?: "text" | "search";
 }) {
   const display=useTrackingDisplay();
   const displayedPlaceholder=renameTrackingText(display,placeholder);
@@ -415,7 +461,8 @@ export function SearchInput({
     <div className="search-input">
       <Search size={16} />
       <input
-        aria-label={displayedPlaceholder}
+        type={type}
+        aria-label={ariaLabel ?? displayedPlaceholder}
         placeholder={displayedPlaceholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -423,6 +470,8 @@ export function SearchInput({
     </div>
   );
 }
+type TableColumnRole = "serial" | "date" | "actions" | "data";
+
 export function Table<T extends { id: string }>({
   rows,
   columns,
@@ -432,27 +481,56 @@ export function Table<T extends { id: string }>({
   action,
   illustration,
   pageSize = 15,
-  mobileCard,
-  preserveDesktopTable = false,
   recordList,
+  showAdditionalFields = true,
+  register = false,
+  recordNoun = "record",
+  rowView,
+  tableFooter,
 }: {
   rows: T[];
-  columns: { id?: string; title: string; className?: string; render: (row: T) => React.ReactNode }[];
+  columns: { id?: string; title: string; className?: string; role?: TableColumnRole; render: (row: T, index: number) => React.ReactNode }[];
   className?: string;
   empty?: string;
   emptyDescription?: string;
   action?: React.ReactNode;
   illustration?: EmptyIllustrationKind;
   pageSize?: number;
-  mobileCard?: (row: T) => React.ReactNode;
-  preserveDesktopTable?: boolean;
   recordList?: RecordListState;
+  showAdditionalFields?: boolean;
+  register?: boolean;
+  recordNoun?: string;
+  rowView?: { label: (row: T) => string; open: (row: T) => void };
+  tableFooter?: React.ReactNode;
 }) {
-  const [page, setPage] = useState(0);
+  const history = recordList?.history;
+  const scope = history?.scope;
+  const filters = history?.filters;
+  const [page, setPage] = useState(() => history ? registerPage(history.scope, history.filters) : 0);
+  const selectPage = (index: number) => {
+    setPage(index);
+    if (history) rememberRegisterPage(history.scope, history.filters, index);
+  };
+  useEffect(() => {
+    if (scope === undefined || filters === undefined) return;
+    const restore = () => setPage(registerPage(scope, filters));
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [scope, filters]);
+  const recordRegister = register || Boolean(recordList);
   const display=useTrackingDisplay();
-  const displayedColumns = display && defaultExtraParameters(display.config).length && rows.some(row=>defaultRecordSupports(display,row as unknown as Record<string,unknown>))
-    ? [...columns.filter(c=>c.title!=="Actions"),{id:"tracking-values",title:"Additional fields",className:undefined,render:(row:T)=><TrackingRecordValues record={row as unknown as {trackingValues?:Record<string,string>}}/>},...columns.filter(c=>c.title==="Actions")]
+  const displayedColumns: typeof columns = showAdditionalFields && display && defaultExtraParameters(display.config).length && rows.some(row=>defaultRecordSupports(display,row as unknown as Record<string,unknown>))
+    ? [...columns.filter(c=>c.title!=="Actions"),{id:"tracking-values",title:"Additional fields",className:undefined,role:"data" as const,render:(row:T)=><TrackingRecordValues record={row as unknown as {trackingValues?:Record<string,string>}}/>},...columns.filter(c=>c.title==="Actions")]
     : columns;
+  const declaredColumns = displayedColumns.map(column => ({
+    ...column,
+    role: column.role ?? (column.title === "Sl. No." ? "serial" : column.title === "Date" ? "date" :
+      ["Actions", "View", ""].includes(column.title) ? "actions" : "data"),
+  }));
+  const tableColumns = recordRegister && !declaredColumns.some(column => column.role === "serial")
+    ? [{ id: "record-serial", title: "Sl. No.", className: "work-serial", role: "serial" as const,
+      render: (_row: T, index: number) => index + 1 }, ...declaredColumns]
+    : declaredColumns;
   const count = Math.ceil(rows.length / pageSize);
   const current = Math.min(page, Math.max(0, count - 1));
   const emptyKind = recordList ? recordListEmptyKind(rows.length, recordList) : null;
@@ -463,70 +541,78 @@ export function Table<T extends { id: string }>({
       : emptyKind === "entries"
         ? { title: "No entries yet.", description: "Records will appear here when they are added.", action }
         : null;
+  const footer = <div className="pagination">
+    <span>{count > 1 || !recordRegister ? `${current * pageSize + 1}–${Math.min(rows.length, (current + 1) * pageSize)} of ` : ""}{rows.length} {recordNoun}{rows.length === 1 ? "" : "s"}</span>
+    {(!recordRegister || count > 1) && <div>
+      <Button variant="secondary" aria-label="Previous page" disabled={current === 0} onClick={() => selectPage(current - 1)}><ChevronLeft size={16} /></Button>
+      <span>Page {current + 1} of {count}</span>
+      <Button variant="secondary" aria-label="Next page" disabled={current + 1 >= count} onClick={() => selectPage(current + 1)}><ChevronRight size={16} /></Button>
+    </div>}
+  </div>;
   if (!rows.length)
     return (
-      <div className={clsx("panel", className)}>
+      <div className={clsx("panel", recordRegister && "record-table-frame", className)}>
         <Empty title={recordEmpty?.title ?? empty} description={recordEmpty?.description ?? emptyDescription}
           action={recordEmpty?.action ?? action} illustration={emptyKind && emptyKind !== "entries" ? undefined : illustration} />
+        {recordRegister && footer}
       </div>
     );
   return (
-    <div className={clsx("panel table-panel", mobileCard && !preserveDesktopTable && "compact-record-table", className)}>
-      <div className="table-scroll">
-        <table>
+    <div className={clsx("panel table-panel", recordRegister && "record-table-frame", className)}>
+      <div className="table-scroll" tabIndex={recordRegister ? 0 : undefined}
+        role={recordRegister ? "region" : undefined} aria-label={recordRegister ? "Records table" : undefined}>
+        <table className="workspace-table">
           <thead>
             <tr>
-              {displayedColumns.map((c) => (
-                <th key={c.id ?? c.title} className={clsx(c.className, c.title === "Actions" && "table-action-column")}>{trackingFieldLabel(display,c.title)}</th>
+              {tableColumns.map((c) => (
+                <th key={c.id ?? c.title} scope="col" data-table-column={c.role === "data" ? undefined : c.role}
+                  className={clsx(c.className, c.title === "Actions" && "table-action-column")}>{trackingFieldLabel(display,c.title)}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {rows.slice(current * pageSize, current * pageSize + pageSize).map((row) => (
-              <tr key={row.id}>
-                {displayedColumns.map((c) => (
-                  <td key={c.id ?? c.title} className={clsx(c.className, c.title === "Actions" && "table-action-column")}>{c.render(row)}</td>
+            {rows.slice(current * pageSize, current * pageSize + pageSize).map((row, index) => (
+              <tr key={row.id} className={rowView && "workspace-record-row"}>
+                {tableColumns.map((c, columnIndex) => (
+                  <td key={c.id ?? c.title} data-table-column={c.role === "data" ? undefined : c.role} className={clsx(c.className, c.title === "Actions" && "table-action-column")}>
+                    {columnIndex === 0 && rowView && <RecordRowTrigger label={rowView.label(row)} onOpen={() => rowView.open(row)} />}
+                    {c.render(row, current * pageSize + index)}
+                  </td>
                 ))}
               </tr>
             ))}
           </tbody>
+          {tableFooter}
         </table>
       </div>
-      {mobileCard && <div className="compact-record-cards">
-        {rows.slice(current * pageSize, current * pageSize + pageSize).map((row) =>
-          <div className="compact-record-card" key={row.id}>{mobileCard(row)}</div>
-        )}
-      </div>}
-      <div className="pagination">
-        <span>
-          {current * pageSize + 1}–{Math.min(rows.length, (current + 1) * pageSize)} of{" "}
-          {rows.length} records
-        </span>
-        {(!recordList || count > 1) && <div>
-          <Button
-            variant="secondary"
-            aria-label="Previous page"
-            disabled={current === 0}
-            onClick={() => setPage(current - 1)}
-          >
-            <ChevronLeft size={16} />
-          </Button>
-          <span>
-            Page {current + 1} of {count}
-          </span>
-          <Button
-            variant="secondary"
-            aria-label="Next page"
-            disabled={current + 1 >= count}
-            onClick={() => setPage(current + 1)}
-          >
-            <ChevronRight size={16} />
-          </Button>
-        </div>}
-      </div>
+      {footer}
     </div>
   );
 }
+export function RecordRowTrigger({ label, onOpen }: { label: string; onOpen: () => void }) {
+  return <button type="button" className="workspace-record-trigger" aria-label={label} onClick={onOpen} />;
+}
+/** Associates the visible message with the control, including wrapped date and select inputs. */
+function describeFieldError(children: React.ReactNode, labelId: string, errorId?: string): React.ReactNode {
+  return Children.map(children, child => {
+    if (!isValidElement<React.AriaAttributes & { children?: React.ReactNode }>(child)) return child;
+    if (child.type === Fragment)
+      return cloneElement(child, {}, describeFieldError(child.props.children, labelId, errorId));
+    if (!errorId || (child.type !== "input" && child.type !== "textarea" && child.type !== "select" &&
+      child.type !== DateInput && child.type !== SmartSelect)) return child;
+    const { "aria-label": label, "aria-labelledby": labelledBy, "aria-describedby": describedBy } = child.props;
+    return cloneElement(child, {
+      "aria-invalid": true,
+      "aria-labelledby": labelledBy ?? (label ? undefined : labelId),
+      "aria-describedby": [describedBy, errorId].filter(Boolean).join(" "),
+    });
+  });
+}
+
+export function focusInvalidField(form: HTMLFormElement) {
+  requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]:enabled')?.focus());
+}
+
 export function Field({
   label,
   required,
@@ -543,16 +629,25 @@ export function Field({
   className?: string;
 }) {
   const display=useTrackingDisplay();
+  const [nativeError, setNativeError] = useState("");
+  const displayedError = error || nativeError;
+  const labelId = useId();
+  const errorId = `${labelId}-error`;
   return (
-    <label className={clsx("field", className)}>
-      <span>
+    <label className={clsx("field", className)} onInvalid={event => {
+      if (!event.currentTarget.closest(".record-entry-modal")) return;
+      const control = event.target;
+      if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement)
+        setNativeError(control.validationMessage);
+    }} onChange={() => { if (nativeError) setNativeError(""); }}>
+      <span id={labelId}>
         {literalLabel ? label : trackingFieldLabel(display,label)}
         {required && <b> *</b>}
       </span>
-      {children}
-      {error && (
-        <small className="field-error" role="alert">
-          {error}
+      {describeFieldError(children, labelId, displayedError ? errorId : undefined)}
+      {displayedError && (
+        <small id={errorId} className="field-error" role="alert">
+          {displayedError}
         </small>
       )}
     </label>

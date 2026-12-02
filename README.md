@@ -44,7 +44,7 @@ The end-to-end suite expects a running local server at port 3000 and Playwright 
 - `/projects`: company and project management and selection
 - `/work`, `/stores`, `/accounts`, `/issues`, `/custom-tracking`: daily work, stores, costs, site issues, and site-specific metrics
 - `/steel`, `/concrete`: material consumption views
-- `/data`: browser JSON export/import, sample loading and reset for the demo; a cloud-data notice for registered accounts
+- `/data`: site reports and exports, plus browser backup, sample data and reset for demo Super Admins
 
 ## Data architecture
 
@@ -66,7 +66,7 @@ The demo database is a versioned JSON document under `constat.database.v1` in lo
 
 `src/lib/seed.ts` is the single demo-data source. It seeds one company and project, three machines, six employees, seven days of activity, and four materials. Dates are relative to the day the sample loads. Demo meter images are clearly labeled illustrations. Sample data is loaded only when the database key has never been initialized. An intentional reset persists an empty database and stays empty after refresh.
 
-Demo users can open Data Management to export, restore a previous ConStat JSON export, load sample data, or reset. Destructive replacements require confirmation. Registered users see a cloud-data notice there.
+Open Settings → Data Management to export reports for the selected site. The report selector follows your record-view permissions. Demo Super Admins can also download a browser JSON backup, import it, load sample data, or reset. Replacements require confirmation.
 
 ## Supabase runtime boundary
 

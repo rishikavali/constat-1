@@ -213,7 +213,7 @@ export type Database = {
           entry_created_at: string | null
           tracking_values?: Json
           amount: number
-          category_id: string
+          category_id: string | null
           created_at: string
           created_by: string | null
           description: string
@@ -222,8 +222,8 @@ export type Database = {
           id: string
           notes: string | null
           organization_id: string
-          party: string
-          payment_mode: Database["public"]["Enums"]["payment_mode"]
+          party: string | null
+          payment_mode: Database["public"]["Enums"]["payment_mode"] | null
           photo: string | null
           project_id: string
           record_date: string
@@ -235,7 +235,7 @@ export type Database = {
           entry_created_at?: string | null
           tracking_values?: Json
           amount: number
-          category_id: string
+          category_id?: string | null
           created_at?: string
           created_by?: string | null
           description: string
@@ -244,8 +244,8 @@ export type Database = {
           id?: string
           notes?: string | null
           organization_id: string
-          party: string
-          payment_mode: Database["public"]["Enums"]["payment_mode"]
+          party?: string | null
+          payment_mode?: Database["public"]["Enums"]["payment_mode"] | null
           photo?: string | null
           project_id: string
           record_date: string
@@ -257,7 +257,7 @@ export type Database = {
           entry_created_at?: string | null
           tracking_values?: Json
           amount?: number
-          category_id?: string
+          category_id?: string | null
           created_at?: string
           created_by?: string | null
           description?: string
@@ -266,8 +266,8 @@ export type Database = {
           id?: string
           notes?: string | null
           organization_id?: string
-          party?: string
-          payment_mode?: Database["public"]["Enums"]["payment_mode"]
+          party?: string | null
+          payment_mode?: Database["public"]["Enums"]["payment_mode"] | null
           photo?: string | null
           project_id?: string
           record_date?: string
@@ -482,6 +482,13 @@ export type Database = {
           },
         ]
       }
+      work_item_rate_events: {
+        Row: { id: string; organization_id: string; project_id: string; definition_id: string;
+          unit: string; rate: number; effective_at: string; created_by: string | null }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       custom_tracking_entries: {
         Row: {
           archived_at?: string | null
@@ -561,8 +568,10 @@ export type Database = {
         Row: {
           entry_created_at: string | null
           tracking_values?: Json
+          tracking_definition?: Json | null
           bill_photo: string | null
           cost_per_litre: number
+          total_amount: number | null
           created_at: string
           created_by: string | null
           id: string
@@ -584,6 +593,7 @@ export type Database = {
           tracking_values?: Json
           bill_photo?: string | null
           cost_per_litre: number
+          total_amount?: number | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -605,6 +615,7 @@ export type Database = {
           tracking_values?: Json
           bill_photo?: string | null
           cost_per_litre?: number
+          total_amount?: number | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -640,6 +651,7 @@ export type Database = {
       }
       employee_invitations: {
         Row: {
+          can_view_summaries: boolean
           accepted_at: string | null
           accepted_by: string | null
           created_at: string
@@ -653,6 +665,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          can_view_summaries?: boolean
           accepted_at?: string | null
           accepted_by?: string | null
           created_at?: string
@@ -666,6 +679,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          can_view_summaries?: boolean
           accepted_at?: string | null
           accepted_by?: string | null
           created_at?: string
@@ -881,6 +895,7 @@ export type Database = {
         Row: {
           approved_at: string | null
           approved_by: string | null
+          can_view_summaries: boolean
           created_at: string
           created_by: string | null
           id: string
@@ -894,6 +909,7 @@ export type Database = {
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
+          can_view_summaries?: boolean
           created_at?: string
           created_by?: string | null
           id?: string
@@ -907,6 +923,7 @@ export type Database = {
         Update: {
           approved_at?: string | null
           approved_by?: string | null
+          can_view_summaries?: boolean
           created_at?: string
           created_by?: string | null
           id?: string
@@ -1059,6 +1076,7 @@ export type Database = {
         Row: {
           tracking_metric_ids: string[]
           tracking_view_metric_ids: string[]
+          view_work_values: boolean
           created_at: string
           created_by: string | null
           granted_at: string
@@ -1074,6 +1092,7 @@ export type Database = {
         Insert: {
           tracking_metric_ids?: string[]
           tracking_view_metric_ids?: string[]
+          view_work_values?: boolean
           created_at?: string
           created_by?: string | null
           granted_at?: string
@@ -1089,6 +1108,7 @@ export type Database = {
         Update: {
           tracking_metric_ids?: string[]
           tracking_view_metric_ids?: string[]
+          view_work_values?: boolean
           created_at?: string
           created_by?: string | null
           granted_at?: string
@@ -1336,6 +1356,11 @@ export type Database = {
       }
       site_issues: {
         Row: {
+          assigned_to: string | null
+          assigned_to_name: string | null
+          target_resolution_date: string | null
+          resolved_by: string | null
+          resolved_by_name: string | null
           entry_created_at: string | null
           tracking_values?: Json
           created_at: string
@@ -1352,15 +1377,21 @@ export type Database = {
           reported_by_name: string | null
           resolution_notes: string | null
           resolved_date: string | null
-          severity: Database["public"]["Enums"]["issue_severity"]
+          resolved_at: string | null
+          severity: Database["public"]["Enums"]["issue_severity"] | null
           status: Database["public"]["Enums"]["issue_status"]
           store_item_id: string | null
           title: string
-          type: Database["public"]["Enums"]["issue_type"]
+          type: Database["public"]["Enums"]["issue_type"] | null
           updated_at: string
           updated_by: string | null
         }
         Insert: {
+          assigned_to?: string | null
+          assigned_to_name?: string | null
+          target_resolution_date?: string | null
+          resolved_by?: string | null
+          resolved_by_name?: string | null
           entry_created_at?: string | null
           tracking_values?: Json
           created_at?: string
@@ -1377,15 +1408,21 @@ export type Database = {
           reported_by_name?: string | null
           resolution_notes?: string | null
           resolved_date?: string | null
-          severity: Database["public"]["Enums"]["issue_severity"]
+          resolved_at?: string | null
+          severity?: Database["public"]["Enums"]["issue_severity"] | null
           status: Database["public"]["Enums"]["issue_status"]
           store_item_id?: string | null
           title: string
-          type: Database["public"]["Enums"]["issue_type"]
+          type?: Database["public"]["Enums"]["issue_type"] | null
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
+          assigned_to?: string | null
+          assigned_to_name?: string | null
+          target_resolution_date?: string | null
+          resolved_by?: string | null
+          resolved_by_name?: string | null
           entry_created_at?: string | null
           tracking_values?: Json
           created_at?: string
@@ -1402,11 +1439,12 @@ export type Database = {
           reported_by_name?: string | null
           resolution_notes?: string | null
           resolved_date?: string | null
-          severity?: Database["public"]["Enums"]["issue_severity"]
+          resolved_at?: string | null
+          severity?: Database["public"]["Enums"]["issue_severity"] | null
           status?: Database["public"]["Enums"]["issue_status"]
           store_item_id?: string | null
           title?: string
-          type?: Database["public"]["Enums"]["issue_type"]
+          type?: Database["public"]["Enums"]["issue_type"] | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -1445,7 +1483,7 @@ export type Database = {
           organization_id: string
           project_id: string
           specification: string | null
-          status: Database["public"]["Enums"]["active_status"]
+          status: Database["public"]["Enums"]["machine_status"]
           total_quantity: number
           unit: string
           updated_at: string
@@ -1461,7 +1499,7 @@ export type Database = {
           organization_id: string
           project_id: string
           specification?: string | null
-          status?: Database["public"]["Enums"]["active_status"]
+          status?: Database["public"]["Enums"]["machine_status"]
           total_quantity: number
           unit: string
           updated_at?: string
@@ -1477,7 +1515,7 @@ export type Database = {
           organization_id?: string
           project_id?: string
           specification?: string | null
-          status?: Database["public"]["Enums"]["active_status"]
+          status?: Database["public"]["Enums"]["machine_status"]
           total_quantity?: number
           unit?: string
           updated_at?: string
@@ -1811,9 +1849,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: RegistrationFunctions & RazorpayTestFunctions & RazorpayLiveFunctions & {
+      store_usage_items: { Args: { target_project_id: string }; Returns: {
+        id: string; name: string; status: string; created_at: string;
+      }[] };
       daily_usage_fleet: { Args: { target_project_id: string }; Returns: {
         id: string; name: string; status: string; meter_unit: string;
       }[] };
+      mobile_recording_fleet: { Args: { target_project_id: string; target_metric: string }; Returns: {
+        id: string; name: string; machine_type: string; status: string; meter_unit: string; configured: boolean;
+      }[] };
+      site_issue_assignees: { Args: { target_project_id: string }; Returns: { id: string; name: string }[] };
       attendance_employee_roster: { Args: { target_project_id: string }; Returns: {
         id: string; name: string; designation: string; employee_type: string; status: string;
       }[] };
@@ -1879,6 +1924,20 @@ export type Database = {
         }
         Returns: Json
       }
+      set_work_item_rate: { Args: { target_project_id: string; work_item_id: string;
+        rate_unit: string; rate_amount: number }; Returns: Json }
+      create_work_item_with_rate: { Args: {
+        target_project_id: string; metric_id: string; metric_name: string; metric_description: string;
+        metric_parameters: Json; sidebar_group: string; metric_status: Database["public"]["Enums"]["active_status"];
+        save_mode: "create"; expected_updated_at: string | null; expected_workspace_updated_at: string | null;
+        metric_role: "activity"; rate_unit: string; rate_amount: number;
+      }; Returns: Json }
+      save_work_item_with_rate: { Args: {
+        target_project_id: string; metric_id: string; metric_name: string; metric_description: string;
+        metric_parameters: Json; sidebar_group: string; metric_status: Database["public"]["Enums"]["active_status"];
+        save_mode: "create" | "edit"; expected_updated_at: string | null; expected_workspace_updated_at: string | null;
+        metric_role: "activity"; rate_unit: string; rate_amount: number;
+      }; Returns: Json }
       billing_runtime_mode: { Args: Record<PropertyKey, never>; Returns: string };
       list_approved_employee_emails: {
         Args: { target_organization_id: string }
@@ -1892,8 +1951,24 @@ export type Database = {
         Args: { target_membership_id: string; target_project_ids: string[] }
         Returns: undefined
       }
+      approve_employee_membership_with_access: {
+        Args: { target_membership_id: string; target_project_ids: string[]; enabled: boolean }
+        Returns: undefined
+      }
+      can_view_site_summaries: {
+        Args: { target_project_id: string }
+        Returns: boolean
+      }
+      set_employee_summary_access: {
+        Args: { target_membership_id: string; enabled: boolean }
+        Returns: undefined
+      }
       create_employee_invitation: {
         Args: { target_email: string; target_organization_id: string }
+        Returns: string
+      }
+      create_employee_invitation_with_access: {
+        Args: { target_email: string; target_organization_id: string; enabled: boolean }
         Returns: string
       }
       deactivate_employee_membership: {
@@ -1936,6 +2011,34 @@ export type Database = {
         Args: { target_project_id: string }
         Returns: undefined
       }
+      read_technical_attendance_day: {
+        Args: { target_project_id: string; target_date: string; target_submission_id?: string }
+        Returns: Json
+      }
+      clear_technical_attendance_day: {
+        Args: {
+          target_project_id: string
+          target_date: string
+          expected_revision: string
+          target_submission_id: string
+        }
+        Returns: undefined
+      }
+      delete_technical_attendance_mark: {
+        Args: { target_project_id: string; target_record_id: string }
+        Returns: undefined
+      }
+      save_web_technical_attendance_day: {
+        Args: {
+          target_project_id: string
+          target_date: string
+          expected_revision: string
+          target_submission_id: string
+          attendance_entries: Json
+        }
+        Returns: undefined
+      }
+      save_mobile_technical_attendance_day: Database["public"]["Functions"]["save_web_technical_attendance_day"]
       save_technical_attendance_day: {
         Args: {
           attendance_entries: Json

@@ -17,8 +17,23 @@ import { createDemoSeed, samplePhoto } from "@/lib/seed";
 import { DEMO_PROJECT_ID } from "@/lib/demo-sample";
 import { useStore } from "./store";
 import { Badge, Button, Confirm, PageHeading } from "./ui";
-export function DataManagement() {
-  const { db, repo, auth, mode, clearError, role } = useStore();
+import { CloudBillingGate } from "./cloud-billing-gate";
+import { CloudDomainGate } from "./cloud-domain";
+import { SiteReports } from "./site-reports";
+
+export function DataManagement({ projectId = "" }: { projectId?: string }) {
+  const { mode, role } = useStore();
+  return <>
+    <PageHeading title="Data Management" description="Configure and export reports for the selected site." />
+    {projectId ? <CloudBillingGate projectId={projectId}>
+      <CloudDomainGate domains={["customTracking"]}><SiteReports projectId={projectId} /></CloudDomainGate>
+    </CloudBillingGate> : <p className="hint">Select a site to configure a report.</p>}
+    {mode === "demo" && role === "Super Admin" && <DemoDataTools />}
+  </>;
+}
+
+function DemoDataTools() {
+  const { db, repo, auth, mode, clearError } = useStore();
   const [action, setAction] = useState<"sample" | "reset" | "import" | null>(
     null,
   );
@@ -60,10 +75,6 @@ export function DataManagement() {
   }
   return (
     <>
-      <PageHeading
-        title="Data Management"
-        description="Back up your records, restore a backup, or start fresh."
-      />
       <div className="local-storage-banner">
         <DatabaseIcon size={24} />
         <div>
@@ -117,9 +128,6 @@ export function DataManagement() {
             <p>{c.description}</p>
             <Button
               variant={c.title.startsWith("Reset") ? "danger" : "secondary"}
-              disabled={
-                role === "Employee" && c.button !== "Export All Data"
-              }
               onClick={c.run}
             >
               {c.button}

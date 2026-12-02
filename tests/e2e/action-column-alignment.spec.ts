@@ -1,3 +1,4 @@
+import { setReportingPreset } from "./helpers";
 import { expect, test } from "@playwright/test";
 
 async function openDemo(page: import("@playwright/test").Page) {
@@ -40,21 +41,22 @@ test("Actions headings share the button-group axis across record and Settings ta
   await openDemo(page);
   await addDailyWorkFixture(page);
   for (const path of [
-    "/machinery",
     "/work",
     "/custom-tracking/fixture-daily-work-metric",
     "/my-sites",
     "/users",
   ]) {
     await page.goto(path);
-    if (path === "/custom-tracking/fixture-daily-work-metric") await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
+    if (path === "/custom-tracking/fixture-daily-work-metric") await setReportingPreset(page, "All time");
     if (path === "/users") await page.getByRole("tab", { name: "Employees", exact: false }).click();
-    const table = page.locator("table:has(th.table-action-column)").first();
+    const table = page.locator('table:has(th:text-is("Actions"))').first();
     await expect(table.locator("tbody tr").first()).toBeVisible();
     const alignment = await table.evaluate((element) => {
-      const heading = element.querySelector("th.table-action-column")!;
-      const cell = [...element.querySelectorAll("tbody td.table-action-column")]
-        .find((item) => item.querySelector("button"))!;
+      const heading = [...element.querySelectorAll("th")].find((item) => item.textContent?.trim() === "Actions")!;
+      const column = [...heading.parentElement!.children].indexOf(heading);
+      const cell = [...element.querySelectorAll("tbody tr")]
+        .map((row) => row.children.item(column))
+        .find((item): item is Element => !!item?.querySelector("button"))!;
       const buttons = [...cell.querySelectorAll("button")]
         .map((button) => button.getBoundingClientRect())
         .filter((rect) => rect.width && rect.height);
@@ -74,13 +76,13 @@ test("Actions headings share the button-group axis across record and Settings ta
   }
 
   await page.goto("/machinery");
-  await page.getByRole("button", { name: "Actions for Excavator 01" }).click();
-  await expect(page.getByRole("menuitem", { name: "Edit" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "View Excavator 01" }).click();
+  await expect(page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Edit machine" })).toBeVisible();
+  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Close" }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/machinery");
-  await page.getByRole("button", { name: "Actions for Excavator 01" }).click();
-  await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
+  await page.getByRole("button", { name: "View Excavator 01" }).click();
+  await expect(page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Delete machine" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -88,7 +90,7 @@ test("custom metric records hide configuration versions while keeping date guida
   await openDemo(page);
   await addDailyWorkFixture(page);
   await page.goto("/custom-tracking/fixture-daily-work-metric");
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("All time");
+  await setReportingPreset(page, "All time");
   await expect(page.getByRole("heading", { name: "Recorded values" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Configuration" })).toHaveCount(0);
   await expect(page.getByRole("columnheader", { name: "Actions" })).toBeVisible();

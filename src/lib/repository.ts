@@ -22,6 +22,9 @@ import { advanceCustomConfiguration, customEntryDefinition, customMetricSnapshot
   type CustomTrackingEntry,
 } from "./custom-tracking";
 import { validateLinkedDropdownRecord } from "./linked-metric";
+import { validateWorkItemQuantity, workItemRateEventSchema, type WorkItemRateEvent } from "./work-sheet";
+import { isCustomMaterial, validateCustomMaterialStock } from "./custom-material";
+import { validateNewExpenseBill } from "./operations-models";
 
 export interface StorageAdapter {
   read(): string | null;
@@ -118,7 +121,7 @@ export class Repository {
   }
   private assertMetric(projectId: string, metric: string | undefined) {
     const access = this.access();
-    if (metric && access?.role === "Employee" && access.trackingMetricIds && !access.trackingMetricIds[projectId]?.includes(metric))
+    if (metric && access?.role === "Employee" && !access.trackingMetricIds?.[projectId]?.includes(metric))
       throw new Error("Tracking entry permission is not available for this metric. Contact your company Super Admin.");
   }
   private assertRecord(record: RecordFor<Collection>, collection: Collection) {
@@ -149,7 +152,7 @@ export class Repository {
       return;
     }
     if (access.allProjects ?? access.role === "Super Admin") {
-      this.visible = this.db;
+      this.visible = access.role === "Employee" ? { ...this.db, workItemRateEvents: [] } : this.db;
       return;
     }
     const ids = new Set(access.projectIds);
@@ -171,6 +174,7 @@ export class Repository {
       ) as Database[K];
     };
     for (const key of projectCollections) filter(key);
+    if (access.role === "Employee") next.workItemRateEvents = [];
     this.visible = next;
   }
   // Deliberately minimal discovery catalogue: no location, costs, records or statistics.
@@ -286,7 +290,7 @@ export class Repository {
     this.assertWrite("trackingWorkspaces"); this.assertProject(projectId);
     this.commit(deleteTrackingSelection(this.db, projectId, target, signature));
   }
-  saveTrackingMetric(input: CustomTrackingDefinition, group: TrackingGroup) {
+  saveTrackingMetric(input: CustomTrackingDefinition, group: TrackingGroup, rate?: WorkItemRateEvent) {
     this.assertWrite("customTrackingDefinitions");
     this.assertProject(input.projectId);
     const definition = customTrackingDefinitionSchema.parse(input);
@@ -332,6 +336,10 @@ export class Repository {
       ),
       workspace,
     ];
+    if (rate) {
+      this.assertWrite("workItemRateEvents");
+      next.workItemRateEvents.push(workItemRateEventSchema.parse(rate));
+    }
     this.commit(next);
   }
   save<K extends Collection>(collection: K, record: RecordFor<K>) {
@@ -339,6 +347,13 @@ export class Repository {
     this.assertRecord(record, collection);
     const oldRecord = this.db[collection].find((r) => r.id === record.id);
     if (oldRecord) this.assertRecord(oldRecord, collection);
+    if (collection === "storeUsage") {
+      const usage = record as RecordFor<"storeUsage">;
+      const previous = oldRecord as RecordFor<"storeUsage"> | undefined;
+      if (usage.used === "No" && ((usage.quantity !== null && usage.quantity !== previous?.quantity) ||
+        (usage.team.trim() && usage.team !== previous?.team) || (usage.workArea.trim() && usage.workArea !== previous?.workArea)))
+        throw new Error("Only previously saved details can be kept for an unused item.");
+    }
     if (collection === "trackingWorkspaces") {
       validateDefaultConfiguration(this.db, record.id, record as RecordFor<"trackingWorkspaces">);
       // Snapshot legacy definitions before any site configuration changes.
@@ -391,6 +406,8 @@ export class Repository {
         throw new Error(previous ? "Historical configuration cannot change." : "The configuration changed. Reopen the entry form.");
       const versioned = {...entry, definition: expected};
       validateMetricEntry(expected, versioned);
+      validateWorkItemQuantity(definition, versioned);
+      if (isCustomMaterial(this.db, definition)) validateCustomMaterialStock(this.db, definition, versioned);
       const access = this.access();
       validateLinkedDropdownRecord(this.db, versioned, previous,
         access?.role === "Employee" ? access.trackingViewMetricIds?.[entry.projectId] ?? access.trackingMetricIds?.[entry.projectId] ?? [] : null);
@@ -419,6 +436,7 @@ export class Repository {
     if (collection === "accounts") {
       const entry = record as RecordFor<"accounts">;
       const existing = next.accounts.find((r) => r.id === entry.id);
+      validateNewExpenseBill(entry, existing?.type);
       if (existing)
         record = {
           ...entry,
@@ -443,10 +461,14 @@ export class Repository {
     }
     if (collection === "issues") {
       const issue = record as RecordFor<"issues">;
+      const prior = next.issues.find(row => row.id === issue.id);
       record = {
         ...issue,
         resolvedDate:
           issue.status === "Resolved" ? issue.resolvedDate || today() : "",
+        resolvedAt: issue.status === "Resolved"
+          ? prior?.status === "Resolved" ? prior.resolvedAt ?? issue.resolvedAt ?? new Date().toISOString() : new Date().toISOString()
+          : null,
       } as RecordFor<K>;
     }
     const rows = next[collection] as RecordFor<K>[];
@@ -479,6 +501,8 @@ export class Repository {
     if (
       collection === "storeItems" &&
       (next.storeUsage.some((r) => r.storeItemId === id) ||
+        next.defaultTrackingEntries.some((r) => r.projectId === (record as RecordFor<"storeItems">).projectId &&
+          r.metricId === "stores" && r.values.storeItemId === id) ||
         next.issues.some((r) => r.storeItemId === id))
     )
       throw new Error(

@@ -22,7 +22,7 @@ test("signup choices navigate to the owner checkout and dedicated Employee form"
   await expect(page.getByLabel("Email Address")).toBeVisible();
   await expect(page.getByLabel("Username")).toBeVisible();
   await expect(page.getByLabel("Confirm Password")).toBeVisible();
-  await expect(page.getByText(/valid invitation must match your signup email/i)).toBeVisible();
+  await expect(page.getByText(/Use the email on your invitation/i)).toBeVisible();
   await expect(page.getByRole("link", { name: "Login" })).toHaveAttribute("href", "/login");
 
   await page.reload();

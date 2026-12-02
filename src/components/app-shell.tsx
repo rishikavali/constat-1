@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import {
   LayoutDashboard,
   Fuel,
@@ -33,12 +33,18 @@ import {
   Settings2,
 } from "lucide-react";
 import { useStore } from "./store";
+import { clearSiteRecordContext } from "@/lib/register-links";
 import { Dashboard, InventoryPage } from "./dashboard";
+import { OnSitePage } from "./on-site-page";
 import { DashboardTotalsPage } from "./dashboard-totals-page";
 import { RecordsPage } from "./records";
+import { EmployeesPage } from "./employees";
 import { AttendancePage } from "./attendance";
 import { DataManagement } from "./management";
 import { OperationsModule } from "./operations";
+import { SiteIssuesPage } from "./site-issues";
+import { DailyExpensesPage } from "./daily-expenses";
+import { StoresChecklistPage } from "./stores-checklist";
 import { AccountMenu } from "./account-menu";
 import { ProfilePage } from "./profile";
 import { MySites, UserManagement } from "./site-access";
@@ -46,7 +52,6 @@ import { PublicBrand } from "./public-brand";
 import { Empty } from "./ui";
 import { CustomTrackingPage } from "./custom-tracking";
 import { MachineryPage } from "./cloud-machinery";
-import { DailyWorkPage } from "./cloud-daily-work";
 import { WorkActivitiesPage } from "./work-activities";
 import { WorkRecordsPage } from "./work-records";
 import { DailyMachineryUsagePage } from "./daily-machinery-usage";
@@ -55,7 +60,8 @@ import { CloudDomainGate } from "./cloud-domain";
 import { CloudBillingGate } from "./cloud-billing-gate";
 import { SidebarGroup } from "./sidebar-group";
 import { TrackingEntryGate } from "./tracking-access";
-import { trackingGroupIdFromPath, visibleTrackingGroups } from "@/lib/tracking-group-navigation";
+import { trackingGroupIdFromPath, sidebarTrackingGroups } from "@/lib/tracking-group-navigation";
+import { visibleWorkItems } from "@/lib/work-item-selection";
 import { searchSidebarGroups, trackingSearchEmptyMessage } from "@/lib/sidebar-search";
 import {
   resolveProjectSelection,
@@ -64,10 +70,11 @@ import {
 import { trackingItems } from "@/lib/tracking-workspace";
 import { VersionedTrackingPage } from "./versioned-tracking";
 import { TrackingDisplayProvider } from "./tracking-display";
-import { ReportingPeriodProvider, ReportingPeriodGate } from "./reporting-period";
+import { LinkedReportingPeriodProvider, ReportingPeriodProvider, ReportingPeriodGate } from "./reporting-period";
 import { SidebarUtilities } from "./sidebar-utilities";
 import { HelpPage } from "./help-page";
 import { interactionDuration, interactionEase, useReducedMotion } from "./interaction-motion";
+import { isSummaryRoute, workspaceHome } from "@/lib/workspace-access";
 
 gsap.registerPlugin(useGSAP);
 const groupIcons = {
@@ -82,10 +89,6 @@ const groupIcons = {
 } as const;
 const groups = [
   {
-    label: "",
-    items: [{ href: "/dashboard", label: "Dashboard", icon: LayoutDashboard }],
-  },
-  {
     label: "MACHINERY",
     items: [
       { href: "/diesel", label: "Diesel Log", icon: Fuel },
@@ -96,12 +99,7 @@ const groups = [
   {
     label: "WORKFORCE",
     items: [
-      { href: "/employees", label: "Technical Employees", icon: Users },
-      {
-        href: "/non-technical-employees",
-        label: "Non-Technical Employees",
-        icon: Users,
-      },
+      { href: "/employees", label: "Employees", icon: Users },
       { href: "/attendance", label: "Daily Attendance", icon: ClipboardCheck },
       { href: "/labour", label: "Labour Count / Day", icon: HardHat },
     ],
@@ -121,9 +119,8 @@ const groups = [
     label: "SITE OPERATIONS",
     items: [
       { href: "/stores", label: "Stores", icon: Warehouse },
-      { href: "/work", label: "Daily Work", icon: NotebookPen },
       { href: "/accounts", label: "Site Accounts", icon: Wallet },
-      { href: "/issues", label: "Reports / Issues", icon: CircleAlert },
+      { href: "/issues", label: "Site issues", icon: CircleAlert },
     ],
   },
   {
@@ -141,10 +138,12 @@ const groups = [
   },
 ];
 export function AppShell() {
-  const { db, ready, error, mode, user, selection, selectWorkspace, role, trackingViewMetricIds, trackingMetricIds } =
+  const { db, ready, error, mode, user, selection, selectWorkspace, role, trackingViewMetricIds, trackingMetricIds, canViewSummaries, summaryAccess } =
     useStore();
   const pathname = usePathname();
-  const activePath = pathname === "/accounts/history" ? "/accounts" : pathname;
+  const home = workspaceHome(canViewSummaries);
+  const homeLabel = canViewSummaries ? "Dashboard" : "On site";
+  const employeesPage = pathname === "/employees" || pathname === "/non-technical-employees";
   const { companyId: selectedCompany, projectId: selectedProject } = selection;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileViewport, setMobileViewport] = useState(false);
@@ -159,15 +158,13 @@ export function AppShell() {
   const mainContent = useRef<HTMLElement>(null);
   const focusDestination = useRef(false);
   const previousPathname = useRef(pathname);
-  const navigateWorkspace = (event: MouseEvent<HTMLAnchorElement>, to: string, groupId?: string) => {
+  const navigateWorkspace = (event: MouseEvent<HTMLAnchorElement>, to: string) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     setMobileOpen(false);
-    // A selected destination owns the sole expanded group. Dashboard always
-    // clears it, including a second click while already on Dashboard.
-    if (to === "/dashboard" || groupId) {
-      setExpansion({ projectId, groupId: to === "/dashboard" ? null : groupId ?? null });
-    }
+    // Dashboard retains its explicit collapse action. Group names and metric
+    // links only navigate; their separate chevrons own group expansion.
+    if (to === home) setExpansion({ projectId, groupId: null });
     // Every sidebar destination is rendered by this persistent client layout.
     // Next syncs pushState with usePathname and browser Back/Forward, so these
     // routes do not need an empty catch-all page fetched before they can render.
@@ -196,10 +193,10 @@ export function AppShell() {
     previousMobile.current = isMobile;
     if (isMobile) {
       gsap.killTweensOf(shell);
+      gsap.killTweensOf(sidebar);
       gsap.set(shell, { "--sidebar-space": "0px" });
       gsap.set(sidebar.querySelectorAll(".sidebar-motion-label, .brand .public-brand-copy, .brand .beta"), { opacity: 1, x: 0 });
       if (instant) {
-        gsap.killTweensOf(sidebar);
         gsap.set(sidebar, { xPercent: mobileOpen ? 0 : -100, visibility: mobileOpen ? "visible" : "hidden" });
       } else {
         if (mobileOpen) gsap.set(sidebar, { visibility: "visible" });
@@ -208,7 +205,7 @@ export function AppShell() {
           duration: interactionDuration,
           ease: interactionEase,
           overwrite: "auto",
-          onComplete: () => { if (!mobileOpen) gsap.set(sidebar, { visibility: "hidden" }); },
+          onComplete: () => { if (!sidebar.classList.contains("is-open")) gsap.set(sidebar, { visibility: "hidden" }); },
         });
       }
       return;
@@ -272,7 +269,9 @@ export function AppShell() {
   useEffect(() => {
     if (!focusDestination.current) return;
     focusDestination.current = false;
-    requestAnimationFrame(() => mainContent.current?.focus());
+    // Keep keyboard focus on the destination without scrolling the mobile
+    // company/project context above the viewport after drawer navigation.
+    requestAnimationFrame(() => mainContent.current?.focus({ preventScroll: true }));
   }, [pathname]);
   useEffect(() => {
     const navigated = previousPathname.current !== pathname;
@@ -289,6 +288,7 @@ export function AppShell() {
   }, [pathname]);
   useEffect(() => {
     document.title = pathname === "/my-sites" ? "My Sites — ConStat"
+      : pathname === "/data" ? "Data Management — ConStat"
       : pathname === "/custom-tracking" || pathname.startsWith("/custom-tracking/") ? "Tracking setup — ConStat"
       : pathname === "/work-activities" || pathname.startsWith("/work-activities/") ? "Work Log — ConStat"
       : pathname === "/help" || pathname.startsWith("/help/") ? "Help — ConStat"
@@ -327,13 +327,37 @@ export function AppShell() {
   const projects = db.projects.filter((p) => p.companyId === companyId);
   const projectOptions = selectableProjects(projects);
   const projectId = resolveProjectSelection(projects, selectedProject);
+  const selectedSite = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!ready) return;
+    const next = `${companyId}:${projectId}`;
+    const changed = selectedSite.current !== null && selectedSite.current !== next;
+    selectedSite.current = next;
+    if (changed && !canViewSummaries) {
+      window.history.replaceState(null, "", home);
+      return;
+    }
+    const clearOldSiteLink = (siteChanged = false) => {
+      const url = new URL(window.location.href);
+      const linkedSite = url.searchParams.get("reportSite");
+      if (!siteChanged && (!linkedSite || linkedSite === projectId)) return;
+      const before = url.search;
+      clearSiteRecordContext(url.searchParams);
+      if (url.search !== before) window.history.replaceState(null, "", url);
+    };
+    clearOldSiteLink(changed);
+    const restore = () => clearOldSiteLink();
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [companyId, projectId, ready, canViewSummaries, home, pathname]);
   const selectorProjectId = projectOptions.some((p) => p.id === projectId)
     ? projectId
     : "";
   const companyName = db.companies.find((company) => company.id === companyId)?.name ?? "No company";
+  const siteLabel = (project: (typeof projectOptions)[number]) => `${project.name} — ${project.location}`;
   const selectedProjectOption = projectOptions.find((project) => project.id === selectorProjectId);
   const projectLabel = selectedProjectOption
-    ? `${selectedProjectOption.name} — ${selectedProjectOption.location}`
+    ? siteLabel(selectedProjectOption)
     : projectId ? "Viewing completed site history" : "No project selected";
   const [groupSearch, setGroupSearch] = useState({ projectId, value: "" });
   const groupSearchInput = useRef<HTMLInputElement>(null);
@@ -343,17 +367,17 @@ export function AppShell() {
   }
   const searchValue =
     groupSearch.projectId === projectId ? groupSearch.value : "";
-  const activeGroupId = trackingGroupIdFromPath(activePath);
+  const activeGroupId = trackingGroupIdFromPath(pathname);
+  const trackingGroups = sidebarTrackingGroups(db, projectId, trackingViewMetricIds ?? trackingMetricIds, role === "Super Admin");
   const navigationGroups = [
-    { ...groups[0], id: "dashboard" },
-    ...visibleTrackingGroups(db, projectId, trackingViewMetricIds ?? trackingMetricIds, role === "Super Admin")
+    { label: "", id: "dashboard", items: [{ href: home, label: homeLabel, icon: canViewSummaries ? LayoutDashboard : ClipboardCheck }] },
+    ...trackingGroups
       .map((group) => ({
         id: group.id,
         label: group.name,
         description: group.description,
-        href: group.href,
-        items: group.items
-          .map((item) => ({
+        href: canViewSummaries ? group.href : undefined,
+        items: group.items.map((item) => ({
             href: item.href,
             label: item.label,
             icon:
@@ -366,18 +390,14 @@ export function AppShell() {
     { ...groups[groups.length - 1], id: "settings" },
   ].map((group) => ({
     ...group,
-    items: group.items.filter((item) =>
-      item.href === "/data"
-        ? mode === "demo" && role === "Super Admin"
-        : role === "Super Admin" || item.href !== "/users",
-    ),
+    items: group.items.filter((item) => role === "Super Admin" || !["/users", "/custom-tracking"].includes(item.href)),
   }));
   const current = navigationGroups
     .flatMap((g) => g.items)
-    .find((i) => i.href === activePath) ?? navigationGroups.find(
+    .find((i) => i.href === pathname) ?? navigationGroups.find(
       (group) => group.id === activeGroupId,
     );
-  const breadcrumbLabel = pathname === "/profile"
+  const breadcrumbLabel = employeesPage ? "Employees" : pathname === "/profile"
     ? "Profile"
     : pathname === "/help" || pathname.startsWith("/help/")
       ? "Help"
@@ -385,32 +405,18 @@ export function AppShell() {
   const isTrackingGroup = (id: string) =>
     id !== "dashboard" && id !== "settings";
   const searchedGroups = searchSidebarGroups(navigationGroups, searchValue);
+  const workItemSearchResults = searchValue.trim() ? visibleWorkItems(db, projectId, trackingViewMetricIds ?? trackingMetricIds)
+    .filter(item => item.label.toLocaleLowerCase().includes(searchValue.trim().toLocaleLowerCase())) : [];
   const hasMatchingGroups = searchedGroups.some(
     (group) => isTrackingGroup(group.id) && !group.hidden,
-  );
-  const initialExpandedGroupId = navigationGroups.find((group) =>
-    group.id !== "dashboard" &&
-    (group.items.some((item) => item.href === activePath) ||
-      ("href" in group && group.href === activePath) || group.id === activeGroupId),
-  )?.id ?? null;
-  const [expansion, setExpansion] = useState({ projectId, groupId: initialExpandedGroupId });
-  const expandedGroupId = expansion.projectId === projectId ? expansion.groupId : initialExpandedGroupId;
+  ) || workItemSearchResults.length > 0;
+  const [expansion, setExpansion] = useState<{ projectId: string; groupId: string | null }>({ projectId, groupId: null });
+  const expandedGroupId = expansion.projectId === projectId ? expansion.groupId : null;
   if (expansion.projectId !== projectId) {
-    setExpansion({ projectId, groupId: initialExpandedGroupId });
+    setExpansion({ projectId, groupId: null });
   }
   const updateGroupSearch = (value: string) => {
     setGroupSearch({ projectId, value });
-    if (!value.trim()) return;
-    const matches = searchSidebarGroups(navigationGroups, value).filter(
-      (group) => isTrackingGroup(group.id) && !group.hidden,
-    );
-    setExpansion((previous) => {
-      const current = previous.projectId === projectId ? previous.groupId : initialExpandedGroupId;
-      return {
-        projectId,
-        groupId: matches.some((group) => group.id === current) ? current : matches[0]?.id ?? null,
-      };
-    });
   };
   const toggleGroup = (id: string) => {
     setExpansion((previous) => ({
@@ -429,6 +435,8 @@ export function AppShell() {
       aria-label="Current project"
       title={projectLabel}
       searchable={projectOptions.length > 4}
+      displayValue={projectLabel}
+      fitContentMenu
       value={selectorProjectId}
       onChange={(event) => setProject(event.target.value)}
     >
@@ -437,7 +445,7 @@ export function AppShell() {
       )}
       {projectOptions.map((project) => (
         <option value={project.id} key={project.id}>
-          {project.name} — {project.location}
+          {siteLabel(project)}
         </option>
       ))}
     </SmartSelect>
@@ -445,7 +453,7 @@ export function AppShell() {
   if (!ready)
     return (
       <div className="loading">
-        <PublicBrand href="/dashboard" ariaLabel="ConStat dashboard" />
+        <PublicBrand href={home} ariaLabel={canViewSummaries ? "ConStat dashboard" : "ConStat workspace home"} />
         <p>Opening ConStat…</p>
       </div>
     );
@@ -457,10 +465,13 @@ export function AppShell() {
       <ProfilePage />
     ) : pathname === "/my-sites" ? (
       <MySites {...props} onSelectCompany={selectCompany} />
-    ) : pathname === "/data" && mode === "demo" && role === "Super Admin" ? (
-      <DataManagement />
+    ) : pathname === "/data" ? (
+      <DataManagement projectId={projectId} />
     ) : pathname === "/help" || pathname.startsWith("/help/") ? (
       <HelpPage slug={pathname === "/help" ? null : pathname.slice("/help/".length)} />
+    ) : pathname === "/on-site" ? (
+      projectId ? <OnSitePage key={projectId} projectId={projectId} hasRegisters={trackingGroups.length > 0} /> :
+        <Empty title="No tracking access assigned" description="Ask your company Super Admin to assign a site and tracking access." />
     ) : !projectId ? (
       <Empty
         illustration="sites"
@@ -485,6 +496,12 @@ export function AppShell() {
           </Link>
         }
       />
+    ) : isSummaryRoute(pathname) && summaryAccess !== "allowed" ? (
+      summaryAccess === "checking" ? <p className="hint" role="status">Checking summary access…</p> :
+        <Empty title="Summary unavailable" description={summaryAccess === "error"
+          ? "Summary access could not be checked. Return to On site and try again."
+          : "You don’t have summary access for this site."}
+          action={<Link href="/on-site">Go to On site</Link>} />
     ) : pathname === "/dashboard" ? (
       <Dashboard projectId={projectId} />
     ) : pathname === "/dashboard/totals" ? (
@@ -532,20 +549,9 @@ export function AppShell() {
       <CloudDomainGate domains={["customTracking"]}>
         <TrackingGroupPage key={`${projectId}:${activeGroupId}`} projectId={projectId} groupId={activeGroupId} />
       </CloudDomainGate>
-    ) : pathname === "/work" ? (
-      <DailyWorkPage key={projectId} {...props} />
-    ) : ["/employees", "/non-technical-employees"].includes(pathname) ? (
-      <CloudDomainGate domains={["workforce"]}>
-        <RecordsPage
-          key={`${projectId}:${pathname}`}
-          kind="employees"
-          employeeType={
-            pathname === "/non-technical-employees"
-              ? "Non-Technical"
-              : "Technical"
-          }
-          {...props}
-        />
+    ) : employeesPage ? (
+      <CloudDomainGate domains={["workforce", "customTracking"]}>
+        <EmployeesPage {...props} legacyNonTechnical={pathname === "/non-technical-employees"} />
       </CloudDomainGate>
     ) : pathname === "/labour" ? (
       <CloudDomainGate domains={["workforce"]}>
@@ -570,32 +576,27 @@ export function AppShell() {
           {...props}
         />
       </CloudDomainGate>
+    ) : pathname === "/stores" ? (
+      <CloudDomainGate domains={["materials", "customTracking"]}>
+        <StoresChecklistPage key={projectId} projectId={projectId} />
+      </CloudDomainGate>
     ) : [
-        "/stores",
         "/accounts",
-        "/accounts/history",
         "/issues",
         "/concrete",
       ].includes(pathname) ? (
       <CloudDomainGate
         domains={
-          pathname.startsWith("/accounts")
+          pathname === "/accounts"
             ? ["costs"]
             : pathname === "/issues"
               ? ["machinery", "materials", "issues"]
               : ["materials"]
         }
       >
-        <OperationsModule
-          expensesOnly={pathname === "/accounts"}
-          module={
-            (pathname.startsWith("/accounts")
-              ? "accounts"
-              : pathname.slice(1)) as
-              "stores" | "work" | "accounts" | "issues" | "concrete"
-          }
-          {...props}
-        />
+        {pathname === "/issues" ? <SiteIssuesPage {...props} />
+          : pathname === "/accounts" ? <DailyExpensesPage key={projectId} {...props} />
+          : <OperationsModule module="concrete" {...props} />}
       </CloudDomainGate>
     ) : pathname === "/materials" ? (
       <CloudDomainGate domains={["materials"]}>
@@ -604,12 +605,13 @@ export function AppShell() {
     ) : (
       <Empty
         title="Page not found"
-        action={<Link href="/dashboard">Go to dashboard</Link>}
+        action={<Link href={home}>Go to {homeLabel}</Link>}
       />
     );
-  const selectedTemplate = trackingItems.find(item=>item.href===pathname&&!("retired" in item)&&!["work-log","daily-work-notes","daily-machinery-usage"].includes(item.id));
-  const content = selectedTemplate && projectId ? <CloudDomainGate domains={["customTracking"]}>
-    {selectedTemplate.id === "work" && <div className="metric-record-toolbar"><Link href="/work-activities">Work activities</Link><span>Earlier Daily Work records · original history and fields</span></div>}
+  const selectedTemplate = !employeesPage && trackingItems.find(item =>
+    item.href === pathname && !("retired" in item) && !("legacyOnly" in item) &&
+    !["work-log", "daily-work-notes", "daily-machinery-usage"].includes(item.id));
+  const content = selectedTemplate && selectedTemplate.id !== "stores" && projectId ? <CloudDomainGate domains={["customTracking"]}>
     <VersionedTrackingPage key={`${projectId}:${selectedTemplate.id}`} id={selectedTemplate.id as import("@/lib/default-tracking").DefaultMetricId} projectId={projectId} legacy={baseContent}/></CloudDomainGate> : baseContent;
   const trackingPage = pathname.startsWith("/tracking-groups/") ||
     pathname.startsWith("/custom-tracking/") ||
@@ -617,20 +619,28 @@ export function AppShell() {
     [
       "/machinery", "/diesel", "/daily-machinery-usage", "/employees", "/non-technical-employees",
       "/labour", "/materials", "/inventory", "/steel", "/cement",
-      "/fine-aggregate", "/coarse-aggregate", "/stores", "/work", "/work-log", "/daily-work-notes",
-      "/accounts", "/accounts/history", "/issues", "/concrete",
+      "/fine-aggregate", "/coarse-aggregate", "/stores", "/work-log", "/daily-work-notes",
+      "/accounts", "/issues", "/concrete",
     ].includes(pathname);
-  const reportingPage = !!projectId && (pathname === "/dashboard" ||
+  const reportingPage = !!projectId && (!isSummaryRoute(pathname) || summaryAccess === "allowed") && (pathname === "/dashboard" ||
     pathname.startsWith("/tracking-groups/") ||
     pathname.startsWith("/custom-tracking/") ||
-    ["/work-activities", "/attendance", "/daily-work-notes", "/diesel", "/daily-machinery-usage", "/labour", "/materials", "/steel",
-      "/cement", "/fine-aggregate", "/coarse-aggregate", "/stores",
-      "/accounts", "/accounts/history", "/issues", "/concrete"].includes(pathname) ||
-    (pathname === "/work" && mode === "demo"));
+    ["/work-activities", "/work-log", "/attendance", "/daily-work-notes", "/diesel", "/daily-machinery-usage", "/labour", "/materials", "/steel",
+      "/cement", "/fine-aggregate", "/coarse-aggregate",
+      "/accounts", "/issues", "/concrete", "/stores"].includes(pathname));
   // Overview headers remain available while their period boundary loads. Their
   // summary sections gate themselves so no provisional dates reach statistics.
   const overviewPage = pathname === "/dashboard" || pathname.startsWith("/tracking-groups/");
-  const displayedContent = reportingPage && !overviewPage ? <ReportingPeriodGate>{content}</ReportingPeriodGate> : content;
+  const reportingContent = !overviewPage && pathname !== "/stores" ? <ReportingPeriodGate>{content}</ReportingPeriodGate> : content;
+  const periodContent = reportingPage ? <Suspense fallback={<p className="hint" role="status">Opening records…</p>}>
+    <LinkedReportingPeriodProvider>{reportingContent}</LinkedReportingPeriodProvider>
+  </Suspense> : content;
+  // Employees checks both metric grants separately inside its two registers.
+  const metricContent = employeesPage ? periodContent : (
+    <TrackingEntryGate key={pathname} path={pathname}>
+      <TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{periodContent}</TrackingDisplayProvider>
+    </TrackingEntryGate>
+  );
   return (
     <ReportingPeriodProvider
       key={`${mode}:${user?.id ?? "none"}`}
@@ -638,7 +648,7 @@ export function AppShell() {
       companyId={companyId}
       projectId={projectId}
       mode={mode}
-      active={reportingPage}
+      active={reportingPage || pathname === "/data"}
     >
     <div
       ref={appShellRef}
@@ -656,11 +666,11 @@ export function AppShell() {
         onKeyDown={onMobileSidebarKeyDown}
       >
         <PublicBrand
-          href="/dashboard"
-          ariaLabel="ConStat dashboard"
+          href={home}
+          ariaLabel={canViewSummaries ? "ConStat dashboard" : "ConStat workspace home"}
           className="brand"
           showBeta
-          onClick={(event) => navigateWorkspace(event, "/dashboard")}
+          onClick={(event) => navigateWorkspace(event, home)}
         />
         <button
           ref={mobileClose}
@@ -682,9 +692,9 @@ export function AppShell() {
                 collapsed={sidebarCollapsed && !mobileViewport}
                 description={"description" in g ? g.description : undefined}
                 href={"href" in g ? g.href : undefined}
-                active={"href" in g && g.href === activePath}
+                active={"href" in g && g.href === pathname}
                 onNavigate={(event) => {
-                  if ("href" in g) navigateWorkspace(event, g.href, g.id);
+                  if ("href" in g && g.href) navigateWorkspace(event, g.href);
                 }}
                 expanded={expandedGroupId === g.id && (!sidebarCollapsed || mobileViewport)}
                 onToggle={() => { if (sidebarCollapsed && !mobileViewport) setSidebarCollapsed(false); toggleGroup(g.id); }}
@@ -702,11 +712,11 @@ export function AppShell() {
                     key={item.href}
                     href={item.href}
                     prefetch={false}
-                    onClick={(event) => navigateWorkspace(event, item.href, g.id)}
+                    onClick={(event) => navigateWorkspace(event, item.href)}
                     className={
-                      activePath === item.href ? "nav-link active" : "nav-link"
+                      (employeesPage ? "/employees" : pathname) === item.href ? "nav-link active" : "nav-link"
                     }
-                    aria-current={activePath === item.href ? "page" : undefined}
+                    aria-current={(employeesPage ? "/employees" : pathname) === item.href ? "page" : undefined}
                   >
                     <item.icon size={18} />
                     <span className="sidebar-motion-label">{item.label}</span>
@@ -742,6 +752,10 @@ export function AppShell() {
                       </button>
                     )}
                   </div>
+                  {workItemSearchResults.length > 0 && <div className="sidebar-work-item-search-results" aria-label="Work Sheet search results">
+                    {workItemSearchResults.map(item => <Link key={item.id} href={item.href}
+                      onClick={event => navigateWorkspace(event, item.href)}>{item.label}<small>Work Sheet</small></Link>)}
+                  </div>}
                   {!hasMatchingGroups && (
                     <p className="sidebar-group-search-empty" role="status">
                       {trackingSearchEmptyMessage(
@@ -791,9 +805,9 @@ export function AppShell() {
             </button>
             <div className="breadcrumb">
               <PublicBrand
-                href="/dashboard"
+                href={home}
                 className="mobile-header-brand"
-                ariaLabel="ConStat dashboard"
+                ariaLabel={canViewSummaries ? "ConStat dashboard" : "ConStat workspace home"}
               />
               <span className="desktop-breadcrumb">Workspace</span>
               <ChevronRight className="desktop-breadcrumb" size={14} />
@@ -801,6 +815,7 @@ export function AppShell() {
                 {breadcrumbLabel}
               </strong>
             </div>
+            {mode === "demo" && <span className="workspace-demo-label">Demo</span>}
           </div>
           <div className="topbar-right">
             <div className="desktop-workspace-context">
@@ -825,7 +840,9 @@ export function AppShell() {
           <span className="project-divider" />
           <label className="project-selector">
             <span>Current project</span>
-            {projectSelect()}
+            <span className="mobile-project-control">
+              {projectSelect()}
+            </span>
           </label>
         </div>
         {/* Keep the site access check across pages in the same site. A site,
@@ -845,10 +862,10 @@ export function AppShell() {
           projectId &&
           !["/users", "/my-sites", "/profile", "/data", "/help"].includes(pathname) && !pathname.startsWith("/help/") ? (
             <CloudBillingGate key={projectId} projectId={projectId}>
-              <TrackingEntryGate key={pathname} path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{displayedContent}</TrackingDisplayProvider></TrackingEntryGate>
+              {metricContent}
             </CloudBillingGate>
           ) : (
-            <TrackingEntryGate key={pathname} path={pathname}><TrackingDisplayProvider db={db} projectId={projectId} path={pathname}>{displayedContent}</TrackingDisplayProvider></TrackingEntryGate>
+            metricContent
           )}
           <footer className="page-footer">
             <span>ConStat · Construction Operations Tracker</span>

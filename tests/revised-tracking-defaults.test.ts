@@ -25,25 +25,34 @@ const state = vi.hoisted(() => ({
   reportingFrom: "",
   reportingTo: "",
   reportingPreset: "Today",
+  trackingMetricIds: null as string[] | null,
+  trackingViewMetricIds: null as string[] | null,
   workspace: { authUser: null },
+  selection: { companyId: "company-demo", projectId: "project-demo" },
 }));
 vi.mock("../src/components/store", () => ({ useStore: () => state }));
 vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ replace: () => {} }),
+  usePathname: () => "/register", useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("../src/components/reporting-period", () => ({
   useReportingPeriod: () => ({ from: state.reportingFrom, to: state.reportingTo, period: { preset: state.reportingPreset }, outsideBoundary: false }),
   ReportingDateRange: () => null,
+  useLinkedReportingPeriod: () => {},
+  openReportingPeriodSelector: () => {},
 }));
 import { RecordsPage } from "../src/components/records";
+import { EmployeesPage } from "../src/components/employees";
 import { AttendancePage } from "../src/components/attendance";
-import { OperationsModule } from "../src/components/operations";
+import { DailyExpensesPage } from "../src/components/daily-expenses";
 const site = "project-demo",
   photo = "data:image/png;base64,test";
 const text = (html: string) => html.replace(/<[^>]+>/g, "");
 beforeEach(() => {
   state.db = createSeed(photo);
   state.role = "Super Admin";
+  state.trackingMetricIds = null;
+  state.trackingViewMetricIds = null;
   state.reportingFrom = today();
   state.reportingTo = today();
   state.reportingPreset = "Today";
@@ -73,7 +82,7 @@ describe("revised tracking defaults", () => {
         items.filter((i) => i.group === g.id).map((i) => i.label),
       ),
     ).toEqual([
-      ["Diesel Log", "Machinery"],
+      ["Diesel Log", "Machinery", "Machinery Usage"],
       [
         "Technical Employees",
         "Non-Technical Employees",
@@ -83,9 +92,9 @@ describe("revised tracking defaults", () => {
       ["Steel", "Cement", "Fine Aggregate", "Coarse Aggregate"],
       ["Daily Expenses"],
       ["Work Sheet", "Work Diary"],
-      ["Stores", "Reports / Issues"],
+      ["Stores", "Site issues"],
     ]);
-    expect(items).toHaveLength(15);
+    expect(items).toHaveLength(16);
   });
   it("upgrades old visibility choices once without moving custom groups or changing recorded data", () => {
     const old = {
@@ -125,35 +134,41 @@ describe("revised tracking defaults", () => {
     expect(restored.hiddenGroups).toEqual([]);
     expect(restored.customItems[0].hidden).toBe(true);
   });
-  it("keeps technical and non-technical employee lists separate while attendance opens on daily records", () => {
+  it("shows the employee categories in separate tables on one page and attendance in daily records", () => {
     state.db.employees[0].name = "Technical fixture";
     state.db.employees[1] = {
       ...state.db.employees[1],
       name: "Nontechnical fixture",
       employeeType: "Non-Technical",
     };
-    const render = (employeeType: "Technical" | "Non-Technical") =>
-      text(
-        renderToStaticMarkup(
-          createElement(RecordsPage, {
-            kind: "employees",
-            projectId: site,
-            companyId: "company-demo",
-            employeeType,
-          }),
-        ),
-      );
-    expect(render("Technical")).toContain("Technical fixture");
-    expect(render("Technical")).not.toContain("Nontechnical fixture");
-    expect(render("Non-Technical")).toContain("Nontechnical fixture");
-    expect(render("Non-Technical")).not.toContain("Technical fixture");
+    const html = renderToStaticMarkup(createElement(EmployeesPage, { projectId: site, companyId: "company-demo" }));
+    const tables = html.match(/<table[\s\S]*?<\/table>/g) ?? [];
+    expect(tables).toHaveLength(2);
+    expect(tables[0]).toContain("Technical fixture");
+    expect(tables[0]).not.toContain("Nontechnical fixture");
+    expect(tables[1]).toContain("Nontechnical fixture");
+    expect(tables[1]).not.toContain("Technical fixture");
     const attendance = text(
       renderToStaticMarkup(createElement(AttendancePage, { projectId: site })),
     );
     expect(attendance).toContain("Daily Attendance");
-    expect(attendance).toContain("DatePresentAbsentActions");
+    expect(attendance).toContain("Sl. No.DateTotal presentTotal absent");
+    expect(attendance).not.toContain("Technical employeesNon-technical employees");
     expect(attendance).toContain("Mark attendance");
     expect(attendance).not.toContain("Mark all present");
+  });
+  it("keeps a non-technical view grant separate from access to the technical register", () => {
+    state.db.employees[0].name = "Technical fixture";
+    state.db.employees[1].name = "Nontechnical fixture";
+    state.db.employees[1].employeeType = "Non-Technical";
+    state.role = "Employee";
+    state.trackingMetricIds = [];
+    state.trackingViewMetricIds = ["non-technical-employees"];
+    const html = renderToStaticMarkup(createElement(EmployeesPage, { projectId: site, companyId: "company-demo" }));
+    expect(html).toContain("Nontechnical fixture");
+    expect(html).not.toContain("Technical fixture");
+    expect(html).not.toContain("Add technical employee");
+    expect(html).not.toContain("Add non-technical employee");
   });
   it("preserves old employee classification, saves both types on one day and retains a saved zero labour count", () => {
     const r = repo(),
@@ -224,15 +239,16 @@ describe("revised tracking defaults", () => {
           }),
         ),
       );
-      expect(html).toContain(`Only ${material}`);
-      expect(html).toContain(unit);
+      expect(html).toContain(`${material}RecordsRecord dated ${material.toLowerCase()} receipts and consumption in ${unit}.`);
+      expect(html).toContain(`Received10${unit}`);
+      expect(html).not.toContain(`Only ${material}`);
       for (const other of state.db.transactions.filter(
         (row) => row.material !== material,
       ))
         expect(html).not.toContain(other.notes);
     }
   });
-  it("shows only the selected day's expenses and keeps historical receipts accessible", () => {
+  it("filters Daily Expenses without modifying historical receipts", () => {
     const base = state.db.accounts[0];
     state.db.accounts = [
       {
@@ -260,31 +276,20 @@ describe("revised tracking defaults", () => {
         description: "Older expense",
       },
     ];
-    const render = (expensesOnly: boolean) =>
-      text(
-        renderToString(
-          createElement(OperationsModule, {
-            module: "accounts",
-            projectId: site,
-            companyId: "company-demo",
-            expensesOnly,
-          }),
-        ),
-      );
-    const current = render(true);
-    expect(current).toContain("Total expenses · Today₹350");
+    const render = () => text(renderToString(createElement(DailyExpensesPage, { projectId: site, companyId: "company-demo" })));
+    const current = render();
+    expect(current).toContain("Total expenses₹350");
     expect(current).toContain("Current expense");
     expect(current).not.toContain("Older expense");
     expect(current).not.toContain("Historical receipt");
     state.reportingFrom = "";
     state.reportingTo = "";
     state.reportingPreset = "All time";
-    const history = render(false);
-    expect(history).toContain("Older expense");
-    expect(history).toContain("Historical receipt");
-    const allExpenses = render(true);
-    expect(allExpenses).toContain("Total expenses · All time₹450");
-    expect(allExpenses).toContain("All recorded dates");
+    const allExpenses = render();
+    expect(allExpenses).toContain("Total expenses₹450");
+    expect(allExpenses).toContain("Older expense");
+    expect(allExpenses).not.toContain("Historical receipt");
+    expect(state.db.accounts.find(row => row.id === "receipt")).toMatchObject({ type: "Receipt", amount: 2000 });
     expect(allExpenses).not.toContain("Invalid Date");
   });
   it("keeps retired material history and excludes moved workflows from Site Operations deletion", () => {

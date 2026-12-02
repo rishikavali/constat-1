@@ -2,16 +2,17 @@
 import { SmartSelect } from "./smart-select";
 import { recordDefinition } from "@/lib/versioned-tracking";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { machineSchema, type Machine } from "@/lib/models";
-import { machineTypesForSite } from "@/lib/machine-types";
+import { canWrite } from "@/lib/permissions";
 import { newId } from "@/lib/id";
 import { defaultMetricConfiguration, validateDefaultValues, type TrackingValues } from "@/lib/default-tracking";
 import { DefaultTrackingFields } from "./default-tracking-fields";
-import { useLegacyHistory, useTrackingDisplay, trackingFieldLabel, TrackingDefinitionProvider, RecordDefinitionBoundary, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
+import { useLegacyHistory, TrackingDefinitionProvider, RecordDefinitionBoundary, TrackingFieldLabel, TrackingRecordValues } from "./tracking-display";
 import {
   machineFromRow,
   machineryErrorMessage,
@@ -20,16 +21,17 @@ import {
 } from "@/lib/supabase/machinery";
 import { useStore } from "./store";
 import { RecordsPage } from "./records";
-import { CompactRecordActions } from "./compact-record-actions";
-import { CompactRecordCard } from "./compact-record-card";
+import { DashboardStandingDateRange, useReportingPeriod } from "./reporting-period";
+import { RegisterHeader, RegisterToolbar } from "./overview-header";
+import { RecordViewActions } from "./record-view-actions";
+import { machineAddedInRange, machineRegisterValue } from "@/lib/machine-register";
+import { machineRegisterColumns } from "./machine-register-columns";
 import {
   Badge,
   Button,
-  Confirm,
   Field,
   Modal,
   ModalDismiss,
-  PageHeading,
   SearchInput,
   Table,
 } from "./ui";
@@ -44,26 +46,25 @@ const statuses = ["Active", "Maintenance", "Inactive"] as const;
 function MachineDetails({
   machine,
   onClose,
+  onEdit,
+  onDelete,
 }: {
   machine: Machine;
   onClose: () => void;
+  onEdit?: () => void;
+  onDelete?: () => Promise<void>;
 }) {
   return (
     <RecordDefinitionBoundary record={machine}><Modal
       open
       onClose={onClose}
-      title="Record details"
-      description="Saved details for this project."
+      title={machine.name}
+      description={null}
     >
       <dl className="details">
-        <TrackingRecordValues record={machine} details/>
         <div>
-          <dt><TrackingFieldLabel label="Machine"/></dt>
-          <dd>{machine.name}</dd>
-        </div>
-        <div>
-          <dt><TrackingFieldLabel label="Type"/></dt>
-          <dd>{machine.type}</dd>
+          <dt>Machine type</dt>
+          <dd>{machineRegisterValue(machine, "type")}</dd>
         </div>
         <div>
           <dt><TrackingFieldLabel label="Identification"/></dt>
@@ -75,17 +76,11 @@ function MachineDetails({
         </div>}
         <div>
           <dt><TrackingFieldLabel label="Status"/></dt>
-          <dd>{machine.status}</dd>
+          <dd><Badge>{machine.status}</Badge></dd>
         </div>
-        <div>
-          <dt><TrackingFieldLabel label="Created at"/></dt>
-          <dd>{new Date(machine.createdAt).toLocaleString("en-IN")}</dd>
-        </div>
-        <div>
-          <dt><TrackingFieldLabel label="Updated at"/></dt>
-          <dd>{new Date(machine.updatedAt).toLocaleString("en-IN")}</dd>
-        </div>
+        <TrackingRecordValues record={machine} details/>
       </dl>
+      <RecordViewActions record={machine} onClose={onClose} onEdit={onEdit} onDelete={onDelete} deleteTitle={`Delete ${machine.name}?`} />
     </Modal></RecordDefinitionBoundary>
   );
 }
@@ -176,12 +171,13 @@ function MachineForm({
     <TrackingDefinitionProvider config={config}><Modal
       open
       onClose={onClose}
-      title={`${machine ? "Edit" : "Add"} Machine`}
-      className="compact-entry-modal"
+      title={machine ? "Edit machine" : "Add machine"}
+      description="* Required"
+      className="compact-entry-modal machinery-entry-modal"
     >
-      <form className="record-form compact-entry-form compact-entry-form--machines" onSubmit={submit} noValidate>
+      <form className="record-form compact-entry-form compact-entry-form--machines machinery-entry-form" onSubmit={submit} noValidate>
         <div className="form-fields compact-entry-fields">
-          <Field label="Machine name" required error={errors.name?.message}>
+          <Field className="entry-field-name" label="Machine name" required error={errors.name?.message}>
             <input
               aria-invalid={!!errors.name}
               placeholder="e.g. Excavator 01"
@@ -222,18 +218,18 @@ function MachineForm({
               })}
             />
           </Field>
-          <Field label="Status" required error={errors.status?.message}>
-            <SmartSelect {...register("status")}>
-              {statuses.map((status) => (
-                <option key={status}>{status}</option>
-              ))}
-            </SmartSelect>
-          </Field>
           <Field label="Meter unit" error={errors.meterUnit?.message}>
             <SmartSelect {...register("meterUnit")}>
               <option value="">Not set</option>
               <option value="Hours">Hours</option>
               <option value="Kilometres">Kilometres</option>
+            </SmartSelect>
+          </Field>
+          <Field label="Status" required error={errors.status?.message}>
+            <SmartSelect {...register("status")}>
+              {statuses.map((status) => (
+                <option key={status}>{status}</option>
+              ))}
             </SmartSelect>
           </Field>
           <DefaultTrackingFields config={config} values={trackingValues} onChange={setTrackingValues} isNew={!machine}/>
@@ -255,10 +251,10 @@ function MachineForm({
             {saving || isSubmitting
               ? machine
                 ? "Saving changes…"
-                : "Saving record…"
+                : "Saving machine…"
               : machine
                 ? "Save changes"
-                : "Save record"}
+                : "Save machine"}
           </Button>
         </div>
       </form>
@@ -273,8 +269,12 @@ function SupabaseMachineryPage({
   projectId: string;
   companyId: string;
 }) {
-  const { supabase, role, cloudDomains, refreshCloudDomain } = useStore();
-  const display = useTrackingDisplay();
+  const { supabase, role, readOnly, cloudDomains, refreshCloudDomain } = useStore();
+  const searchParams = useSearchParams();
+  const { from, to, period, setPeriod } = useReportingPeriod();
+  useEffect(() => {
+    if (!searchParams.get("period") && period.preset === "Today") setPeriod({ preset: "All time" });
+  }, [period.preset, searchParams, setPeriod]);
   const legacyOnly=useLegacyHistory();
   const domain = cloudDomains.machinery;
   const scoped =
@@ -283,19 +283,14 @@ function SupabaseMachineryPage({
   const loading = !scoped || domain.loading;
   const loadError = scoped ? domain.error : "";
   const [search, setSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState({ projectId, type: "" });
-  const type = typeFilter.projectId === projectId ? typeFilter.type : "";
   const [editing, setEditing] = useState<Machine | "new" | null>(null);
   const [viewing, setViewing] = useState<Machine | null>(null);
-  const [deleting, setDeleting] = useState<Machine | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
-  const writable = !useStore().readOnly && role === "Super Admin";
-  const siteMachineTypes = machineTypesForSite(machines, projectId);
-  const selectedType = siteMachineTypes.includes(type) ? type : "";
+  const writable = !readOnly && canWrite(role, "machines");
 
   const retryLoad = () => refreshCloudDomain("machinery");
 
-  const rows = machines
+  const periodRows = machines.filter((machine) => machineAddedInRange(machine.createdAt, from, to));
+  const rows = periodRows
     .filter(
       (machine) =>
         !search ||
@@ -303,69 +298,43 @@ function SupabaseMachineryPage({
           .join(" ")
           .toLowerCase()
           .includes(search.toLowerCase()),
-    )
-    .filter((machine) => !selectedType || machine.type === selectedType);
+    );
 
   const saveMachine = () => refreshCloudDomain("machinery");
 
-  const deleteMachine = async () => {
-    if (!deleting || deleteBusy) return;
-    setDeleteBusy(true);
+  const deleteMachine = async (machine: Machine) => {
     const result = await supabase
       .from("machines")
       .delete()
-      .eq("id", deleting.id)
+      .eq("id", machine.id)
       .eq("organization_id", companyId)
       .eq("project_id", projectId)
       .select("id")
       .single();
-    if (result.error) {
-      toast.error(machineryErrorMessage(result.error));
-    } else {
-      refreshCloudDomain("machinery");
-      setDeleting(null);
-      toast.success("Record deleted.");
-    }
-    setDeleteBusy(false);
+    if (result.error) throw new Error(machineryErrorMessage(result.error));
+    refreshCloudDomain("machinery");
   };
 
   return (
     <>
-      <PageHeading
-        title="Machinery"
-        description="Manage the machines working on this site."
-        action={writable ?
-          <Button
-            onClick={() => setEditing("new")} disabled={legacyOnly || (!writable || loading || !!loadError)}
-          >
-            <Plus size={16} />
-            Add Machine
-          </Button> : undefined
-        }
+      <RegisterHeader
+        title="Machines"
+        description="Manage the machines available at this site."
+        dateControl={<DashboardStandingDateRange label="Machines" />}
       />
       {!writable && (
         <p className="info-note">
-          You can view machinery assigned to this site. Only a Super Admin can
-          add, edit, or delete machinery.
+          {readOnly
+            ? "This site is read-only. Machinery history remains available; see the site-access notice for the reason."
+            : "You can view machinery assigned to this site. Only a Super Admin can add, edit, or delete machinery."}
         </p>
       )}
-      <div className="filters compact-record-filters">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder="Search machinery…"
-        />
-        <SmartSelect
-          aria-label="Filter type"
-          value={selectedType}
-          onChange={(event) => setTypeFilter({ projectId, type: event.target.value })}
-        >
-          <option value="">All machine types</option>
-          {siteMachineTypes.map((machineType) => (
-            <option key={machineType}>{machineType}</option>
-          ))}
-        </SmartSelect>
-      </div>
+      <RegisterToolbar
+        search={<SearchInput value={search} onChange={setSearch} placeholder="Search machines…" />}
+        action={writable && <Button className="machines-add-action"
+          onClick={() => setEditing("new")} disabled={legacyOnly || loading || !!loadError}>
+          <Plus size={16} />Add machine
+        </Button>} />
       {loading ? (
         <div className="panel loading" role="status" aria-live="polite">
           <p>Loading machinery…</p>
@@ -380,53 +349,27 @@ function SupabaseMachineryPage({
         </div>
       ) : (
         <Table
-          key={`${projectId}-${search}-${selectedType}`}
-          className="machinery-records-table"
+          key={`${projectId}-${search}-${from}-${to}`}
+          className="machinery-records-table machinery-register-table work-value-table"
+          showAdditionalFields={false}
+          recordNoun="machine"
           rows={rows}
-          recordList={{ totalCount: machines.length, periodCount: machines.length,
-            onClear: () => { setSearch(""); setTypeFilter({ projectId, type: "" }); } }}
-          empty={search || selectedType ? "No matching machinery" : "No machinery yet"}
-          emptyDescription={search || selectedType ? "Try a different search or filter." : "Add equipment used on this site."}
-          illustration={!search && !selectedType && !machines.length ? "machinery" : undefined}
+          rowView={{ label: machine => `View ${machine.name}`, open: setViewing }}
+          recordList={{ totalCount: machines.length, periodCount: periodRows.length,
+            onClear: () => setSearch(""),
+            onChangePeriod: () => document.querySelector<HTMLButtonElement>(".machines-page .dashboard-standing-filter-trigger")?.click() }}
+          empty={search ? "No matching machines" : "No machines yet"}
+          emptyDescription={search ? "Try a different search." : "Add equipment used on this site."}
+          illustration={!search && !machines.length ? "machinery" : undefined}
           action={
             writable && !legacyOnly ? <Button
               variant="secondary"
               onClick={() => setEditing("new")}
             >
-              Add Machine
+              Add machine
             </Button> : undefined
           }
-          columns={[
-            {
-              title: "Machine",
-              render: (machine) => <strong>{machine.name}</strong>,
-            },
-            { title: "Type", render: (machine) => machine.type },
-            {
-              title: "Identification",
-              render: (machine) => machine.identification || "—",
-            },
-            {
-              title: "Status",
-              render: (machine) => <Badge>{machine.status}</Badge>,
-            },
-            {
-              title: "Actions",
-              render: (machine) => (
-                <CompactRecordActions
-                  name={machine.name}
-                  onView={() => setViewing(machine)}
-                  onEdit={writable ? () => setEditing(machine) : undefined}
-                  onDelete={writable ? () => setDeleting(machine) : undefined}
-                />
-              ),
-            },
-          ]}
-          mobileCard={(machine) => <CompactRecordCard title={machine.name} date={<Badge>{machine.status}</Badge>}
-            fields={[{ label: trackingFieldLabel(display, "Machine type"), value: machine.type }, { label: trackingFieldLabel(display, "Identification"), value: machine.identification || "—" }]}
-            extra={<TrackingRecordValues record={machine} />}
-            actions={<CompactRecordActions name={machine.name} onView={() => setViewing(machine)}
-              onEdit={writable ? () => setEditing(machine) : undefined} onDelete={writable ? () => setDeleting(machine) : undefined} />} />}
+          columns={machineRegisterColumns((machine: Machine) => machine)}
         />
       )}
       {editing && (
@@ -439,16 +382,10 @@ function SupabaseMachineryPage({
         />
       )}
       {viewing && (
-        <MachineDetails machine={viewing} onClose={() => setViewing(null)} />
+        <MachineDetails machine={viewing} onClose={() => setViewing(null)}
+          onEdit={writable ? () => { setViewing(null); setEditing(viewing); } : undefined}
+          onDelete={writable ? () => deleteMachine(viewing) : undefined} />
       )}
-      <Confirm
-        open={!!deleting}
-        onClose={() => !deleteBusy && setDeleting(null)}
-        title="Delete machine?"
-        description="This record will be permanently removed. Machines with related site history cannot be deleted; mark them inactive instead."
-        onConfirm={() => void deleteMachine()}
-        busy={deleteBusy}
-      />
     </>
   );
 }
@@ -461,9 +398,9 @@ export function MachineryPage({
   companyId: string;
 }) {
   const { mode } = useStore();
-  return mode === "supabase" ? (
+  return <div className="machines-page machinery-register">{mode === "supabase" ? (
     <SupabaseMachineryPage projectId={projectId} companyId={companyId} />
   ) : (
     <RecordsPage kind="machines" projectId={projectId} companyId={companyId} />
-  );
+  )}</div>;
 }

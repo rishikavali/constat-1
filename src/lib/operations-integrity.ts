@@ -17,10 +17,15 @@ export const projectCollections = [
   "concrete",
   "customTrackingDefinitions",
   "customTrackingEntries",
+  "workItemRateEvents",
   "trackingWorkspaces",
   "defaultTrackingEntries",
 ] as const;
 export function validateOperations(db: Database) {
+  for (const rate of db.workItemRateEvents) {
+    const definition = db.customTrackingDefinitions.find(row => row.id === rate.definitionId && row.projectId === rate.projectId);
+    if (!definition) throw new Error("Work rate must belong to a work item on this site.");
+  }
   for (const settings of db.trackingWorkspaces) {
     for (const item of settings.customItems) {
       if (!db.customTrackingDefinitions.some((row) => row.id === item.definitionId && row.projectId === settings.projectId))
@@ -64,7 +69,7 @@ export function validateOperations(db: Database) {
     if (!sameProject(db.storeItems, r.storeItemId, r.projectId))
       throw new Error("Store item must belong to the selected project.");
     const item = db.storeItems.find((i) => i.id === r.storeItemId)!;
-    if (r.used === "Yes" && item.totalQuantity === 0)
+    if (r.used === "Yes" && r.quantity !== null && item.totalQuantity === 0)
       throw new Error("This item has no owned inventory available.");
     if (r.quantity !== null && r.quantity > item.totalQuantity)
       throw new Error(
@@ -75,7 +80,7 @@ export function validateOperations(db: Database) {
     if (!sameProject(db.workActivities, r.activityId, r.projectId))
       throw new Error("Work activity must belong to the selected project.");
   for (const r of db.accounts)
-    if (!sameProject(db.accountCategories, r.categoryId, r.projectId))
+    if (r.categoryId && !sameProject(db.accountCategories, r.categoryId, r.projectId))
       throw new Error("Account category must belong to the selected project.");
   for (const r of db.issues) {
     if (r.machineId && !sameProject(db.machines, r.machineId, r.projectId))

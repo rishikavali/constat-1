@@ -32,6 +32,21 @@ export const emptyCloudWorkspace = (): CloudWorkspace => ({
   projectMemberships: [],
 });
 
+export function workspaceSummaryAccess(workspace: CloudWorkspace, organizationId: string) {
+  return workspace.organizationMemberships.some(membership =>
+    membership.profile_id === workspace.authUser?.id && membership.organization_id === organizationId &&
+    membership.status === "approved" && (membership.role === "super_admin" || membership.can_view_summaries));
+}
+
+export function workspaceWorkValueAccess(workspace: CloudWorkspace, organizationId: string, projectId: string) {
+  const profileId = workspace.authUser?.id;
+  const membership = workspace.organizationMemberships.find(row =>
+    row.organization_id === organizationId && row.profile_id === profileId && row.status === "approved");
+  return membership?.role === "super_admin" || (membership?.role === "employee" && membership.can_view_summaries &&
+    workspace.projectMemberships.some(row => row.organization_id === organizationId && row.project_id === projectId &&
+      row.profile_id === profileId && row.status === "active" && row.view_work_values));
+}
+
 export function publicUserFromWorkspace(
   workspace: CloudWorkspace,
   organizationId: string,

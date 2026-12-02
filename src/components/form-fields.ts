@@ -69,12 +69,9 @@ export const fields: Partial<Record<Collection, Config[]>> = {
   diesel: [
     { key: "date", label: "Date", type: "date" },
     { key: "machineId", label: "Machine", type: "select" },
-    { key: "litres", label: "Diesel filled (L)", type: "number" },
-    { key: "costPerLitre", label: "Cost per litre (₹)", type: "number" },
+    { key: "litres", label: "Quantity (L)", type: "number" },
+    { key: "costPerLitre", label: "Rate (₹/L)", type: "number" },
     { key: "meterReading", label: "Meter reading", type: "number" },
-    { key: "photo", label: "Meter photo", type: "photo" },
-    { key: "billPhoto", label: "Diesel bill photo", type: "photo" },
-    { key: "notes", label: "Notes", type: "textarea", optional: true },
   ],
   employees: [
     { key: "employeeType", label: "Employee type", type: "select", options: employeeTypes },
@@ -99,6 +96,7 @@ export const fields: Partial<Record<Collection, Config[]>> = {
   ],
   transactions: [
     { key: "material", label: "Material", type: "select", options: materials },
+    { key: "date", label: "Date", type: "date" },
     {
       key: "type",
       label: "Transaction type",
@@ -106,7 +104,6 @@ export const fields: Partial<Record<Collection, Config[]>> = {
       options: ["Received", "Consumed"],
     },
     { key: "quantity", label: "Quantity", type: "number" },
-    { key: "date", label: "Date", type: "date" },
     {
       key: "supplier",
       label: "Supplier",
@@ -116,12 +113,6 @@ export const fields: Partial<Record<Collection, Config[]>> = {
     {
       key: "reference",
       label: "Invoice / challan / reference",
-      optional: true,
-      visible: (v) => v.type === "Received",
-    },
-    {
-      key: "vehicle",
-      label: "Vehicle number",
       optional: true,
       visible: (v) => v.type === "Received",
     },

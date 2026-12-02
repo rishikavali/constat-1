@@ -1,0 +1,55 @@
+import { expect, test } from "@playwright/test";
+
+test("Work Sheet item dialog edits and removes only the selected entry", async ({ page }) => {
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/work-log");
+  await page.getByRole("button", { name: "Add work item" }).first().click();
+  const add = page.getByRole("dialog", { name: "Add work item" });
+  await add.getByRole("textbox", { name: /Description of work/ }).fill("QA edit check");
+  await add.getByRole("combobox", { name: /Unit/ }).click();
+  await add.getByRole("listbox", { name: /Unit/ }).getByRole("option", { name: "m³" }).click();
+  await add.getByRole("button", { name: "Save work item" }).click();
+  await page.getByRole("button", { name: "QA edit check" }).click();
+  const entries = page.getByRole("dialog", { name: "QA edit check" });
+  await entries.getByRole("button", { name: "Add entry" }).first().click();
+  const form = page.getByRole("dialog", { name: "Add QA edit check entry" });
+  await form.getByRole("spinbutton", { name: /Quantity executed/ }).fill("3");
+  await form.getByRole("button", { name: "Save entry" }).click();
+  await entries.getByRole("button", { name: /Actions for QA edit check/ }).first().click();
+  await expect(page.getByRole("menuitem", { name: "Edit" })).toBeVisible({ timeout: 3000 });
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit QA edit check entry" });
+  await edit.getByRole("spinbutton", { name: /Quantity executed/ }).fill("5");
+  await edit.getByRole("button", { name: "Save entry" }).click();
+  await page.reload();
+  await expect(page.getByRole("dialog", { name: "QA edit check" })).toContainText("5 m³");
+  await expect(page.getByRole("dialog", { name: "QA edit check" }).locator("tbody tr").filter({ hasText: "5 m³" })).toHaveCount(1);
+  await entries.getByRole("button", { name: /Actions for QA edit check/ }).first().click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("dialog", { name: "Remove entry" }).getByRole("button", { name: "Remove entry" }).click();
+  await entries.getByRole("button", { name: "Close" }).first().click();
+  await expect(page.getByRole("row", { name: /QA edit check/ })).toContainText("—");
+  await page.reload();
+  await expect(page.getByRole("row", { name: /QA edit check/ })).toContainText("—");
+});
+
+test("Work Sheet row menu stays reachable in the mobile item dialog", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/work-log");
+  await page.getByRole("button", { name: "Earth Work", exact: true }).click();
+  const trigger = page.getByRole("dialog", { name: "Earth Work" }).getByRole("button", { name: /Actions for Earth Work/ }).first();
+  await trigger.click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem", { name: "Edit" })).toBeVisible();
+  const bounds = await menu.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});

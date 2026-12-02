@@ -1,0 +1,42 @@
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Diesel Log
+      METRIC: diesel
+- tapOn:
+    id: register-add
+- tapOn:
+    id: machine-select
+- tapOn:
+    id: machine-option-${MAESTRO_KILOMETRES}
+- scrollUntilVisible:
+    element:
+      id: entry-field-litres
+    direction: DOWN
+- tapOn:
+    id: entry-field-litres
+- inputText: "57"
+- runFlow: _dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: entry-field-costPerLitre
+    direction: DOWN
+- tapOn:
+    id: entry-field-costPerLitre
+- inputText: "103"
+- runFlow: _dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: entry-field-meterReading
+    direction: DOWN
+- tapOn:
+    id: entry-field-meterReading
+- inputText: "1320"
+- runFlow: _dismiss-keyboard.yaml
+- tapOn:
+    id: entry-submit-another
+- extendedWaitUntil:
+    visible: ".*Check your connection and retry.*"
+    timeout: 45000

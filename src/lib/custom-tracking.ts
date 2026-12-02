@@ -3,6 +3,7 @@ import type { Database } from "./models";
 import {
   activeStatuses,
   daySchema,
+  FieldValidationError,
   optional,
   projectBase,
   required,
@@ -20,7 +21,7 @@ export const dropdownChoiceSchema = z.object({ id: z.string().uuid(), label: z.s
 export const dropdownValueSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("choice"), choiceId: z.string().uuid(), label: z.string().trim().min(1).max(200) }),
   z.object({ kind: z.literal("record"), sourceMetricId: z.string().regex(/^(?:custom:[0-9a-f-]{36}|machinery|employees|non-technical-employees)$/),
-    recordId: z.string().uuid(), label: z.string().trim().min(1).max(200) }),
+    recordId: z.string().uuid(), label: z.string().trim().min(1).max(2000) }),
 ]);
 export const trackingParameterSchema = z
   .object({
@@ -233,6 +234,16 @@ export function validateCustomTrackingValue(
     catch { throw new Error("Choose a valid dropdown item."); }
   }
 }
+/** Preserve the value rules while identifying the field that needs correction. */
+export function validateTrackingField(parameter: Pick<TrackingParameter, "id" | "dataType">, value: string) {
+  try {
+    validateCustomTrackingValue(parameter, value);
+  } catch (error) {
+    if (error instanceof Error) throw new FieldValidationError(parameter.id, error.message);
+    throw error;
+  }
+}
+
 export function validateMetricEntry(
   definition: CustomTrackingConfiguration,
   entry: CustomTrackingEntry,
@@ -240,7 +251,7 @@ export function validateMetricEntry(
 ) {
   definition = entry.definition ?? definition;
   if (entry.values === undefined)
-    validateCustomTrackingValue(definition, entry.value);
+    validateTrackingField({ id: "value", dataType: definition.dataType }, entry.value);
   const parameters = metricParameters(definition);
   const values = entryParameterValues(entry);
   if (Object.keys(values).some((id) => !parameters.some((p) => p.id === id)))
@@ -249,14 +260,14 @@ export function validateMetricEntry(
     const value = values[parameter.id]?.trim() ?? "";
     if (!value) {
       if (requireAll && parameter.required)
-        throw new Error(`${parameter.name} is required.`);
+        throw new FieldValidationError(parameter.id, `${parameter.name} is required.`);
     } else {
-      validateCustomTrackingValue(parameter, value);
+      validateTrackingField(parameter, value);
       if (parameter.dataType === "dropdown") {
         const selected = dropdownValueSchema.parse(JSON.parse(value));
         if (parameter.sourceMetricId ? selected.kind !== "record" || selected.sourceMetricId !== parameter.sourceMetricId
           : selected.kind !== "choice" || !parameter.choices?.some(choice => choice.id === selected.choiceId))
-          throw new Error(`${parameter.name} must use its configured choices.`);
+          throw new FieldValidationError(parameter.id, `${parameter.name} must use its configured choices.`);
       }
     }
   }

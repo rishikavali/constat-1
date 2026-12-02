@@ -1,0 +1,10 @@
+appId: ${MAESTRO_APP_ID}
+---
+# iOS can report an offscreen control in the form tree, even behind the footer.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - swipe:
+          start: 92%, 77%
+          end: 92%, 55%

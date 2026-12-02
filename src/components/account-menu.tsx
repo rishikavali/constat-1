@@ -3,13 +3,14 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Building2, ChevronDown, LogOut, UserRound } from "lucide-react";
+import { ChevronDown, LogOut, UserRound } from "lucide-react";
 import { useCallback, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { toast } from "sonner";
+import { employeeAccessLevel } from "@/lib/workspace-access";
 import { useStore } from "./store";
 
 export function AccountMenu() {
-  const { user, role, logout } = useStore();
+  const { user, role, canViewSummaries, logout } = useStore();
   const [openedAtPath, setOpenedAtPath] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [anchorNode, setAnchorNode] = useState<HTMLDivElement | null>(null);
@@ -65,14 +66,12 @@ export function AccountMenu() {
           >
             <div className="account-menu-identity">
               <Dialog.Title asChild><strong>{user?.fullName ?? "Your account"}</strong></Dialog.Title>
-              <span>{role}</span>
+              <span>{role === "Super Admin" ? role : employeeAccessLevel(canViewSummaries)}</span>
               <span>{user?.email}</span>
             </div>
             <div className="account-menu-options">
               <Link ref={(node) => { itemsRef.current[0] = node; }} href="/profile" onClick={() => setOpen(false)}><UserRound size={17} aria-hidden="true" />Profile</Link>
-              <Link ref={(node) => { itemsRef.current[1] = node; }} href="/my-sites" onClick={() => setOpen(false)}><Building2 size={17} aria-hidden="true" />My Sites</Link>
-              <div className="account-menu-divider" aria-hidden="true" />
-              <button ref={(node) => { itemsRef.current[2] = node; }} type="button" disabled={busy} onClick={async () => {
+              <button ref={(node) => { itemsRef.current[1] = node; }} type="button" disabled={busy} onClick={async () => {
                 if (busy) return;
                 setBusy(true);
                 try {

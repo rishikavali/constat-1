@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { SITE_MONTHLY_PAISE } from "@/lib/company-billing";
 import {
   registrationSchema,
   readRegistration,
@@ -141,7 +142,7 @@ export async function POST(request: NextRequest) {
       plan.period !== "monthly" ||
       plan.interval !== 1 ||
       plan.item.currency !== "INR" ||
-      plan.item.amount !== 299900
+      plan.item.amount !== SITE_MONTHLY_PAISE
     )
       return reply({ error: "The monthly plan requires review." }, 409);
     const { created, checkout } = await store.reserve(
@@ -198,7 +199,7 @@ export async function POST(request: NextRequest) {
       mode: config.mode,
       keyId: config.keyId,
       subscriptionId: subscription.id,
-      amountPaise: 299900,
+      amountPaise: SITE_MONTHLY_PAISE,
       email: checkout.email,
       existingAccount: checkout.existing_account,
     });

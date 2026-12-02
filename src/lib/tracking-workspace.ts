@@ -116,7 +116,7 @@ export const trackingItems = [
   },
   {
     id: "issues",
-    label: "Reports / Issues",
+    label: "Site issues",
     group: "Site Operations",
     href: "/issues",
   },
@@ -324,7 +324,8 @@ export function configuredDefaultItems(settings: TrackingWorkspace) {
   settings = correctWorkDiaryHierarchy(settings);
   return trackingItems.map(item => {
     const override = settings.defaultMetricOverrides?.find(row => row.id === item.id);
-    return { ...item, label: override?.name ?? item.label, group: override?.group ?? item.group,
+    const savedName = override?.name ?? item.label;
+    return { ...item, label: item.id === "issues" && savedName === "Reports / Issues" ? "Site issues" : savedName, group: override?.group ?? item.group,
       description: override?.description ?? "" };
   });
 }
@@ -353,7 +354,9 @@ export function workspaceTrackingItems(db: Database, projectId: string) {
             id: `custom:${definition.id}`,
             label: definition.name,
             group: item.group,
-            href: `/custom-tracking/${encodeURIComponent(definition.id)}`,
+            href: isWorkItem(definition)
+              ? `/work-log?item=${encodeURIComponent(definition.id)}`
+              : `/custom-tracking/${encodeURIComponent(definition.id)}`,
           },
         ]
       : [];

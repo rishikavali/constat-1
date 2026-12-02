@@ -6,38 +6,45 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL(/\/dashboard$/);
 });
 
-for (const { path, filterLabels, detail } of [
-  { path: "/stores", filterLabels: ["All store items", "All usage statuses"], detail: "2 Nos" },
-  { path: "/issues", filterLabels: ["All issue types", "All severities", "All statuses"], detail: "Hydraulic pressure dropped" },
-]) {
-  test(`${path} keeps the shared period and opens compact record actions`, async ({ page }) => {
-    await page.goto(path);
-    const period = page.getByRole("combobox", { name: "Date range" });
-    for (const preset of ["Today", "7 days", "30 days", "All time"]) {
-      await period.selectOption(preset);
-      await expect(page.locator(".polished-operation-filters .date-period-summary")).not.toBeEmpty();
-    }
-    for (const label of filterLabels)
-      await expect(page.locator(".polished-operation-filters option", { hasText: label })).toHaveCount(1);
-    await period.selectOption("Custom");
-    await expect(page.getByRole("textbox", { name: "From date" })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "To date" })).toBeVisible();
-    await period.selectOption("All time");
-    await expect(page.getByRole("textbox", { name: "From date" })).not.toBeVisible();
-    const row = page.locator("tbody tr").filter({ hasText: detail }).first();
-    await row.getByRole("button", { name: /^View / }).click();
-    await expect(page.getByRole("dialog")).toContainText(detail);
-    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
-    await row.getByRole("button", { name: /^Actions for / }).click();
-    await expect(page.getByRole("menuitem", { name: "Edit" })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
-    await page.getByRole("menuitem", { name: "Edit" }).click();
-    await expect(page.getByRole("dialog", { name: /^Edit / })).toBeVisible();
-    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-    await row.getByRole("button", { name: /^Actions for / }).click();
-    await page.getByRole("menuitem", { name: "Delete" }).click();
-    await expect(page.getByRole("alertdialog")).toBeVisible();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
-    await expect(page.locator("tbody tr").filter({ hasText: detail }).first()).toBeVisible();
-  });
-}
+test("Site issues reports, filters, edits, and resolves without a photo field", async ({ page }) => {
+  await page.goto("/issues");
+  await expect(page.getByRole("heading", { name: "Site issues" })).toBeVisible();
+  await expect(page.locator(".site-issues-table thead th")).toHaveText(["Sl. No.", "Date", "Issue", "Status"]);
+  await expect(page.getByRole("tab", { name: /Open/ })).toContainText("1");
+  await page.screenshot({ path: "/private/tmp/constat-site-issues-list.png", fullPage: true });
+  await page.getByRole("tab", { name: /Open/ }).click();
+  await expect(page.locator(".site-issues-table tbody tr")).toHaveCount(1);
+  await page.getByRole("button", { name: "Report issue" }).first().click();
+  const form = page.getByRole("dialog", { name: "Report issue" });
+  await expect(form.getByLabel("Issue")).toBeVisible();
+  await expect(form.getByLabel("Details")).toBeVisible();
+  await expect(form.getByLabel(/Photo/)).toHaveCount(0);
+  await page.screenshot({ path: "/private/tmp/constat-site-issues-form.png" });
+  await form.getByLabel("Issue").fill("  Loose handrail  ");
+  await form.getByRole("button", { name: "Report issue" }).click();
+  await expect(page.locator(".site-issues-table tbody tr").filter({ hasText: "Loose handrail" })).toHaveCount(1);
+  await page.reload();
+  await page.getByRole("tab", { name: /Open/ }).click();
+  const row = page.locator(".site-issues-table tbody tr").filter({ hasText: "Loose handrail" });
+  await row.getByRole("button", { name: "View Loose handrail" }).click();
+  const details = page.getByRole("dialog", { name: "Loose handrail" });
+  await page.screenshot({ path: "/private/tmp/constat-site-issues-detail.png" });
+  await details.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("dialog", { name: "Edit issue" }).getByLabel("Details").fill("East stairwell");
+  await page.getByRole("dialog", { name: "Edit issue" }).getByRole("button", { name: "Save changes" }).click();
+  await row.getByRole("button", { name: "View Loose handrail" }).click();
+  await expect(page.getByRole("dialog", { name: "Loose handrail" })).toContainText("East stairwell");
+  await page.getByRole("dialog", { name: "Loose handrail" }).getByRole("button", { name: "Mark resolved" }).click();
+  await page.getByRole("dialog", { name: "Resolve issue" }).getByRole("button", { name: "Mark resolved" }).click();
+  await page.getByRole("dialog", { name: "Loose handrail" }).locator(".record-view-actions").getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.locator(".site-issues-table tbody tr").filter({ hasText: "Loose handrail" })).toHaveCount(0);
+  await page.getByRole("tab", { name: /Resolved/ }).click();
+  await expect(page.locator(".site-issues-table tbody tr").filter({ hasText: "Loose handrail" })).toHaveCount(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: "/private/tmp/constat-site-issues-mobile.png", fullPage: true });
+  await page.evaluate(() => localStorage.setItem("constat.appearance.v1", "dark"));
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.screenshot({ path: "/private/tmp/constat-site-issues-mobile-dark.png", fullPage: true });
+});

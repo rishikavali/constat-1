@@ -44,3 +44,44 @@ export async function replacementFacts(link: TestSubscriptionLink, provider: Rec
     link: link.id, company: link.organization_id, quantity: 1, status: subscription.status,
     ended_at: ended!, latest_paid_end: latest, invoices_checked: true } };
 }
+
+/** An active mandate whose paid cycle ended must be ended before replacement.
+ * Check the complete provider invoice history first: a delayed paid or unpaid
+ * renewal must be reconciled or reviewed instead of starting another charge. */
+export async function stalledActiveFacts(link: TestSubscriptionLink, provider: RecoveryProvider, clock = Date.now) {
+  if (!link.subscription_id) throw new Error("Subscription binding is unavailable.");
+  const checked = clock();
+  const [subscription, plan] = await Promise.all([provider.subscription(link.subscription_id), provider.plan(link.plan_id)]);
+  if (!subscriptionMatches(link, subscription, plan) || subscription.status !== "active" ||
+      subscription.has_scheduled_changes || !Number.isSafeInteger(subscription.paid_count) || subscription.paid_count < 1 ||
+      !Number.isSafeInteger(subscription.current_end) || subscription.current_end! * 1000 > clock() ||
+      !Number.isSafeInteger(subscription.charge_at) || subscription.charge_at! * 1000 > clock()) {
+    throw new Error("The existing subscription is still collecting or requires review.");
+  }
+  let paid = 0, latest = 0, complete = false;
+  const seen = new Set<string>();
+  for (let cursor = 0; cursor < 200; cursor += 10) {
+    const page = await provider.invoices(subscription.id, cursor);
+    if (!Array.isArray(page.items) || page.items.length > 10) throw new Error("Invalid invoice history.");
+    for (const listed of page.items) {
+      if (seen.has(listed.id) || listed.subscription_id !== subscription.id) throw new Error("Ambiguous invoice history.");
+      seen.add(listed.id);
+      const invoice = await provider.invoice(listed.id);
+      if (invoice.id !== listed.id || invoice.subscription_id !== subscription.id || invoice.status !== "paid" || !invoice.payment_id) {
+        throw new Error("A renewal invoice needs review before ending the subscription.");
+      }
+      const payment = await provider.payment(invoice.payment_id);
+      if (!chargeMatches(link, invoice, payment)) {
+        throw new Error("Invoice payment needs review before ending the subscription.");
+      }
+      paid++;
+      latest = Math.max(latest, invoice.billing_end!);
+    }
+    if (page.items.length < 10) { complete = true; break; }
+  }
+  if (!complete || paid !== subscription.paid_count || latest !== subscription.current_end ||
+      latest * 1000 > clock() || clock() - checked > 120000) {
+    throw new Error("Complete, ended payment history is required before renewal.");
+  }
+  return { subscriptionId: subscription.id, latestPaidEnd: latest };
+}

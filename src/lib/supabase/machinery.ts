@@ -69,6 +69,8 @@ export function machineryErrorMessage(error: {
 }) {
   if (error.code === "23503")
     return "This machine has related site history. Mark it inactive instead of deleting it.";
+  if (error.code === "42501" && /read.only|paid access|subscription|expired/i.test(error.message ?? ""))
+    return error.message!;
   if (error.code === "42501" || error.code === "PGRST301")
     return "You do not have permission to manage machinery for this project.";
   if (error.code === "PGRST116")

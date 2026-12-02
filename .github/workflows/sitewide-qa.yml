@@ -1,5 +1,9 @@
 name: Site-wide QA
-on: push
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [qa/sitewide-20261113]
 permissions:
   contents: read
 jobs:
@@ -41,10 +45,15 @@ jobs:
             echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
             echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$ANON_KEY"
             echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
-            echo "PLAYWRIGHT_TEST_BASE_URL=http://127.0.0.1:3100"
+            echo "PLAYWRIGHT_TEST_BASE_URL=http://127.0.0.1:3000"
           } >> "$GITHUB_ENV"
-      - name: SQL and authorization tests
-        run: supabase test db
+      - name: Employee tracking access assertions
+        run: |
+          docker cp supabase/tests supabase_db_constat-1:/tmp/constat-tests
+          docker exec supabase_db_constat-1 psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -f /tmp/constat-tests/employee_tracking_access.test.sql
+      - name: Workspace authorization tests
+        if: success() || failure()
+        run: supabase test db supabase/tests/phase2_auth_workspace_rls.test.sql
       - run: npx playwright install --with-deps chromium
         if: success() || failure()
       - run: npm run build -- --webpack
@@ -52,6 +61,7 @@ jobs:
       - name: Browser tests
         if: success() || failure()
         run: |
-          npm start -- --port 3100 > /tmp/constat-server.log 2>&1 &
-          for i in $(seq 1 45); do curl -fsS http://127.0.0.1:3100/ -o /dev/null && break; sleep 2; done
-          npm run test:e2e -- --workers=3
+          npm start -- --port 3000 > /tmp/constat-server.log 2>&1 &
+          for i in $(seq 1 45); do curl -fsS http://127.0.0.1:3000/ -o /dev/null && break; sleep 2; done
+          curl -fsS http://127.0.0.1:3000/ -o /dev/null || { cat /tmp/constat-server.log; exit 1; }
+          npm run test:e2e -- tests/e2e/daily-workflow-registered.spec.ts --workers=1

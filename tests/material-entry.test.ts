@@ -29,25 +29,24 @@ describe("shared material transaction dialog", () => {
           )
           .map((f) => f.key);
       expect(visible("Received")).toEqual([
+        "date",
         "type",
         "quantity",
-        "date",
         "supplier",
         "reference",
-        "vehicle",
         "notes",
       ]);
       expect(visible("Consumed")).toEqual([
+        "date",
         "type",
         "quantity",
-        "date",
         "notes",
       ]);
       expect(visible("Received")).toContain("supplier");
       expect(
         fields
           .transactions!.filter((f) =>
-            ["supplier", "reference", "vehicle", "notes"].includes(f.key),
+            ["supplier", "reference", "notes"].includes(f.key),
           )
           .every((f) => f.optional),
       ).toBe(true);
@@ -119,7 +118,10 @@ describe("shared material transaction dialog", () => {
           reference: "Challan 123",
           vehicle: "Truck 123",
         });
-      else expect(parsed.supplier).toBe("unsaved draft");
+      else {
+        expect(parsed.supplier).toBe("unsaved draft");
+        expect(parsed.vehicle).toBe("Truck 123");
+      }
     }
     const oldConsumption = { ...existing, type: "Consumed" as const };
     expect(

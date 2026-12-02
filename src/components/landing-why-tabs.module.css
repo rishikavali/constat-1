@@ -1,0 +1,184 @@
+.section.section {
+  padding-block: 4px 48px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+
+.card {
+  --why-muted: #d0d0d0;
+  --why-divider: #3d3d3d;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  border-radius: 10px;
+  color: #fff;
+  background-color: #151515;
+}
+
+/* Let the tallest panel size the shared desktop grid cell. */
+.panel {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(24px, 4vw, 56px);
+  padding: clamp(20px, 2vw, 28px);
+  border-radius: 6px;
+}
+
+.panel[aria-hidden="true"] {
+  visibility: hidden;
+}
+
+.panel:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+
+.section .panel h2 {
+  max-width: 28ch;
+  margin: 0;
+  color: #fff;
+  font-size: 40px;
+  font-weight: 550;
+  line-height: 47px;
+  letter-spacing: -0.03em;
+}
+
+@media (width > 740px) {
+  .panel > h2,
+  .checklist,
+  .startNowCopy {
+    align-self: center;
+  }
+}
+
+.panel p {
+  max-width: 58ch;
+  color: var(--why-muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 24px;
+}
+
+.startNowCopy p {
+  font-size: 15px;
+  line-height: 26px;
+}
+
+.panel .closingStatement {
+  color: #fff;
+  font-weight: 500;
+}
+
+.panel h2 + p,
+.panel p + p,
+.contractorCopy {
+  margin-top: 12px;
+}
+
+.checklist {
+  margin: 0;
+  padding: 0;
+  color: var(--why-muted);
+  list-style: none;
+}
+
+.checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-block: 9px;
+  border-bottom: 1px solid var(--why-divider);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.checklist li:last-child {
+  border-bottom: 0;
+}
+
+.checklist svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.panel .signup {
+  margin-top: 18px;
+  border-color: #fff;
+  background: #fff;
+  color: #000;
+}
+
+.panel .signup:hover {
+  border-color: #eee;
+  background: #eee;
+}
+
+.panel .signup:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.price {
+  display: block;
+  margin-top: 8px;
+  color: var(--why-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+@media (max-width: 560px) {
+  .tabs {
+    grid-template-columns: repeat(3, minmax(156px, 1fr));
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+  }
+}
+
+@media (max-width: 740px) {
+  .section.section {
+    padding-block-end: 32px;
+  }
+
+  .panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 20px;
+  }
+
+  .panel[aria-hidden="true"] {
+    display: none;
+  }
+
+  .section .panel h2 {
+    font-size: 26px;
+    line-height: 1.25;
+  }
+
+  .panel .signup {
+    width: 100%;
+    justify-content: space-between;
+    white-space: normal;
+    text-align: left;
+  }
+}
+
+@media (max-width: 320px) {
+  .checklist li {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+}

@@ -36,3 +36,27 @@ export async function cancelAtPaidPeriodEnd(link: TestSubscriptionLink, actor: s
     throw new Error("Cancellation response is uncertain. Support must verify it; no automatic retry was sent.");
   }
 }
+
+/** End a stale active mandate only after its paid history was audited by the caller.
+ * A separate durable claim also covers a prior uncertain cycle-end request. */
+export async function endStalledSubscription(link: TestSubscriptionLink, actor: string, store: CancellationStore,
+  provider: { subscription(id: string): Promise<RazorpaySubscription>; plan(id: string): Promise<RazorpayPlan>; cancel(id: string): Promise<RazorpaySubscription> }, clock = Date.now) {
+  if (!link.subscription_id) throw new Error("No subscription to end.");
+  const [subscription, plan] = await Promise.all([provider.subscription(link.subscription_id), provider.plan(link.plan_id)]);
+  if (!subscriptionMatches(link, subscription, plan)) throw new Error("Cancellation binding mismatch.");
+  if (["cancelled", "completed", "expired"].includes(subscription.status)) return "already_ended";
+  if (subscription.status !== "active" || subscription.has_scheduled_changes || !subscription.current_end ||
+      subscription.current_end * 1000 > clock() || !subscription.charge_at || subscription.charge_at * 1000 > clock()) {
+    throw new Error("The old subscription is collecting or requires provider review.");
+  }
+  if (!await store.request(link.id, actor)) return "already_requested";
+  try {
+    const response = await provider.cancel(subscription.id);
+    if (!subscriptionMatches(link, response, plan) || response.status !== "cancelled") throw new Error("Cancellation response mismatch.");
+    await store.finish(link.id, true);
+    return "accepted";
+  } catch {
+    await store.finish(link.id, false);
+    throw new Error("Immediate cancellation needs provider review. No new checkout was started.");
+  }
+}

@@ -100,7 +100,7 @@ async function startCheckout(request: NextRequest) {
       throw new Error("Unexpected Live Mode subscription response.");
     }
     if (subscription.status !== "created") {
-      return NextResponse.json({ error: "This site already has a subscription. Payment verification may still be pending; no second subscription will be created." }, { status: 409 });
+      return NextResponse.json({ error: "This subscription is no longer awaiting checkout. Refresh payment status to reconcile its authorization or payment; no second subscription will be created." }, { status: 409 });
     }
     // Never return Checkout identifiers until the binding has committed. An
     // uncertain POST/bind remains reserved forever until explicitly reconciled.

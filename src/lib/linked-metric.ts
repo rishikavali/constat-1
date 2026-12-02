@@ -5,22 +5,40 @@ import {
 } from "./custom-tracking";
 import { trackingMetricRole, visibleTrackingGroups } from "./tracking-group-navigation";
 
-export type LinkedSource = { id: string; name: string };
+export type LinkedSource = { id: string; name: string; groupId: string };
 export type LinkedChoice = { id: string; label: string; pickerLabel: string; active: boolean };
+
+export function linkedListField(source: LinkedSource, id: string): TrackingParameter {
+  return { id, name: source.name, dataType: "dropdown", unit: "", required: true,
+    showOnDashboard: false, sourceMetricId: source.id, choices: [] };
+}
 
 const supportedBuiltIns = new Set(["machinery", "employees", "non-technical-employees"]);
 
 export function linkedMetricSources(
-  db: Database, projectId: string, permittedMetricIds: readonly string[] | null, excludeDefinitionId = "",
+  db: Database, projectId: string, permittedMetricIds: readonly string[] | null,
+  excludeDefinitionId = "", groupId?: string,
 ): LinkedSource[] {
-  return visibleTrackingGroups(db, projectId, permittedMetricIds, false)
-    .flatMap(group => group.items)
+  // A source list can outlive its sidebar shortcut, including older Work Log lists.
+  return visibleTrackingGroups(db, projectId, permittedMetricIds, false, { includeDailyWorkCustomMetrics: true })
+    .filter(group => groupId === undefined || group.id === groupId)
+    .flatMap(group => group.items.map(item => ({ ...item, groupId: group.id })))
     .filter(item => supportedBuiltIns.has(item.id) ||
       (item.id.startsWith("custom:") && item.id !== `custom:${excludeDefinitionId}` &&
         trackingMetricRole(db, projectId, item.id) === "register" &&
         db.customTrackingDefinitions.some(definition => definition.projectId === projectId &&
           definition.id === item.id.slice(7) && definition.status === "Active")))
-    .map(item => ({ id: item.id, name: item.label }));
+    .map(item => ({ id: item.id, name: item.label, groupId: item.groupId }));
+}
+
+export function linkedActivitySourceLists(db: Database, projectId: string): Record<string, LinkedSource[]> {
+  const sources = new Map(linkedMetricSources(db, projectId, null).map(source => [source.id, source]));
+  return Object.fromEntries(db.customTrackingDefinitions
+    .filter(definition => definition.projectId === projectId && definition.status === "Active" &&
+      trackingMetricRole(db, projectId, `custom:${definition.id}`) === "activity")
+    .map(definition => [`custom:${definition.id}`, [...new Set(metricParameters(definition)
+      .map(field => field.sourceMetricId).filter((id): id is string => !!id))]
+      .map(id => sources.get(id)).filter((source): source is LinkedSource => !!source)]));
 }
 
 function customRecordLabel(db: Database, entry: CustomTrackingEntry) {
@@ -29,10 +47,12 @@ function customRecordLabel(db: Database, entry: CustomTrackingEntry) {
   const fields = definition ? metricParameters(definition) : [];
   const usable = fields.filter(field => field.dataType === "text" && values[field.id]?.trim() &&
     !["status", "state"].includes(field.name.trim().toLowerCase()));
-  const first = usable.find(field => /^(name|title|description|code|pier name|item name)$/i.test(field.name.trim())) ?? usable[0];
-  const label = first ? values[first.id].trim() : (values.value?.trim() || `Record ${entry.id.slice(0, 8)}`);
-  const second = usable.find(field => field.id !== first?.id);
-  return { label: label.slice(0, 200), detail: second ? values[second.id].trim().slice(0, 100) : entry.date };
+  // The configured name wins even when a description precedes it in the form.
+  const first = usable.find(field => /^(name|.* name)$/i.test(field.name.trim()))
+    ?? usable.find(field => /^title$/i.test(field.name.trim()))
+    ?? usable.find(field => /^description$/i.test(field.name.trim()))
+    ?? usable[0];
+  return first ? values[first.id] : (values.value || `Record ${entry.id.slice(0, 8)}`);
 }
 
 function customRecordActive(db: Database, entry: CustomTrackingEntry) {
@@ -45,29 +65,27 @@ function customRecordActive(db: Database, entry: CustomTrackingEntry) {
 }
 
 export function linkedMetricChoices(db: Database, projectId: string, sourceMetricId: string): LinkedChoice[] {
-  const rows: Array<{ id: string; label: string; detail: string; active: boolean }> = [];
+  const rows: Array<{ id: string; label: string; active: boolean }> = [];
   if (sourceMetricId.startsWith("custom:")) {
     const definitionId = sourceMetricId.slice(7);
     for (const entry of db.customTrackingEntries.filter(row => row.projectId === projectId && row.definitionId === definitionId)) {
-      const { label, detail } = customRecordLabel(db, entry);
-      rows.push({ id: entry.id, label, detail, active: customRecordActive(db, entry) });
+      const label = customRecordLabel(db, entry);
+      rows.push({ id: entry.id, label, active: customRecordActive(db, entry) });
     }
   } else if (sourceMetricId === "machinery") {
     for (const machine of db.machines.filter(row => row.projectId === projectId))
-      rows.push({ id: machine.id, label: machine.name, detail: [machine.identification, machine.type].filter(Boolean).join(" · "), active: machine.status === "Active" });
+      rows.push({ id: machine.id, label: machine.name, active: machine.status === "Active" });
     for (const entry of db.defaultTrackingEntries.filter(row => row.projectId === projectId && row.metricId === "machinery"))
-      rows.push({ id: entry.id, label: entry.values.name || `Machine ${entry.id.slice(0, 8)}`,
-        detail: [entry.values.identification, entry.values.type].filter(Boolean).join(" · "), active: entry.values.status === "Active" });
+      rows.push({ id: entry.id, label: entry.values.name || `Machine ${entry.id.slice(0, 8)}`, active: entry.values.status === "Active" });
   } else if (sourceMetricId === "employees" || sourceMetricId === "non-technical-employees") {
     const employeeType = sourceMetricId === "employees" ? "Technical" : "Non-Technical";
     for (const employee of db.employees.filter(row => row.projectId === projectId && (row.employeeType ?? "Technical") === employeeType))
-      rows.push({ id: employee.id, label: employee.name, detail: [employee.code, employee.designation].filter(Boolean).join(" · "), active: employee.status === "Active" });
+      rows.push({ id: employee.id, label: employee.name, active: employee.status === "Active" });
     for (const entry of db.defaultTrackingEntries.filter(row => row.projectId === projectId && row.metricId === sourceMetricId))
-      rows.push({ id: entry.id, label: entry.values.name || `Employee ${entry.id.slice(0, 8)}`,
-        detail: [entry.values.code, entry.values.designation].filter(Boolean).join(" · "), active: entry.values.status === "Active" });
+      rows.push({ id: entry.id, label: entry.values.name || `Employee ${entry.id.slice(0, 8)}`, active: entry.values.status === "Active" });
   }
-  return rows.map(row => ({ id: row.id, label: row.label.slice(0, 200), active: row.active,
-    pickerLabel: [row.label, row.detail, row.id.slice(0, 8)].filter(Boolean).join(" · ") }));
+  return rows.map(row => ({ id: row.id, label: row.label, active: row.active,
+    pickerLabel: row.label }));
 }
 
 export function linkedFieldValue(sourceMetricId: string, choice: Pick<LinkedChoice, "id" | "label">) {

@@ -1,16 +1,18 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { CalendarDays, Check, ChevronDown } from "lucide-react";
-import { dashboardPresetRange, dateInputError, isCalendarDay } from "@/lib/dashboard-date-range";
+import { useSearchParams } from "next/navigation";
+import { replaceRegisterLocation } from "./register-navigation";
+import { dashboardPresetRange, isCalendarDay } from "@/lib/dashboard-date-range";
 import { displayDate, shortDate } from "@/lib/format";
-import { dashboardStandingRange, defaultDashboardStandingPeriod, defaultReportingPeriod, mobileReportingLabel, parseDashboardStandingPeriod, parseReportingPeriod, reportingRange, selectedReportingRange, type ReportingPeriod, type ReportingPreset } from "@/lib/reporting-period";
+import { dashboardStandingRange, defaultDashboardStandingPeriod, defaultReportingPeriod, linkedReportingPeriod, parseDashboardStandingPeriod, parseReportingPeriod, reportingRange, selectedReportingRange, withReportingPeriod, type ReportingPeriod, type ReportingPreset } from "@/lib/reporting-period";
 import { useKolkataToday, useSiteDateBoundary } from "./site-date-boundary";
-import { DateRange } from "./filters";
-import { Button, Modal } from "./ui";
+import { CustomReportingRangeDialog } from "./custom-reporting-range-dialog";
 
 type ReportingContextValue = {
+  projectId: string;
   period: ReportingPeriod;
   from: string;
   to: string;
@@ -18,11 +20,9 @@ type ReportingContextValue = {
   ready: boolean;
   minimumDate: string | null;
   outsideBoundary: boolean;
-  loading: boolean;
   error: string | null;
   retry: () => void;
   setPeriod: (next: ReportingPeriod) => void;
-  allowSiteStart: boolean;
 };
 
 const ReportingContext = createContext<ReportingContextValue | null>(null);
@@ -51,9 +51,8 @@ export function ReportingPeriodProvider({ actorId, companyId, projectId, mode, a
   }, [period, storageKey]);
   return (
     <ReportingContext.Provider value={{
-      period, from, to, now, ready: boundary.ready, minimumDate: boundary.minimumDate, outsideBoundary,
-      loading: boundary.showLoading, error: boundary.error, retry: boundary.retry, setPeriod,
-      allowSiteStart: false,
+      projectId, period, from, to, now, ready: boundary.ready, minimumDate: boundary.minimumDate, outsideBoundary,
+      error: boundary.error, retry: boundary.retry, setPeriod,
     }}>
       {children}
     </ReportingContext.Provider>
@@ -87,7 +86,7 @@ export function DashboardStandingPeriodProvider({ actorId, projectId, mode, demo
   return <ReportingContext.Provider value={{
     ...outer, period, from, to, ready, minimumDate: start,
     outsideBoundary: period.preset === "Custom" && !!start && !!period.to && period.to < start,
-    loading: !ready && !error, error, setPeriod, allowSiteStart: true,
+    error, setPeriod,
   }}>{children}</ReportingContext.Provider>;
 }
 
@@ -97,18 +96,25 @@ export function useReportingPeriod() {
   return value;
 }
 
+export function LinkedReportingPeriodProvider({ children }: { children: React.ReactNode }) {
+  const params = useSearchParams();
+  const parent = useReportingPeriod();
+  const period = linkedReportingPeriod(params);
+  if (!period) return <ReportingContext.Provider value={parent}>{children}</ReportingContext.Provider>;
+  const { from, to } = reportingRange(period, parent.now, parent.minimumDate);
+  return <ReportingContext.Provider value={{
+    ...parent, period, from, to,
+    outsideBoundary: !!from && !!to && from > to,
+    setPeriod: next => replaceRegisterLocation(withReportingPeriod(window.location.href, next)),
+  }}>{children}</ReportingContext.Provider>;
+}
+
 export function openReportingPeriodSelector() {
-  const visible = (element: HTMLElement) => element.getClientRects().length > 0;
-  const mobile = [...document.querySelectorAll<HTMLButtonElement>(".mobile-reporting-trigger")]
-    .find((element) => visible(element) && !element.disabled);
-  if (mobile) {
-    mobile.click();
-    return;
-  }
-  const desktop = [...document.querySelectorAll<HTMLSelectElement>(".reporting-period-desktop select")]
-    .find((element) => visible(element) && !element.disabled);
-  desktop?.focus();
-  try { desktop?.showPicker(); } catch { /* Focus still exposes the native keyboard control. */ }
+  const trigger = [...document.querySelectorAll<HTMLButtonElement>(".register-date-control .dashboard-standing-filter-trigger")]
+    .find(button => !button.disabled && button.getClientRects().length > 0);
+  if (!trigger) return;
+  trigger.focus();
+  trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
 }
 
 export function ReportingPeriodGate({ children }: { children: React.ReactNode }) {
@@ -122,77 +128,59 @@ export function ReportingPeriodGate({ children }: { children: React.ReactNode })
   );
 }
 
-export function ReportingDateRange({ compact = false, summary = false }: { compact?: boolean; summary?: boolean }) {
-  const period = useReportingPeriod();
-  const selected = selectedReportingRange(period.period, period);
-  return <><DateRange
-    bounded
-    compact={compact}
-    summary={summary}
-    className="reporting-period-desktop"
-    minimumDate={period.minimumDate}
-    currentDay={period.now}
-    disabled={!period.ready}
-    loading={period.loading}
-    from={selected.from}
-    to={selected.to}
-    reportingPeriod={period.period}
-    includeSiteStart={period.allowSiteStart}
-    onReportingPeriodChange={period.setPeriod}
-    onChange={() => {}}
-  /><MobileReportingDateRange period={period} selected={selected} /></>;
+const standardPresets: ReportingPreset[] = ["All time", "7 days", "30 days", "Custom"];
+
+function compactAppliedRange(from: string, to: string) {
+  if (from === to) return displayDate(from);
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${Number(from.slice(8))}–${displayDate(to)}`;
+  const start = from.slice(0, 4) === to.slice(0, 4) ? shortDate(from) : displayDate(from);
+  return `${start} – ${displayDate(to)}`;
 }
 
-export function DashboardStandingDateRange() {
-  const period = useReportingPeriod();
+export function ReportingDateRange({ label, includeToday = true, selection }: {
+  label?: string;
+  includeToday?: boolean;
+  selection?: Pick<ReportingContextValue, "period" | "setPeriod">;
+} = {}) {
+  const shared = useReportingPeriod();
+  const period = selection ? {
+    ...shared, ...selection, ...reportingRange(selection.period, shared.now, shared.minimumDate),
+  } : shared;
   const selected = selectedReportingRange(period.period, period);
-  const [customOpen, setCustomOpen] = useState(false);
-  const [draft, setDraft] = useState({ from: "", to: "" });
-  const [errors, setErrors] = useState<{ from?: string; to?: string }>({});
+  const isCustom = period.period.preset === "Custom";
+  const [initialRange, setInitialRange] = useState<{ from: string; to: string } | null>(null);
   const openingCustom = useRef(false);
-  const fieldId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const name = label ? `${label} date range` : "Date range";
   const fullRange = selected.from && selected.to
-    ? `${displayDate(selected.from)} – ${displayDate(selected.to)}` : "Date range unavailable";
-  const compactRange = () => {
-    if (period.period.preset !== "Custom") return period.period.preset;
-    if (!selected.from || !selected.to) return "Custom";
-    if (selected.from === selected.to) return shortDate(selected.from);
-    if (selected.from.slice(0, 7) === selected.to.slice(0, 7))
-      return `${Number(selected.from.slice(8))}–${shortDate(selected.to)}`;
-    return `${shortDate(selected.from)}–${shortDate(selected.to)}`;
-  };
+    ? selected.from === selected.to ? displayDate(selected.from) : `${displayDate(selected.from)} – ${displayDate(selected.to)}`
+    : selected.from ? `Since ${displayDate(selected.from)}` : "All recorded dates";
+  const triggerText = isCustom && selected.from && selected.to
+    ? compactAppliedRange(selected.from, selected.to) : period.period.preset;
   const openCustom = () => {
-    const initial = period.period.preset === "Custom"
-      ? { from: period.period.from ?? "", to: period.period.to ?? "" }
-      : dashboardPresetRange("Custom", period.minimumDate, period.now);
-    setDraft(initial);
-    setErrors({});
+    const initial = isCustom && selected.from && selected.to
+      ? selected : dashboardPresetRange("Custom", period.minimumDate, period.now);
     openingCustom.current = true;
-    setCustomOpen(true);
+    setInitialRange(initial);
   };
-  const applyCustom = () => {
-    const fromError = dateInputError(draft.from, undefined, period.now);
-    const toError = dateInputError(draft.to, draft.from && !fromError ? draft.from : undefined, period.now);
-    if (fromError || toError) {
-      setErrors({ from: fromError ?? undefined, to: toError ?? undefined });
-      return;
-    }
-    period.setPeriod({ preset: "Custom", ...draft });
-    setCustomOpen(false);
+  const closeCustom = () => {
+    setInitialRange(null);
+    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
   };
+
   return <div className="dashboard-standing-period">
     <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger className="dashboard-standing-filter-trigger" disabled={!period.ready}
-        aria-label={`Site standing date range: ${period.period.preset === "Custom" ? "Custom, " : `${period.period.preset}, `}${fullRange}`}>
+      <DropdownMenu.Trigger ref={trigger} className="dashboard-standing-filter-trigger"
+        disabled={!period.ready} aria-label={`${name}: ${period.period.preset}, ${fullRange}`}>
         <CalendarDays size={16} aria-hidden="true" />
-        <span>{compactRange()}</span>
+        <span>{triggerText}</span>
         <ChevronDown size={15} aria-hidden="true" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="dashboard-standing-range-menu" align="end" sideOffset={6} collisionPadding={8}
-          aria-label="Site standing date range"
-          onCloseAutoFocus={(event) => { if (openingCustom.current) { event.preventDefault(); openingCustom.current = false; } }}>
-          {(["All time", "7 days", "30 days", "Custom"] as const).map((preset) =>
+          aria-label={name}
+          onCloseAutoFocus={event => { if (openingCustom.current) { event.preventDefault(); openingCustom.current = false; } }}>
+          {(includeToday ? ["Today" as const, ...standardPresets] : standardPresets).map(preset =>
             <DropdownMenu.Item key={preset} className="dashboard-standing-range-option"
               aria-current={period.period.preset === preset ? "true" : undefined}
               onSelect={() => preset === "Custom" ? openCustom() : period.setPeriod({ preset })}>
@@ -203,104 +191,11 @@ export function DashboardStandingDateRange() {
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
-    <Modal open={customOpen} onClose={() => setCustomOpen(false)} title="Custom date range"
-      description="Choose the dates for Site standing." className="reporting-date-sheet dashboard-standing-sheet dashboard-standing-custom-dialog">
-      <div className="reporting-date-custom">
-        <div className="reporting-date-field">
-          <label htmlFor={`${fieldId}-from`}>From</label>
-          <input id={`${fieldId}-from`} type="date" value={draft.from} max={period.now}
-            aria-invalid={!!errors.from} aria-describedby={errors.from ? `${fieldId}-from-error` : undefined}
-            onChange={(event) => { setDraft((current) => ({ ...current, from: event.target.value })); setErrors({}); }} />
-          {errors.from && <span id={`${fieldId}-from-error`} className="date-field-error" role="alert">{errors.from}</span>}
-        </div>
-        <div className="reporting-date-field">
-          <label htmlFor={`${fieldId}-to`}>To</label>
-          <input id={`${fieldId}-to`} type="date" value={draft.to} max={period.now}
-            aria-invalid={!!errors.to} aria-describedby={errors.to ? `${fieldId}-to-error` : undefined}
-            onChange={(event) => { setDraft((current) => ({ ...current, to: event.target.value })); setErrors({}); }} />
-          {errors.to && <span id={`${fieldId}-to-error`} className="date-field-error" role="alert">{errors.to}</span>}
-        </div>
-      </div>
-      <div className="form-actions">
-        <Button type="button" variant="secondary" onClick={() => setCustomOpen(false)}>Cancel</Button>
-        <Button type="button" onClick={applyCustom}>Apply</Button>
-      </div>
-    </Modal>
+    {initialRange && <CustomReportingRangeDialog initial={initialRange} max={period.now} onClose={closeCustom}
+      onApply={range => { period.setPeriod({ preset: "Custom", ...range }); closeCustom(); }} />}
   </div>;
 }
 
-const mobilePresets: ReportingPreset[] = ["Today", "7 days", "30 days", "All time", "Custom"];
-
-function MobileReportingDateRange({ period, selected, presets, showAllTimeDates = false }: {
-  period: ReportingContextValue;
-  selected: { from: string; to: string };
-  presets?: ReportingPreset[];
-  showAllTimeDates?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<ReportingPeriod>(period.period);
-  const [errors, setErrors] = useState<{ from?: string; to?: string }>({});
-  const radioName = useId();
-  const label = mobileReportingLabel(period.period, selected, showAllTimeDates);
-  const dateLabel = label.startsWith(`${period.period.preset} · `)
-    ? label.slice(period.period.preset.length + 3) : "";
-  const openSheet = () => {
-    const initial = period.period.preset === "Custom"
-      ? period.period
-      : { preset: period.period.preset, ...dashboardPresetRange("Custom", period.minimumDate, period.now) };
-    setDraft(initial);
-    setErrors({});
-    setOpen(true);
-  };
-  const apply = () => {
-    if (draft.preset === "Custom") {
-      const from = draft.from ?? "";
-      const to = draft.to ?? "";
-      const fromError = dateInputError(from, undefined, period.now);
-      const toError = dateInputError(to, from && !fromError ? from : undefined, period.now);
-      if (fromError || toError) {
-        setErrors({ from: fromError ?? undefined, to: toError ?? undefined });
-        return;
-      }
-      period.setPeriod({ preset: "Custom", from, to });
-    } else {
-      period.setPeriod({ preset: draft.preset });
-    }
-    setOpen(false);
-  };
-  return <div className="mobile-reporting-period">
-    <button type="button" className="mobile-reporting-trigger" aria-label={`Date range: ${label}`}
-      disabled={!period.ready} onClick={openSheet}>
-      <CalendarDays size={20} aria-hidden="true" />
-      <span><strong>{period.period.preset}</strong>{dateLabel && <><span className="mobile-reporting-separator"> · </span>{dateLabel}</>}</span>
-      <ChevronDown size={18} aria-hidden="true" />
-    </button>
-    <Modal open={open} onClose={() => setOpen(false)} title="Date range" description="Choose a reporting period." className={`reporting-date-sheet${presets ? " dashboard-standing-sheet" : ""}`}>
-      <div className="reporting-date-presets" role="radiogroup" aria-label="Reporting period">
-        {(presets ?? (period.allowSiteStart ? ["Since site start" as const, ...mobilePresets] : mobilePresets)).map((preset) => <label key={preset} className="reporting-date-option">
-          <input type="radio" name={radioName} checked={draft.preset === preset}
-            onChange={() => { setDraft((current) => ({ ...current, preset })); setErrors({}); }} />
-          <span>{preset}</span>
-          {draft.preset === preset && <Check size={18} aria-hidden="true" />}
-        </label>)}
-      </div>
-      {draft.preset === "Custom" && <div className="reporting-date-custom">
-        <div className="reporting-date-field">
-          <label htmlFor={`${radioName}-from`}>From</label>
-          <input id={`${radioName}-from`} type="date" value={draft.from ?? ""} max={period.now}
-            aria-invalid={!!errors.from} aria-describedby={errors.from ? `${radioName}-from-error` : undefined}
-            onChange={(event) => { setDraft((current) => ({ ...current, from: event.target.value })); setErrors((current) => ({ ...current, from: undefined, to: undefined })); }} />
-          {errors.from && <span id={`${radioName}-from-error`} className="date-field-error" role="alert">{errors.from}</span>}
-        </div>
-        <div className="reporting-date-field">
-          <label htmlFor={`${radioName}-to`}>To</label>
-          <input id={`${radioName}-to`} type="date" value={draft.to ?? ""} max={period.now}
-            aria-invalid={!!errors.to} aria-describedby={errors.to ? `${radioName}-to-error` : undefined}
-            onChange={(event) => { setDraft((current) => ({ ...current, to: event.target.value })); setErrors((current) => ({ ...current, to: undefined })); }} />
-          {errors.to && <span id={`${radioName}-to-error`} className="date-field-error" role="alert">{errors.to}</span>}
-        </div>
-      </div>}
-      <Button type="button" className="reporting-date-apply" onClick={apply}>Apply</Button>
-    </Modal>
-  </div>;
+export function DashboardStandingDateRange({ label = "Site standing" }: { label?: string }) {
+  return <ReportingDateRange label={label} includeToday={false} />;
 }

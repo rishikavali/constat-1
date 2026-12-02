@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LandingNav } from "@/components/landing-nav";
 import { PolicyLinks } from "@/components/policy-links";
+import { SITE_MONTHLY_PRICE } from "@/lib/company-billing";
 
 export const metadata: Metadata = {
   title: "ConStat policy drafts — not final customer terms",
@@ -13,7 +14,7 @@ const pages = {
   "cancellation-refunds": {
     title: "Cancellation and refunds",
     paragraphs: [
-      "Each paid site has a separate ₹2,999 monthly subscription, including GST, and its own renewal date. There is no trial. Existing free-site access is preserved.",
+      `Each paid site has a separate ${SITE_MONTHLY_PRICE} monthly subscription and its own renewal date. There is no trial. Existing free-site access is preserved.`,
       "A company Super Admin can choose My Sites → Manage site → Complete site. This moves the site to Completed sites, makes it read-only immediately and pauses billing. Records, attachments and existing paid dates are preserved. Completion does not issue a refund.",
       "Choose Renew site before paid expiry to reopen the same site and resume its paused subscription on the original billing schedule, without another charge. If the site remains completed at expiry, its paused subscription ends without charging for another cycle; history remains read-only.",
       "Renewing after expiry requires a successful, verified payment. The new billing cycle starts from that payment; the inactive gap is not charged. Pending or failed payments do not unlock tracking. Existing permissions continue to apply.",

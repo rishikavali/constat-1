@@ -8,6 +8,7 @@ import { DEMO_MODE_COOKIE } from "@/lib/auth-mode";
 import "./globals.css";
 import "./public.css";
 import "./theme.css";
+import "./record-register.css";
 export const metadata: Metadata = {
   title: "ConStat — Construction Operations Tracker",
   description: "Simple, local construction site operations tracking.",

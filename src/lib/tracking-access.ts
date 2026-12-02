@@ -50,12 +50,7 @@ export function toggleTrackingGroup(
 export function pathTrackingMetric(path: string) {
   if (path.startsWith("/custom-tracking/"))
     return `custom:${decodeURIComponent(path.slice(17))}`;
-  return (
-    trackingItems.find(
-      (item) =>
-        item.href === (path === "/accounts/history" ? "/accounts" : path),
-    )?.id ?? null
-  );
+  return trackingItems.find((item) => item.href === path)?.id ?? null;
 }
 
 export function recordTrackingMetric(
@@ -66,10 +61,12 @@ export function recordTrackingMetric(
     return `custom:${record.definitionId}`;
   if (collection === "customTrackingDefinitions")
     return `custom:${record.id}`;
+  if (collection === "workItemRateEvents")
+    return `custom:${record.definitionId}`;
   if (collection === "defaultTrackingEntries") return String(record.metricId);
   if (collection === "accounts" || collection === "accountCategories")
     return "accounts";
-  if (collection === "storeItems") return "stores";
+  if (collection === "storeItems") return "store-items";
   if (collection === "workActivities") return "work";
   if (collection === "concrete") return "concrete";
   return defaultMetricForRecord(collection, record);

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -33,6 +34,7 @@ const stamp = "2026-09-25T10:00:00.000Z";
 const organizationId = "10000000-0000-0000-0000-000000000001";
 const projectId = "20000000-0000-0000-0000-000000000001";
 const id = "30000000-0000-0000-0000-000000000001";
+const validPhoto = `data:image/jpeg;base64,${readFileSync(new URL("./fixtures/attachment-valid.jpg", import.meta.url)).toString("base64")}`;
 const audit = {
   entry_created_at: null,
   created_at: stamp,
@@ -160,6 +162,7 @@ describe("remaining Phase 5 Supabase mappings", () => {
         record_date: "2026-09-25",
         litres: 25,
         cost_per_litre: 92,
+        total_amount: null,
         meter_reading: 1250,
         meter_unit: null,
         meter_photo: `${organizationId}/${projectId}/diesel/${id}/meter.jpg`,
@@ -188,6 +191,12 @@ describe("remaining Phase 5 Supabase mappings", () => {
         photo: null,
         resolution_notes: null,
         resolved_date: null,
+        resolved_at: null,
+        assigned_to: null,
+        assigned_to_name: null,
+        target_resolution_date: null,
+        resolved_by: null,
+        resolved_by_name: null,
         ...audit,
       }),
     ).toMatchObject({
@@ -241,7 +250,7 @@ describe("remaining Phase 5 Supabase mappings", () => {
 
   it("keeps media paths private and presents integrity failures clearly", () => {
     const path = `${organizationId}/${projectId}/issues/${id}/photo.jpg`;
-    expect(isEmbeddedPhoto("data:image/jpeg;base64,AA==")).toBe(true);
+    expect(isEmbeddedPhoto(validPhoto)).toBe(true);
     expect(
       mediaPaths({
         id,
@@ -322,8 +331,8 @@ describe("remaining Phase 5 Supabase mappings", () => {
       litres: 25,
       costPerLitre: 92,
       meterReading: 1250,
-      photo: "data:image/jpeg;base64,AA==",
-      billPhoto: "data:image/jpeg;base64,AA==",
+      photo: validPhoto,
+      billPhoto: validPhoto,
       legacyMissingBill: false,
       notes: "",
       createdAt: stamp,
@@ -356,7 +365,7 @@ describe("remaining Phase 5 Supabase mappings", () => {
       storeItemId: "",
       location: "",
       reportedBy: "",
-      photo: "data:image/jpeg;base64,AA==",
+      photo: validPhoto,
       resolutionNotes: "",
       resolvedDate: "",
       createdAt: stamp,
@@ -403,7 +412,11 @@ describe("remaining Phase 5 Supabase mappings", () => {
       download.mock.calls[1]?.[1].cacheNonce,
     );
     await expect(downloadPrivateMedia(client, "../other-photo.jpg")).rejects.toThrow(
-      "private photo path is invalid",
+      "The private attachment path is invalid.",
+    );
+    const nonExpensePdf = `${organizationId}/${projectId}/issues/${id}/bill.pdf`;
+    await expect(downloadPrivateMedia(client, nonExpensePdf)).rejects.toThrow(
+      "The private attachment path is invalid.",
     );
     expect(download).toHaveBeenCalledTimes(2);
   });

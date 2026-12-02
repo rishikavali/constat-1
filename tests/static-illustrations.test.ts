@@ -14,9 +14,13 @@ describe("static decorative artwork", () => {
     },
   );
 
-  it("renders one existing hero photograph", () => {
+  it("renders the six construction hero images with the first image active", () => {
     const markup = renderToStaticMarkup(createElement(HeroGraphic, { priority: true }));
-    expect(markup.match(/<img\b/g)).toHaveLength(1);
-    expect(markup).toContain("constat-hero-building.png");
+    expect(markup.match(/<img\b/g)).toHaveLength(6);
+    expect(markup.match(/hero-rotation-image is-active/g)).toHaveLength(1);
+    const sequence = ["building", "road", "bridge", "canal", "box-drain", "railway"];
+    const positions = sequence.map((name) => markup.indexOf(`constat-hero-${name}.png`));
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
   });
 });

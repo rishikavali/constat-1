@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(35);
+select plan(36);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -73,14 +73,17 @@ insert into public.projects (
     'Bravo Canal', 'West section', 'Surat', current_date
   );
 
+select set_config('request.jwt.claims', '{"sub":"51000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+
 insert into public.project_memberships (
-  organization_id, project_id, profile_id, status, granted_by
+  organization_id, project_id, profile_id, status, granted_by, tracking_view_metric_ids, tracking_metric_ids
 ) values (
   '52000000-0000-0000-0000-000000000001',
   '53000000-0000-0000-0000-000000000001',
   '51000000-0000-0000-0000-000000000003',
   'active',
-  '51000000-0000-0000-0000-000000000001'
+  '51000000-0000-0000-0000-000000000001',
+  array['work'], array['work']
 );
 
 select ok(
@@ -150,6 +153,17 @@ select throws_ok(
   'Super Admin cannot initialize another company project'
 );
 reset role;
+-- Seed records from before retirement within this rollback-only fixture.
+alter table public.work_logs disable trigger b_block_earlier_daily_work_insert;
+insert into public.work_logs (
+  id, organization_id, project_id, activity_id, record_date, location, quantity, unit, description, status
+) select
+  case when name = 'Earthwork' then '55000000-0000-0000-0000-000000000001'::uuid
+    else '55000000-0000-0000-0000-000000000002'::uuid end,
+  organization_id, project_id, id, current_date, 'Pier A', 12.5, 'm³', 'Historical work', 'completed'
+from public.work_activities where project_id = '53000000-0000-0000-0000-000000000001'
+  and name in ('Earthwork', 'Blasting');
+alter table public.work_logs enable trigger b_block_earlier_daily_work_insert;
 
 select set_config('request.jwt.claim.sub', '51000000-0000-0000-0000-000000000003', true);
 select set_config('request.jwt.claims', '{"sub":"51000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
@@ -178,21 +192,28 @@ select throws_ok(
   'new row violates row-level security policy for table "work_activities"',
   'employee cannot create activity configuration'
 );
-select lives_ok(
+select throws_ok(
   $$insert into public.work_logs (
-      id, organization_id, project_id, activity_id, record_date,
-      location, quantity, unit, description, status
-    ) select
-      '55000000-0000-0000-0000-000000000001',
-      organization_id, project_id, id, current_date,
-      'Pier A', 12.5, 'm³', 'Excavation completed', 'completed'
+      organization_id, project_id, activity_id, record_date, location, quantity, unit, description, status
+    ) select organization_id, project_id, id, current_date, 'Pier A', 12.5, 'm³', 'New excavation', 'completed'
     from public.work_activities where name = 'Earthwork'$$,
-  'employee can record Daily Work in an assigned project'
+  '23514',
+  'Earlier Daily Work is retired. Open Work Sheet to record current work.',
+  'an Employee with the legacy edit grant cannot create a work log'
+);
+select throws_ok(
+  $$insert into public.default_tracking_entries (organization_id, project_id, metric_id, record_date, definition, field_values)
+    values ('52000000-0000-0000-0000-000000000001', '53000000-0000-0000-0000-000000000001', 'work', current_date,
+      private.default_template_snapshot('53000000-0000-0000-0000-000000000001', 'work'),
+      jsonb_build_object('date', current_date, 'description', 'New configured work', 'status', 'Completed'))$$,
+  '23514',
+  'Earlier Daily Work is retired. Open Work Sheet to record current work.',
+  'an Employee with the legacy edit grant cannot create a versioned work entry'
 );
 select is(
   (select project_id from public.work_logs where id = '55000000-0000-0000-0000-000000000001'),
   '53000000-0000-0000-0000-000000000001'::uuid,
-  'new work stays in the selected project'
+  'the historical record remains in its original site'
 );
 select throws_ok(
   $$insert into public.work_logs (
@@ -204,52 +225,34 @@ select throws_ok(
       current_date, 'Unauthorized paving', 'started'
     )$$,
   '42501',
-  'new row violates row-level security policy for table "work_logs"',
-  'employee cannot record work in an unassigned project'
+  'Tracking entry permission is not available for this metric. Contact your company Super Admin.',
+  'the legacy grant cannot write to an unassigned project'
 );
 select throws_ok(
-  $$insert into public.work_logs (
-      organization_id, project_id, activity_id, record_date, description, status
-    ) select
-      '52000000-0000-0000-0000-000000000002',
-      project_id, id, current_date, 'Manipulated company', 'started'
-    from public.work_activities where name = 'Earthwork'$$,
-  '23503',
-  'insert or update on table "work_logs" violates foreign key constraint "work_logs_project_fk"',
-  'composite project ownership rejects a manipulated company ID'
+  $$update public.work_logs set organization_id = '52000000-0000-0000-0000-000000000002'
+    where id = '55000000-0000-0000-0000-000000000001'$$,
+  'P0001',
+  'A project record cannot be moved to another project.',
+  'historical records cannot be reassigned to another company'
 );
 select throws_ok(
-  $$insert into public.work_logs (
-      organization_id, project_id, activity_id, record_date, description, status
-    ) values (
-      '52000000-0000-0000-0000-000000000001',
-      '53000000-0000-0000-0000-000000000001',
-      '54000000-0000-0000-0000-000000000001',
-      current_date, 'Manipulated activity', 'started'
-    )$$,
+  $$update public.work_logs set activity_id = '54000000-0000-0000-0000-000000000001'
+    where id = '55000000-0000-0000-0000-000000000001'$$,
   '23503',
   'insert or update on table "work_logs" violates foreign key constraint "work_logs_activity_fk"',
-  'activity IDs cannot be reused across projects'
+  'historical activity IDs cannot be reassigned across projects'
 );
 select throws_ok(
-  $$insert into public.work_logs (
-      organization_id, project_id, activity_id, record_date, description, status
-    ) select organization_id, project_id, id, current_date, '   ', 'started'
-    from public.work_activities where name = 'Earthwork'$$,
+  $$update public.work_logs set description = '   ' where id = '55000000-0000-0000-0000-000000000001'$$,
   '23514',
   'new row for relation "work_logs" violates check constraint "work_logs_description_check"',
-  'database validation rejects a blank description'
+  'the historical description constraint is preserved'
 );
 select throws_ok(
-  $$insert into public.work_logs (
-      organization_id, project_id, activity_id, record_date,
-      quantity, description, status
-    ) select organization_id, project_id, id, current_date,
-      4, 'Missing unit', 'ongoing'
-    from public.work_activities where name = 'Earthwork'$$,
+  $$update public.work_logs set unit = null where id = '55000000-0000-0000-0000-000000000001'$$,
   '23514',
   'new row for relation "work_logs" violates check constraint "work_logs_unit_check"',
-  'database validation requires a unit for measured work'
+  'the historical quantity still requires a unit'
 );
 select lives_ok(
   $$update public.work_logs
@@ -266,9 +269,9 @@ select throws_ok(
   $$update public.work_logs
     set project_id = '53000000-0000-0000-0000-000000000002'
     where id = '55000000-0000-0000-0000-000000000001'$$,
-  'P0001',
-  'A project record cannot be moved to another project.',
-  'payload manipulation cannot move a work entry to another project'
+  '42501',
+  'Tracking entry permission is not available for this metric. Contact your company Super Admin.',
+  'a work entry cannot be moved to an unassigned project'
 );
 select lives_ok(
   $$delete from public.work_logs
@@ -281,16 +284,14 @@ select set_config('request.jwt.claim.sub', '51000000-0000-0000-0000-000000000001
 select set_config('request.jwt.claims', '{"sub":"51000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 set local role authenticated;
 
-select lives_ok(
+select throws_ok(
   $$insert into public.work_logs (
-      id, organization_id, project_id, activity_id, record_date,
-      description, status
-    ) select
-      '55000000-0000-0000-0000-000000000002',
-      organization_id, project_id, id, current_date,
-      'Blasting preparation', 'started'
+      organization_id, project_id, activity_id, record_date, description, status
+    ) select organization_id, project_id, id, current_date, 'New blasting', 'started'
     from public.work_activities where name = 'Blasting'$$,
-  'Super Admin can record work'
+  '23514',
+  'Earlier Daily Work is retired. Open Work Sheet to record current work.',
+  'Super Admin cannot create a work log after retirement'
 );
 select throws_ok(
   $$delete from public.work_activities where name = 'Blasting'$$,

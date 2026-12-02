@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { DateInput } from "./date-input";
+import { Suspense, useMemo, useState } from "react";
+import { useRegisterNavigation } from "./register-navigation";
 import { Camera, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { businessDay } from "@/lib/entry-edit-window";
@@ -14,11 +16,12 @@ import { useStore } from "./store";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
-import { Button, Field, Modal, PageHeading, SearchInput, Table, UnsavedChangesPrompt } from "./ui";
-import { CompactRecordPeriod } from "./compact-record-period";
-import { CompactRecordActions } from "./compact-record-actions";
+import { Button, Field, Modal, SearchInput, Table, UnsavedChangesPrompt } from "./ui";
+import { RegisterHeader, RegisterToolbar } from "./overview-header";
+import { RecordViewActions } from "./record-view-actions";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { useWorkLogTypes, type WorkLogType } from "./work-log-types";
+import { useReportEntryLink } from "./report-entry-link";
 import { WorkSheetPage } from "./work-sheet";
 import { DiaryPhotoGallery } from "./diary-photo-gallery";
 import { CloudMediaImage } from "./cloud-media";
@@ -54,7 +57,7 @@ function WorkLogPage({ projectId }: { projectId: string }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   return historyOpen ? <><button type="button" className="work-sheet-history-action" onClick={() => setHistoryOpen(false)}>← Work Sheet</button>
     <LegacyWorkLogPage projectId={projectId} /></> :
-    <WorkSheetPage projectId={projectId} onOpenHistory={() => setHistoryOpen(true)} />;
+    <Suspense fallback={<p role="status">Loading Work Sheet…</p>}><WorkSheetPage projectId={projectId} onOpenHistory={() => setHistoryOpen(true)} /></Suspense>;
 }
 
 function LegacyWorkLogPage({ projectId }: { projectId: string }) {
@@ -72,24 +75,20 @@ function LegacyWorkLogPage({ projectId }: { projectId: string }) {
   const visible = sheets.filter(sheet =>
     (!query || sheet.lines.some(line => [line.values.description, line.values.unit, line.values.remarks]
       .some(value => (value ?? "").toLocaleLowerCase().includes(query.toLocaleLowerCase())))));
-  const actions = (sheet: WorkSheet) => <CompactRecordActions
-    name={`${config.name} for ${displayDate(sheet.date)}`} record={sheet.lines[0]}
-    onView={() => setView(sheet)} onEdit={canEdit ? () => setEditing(sheet) : undefined} />;
   return <div className="work-records-page work-log-page">
-    <PageHeading title="Earlier dated sheets" description="Saved BOQ sheets retain their original descriptions, quantities, units and remarks." />
+    <RegisterHeader title="Earlier dated sheets" description="Saved BOQ sheets retain their original descriptions, quantities, units and remarks." dateControl={null} />
+    <RegisterToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="Search earlier sheets" />} />
     {error && <p className="form-error" role="alert">{error}</p>}
-    <div className="work-record-filters"><SearchInput value={query} onChange={setQuery} placeholder="Search earlier sheets" /></div>
-    <Table className="work-records-table" rows={visible} empty={loading ? "Loading earlier sheets…" : "No earlier dated sheets."}
+    <Table register key={query} className="work-records-table" rows={visible} empty={loading ? "Loading earlier sheets…" : "No earlier dated sheets."}
+      rowView={{ label: sheet => `View ${config.name} for ${displayDate(sheet.date)}`, open: setView }}
       columns={[
         { title: "Date", render: sheet => displayDate(sheet.date) },
         { title: "Work items", render: sheet => <span className="work-preview">{sheet.lines.map(line => line.values.description).join(" · ")}</span> },
-        { title: "Actions", render: actions },
-      ]}
-      mobileCard={sheet => <div className="work-record-card"><strong>{displayDate(sheet.date)}</strong>
-        <p>{sheet.lines.map(line => line.values.description).join(" · ")}</p>{actions(sheet)}</div>} />
+      ]} />
     {view && <Modal open title={`${config.name} · ${displayDate(view.date)}`} description="Saved work sheet." className="work-entry-modal" onClose={() => setView(null)}>
       <WorkBoqSheet lines={view.lines} />
-      <div className="form-actions"><Button variant="secondary" onClick={() => setView(null)}>Close</Button></div>
+      <RecordViewActions record={view.lines[0]} onClose={() => setView(null)}
+        onEdit={canEdit ? () => { setEditing(view); setView(null); } : undefined} />
     </Modal>}
     {editing && <WorkLogForm key={editing === "new" ? `new:${projectId}` : `edit:${editing.date}`}
       projectId={projectId} entries={entries} types={types} sheet={editing === "new" ? undefined : editing}
@@ -99,11 +98,11 @@ function LegacyWorkLogPage({ projectId }: { projectId: string }) {
 }
 
 function WorkBoqSheet({ lines }: { lines: VersionedTrackingEntry[] }) {
-  return <><div className="work-boq-scroll"><table className="work-boq-table">
-    <thead><tr><th scope="col">S.No.</th><th scope="col">Description of work</th><th scope="col">Quantity</th><th scope="col">Remarks</th></tr></thead>
-    <tbody>{lines.map((line, index) => <tr key={line.id}><td>{index + 1}</td>
+  return <><div className="work-boq-scroll"><table className="workspace-table work-boq-table">
+    <thead><tr><th scope="col">S.No.</th><th scope="col">Description of work</th><th scope="col" className="numeric-column">Quantity</th><th scope="col">Remarks</th></tr></thead>
+    <tbody>{lines.map((line, index) => <tr key={line.id}><td data-table-column="serial">{index + 1}</td>
       <td>{line.values.description || "—"}</td>
-      <td>{line.values.quantity !== undefined && line.values.quantity !== "" ? `${line.values.quantity} ${line.values.unit ?? ""}` : "—"}</td>
+      <td className="numeric-column">{line.values.quantity !== undefined && line.values.quantity !== "" ? `${line.values.quantity} ${line.values.unit ?? ""}` : "—"}</td>
       <td>{line.values.remarks || "—"}</td></tr>)}</tbody>
   </table></div>{lines.map((line, index) => !!defaultExtraParameters(line.definition).length &&
     <dl className="details work-boq-extras" key={line.id}><div><dt>Work item</dt><dd>{index + 1} · {line.values.description}</dd></div>
@@ -160,17 +159,15 @@ function WorkLogForm({ projectId, entries, types, sheet, onClose, onViewExisting
     description="Record quantities against configured work types for one date." onClose={onClose}>
     <form className="record-form work-entry-form" onSubmit={save}>
       <EntryWindowNotice record={sheet?.lines[0]} date={date} />
-      <Field label="Date" required><input type="date" value={date} required readOnly={!!sheet}
-        {...(sheet ? {} : entryWindow.dateProps)} onChange={event => {
-          const next = event.target.value; setDate(next); setDrafts(draftsFor(next, entries, types)); setError("");
-        }} /></Field>
+      <Field label="Date" required><DateInput value={date} required {...entryWindow.dateProps} readOnly={!!sheet || entryWindow.dateProps.readOnly}
+        onChange={next => { setDate(next); setDrafts(draftsFor(next, entries, types)); setError(""); }} /></Field>
       {existing && <div className="info-note" role="alert"><p>A work sheet already exists for {displayDate(date)}.</p>
         <Button type="button" variant="secondary" onClick={() => onViewExisting(existing)}>View existing sheet</Button>
         {!entryWindow.locked && !entryWindow.isDateLocked(date) && <Button type="button" variant="secondary" onClick={() => onEditExisting(existing)}>Edit existing sheet</Button>}
       </div>}
-      <div className="work-boq-scroll"><table className="work-boq-table">
+      <div className="work-boq-scroll"><table className="workspace-table work-boq-table">
         <thead><tr><th scope="col">S.No.</th><th scope="col">Description of work</th><th scope="col">Quantity</th><th scope="col">Remarks</th></tr></thead>
-        <tbody>{drafts.map((row, index) => <tr key={row.key}><td>{index + 1}</td>
+        <tbody>{drafts.map((row, index) => <tr key={row.key}><td data-table-column="serial">{index + 1}</td>
           <td>{row.values.description}{row.saved && <small className="work-boq-history">Saved</small>}</td>
           <td><div className="work-boq-quantity"><input type="number" step="any" value={row.values.quantity ?? ""}
             aria-label={`Quantity for ${row.values.description}`}
@@ -201,63 +198,68 @@ function WorkLogForm({ projectId, entries, types, sheet, onClose, onViewExisting
 }
 
 function WorkDiaryPage({ projectId }: { projectId: string }) {
-  const { db, role, readOnly, trackingMetricIds } = useStore();
+  const { db, role, readOnly, trackingMetricIds, deleteOperationalRecord } = useStore();
+  const request = useReportEntryLink(projectId);
   const config = defaultMetricConfiguration(db, projectId, "daily-work-notes");
   const { from, to, minimumDate } = useReportingPeriod();
-  const [query, setQuery] = useState("");
+  const { search: query, setSearch: setQuery, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId);
   const [editing, setEditing] = useState<VersionedTrackingEntry | "new" | null>(null);
-  const [view, setView] = useState<VersionedTrackingEntry | null>(null);
   const writable = !readOnly && canWrite(role, "workLogs") &&
     (trackingMetricIds === null || trackingMetricIds.includes("daily-work-notes"));
   const entries = useMemo(() => db.defaultTrackingEntries.filter(row => row.projectId === projectId && row.metricId === "daily-work-notes"),
     [db.defaultTrackingEntries, projectId]);
+  const view = entries.find(row => row.id === detailId && (!minimumDate || row.date >= minimumDate));
+  const filters = `${from}:${to}:${query}`;
   const periodEntries = entries.filter(row => inRange(row.date, from, to));
   const visible = periodEntries.filter(row => !query ||
     [row.values.works, row.values.remarks].some(value => (value ?? "").toLocaleLowerCase().includes(query.toLocaleLowerCase())))
-    .toSorted((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
-  const actions = (row: VersionedTrackingEntry) => <CompactRecordActions
-    name={`Work Diary for ${displayDate(row.date)}`} record={row}
-    onView={() => setView(row)} onEdit={writable ? () => setEditing(row) : undefined} />;
-  return <div className="work-records-page">
-    <PageHeading title={config.name} description={config.description}
-      action={writable ? <Button onClick={() => setEditing("new")}><Plus size={16} />Add daily note</Button> : undefined} />
-    <div className="work-record-filters"><SearchInput value={query} onChange={setQuery} placeholder="Search daily notes" /><CompactRecordPeriod /></div>
-    <Table className="work-records-table" rows={visible} empty="No daily notes for this period."
+    .toSorted((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+  const addNote = writable ? <Button onClick={() => setEditing("new")}><Plus size={16} />Add daily note</Button> : undefined;
+  return <div className="work-records-page work-diary-page">
+    <RegisterHeader title={config.name} description={config.description} />
+    <RegisterToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="Search daily notes" />}
+      action={addNote} />
+    {detailId && !view && <p className="info-note" role="status">
+      This diary entry is unavailable. <button className="text-link" type="button" onClick={closeDetail}>Dismiss</button>
+    </p>}
+    <Table key={filters} className="work-diary-table work-value-table" rows={visible} empty="No daily notes for this period."
+      showAdditionalFields={false}
+      rowView={{ label: row => `View Work Diary for ${displayDate(row.date)}`, open: entry => openDetail(entry.id) }}
       recordList={{ totalCount: viewableRecordCount(entries, minimumDate), periodCount: periodEntries.length,
-        onClear: () => setQuery(""), onChangePeriod: openReportingPeriodSelector }}
-      action={writable ? <Button onClick={() => setEditing("new")}>Add daily note</Button> : undefined}
+        history: { scope, filters }, onClear: () => setQuery(""), onChangePeriod: openReportingPeriodSelector }}
+      action={addNote}
       columns={[
+        { title: "Sl. No.", className: "work-serial", render: (_row, index) => index + 1 },
         { title: "Date", render: row => displayDate(row.date) },
-        { title: "Works executed", render: row => <span className="work-preview">{workLines(row).slice(0, 2).join(" · ") || "—"}</span> },
-        { title: "Photos", render: row => row.diaryPhotos?.length ? `${row.diaryPhotos.length} photo${row.diaryPhotos.length === 1 ? "" : "s"}` : "—" },
-        { title: "Actions", render: actions },
-      ]}
-      mobileCard={row => <div className="work-record-card"><strong>{displayDate(row.date)}</strong>
-        <p>{workLines(row).slice(0, 2).join(" · ")}</p>
-        {!!row.diaryPhotos?.length && <small>{row.diaryPhotos.length} photo{row.diaryPhotos.length === 1 ? "" : "s"}</small>}
-        {actions(row)}</div>} />
-    {view && <Modal open title={`Work Diary · ${displayDate(view.date)}`} description="Saved record details." onClose={() => setView(null)}>
+        { title: "Works executed", render: row => workLines(row).join(" · ") || "—" },
+        { title: "Photos", className: "table-secondary", render: row => row.diaryPhotos?.length ? `${row.diaryPhotos.length} photo${row.diaryPhotos.length === 1 ? "" : "s"}` : "—" },
+      ]} />
+    {view && <Modal open title={`Work Diary · ${displayDate(view.date)}`} description="Saved record details." onClose={closeDetail}>
       <dl className="details"><div><dt>Date</dt><dd>{displayDate(view.date)}</dd></div>
         <div><dt>Works executed</dt><dd><ol className="work-note-lines">{workLines(view).map((line, i) => <li key={i}>{line}</li>)}</ol></dd></div>
         <div><dt>General remarks</dt><dd>{view.values.remarks || "—"}</dd></div>
         {!!view.diaryPhotos?.length && <div><dt>Photos of work done</dt><dd><DiaryPhotoGallery photos={view.diaryPhotos} /></dd></div>}
         {defaultExtraParameters(view.definition).map(field => <div key={field.id}><dt>{field.name}{field.unit ? ` (${field.unit})` : ""}</dt><dd>{view.values[field.id] || "—"}</dd></div>)}
-      </dl><div className="form-actions"><Button variant="secondary" onClick={() => setView(null)}>Close</Button></div>
+      </dl><RecordViewActions record={view} onClose={closeDetail}
+        onEdit={writable ? () => { setEditing(view); closeDetail(); } : undefined}
+        deleteTitle={`Delete Work Diary entry on ${displayDate(view.date)}?`}
+        onDelete={writable ? () => deleteOperationalRecord("defaultTrackingEntries", view.id) : undefined} />
     </Modal>}
-    {editing && <WorkDiaryForm key={editing === "new" ? `new:${projectId}` : editing.id}
-      projectId={projectId} entries={entries} record={editing === "new" ? undefined : editing}
-      onOpenExisting={existing => { setEditing(null); setView(existing); }} onClose={() => setEditing(null)} />}
+    {writable && (editing || request.date) && <WorkDiaryForm key={editing && editing !== "new" ? editing.id : `new:${projectId}`}
+      projectId={projectId} entries={entries} record={editing && editing !== "new" ? editing : undefined} initialDate={request.date ?? undefined}
+      onOpenExisting={existing => { setEditing(null); request.dismiss(); openDetail(existing.id); }}
+      onClose={() => { setEditing(null); request.dismiss(); }} />}
   </div>;
 }
 
-function WorkDiaryForm({ projectId, entries, record, onClose, onOpenExisting }: {
-  projectId: string; entries: VersionedTrackingEntry[]; record?: VersionedTrackingEntry;
+function WorkDiaryForm({ projectId, entries, record, initialDate, onClose, onOpenExisting }: {
+  projectId: string; entries: VersionedTrackingEntry[]; record?: VersionedTrackingEntry; initialDate?: string;
   onClose: () => void; onOpenExisting: (entry: VersionedTrackingEntry) => void;
 }) {
   const { db, saveOperationalRecord } = useStore();
   const definition = record?.definition ?? defaultMetricConfiguration(db, projectId, "daily-work-notes");
   const entryWindow = useEntryWindow(record);
-  const [date, setDate] = useState(record?.date ?? businessDay());
+  const [date, setDate] = useState(record?.date ?? initialDate ?? businessDay());
   const [lines, setLines] = useState<string[]>(record ? workLines(record) : [""]);
   const [remarks, setRemarks] = useState(record?.values.remarks ?? "");
   const [photos, setPhotos] = useState(record?.diaryPhotos ?? []);
@@ -335,7 +337,7 @@ function WorkDiaryForm({ projectId, entries, record, onClose, onOpenExisting }: 
     description="Record the works completed on this date.">
     <form className="record-form work-entry-form" onSubmit={save}>
       <EntryWindowNotice record={record} date={date} />
-      <Field label="Date" required><input type="date" value={date} required {...entryWindow.dateProps} onChange={event => setDate(event.target.value)} /></Field>
+      <Field label="Date" required><DateInput value={date} required {...entryWindow.dateProps} onChange={setDate} /></Field>
       <div className="work-entry-lines"><strong>Works executed</strong>
         {lines.map((line, index) => <div className="work-entry-line" key={index}>
           <Field label={`Work ${index + 1}`} required><textarea value={line} required maxLength={2000}

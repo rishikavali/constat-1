@@ -1,4 +1,6 @@
 import type { RecordFor } from "@/lib/models";
+import { isEmbeddedBillPdf, isPrivateBillPdf, pdfMime, validateBillPdf } from "@/lib/expense-bill";
+import { preparePhoto } from "@/lib/images";
 import { createClient } from "./client";
 import type { CloudCollection } from "./operations";
 
@@ -6,6 +8,8 @@ export const PRIVATE_MEDIA_BUCKET = "constat-private-media";
 export const PRIVATE_DIARY_BUCKET = "constat-work-diary-photos";
 const CLEANUP_KEY = "constat.pending-media-cleanup.v1";
 const mediaCollections = ["diesel", "accounts", "issues"] as const;
+const embeddedPhotoPrefix = /^data:(image\/(?:jpeg|png|webp));base64,/;
+const maxEmbeddedBytes = 1024 * 1024;
 type MediaCollection = (typeof mediaCollections)[number];
 const mediaPathPattern =
   /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/(diesel|accounts|issues|diary)\/[0-9a-f-]{36}\/[A-Za-z0-9_-]+\.jpg$/i;
@@ -21,11 +25,11 @@ export function isMediaCollection(
 }
 
 export function isEmbeddedPhoto(value: string) {
-  return value.startsWith("data:image/");
+  return embeddedPhotoPrefix.test(value);
 }
 
 export function isPrivateMediaPath(value: string) {
-  return mediaPathPattern.test(value);
+  return mediaPathPattern.test(value) || isPrivateBillPdf(value);
 }
 
 export function mediaPathBelongsToRecord(
@@ -42,11 +46,7 @@ export function mediaPathBelongsToRecord(
 }
 
 export function mediaPaths(record: MediaRecord) {
-  if ("billPhoto" in record)
-    return [record.photo, record.billPhoto].filter(
-      (value) => value && !isEmbeddedPhoto(value),
-    );
-  return record.photo && !isEmbeddedPhoto(record.photo) ? [record.photo] : [];
+  return ("billPhoto" in record ? [record.photo, record.billPhoto] : [record.photo]).filter(isPrivateMediaPath);
 }
 
 export function versionedMediaRecord(
@@ -67,14 +67,36 @@ export function versionedMediaRecord(
   } as MediaRecord;
 }
 
-function dataUrlToBlob(value: string) {
+function dataUrlToBlob(value: string, type: string) {
   const separator = value.indexOf(",");
   if (separator < 0) throw new Error("The selected photo is invalid.");
+  if (value.length - separator - 1 > 4 * Math.ceil(maxEmbeddedBytes / 3))
+    throw new Error("The selected attachment is too large.");
   const bytes = atob(value.slice(separator + 1));
+  if (!bytes.length) throw new Error("The selected attachment is empty.");
+  if (bytes.length > maxEmbeddedBytes) throw new Error("The selected attachment is too large.");
   const buffer = new Uint8Array(bytes.length);
   for (let index = 0; index < bytes.length; index++)
     buffer[index] = bytes.charCodeAt(index);
-  return new Blob([buffer], { type: "image/jpeg" });
+  return new Blob([buffer], { type });
+}
+
+async function jpegPhotoBlob(value: string) {
+  const type = embeddedPhotoPrefix.exec(value)?.[1];
+  if (!type) throw new Error("Choose a supported photo.");
+  const photo = dataUrlToBlob(value, type);
+  const header = new Uint8Array(await photo.slice(0, 12).arrayBuffer());
+  const jpeg = header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
+  const png = [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => header[index] === byte);
+  const webp = [82, 73, 70, 70].every((byte, index) => header[index] === byte)
+    && [87, 69, 66, 80].every((byte, index) => header[index + 8] === byte);
+  const matchesType = (type === "image/jpeg" && jpeg)
+    || (type === "image/png" && png)
+    || (type === "image/webp" && webp);
+  if (!matchesType)
+    throw new Error("The selected photo format does not match its type.");
+  if (type === "image/jpeg") return photo;
+  return dataUrlToBlob(await preparePhoto(new File([photo], "photo", { type })), "image/jpeg");
 }
 
 function readCleanupQueue(organizationId?: string, projectId?: string) {
@@ -161,13 +183,13 @@ export async function retryPendingMediaCleanup(
   writeCleanupQueue(allQueued.filter(path => !removed.has(path)));
 }
 
-export async function uploadRecordMedia(
+export async function uploadRecordMedia<T extends Pick<MediaRecord, "id" | "projectId" | "photo"> & { billPhoto?: string }>(
   supabase: Client,
   collection: MediaCollection,
-  record: MediaRecord,
+  record: T,
   organizationId: string,
 ) {
-  const next = { ...record } as MediaRecord;
+  const next = { ...record };
   const uploaded: string[] = [];
   const fields = collection === "diesel" ? ["photo", "billPhoto"] : ["photo"];
   try {
@@ -175,8 +197,16 @@ export async function uploadRecordMedia(
       const value = String(
         (next as unknown as Record<string, unknown>)[field] ?? "",
       );
-      if (!value || !isEmbeddedPhoto(value)) continue;
-      const path = `${organizationId}/${record.projectId}/${collection}/${record.id}/${field}-${crypto.randomUUID()}.jpg`;
+      const pdf = collection === "accounts" && isEmbeddedBillPdf(value);
+      if (!pdf && !isEmbeddedPhoto(value)) {
+        if (value.startsWith("data:")) throw new Error("Choose a supported attachment.");
+        continue;
+      }
+      const extension = pdf ? "pdf" : "jpg";
+      const contentType = pdf ? pdfMime : "image/jpeg";
+      const file = pdf ? dataUrlToBlob(value, contentType) : await jpegPhotoBlob(value);
+      if (pdf) await validateBillPdf(file);
+      const path = `${organizationId}/${record.projectId}/${collection}/${record.id}/${field}-${crypto.randomUUID()}.${extension}`;
       if (
         !mediaPathBelongsToRecord(
           path,
@@ -186,11 +216,11 @@ export async function uploadRecordMedia(
           record.id,
         )
       )
-        throw new Error("The photo path could not be scoped to this record.");
+        throw new Error("The attachment path could not be scoped to this record.");
       const result = await supabase.storage
         .from(PRIVATE_MEDIA_BUCKET)
-        .upload(path, dataUrlToBlob(value), {
-          contentType: "image/jpeg",
+        .upload(path, file, {
+          contentType,
           cacheControl: "0",
           upsert: false,
         });
@@ -218,6 +248,7 @@ export async function uploadDiaryMedia(
     for (let index = 0; index < photos.length; index++) {
       const photo = photos[index];
       if (!isEmbeddedPhoto(photo.path)) {
+        if (photo.path.startsWith("data:")) throw new Error("Choose a supported photo.");
         next.push(photo);
         continue;
       }
@@ -225,7 +256,7 @@ export async function uploadDiaryMedia(
       if (!mediaPathBelongsToRecord(path, organizationId, projectId, "diary", recordId))
         throw new Error("The diary photo path is invalid.");
       const result = await supabase.storage.from(PRIVATE_DIARY_BUCKET)
-        .upload(path, dataUrlToBlob(photo.path), { contentType: "image/jpeg", cacheControl: "0", upsert: false });
+        .upload(path, await jpegPhotoBlob(photo.path), { contentType: "image/jpeg", cacheControl: "0", upsert: false });
       if (result.error) throw new Error(`Photo ${index + 1} could not upload: ${result.error.message}. Retry saving this photo.`);
       uploaded.push(path);
       next.push({ ...photo, path });
@@ -239,11 +270,14 @@ export async function uploadDiaryMedia(
 
 export async function downloadPrivateMedia(supabase: Client, path: string) {
   if (!isPrivateMediaPath(path))
-    throw new Error("The private photo path is invalid.");
+    throw new Error("The private attachment path is invalid.");
   const result = await supabase.storage
     .from(bucketForPath(path))
     .download(path, { cacheNonce: crypto.randomUUID() }, { cache: "no-store" });
   if (result.error) throw result.error;
-  if (!result.data) throw new Error("The private photo is unavailable.");
-  return result.data;
+  if (!result.data?.size) throw new Error("The private attachment is unavailable.");
+  const pdf = isPrivateBillPdf(path);
+  if (pdf) await validateBillPdf(result.data);
+  // Storage can send an octet-stream. A typed local URL opens the correct viewer.
+  return result.data.slice(0, result.data.size, pdf ? pdfMime : "image/jpeg");
 }

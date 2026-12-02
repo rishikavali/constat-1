@@ -1,5 +1,7 @@
+import { setReportingPreset } from "./helpers";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import type { Database } from "../../src/lib/models";
 
 const cementCatalog = JSON.parse(readFileSync("src/lib/default-tracking-catalog.json", "utf8")).cement;
 
@@ -9,71 +11,114 @@ async function demo(page: import("@playwright/test").Page) {
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
+test("material registers show both transaction types and number paginated results", async ({ page }) => {
+  await demo(page);
+  await page.evaluate(() => {
+    const key = "constat.database.v1";
+    const db: Database = JSON.parse(localStorage.getItem(key)!);
+    const projectId = db.projects[0].id;
+    const example = db.transactions.find(row => row.projectId === projectId)!;
+    db.transactions = db.transactions.filter(row => row.projectId !== projectId);
+    for (const material of ["Steel", "Cement", "Fine Aggregate", "Coarse Aggregate"] as const) {
+      const count = material === "Steel" ? 18 : 2;
+      for (let index = 0; index < count; index++) {
+        db.transactions.push({ ...example, id: `qa-${material}-${index}`, material,
+          type: index % 2 === 0 ? "Received" : "Consumed", quantity: index % 2 === 0 ? index + 30 : 1 });
+      }
+    }
+    localStorage.setItem(key, JSON.stringify(db));
+  });
+  for (const path of ["/steel", "/cement", "/fine-aggregate", "/coarse-aggregate", "/materials"]) {
+    await page.goto(`${path}?type=Consumed`);
+    await setReportingPreset(page, "All time");
+    const table = page.locator(".record-table-frame");
+    const rows = table.locator("tbody tr");
+    await expect(page.getByRole("combobox", { name: "Filter type" })).toHaveCount(0);
+    await expect(rows.filter({ hasText: "Received" }).first()).toBeVisible();
+    await expect(rows.filter({ hasText: "Consumed" }).first()).toBeVisible();
+    if (path !== "/steel") continue;
+    const footer = table.locator(":scope > .pagination");
+    await expect(footer).toContainText("1–15 of 18 records");
+    await footer.getByRole("button", { name: "Next page" }).click();
+    await expect(rows.locator("[data-table-column=serial]")).toHaveText(["16", "17", "18"]);
+    await expect(footer).toContainText("16–18 of 18 records");
+    await page.getByRole("textbox", { name: "Search steel…" }).fill("Received");
+    await expect(rows).toHaveCount(9);
+    await expect(rows.first().locator("[data-table-column=serial]")).toHaveText("1");
+    await expect(footer.locator(":scope > span")).toHaveText("9 records");
+    await expect(footer.getByRole("button", { name: "Next page" })).toHaveCount(0);
+  }
+});
+
 test("mobile tracking directories expose records and actions without clipping", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await demo(page);
 
   for (const [path, heading] of [
-    ["/machinery", "Machinery"],
-    ["/employees", "Technical Employees"],
+    ["/machinery", "Machines"],
+    ["/employees", "Employees"],
     ["/labour", "Labour Count / Day"],
     ["/fine-aggregate", "Fine Aggregate"],
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
-    await expect(page.locator(".compact-record-cards .compact-record-card").first()).toBeVisible();
-    await expect(page.locator(".compact-record-card .compact-record-view").first()).toBeVisible();
-    await expect(page.locator(".compact-record-card .compact-record-more").first()).toBeVisible();
+    const first = page.locator(".record-table-frame tbody tr").first();
+    await expect(first).toBeVisible();
+    await expect(first.getByRole("button", { name: /^View / })).toBeVisible();
+    await expect(first.getByRole("button", { name: /^Actions for / })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 
   await page.goto("/non-technical-employees");
-  await expect(page.getByRole("heading", { name: "No entries yet." })).toBeVisible();
+  await expect(page).toHaveURL(/\/employees\?category=non-technical$/);
+  await expect(page.getByRole("region", { name: "Non-technical employees", exact: true })
+    .getByRole("button", { name: "View Vijay Singh" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Technical employees", exact: true })).toContainText("This category is outside the selected filter.");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto("/fine-aggregate");
 
-  await expect(page.getByRole("heading", { name: "Selected period" })).toBeVisible();
-  await page.getByRole("combobox", { name: "Date range" }).selectOption({ label: "All time" });
-  await expect(page.locator(".compact-record-card")).toHaveCount(2);
-  await page.getByRole("textbox", { name: "Search fine aggregate…" }).fill("no-such-record");
+  await setReportingPreset(page, "All time");
+  await expect(page.getByRole("button", { name: "Date range: All time" })).toBeVisible();
+  const table = page.locator(".record-table-frame");
+  await expect(table.locator("tbody tr")).toHaveCount(2);
+  await expect(page.getByRole("combobox", { name: "Filter type" })).toHaveCount(0);
+  await expect(table.getByRole("columnheader")).toHaveText(["Sl. No.", "Date", "Type", "Quantity", "Unit"]);
+  const search = page.getByRole("textbox", { name: "Search fine aggregate…" });
+  await search.fill("no-such-record");
   await expect(page.getByRole("heading", { name: "No matching records" })).toBeVisible();
-  await page.getByRole("textbox", { name: "Search fine aggregate…" }).fill("");
-  await page.getByRole("combobox", { name: "Filter type" }).selectOption({ label: "Received" });
-  await expect(page.locator(".compact-record-card")).toHaveCount(1);
-  await page.getByRole("combobox", { name: "Filter type" }).selectOption({ label: "All transactions" });
-  await page.locator(".compact-record-card-heading strong").first().evaluate((title) => {
-    title.textContent = "Fine Aggregate with a very long custom display name that must wrap inside the mobile record card";
-  });
+  await search.fill("Received");
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await expect(table.locator("td:nth-child(3)")).toHaveText("Received");
+  await search.clear();
+  await expect(table.locator("tbody tr")).toHaveCount(2);
+  await expect(table.locator("td:nth-child(3)").filter({ hasText: "Consumed" })).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole("button", { name: /View fine aggregate entry/ }).first().click();
-  await expect(page.getByRole("dialog")).toContainText("Fine Aggregate");
-  await page.getByRole("button", { name: "Close" }).click();
-  await page.getByRole("button", { name: /Actions for fine aggregate entry/ }).first().click();
-  await page.getByRole("menuitem", { name: "Edit" }).click();
-  await expect(page.getByRole("dialog")).toContainText("Edit Fine Aggregate Entry");
-  await page.getByRole("button", { name: "Close" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).pointerEvents)).toBe("auto");
-  await page.getByRole("button", { name: /Actions for fine aggregate entry/ }).first().click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
-  await expect(page.getByRole("alertdialog")).toContainText("permanently removed");
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await table.locator("tbody tr").first().getByRole("button", { name: /View fine aggregate entry/ }).press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Fine Aggregate");
+  const actions = dialog.locator(".record-view-actions");
+  await expect(actions.getByRole("button", { name: "Edit record" })).toBeVisible();
+  await actions.getByRole("button", { name: "Delete record" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("permanently removes");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+  await actions.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(table.locator("tbody tr")).toHaveCount(2);
 });
 
 test("Machine, Employee and Labour dialogs keep their actual inputs and validation", async ({ page }) => {
   await demo(page);
   await page.goto("/machinery");
-  await page.getByRole("button", { name: "Add Machine" }).first().click();
+  await page.getByRole("button", { name: "Add machine" }).first().click();
   let dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("textbox", { name: "Machine type *" })).toBeVisible();
   await expect(dialog.getByRole("textbox", { name: "Notes" })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Save record" }).click();
+  await dialog.getByRole("button", { name: "Save machine" }).click();
   await expect(dialog.getByRole("alert").first()).toBeVisible();
   await dialog.getByRole("button", { name: "Close" }).click();
 
-  for (const path of ["/employees", "/non-technical-employees"]) {
-    await page.goto(path);
-    await page.getByRole("button", { name: "Add Employee" }).first().click();
+  await page.goto("/employees");
+  for (const action of ["Add technical employee", "Add non-technical employee"]) {
+    await page.getByRole("button", { name: action, exact: true }).click();
     dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("textbox", { name: "Designation *" })).toBeVisible();
     await expect(dialog.getByRole("textbox", { name: "Notes" })).toHaveCount(0);
@@ -81,9 +126,9 @@ test("Machine, Employee and Labour dialogs keep their actual inputs and validati
   }
 
   await page.goto("/labour");
-  await page.getByRole("button", { name: "Add Labour Count / Day" }).first().click();
+  await page.getByRole("button", { name: "Record labour count" }).first().click();
   dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("textbox", { name: "Date *" })).toBeVisible();
+  await expect(dialog.getByRole("textbox", { name: "Date", exact: true })).toBeVisible();
   await expect(dialog.getByRole("spinbutton", { name: "Labourers present *" })).toBeVisible();
   await expect(dialog.getByRole("textbox", { name: "Notes" })).toBeVisible();
   await dialog.getByRole("button", { name: "Save record" }).click();
@@ -117,9 +162,9 @@ test("configured material history keeps units separate and hides receipt fields 
   await expect(page.getByRole("heading", { name: "Stock by recorded unit" })).toBeVisible();
   await expect(page.getByText(/bags available/)).toBeVisible();
   await expect(page.getByText("10 kg available", { exact: false })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Selected period" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Date range:/ })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Configuration" })).toHaveCount(0);
-  await expect(page.locator(".compact-record-cards").first()).not.toContainText(/Version \d+/);
+  await expect(page.locator(".record-table-frame").first()).not.toContainText(/Version \d+/);
   await expect(page.getByText(/Configuration version/)).toHaveCount(0);
   await page.getByRole("button", { name: "Add entry" }).click();
   const dialog = page.getByRole("dialog");
@@ -136,19 +181,25 @@ test("material forms retain Received and Consumed fields with compact desktop ro
   await page.getByRole("button", { name: "Add Fine Aggregate Entry" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("textbox", { name: "Supplier" })).toBeVisible();
-  await expect(dialog).toContainText("Available stock: 45 m³");
-  const positions = await dialog.locator(".entry-field-type, .entry-field-quantity, .entry-field-date, .entry-field-supplier, .entry-field-reference, .entry-field-vehicle").evaluateAll((fields) => fields.map((field) => ({ top: field.getBoundingClientRect().top, width: field.getBoundingClientRect().width })));
-  expect(positions).toHaveLength(6);
-  expect(Math.abs(positions[0].top - positions[1].top)).toBeLessThan(2);
-  expect(Math.abs(positions[2].top - positions[3].top)).toBeLessThan(2);
-  expect(Math.abs(positions[4].top - positions[5].top)).toBeLessThan(2);
+  await expect(dialog).toContainText("Available: 45 m³");
+  await expect(dialog.getByRole("textbox", { name: "Notes (optional)" })).toBeVisible();
+  const top = await dialog.locator(".entry-field-date, .entry-field-type, .entry-field-quantity").evaluateAll(fields =>
+    fields.map(field => Math.round(field.getBoundingClientRect().top)));
+  expect(top).toHaveLength(3);
+  expect(new Set(top).size).toBe(1);
+  const receipt = await dialog.locator(".entry-field-supplier, .entry-field-reference").evaluateAll(fields =>
+    fields.map(field => Math.round(field.getBoundingClientRect().top)));
+  expect(receipt).toEqual([receipt[0], receipt[0]]);
+  expect(receipt[0]).toBeGreaterThan(top[0]);
 
   await dialog.getByRole("combobox", { name: "Transaction type *" }).selectOption({ label: "Consumed" });
   await expect(dialog.getByRole("textbox", { name: "Supplier" })).toHaveCount(0);
   await expect(dialog.getByRole("textbox", { name: "Invoice / challan / reference" })).toHaveCount(0);
   await expect(dialog.getByRole("textbox", { name: "Vehicle number" })).toHaveCount(0);
-  const width = await dialog.locator(".entry-field-date").evaluate((field) => ({ date: field.getBoundingClientRect().width, grid: field.parentElement!.getBoundingClientRect().width }));
-  expect(width.date).toBeGreaterThan(width.grid * 0.9);
+  const consumed = await dialog.locator(".entry-field-date, .entry-field-type, .entry-field-quantity").evaluateAll(fields =>
+    fields.map(field => Math.round(field.getBoundingClientRect().top)));
+  expect(consumed).toHaveLength(3);
+  expect(new Set(consumed).size).toBe(1);
   await dialog.getByRole("button", { name: "Save record" }).click();
   await expect(dialog.getByRole("alert")).toBeVisible();
 });
@@ -170,6 +221,8 @@ test("a record page opens with its header and site context after scrolled naviga
   await demo(page);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("button", { name: "Expand Workforce" }).click();
   await page.getByRole("link", { name: "Labour Count / Day" }).click();
   await expect(page).toHaveURL(/\/labour$/);
   await expect.poll(() => page.evaluate(() => {

@@ -89,7 +89,7 @@ export function usePaymentMethod(company: string, project: string, enabled: bool
   return { details, error, busy, start, refresh, closePrevious };
 }
 
-export function PaymentMethod({ controller }: { controller: ReturnType<typeof usePaymentMethod> }) {
+export function PaymentMethod({ controller, showRefresh = true }: { controller: ReturnType<typeof usePaymentMethod>; showRefresh?: boolean }) {
   const handoff = useExternalDialogHandoff();
   const { details, busy, error } = controller;
   const unresolved = ["open", "pending", "review"].includes(details?.result || "");
@@ -105,7 +105,7 @@ export function PaymentMethod({ controller }: { controller: ReturnType<typeof us
     {!details && !error && <p role="status">Checking payment method…</p>}
     <div className="site-row-actions">
       <Button type="button" variant="secondary" disabled={busy || !details || !!details.restriction || unresolved} onClick={() => void controller.start(handoff)}>Change payment method</Button>
-      {(error || unresolved || details?.restriction) && <Button type="button" variant="secondary" disabled={busy} onClick={() => void controller.refresh()}>Refresh payment status</Button>}
+      {showRefresh && (error || unresolved || details?.restriction) && <Button type="button" variant="secondary" disabled={busy} onClick={() => void controller.refresh()}>Refresh payment status</Button>}
       {details?.result === "open" && <Button type="button" variant="ghost" disabled={busy} onClick={() => void controller.closePrevious()}>Close earlier update</Button>}
     </div>
   </div>;

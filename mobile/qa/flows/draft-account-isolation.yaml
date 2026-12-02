@@ -1,0 +1,23 @@
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow:
+    file: _sign-in.yaml
+    env:
+      QA_EMAIL: ${MAESTRO_CO_ADMIN_EMAIL}
+      QA_PASSWORD: ${MAESTRO_CO_ADMIN_PASSWORD}
+- extendedWaitUntil:
+    visible: On site
+    timeout: 15000
+- assertNotVisible: Unfinished entry
+- tapOn:
+    id: account-open
+- tapOn:
+    id: account-sign-out
+- runFlow:
+    file: _sign-in.yaml
+    env:
+      QA_EMAIL: ${MAESTRO_EMAIL}
+      QA_PASSWORD: ${MAESTRO_PASSWORD}
+- extendedWaitUntil:
+    visible: Unfinished entry
+    timeout: 15000

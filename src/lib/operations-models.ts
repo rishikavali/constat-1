@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { expenseBillSchema } from "./expense-bill";
 import {
   required,
   optional,
@@ -40,6 +41,7 @@ export const initialAccountCategories = [
   "Advance",
   "Other",
 ] as const;
+export const storeItemStatuses = ["Active", "Inactive", "Maintenance"] as const;
 export const storeItemSchema = z.object({
   ...projectBase,
   name: required,
@@ -47,28 +49,19 @@ export const storeItemSchema = z.object({
   specification: optional,
   totalQuantity: z.number().finite().min(0).max(1e9),
   unit: required,
-  status: z.enum(activeStatuses),
+  status: z.enum(storeItemStatuses),
   notes: optional,
 });
-export const storeUsageSchema = z
-  .object({
-    ...projectBase,
-    storeItemId: required,
-    date: daySchema,
-    used: z.enum(["Yes", "No"]),
-    quantity: optionalQuantity,
-    team: optional,
-    workArea: optional,
-    notes: optional,
-  })
-  .superRefine((r, ctx) => {
-    if (r.used === "No" && r.quantity !== null)
-      ctx.addIssue({
-        code: "custom",
-        path: ["quantity"],
-        message: "Quantity must be empty when equipment was not used.",
-      });
-  });
+export const storeUsageSchema = z.object({
+  ...projectBase,
+  storeItemId: required,
+  date: daySchema,
+  used: z.enum(["Yes", "No"]),
+  quantity: optionalQuantity,
+  team: optional,
+  workArea: optional,
+  notes: optional,
+});
 export const workActivitySchema = z.object({
   ...projectBase,
   name: required,
@@ -105,15 +98,25 @@ export const accountSchema = z.object({
   entryNumber: required,
   date: daySchema,
   type: z.enum(["Expense", "Receipt"]),
-  categoryId: required,
+  categoryId: z.string().trim().max(200).default(""),
   description: required,
   amount: positive,
-  paymentMode: z.enum(paymentModes),
-  party: required,
+  paymentMode: z.union([z.enum(paymentModes), z.literal("")]).default(""),
+  party: z.string().trim().max(200).default(""),
   reference: optional,
-  photo: optionalPhoto,
+  photo: expenseBillSchema,
   notes: optional,
+}).superRefine((entry, ctx) => {
+  if (entry.type !== "Receipt") return;
+  for (const key of ["categoryId", "paymentMode", "party"] as const) {
+    if (!entry[key]) ctx.addIssue({ code: "custom", path: [key], message: "This field is required." });
+  }
 });
+
+export function validateNewExpenseBill(entry: Pick<AccountEntry, "type" | "photo">, previousType?: AccountEntry["type"]) {
+  if (entry.type === "Expense" && previousType !== "Expense" && !entry.photo)
+    throw new Error("Upload a bill before recording an expense.");
+}
 export const issueSchema = z
   .object({
     ...projectBase,
@@ -124,10 +127,10 @@ export const issueSchema = z
         z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a valid time."),
       ])
       .default(""),
-    type: z.enum(issueTypes),
+    type: z.union([z.literal(""), z.enum(issueTypes)]).default(""),
     title: required,
-    description: required,
-    severity: z.enum(severities),
+    description: optional,
+    severity: z.union([z.literal(""), z.enum(severities)]).default(""),
     status: z.enum(issueStatuses),
     machineId: optional,
     storeItemId: optional,
@@ -136,6 +139,12 @@ export const issueSchema = z
     photo: optionalPhoto,
     resolutionNotes: optional,
     resolvedDate: z.union([z.literal(""), daySchema]).default(""),
+    resolvedAt: z.string().datetime().nullable().optional(),
+    assignedTo: z.string().optional(),
+    assignedToName: z.string().optional(),
+    targetResolutionDate: z.union([z.literal(""), daySchema]).optional(),
+    resolvedBy: z.string().optional(),
+    resolvedByName: z.string().optional(),
   })
   .superRefine((r, ctx) => {
     if (r.resolvedDate && r.resolvedDate < r.date)
@@ -166,4 +175,8 @@ export type WorkActivity = z.infer<typeof workActivitySchema>;
 export type WorkLog = z.infer<typeof workLogSchema>;
 export type AccountEntry = z.infer<typeof accountSchema>;
 export type SiteIssue = z.infer<typeof issueSchema>;
+
+export function issueIsOverdue(issue: Pick<SiteIssue, "status" | "targetResolutionDate">, day: string) {
+  return issue.status !== "Resolved" && Boolean(issue.targetResolutionDate && issue.targetResolutionDate < day);
+}
 export type ConcreteConsumption = z.infer<typeof concreteSchema>;

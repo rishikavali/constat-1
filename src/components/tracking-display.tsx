@@ -154,6 +154,11 @@ export function defaultTrackingValue(
       ? `${number(Number(value))}${unit ? ` ${unit}` : ""}`
       : value;
 }
+export function trackingRecordSummary(display: Display | null, record: { trackingValues?: TrackingValues; trackingDefinition?: unknown }) {
+  if (!display || !defaultRecordSupports(display, record as Record<string, unknown>)) return "";
+  return defaultExtraParameters(recordDefinition(record, display.config))
+    .map(p => `${p.name}: ${defaultTrackingValue(record.trackingValues?.[p.id], p.dataType, p.unit)}`).join(" · ");
+}
 export function TrackingRecordValues({
   record,
   details = false,
@@ -188,16 +193,7 @@ export function TrackingRecordValues({
         ))}
       </>
     );
-  return (
-    <span>
-      {parameters
-        .map(
-          (p) =>
-            `${p.name}: ${defaultTrackingValue(record.trackingValues?.[p.id], p.dataType, p.unit)}`,
-        )
-        .join(" · ")}
-    </span>
-  );
+  return <span>{trackingRecordSummary(display, record)}</span>;
 }
 
 export function RecordDefinitionBoundary({record,children}:{record:object;children:React.ReactNode}){const display=useTrackingDisplay();return display?<TrackingDefinitionProvider config={recordDefinition(record,display.config)}>{children}</TrackingDefinitionProvider>:children;}
