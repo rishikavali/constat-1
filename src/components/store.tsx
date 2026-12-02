@@ -74,6 +74,8 @@ import {
   materialFromRow,
   operationalErrorMessage,
   saveCloudRecord,
+  saveNewCloudExpense,
+  UnconfirmedExpenseSave,
   storeItemFromRow,
   storeUsageFromRow,
   workItemRateEventFromRow,
@@ -148,6 +150,7 @@ type ContextValue = {
   saveOperationalRecord: <K extends Collection>(
     collection: K,
     record: RecordFor<K>,
+    newExpense?: "submit" | "retry",
   ) => Promise<void>;
   previewTrackingDeletion: (
     projectId: string,
@@ -1626,6 +1629,7 @@ export function StoreProvider({
   async function saveOperationalRecord<K extends Collection>(
     collection: K,
     record: RecordFor<K>,
+    newExpense?: "submit" | "retry",
   ) {
     if (modeRef.current === "demo") {
       repo.save(collection, record);
@@ -1654,7 +1658,8 @@ export function StoreProvider({
       );
 
     const rows = (domainState.data[collection] ?? []) as RecordFor<K>[];
-    const previous = rows.find((row) => row.id === record.id);
+    const expenseCreation = cloudCollection === "accounts" ? newExpense : undefined;
+    const previous = expenseCreation ? undefined : rows.find((row) => row.id === record.id);
     let nextRecord = cloudRecord;
     let uploaded: string[] = [];
     if (cloudCollection === "defaultTrackingEntries") {
@@ -1706,14 +1711,16 @@ export function StoreProvider({
     }
 
     try {
-      const saved = await saveCloudRecord(
-        supabase,
-        cloudCollection,
-        nextRecord as RecordFor<typeof cloudCollection>,
-        organizationId,
-        cloudDomains.customTracking.data.customTrackingDefinitions ?? [],
-        !!previous,
-      );
+      const saved = expenseCreation
+        ? await saveNewCloudExpense(supabase, nextRecord as RecordFor<"accounts">, organizationId, expenseCreation === "retry")
+        : await saveCloudRecord(
+          supabase,
+          cloudCollection,
+          nextRecord as RecordFor<typeof cloudCollection>,
+          organizationId,
+          cloudDomains.customTracking.data.customTrackingDefinitions ?? [],
+          !!previous,
+        );
       // The first entry marks its definition as having history in a database
       // trigger. That metadata update advances updated_at without changing the
       // form configuration. Adopt only that revision; a concurrent form or role
@@ -1806,6 +1813,7 @@ export function StoreProvider({
         );
       }
     } catch (caught) {
+      if (caught instanceof UnconfirmedExpenseSave) throw caught;
       await removePrivateMedia(supabase, uploaded);
       throw new Error(operationalErrorMessage(caught));
     }
