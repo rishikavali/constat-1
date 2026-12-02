@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(34);
+select plan(35);
 \ir fixtures/paid-registration.psql
 
 insert into auth.users (
@@ -235,8 +235,14 @@ select ok(
     'anon',
     'public.create_organization_with_owner(text)',
     'execute'
+  ) and not has_function_privilege(
+    'anon', 'public.claim_registration_checkout(uuid,uuid,jsonb,timestamptz)', 'execute'
   ),
-  'anonymous users cannot execute company onboarding'
+  'anonymous users cannot run unpaid onboarding or claim a paid registration'
+);
+select ok(
+  not has_function_privilege('authenticated', 'public.claim_registration_checkout(uuid,uuid,jsonb,timestamptz)', 'execute'),
+  'authenticated users cannot claim a payment directly'
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
