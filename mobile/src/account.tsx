@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Platform, View, useWindowDimensions } from "react-native";
+import { Platform, StyleSheet, View, useWindowDimensions } from "react-native";
 import { requireOptionalNativeModule } from "expo";
 import { isEmbeddedLaunch, updateId } from "expo-updates";
 import { ChevronDown, ChevronRight, UserRound } from "lucide-react-native";
@@ -49,27 +49,30 @@ export function Account({ profile, role, appearance, setAppearance, signOut }: {
   const { width, fontScale } = useWindowDimensions();
   const stackAppearance = (width - 60) / fontScale < 195;
   return <Page contentContainerStyle={{ gap: 0 }}>
-    <View style={[ui.centered, { gap: 5, paddingBottom: 20 }]}>
-      <View style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 1, borderColor: color.frame,
-        alignItems: "center", justifyContent: "center", marginBottom: 6 }}>
-        <UserRound size={32} strokeWidth={1.4} color={color.text} />
+    <View style={[ui.row, { gap: 12, paddingVertical: 10, paddingBottom: 16 }]}>
+      <View style={{ width: 48, height: 48, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: color.frame,
+        alignItems: "center", justifyContent: "center" }}>
+        <UserRound size={26} strokeWidth={1.5} color={color.text} />
       </View>
-      <Title>{profile.name}</Title>
-      {!!role && <Copy tone="muted">{role}</Copy>}
-      {profile.email !== profile.name && <Copy tone="muted" small>{profile.email}</Copy>}
+      <View style={[ui.fill, { gap: 2 }]}>
+        <Title>{profile.name}</Title>
+        {!!role && <Copy tone="muted">{role}</Copy>}
+        {profile.email !== profile.name && <Copy tone="muted" small>{profile.email}</Copy>}
+      </View>
     </View>
-    <Group style={{ padding: 12, gap: 10 }}>
+    <Group raised style={{ padding: 12, gap: 8 }}>
       <Title small>Appearance</Title>
-      <View style={[stackAppearance ? ui.stack : ui.row, { gap: 2, borderWidth: 1, borderRadius: 8, borderColor: color.frame, padding: 2 }]}>
+      <View style={[stackAppearance ? ui.stack : ui.row, { gap: 2, borderWidth: StyleSheet.hairlineWidth,
+        borderRadius: 12, borderColor: color.frame, padding: 2 }]}>
         {(["system", "light", "dark"] as const).map(mode =>
           <Button key={mode} testID={"appearance-" + mode} label={mode[0].toUpperCase() + mode.slice(1)} flex={!stackAppearance}
             selected={appearance === mode} kind={appearance === mode ? "primary" : "text"} onPress={() => setAppearance(mode)} />)}
       </View>
     </Group>
-    <Group style={{ paddingHorizontal: 12, marginTop: 12 }}>
+    <Group raised style={{ paddingHorizontal: 12, marginTop: 10 }}>
       <Button testID="account-help" label="Help" kind="text" leading trailingIcon={ChevronRight} onPress={() => setHelp(true)} />
     </Group>
-    <Group style={{ paddingHorizontal: 12, paddingTop: 12, marginTop: 12 }}>
+    <Group raised style={{ paddingHorizontal: 12, paddingTop: 12, marginTop: 10 }}>
       <Title small>About</Title>
       <Copy small tone="muted">Version {version ?? "unavailable"} · Build {build ?? "unavailable"}</Copy>
       <Button testID="account-technical-details" label="Technical details" kind="text" leading subdued expanded={technical}
@@ -80,11 +83,12 @@ export function Account({ profile, role, appearance, setAppearance, signOut }: {
         {!!updateId && <DetailLine testID="account-running-update" label="Update ID" value={updateId} wide />}
       </View>}
     </Group>
-    <View style={{ paddingTop: 16 }}>
+    <View style={{ paddingTop: 12 }}>
       <Button testID="account-sign-out" label="Sign out" onPress={signOut} />
     </View>
     {help && <Sheet title="Help" close={() => setHelp(false)}>
-      {topics.map(([title, description]) => <View style={ui.stack} key={title}>
+      {topics.map(([title, description], index) => <View style={[ui.stack, index > 0 && ui.rule,
+        { borderColor: color.line, paddingVertical: 8 }]} key={title}>
         <Title small>{title}</Title>
         <Copy small tone="muted">{description}</Copy>
       </View>)}

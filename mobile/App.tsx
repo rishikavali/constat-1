@@ -79,13 +79,13 @@ function SignIn({ accept }: { accept: (token: string) => Promise<void> }) {
     }
   }
 
-  return <Page contentContainerStyle={{ justifyContent: "center", width: "100%", maxWidth: 480, alignSelf: "center", padding: 24, gap: 26 }}>
+  return <Page contentContainerStyle={{ justifyContent: "center", width: "100%", maxWidth: 480, alignSelf: "center", padding: 24, gap: 18 }}>
     <Brand wordmarkOnly />
     <View style={{ gap: 5 }}>
       <Title>Sign in</Title>
       <Copy tone="muted">Use your existing ConStat account.</Copy>
     </View>
-    <View style={{ gap: 16 }}>
+    <View style={{ gap: 12 }}>
       <View style={ui.stack}>
         <FieldLabel>Email address</FieldLabel>
         <TextInput testID="login-email" accessibilityLabel="Email address" value={email} onChangeText={setEmail} keyboardType="email-address"

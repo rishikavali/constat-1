@@ -12,22 +12,22 @@ import { font } from "./typography";
 export const palettes = {
   light: {
     mode: "light",
-    background: "#ececec", pale: "#e6e6e6", surface: "#f6f6f6", text: "#151515", muted: "#4e4e50",
-    subtle: "#646467", line: "#dbdbdd", frame: "#c9c9cc", soft: "#e7e7e8", hover: "#e9e9ea",
-    chrome: "#f7f7f7e8", chromeEdge: "#ffffff", tab: "#e7e7e8",
-    dockWash: "#f6f6f6b3", dockSelection: "#15151512",
+    background: "#f0f1f2", pale: "#e9ebed", surface: "#ffffff", text: "#17191c", muted: "#555b63",
+    subtle: "#656b73", line: "#e1e4e8", frame: "#cbd0d6", soft: "#f4f5f6", hover: "#f0f2f4",
+    chrome: "#fffffff0", chromeEdge: "#ffffff", tab: "#e8eaed",
+    dockWash: "#ffffffb8", dockSelection: "#17191c12",
     action: "#111214", actionText: "#ffffff", selected: "#000000", selectedText: "#ffffff", selectedBorder: "transparent",
-    focus: "#525760", error: "#a33232", backdrop: "#0007",
+    focus: "#41464d", error: "#a33232", backdrop: "#0007",
     active: { text: "#145b32", background: "#e5f5e9", border: "#75bd8b", dot: "#19834a" },
     absent: { text: "#a41f29", background: "#fce5e7", border: "#d78c93" },
     overdue: { text: "#846319", background: "#fff8e5", border: "#e6d4a3" },
   },
   dark: {
     mode: "dark",
-    background: "#151515", pale: "#202020", surface: "#222222", text: "#f5f5f5", muted: "#c4c4c4",
-    subtle: "#a7a7a7", line: "#3b3b3b", frame: "#555555", soft: "#282828", hover: "#303030",
-    chrome: "#2b2b2bed", chromeEdge: "#464646", tab: "#414141",
-    dockWash: "#222222b3", dockSelection: "#ffffff20",
+    background: "#15171a", pale: "#292c30", surface: "#22252a", text: "#f5f6f7", muted: "#c4c8cd",
+    subtle: "#aeb4bb", line: "#393e45", frame: "#565d66", soft: "#2b2f34", hover: "#30353b",
+    chrome: "#262a2fee", chromeEdge: "#4a5058", tab: "#41474f",
+    dockWash: "#22252ab8", dockSelection: "#ffffff20",
     action: "#f6f6f6", actionText: "#151515", selected: "#2a2a2a", selectedText: "#f6f6f6", selectedBorder: "#565656",
     focus: "#eeeeee", error: "#ffaaaa", backdrop: "#0009",
     active: { text: "#7ce0a0", background: "#0e281b", border: "#286b45", dot: "#73d997" },
@@ -76,28 +76,28 @@ export function useSelectionFeedback() {
 
 export const ui = StyleSheet.create({
   fill: { flex: 1 },
-  body: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 20, gap: 16, flexGrow: 1 },
+  body: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 20, gap: 14, flexGrow: 1 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   wrap: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   stack: { gap: 6 },
-  title: { ...font.bold, fontSize: 33, lineHeight: 39, letterSpacing: -0.98 },
-  heading: { ...font.bold, fontSize: 18, lineHeight: 24, letterSpacing: -0.3 },
+  title: { ...font.bold, fontSize: 30, lineHeight: 36, letterSpacing: -0.75 },
+  heading: { ...font.semibold, fontSize: 18, lineHeight: 24, letterSpacing: -0.3 },
   label: { ...font.medium, fontSize: 15, lineHeight: 21 },
   copy: { ...font.regular, fontSize: 15, lineHeight: 22 },
   small: { ...font.regular, fontSize: 14, lineHeight: 20 },
-  input: { ...font.regular, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, minHeight: 48,
-    paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, lineHeight: 22 },
-  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 12, gap: 10 },
-  group: { borderRadius: 17, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
-  raised: { overflow: "visible", shadowColor: "#000", shadowOpacity: 0.055, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  input: { ...font.regular, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, minHeight: 50,
+    paddingHorizontal: 14, paddingVertical: 11, fontSize: 16, lineHeight: 22 },
+  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 18, padding: 16, gap: 12 },
+  group: { borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
+  raised: { overflow: "visible", shadowColor: "#000", shadowOpacity: 0.045, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
   rule: { borderTopWidth: StyleSheet.hairlineWidth },
   floatingInsets: { left: 16, right: 16 },
   floating: { shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
   touch: {
-    borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, minHeight: 46, minWidth: 44,
+    borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, minHeight: 48, minWidth: 44,
     flexDirection: "row", gap: 7, justifyContent: "center", alignItems: "center",
-    paddingVertical: 7, paddingHorizontal: 10,
+    paddingVertical: 8, paddingHorizontal: 11,
   },
   centered: { justifyContent: "center", alignItems: "center", gap: 10, padding: 16 },
 });
@@ -151,12 +151,12 @@ export function Button({
       borderColor: invalid ? color.error : focused ? color.focus : mark?.border ?? (filled ? color.action : kind === "text" ? "transparent" : color.frame),
       opacity: disabled ? 0.52 : pressed && filled ? 0.82 : 1,
     }]}>
-    {Icon && <Icon size={label ? 16 : 18} strokeWidth={2} color={ink} />}
+    {Icon && <Icon size={label ? 18 : 19} strokeWidth={1.85} color={ink} />}
     {label !== undefined && <Text textBreakStrategy={labelMinWidth ? "simple" : undefined} style={[ui.label, !leading && font.semibold, {
       color: ink, flexShrink: 1, flexGrow: leading && TrailingIcon ? 1 : 0,
       textAlign: leading ? "left" : "center", minWidth: labelMinWidth,
     }]}>{label}</Text>}
-    {TrailingIcon && <TrailingIcon size={15} strokeWidth={2} color={ink} />}
+    {TrailingIcon && <TrailingIcon size={16} strokeWidth={1.85} color={ink} />}
   </Pressable>;
 }
 
@@ -168,7 +168,7 @@ export function SearchInput({ value, change, placeholder, label, testID, floatin
   const chrome = useChrome();
   const [focused, setFocused] = useState(false);
   return <View style={[ui.row, floating && ui.floating, {
-    minWidth: 0, minHeight: 50, borderWidth: 1, borderRadius: floating ? 999 : 12, paddingLeft: floating ? 14 : 10,
+    minWidth: 0, minHeight: 50, borderWidth: StyleSheet.hairlineWidth, borderRadius: floating ? 999 : 12, paddingLeft: floating ? 14 : 10,
     borderColor: focused ? color.focus : floating ? (opaque ? color.frame : color.chromeEdge) : "transparent",
     backgroundColor: floating ? (opaque ? color.surface : chrome.backgroundColor) : color.pale,
   }]}>
@@ -200,8 +200,8 @@ export function FormActions({ cancel, save, saveAnother, label, busy, disabled, 
   const showSaveError = error && !errorShownAtField;
   const hasFeedback = storageWarning || pending && !busy || showSaveError;
   return <View style={{
-    backgroundColor: color.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, gap: 6,
-    paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8,
+    backgroundColor: color.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, gap: 4,
+    paddingHorizontal: 16, paddingTop: 8, paddingBottom: 5,
   }}>
     {dirty && !pending && !busy && <Copy small tone="muted">{savedLocally ? "Draft saved on this device" : "Unsaved draft"}</Copy>}
     {hasFeedback ? <View accessibilityLiveRegion="polite">
@@ -214,14 +214,14 @@ export function FormActions({ cancel, save, saveAnother, label, busy, disabled, 
       <Button testID="entry-submit" label={busy ? "Saving…" : label} kind="primary" flex onPress={save}
         disabled={busy || disabled} />
     </View>
-    {saveAnother && !keyboard && <Button testID="entry-submit-another" label="Save and add another"
+    {saveAnother && !keyboard && <Button testID="entry-submit-another" label="Save and add another" kind="text" subdued
       onPress={saveAnother} disabled={busy || disabled} />}
   </View>;
 }
 
 export function Notice({ children }: { children: ReactNode }) {
   const color = useTheme();
-  return <View style={[ui.card, { borderRadius: 7, backgroundColor: color.soft, borderColor: color.line }]} accessibilityLiveRegion="polite">
+  return <View style={[ui.card, { backgroundColor: color.soft, borderColor: color.line }]} accessibilityLiveRegion="polite">
     <Copy tone="muted">{children}</Copy>
   </View>;
 }
@@ -234,7 +234,7 @@ export function Loading({ label }: { label: string }) {
 
 export function LoadingOutline({ label }: { label: string }) {
   const color = useTheme();
-  return <Group style={{ padding: 14, gap: 11 }}>
+  return <Group style={{ padding: 16, gap: 12 }}>
     <View accessibilityLiveRegion="polite"><Copy small tone="muted">{label}</Copy></View>
     <View aria-hidden style={{ height: 8, width: "66%", borderRadius: 4, backgroundColor: color.soft }} />
     <View aria-hidden style={{ height: 8, width: "43%", borderRadius: 4, backgroundColor: color.soft }} />
@@ -272,11 +272,11 @@ function FloatingRecordButton({ label, open, testID = "register-add" }: RecordAc
   return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label}
     onPress={() => { Keyboard.dismiss(); feedback(); open(); }}
     style={({ pressed }) => [ui.raised, {
-      width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center",
-      backgroundColor: pressed ? "#3a3a3a" : "#252525",
-      borderWidth: StyleSheet.hairlineWidth, borderColor: color.mode === "dark" ? color.frame : "#252525",
+      width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center",
+      backgroundColor: color.action, opacity: pressed ? 0.8 : 1,
+      borderWidth: StyleSheet.hairlineWidth, borderColor: color.action,
     }]}>
-    <Plus size={24} strokeWidth={1.75} color="#ffffff" />
+    <Plus size={24} strokeWidth={1.75} color={color.actionText} />
   </Pressable>;
 }
 
@@ -348,8 +348,8 @@ export function Sheet({ title, close, children, avoidKeyboard, footer, closeID =
     onPanResponderRelease: (_event, { dy, vy }) => { if (dy > 48 || (dy > 18 && vy > 0.9)) close(); },
   }), [close]);
   const content = <View accessibilityViewIsModal style={{
-    backgroundColor: color.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingBottom: 12,
-    gap: 4, maxHeight: "93%", borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.frame,
+    backgroundColor: color.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 18, paddingBottom: 14,
+    gap: 6, maxHeight: "93%", borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.frame,
   }}>
     <View {...gesture.panHandlers} aria-hidden style={{ height: 18, justifyContent: "center", alignItems: "center" }}>
       <View style={{ height: 4, width: 36, borderRadius: 2, backgroundColor: color.frame }} />

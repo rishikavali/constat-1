@@ -192,10 +192,11 @@ export function AttachmentViewer({ api, basePath, item, close }: {
     <SafeAreaProvider>
       <SafeAreaView testID="attachment-viewer" accessibilityViewIsModal style={[ui.fill, { backgroundColor: color.background }]}>
         <StatusBar barStyle={color.mode === "dark" ? "light-content" : "dark-content"} />
-        <View style={[ui.between, { paddingHorizontal: 16, paddingVertical: 6 }]}>
+        <View style={[ui.between, { paddingHorizontal: 16, paddingVertical: 8,
+          borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.line }]}>
           <Text accessibilityRole="header" accessibilityLabel={title} numberOfLines={2}
             style={[ui.heading, { color: color.text, flex: 1 }]}>{title}</Text>
-          <Button label="Close" testID="attachment-close" onPress={close} />
+          <Button label="Close" kind="text" testID="attachment-close" onPress={close} />
         </View>
         <View style={[ui.fill, { gap: 8, paddingHorizontal: 12, paddingBottom: 10 }]}>
           <ViewerBody key={item.id} api={api} basePath={basePath} item={item} title={title} />

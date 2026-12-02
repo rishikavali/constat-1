@@ -15,7 +15,7 @@ export function RegisterHeader({ title, description, control }: {
   const { width, fontScale } = useWindowDimensions();
   const stackControl = !!control && width / fontScale < 270;
   return <View style={[ui.wrap, { alignItems: "flex-start", justifyContent: "space-between" }]}>
-    <View style={{ flexGrow: 1, flexBasis: stackControl ? "100%" : 155, minWidth: 0, gap: 3 }}>
+    <View style={{ flexGrow: 1, flexBasis: stackControl ? "100%" : 155, minWidth: 0, gap: 2 }}>
       <Title>{title}</Title>
       {!!description && <Copy tone="muted">{description}</Copy>}
     </View>
@@ -77,7 +77,7 @@ export function RegisterLedger<Row extends RegisterRow>({
     </View>}
     {rows.slice(offset, offset + pageSize).map((row, index) =>
       <RegisterRowView key={row.id} id={row.id} summary={summary(row)} open={() => onOpen(row)} separated={index > 0} />)}
-    {!rows.length && <View style={{ padding: 13 }}><Copy tone="muted">{empty}</Copy></View>}
+    {!rows.length && <View style={{ paddingVertical: 14, paddingHorizontal: 4 }}><Copy tone="muted">{empty}</Copy></View>}
     {!!rows.length && <View style={[ui.between, ui.rule, { borderColor: color.line, minHeight: 40, paddingVertical: 4 }]}>
       <Copy tone="muted" small>{rows.length} {rows.length === 1 ? countLabel : countLabel === "entry" ? "entries" : countLabel + "s"}</Copy>
       {pages > 1 && <View style={ui.row}>
@@ -122,13 +122,13 @@ function RegisterRowView({ id, summary, open, separated, history, stackValue }: 
 const styles = StyleSheet.create({
   historyRow: { paddingHorizontal: 12, borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth },
   columnHead: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 8, paddingHorizontal: 3, gap: 10 },
-  row: { minHeight: 65, paddingVertical: 12, paddingHorizontal: 3, gap: 10, borderRadius: 6 },
+  row: { minHeight: 60, paddingVertical: 10, paddingHorizontal: 3, gap: 10, borderRadius: 8 },
   identity: { flex: 1, minWidth: 0, gap: 3 },
-  historySpacing: { minHeight: 58, paddingVertical: 9, gap: 8 },
+  historySpacing: { minHeight: 58, paddingVertical: 9, gap: 9 },
   historyIdentity: { gap: 2 },
   ledgerTitle: { ...font.semibold, fontSize: 17, lineHeight: 23 },
   ledgerText: { fontSize: 16, lineHeight: 23 },
-  detail: { borderBottomWidth: StyleSheet.hairlineWidth, minHeight: 43, paddingVertical: 9, alignItems: "flex-start" },
+  detail: { borderBottomWidth: StyleSheet.hairlineWidth, minHeight: 44, paddingVertical: 9, alignItems: "flex-start" },
 });
 
 
@@ -160,14 +160,14 @@ export function HistoryList<Row extends { id: string }>({
       onEndReached={visible && more && !pageError ? () => {
         if (!scroll.adjusting.current) result.loadMore();
       } : undefined} onEndReachedThreshold={0.5}
-      ListHeaderComponent={<View style={{ gap: 16, paddingBottom: 14 }}>
+      ListHeaderComponent={<View style={{ gap: 10, paddingBottom: 12 }}>
         {header}
         {data && !result.seeking && <Copy tone="muted" small>{loadingNewer ? "Loading newer records…" :
           records.length + (records.length === 1 ? " record" : " records") + (more || hasNewer ? " loaded" : "")}</Copy>}
         {newerError && <Failure message={newerError} retry={result.loadNewer} />}
       </View>}
-      ListEmptyComponent={data && !result.seeking ? <Group raised style={{ padding: 13 }}><Copy tone="muted">{empty}</Copy></Group> : undefined}
-      ListFooterComponent={data && <View style={[ui.stack, { paddingTop: 14 }]}>
+      ListEmptyComponent={data && !result.seeking ? <Group raised style={{ padding: 14 }}><Copy tone="muted">{empty}</Copy></Group> : undefined}
+      ListFooterComponent={data && <View style={[ui.stack, { paddingTop: 10 }]}>
         {pageError ? <Failure message={pageError} retry={result.loadMore} /> : loadingMore ? <Loading label="Loading more records…" /> :
           more && <Button testID="history-more" label="Load more records" disabled={refreshing} onPress={result.loadMore} />}
         {hasNewer && <Button kind="text" label="Newest records" onPress={newest} />}
@@ -176,7 +176,7 @@ export function HistoryList<Row extends { id: string }>({
         const first = index === 0;
         const last = index === records.length - 1;
         return <View onLayout={event => scroll.measure(item.id, event.nativeEvent.layout.height)}
-          style={[styles.historyRow, { backgroundColor: color.surface, borderColor: color.frame },
+          style={[styles.historyRow, { backgroundColor: color.surface, borderColor: color.line },
           first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
           last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 }]}>
           <RegisterRowView history id={item.id} summary={summary(item)} open={() => open(item)}

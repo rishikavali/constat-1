@@ -1,5 +1,5 @@
 import { useState, type ComponentRef, type RefObject } from "react";
-import { Keyboard, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Keyboard, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { BlurTargetView, BlurView } from "expo-blur";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, List, ListFilter, LockKeyhole, Pin, PinOff, UserRound } from "lucide-react-native";
 import type { Metric, MetricGroup, Site } from "../shared/contracts";
@@ -61,8 +61,6 @@ export function SiteHeader({ site, choose, back, loading, detailTitle, backID, b
 }) {
   const color = useTheme();
   const siteLabel = site?.name ?? (loading ? "Opening site…" : "No site assigned");
-  const { fontScale, width } = useWindowDimensions();
-  const stacked = !back && fontScale > 1.35 && width < 455;
   if (back && backLabel) return <View style={{ paddingHorizontal: 16, paddingTop: 3, backgroundColor: color.background }}>
     <View style={{ alignSelf: "flex-start" }}><BackButton back={back} testID={backID} label={backLabel} /></View>
     {site && choose && <View style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
@@ -70,27 +68,23 @@ export function SiteHeader({ site, choose, back, loading, detailTitle, backID, b
         accessibilityLabel={"Current site, " + siteLabel} onPress={() => { Keyboard.dismiss(); choose(); }} />
     </View>}
   </View>;
-  return <View style={[ui.row, styles.context, { backgroundColor: color.background },
-    stacked && { flexDirection: "column", alignItems: "stretch", gap: 3 }]}>
-    {back ? <BackButton back={back} testID={backID} /> : <View style={[styles.siteNames, stacked && { flex: 0 }]}>
-      <Text style={[styles.wordmark, { color: color.text }]}>ConStat</Text>
-      {!!site?.companyName && <Text numberOfLines={2} style={[ui.small, { color: color.muted }]}>{site.companyName}</Text>}
-    </View>}
+  return <View style={[ui.row, styles.context, { backgroundColor: color.background }]}>
+    {back && <BackButton back={back} testID={backID} />}
     <Pressable testID="site-switcher" accessibilityRole="button" disabled={!site || !choose}
       accessibilityLabel={[site?.companyName, "Current site", siteLabel].filter(Boolean).join(", ")}
       accessibilityState={{ disabled: !site || !choose }} onPress={() => { Keyboard.dismiss(); choose?.(); }}
       style={({ pressed }) => [ui.row, back ? styles.contextDetail : styles.siteControl,
-        { borderColor: color.frame, backgroundColor: pressed ? color.hover : back ? "transparent" : color.surface },
-        stacked && { maxWidth: "100%", alignSelf: "flex-start" }]}>
+        { borderColor: color.frame, backgroundColor: pressed ? color.hover : back ? "transparent" : color.surface }]}>
       {back ? <View style={styles.siteNames}>
-        <Text numberOfLines={2} style={[ui.label, { color: color.text, textAlign: "center" }]}>{detailTitle ?? siteLabel}</Text>
-        {!!site?.companyName && <Text numberOfLines={1} style={[font.regular, { fontSize: 12, color: color.muted, textAlign: "center" }]}>
-          {detailTitle ? siteLabel + " · " : ""}{site.companyName}
-        </Text>}
-      </View> : <Text numberOfLines={2} style={[ui.label, { color: color.text, flexShrink: 1 }]}>{siteLabel}</Text>}
+        <Text numberOfLines={1} style={[ui.label, { color: color.text, textAlign: "center" }]}>{detailTitle ?? siteLabel}</Text>
+        {!!detailTitle && <Text numberOfLines={1} style={[font.regular, { fontSize: 12, color: color.muted, textAlign: "center" }]}>{siteLabel}</Text>}
+      </View> : <View style={styles.siteNames}>
+        <Text numberOfLines={2} style={[ui.label, font.semibold, { color: color.text }]}>{siteLabel}</Text>
+        {!!site?.companyName && <Text numberOfLines={1} style={[ui.small, { color: color.muted }]}>{site.companyName}</Text>}
+      </View>}
       {site && choose && <ChevronDown size={15} color={color.text} />}
     </Pressable>
-    {back && <View style={{ width: 39 }} />}
+    {back ? <View style={{ width: 39 }} /> : <Text style={[styles.wordmark, { color: color.muted }]}>ConStat</Text>}
   </View>;
 }
 
@@ -113,7 +107,8 @@ export function SitePicker({ current, sites, choose, close, loading, error, retr
     {error && <Failure message={error} retry={retry} />}
     {!loading && !error && !companies.size && <Copy tone="muted">No matching sites.</Copy>}
     {[...companies].map(([company, options]) => <View key={company}>
-      {!!company && <Text style={[ui.label, { color: color.muted, paddingTop: 6, paddingBottom: 8 }]}>{company}</Text>}
+      {!!company && <Text accessibilityRole="header" style={[ui.small, font.medium,
+        { color: color.muted, paddingTop: 8, paddingBottom: 4 }]}>{company}</Text>}
       {options.map(site => {
         const selected = site.id === current?.id;
         return <Pressable key={site.id} testID={"site-option-" + site.id} accessibilityRole="button"
@@ -171,8 +166,8 @@ export function RegisterDirectory({ active, groups, loading, error, reload, pull
     <ReadFailure error={error} data={groups} reload={reload} />
     {!managing && pins.error && <Copy small tone="error">{pins.error}</Copy>}
     {groups && !rows.length && <Copy tone="muted">{search.trim() || pinnedOnly ? "No matching registers." : "No tracking access assigned."}</Copy>}
-    {!!rows.length && <Group raised style={{ paddingHorizontal: 14, gap: 3 }}>
-      {rows.map((metric, index) => <View key={metric.id} style={[index > 0 && ui.rule, { borderColor: color.line }]}>
+    {!!rows.length && <Group raised style={{ paddingHorizontal: 10 }}>
+      {rows.map((metric, index) => <View key={metric.id} style={[styles.directoryRow, index > 0 && ui.rule, { borderColor: color.line }]}>
         <Button testID={"navigation-metric-" + metric.id} label={metric.name} icon={trackingRegisterIcon(metric.id)}
           kind="text" leading trailingIcon={ChevronRight} selected={metric.id === active}
           onPress={() => { Keyboard.dismiss(); openMetric(metric); }} />
@@ -198,16 +193,17 @@ export function RegisterDirectory({ active, groups, loading, error, reload, pull
 }
 
 const styles = StyleSheet.create({
-  tabs: { flexDirection: "row", borderWidth: StyleSheet.hairlineWidth, padding: 4, borderRadius: 24,
+  tabs: { flexDirection: "row", borderWidth: StyleSheet.hairlineWidth, padding: 4, borderRadius: 26,
     boxShadow: "0 3px 12px rgba(0, 0, 0, 0.12)" },
-  dockBlur: { ...StyleSheet.absoluteFill, borderRadius: 24, overflow: "hidden" },
-  tab: { flex: 1, minWidth: 44, minHeight: 49, alignItems: "center", justifyContent: "center", borderRadius: 19, gap: 2, paddingVertical: 4 },
-  tabLabel: { ...font.medium, fontSize: 11, lineHeight: 15, textAlign: "center" },
+  dockBlur: { ...StyleSheet.absoluteFill, borderRadius: 26, overflow: "hidden" },
+  tab: { flex: 1, minWidth: 44, minHeight: 52, alignItems: "center", justifyContent: "center", borderRadius: 21, gap: 3, paddingVertical: 4 },
+  tabLabel: { ...font.medium, fontSize: 12, lineHeight: 16, textAlign: "center" },
   back: { minHeight: 44, minWidth: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  context: { minHeight: 54, paddingHorizontal: 16, paddingVertical: 5, gap: 6 },
-  siteControl: { maxWidth: "48%", minHeight: 44, borderWidth: StyleSheet.hairlineWidth, borderRadius: 23, paddingHorizontal: 11, paddingVertical: 6, gap: 4 },
+  context: { minHeight: 54, paddingHorizontal: 16, paddingVertical: 4, gap: 10 },
+  siteControl: { flex: 1, minWidth: 0, minHeight: 46, borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6, gap: 6 },
   contextDetail: { flex: 1, minHeight: 44, paddingVertical: 5, justifyContent: "center" },
   siteNames: { flex: 1, minWidth: 0, gap: 1 },
-  wordmark: { ...font.bold, fontSize: 20, lineHeight: 24, letterSpacing: -0.5 },
-  siteOption: { minHeight: 56, paddingVertical: 8, paddingHorizontal: 10, borderBottomWidth: 1 },
+  wordmark: { ...font.medium, fontSize: 14, lineHeight: 20 },
+  siteOption: { minHeight: 56, paddingVertical: 8, paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  directoryRow: { paddingVertical: 2 },
 });

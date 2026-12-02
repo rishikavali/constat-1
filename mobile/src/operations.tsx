@@ -14,8 +14,8 @@ function ValueRow({ label, value, detail, icon: Icon, divided, open }: {
 }) {
   const color = useTheme();
   return <Pressable accessibilityRole="button" onPress={open} style={({ pressed }) => [ui.row, divided && ui.rule,
-    { borderColor: color.line, backgroundColor: pressed ? color.hover : color.surface, minHeight: 51, paddingVertical: 10, gap: 12 }]}>
-    <Icon size={24} color={color.text} />
+    { borderColor: color.line, backgroundColor: pressed ? color.hover : color.surface, minHeight: 50, paddingVertical: 8, gap: 10 }]}>
+    <Icon size={20} color={color.text} />
     <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
       <Text style={[ui.copy, font.semibold, { color: color.text }]}>{label}</Text>
       {!!detail && <Copy tone="muted" small>{detail}</Copy>}
@@ -28,8 +28,9 @@ function ValueRow({ label, value, detail, icon: Icon, divided, open }: {
 }
 
 function DailySection({ title, children }: { title: string; children: ReactNode }) {
-  return <Group raised style={{ paddingTop: 11, paddingHorizontal: 14, paddingBottom: 3, gap: 3 }}>
-    <Title small>{title}</Title>
+  const color = useTheme();
+  return <Group raised style={{ paddingTop: 12, paddingHorizontal: 14, paddingBottom: 5, gap: 2 }}>
+    <Text accessibilityRole="header" style={[ui.heading, { fontSize: 17, lineHeight: 22, color: color.text }]}>{title}</Text>
     {children}
   </Group>;
 }
@@ -53,7 +54,7 @@ function WorkforceCounts({ workforce }: { workforce: NonNullable<DailyActivity["
       minWidth: 0, gap: 3, paddingHorizontal: 4, paddingVertical: stacked ? 4 : 1,
       borderLeftWidth: !stacked && index ? 1 : 0, borderColor: color.line,
     }]}>
-      <Text style={[font.semibold, font.tabular, { fontSize: stacked ? 20 : 29, lineHeight: stacked ? 26 : 35,
+      <Text style={[font.semibold, font.tabular, { fontSize: stacked ? 20 : 24, lineHeight: stacked ? 26 : 30,
         color: value == null ? color.muted : color.text }]}>
         {value == null ? "—" : quantity.format(value)}
       </Text>
@@ -84,8 +85,8 @@ export function OnSite({ api, site, today, day, result, selectDay, openAttendanc
   return <Page recordAction={quickRecord && { label: "Quick Record", open: quickRecord, testID: "quick-record" }} pullRefresh={{ ...result, enabled }}
     onLayout={event => { viewport.current.height = event.nativeEvent.layout.height; checkDiary(); }}
     onScroll={event => { viewport.current.top = event.nativeEvent.contentOffset.y; checkDiary(); }} scrollEventThrottle={48}
-    contentContainerStyle={{ gap: 13 }}>
-    <View style={[ui.wrap, { alignItems: "flex-start", justifyContent: "space-between", marginBottom: 3 }]}>
+    contentContainerStyle={{ paddingTop: 8, gap: 10 }}>
+    <View style={[ui.wrap, { alignItems: "flex-start", justifyContent: "space-between" }]}>
       <View style={{ flexGrow: 1, flexBasis: 155, gap: 2 }}>
         <Title>On site</Title>
         <Copy tone="muted">{formatLongDay(day)}</Copy>
@@ -99,7 +100,7 @@ export function OnSite({ api, site, today, day, result, selectDay, openAttendanc
     <ReadFailure {...result} />
     {report && <>
       {workforce && <DailySection title="Workforce">
-        <View style={{ paddingVertical: 9 }}><WorkforceCounts workforce={workforce} /></View>
+        <View style={{ paddingVertical: 2 }}><WorkforceCounts workforce={workforce} /></View>
         {workforce.attendance !== undefined && <View style={[ui.rule, { borderColor: color.line }]}>
           <Button testID="on-site-attendance" label={markAttendance ? "Mark attendance" : "View attendance"}
             kind="text" leading trailingIcon={ChevronRight}
@@ -114,7 +115,7 @@ export function OnSite({ api, site, today, day, result, selectDay, openAttendanc
           {report.work.map((row, index) => <ValueRow key={row.id} label={row.label} detail="Work Sheet"
             value={quantity.format(row.quantity) + " " + row.unit} icon={trackingRegisterIcon("work-log")}
             divided={index > 0} open={() => openRecord("work-log", row.itemId ? { id: row.itemId, label: row.label } : undefined)} />)}
-          {!report.work.length && <View style={{ paddingTop: 7 }}>
+          {!report.work.length && <View style={{ paddingTop: 2 }}>
             <Copy tone="muted" small>No work quantities recorded for this day.</Copy>
             <Button label={report.workWritable ? "Record work" : "Open Work Sheet"} icon={trackingRegisterIcon("work-log")}
               kind="text" leading trailingIcon={ChevronRight}
@@ -125,7 +126,7 @@ export function OnSite({ api, site, today, day, result, selectDay, openAttendanc
           {report.machinery.rows.map((row, index) => <ValueRow key={row.id} label={row.name} detail={row.type}
             value={quantity.format(row.quantity) + " " + row.unit} icon={trackingRegisterIcon("daily-machinery-usage")}
             divided={index > 0} open={() => openMachinery(row.id)} />)}
-          {!report.machinery.rows.length && <View style={{ paddingTop: 7 }}>
+          {!report.machinery.rows.length && <View style={{ paddingTop: 2 }}>
             <Copy tone="muted" small>{report.machinery.recorded ? "0 machines marked used." : "No machinery usage recorded for this day."}</Copy>
             <Button label={!report.machinery.recorded && report.machinery.writable ? "Record usage" : "View usage sheet"}
               icon={trackingRegisterIcon("daily-machinery-usage")} kind="text" leading trailingIcon={ChevronRight}
@@ -136,7 +137,7 @@ export function OnSite({ api, site, today, day, result, selectDay, openAttendanc
         <DailySection title="Work diary">
           {diary ? <JournalCard api={api} site={site} entry={diary} today={today} showPhoto={enabled && visibleDiary === photoKey}
             open={() => openDiary(diary)} /> :
-            <View style={{ paddingTop: 7 }}>
+            <View style={{ paddingTop: 2 }}>
               <Copy tone="muted" small>No diary entry for this day.</Copy>
               <Button label={report.diaryWritable ? "Add diary note" : "Open diary"} icon={trackingRegisterIcon("daily-work-notes")}
                 kind="text" leading trailingIcon={ChevronRight}

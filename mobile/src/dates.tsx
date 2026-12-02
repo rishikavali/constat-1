@@ -1,5 +1,5 @@
 import { useState, type ComponentRef, type Ref } from "react";
-import { Keyboard, Platform, View, useWindowDimensions } from "react-native";
+import { Keyboard, Platform, StyleSheet, View, useWindowDimensions } from "react-native";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react-native";
 import type { HistoryRange } from "../shared/contracts";
@@ -97,7 +97,8 @@ export function DateBar({ day, today, minimum, select, disabled = false }: {
 }) {
   const color = useTheme();
   const dayLabel = day === today ? (Platform.OS === "ios" ? "Today, " : "") + formatDay(day, false) : formatDay(day);
-  return <View style={[ui.row, { gap: 0, borderWidth: 1, borderRadius: 14, borderColor: color.line, backgroundColor: color.surface }]}>
+  return <View style={[ui.row, { gap: 0, borderWidth: StyleSheet.hairlineWidth, borderRadius: 14,
+    borderColor: color.line, backgroundColor: color.surface }]}>
     <Button testID="date-previous" icon={ChevronLeft} kind="text" accessibilityLabel="Previous day" onPress={() => select(shiftDay(day, -1))}
       disabled={disabled || Boolean(minimum && day <= minimum)} />
     <DateChoice day={day} fallback={today} minimum={minimum} maximum={today} select={select} dayLabel={dayLabel} flex strip disabled={disabled} />
@@ -112,6 +113,10 @@ export function HistoryFilter({ range, today, minimum, change }: {
   range?: HistoryRange; today: string; minimum: string | null; change: (range?: HistoryRange) => void;
 }) {
   const [pending, setPending] = useState<HistoryRange>();
+  const [custom, setCustom] = useState(false);
+  const yesterday = shiftDay(today, -1);
+  const isToday = range?.from === today && range.to === today;
+  const isYesterday = range?.from === yesterday && range.to === yesterday;
   function apply(range?: HistoryRange) {
     setPending(undefined);
     change(range);
@@ -122,23 +127,26 @@ export function HistoryFilter({ range, today, minimum, change }: {
       accessibilityLabel={"Filter records, " + label} onPress={() => {
         Keyboard.dismiss();
         setPending(range ?? { from: today, to: today });
+        setCustom(!!range && !isToday && !isYesterday);
       }} />
     {pending && <Sheet title="Record dates" close={() => setPending(undefined)}>
       <View style={ui.wrap}>
-        <Button testID="history-all-dates" label="All dates" selected={!range} onPress={() => apply()} />
-        <Button testID="history-today" label="Today" selected={range?.from === today && range.to === today}
+        <Button testID="history-all-dates" label="All dates" selected={!custom && !range} onPress={() => apply()} />
+        <Button testID="history-today" label="Today" selected={!custom && isToday}
           onPress={() => apply({ from: today, to: today })} />
-        {(!minimum || shiftDay(today, -1) >= minimum) && <Button testID="history-yesterday" label="Yesterday"
-          selected={range?.from === shiftDay(today, -1) && range.to === shiftDay(today, -1)}
-          onPress={() => { const yesterday = shiftDay(today, -1); apply({ from: yesterday, to: yesterday }); }} />}
+        {(!minimum || yesterday >= minimum) && <Button testID="history-yesterday" label="Yesterday"
+          selected={!custom && isYesterday} onPress={() => apply({ from: yesterday, to: yesterday })} />}
+        <Button testID="history-custom-range" label="Custom range" selected={custom} onPress={() => setCustom(true)} />
       </View>
-      <FieldLabel>From</FieldLabel>
-      <DateChoice testID="history-date-from" label="From" day={pending.from} fallback={today} minimum={minimum}
-        maximum={today} inlinePicker select={from => setPending({ from, to: from > pending.to ? from : pending.to })} />
-      <FieldLabel>To</FieldLabel>
-      <DateChoice testID="history-date-to" label="To" day={pending.to} fallback={today} minimum={minimum}
-        maximum={today} inlinePicker select={to => setPending({ to, from: to < pending.from ? to : pending.from })} />
-      <Button testID="history-apply" label="Apply dates" kind="primary" onPress={() => apply(pending)} />
+      {custom && <>
+        <FieldLabel>From</FieldLabel>
+        <DateChoice testID="history-date-from" label="From" day={pending.from} fallback={today} minimum={minimum}
+          maximum={today} inlinePicker select={from => setPending({ from, to: from > pending.to ? from : pending.to })} />
+        <FieldLabel>To</FieldLabel>
+        <DateChoice testID="history-date-to" label="To" day={pending.to} fallback={today} minimum={minimum}
+          maximum={today} inlinePicker select={to => setPending({ to, from: to < pending.from ? to : pending.from })} />
+        <Button testID="history-apply" label="Apply dates" kind="primary" onPress={() => apply(pending)} />
+      </>}
     </Sheet>}
   </>;
 }

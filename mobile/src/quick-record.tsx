@@ -5,7 +5,7 @@ import type { QuickRecordChoices, Site } from "../shared/contracts";
 import { useResource, type MobileApi } from "./client";
 import { formatDay } from "./dates";
 import { trackingRegisterIcon } from "./tracking-icons";
-import { Button, Copy, Failure, Group, Loading, Sheet, ui, useSelectionFeedback, useTheme } from "./ui";
+import { Button, Copy, Failure, Loading, Sheet, ui, useSelectionFeedback, useTheme } from "./ui";
 
 export function QuickRecord({ api, site, day, close, record }: {
   api: MobileApi; site: Site; day: string; close: () => void; record: (id: string) => void;
@@ -31,15 +31,18 @@ export function QuickRecord({ api, site, day, close, record }: {
   }
 
   return <Sheet title="Quick Record" close={() => finish()} closeID="quick-record-close" visible={visible} onDismiss={dismissed}>
-    <Copy tone="muted" small>{site.name} · {formatDay(day)}</Copy>
+    <View style={{ gap: 2, paddingBottom: 6 }}>
+      <Copy tone="muted" small>{site.name}</Copy>
+      <Copy tone="muted" small>{formatDay(day)}</Copy>
+    </View>
     {result.loading && <Loading label="Checking available actions…" />}
     {result.error && <Failure message={result.error} retry={result.retry} />}
-    {result.data && (result.data.actions.length ? <Group>
+    {result.data && (result.data.actions.length ? <View>
       {result.data.actions.map((action, index) => <View key={action.id}
-        style={[index > 0 && ui.rule, { borderColor: color.line, paddingHorizontal: 12 }]}>
+        style={[{ paddingVertical: 4 }, index > 0 && ui.rule, { borderColor: color.line }]}>
         <Button testID={"quick-action-" + action.id} label={action.label} icon={trackingRegisterIcon(action.id)} kind="text" leading
           trailingIcon={ChevronRight} onPress={() => finish(action.id)} />
       </View>)}
-    </Group> : <Copy tone="muted">No recording actions are available for this site and date.</Copy>)}
+    </View> : <Copy tone="muted">No recording actions are available for this site and date.</Copy>)}
   </Sheet>;
 }

@@ -76,8 +76,6 @@ export async function prepareAttachments(context: SiteContext, recordId: string,
     attachments.push({ id, caption: mode === "accounts" ? "Expense bill" : caption, mime, path, slot });
     uploads.push({ path, mime, body });
   }
-  if (mode === "accounts" && prior.length && !attachments.length)
-    throw new ApiError(400, "Replace the saved bill with a photo or PDF.", "attachments");
   return { attachments, uploads };
 }
 

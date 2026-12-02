@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Alert, View } from "react-native";
+import { Alert, StyleSheet, View } from "react-native";
 import { ChevronRight } from "lucide-react-native";
 import type { MetricGroup, Site } from "../shared/contracts";
 import { errorMessage, type MobileApi } from "./client";
@@ -87,7 +87,8 @@ export function DraftNotices({ api, sites, store, open, compact, heading, refres
   if (!items.length && !warning) return null;
   return <View style={ui.stack}>
     {items.length > 0 && heading}
-    {items.map(item => <View key={item.key} style={[ui.wrap, { backgroundColor: color.pale, padding: 10, borderRadius: 8, gap: 2 }]}>
+    {items.map(item => <View key={item.key} style={[ui.wrap, { backgroundColor: color.surface,
+      borderWidth: StyleSheet.hairlineWidth, borderColor: color.line, padding: 12, borderRadius: 16, gap: 8 }]}>
       <View style={{ flexGrow: 1, flexBasis: 155 }}>
         <Title small>{compact ? item.label : "Unfinished entry"}</Title>
         <Copy tone="muted" small>{compact ? formatDay(item.date) :

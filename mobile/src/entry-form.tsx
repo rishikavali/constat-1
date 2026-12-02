@@ -104,14 +104,14 @@ export function EntryPage({ children, footer, fields, error, errorField = error?
   }, [error, errorField, reveal, textError]);
 
   const page = <Page header={heading && <EntryTop title={contextTitle} close={close} />} footer={footer} scrollRef={scroll} scrollEventThrottle={16}
-    contentContainerStyle={heading ? { paddingTop: 3 } : undefined}
+    contentContainerStyle={heading ? { paddingTop: 0, gap: 12 } : undefined}
     onScroll={event => { viewport.current.offset = event.nativeEvent.contentOffset.y; }}
     onLayout={event => {
       viewport.current.height = event.nativeEvent.layout.height;
       const target = focused.current ?? errorField;
       if (target) reveal(target, target === errorField);
     }}>
-    {heading && <View style={{ gap: 3 }}><Title>{heading}</Title>
+    {heading && <View style={{ gap: 2 }}><Title>{heading}</Title>
       {siteName && <Copy tone="muted">{siteName}</Copy>}
     </View>}
     {children}

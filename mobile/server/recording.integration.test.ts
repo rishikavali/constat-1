@@ -109,6 +109,7 @@ test("day recording preserves operational rules, history and permissions", { tim
     const file = billPdf();
     const bill: AttachmentDraft = { id: randomUUID(), caption: "Expense bill", mime: "application/pdf", base64: file };
     assert.equal((await put("accounts", payload(draft, expense))).status, 400);
+    assert.equal((await put("accounts", payload(draft, expense, []))).status, 400);
     const input = payload(draft, expense, [bill]);
     await assert.rejects(put("accounts", input, employee, north, true), /fetch failed/);
     assert.equal((await put("accounts", input)).status, 200);
@@ -122,6 +123,22 @@ test("day recording preserves operational rules, history and permissions", { tim
     assert.equal((await request(route("accounts", south, "/media", expenseId) + "&attachment=" + expenseId, employee)).status, 404);
     assert.equal((await put("accounts", payload(reopened, { amount: "1325" }, reopened.attachments))).status, 200);
     assert.equal((await put("accounts", payload(reopened, { amount: "1450" }, reopened.attachments))).status, 409);
+    const savedBill = await form("accounts", expenseId);
+    assert.equal((await put("accounts", payload(savedBill, {}, []), coAdmin)).status, 403);
+    // Leaving an edited form without saving must keep the persisted bill.
+    assert.equal((await form("accounts", expenseId)).attachments[0].id, savedBill.attachments[0].id);
+    const removal = payload(savedBill, {}, []);
+    await assert.rejects(put("accounts", removal, employee, north, true), /fetch failed/);
+    assert.equal((await put("accounts", removal)).status, 200);
+    assert.deepEqual((await form("accounts", expenseId)).attachments, []);
+    assert.equal((await request(url, employee)).status, 404);
+    assert.equal((await list("accounts")).records.length, 1);
+    const replacement: AttachmentDraft = { id: randomUUID(), caption: "Replacement bill", mime: "application/pdf", base64: file };
+    assert.equal((await put("accounts", payload(await form("accounts", expenseId), {}, [replacement]))).status, 200);
+    const replaced = await form("accounts", expenseId);
+    assert.equal(replaced.attachments[0].id, expenseId);
+    assert.deepEqual(await get(route("accounts", north, "/media", expenseId) + "&attachment=" + expenseId),
+      { mime: "application/pdf", base64: file });
 
     const photo: AttachmentDraft = { id: randomUUID(), mime: "image/jpeg", caption: "QA concrete", base64: jpeg };
     diaryId = await enter("daily-work-notes", { works: "QA diary placement", remarks: "Initial QA note" }, [photo]);

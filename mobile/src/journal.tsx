@@ -20,11 +20,11 @@ export function JournalCard({ api, site, entry, today, showPhoto, open }: {
   const title = summary.split("\n")[0];
   const date = entry.date === today ? "Today" : formatDay(entry.date);
   const caption = [date, entry.photoCount ? entry.photoCount + (entry.photoCount === 1 ? " photo" : " photos") : ""].filter(Boolean).join(" · ");
-  return <Group>
+  return <Group raised>
     <Pressable testID={"journal-record-" + entry.id} accessibilityRole="button" accessibilityLabel={title + ", " + caption}
       onPress={open} style={({ pressed }) => ({ backgroundColor: pressed ? color.hover : color.surface })}>
       {entry.photo && <JournalThumbnail api={api} site={site} entry={entry} visible={showPhoto} />}
-      <View style={[ui.between, { padding: 12, minHeight: 56 }]}>
+      <View style={[ui.between, { padding: 10, minHeight: 56 }]}>
         {!entry.photo && <DiaryIcon size={22} color={color.muted} />}
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text numberOfLines={entry.photo ? 2 : 3} style={[ui.copy, font.semibold, { color: color.text }]}>{title}</Text>

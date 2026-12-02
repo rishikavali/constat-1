@@ -11,7 +11,7 @@ import { useResource, type MobileApi } from "./client";
 import { pdfPreview, removeLocalCopy, writePreviewFile } from "./attachment-files";
 import { AttachmentViewer, mediaPath, type Media } from "./attachment-viewer";
 import { EntryControl } from "./entry-form";
-import { Button, Copy, Group, Sheet, Title, ui, useTheme } from "./ui";
+import { Button, Copy, FieldLabel, Group, Sheet, Title, ui, useTheme } from "./ui";
 
 const maxFileBytes = 1024 * 1024;
 
@@ -146,7 +146,7 @@ export function AttachmentEditor({ api, basePath, bill, slot, label, required, a
     if (source) add(source);
   }
   return <EntryControl id={slot ?? "attachments"}>{field => <View style={{ gap: 8 }}>
-    <Title small>{title}{required ? " *" : ""}</Title>
+    <FieldLabel required={required}>{title}</FieldLabel>
     {attachments.map((item, index) => {
       const name = item.caption || (multiple ? "Photo " + (index + 1) : title);
       return <View key={item.id} style={ui.stack}>
@@ -172,6 +172,8 @@ export function AttachmentEditor({ api, basePath, bill, slot, label, required, a
         <Button ref={!canAttach && index === attachments.length - 1 ? field.attachControl : undefined} label="Remove photo" kind="text" disabled={disabled}
           onPress={() => update(attachments.filter(photo => photo.id !== item.id))} />
       </>}
+      {bill && <Button testID="attachment-remove-bill" label="Remove bill" kind="text" disabled={disabled}
+        onPress={() => update([])} />}
     </View>;
     })}
     {(canAttach || error) && <View ref={field.attachAnchor} collapsable={false} style={{ gap: 10 }}

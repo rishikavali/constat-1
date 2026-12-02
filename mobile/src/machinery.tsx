@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
-import { Keyboard, Pressable, Text, View } from "react-native";
-import { ChevronDown } from "lucide-react-native";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
+import { Check, ChevronDown } from "lucide-react-native";
 import { calculatedDieselAmount, calculatedMeterUsage, recordedDieselAmounts } from "../../shared/machinery-calculations";
 import type { AttachmentDraft, DieselPhotoSlot, HistoryRange, MachineChoice, MachineryDay, MachineryForm, MachineryRecord, MachineryRegister, MachinerySave,
   PreviousClosing, Site } from "../shared/contracts";
@@ -43,10 +43,14 @@ function MachinePicker({ machines, selected, select, close }: {
       accessibilityState={{ selected: machine.id === selected }}
       accessibilityLabel={[machine.name, machine.type].filter(Boolean).join(", ")}
       onPress={() => select(machine.id)}
-      style={({ pressed }) => [ui.touch, { alignItems: "flex-start", borderColor: color.line,
+      style={({ pressed }) => [ui.row, { minHeight: 62, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12,
+        borderWidth: StyleSheet.hairlineWidth, borderColor: color.line,
         backgroundColor: pressed || machine.id === selected ? color.soft : color.surface }]}>
-      <Text style={[ui.label, { color: color.text }]}>{machine.name}</Text>
-      {!!machine.type && <Copy tone="muted" small>{machine.type}</Copy>}
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text style={[ui.label, { color: color.text }]}>{machine.name}</Text>
+        {!!machine.type && <Copy tone="muted" small>{machine.type}</Copy>}
+      </View>
+      {machine.id === selected && <Check size={18} color={color.text} />}
     </Pressable>)}
   </Sheet>;
 }
@@ -159,14 +163,14 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
   const localError = !!fieldError && (fieldError === "date" || fieldError === "unit" && manualUnit ||
     fieldError === "machineId" && form.machineField || fields.some(field => field.id === fieldError) ||
     form.photoSlots?.some(slot => slot.id === fieldError));
-  return <EntryPage fields={fields} error={localError ? error : undefined} errorField={fieldError} contextTitle={usage ? "Machinery Usage" : "Diesel Log"}
+  return <EntryPage fields={fields} error={localError ? error : undefined} errorField={fieldError}
     close={cancel} siteName={site.name} heading={form.record ? usage ? "Edit usage" : "Edit diesel entry" : usage ? "Record usage" : "Record diesel"}
     footer={<FormActions save={() => save(false)} saveAnother={form.record ? undefined : () => save(true)} busy={saving}
     label={form.record ? "Save changes" : usage ? "Save usage" : "Save diesel"}
     disabled={!!preparingPhoto || form.machineField && !form.machines.length && !originalMachine}
     draft={recovery} dirty={dirty} error={error?.message} errorShownAtField={localError} />}>
     {entry.afterSave && <SavedFeedback />}
-    <Group style={{ gap: 10, padding: 12 }}>
+    <Group raised style={{ gap: 6, padding: 12 }}>
       <EntryDate inline day={date} today={today} minimum={form.minimumDay} disabled={busy} editable={form.allowDateChange}
         select={next => { setDate(next); setError(undefined); }} error={error?.field === "date" ? error.message : undefined} />
       {form.machineField && <EntryControl id="machineId">{({ attachAnchor, attachControl }) => <View ref={attachAnchor} collapsable={false} style={ui.stack}>
@@ -192,15 +196,17 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
       {usage && usageInput === "meter" && !!values.machineId && !!unit && <PreviousReading api={api} siteId={site.id} date={date} machineId={values.machineId} unit={unit} />}
       {fields.map(field => {
         const meterField = ["opening", "closing", "meterReading", "quantity"].includes(field.id);
-        const shownField = meterField ? { ...field, unit: unitText(unit),
-          name: usage && field.id === "opening" ? "Opening meter" : usage && field.id === "closing" ? "Closing meter" : field.name,
-          required: usage || field.required } : field;
+        const shownField = { ...field, ...(meterField && { unit: unitText(unit), required: usage || field.required }),
+          name: usage && field.id === "opening" ? "Opening meter" : usage && field.id === "closing" ? "Closing meter"
+            : !usage && field.id === "litres" ? field.name.replace(/ \(L\)$/, "")
+              : !usage && field.id === "costPerLitre" ? field.name.replace(/ \(₹\)$/, "") : field.name };
         return <FieldInput key={field.id} api={api} siteId={site.id} field={shownField} value={values[field.id] ?? ""}
           today={today} disabled={busy} change={value => change(field.id, value)} multiline={["notes", "remarks"].includes(field.id) || field.multiline}
           decimal={meterField || !usage && ["litres", "costPerLitre"].includes(field.id)}
           error={error?.field === field.id ? error.message : undefined} />;
       })}
-      <View accessibilityLiveRegion="polite" style={[ui.between, { backgroundColor: color.pale, padding: 10, borderRadius: 7 }]}>
+      <View accessibilityLiveRegion="polite" style={[ui.between, ui.rule,
+        { borderColor: color.line, minHeight: 52, paddingTop: 8 }]}>
         <Copy>{usage ? "Calculated usage" : "Total amount"}</Copy>
         <Title small numeric>{usage ? usageInput === "none" ? form.record?.status ?? "—" : measure(unit ? result : null, unitText(unit)) : result === null ? "—" : money.format(result)}</Title>
       </View>

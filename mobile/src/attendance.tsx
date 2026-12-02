@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Keyboard, Text, TextInput, View } from "react-native";
+import { Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { Check, ChevronDown, ChevronRight, Plus, X } from "lucide-react-native";
 import type { AttendanceDay, AttendanceInput, AttendanceSave, AttendanceStatus, Mark, RegisterRow, Site } from "../shared/contracts";
@@ -11,11 +11,10 @@ import type { DraftStorage } from "./draft-storage";
 import { DateBar, formatDay } from "./dates";
 import { EntryControl, EntryPage } from "./entry-form";
 import { displayField, FieldInput } from "./fields";
-import { BackButton } from "./navigation";
 import { DetailLine, matchesRegister, RegisterHeader, RegisterLedger, RegisterSearch } from "./register";
 import { trackingRegisterIcon } from "./tracking-icons";
 import { font } from "./typography";
-import { Button, Copy, Failure, FieldLabel, FormActions, Group, Loading, Notice, Page, ScreenLayer, Sheet, Title, ui, useTheme } from "./ui";
+import { Button, Copy, Failure, FieldLabel, FormActions, Group, Loading, Notice, Page, ScreenLayer, Sheet, ui, useTheme } from "./ui";
 
 type Row = AttendanceDay["rows"][number];
 const fieldKey = (row: Row, field: string) => row.employeeId + ":" + field;
@@ -169,16 +168,11 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, leave, o
     setSaveError("");
   }
 
-  const editor = showingEditor && <EntryPage error={validation}
+  const editor = showingEditor && <EntryPage error={validation} close={cancel} siteName={site.name}
+    heading={rows.some(row => row.saved) ? "Edit attendance" : "Mark attendance"}
     fields={rows.flatMap(row => markFor(row) ? row.definition.fields.map(field => ({ ...field, id: fieldKey(row, field.id) })) : [])}
     footer={<FormActions cancel={cancel} save={() => void save()} label="Save attendance" busy={busy} disabled={needsReview || saveBlocked}
       draft={recovery} dirty={dirty} error={saveError} />}>
-      <View style={[ui.row, { marginLeft: -8, gap: 2 }]}>
-        <BackButton back={cancel} />
-        <View style={ui.fill}>
-          <Title icon={trackingRegisterIcon("attendance")}>{rows.some(row => row.saved) ? "Edit attendance" : "Mark attendance"}</Title>
-        </View>
-      </View>
       <DateBar day={day} today={today} minimum={site.earliestDay} select={selectDay} disabled={busy} />
       {needsReview && <Notice>This draft was started before attendance revisions were available. Review the saved attendance before saving it.</Notice>}
       {(needsReview || saveBlocked) && <Button label="Review saved attendance" onPress={reviewSaved} />}
@@ -191,13 +185,14 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, leave, o
           setValidation(undefined);
         }} />
       </View>
-      <Group style={{ paddingHorizontal: 11 }}>
+      <Group raised style={{ paddingHorizontal: 12 }}>
         {rows.map((row, index) => {
           const mark = markFor(row);
           const noteOpen = openNotes[row.employeeId] ?? !!restored?.marks[row.employeeId]?.notes;
           const statusError = validation?.field === fieldKey(row, "mark") ? validation.message : undefined;
           return <View key={row.employeeId} style={{
-            gap: 6, borderTopWidth: index === 0 ? 1 : 0, borderBottomWidth: 1, borderColor: color.line, paddingVertical: 10,
+            gap: 6, borderTopWidth: index === 0 ? StyleSheet.hairlineWidth : 0,
+            borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.line, paddingVertical: 8,
           }}>
             <EntryControl id={fieldKey(row, "mark")}>{({ attachAnchor, attachControl }) => <View ref={attachAnchor} collapsable={false} style={ui.stack}>
               <View style={[ui.wrap, { justifyContent: "space-between", alignItems: "flex-start", gap: 6 }]}>

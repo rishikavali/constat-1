@@ -34,9 +34,9 @@ export function ReferenceList({ api, site, metric, controls, refresh }: {
           <Button testID="reference-open-website" label="Open website" kind="text" leading onPress={() => openWebsite(website)} />
         </View>}
       </View>
-      {result.data.sections.map(section => <View key={section.id}>
-        {section.heading && <Text accessibilityRole="header" style={[ui.label, { backgroundColor: color.pale, color: color.text,
-          paddingVertical: 7, paddingHorizontal: 8, borderRadius: 4 }]}>{section.heading}</Text>}
+      {result.data.sections.map(section => <View key={section.id} style={{ gap: 8 }}>
+        {section.heading && <Text accessibilityRole="header" style={[ui.label, { color: color.muted,
+          paddingTop: 4 }]}>{section.heading}</Text>}
         <RegisterLedger key={search} heading={!employees ? machines ? "Machine" : "Name" : undefined}
           valueHeading={!employees ? "Status" : undefined}
           rows={section.records.filter(row => matchesRegister({ ...row, note: row.savedFields?.map(field => field.value).join(" ") }, search))}

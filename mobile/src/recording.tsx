@@ -167,16 +167,16 @@ function Entry(props: Props & { entry: RecordingEntry }) {
   const core = value ? extra.filter(item => !item.field.multiline || item.field.id === titleField) : extra;
   const notes = value ? extra.filter(item => item.field.multiline && item.field.id !== titleField) : [];
   return <Page header={header}>
-    <View style={{ gap: 5 }}>
+    <View style={{ gap: 2 }}>
       <Copy small tone="muted">{formatDay(form.date)}</Copy>
       <Title icon={trackingRegisterIcon(entry.metric)}>{title ? displayField(title.field, title.value) : form.label}</Title>
     </View>
     {value && <View style={{ gap: 2 }}>
       <Copy small tone="muted">Amount</Copy>
       <Text testID="entry-detail-amount" style={[font.semibold, font.tabular,
-        { color: color.text, fontSize: 36, lineHeight: 44, letterSpacing: -0.95 }]} selectable>{value}</Text>
+        { color: color.text, fontSize: 32, lineHeight: 39, letterSpacing: -0.8 }]} selectable>{value}</Text>
     </View>}
-    <Group style={{ paddingHorizontal: 14 }}>
+    <Group raised style={{ paddingHorizontal: 12 }}>
       <DetailLine label="Date" value={formatDay(form.date)} />
       {core.map(({ field, value }) => <DetailLine key={field.id} wide={field.multiline} numeric={field.dataType === "number"}
         testID={"entry-detail-" + field.id}
@@ -189,14 +189,14 @@ function Entry(props: Props & { entry: RecordingEntry }) {
     </Group>
     <SavedAttachments api={api} attachments={form.attachments} bill={form.attachmentMode === "bill"}
       basePath={path(api, site, "/media", entry.metric, form.date, entry.id)} />
-    {notes.map(({ field, value }) => <Group key={field.id} style={{ paddingHorizontal: 14 }}>
+    {notes.map(({ field, value }) => <Group key={field.id} style={{ paddingHorizontal: 12 }}>
       <DetailLine label={field.name} value={displayField(field, value)} wide testID={"entry-detail-" + field.id} />
     </Group>)}
     {form.notice && <Copy tone="muted">{form.notice}</Copy>}
     {!entry.editing && form.canEdit && <Button testID="record-edit" label="Edit record" kind="primary"
       onPress={() => open({ ...entry, editing: true, saved: false })} />}
     {!entry.editing && form.canEdit && entry.saved && (entry.metric === "accounts" || material) &&
-      <Button testID="record-add-another" label="Add another" onPress={() =>
+      <Button testID="record-add-another" label="Add another" kind="text" subdued onPress={() =>
         open({ metric: entry.metric, date: form.date, editing: true, afterSave: form.id, movement: form.values.type === "Consumed" ? "Consumed" :
           material ? "Received" : undefined })} />}
     {/* Keep the actions in place when the confirmation expires. */}
@@ -263,7 +263,7 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
   const visible = form.definition.fields.filter(field => !field.showIf || values[field.showIf.id] === field.showIf.value);
   const localError = !!error?.field && (error.field === "date" || error.field === "attachments" && !!form.attachmentMode ||
     visible.some(field => field.id === error.field));
-  return <EntryPage fields={visible} contextTitle={metric === "work-log" ? "Work Sheet" : form.label} error={localError ? error : undefined} siteName={site.name} close={back}
+  return <EntryPage fields={visible} error={localError ? error : undefined} siteName={site.name} close={back}
     heading={entry.id ? metric === "accounts" ? "Edit expense" : form.label : metric === "accounts" ? "New expense" :
       metric === "stores" ? "Record usage" : metric === "work-log" ? "Record work" : metric === "issues" ? "Report issue" : form.label}
     footer={<FormActions save={() => save(false)} saveAnother={repeatable ? () => save(true) : undefined}
@@ -271,23 +271,21 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
       : metric === "stores" ? "Save usage" : "Save entry"}
     busy={saving} disabled={preparing} draft={recovery} dirty={dirty} error={error?.message} errorShownAtField={localError} />}>
     {entry.afterSave && <SavedFeedback />}
-    <Group raised style={{ gap: 6, paddingHorizontal: 14, paddingVertical: 9 }}>
+    <Group raised style={{ gap: 6, padding: 12 }}>
       <EntryDate inline day={date} today={today} minimum={form.minimumDay} disabled={disabled} editable={form.allowDateChange}
         select={next => { setDate(next); setError(undefined); }} error={error?.field === "date" ? error.message : undefined} />
       {metric === "work-log" && <DetailLine label="Work item" value={form.label} />}
-    </Group>
-    <Group raised style={{ gap: 14, padding: 14 }}>
       {visible.map(field => <FieldInput key={field.id} api={api} siteId={site.id} today={today} field={field} value={values[field.id] ?? ""}
         disabled={disabled} prominent={metric === "accounts" && field.id === "amount" || metric === "work-log" && field.id === "work_sheet_quantity"} error={error?.field === field.id ? error.message : undefined}
         decimal={material && field.id === "quantity" || form.attachmentMode === "bill" && field.id === "amount" ||
           metric === "work-log" && field.id === "work_sheet_quantity"}
         change={value => { setValues(current => ({ ...current, [field.id]: value })); setError(undefined); }} />)}
       {form.stock && <Copy small tone="muted">Available for this entry · {number.format(form.stock.available)} {form.stock.unit}</Copy>}
+      {form.attachmentMode && <AttachmentEditor api={api} basePath={entry.id ? path(api, site, "/media", entry.metric, form.date, entry.id) : undefined}
+        bill={form.attachmentMode === "bill"} required={form.attachmentMode === "bill" && !entry.id} attachments={attachments}
+        update={items => { setAttachments(items); if (error?.field === "attachments") setError(undefined); }}
+        add={source => void attach(source)} disabled={disabled} preparing={preparing}
+        error={error?.field === "attachments" ? error.message : undefined} />}
     </Group>
-    {form.attachmentMode && <Group style={{ padding: 12 }}><AttachmentEditor api={api} basePath={entry.id ? path(api, site, "/media", entry.metric, form.date, entry.id) : undefined}
-      bill={form.attachmentMode === "bill"} attachments={attachments}
-      update={items => { setAttachments(items); if (error?.field === "attachments") setError(undefined); }}
-      add={source => void attach(source)} disabled={disabled} preparing={preparing}
-      error={error?.field === "attachments" ? error.message : undefined} /></Group>}
   </EntryPage>;
 }
