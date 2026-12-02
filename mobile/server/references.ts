@@ -7,24 +7,36 @@ import { machineFromRow } from "@/lib/supabase/machinery";
 import { customEntryFromRow, employeeFromRow, versionedEntryFromRow } from "@/lib/supabase/operations";
 import { readAllRows } from "@/lib/supabase/read-all";
 import type { ReferenceItem, ReferenceRegister, RegisterColumn } from "../shared/contracts";
+import { workspaceTrackingItems } from "@/lib/tracking-workspace";
 import { ApiError } from "./errors";
 import { readTracking, referenceMetrics, writable, type Client, type SiteContext } from "./workspace";
 
 type Tracking = Awaited<ReturnType<typeof readTracking>>;
 
-async function readReference(client: Client, context: SiteContext, { db, items }: Tracking, metricId: string | null): Promise<ReferenceItem[]> {
-  const metric = items.find(item => item.id === metricId);
+function requireStoresInventoryAccess(access: Tracking["access"]) {
+  if (access.viewIds !== null && !access.viewIds.includes("store-items")) {
+    throw new ApiError(403, "You don’t have access to Stores inventory.");
+  }
+}
+
+async function readReference(client: Client, context: SiteContext, { db, items, access }: Tracking, metricId: string | null): Promise<ReferenceItem[]> {
   const projectId = context.site.id;
   const companyId = context.companyId;
-  const custom = metric?.id.startsWith("custom:") ? db.customTrackingDefinitions.find(row => row.id === metric.id.slice(7)) : null;
-  if (!metric || !(referenceMetrics.has(metric.id) || custom?.metricRole === "register")) {
-    throw new ApiError(403, "This reference list is unavailable for this site.");
-  }
-  if (metric.id === "stores") {
+  // Existing linked dropdowns use "stores" as the inventory source.
+  if (metricId === "stores" || metricId === "store-items") {
+    requireStoresInventoryAccess(access);
+    if (!workspaceTrackingItems(db, projectId).some(item => item.id === "stores")) {
+      throw new ApiError(403, "This reference list is unavailable for this site.");
+    }
     const { data } = await readAllRows((from, to) => client.from("store_items").select("id,name,status", { count: "exact" })
       .eq("organization_id", companyId).eq("project_id", projectId).order("id").range(from, to));
     return data.map(row => ({ id: row.id, label: row.name, active: row.status === "active" }))
       .sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
+  }
+  const metric = items.find(item => item.id === metricId);
+  const custom = metric?.id.startsWith("custom:") ? db.customTrackingDefinitions.find(row => row.id === metric.id.slice(7)) : null;
+  if (!metric || !(referenceMetrics.has(metric.id) || custom?.metricRole === "register")) {
+    throw new ApiError(403, "This reference list is unavailable for this site.");
   }
   if (custom) {
     const { data } = await readAllRows((from, to) => client.from("custom_tracking_entries").select("*", { count: "exact" })
@@ -87,10 +99,8 @@ export async function referenceRegister(client: Client, context: SiteContext, me
     }
     return { sections, managementPath: permitted.some(register => writable(tracking.access, register.id)) ? "/employees" : undefined };
   }
-  if (metricId === "stores") {
-    if (tracking.access.viewIds !== null && !tracking.access.viewIds.includes("store-items")) {
-      throw new ApiError(403, "You don’t have access to Stores inventory.");
-    }
+  if (metricId === "stores" || metricId === "store-items") {
+    requireStoresInventoryAccess(tracking.access);
     const { data } = await readAllRows((from, to) => client.from("store_items")
       .select("id,name,category,specification,status,total_quantity,unit,notes", { count: "exact" })
       .eq("organization_id", context.companyId).eq("project_id", projectId).order("id").range(from, to));

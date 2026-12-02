@@ -54,6 +54,12 @@ jobs:
       - name: Workspace authorization tests
         if: success() || failure()
         run: supabase test db supabase/tests/phase2_auth_workspace_rls.test.sql
+      - name: Mobile API integration tests
+        if: success() || failure()
+        run: |
+          npm --prefix mobile ci
+          npm --prefix mobile run typecheck
+          MOBILE_QA_STACK_DIR="$GITHUB_WORKSPACE" npm --prefix mobile run test:integration
       - run: npx playwright install --with-deps chromium
         if: success() || failure()
       - run: npm run build -- --webpack
@@ -64,4 +70,4 @@ jobs:
           npm start -- --port 3000 > /tmp/constat-server.log 2>&1 &
           for i in $(seq 1 45); do curl -fsS http://127.0.0.1:3000/ -o /dev/null && break; sleep 2; done
           curl -fsS http://127.0.0.1:3000/ -o /dev/null || { cat /tmp/constat-server.log; exit 1; }
-          npm run test:e2e -- tests/e2e/daily-workflow-registered.spec.ts --workers=1
+          npm run test:e2e -- tests/e2e/daily-workflow-registered.spec.ts tests/e2e/tracking-access-counts.spec.ts --workers=1
