@@ -1,0 +1,36 @@
+export function calculatedMeterUsage(openingText: string, closingText: string): number | null {
+  if (!openingText.trim() || !closingText.trim()) return null;
+  const opening = Number(openingText), closing = Number(closingText);
+  if (!Number.isFinite(opening) || !Number.isFinite(closing) || opening < 0 || closing < opening) return null;
+  return Math.round((closing - opening) * 1_000_000) / 1_000_000;
+}
+
+/** New fills use a litre rate. Round using the stored precisions. */
+export function calculatedDieselAmount(litres: number, rate: number): number | null {
+  if (!Number.isFinite(litres) || litres <= 0 || litres > 1e9 || !Number.isFinite(rate) || rate < 0 || rate > 1e9) return null;
+  const scale = 1_000_000n;
+  const litreMicros = BigInt(Math.round(litres * Number(scale)));
+  const rateMicros = BigInt(Math.round(rate * Number(scale)));
+  const cents = (litreMicros * rateMicros * 100n + scale * scale / 2n) / (scale * scale);
+  return Number(cents) / 100;
+}
+
+/** Prefer the saved total; older fills retain their recorded litre price. */
+export function dieselAmount(record: {
+  amount?: number | null;
+  litres: number;
+  costPerLitre?: number | null;
+}): number | null {
+  if (typeof record.amount === "number" && Number.isFinite(record.amount))
+    return record.amount;
+  if (Number.isFinite(record.litres) && typeof record.costPerLitre === "number" && Number.isFinite(record.costPerLitre))
+    return Math.round(record.litres * record.costPerLitre * 100) / 100;
+  return null;
+}
+export function recordedDieselAmounts(values: { litres?: string; costPerLitre?: string; amount?: string }) {
+  const optionalNumber = (value?: string) => value?.trim() && Number.isFinite(Number(value)) ? Number(value) : null;
+  const quantity = optionalNumber(values.litres);
+  const amount = optionalNumber(values.amount) ??
+    (quantity === null ? null : dieselAmount({ litres: quantity, costPerLitre: optionalNumber(values.costPerLitre) }));
+  return { quantity, amount };
+}

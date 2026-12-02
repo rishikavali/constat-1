@@ -22,7 +22,7 @@ import { advanceCustomConfiguration, customEntryDefinition, customMetricSnapshot
   type CustomTrackingEntry,
 } from "./custom-tracking";
 import { validateLinkedDropdownRecord } from "./linked-metric";
-import { validateWorkItemQuantity } from "./work-sheet";
+import { validateWorkItemQuantity, workItemRateEventSchema, type WorkItemRateEvent } from "./work-sheet";
 import { isCustomMaterial, validateCustomMaterialStock } from "./custom-material";
 import { validateNewExpenseBill } from "./operations-models";
 
@@ -152,7 +152,7 @@ export class Repository {
       return;
     }
     if (access.allProjects ?? access.role === "Super Admin") {
-      this.visible = this.db;
+      this.visible = access.role === "Employee" ? { ...this.db, workItemRateEvents: [] } : this.db;
       return;
     }
     const ids = new Set(access.projectIds);
@@ -174,7 +174,7 @@ export class Repository {
       ) as Database[K];
     };
     for (const key of projectCollections) filter(key);
-    if (access.role === "Employee") next.workItemRateEvents = next.workItemRateEvents.filter(event => access.viewWorkValues?.[event.projectId] === true);
+    if (access.role === "Employee") next.workItemRateEvents = [];
     this.visible = next;
   }
   // Deliberately minimal discovery catalogue: no location, costs, records or statistics.
@@ -290,7 +290,7 @@ export class Repository {
     this.assertWrite("trackingWorkspaces"); this.assertProject(projectId);
     this.commit(deleteTrackingSelection(this.db, projectId, target, signature));
   }
-  saveTrackingMetric(input: CustomTrackingDefinition, group: TrackingGroup) {
+  saveTrackingMetric(input: CustomTrackingDefinition, group: TrackingGroup, rate?: WorkItemRateEvent) {
     this.assertWrite("customTrackingDefinitions");
     this.assertProject(input.projectId);
     const definition = customTrackingDefinitionSchema.parse(input);
@@ -336,6 +336,10 @@ export class Repository {
       ),
       workspace,
     ];
+    if (rate) {
+      this.assertWrite("workItemRateEvents");
+      next.workItemRateEvents.push(workItemRateEventSchema.parse(rate));
+    }
     this.commit(next);
   }
   save<K extends Collection>(collection: K, record: RecordFor<K>) {

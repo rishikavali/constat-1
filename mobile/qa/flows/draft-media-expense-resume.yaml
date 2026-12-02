@@ -1,0 +1,20 @@
+appId: ${MAESTRO_APP_ID}
+---
+- extendedWaitUntil:
+    visible: Unfinished entry
+    timeout: 25000
+- assertVisible: '.*Daily Expenses.*'
+- tapOn:
+    id: draft-resume
+- scrollUntilVisible:
+    element: PDF bill ready
+    direction: DOWN
+- assertVisible: 'Native QA expense bill.*'
+- takeScreenshot: resumed-expense-pdf
+- tapOn:
+    id: entry-cancel
+- tapOn:
+    id: draft-discard-and-leave
+- tapOn:
+    id: navigation-on-site
+- assertNotVisible: Unfinished entry

@@ -1,0 +1,3 @@
+# The standalone native projects are regenerated from the tracked Expo config and plugins.
+/android/
+/ios/

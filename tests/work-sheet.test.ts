@@ -3,7 +3,7 @@ import { createSeed } from "@/lib/seed";
 import { Repository } from "@/lib/repository";
 import { siteTrackingWorkspace, workspaceTrackingItems } from "@/lib/tracking-workspace";
 import { customMetricSnapshot, type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/custom-tracking";
-import { isWorkItem, legacyWorkTotals, workItemCurrentRate, workItemPricedTotalsForRange, workItemSummaryForRange, workItemTotals, workItemTotalsForRange, WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED, type WorkItemRateEvent } from "@/lib/work-sheet";
+import { isWorkItem, legacyWorkTotals, workItemPricedTotalsForRange, workItemRatesForSite, workItemSummaryForRange, workItemTotals, workItemTotalsForRange, WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED, type WorkItemRateEvent } from "@/lib/work-sheet";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
 import { visibleWorkItems } from "@/lib/work-item-selection";
 import { trackingAccessGroups, visibleTrackingGroups } from "@/lib/tracking-group-navigation";
@@ -30,28 +30,32 @@ const entry = (id: string, date: string, quantity: string, definition = item): C
 });
 
 describe("Work Sheet identity and totals", () => {
-  it("keeps rates by recorded unit and entry creation time, including first-rate backfill and zero", () => {
+  it("revalues earlier and later entries at the latest rate for the site and recorded unit", () => {
     const tonnes = { ...item, parameters: item.parameters!.map(field => field.id === WORK_QUANTITY ? { ...field, unit: "tonnes" } : field) };
     const rate = (id: string, unit: string, amount: number, effectiveAt: string): WorkItemRateEvent =>
       ({ id, projectId: site, definitionId: item.id, unit, rate: amount, effectiveAt });
     const events = [rate("first", "m³", 100, "2026-11-10T00:00:00.000Z"),
       rate("second", "m³", 120, "2026-11-12T00:00:00.000Z"),
-      rate("other-unit", "tonnes", 0, "2026-11-10T00:00:00.000Z")];
+      rate("other-unit", "tonnes", 0, "2026-11-10T00:00:00.000Z"),
+      { ...rate("other-site", "m³", 900, "2026-11-14T00:00:00.000Z"), projectId: "other-site" }];
     const rows = [entry("older", "2026-11-08", "2"),
       { ...entry("newer", "2026-11-13", "3"), createdAt: "2026-11-13T12:00:00.000Z" },
       entry("tonnes", "2026-11-09", "4", tonnes),
       { ...entry("removed", "2026-11-09", "9"), values: { [WORK_QUANTITY]: "9", [WORK_REMOVED]: "Yes" } }];
-    expect(workItemPricedTotalsForRange(item, rows, events, "", "")).toEqual([
-      { unit: "m³", quantity: 2, rate: 100, value: 200 },
-      { unit: "m³", quantity: 3, rate: 120, value: 360 },
+    const rateFor = workItemRatesForSite(events, site);
+    expect(workItemPricedTotalsForRange(item, rows, rateFor, "", "")).toEqual([
+      { unit: "m³", quantity: 5, rate: 120, value: 600 },
       { unit: "tonnes", quantity: 4, rate: 0, value: 0 },
     ]);
-    expect(workItemPricedTotalsForRange(item, rows, events, "2026-11-12", "2026-11-13"))
+    expect(workItemPricedTotalsForRange(item, rows, rateFor, "2026-11-12", "2026-11-13"))
       .toEqual([{ unit: "m³", quantity: 3, rate: 120, value: 360 }]);
-    expect(workItemCurrentRate(events, item.id, "m³")).toBe(120);
-    expect(workItemCurrentRate(events, item.id, "tonnes")).toBe(0);
+    expect(workItemPricedTotalsForRange(item, rows, rateFor, "2026-11-08", "2026-11-08"))
+      .toEqual([{ unit: "m³", quantity: 2, rate: 120, value: 240 }]);
+    expect(rateFor(item.id, "m³")).toBe(120);
+    expect(rateFor(item.id, "tonnes")).toBe(0);
+    expect(rateFor(item.id, "metres")).toBeUndefined();
   });
-  it("does not expose demo rate events to quantity-only employees or other sites", () => {
+  it("purges cached demo rates when the session becomes Employee, even with a legacy grant", () => {
     const repo = new Repository({ read: () => null, write: () => {} });
     let granted = false;
     let admin = true;
@@ -63,15 +67,16 @@ describe("Work Sheet identity and totals", () => {
     db.workItemRateEvents.push({ id: "local-rate", projectId: site, definitionId: item.id,
       unit: "m³", rate: 100, effectiveAt: stamp });
     repo.replace(db);
+    expect(repo.getSnapshot().workItemRateEvents.map(row => row.rate)).toEqual([100]);
     admin = false;
     repo.refreshAccess();
     expect(repo.getSnapshot().workItemRateEvents).toEqual([]);
     granted = true;
     repo.refreshAccess();
-    expect(repo.getSnapshot().workItemRateEvents.map(row => row.rate)).toEqual([100]);
-    granted = false;
-    repo.refreshAccess();
     expect(repo.getSnapshot().workItemRateEvents).toEqual([]);
+    admin = true;
+    repo.refreshAccess();
+    expect(repo.getSnapshot().workItemRateEvents.map(row => row.rate)).toEqual([100]);
   });
   it("uses active sidebar items for the period-independent overview count and sheet", () => {
     const repo = new Repository({ read: () => null, write: () => {} });
@@ -169,7 +174,7 @@ describe("Work Sheet identity and totals", () => {
     };
     repo.saveTrackingMetric(generic, "Daily Work");
     expect(visibleTrackingGroups(repo.getSnapshot(), site, null, true)
-      .find(group => group.id === "Daily Work")?.items.some(row => row.id === `custom:${generic.id}`)).toBe(false);
+      .find(group => group.id === "Daily Work")?.items.some(row => row.id === `custom:${generic.id}`)).toBe(true);
     expect(trackingAccessGroups(repo.getSnapshot(), site).find(group => group.id === "Daily Work")?.items
       .some(row => row.id === `custom:${generic.id}`)).toBe(true);
     expect(isWorkItem(generic)).toBe(false);

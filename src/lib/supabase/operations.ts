@@ -14,7 +14,7 @@ import { createClient } from "./client";
 import { trackingWorkspaceSchema, upgradeTrackingWorkspace } from "@/lib/tracking-workspace";
 import type { Database } from "./database.types";
 import { trackingValuesFromRow } from "@/lib/default-tracking";
-import { validateWorkItemQuantity } from "@/lib/work-sheet";
+import { validateWorkItemQuantity, type WorkItemRateEvent } from "@/lib/work-sheet";
 import { MACHINERY_USAGE_METRIC } from "@/lib/machinery-usage";
 
 export type CloudDomain =
@@ -55,6 +55,11 @@ export const collectionDomain: Record<CloudCollection, CloudDomain> = {
 
 type Client = ReturnType<typeof createClient>;
 type Tables = Database["public"]["Tables"];
+
+export function workItemRateEventFromRow(row: Tables["work_item_rate_events"]["Row"]): WorkItemRateEvent {
+  return { id: row.id, projectId: row.project_id, definitionId: row.definition_id,
+    unit: row.unit, rate: Number(row.rate), effectiveAt: row.effective_at };
+}
 
 const activeStatus = { active: "Active", inactive: "Inactive" } as const;
 const databaseActiveStatus = { Active: "active", Inactive: "inactive" } as const;
@@ -402,6 +407,55 @@ function commonInsert(record: { id: string; projectId: string }, organizationId:
   };
 }
 
+function accountFields(value: RecordFor<"accounts">) {
+  return {
+    record_date: value.date,
+    entry_type: databaseAccountType[value.type],
+    category_id: optional(value.categoryId),
+    description: value.description.trim(),
+    amount: value.amount,
+    payment_mode: value.paymentMode ? databasePaymentMode[value.paymentMode] : null,
+    party: optional(value.party),
+    reference: optional(value.reference),
+    photo: optional(value.photo),
+    notes: optional(value.notes),
+  };
+}
+
+export class UnconfirmedExpenseSave extends Error {}
+
+export async function saveNewCloudExpense(
+  supabase: Client, expense: RecordFor<"accounts">, organizationId: string, retry: boolean,
+) {
+  const fields = { ...commonInsert(expense, organizationId), ...accountFields(expense) };
+  if (retry) {
+    const { data: saved, error } = await supabase.from("account_entries").select("*")
+      .eq("id", expense.id).eq("organization_id", organizationId).eq("project_id", expense.projectId).maybeSingle();
+    if (error) throw new UnconfirmedExpenseSave("Could not check whether this expense was saved. Try again.");
+    if (saved) {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) throw new UnconfirmedExpenseSave("Could not verify the signed-in account. Try again.");
+      // account_entries.amount stores six decimal places.
+      const amount = Number(fields.amount.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 6 }));
+      const expected = { ...fields, amount, created_by: user.id };
+      const keys = Object.keys(expected) as (keyof typeof expected)[];
+      if (!keys.every(key => saved[key] === expected[key])) {
+        throw new UnconfirmedExpenseSave("The saved expense differs from this draft. Review it in Daily Expenses before making any changes.");
+      }
+      return accountFromRow(saved);
+    }
+  }
+
+  const result = await supabase.from("account_entries").insert({ ...fields, entry_number: "AUTO" }).select("*").single();
+  if (result.error && result.status >= 400 && result.status < 500 && result.status !== 408 && result.error.code !== "23505") {
+    throw result.error;
+  }
+  if (result.error || !result.data) {
+    throw new UnconfirmedExpenseSave("Could not confirm the expense was saved. Select Save expense to check and retry.");
+  }
+  return accountFromRow(result.data);
+}
+
 export function versionedEntryFromRow(row: Tables["default_tracking_entries"]["Row"]) {
  return versionedTrackingEntrySchema.parse({id:row.id,projectId:row.project_id,metricId:row.metric_id,definition:row.definition,values:row.field_values,date:row.record_date,workTypeId:row.work_type_id??undefined,workSheetId:row.work_sheet_id??undefined,diaryPhotos:row.metric_id==="daily-work-notes"?row.diary_photos:undefined,meterUnit:row.meter_unit??undefined,...timestamps(row)});
 }
@@ -426,13 +480,18 @@ export async function saveCloudRecord<K extends CloudCollection>(
   organizationId: string,
   definitions: CustomTrackingDefinition[],
   exists: boolean,
+  expectedRevision?: string,
 ): Promise<RecordFor<K>> {
+  // A field app may retry a correction after reconnecting. Match the exact
+  // loaded revision so another user's intervening change cannot be overwritten.
+  const atRevision = <Q extends { match: (scope: Record<string, unknown>) => Q }>(query: Q) =>
+    expectedRevision ? query.match({ organization_id: organizationId, project_id: record.projectId, updated_at: expectedRevision }) : query;
   switch (collection) {
     case "defaultTrackingEntries": {
       const value=versionedTrackingEntrySchema.parse(record);
       const payload={definition:value.definition,field_values:value.values,record_date:value.date,work_type_id:value.workTypeId??null,work_sheet_id:value.workSheetId??null,diary_photos:value.metricId==="daily-work-notes"?(value.diaryPhotos??[]):[],meter_unit:value.metricId==="diesel"?(value.meterUnit??null):null};
       const query=exists?supabase.from("default_tracking_entries").update(payload).eq("id",value.id).eq("project_id",value.projectId):supabase.from("default_tracking_entries").insert({...payload,id:value.id,organization_id:organizationId,project_id:value.projectId,metric_id:value.metricId});
-      return versionedEntryFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+      return versionedEntryFromRow(await resultOrThrow(await atRevision(query).select("*").single())) as RecordFor<K>;
     }
     case "trackingWorkspaces": {
       const value = upgradeTrackingWorkspace(trackingWorkspaceSchema.parse(record));
@@ -490,7 +549,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const query = exists
         ? supabase.from("labour_attendance").update(payload).eq("id", value.id)
         : supabase.from("labour_attendance").insert(payload);
-      return labourFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+      return labourFromRow(await resultOrThrow(await atRevision(query).select("*").single())) as RecordFor<K>;
     }
     case "transactions": {
       const value = record as RecordFor<"transactions">;
@@ -511,7 +570,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const query = exists
         ? supabase.from("material_transactions").update(payload).eq("id", value.id)
         : supabase.from("material_transactions").insert(payload);
-      return materialFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+      return materialFromRow(await resultOrThrow(await atRevision(query).select("*").single())) as RecordFor<K>;
     }
     case "storeItems": {
       const value = record as RecordFor<"storeItems">;
@@ -546,7 +605,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const query = exists
         ? supabase.from("store_usage").update(payload).eq("id", value.id)
         : supabase.from("store_usage").insert(payload);
-      return storeUsageFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+      return storeUsageFromRow(await resultOrThrow(await atRevision(query).select("*").single())) as RecordFor<K>;
     }
     case "concrete": {
       const value = record as RecordFor<"concrete">;
@@ -582,21 +641,12 @@ export async function saveCloudRecord<K extends CloudCollection>(
         ...commonInsert(value, organizationId),
         ...(value.trackingValues?{tracking_values:value.trackingValues}:{}),
         ...(!exists ? { entry_number: "AUTO" } : {}),
-        record_date: value.date,
-        entry_type: databaseAccountType[value.type],
-        category_id: optional(value.categoryId),
-        description: value.description.trim(),
-        amount: value.amount,
-        payment_mode: value.paymentMode ? databasePaymentMode[value.paymentMode] : null,
-        party: optional(value.party),
-        reference: optional(value.reference),
-        photo: optional(value.photo),
-        notes: optional(value.notes),
+        ...accountFields(value),
       };
       const query = exists
         ? supabase.from("account_entries").update(payload).eq("id", value.id)
         : supabase.from("account_entries").insert(payload);
-      return accountFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+      return accountFromRow(await resultOrThrow(await atRevision(query).select("*").single())) as RecordFor<K>;
     }
     case "diesel": {
       const value = record as RecordFor<"diesel">;
@@ -645,7 +695,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const query = exists
         ? supabase.from("site_issues").update(payload).eq("id", value.id)
         : supabase.from("site_issues").insert(payload);
-      return issueFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+      return issueFromRow(await resultOrThrow(await atRevision(query).select("*").single())) as RecordFor<K>;
     }
     case "customTrackingDefinitions": {
       const value = record as CustomTrackingDefinition;
@@ -690,7 +740,7 @@ export async function saveCloudRecord<K extends CloudCollection>(
       const query = exists
         ? supabase.from("custom_tracking_entries").update(payload).eq("id", value.id)
         : supabase.from("custom_tracking_entries").insert(payload);
-      return customEntryFromRow(await resultOrThrow(await query.select("*").single())) as RecordFor<K>;
+      return customEntryFromRow(await resultOrThrow(await atRevision(query).select("*").single())) as RecordFor<K>;
     }
   }
 }
@@ -723,6 +773,14 @@ export async function deleteCloudRecord(
 ) {
   if (collection === "customTrackingEntries" || collection === "trackingWorkspaces")
     throw new Error("Custom Tracking history cannot be deleted.");
+  if (collection === "attendance") {
+    const { error } = await supabase.rpc("delete_technical_attendance_mark", {
+      target_project_id: projectId,
+      target_record_id: id,
+    });
+    if (error) throw error;
+    return;
+  }
   if (collection === "defaultTrackingEntries") {
     if (metricId !== MACHINERY_USAGE_METRIC && metricId !== "daily-work-notes" && metricId !== "stores" && metricId !== "attendance")
       throw new Error("This tracking record cannot be deleted.");

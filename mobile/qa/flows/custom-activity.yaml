@@ -1,0 +1,67 @@
+appId: ${MAESTRO_APP_ID}
+name: Configured activity resolves and preserves a linked machine selection
+---
+- tapOn:
+    id: record-detail-close
+    optional: true
+- tapOn:
+    id: account-open
+- tapOn:
+    id: appearance-dark
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: QA Equipment Inspection
+      METRIC: ${MAESTRO_CUSTOM_ACTIVITY}
+- tapOn:
+    id: register-add
+- runFlow:
+    file: _choose-record-field.yaml
+    env:
+      FIELD: machine
+      OPTION: 'QA Excavator.*'
+- runFlow:
+    file: _choose-record-field.yaml
+    env:
+      FIELD: checked
+      OPTION: Checked
+- assertVisible: 'Clearance.*mm.*'
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: reading
+      VALUE: '2.5'
+- runFlow: _scroll-entry-ios.yaml
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: previous_notes
+      VALUE: QA clearance inspected
+      KEYBOARD_SCREENSHOT: dark-custom-activity-keyboard
+- runFlow: _save-record.yaml
+- runFlow:
+    file: _reopen-record.yaml
+    env:
+      COUNT: 1
+- assertVisible: QA Excavator
+- assertVisible: Checked
+- assertVisible: '2.5'
+- assertVisible: QA clearance inspected
+- runFlow: _edit-record.yaml
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: reading
+      VALUE: '3'
+      REPLACE: 'true'
+- runFlow: _save-record.yaml
+- runFlow:
+    file: _reopen-record.yaml
+    env:
+      COUNT: 1
+- assertVisible: QA Excavator
+- assertVisible: Checked
+- assertVisible: '3'
+- assertVisible: 'Clearance.*mm.*'
+- assertVisible: QA clearance inspected
+- takeScreenshot: dark-corrected-custom-activity

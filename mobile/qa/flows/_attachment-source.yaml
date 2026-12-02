@@ -1,0 +1,16 @@
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow: _scroll-entry-ios.yaml
+- scrollUntilVisible:
+    element:
+      id: choose-attachment
+    direction: DOWN
+- tapOn:
+    id: choose-attachment
+- runFlow: _scroll-entry-ios.yaml
+- scrollUntilVisible:
+    element:
+      id: attachment-source-${SOURCE}
+    direction: DOWN
+- tapOn:
+    id: attachment-source-${SOURCE}

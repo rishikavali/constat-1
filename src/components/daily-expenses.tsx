@@ -15,6 +15,7 @@ import { canWrite } from "@/lib/permissions";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { daySchema } from "@/lib/schema-fields";
 import { removePrivateMedia, uploadRecordMedia } from "@/lib/supabase/media";
+import { UnconfirmedExpenseSave } from "@/lib/supabase/operations";
 import { AttachmentViewer, RecordAttachment } from "./record-attachment";
 import { RecordViewActions } from "./record-view-actions";
 import { useEntryWindow } from "./entry-edit-window";
@@ -124,6 +125,7 @@ function ExpenseEntryForm({ record, projectId, companyId, onClose }: {
   const [uploadError, setUploadError] = useState("");
   const uploadErrorId = useId();
   const [saveError, setSaveError] = useState("");
+  const [pendingEntry, setPendingEntry] = useState<AccountEntry>();
   const mounted = useRef(false);
   const uploadingNow = useRef(false);
   const savingNow = useRef(false);
@@ -149,7 +151,7 @@ function ExpenseEntryForm({ record, projectId, companyId, onClose }: {
   };
 
   async function attach(file?: File) {
-    if (!file || uploadingNow.current || savingNow.current) return;
+    if (!file || pendingEntry || uploadingNow.current || savingNow.current) return;
     uploadingNow.current = true;
     setUploading(true);
     setUploadError("");
@@ -186,15 +188,28 @@ function ExpenseEntryForm({ record, projectId, companyId, onClose }: {
     savingNow.current = true;
     setSaving(true);
     setSaveError("");
+    let entry: AccountEntry | undefined;
+    let submittedBill = "";
     try {
       entryWindow.check(date);
-      const entry = accountSchema.parse(draft(photo));
+      entry = pendingEntry ?? accountSchema.parse(draft(photo));
       validateNewExpenseBill(entry, record?.type);
-      await saveOperationalRecord("accounts", entry);
+      const newExpense = !record && mode === "supabase" ? (pendingEntry ? "retry" : "submit") : undefined;
+      if (newExpense) {
+        // A submitted bill may now belong to a committed expense, even if the reply is lost.
+        submittedBill = stagedPhoto.current;
+        stagedPhoto.current = "";
+      }
+      await saveOperationalRecord("accounts", entry, newExpense);
       stagedPhoto.current = "";
       toast.success(record ? "Expense updated." : "Expense saved.");
       if (mounted.current) onClose();
     } catch (error) {
+      if (error instanceof UnconfirmedExpenseSave) {
+        if (mounted.current) setPendingEntry(entry);
+      } else if (submittedBill) {
+        stagedPhoto.current = submittedBill;
+      }
       if (mounted.current) setSaveError(error instanceof Error ? error.message : "Could not save this expense.");
       else if (stagedPhoto.current) void removePrivateMedia(supabase, [stagedPhoto.current]);
     } finally {
@@ -207,7 +222,7 @@ function ExpenseEntryForm({ record, projectId, companyId, onClose }: {
     onBeforeClose={() => !savingNow.current && !uploadingNow.current} hasUnsavedChanges={changed} onClose={onClose}>
     <form className="record-form daily-expense-form" onSubmit={save}>
       {entryWindow.messageForDate(date) && <p className="hint" role="status">{entryWindow.messageForDate(date)}</p>}
-      <fieldset className="form-fields entry-window-fields" disabled={entryWindow.locked || saving}>
+      <fieldset className="form-fields entry-window-fields" disabled={entryWindow.locked || saving || !!pendingEntry}>
         <Field label="Date" required literalLabel>
           <DateInput value={date} required {...entryWindow.dateProps} onChange={setDate} />
         </Field>

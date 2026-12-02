@@ -1,0 +1,24 @@
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Daily Expenses
+      METRIC: accounts
+- tapOn:
+    id: register-add
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: amount
+      VALUE: '1250.50'
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: description
+      VALUE: Native QA expense bill
+      KEYBOARD_SCREENSHOT: expense-keyboard
+- runFlow:
+    file: _attachment-source.yaml
+    env:
+      SOURCE: files

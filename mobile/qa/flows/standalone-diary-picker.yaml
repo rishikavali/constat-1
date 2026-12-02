@@ -1,0 +1,45 @@
+appId: ${MAESTRO_APP_ID}
+name: Add a sample photo through the native Files picker
+---
+- scrollUntilVisible:
+    element:
+      id: attachment-thumbnail-1
+    direction: DOWN
+- takeScreenshot: library-photo-preview
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - runFlow:
+          file: _attachment-source.yaml
+          env:
+            SOURCE: camera
+      - tapOn:
+          text: 'Don.t allow'
+          optional: true
+      - scrollUntilVisible:
+          element: 'Camera access is off.*'
+          direction: DOWN
+      - scrollUntilVisible:
+          element:
+            id: attachment-thumbnail-1
+          direction: UP
+- runFlow:
+    file: _attachment-source.yaml
+    env:
+      SOURCE: files
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - runFlow:
+          when:
+            notVisible: ${MAESTRO_PHOTO_FILE}
+          commands:
+            - tapOn: Show roots
+            - tapOn: Downloads
+      - extendedWaitUntil:
+          visible: ${MAESTRO_PHOTO_FILE}
+          timeout: 12000
+      - takeScreenshot: android-diary-files
+      - tapOn: ${MAESTRO_PHOTO_FILE}

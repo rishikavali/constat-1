@@ -62,14 +62,14 @@ do $$ declare site uuid:=current_setting('qa.site')::uuid;org uuid:=current_sett
  insert into public.material_transactions(organization_id,project_id,material,transaction_type,quantity,record_date) values(org,site,'cement','received',10,day);
  insert into public.material_transactions(organization_id,project_id,material,transaction_type,quantity,record_date) values(org,site,'cement','consumed',1,day);
  sheet:=jsonb_build_array(jsonb_build_object('employee_id',current_setting('qa.person'),'status','present','notes',''));
- perform public.save_technical_attendance_day(site,day,sheet);
+ perform public.save_web_technical_attendance_day(site,day,public.read_technical_attendance_day(site,day)->>'revision',gen_random_uuid(),sheet);
  select min(entry_created_at) into stamp from public.technical_attendance where project_id=site;
- perform public.save_technical_attendance_day(site,day,replace(sheet::text,'present','absent')::jsonb);
+ perform public.save_web_technical_attendance_day(site,day,public.read_technical_attendance_day(site,day)->>'revision',gen_random_uuid(),replace(sheet::text,'present','absent')::jsonb);
  perform pg_temp.assert((select min(entry_created_at)=stamp from public.technical_attendance where project_id=site),'attendance upsert preserves creation');
- perform public.save_technical_attendance_day(site,day-1,sheet);
+ perform public.save_web_technical_attendance_day(site,day-1,public.read_technical_attendance_day(site,day-1)->>'revision',gen_random_uuid(),sheet);
  perform pg_temp.assert(not exists(select 1 from public.projects where projects.id=current_setting('qa.site2')::uuid),'no other-site assignment');
 end $$;
-select public.save_technical_attendance_day(current_setting('qa.site')::uuid,(clock_timestamp() at time zone 'Asia/Kolkata')::date-1,
+select public.save_web_technical_attendance_day(current_setting('qa.site')::uuid,(clock_timestamp() at time zone 'Asia/Kolkata')::date-1,public.read_technical_attendance_day(current_setting('qa.site')::uuid,(clock_timestamp() at time zone 'Asia/Kolkata')::date-1)->>'revision',gen_random_uuid(),
  jsonb_build_array(jsonb_build_object('employee_id',current_setting('qa.person'),'status','absent','notes','edited yesterday')));
 -- Attachment modification is governed by the same work-date deadline.
 do $$ declare entry_id uuid; path text; org uuid:=current_setting('qa.org')::uuid; site uuid:=current_setting('qa.site')::uuid; begin
@@ -95,8 +95,8 @@ do $$ declare site uuid:=current_setting('qa.site')::uuid;sheet jsonb;begin
  perform pg_temp.denied(format('delete from public.labour_attendance where id=%L',current_setting('qa.record')));
  perform pg_temp.denied(format('update public.custom_tracking_entries set parameter_values=''{"quantity":"3"}'' where id=%L',current_setting('qa.custom')));
  select jsonb_agg(jsonb_build_object('employee_id',employee_id,'status',status,'notes',coalesce(notes,''),'tracking_values',tracking_values)) into sheet from public.technical_attendance where project_id=site and record_date=(clock_timestamp() at time zone 'Asia/Kolkata')::date-3;
- perform public.save_technical_attendance_day(site,(clock_timestamp() at time zone 'Asia/Kolkata')::date-3,sheet);
- perform pg_temp.denied(format('select public.save_technical_attendance_day(%L,%L,%L::jsonb)',site,(clock_timestamp() at time zone 'Asia/Kolkata')::date-3,replace(sheet::text,'absent','present')::jsonb));
+ perform public.save_web_technical_attendance_day(site,(clock_timestamp() at time zone 'Asia/Kolkata')::date-3,public.read_technical_attendance_day(site,(clock_timestamp() at time zone 'Asia/Kolkata')::date-3)->>'revision',gen_random_uuid(),sheet);
+ perform pg_temp.denied(format('select public.save_web_technical_attendance_day(%L,%L,%L,gen_random_uuid(),%L::jsonb)',site,(clock_timestamp() at time zone 'Asia/Kolkata')::date-3,public.read_technical_attendance_day(site,(clock_timestamp() at time zone 'Asia/Kolkata')::date-3)->>'revision',replace(sheet::text,'absent','present')::jsonb));
  perform pg_temp.assert(exists(select 1 from public.labour_attendance where id=current_setting('qa.record')::uuid),'locked history remains readable');
  perform pg_temp.assert(not private.media_entry_window_open(current_setting('qa.media')),'locked attachment cannot be modified');
  perform pg_temp.denied(format('insert into storage.objects(bucket_id,name,owner_id) values(''constat-private-media'',%L,%L)',replace(current_setting('qa.media'),'photo.jpg','replacement.jpg'),current_setting('qa.employee')));

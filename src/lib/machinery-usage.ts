@@ -3,6 +3,9 @@ import type { VersionedTrackingEntry } from "./versioned-tracking";
 import { projectVersionedEntries } from "./versioned-tracking";
 import { machineIdentity, siteMachineRecords } from "./machine-register";
 import { FieldValidationError } from "./schema-fields";
+import { calculatedMeterUsage } from "../../shared/machinery-calculations";
+
+export { calculatedMeterUsage };
 
 export const MACHINERY_USAGE_METRIC = "daily-machinery-usage";
 export type MachineryUsageUnit = "Hours" | "Kilometres";
@@ -27,13 +30,6 @@ export type MachineryUsageDraft = {
   remarks: string;
   saved?: VersionedTrackingEntry;
 };
-
-export function calculatedMeterUsage(openingText: string, closingText: string): number | null {
-  if (!openingText.trim() || !closingText.trim()) return null;
-  const opening = Number(openingText), closing = Number(closingText);
-  if (!Number.isFinite(opening) || !Number.isFinite(closing) || opening < 0 || closing < opening) return null;
-  return Math.round((closing - opening) * 1_000_000) / 1_000_000;
-}
 
 export function machineryUsageEntries(db: Database, projectId: string) {
   return db.defaultTrackingEntries.filter(row => row.projectId === projectId && row.metricId === MACHINERY_USAGE_METRIC);

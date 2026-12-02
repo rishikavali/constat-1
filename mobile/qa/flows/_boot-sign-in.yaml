@@ -1,0 +1,36 @@
+appId: ${MAESTRO_APP_ID}
+---
+- extendedWaitUntil:
+    visible: "Continue|Email address|Quickstep.*responding|System UI.*responding|Open in.*Expo Go.*"
+    timeout: 45000
+- runFlow: _accept-ios-open.yaml
+- runFlow:
+    when:
+      platform: Android
+      visible: "System UI.*responding"
+    commands:
+      - tapOn: Wait
+- runFlow:
+    when:
+      visible: "Quickstep.*responding"
+    commands:
+      - tapOn: Close app
+- runFlow:
+    when:
+      visible: Continue
+    commands:
+      - tapOn: Continue
+      - tapOn:
+          text: Close
+          optional: true
+      - runFlow:
+          when:
+            platform: Android
+            visible: Reload
+          commands:
+            - pressKey: Back
+- runFlow:
+    file: _sign-in.yaml
+    env:
+      QA_EMAIL: ${MAESTRO_EMAIL}
+      QA_PASSWORD: ${MAESTRO_PASSWORD}

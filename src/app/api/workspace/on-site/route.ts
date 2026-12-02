@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     }, { status: 403, headers });
 
     return NextResponse.json(forReport
-      ? prepareDailySiteReport(site.db, siteId, day, site.viewIds, site.fleetNames)
+      ? prepareDailySiteReport(site.db, siteId, day, site.viewIds, site.fleetNames, site.canViewWorkValues)
       : dailyReportActivity(site.db, siteId, day, site.viewIds, site.fleetNames), { headers });
   } catch {
     return NextResponse.json({ error: "Site activity could not be loaded. Try again." }, { status: 503, headers });

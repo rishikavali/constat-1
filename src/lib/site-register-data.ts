@@ -17,7 +17,7 @@ import type { ReportCell, ReportMeasure } from "./operational-report";
 import { savedStoreUsage } from "./store-checklist";
 import { projectVersionedEntries, recordDefinition, type VersionedTrackingEntry } from "./versioned-tracking";
 import { visibleWorkItems } from "./work-item-selection";
-import { WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED, workEntryUnit } from "./work-sheet";
+import { WORK_QUANTITY, WORK_REMARKS, WORK_REMOVED, workEntryUnit, workItemRatesForSite } from "./work-sheet";
 
 export type ReportChoice = { id: string; label: string };
 type ReportRecord = {
@@ -36,6 +36,7 @@ export type RegisterReportContext = {
   db: Database;
   projectId: string;
   viewIds: readonly string[] | null;
+  canViewWorkValues?: boolean;
   fleetNames?: ReadonlyMap<string, string>;
   attendancePeople?: readonly { id: string; name: string }[];
   storeItems?: readonly { id: string; name: string }[];
@@ -204,16 +205,20 @@ export function registerReportData(context: RegisterReportContext, id: string, r
 
   if (id === "work-log") {
     const items = new Map(visibleWorkItems(db, projectId, viewIds).map(item => [item.definition.id, item.label]));
+    const rateFor = context.canViewWorkValues ? workItemRatesForSite(db.workItemRateEvents, projectId) : undefined;
     const records = scoped(db.customTrackingEntries).flatMap(entry => {
       const name = items.get(entry.definitionId);
       const values = entryParameterValues(entry);
       if (!name || values[WORK_REMOVED] === "Yes") return [];
       const unit = workEntryUnit(entry);
       const quantity = numericValue(values[WORK_QUANTITY]);
-      return [{ ...entry, filterId: entry.definitionId, cells: [formattedDate(entry.date), name, numericCell(quantity), textValue(unit)],
-        search: [values[WORK_REMARKS]], measures: unit ? measure("Quantity executed", quantity, unit) : [] }];
+      const rate = rateFor?.(entry.definitionId, unit) ?? null;
+      const value = rate === null || quantity === null ? null : quantity * rate;
+      return [{ ...entry, filterId: entry.definitionId, cells: [formattedDate(entry.date), name, numericCell(quantity), textValue(unit),
+        ...(rateFor ? [amountCell(rate), amountCell(value)] : [])], search: [values[WORK_REMARKS]],
+        measures: [...(unit ? measure("Quantity executed", quantity, unit) : []), ...currency("Total value of work recorded", value)] }];
     });
-    return table(["Date", "Work item", "Quantity executed", "Unit"], records.sort(descending),
+    return table(["Date", "Work item", "Quantity executed", "Unit", ...(rateFor ? ["Rate (₹/unit)", "Value (₹)"] : [])], records.sort(descending),
       namedOptions([...items].map(([id, name]) => ({ id, name }))));
   }
 
@@ -272,26 +277,6 @@ export function registerReportData(context: RegisterReportContext, id: string, r
       ...row, filterId: row.area, cells: [formattedDate(row.date), `${numericCell(row.quantity)} m³`, row.area, textValue(row.grade), textValue(row.pourLocation)],
       search: [row.notes], measures: measure("Concrete consumed", row.quantity, "m³"),
     })).sort(descending), [...new Set(entries.map(row => row.area))].map(label => ({ id: label, label })));
-  }
-
-  if (id === "work-activity-types") {
-    return table(["Activity", "Default unit", "Status"], scoped(db.workActivities)
-      .toSorted((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
-      .map(row => ({ ...row, date: "", cells: [row.name, textValue(row.defaultUnit), row.status] })));
-  }
-
-  if (id === "work") {
-    const activities = new Map(scoped(db.workActivities).map(row => [row.id, row.name]));
-    const logs: ReportRecord[] = scoped(projectVersionedEntries(db).workLogs).map(row => ({
-      ...row, filterId: row.activityId,
-      cells: [formattedDate(row.date), activities.get(row.activityId) ?? "Unavailable", textValue(row.location),
-        row.quantity === null ? "—" : `${numericCell(row.quantity)} ${row.unit}`.trim(), row.status, row.description],
-      search: [row.notes], measures: measure("Quantity", row.quantity, row.unit),
-    }));
-    const report = table(["Date", "Activity", "Location", "Quantity", "Status", "Description"], logs.sort(descending),
-      namedOptions([...activities].map(([id, name]) => ({ id, name }))));
-    report.tables.push(...earlierFields(configured(id), logs, row => row.values.activityId));
-    return report;
   }
 
   if (id === "earlier-work-sheets") {

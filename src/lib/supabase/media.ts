@@ -1,5 +1,6 @@
 import type { RecordFor } from "@/lib/models";
 import { isEmbeddedBillPdf, isPrivateBillPdf, pdfMime, validateBillPdf } from "@/lib/expense-bill";
+import { preparePhoto } from "@/lib/images";
 import { createClient } from "./client";
 import type { CloudCollection } from "./operations";
 
@@ -7,6 +8,8 @@ export const PRIVATE_MEDIA_BUCKET = "constat-private-media";
 export const PRIVATE_DIARY_BUCKET = "constat-work-diary-photos";
 const CLEANUP_KEY = "constat.pending-media-cleanup.v1";
 const mediaCollections = ["diesel", "accounts", "issues"] as const;
+const embeddedPhotoPrefix = /^data:(image\/(?:jpeg|png|webp));base64,/;
+const maxEmbeddedBytes = 1024 * 1024;
 type MediaCollection = (typeof mediaCollections)[number];
 const mediaPathPattern =
   /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/(diesel|accounts|issues|diary)\/[0-9a-f-]{36}\/[A-Za-z0-9_-]+\.jpg$/i;
@@ -22,7 +25,7 @@ export function isMediaCollection(
 }
 
 export function isEmbeddedPhoto(value: string) {
-  return value.startsWith("data:image/");
+  return embeddedPhotoPrefix.test(value);
 }
 
 export function isPrivateMediaPath(value: string) {
@@ -64,14 +67,36 @@ export function versionedMediaRecord(
   } as MediaRecord;
 }
 
-function dataUrlToBlob(value: string, type = "image/jpeg") {
+function dataUrlToBlob(value: string, type: string) {
   const separator = value.indexOf(",");
   if (separator < 0) throw new Error("The selected photo is invalid.");
+  if (value.length - separator - 1 > 4 * Math.ceil(maxEmbeddedBytes / 3))
+    throw new Error("The selected attachment is too large.");
   const bytes = atob(value.slice(separator + 1));
+  if (!bytes.length) throw new Error("The selected attachment is empty.");
+  if (bytes.length > maxEmbeddedBytes) throw new Error("The selected attachment is too large.");
   const buffer = new Uint8Array(bytes.length);
   for (let index = 0; index < bytes.length; index++)
     buffer[index] = bytes.charCodeAt(index);
   return new Blob([buffer], { type });
+}
+
+async function jpegPhotoBlob(value: string) {
+  const type = embeddedPhotoPrefix.exec(value)?.[1];
+  if (!type) throw new Error("Choose a supported photo.");
+  const photo = dataUrlToBlob(value, type);
+  const header = new Uint8Array(await photo.slice(0, 12).arrayBuffer());
+  const jpeg = header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
+  const png = [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => header[index] === byte);
+  const webp = [82, 73, 70, 70].every((byte, index) => header[index] === byte)
+    && [87, 69, 66, 80].every((byte, index) => header[index + 8] === byte);
+  const matchesType = (type === "image/jpeg" && jpeg)
+    || (type === "image/png" && png)
+    || (type === "image/webp" && webp);
+  if (!matchesType)
+    throw new Error("The selected photo format does not match its type.");
+  if (type === "image/jpeg") return photo;
+  return dataUrlToBlob(await preparePhoto(new File([photo], "photo", { type })), "image/jpeg");
 }
 
 function readCleanupQueue(organizationId?: string, projectId?: string) {
@@ -173,10 +198,13 @@ export async function uploadRecordMedia<T extends Pick<MediaRecord, "id" | "proj
         (next as unknown as Record<string, unknown>)[field] ?? "",
       );
       const pdf = collection === "accounts" && isEmbeddedBillPdf(value);
-      if (!pdf && !isEmbeddedPhoto(value)) continue;
+      if (!pdf && !isEmbeddedPhoto(value)) {
+        if (value.startsWith("data:")) throw new Error("Choose a supported attachment.");
+        continue;
+      }
       const extension = pdf ? "pdf" : "jpg";
       const contentType = pdf ? pdfMime : "image/jpeg";
-      const file = dataUrlToBlob(value, contentType);
+      const file = pdf ? dataUrlToBlob(value, contentType) : await jpegPhotoBlob(value);
       if (pdf) await validateBillPdf(file);
       const path = `${organizationId}/${record.projectId}/${collection}/${record.id}/${field}-${crypto.randomUUID()}.${extension}`;
       if (
@@ -220,6 +248,7 @@ export async function uploadDiaryMedia(
     for (let index = 0; index < photos.length; index++) {
       const photo = photos[index];
       if (!isEmbeddedPhoto(photo.path)) {
+        if (photo.path.startsWith("data:")) throw new Error("Choose a supported photo.");
         next.push(photo);
         continue;
       }
@@ -227,7 +256,7 @@ export async function uploadDiaryMedia(
       if (!mediaPathBelongsToRecord(path, organizationId, projectId, "diary", recordId))
         throw new Error("The diary photo path is invalid.");
       const result = await supabase.storage.from(PRIVATE_DIARY_BUCKET)
-        .upload(path, dataUrlToBlob(photo.path), { contentType: "image/jpeg", cacheControl: "0", upsert: false });
+        .upload(path, await jpegPhotoBlob(photo.path), { contentType: "image/jpeg", cacheControl: "0", upsert: false });
       if (result.error) throw new Error(`Photo ${index + 1} could not upload: ${result.error.message}. Retry saving this photo.`);
       uploaded.push(path);
       next.push({ ...photo, path });

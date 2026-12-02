@@ -206,6 +206,19 @@
   white-space: nowrap;
 }
 
+.workSheetTable table {
+  min-width: 36rem;
+}
+
+.workSheetTable thead th:first-child,
+.workSheetTable :global(.work-unit) {
+  white-space: nowrap;
+}
+
+.workSheetTable tfoot th {
+  text-align: right;
+}
+
 .preview:focus-visible,
 .tableScroll:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -291,5 +304,12 @@
 
   .customization strong {
     display: block;
+  }
+}
+
+@media (max-width: 360px) {
+  .workSheetTable tfoot th span {
+    display: inline-block;
+    max-width: 8em;
   }
 }

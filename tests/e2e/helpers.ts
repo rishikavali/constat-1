@@ -1,4 +1,4 @@
-import { Page, expect } from "@playwright/test";
+import { type Locator, type Page, expect } from "@playwright/test";
 export async function login(
   page: Page,
   identifier = "superadmin",
@@ -38,4 +38,19 @@ export async function setReportingPreset(page: Page, preset: "Today" | "7 days" 
   await reportingDateTrigger(page).click();
   await page.getByRole("menuitem", { name: preset, exact: true }).click();
   return preset === "Custom" ? page.getByRole("dialog", { name: "Custom date range" }) : null;
+}
+
+export function trackingPermissionControl(scope: Page | Locator, label: string) {
+  const name = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return scope.getByRole("button", { name: new RegExp("^" + name + " access, ") });
+}
+
+export async function setTrackingPermission(scope: Page | Locator, label: string, level: "No access" | "View only" | "View & edit") {
+  const control = trackingPermissionControl(scope, label);
+  await expect(control).toBeEnabled();
+  const status = control.locator(".tracking-access-permission-status");
+  for (let i = 0; i < 3 && await status.textContent() !== level; i++) {
+    await control.click();
+  }
+  await expect(status).toHaveText(level);
 }

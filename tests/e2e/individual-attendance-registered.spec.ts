@@ -18,8 +18,12 @@ test("registered single-mark edits and deletes persist without replacing the day
   const date = today();
   const first = people!.find(person => person.name === "First QA employee")!;
   const second = people!.find(person => person.name === "Second QA employee")!;
-  const { error: marksError } = await owner.rpc("save_technical_attendance_day", {
+  const snapshot = await owner.rpc("read_technical_attendance_day", { target_project_id: siteId, target_date: date });
+  expect(snapshot.error).toBeNull();
+  const { revision } = snapshot.data as { revision: string };
+  const { error: marksError } = await owner.rpc("save_web_technical_attendance_day", {
     target_project_id: siteId, target_date: date,
+    expected_revision: revision, target_submission_id: crypto.randomUUID(),
     attendance_entries: [first, second].map(person => ({ employee_id: person.id, status: "present", notes: person.name })),
   });
   expect(marksError).toBeNull();

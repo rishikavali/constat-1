@@ -1,0 +1,24 @@
+appId: ${MAESTRO_APP_ID}
+---
+- scrollUntilVisible:
+    element: ${MAESTRO_READY}
+    direction: DOWN
+- assertNotVisible: 'Couldn.t protect this draft.*'
+- runFlow:
+    when:
+      visible: PDF bill ready
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: entry-field-description
+          direction: UP
+      - runFlow:
+          file: _fill-record-field.yaml
+          env:
+            FIELD: description
+            VALUE: Native QA expense bill
+      - runFlow:
+          file: _fill-record-field.yaml
+          env:
+            FIELD: amount
+            VALUE: '1250.50'

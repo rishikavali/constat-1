@@ -568,6 +568,7 @@ export type Database = {
         Row: {
           entry_created_at: string | null
           tracking_values?: Json
+          tracking_definition?: Json | null
           bill_photo: string | null
           cost_per_litre: number
           total_amount: number | null
@@ -1854,6 +1855,9 @@ export type Database = {
       daily_usage_fleet: { Args: { target_project_id: string }; Returns: {
         id: string; name: string; status: string; meter_unit: string;
       }[] };
+      mobile_recording_fleet: { Args: { target_project_id: string; target_metric: string }; Returns: {
+        id: string; name: string; machine_type: string; status: string; meter_unit: string; configured: boolean;
+      }[] };
       site_issue_assignees: { Args: { target_project_id: string }; Returns: { id: string; name: string }[] };
       attendance_employee_roster: { Args: { target_project_id: string }; Returns: {
         id: string; name: string; designation: string; employee_type: string; status: string;
@@ -1926,6 +1930,12 @@ export type Database = {
         target_project_id: string; metric_id: string; metric_name: string; metric_description: string;
         metric_parameters: Json; sidebar_group: string; metric_status: Database["public"]["Enums"]["active_status"];
         save_mode: "create"; expected_updated_at: string | null; expected_workspace_updated_at: string | null;
+        metric_role: "activity"; rate_unit: string; rate_amount: number;
+      }; Returns: Json }
+      save_work_item_with_rate: { Args: {
+        target_project_id: string; metric_id: string; metric_name: string; metric_description: string;
+        metric_parameters: Json; sidebar_group: string; metric_status: Database["public"]["Enums"]["active_status"];
+        save_mode: "create" | "edit"; expected_updated_at: string | null; expected_workspace_updated_at: string | null;
         metric_role: "activity"; rate_unit: string; rate_amount: number;
       }; Returns: Json }
       billing_runtime_mode: { Args: Record<PropertyKey, never>; Returns: string };
@@ -2001,6 +2011,34 @@ export type Database = {
         Args: { target_project_id: string }
         Returns: undefined
       }
+      read_technical_attendance_day: {
+        Args: { target_project_id: string; target_date: string; target_submission_id?: string }
+        Returns: Json
+      }
+      clear_technical_attendance_day: {
+        Args: {
+          target_project_id: string
+          target_date: string
+          expected_revision: string
+          target_submission_id: string
+        }
+        Returns: undefined
+      }
+      delete_technical_attendance_mark: {
+        Args: { target_project_id: string; target_record_id: string }
+        Returns: undefined
+      }
+      save_web_technical_attendance_day: {
+        Args: {
+          target_project_id: string
+          target_date: string
+          expected_revision: string
+          target_submission_id: string
+          attendance_entries: Json
+        }
+        Returns: undefined
+      }
+      save_mobile_technical_attendance_day: Database["public"]["Functions"]["save_web_technical_attendance_day"]
       save_technical_attendance_day: {
         Args: {
           attendance_entries: Json

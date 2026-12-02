@@ -1,0 +1,30 @@
+{
+  "cli": { "version": ">= 27.11.0", "appVersionSource": "local" },
+  "build": {
+    "staging": {
+      "channel": "staging",
+      "environment": "preview",
+      "env": {
+        "EXPO_NO_DOTENV": "1",
+        "CONSTAT_APP_VARIANT": "staging",
+        "EXPO_PUBLIC_CONSTAT_API_URL": "https://ckyhjqyswmswewmkwcnb.supabase.co/functions/v1/constat-mobile"
+      }
+    },
+    "staging-apk": {
+      "extends": "staging",
+      "distribution": "internal",
+      "android": { "buildType": "apk" }
+    },
+    "staging-simulator": {
+      "extends": "staging",
+      "distribution": "internal",
+      "ios": { "simulator": true, "buildConfiguration": "Release" }
+    },
+    "staging-testflight": {
+      "extends": "staging",
+      "distribution": "store",
+      "ios": { "buildConfiguration": "Release" }
+    }
+  },
+  "submit": { "staging-testflight": {} }
+}

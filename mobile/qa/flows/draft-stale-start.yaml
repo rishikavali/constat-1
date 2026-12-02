@@ -1,0 +1,17 @@
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Daily Attendance
+      METRIC: attendance
+- tapOn:
+    id: register-row-.*
+    index: 0
+- runFlow: _edit-record.yaml
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: qa_shift
+      VALUE: Unfinished stale correction
+      REPLACE: 'true'

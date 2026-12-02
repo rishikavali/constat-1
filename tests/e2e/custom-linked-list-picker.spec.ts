@@ -1,4 +1,4 @@
-import { setReportingPreset } from "./helpers";
+import { setReportingPreset, setTrackingPermission } from "./helpers";
 import { expect, test } from "@playwright/test";
 
 test("linked list picks and reopens the item name without a date or ID", async ({ page }) => {
@@ -80,8 +80,8 @@ test("linked list picks and reopens the item name without a date or ID", async (
   await page.getByRole("button", { name: "Tracking access" }).click();
   const access = page.getByRole("dialog", { name: "Tracking access" });
   await access.getByRole("button", { name: /Materials/ }).click();
-  await access.getByRole("combobox", { name: "Piers access" }).selectOption("view");
-  await access.getByRole("combobox", { name: "Concrete Pour Log access" }).selectOption("edit");
+  await setTrackingPermission(access, "Piers", "View only");
+  await setTrackingPermission(access, "Concrete Pour Log", "View & edit");
   await access.getByRole("button", { name: "Save tracking access" }).click();
   await page.getByRole("button", { name: "Open account menu" }).click();
   await page.getByRole("button", { name: "Logout" }).click();

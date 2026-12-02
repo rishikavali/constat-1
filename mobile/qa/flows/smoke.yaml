@@ -1,0 +1,48 @@
+appId: ${MAESTRO_APP_ID}
+name: Native sign-in, On site, and register ledger
+---
+- runFlow: _boot-sign-in.yaml
+- assertVisible: On site
+- tapOn:
+    id: account-open
+- assertVisible: Employee
+- takeScreenshot: light-account
+- tapOn:
+    id: appearance-light
+- tapOn:
+    id: navigation-on-site
+- assertVisible: Workforce
+- takeScreenshot: light-on-site
+- tapOn:
+    id: navigation-open
+- assertVisible: All groups
+- takeScreenshot: light-registers
+- tapOn:
+    id: navigation-metric-machinery
+- assertVisible: Reference list
+- tapOn:
+    id: register-search
+- inputText: Excavator
+- runFlow: _dismiss-keyboard.yaml
+- assertVisible:
+    id: register-row-${MAESTRO_HOURS}
+- assertNotVisible:
+    id: register-row-${MAESTRO_KILOMETRES}
+- takeScreenshot: light-machines
+- tapOn:
+    id: register-row-${MAESTRO_HOURS}
+- assertVisible: Meter unit
+- takeScreenshot: light-machine-details
+- tapOn:
+    id: record-detail-close
+- assertVisible: Excavator
+- assertNotVisible:
+    id: register-row-${MAESTRO_KILOMETRES}
+- tapOn:
+    id: account-open
+- tapOn:
+    id: appearance-dark
+- tapOn:
+    id: navigation-on-site
+- assertVisible: Workforce
+- takeScreenshot: dark-on-site

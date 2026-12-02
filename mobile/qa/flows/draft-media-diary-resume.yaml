@@ -1,0 +1,28 @@
+appId: ${MAESTRO_APP_ID}
+---
+- extendedWaitUntil:
+    visible: Unfinished entry
+    timeout: 25000
+- assertVisible: '.*Work Diary.*'
+- tapOn:
+    id: draft-resume
+- scrollUntilVisible:
+    element:
+      id: attachment-thumbnail-1
+    direction: DOWN
+- takeScreenshot: resumed-diary-photo
+- runFlow: _save-record.yaml
+- scrollUntilVisible:
+    element: View photo 1
+    direction: DOWN
+- tapOn: View photo 1
+- extendedWaitUntil:
+    visible: Diary photo
+    timeout: 12000
+- tapOn:
+    id: sheet-close
+- tapOn:
+    id: record-detail-close
+- tapOn:
+    id: navigation-on-site
+- assertNotVisible: Unfinished entry

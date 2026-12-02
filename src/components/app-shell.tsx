@@ -52,7 +52,6 @@ import { PublicBrand } from "./public-brand";
 import { Empty } from "./ui";
 import { CustomTrackingPage } from "./custom-tracking";
 import { MachineryPage } from "./cloud-machinery";
-import { DailyWorkPage } from "./cloud-daily-work";
 import { WorkActivitiesPage } from "./work-activities";
 import { WorkRecordsPage } from "./work-records";
 import { DailyMachineryUsagePage } from "./daily-machinery-usage";
@@ -61,8 +60,7 @@ import { CloudDomainGate } from "./cloud-domain";
 import { CloudBillingGate } from "./cloud-billing-gate";
 import { SidebarGroup } from "./sidebar-group";
 import { TrackingEntryGate } from "./tracking-access";
-import { trackingGroupIdFromPath, visibleTrackingGroups } from "@/lib/tracking-group-navigation";
-import { employeeRegisters } from "@/lib/employee-register";
+import { trackingGroupIdFromPath, sidebarTrackingGroups } from "@/lib/tracking-group-navigation";
 import { visibleWorkItems } from "@/lib/work-item-selection";
 import { searchSidebarGroups, trackingSearchEmptyMessage } from "@/lib/sidebar-search";
 import {
@@ -121,7 +119,6 @@ const groups = [
     label: "SITE OPERATIONS",
     items: [
       { href: "/stores", label: "Stores", icon: Warehouse },
-      { href: "/work", label: "Daily Work", icon: NotebookPen },
       { href: "/accounts", label: "Site Accounts", icon: Wallet },
       { href: "/issues", label: "Site issues", icon: CircleAlert },
     ],
@@ -371,11 +368,7 @@ export function AppShell() {
   const searchValue =
     groupSearch.projectId === projectId ? groupSearch.value : "";
   const activeGroupId = trackingGroupIdFromPath(pathname);
-  const trackingGroups = visibleTrackingGroups(db, projectId, trackingViewMetricIds ?? trackingMetricIds, role === "Super Admin");
-  const isEmployeeRegister = (item: { id: string }) => employeeRegisters.some(register => register.id === item.id);
-  const employeeGroups = trackingGroups.filter(group => group.items.some(isEmployeeRegister));
-  const employeesGroup = employeeGroups.find(group => group.id === "Attendance") ?? employeeGroups[0];
-  const employeesEntry = employeesGroup?.items.find(isEmployeeRegister);
+  const trackingGroups = sidebarTrackingGroups(db, projectId, trackingViewMetricIds ?? trackingMetricIds, role === "Super Admin");
   const navigationGroups = [
     { label: "", id: "dashboard", items: [{ href: home, label: homeLabel, icon: canViewSummaries ? LayoutDashboard : ClipboardCheck }] },
     ...trackingGroups
@@ -384,11 +377,9 @@ export function AppShell() {
         label: group.name,
         description: group.description,
         href: canViewSummaries ? group.href : undefined,
-        items: group.items
-          .filter(item => !isEmployeeRegister(item) || item === employeesEntry)
-          .map((item) => item === employeesEntry ? { href: "/employees", label: "Employees", icon: Users } : ({
+        items: group.items.map((item) => ({
             href: item.href,
-            label: item.href === "/machinery" && item.label === "Machinery" ? "Machines" : item.label,
+            label: item.label,
             icon:
               groups
                 .flatMap((original) => original.items)
@@ -558,8 +549,6 @@ export function AppShell() {
       <CloudDomainGate domains={["customTracking"]}>
         <TrackingGroupPage key={`${projectId}:${activeGroupId}`} projectId={projectId} groupId={activeGroupId} />
       </CloudDomainGate>
-    ) : pathname === "/work" ? (
-      <DailyWorkPage key={projectId} {...props} />
     ) : employeesPage ? (
       <CloudDomainGate domains={["workforce", "customTracking"]}>
         <EmployeesPage {...props} legacyNonTechnical={pathname === "/non-technical-employees"} />
@@ -619,9 +608,10 @@ export function AppShell() {
         action={<Link href={home}>Go to {homeLabel}</Link>}
       />
     );
-  const selectedTemplate = !employeesPage && trackingItems.find(item=>item.href===pathname&&!("retired" in item)&&!["work-log","daily-work-notes","daily-machinery-usage"].includes(item.id));
+  const selectedTemplate = !employeesPage && trackingItems.find(item =>
+    item.href === pathname && !("retired" in item) && !("legacyOnly" in item) &&
+    !["work-log", "daily-work-notes", "daily-machinery-usage"].includes(item.id));
   const content = selectedTemplate && selectedTemplate.id !== "stores" && projectId ? <CloudDomainGate domains={["customTracking"]}>
-    {selectedTemplate.id === "work" && <div className="metric-record-toolbar">{canViewSummaries && <Link href="/work-activities">Work activities</Link>}<span>Earlier Daily Work records · original history and fields</span></div>}
     <VersionedTrackingPage key={`${projectId}:${selectedTemplate.id}`} id={selectedTemplate.id as import("@/lib/default-tracking").DefaultMetricId} projectId={projectId} legacy={baseContent}/></CloudDomainGate> : baseContent;
   const trackingPage = pathname.startsWith("/tracking-groups/") ||
     pathname.startsWith("/custom-tracking/") ||
@@ -629,7 +619,7 @@ export function AppShell() {
     [
       "/machinery", "/diesel", "/daily-machinery-usage", "/employees", "/non-technical-employees",
       "/labour", "/materials", "/inventory", "/steel", "/cement",
-      "/fine-aggregate", "/coarse-aggregate", "/stores", "/work", "/work-log", "/daily-work-notes",
+      "/fine-aggregate", "/coarse-aggregate", "/stores", "/work-log", "/daily-work-notes",
       "/accounts", "/issues", "/concrete",
     ].includes(pathname);
   const reportingPage = !!projectId && (!isSummaryRoute(pathname) || summaryAccess === "allowed") && (pathname === "/dashboard" ||
@@ -637,8 +627,7 @@ export function AppShell() {
     pathname.startsWith("/custom-tracking/") ||
     ["/work-activities", "/work-log", "/attendance", "/daily-work-notes", "/diesel", "/daily-machinery-usage", "/labour", "/materials", "/steel",
       "/cement", "/fine-aggregate", "/coarse-aggregate",
-      "/accounts", "/issues", "/concrete", "/stores"].includes(pathname) ||
-    (pathname === "/work" && mode === "demo"));
+      "/accounts", "/issues", "/concrete", "/stores"].includes(pathname));
   // Overview headers remain available while their period boundary loads. Their
   // summary sections gate themselves so no provisional dates reach statistics.
   const overviewPage = pathname === "/dashboard" || pathname.startsWith("/tracking-groups/");

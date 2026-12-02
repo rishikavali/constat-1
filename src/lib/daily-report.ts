@@ -1,5 +1,5 @@
 import { savedAttendanceMarks } from "./attendance-overview";
-import { displayDate, number } from "./format";
+import { displayDate, money, number } from "./format";
 import { machineryUsageEntries, machineryUsageForDate, machineryUsageMeasureLabel, machineryUsageUnitLabel,
   savedMachineryUsageUnit } from "./machinery-usage";
 import { machineIdentity, machineIdentityText, machineRegisterValue, machineTypeField, siteMachineRecords } from "./machine-register";
@@ -9,7 +9,7 @@ import type { Database } from "./models";
 import { permittedTrackingItems } from "./tracking-access";
 import { workspaceTrackingItems } from "./tracking-workspace";
 import { visibleWorkItems } from "./work-item-selection";
-import { workItemSummaryForRange } from "./work-sheet";
+import { workItemRatesForSite, workItemSummaryForRange } from "./work-sheet";
 
 export function dailyReport(db: Database, projectId: string, date: string, viewMetricIds: readonly string[] | null) {
   const allowed = new Set(permittedTrackingItems(workspaceTrackingItems(db, projectId), viewMetricIds).map(item => item.id));
@@ -68,7 +68,8 @@ export function dailyReportActivity(db: Database, projectId: string, date: strin
 export type DailyReportActivity = ReturnType<typeof dailyReportActivity>;
 
 export function dailySiteOperationalReport(db: Database, projectId: string, date: string,
-  viewMetricIds: readonly string[] | null, fleetNames?: ReadonlyMap<string, string>): OperationalReport & { measures: ReportMeasure[] } {
+  viewMetricIds: readonly string[] | null, fleetNames?: ReadonlyMap<string, string>,
+  canViewWorkValues = false): OperationalReport & { measures: ReportMeasure[] } {
   const report = dailyReport(db, projectId, date, viewMetricIds);
   const project = db.projects.find(row => row.id === projectId);
   const sections: OperationalReport["sections"] = [];
@@ -90,15 +91,29 @@ export function dailySiteOperationalReport(db: Database, projectId: string, date
   if (report.canViewLabour) sections.push({ title: "Labour", columns: ["Measure", "Workers"],
     rows: [["Labour count", report.labour ?? "Not recorded"]] });
   if (report.canViewWork) {
+    const rateFor = canViewWorkValues ? workItemRatesForSite(db.workItemRateEvents, projectId) : undefined;
+    const amounts: number[] = [];
     const rows = report.workItems.flatMap(item => {
       recordCount += item.records;
       return item.totals.map(total => {
         measures.push({ label: "Work executed", ...total });
-        return [item.label, number(total.quantity, 6), total.unit];
+        const cells = [item.label, number(total.quantity, 6), total.unit];
+        if (rateFor) {
+          const rate = rateFor(item.id.slice("custom:".length), total.unit);
+          const amount = rate === undefined ? null : total.quantity * rate;
+          if (amount !== null) amounts.push(amount);
+          cells.push(rate === undefined ? "—" : money(rate), amount === null ? "—" : money(amount));
+        }
+        return cells;
       });
     });
-    sections.push({ title: "Work executed", columns: ["Work item", "Quantity", "Unit"],
-      rows: rows.length ? rows : [["Not recorded", "", ""]] });
+    const label = "Total value of work recorded";
+    const columns = ["Work item", "Quantity", "Unit", ...(rateFor ? ["Rate (₹/unit)", "Value (₹)"] : [])];
+    const value = amounts.reduce((sum, amount) => sum + amount, 0);
+    if (amounts.length) measures.push({ label, quantity: value, currency: true });
+    sections.push({ title: "Work executed", columns,
+      rows: rows.length ? rows : [["Not recorded", ...columns.slice(1).map(() => "")]],
+      totals: amounts.length ? [[label, "", "", "", money(value)]] : undefined });
   }
   if (report.canViewMachinery) {
     const machines = siteMachineRecords(db, projectId, viewMetricIds);

@@ -156,17 +156,81 @@ test("Work Log rolls up date-wise entries and opens the latest five diary record
   await expect(sheet.locator("tfoot")).toContainText("₹1,200");
 });
 
-test("mobile Work Sheet adds a work item and records its saved unit", async ({ page }) => {
+test("Work Sheet aligns search, tabs and actions in the Stores toolbar", async ({ page }) => {
+  await demo(page);
+  await page.goto("/stores");
+  const selectedTabStyle = (element: Element) => {
+    const style = getComputedStyle(element);
+    return { height: element.getBoundingClientRect().height, padding: style.padding,
+      fontSize: style.fontSize, background: style.backgroundColor, color: style.color, radius: style.borderRadius };
+  };
+  const storesStyle = await page.getByRole("tablist", { name: "Stores sections" })
+    .locator('[aria-selected="true"]').evaluate(selectedTabStyle);
+
+  await page.goto("/work-log");
+  const toolbar = page.locator(".work-sheet-page .register-toolbar");
+  const tabs = toolbar.getByRole("tablist", { name: "Work Sheet sections" });
+  await expect(toolbar).toHaveCount(1);
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [label, placeholder, action] of [
+      ["Entries", "Search work entries…", "Add entry"],
+      ["Work items", "Search work items…", "Add work item"],
+    ] as const) {
+      await tabs.getByRole("tab", { name: label, exact: true }).click();
+      await expect(toolbar.getByRole("textbox", { name: placeholder })).toBeVisible();
+      await expect(toolbar.getByRole("button", { name: action, exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Date range:/ })).toBeVisible();
+      const controls = await toolbar.evaluate(element => {
+        const bounds = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
+        const search = bounds(".register-toolbar-search");
+        const tabs = bounds(".register-toolbar-toggle");
+        const actions = bounds(".register-toolbar-actions");
+        return {
+          searchBesideTabs: search.right <= tabs.left && Math.abs(search.top - tabs.top) <= 1,
+          actionsOnSameRow: Math.abs(search.top - actions.top) <= 1,
+          actionsAtRightEdge: Math.abs(element.getBoundingClientRect().right - actions.right) <= 1,
+        };
+      });
+      expect(controls.searchBesideTabs).toBe(true);
+      expect(controls.actionsAtRightEdge).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (width === 1440) {
+        expect(controls.actionsOnSameRow).toBe(true);
+        await expect.poll(() => tabs.locator('[aria-selected="true"]').evaluate(selectedTabStyle)).toEqual(storesStyle);
+      }
+    }
+  }
+  const itemSearch = toolbar.getByRole("textbox", { name: "Search work items…" });
+  await itemSearch.fill("no matching item");
+  await expect(page.getByText("No matching work items", { exact: true })).toBeVisible();
+  await tabs.getByRole("tab", { name: "Entries", exact: true }).click();
+  await expect(toolbar.getByRole("textbox", { name: "Search work entries…" })).toHaveValue("");
+  await tabs.getByRole("tab", { name: "Work items", exact: true }).click();
+  await expect(itemSearch).toHaveValue("no matching item");
+  await itemSearch.fill("Earth");
+  await expect(page.getByRole("tabpanel", { name: "Work items", exact: true }).getByRole("row").last()).toContainText("Earth Work");
+});
+
+test("mobile Work Sheet adds and edits an item directly while preserving recorded units", async ({ page }) => {
   await demo(page, 390);
   await page.goto("/work-log");
-  await page.getByRole("button", { name: "Manage work items", exact: true }).click();
-  await page.getByRole("dialog", { name: "Manage work items" }).getByRole("button", { name: "Add work item", exact: true }).click();
+  const entriesTab = page.getByRole("tab", { name: "Entries", exact: true });
+  const itemsTab = page.getByRole("tab", { name: "Work items", exact: true });
+  await entriesTab.press("ArrowRight");
+  await expect(itemsTab).toBeFocused();
+  await expect(itemsTab).toHaveAttribute("aria-selected", "true");
+  const items = page.getByRole("tabpanel", { name: "Work items", exact: true });
+  await expect(items.getByRole("columnheader")).toHaveText(["Work item", "Unit", "Rate (₹/unit)"]);
+  await page.locator(".work-sheet-page .register-toolbar").getByRole("button", { name: "Add work item", exact: true }).click();
   const add = page.getByRole("dialog", { name: "Add work item" });
-  await add.getByRole("textbox", { name: /Description of work/ }).fill("QA piling");
+  await add.getByRole("textbox", { name: /Work item name/ }).fill("QA piling");
   await add.getByRole("combobox", { name: /Unit/ }).click();
   await add.getByRole("listbox", { name: /Unit/ }).getByRole("option", { name: "m³", exact: true }).click();
+  await add.getByRole("spinbutton", { name: /Rate per m³/ }).fill("200");
   await add.getByRole("button", { name: "Save work item" }).click();
   await expect(add).toBeHidden();
+  await entriesTab.click();
   await page.getByRole("button", { name: "Add entry", exact: true }).first().click();
   const chooser = page.getByRole("dialog", { name: "Choose a work item to record" });
   await chooser.getByLabel("Work item").selectOption({ label: "QA piling" });
@@ -184,6 +248,37 @@ test("mobile Work Sheet adds a work item and records its saved unit", async ({ p
   await page.reload();
   const row = page.locator(".work-sheet-register tbody tr").filter({ hasText: "QA piling" });
   await expect(row.getByRole("cell").nth(3)).toHaveText("3.5");
+  await expect(row.getByRole("cell").nth(4)).toHaveText("m³");
+  await row.getByRole("button", { name: /View QA piling/ }).press("Enter");
+  const details = page.getByRole("dialog", { name: /^QA piling ·/ });
+  await expect(details.getByText("₹700", { exact: true })).toBeVisible();
+  await details.getByRole("button", { name: "Close", exact: true }).first().click();
+  await itemsTab.click();
+  await page.setViewportSize({ width: 320, height: 800 });
+  await items.getByRole("button", { name: "Edit QA piling", exact: true }).press("Enter");
+  const edit = page.getByRole("dialog", { name: "Edit work item", exact: true });
+  await expect(edit.getByRole("textbox", { name: /Work item name/ })).toHaveValue("QA piling");
+  const rate = edit.getByRole("spinbutton", { name: /Rate per m³/ });
+  await expect(rate).toHaveValue("200");
+  await rate.fill("250");
+  await expect(edit.getByText("Changing this rate updates the value of all existing and future entries for this work item.")).toBeVisible();
+  await edit.getByRole("button", { name: "Save work item" }).click();
+  await expect(edit).toBeHidden();
+  await expect(items.getByRole("row", { name: /QA piling/ })).toContainText("₹250");
+  await entriesTab.click();
+  await row.getByRole("button", { name: /View QA piling/ }).press("Enter");
+  await expect(details.getByText("₹875", { exact: true })).toBeVisible();
+  await details.getByRole("button", { name: "Close", exact: true }).first().click();
+  await itemsTab.click();
+  await items.getByRole("button", { name: "Edit QA piling", exact: true }).press("Enter");
+  await edit.getByRole("combobox", { name: /Unit/ }).click();
+  await edit.getByRole("listbox", { name: /Unit/ }).getByRole("option", { name: "Add custom unit…" }).click();
+  await edit.getByRole("textbox", { name: /Custom unit/ }).fill("running ft");
+  await edit.getByRole("spinbutton", { name: /Rate per running ft/ }).fill("0");
+  await edit.getByRole("button", { name: "Save work item" }).click();
+  await expect(edit).toBeHidden();
+  await expect(items.getByRole("row", { name: /QA piling/ })).toContainText("₹0");
+  await entriesTab.click();
   await expect(row.getByRole("cell").nth(4)).toHaveText("m³");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -207,6 +302,7 @@ test("employee drill-downs keep quantities visible and exclude valuation and ite
   await expect(page.getByText("Total value of work recorded", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "← Daily report", exact: true })).toHaveAttribute("href", /^\/on-site\?/);
   await expect(page.getByRole("button", { name: /Add work item|Manage work items/ })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Work items", exact: true })).toHaveCount(0);
 });
 
 test("a summary rate control opens the authorized rate editor with the selected period", async ({ page }) => {
@@ -223,7 +319,8 @@ test("a summary rate control opens the authorized rate editor with the selected 
   const action = sheet.getByRole("link", { name: "Set rate", exact: true }).first();
   await expect(action).toHaveCSS("text-decoration-line", "none");
   await action.click();
-  await expect(page.getByRole("dialog", { name: "Set rate · Earth Work", exact: true })).toBeVisible();
+  const editor = page.getByRole("dialog", { name: "Edit work item", exact: true });
+  await expect(editor.getByRole("textbox", { name: /Work item name/ })).toHaveValue("Earth Work");
   const params = new URL(page.url()).searchParams;
   expect(params.get("item")).toBe("demo-earth-work");
   expect(params.get("period")).toBe("7 days");

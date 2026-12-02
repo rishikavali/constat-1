@@ -32,10 +32,11 @@ const expenses = [
   { date: "2026-11-17", description: "Pump replacement parts", amount: 6800 },
 ];
 const workItems = [
-  { name: "Excavation", quantity: 56, unit: "m³" },
-  { name: "Reinforcement", quantity: 3.5, unit: "tonnes" },
-  { name: "Temporary fencing", quantity: 120, unit: "running ft" },
-];
+  { name: "Excavation", quantity: 56, unit: "m³", rate: 250 },
+  { name: "Reinforcement", quantity: 3.5, unit: "tonnes", rate: 82000 },
+  { name: "Temporary fencing", quantity: 120, unit: "running ft", rate: 150 },
+].map(item => ({ ...item, value: item.quantity * item.rate }));
+const workTotal = workItems.reduce((total, item) => total + item.value, 0);
 const storeItems = [
   { name: "Concrete vibrator", days: ["2026-11-19", "2026-11-18"] },
   { name: "Welding machine", days: ["2026-11-17"] },
@@ -56,15 +57,17 @@ function PreviewCard({ title, compact = false, children }: { title: string; comp
   );
 }
 
-function PreviewTable({ label, headings, rows, numeric = [], dateFirst = false }: {
+function PreviewTable({ label, headings, rows, numeric = [], firstColumn, total, className }: {
   label: string;
   headings: readonly string[];
   rows: readonly (readonly ReactNode[])[];
   numeric?: readonly number[];
-  dateFirst?: boolean;
+  firstColumn?: "date" | "serial";
+  total?: { label: string; value: string };
+  className?: string;
 }) {
   return (
-    <div className={`table-scroll ${styles.tableScroll}`} role="region" aria-label={`${label} table`} tabIndex={0}>
+    <div className={`table-scroll ${styles.tableScroll}${className ? ` ${className}` : ""}`} role="region" aria-label={`${label} table`} tabIndex={0}>
       <table className="workspace-table">
         <thead>
           <tr>{headings.map((heading, index) => (
@@ -73,10 +76,16 @@ function PreviewTable({ label, headings, rows, numeric = [], dateFirst = false }
         </thead>
         <tbody>{rows.map((row, rowIndex) => (
           <tr key={rowIndex}>{row.map((cell, index) => (
-            <td key={index} data-table-column={dateFirst && index === 0 ? "date" : undefined}
+            <td key={index} data-table-column={index === 0 ? firstColumn : undefined}
               className={numeric.includes(index) ? "numeric-column" : undefined}>{cell}</td>
           ))}</tr>
         ))}</tbody>
+        {total && <tfoot>
+          <tr>
+            <th scope="row" colSpan={headings.length - 1}><span>{total.label}</span></th>
+            <td className="numeric-column">{total.value}</td>
+          </tr>
+        </tfoot>}
       </table>
     </div>
   );
@@ -145,7 +154,7 @@ function AccountsPreview() {
   return (
     <PreviewCard title="Daily Expenses">
       <PreviewFigures figures={[{ label: "Total expenses", value: money(expenses.reduce((total, entry) => total + entry.amount, 0)) }]} />
-      <PreviewTable label="Daily expenses" headings={["Date", "Description", "Amount (₹)"]} numeric={[2]} dateFirst
+      <PreviewTable label="Daily expenses" headings={["Date", "Description", "Amount (₹)"]} numeric={[2]} firstColumn="date"
         rows={expenses.map(entry => [<DateValue key="date" date={entry.date} />, entry.description, money(entry.amount)])} />
     </PreviewCard>
   );
@@ -154,8 +163,18 @@ function AccountsPreview() {
 function WorkLogPreview() {
   return <>
     <PreviewCard title="Work Sheet">
-      <PreviewTable label="Work Sheet" headings={["Work item", "Quantity executed", "Unit"]} numeric={[1]}
-        rows={workItems.map(item => [item.name, number(item.quantity), <span key="unit" className="work-unit">{item.unit}</span>])} />
+      <PreviewTable label="Work Sheet" className={styles.workSheetTable} firstColumn="serial"
+        headings={["Sl. No.", "Work item", "Quantity executed", "Unit", "Rate (₹/unit)", "Value (₹)"]}
+        numeric={[2, 4, 5]}
+        rows={workItems.map((item, index) => [
+          index + 1,
+          <strong key="item">{item.name}</strong>,
+          number(item.quantity),
+          <span key="unit" className="work-unit">{item.unit}</span>,
+          money(item.rate),
+          <strong key="value">{money(item.value)}</strong>,
+        ])}
+        total={{ label: "Total value of work recorded", value: money(workTotal) }} />
     </PreviewCard>
     <PreviewCard title="Work Diary">
       <div className={styles.diaryNote}>

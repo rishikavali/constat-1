@@ -3,7 +3,7 @@ import { SmartSelect } from "./smart-select";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { replaceRegisterQuery, useRegisterNavigation } from "./register-navigation";
-import { ChevronDown, Pencil, Trash2, Eye, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   consumptionAreas,
   Database,
@@ -33,7 +33,6 @@ import { ConsumptionSummary } from "./consumption-summary";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { RecordAttachment } from "./record-attachment";
-import { useEntryWindow } from "./entry-edit-window";
 import { RecordViewActions } from "./record-view-actions";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { MaterialRecordDetails } from "./material-record-details";
@@ -45,7 +44,6 @@ import { DashboardStandingDateRange } from "./reporting-period";
 import { machineAddedInRange, machineRegisterValue, machineTypeField, siteMachineRecords } from "@/lib/machine-register";
 import { machineRegisterColumns, machineTypeColumn } from "./machine-register-columns";
 import { useSiteMachineRecords } from "./use-site-machine-records";
-import type { TimedEntry } from "@/lib/entry-edit-window";
 type Kind = "machines" | "diesel" | "labour" | "transactions";
 type Row =
   | Machine
@@ -84,73 +82,6 @@ export function labourRegisterColumns<T>(labour: (row: T) => { date: string; cou
     } },
     { title: "Notes", render: (row: T) => <span className="truncate-note">{labour(row).notes?.trim() || "—"}</span> },
   ];
-}
-export function RowActions({
-  onView,
-  onEdit,
-  onDelete,
-  disabled = false,
-  record,
-  mobileMenuLabel,
-}: {
-  onView?: () => void;
-  onEdit?: () => void;
-  onDelete?: () => void;
-  disabled?: boolean;
-  record?: TimedEntry;
-  mobileMenuLabel?: string;
-}) {
-  const window = useEntryWindow(record, !!record && "date" in record);
-  disabled = disabled || window.locked;
-  if (mobileMenuLabel) return (
-    <details className="mobile-machine-actions">
-      <summary aria-label={`Actions for ${mobileMenuLabel}`}>
-        Actions <ChevronDown size={14} aria-hidden="true" />
-      </summary>
-      <div className="mobile-machine-action-list">
-        {onView && <button type="button" onClick={onView}><Eye size={16} />View</button>}
-        {onEdit && <button type="button" disabled={disabled} onClick={onEdit}><Pencil size={16} />Edit</button>}
-        {onDelete && <button type="button" className="delete-button" disabled={disabled} onClick={onDelete}><Trash2 size={16} />Delete</button>}
-      </div>
-    </details>
-  );
-  return (
-    <div className="row-actions">
-      {window.message && <small className="entry-window-notice">{window.message}</small>}
-      {onView && (
-        <button
-          className="icon-button"
-          title="View record"
-          aria-label="View record"
-          onClick={onView}
-        >
-          <Eye size={16} />
-        </button>
-      )}
-      {onEdit && (
-        <button
-          disabled={disabled}
-          className="icon-button"
-          title="Edit record"
-          aria-label="Edit record"
-          onClick={onEdit}
-        >
-          <Pencil size={16} />
-        </button>
-      )}
-      {onDelete && (
-        <button
-          disabled={disabled}
-          className="icon-button delete-button"
-          title="Delete record"
-          aria-label="Delete record"
-          onClick={onDelete}
-        >
-          <Trash2 size={16} />
-        </button>
-      )}
-    </div>
-  );
 }
 export function RecordDetails({
   row,

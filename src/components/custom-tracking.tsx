@@ -49,11 +49,13 @@ export function MetricForm({
   definition,
   initialGroup,
   onClose,
+  onSaved,
 }: {
   projectId: string;
   definition?: CustomTrackingDefinition;
   initialGroup: TrackingGroup;
   onClose: () => void;
+  onSaved?: () => void;
 }) {
   const { db, saveTrackingMetric } = useStore();
   const [originalDefinition] = useState(definition);
@@ -129,6 +131,7 @@ export function MetricForm({
           ? "Tracking metric configured."
           : "Tracking metric added to this site's sidebar.",
       );
+      onSaved?.();
       onClose();
     } catch (caught) {
       setError(

@@ -1,0 +1,19 @@
+appId: ${MAESTRO_APP_ID}
+---
+- extendedWaitUntil:
+    visible: Unfinished entry
+    timeout: 20000
+- tapOn:
+    id: draft-resume
+- extendedWaitUntil:
+    visible: 'Attendance saved for.*'
+    timeout: 18000
+- tapOn:
+    id: register-row-${MAESTRO_SOUTH_ENGINEER}
+- assertVisible: Website changed attendance after the save
+- assertVisible: '.*Absent'
+- tapOn:
+    id: sheet-close
+- tapOn:
+    id: navigation-on-site
+- assertNotVisible: Unfinished entry

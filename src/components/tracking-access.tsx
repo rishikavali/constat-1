@@ -3,18 +3,23 @@ import { SmartSelect } from "./smart-select";
 import Link from "next/link";
 import { workspaceHome } from "@/lib/workspace-access";
 import { forwardRef, useContext, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Eye, Minus } from "lucide-react";
 import { toast } from "sonner";
 import { emptyDatabase } from "@/lib/models";
+import { employeeRegisters } from "@/lib/employee-register";
 import {
   customDefinitionFromRow,
   trackingWorkspaceFromRow,
 } from "@/lib/supabase/operations";
 import {
-  trackingAccessGroups,
+  trackingAccessGroups, type TrackingAccessGroup as Group, type TrackingAccessItem,
 } from "@/lib/tracking-group-navigation";
 import { pathTrackingMetric } from "@/lib/tracking-access";
-import { currentSiteAccess, currentTrackingAccess, type CurrentAccessLevel, type CurrentSiteAccess } from "@/lib/tracking-access-summary";
+import {
+  accessItemIds, changeSelectedAccess, changeWorkSheetAccess, nextAccessChoice, selectedItemAccess,
+  type AccessChoice, type AccessLevel,
+} from "@/lib/tracking-access-selection";
+import { canChangeTrackingAccess, currentSiteAccess, type CurrentSiteAccess } from "@/lib/tracking-access-summary";
 import { nextAccessCheck, renewalState } from "@/lib/site-renewal";
 import { onSiteAccessChanged } from "@/lib/site-access-refresh";
 import { sameAccessIds } from "@/lib/unsaved-changes";
@@ -23,141 +28,87 @@ import { useStore } from "./store";
 import { Button, Empty, Field, Modal, UnsavedChangesPrompt } from "./ui";
 import { SiteReadOnlyContext } from "./site-read-only";
 import { isWorkItem } from "@/lib/work-sheet";
+import { saveTrackingAccess, type TrackingGrants } from "@/lib/supabase/tracking-access";
+import { WHOLE_WORK_SHEET } from "@/lib/whole-work-sheet-access";
 
-type Group = {
-  id: string;
-  name: string;
-  items: { id: string; label: string }[];
-};
 type SummarySiteAccess = CurrentSiteAccess | "loading" | "error";
-const accessLabels: Record<CurrentAccessLevel, string> = {
-  edit: "View and edit",
-  view: "View only",
-  none: "No access",
-};
-function CurrentAccessSummary({
-  groups,
-  saved,
-  siteAccess,
-  error,
-  expanded,
-  onExpandedChange,
-}: {
-  groups: Group[];
-  saved: { viewIds: string[]; editIds: string[]; viewWorkValues: boolean } | null;
-  siteAccess: SummarySiteAccess;
-  error: string;
-  expanded: boolean;
-  onExpandedChange: (expanded: boolean) => void;
-}) {
-  if (siteAccess === "loading")
-    return <div className="tracking-current-access" role="status"><strong>Current access</strong><span>Checking site access…</span></div>;
-  if (siteAccess === "unavailable" || siteAccess === "error")
-    return <div className="tracking-current-access" role={siteAccess === "error" ? "alert" : "status"}>
-      <strong>Current access</strong>
-      <span>{siteAccess === "error" ? "Site access could not be checked. Reopen this dialog to retry." : "This site cannot currently be opened. Review its status in My Sites."}</span>
-    </div>;
-  if (!saved)
-    return <div className="tracking-current-access" role={error ? "alert" : "status"}>
-      <strong>Current access</strong>
-      <span>{error ? "Current access unavailable. Retry below." : "Loading current access…"}</span>
-    </div>;
 
-  const access = currentTrackingAccess(groups, saved, siteAccess === "readOnly");
-  return <div className="tracking-current-access">
-    <details open={expanded} onToggle={event => onExpandedChange(event.currentTarget.open)}>
-      <summary>
-        <strong>Current access</strong>
-        <span>{access.counts.edit} can edit · {access.counts.view} view only · {access.counts.none} no access</span>
-        <ChevronDown size={15} aria-hidden="true" />
-      </summary>
-      <div className="tracking-current-access-details">
-        {access.groups.length ? access.groups.map(group => <section key={group.id}>
-          <h3>{group.name}</h3>
-          {group.items.map(item => <div className="tracking-current-access-item" key={item.id}>
-            <span>{item.label}</span><span>{accessLabels[item.level]}</span>
-          </div>)}
-        </section>) : <p>No active tracking metrics at this site.</p>}
-      </div>
-    </details>
-    {siteAccess === "readOnly" && <p className="hint">This site is read-only. Saved edit grants are view-only where viewing is permitted; tracking access cannot be changed.</p>}
-    <p className="hint">Work rates and values: {saved.viewWorkValues ? "View allowed" : "Off"}</p>
+const permissionLabels: Record<AccessLevel, string> = {
+  none: "No access",
+  view: "View only",
+  edit: "View & edit",
+  mixed: "Mixed",
+};
+const permissionIcons = { view: Eye, edit: Check, mixed: Minus };
+type UpdateAccess = (ids: string[], level: AccessChoice, label: string, wholeWorkSheet?: boolean) => void;
+
+function AccessControl({ label, level, disabled, onChange }: {
+  label: string; level: AccessLevel; disabled: boolean; onChange: (level: AccessChoice) => void;
+}) {
+  const Icon = level === "none" ? null : permissionIcons[level];
+  return <button type="button" className="tracking-access-permission" data-level={level} disabled={disabled}
+    aria-label={`${label} access, ${permissionLabels[level]}`}
+    onClick={() => onChange(nextAccessChoice(level))}>
+    <span className="tracking-access-permission-box" aria-hidden="true">
+      {Icon && <Icon size={12} strokeWidth={1.8} />}
+    </span>
+    <span className="tracking-access-permission-name">{label}</span>
+    <span className="tracking-access-permission-status">{permissionLabels[level]}</span>
+  </button>;
+}
+
+function AccessRow({ item, viewIds, editIds, linkedLists, disabled, onChange }: {
+  item: TrackingAccessItem; viewIds: string[]; editIds: string[];
+  linkedLists: Record<string, LinkedSource[]>; disabled: boolean;
+  onChange: UpdateAccess;
+}) {
+  const ids = accessItemIds(item);
+  const wholeWorkSheet = item.id === "work-log";
+  const selection = { viewIds, editIds };
+  const level = selectedItemAccess(item, selection);
+  const editedIds = wholeWorkSheet && viewIds.includes(WHOLE_WORK_SHEET)
+    ? (level === "edit" ? ids : [])
+    : ids.filter(id => editIds.includes(id));
+  const missingSources = [...new Map(editedIds
+    .flatMap(id => linkedLists[id] ?? []).filter(source => !viewIds.includes(source.id))
+    .map(source => [source.id, source])).values()];
+  return <div className="tracking-access-metric">
+    <AccessControl label={item.label} level={level} disabled={disabled}
+      onChange={level => onChange(ids, level, item.label, wholeWorkSheet)} />
+    {missingSources.map(source => {
+      const employeeSource = employeeRegisters.some(register => register.id === source.id);
+      return <div key={source.id} className="tracking-linked-list-access">
+        <span>Recording needs view access to {source.name}.{employeeSource && " Change access in Employees."}</span>
+        {!employeeSource && <button type="button" disabled={disabled}
+          onClick={() => onChange([source.id], "view", source.name)}>Allow viewing</button>}
+      </div>;
+    })}
   </div>;
 }
-function TrackingAccessGroup({
-  group,
-  viewIds,
-  editIds,
-  linkedLists,
-  disabled,
-  onChange,
-}: {
-  group: Group;
-  viewIds: string[];
-  editIds: string[];
-  linkedLists: Record<string, LinkedSource[]>;
-  disabled: boolean;
-  onChange: (id: string, level: "none" | "view" | "edit") => void;
+
+export function TrackingAccessGroup({ group, viewIds, editIds, linkedLists, disabled, onChange }: {
+  group: Group; viewIds: string[]; editIds: string[]; linkedLists: Record<string, LinkedSource[]>;
+  disabled: boolean; onChange: UpdateAccess;
 }) {
   const [expanded, setExpanded] = useState(false);
   const id = useId();
-  const count = group.items.filter((item) => viewIds.includes(item.id)).length;
-  return (
-    <div className="tracking-access-group">
-      <div className="tracking-access-group-heading">
-        <button
-          type="button"
-          className="tracking-access-toggle"
-          id={`${id}-toggle`}
-          aria-expanded={expanded}
-          aria-controls={`${id}-metrics`}
-          onClick={() => setExpanded((open) => !open)}
-        >
-          <span>{group.name}</span>
-          <small>
-            {count}/{group.items.length} selected
-          </small>
-          <ChevronDown size={16} aria-hidden="true" />
-        </button>
-      </div>
-      <div
-        id={`${id}-metrics`}
-        role="group"
-        aria-labelledby={`${id}-toggle`}
-        aria-hidden={!expanded}
-        inert={!expanded}
-        className={`tracking-access-panel${expanded ? " is-expanded" : ""}`}
-      >
-        <div className="tracking-access-clip">
-          <div className="tracking-access-items">
-            {group.items.length === 0 && (
-              <p className="hint">No metrics or activities yet</p>
-            )}
-            {group.items.map((item) => <div key={item.id}>
-              <label className="tracking-access-level">
-                <span>{item.label}</span>
-                <select aria-label={`${item.label} access`} disabled={disabled}
-                  value={editIds.includes(item.id) ? "edit" : viewIds.includes(item.id) ? "view" : "none"}
-                  onChange={event => onChange(item.id, event.target.value as "none" | "view" | "edit")}>
-                  <option value="none">No access</option>
-                  <option value="view">View only</option>
-                  <option value="edit">View and edit</option>
-                </select>
-              </label>
-              {editIds.includes(item.id) && linkedLists[item.id]?.map(source =>
-                <div key={source.id} className="tracking-linked-list-access">
-                  <span>{viewIds.includes(source.id)
-                    ? `Can select records from ${source.name}.`
-                    : `Cannot select records from ${source.name} without view access.`}</span>
-                  {!viewIds.includes(source.id) && <button type="button" disabled={disabled}
-                    onClick={() => onChange(source.id, "view")}>Grant view-only access to {source.name}</button>}
-                </div>)}
-            </div>)}
-          </div>
-        </div>
-      </div>
+  return <div className="tracking-access-group">
+    <div className="tracking-access-group-heading">
+      <button type="button" className="tracking-access-toggle" id={`${id}-toggle`}
+        aria-expanded={expanded} aria-controls={`${id}-metrics`} onClick={() => setExpanded(open => !open)}>
+        <span>{group.name}</span><small>{group.items.length} {group.items.length === 1 ? "metric" : "metrics"}</small>
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
     </div>
-  );
+    <div id={`${id}-metrics`} role="group" aria-labelledby={`${id}-toggle`} aria-hidden={!expanded} inert={!expanded}
+      className={`tracking-access-panel${expanded ? " is-expanded" : ""}`}>
+      <div className="tracking-access-clip"><div className="tracking-access-items">
+        {!group.items.length && <p className="hint">No metrics in this group.</p>}
+        {group.items.map(item => <AccessRow key={item.id} item={item} viewIds={viewIds} editIds={editIds}
+          linkedLists={linkedLists} disabled={disabled} onChange={onChange} />)}
+      </div></div>
+    </div>
+  </div>;
 }
 
 export type AccessSite = { id: string; name: string; completed?: boolean };
@@ -178,6 +129,7 @@ export function TrackingAccessEditor({
 }) {
   const [siteId, setSiteId] = useState(projects[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
+  const [savedOnSwitch, setSavedOnSwitch] = useState(false);
   const [pending, setPending] = useState<{ kind: "close" } | { kind: "switch"; siteId: string } | null>(null);
   const formRef = useRef<AccessFormHandle>(null);
   const project = projects.find((site) => site.id === siteId) ?? projects[0];
@@ -190,10 +142,14 @@ export function TrackingAccessEditor({
     return true;
   }
   function requestClose() { if (beforeClose()) onClose(); }
+  function switchSite(nextSiteId: string, saved = false) {
+    setSiteId(nextSiteId);
+    setSavedOnSwitch(saved);
+  }
   function requestSite(nextSiteId: string) {
     if (busy || nextSiteId === siteId) return;
     if (formRef.current?.isDirty()) setPending({ kind: "switch", siteId: nextSiteId });
-    else setSiteId(nextSiteId);
+    else switchSite(nextSiteId);
   }
   return (
     <>
@@ -222,7 +178,8 @@ export function TrackingAccessEditor({
             ))}
           </SmartSelect>
         </Field>
-        {!project && <p className="hint">Your workspace site stays unchanged.</p>}
+        {!project && <p className="hint">Choose an assigned site.</p>}
+        {project && <p className="hint">Select a box to change access.</p>}
       </div>
       {project ? (
         <SiteTrackingAccessForm
@@ -234,6 +191,7 @@ export function TrackingAccessEditor({
           readOnly={Boolean(project.completed)}
           busy={busy}
           setBusy={setBusy}
+          savedOnSwitch={savedOnSwitch}
           onClose={onClose}
           onRequestClose={requestClose}
         />
@@ -250,9 +208,9 @@ export function TrackingAccessEditor({
       )}
     </Modal>
     <UnsavedChangesPrompt open={pending !== null} switching={pending?.kind === "switch"} busy={busy}
-      onStay={() => setPending(null)}
+      onStay={() => setPending(current => current === pending ? null : current)}
       onDiscard={() => {
-        if (pending?.kind === "switch") setSiteId(pending.siteId);
+        if (pending?.kind === "switch") switchSite(pending.siteId);
         else onClose();
         setPending(null);
       }}
@@ -260,7 +218,7 @@ export function TrackingAccessEditor({
         const target = pending.siteId;
         const saved = await formRef.current?.save();
         setPending(null);
-        if (saved) setSiteId(target);
+        if (saved) switchSite(target, true);
       })() : undefined} />
     </>
   );
@@ -273,6 +231,7 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
   readOnly: boolean;
   busy: boolean;
   setBusy: (busy: boolean) => void;
+  savedOnSwitch: boolean;
   onClose: () => void;
   onRequestClose: () => void;
 }>(function SiteTrackingAccessForm({
@@ -282,6 +241,7 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
   readOnly,
   busy,
   setBusy,
+  savedOnSwitch,
   onClose,
   onRequestClose,
 }, ref) {
@@ -292,17 +252,21 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
     db: localDb,
     memberships,
     auth,
+    workspace,
   } = useStore();
+  const canManageWorkValues = mode === "supabase" && workspace.organizationMemberships.some(row =>
+    row.organization_id === companyId && row.profile_id === profileId && row.role === "employee" &&
+    row.status === "approved" && row.can_view_summaries);
   const demoDb = mode === "demo" ? localDb : null;
   const demoMemberships = mode === "demo" ? memberships : null;
   const [groups, setGroups] = useState<Group[]>([]);
   const [linkedLists, setLinkedLists] = useState<Record<string, LinkedSource[]>>({});
   const [viewIds, setViewIds] = useState<string[]>([]);
   const [editIds, setEditIds] = useState<string[]>([]);
+  const [permissionAnnouncement, setPermissionAnnouncement] = useState("");
   const [viewWorkValues, setViewWorkValues] = useState(false);
   const [assignmentId, setAssignmentId] = useState("");
   const [opened, setOpened] = useState<{ viewIds: string[]; editIds: string[]; viewWorkValues: boolean } | null>(null);
-  const [summaryExpanded, setSummaryExpanded] = useState(false);
   const savingRef = useRef(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -351,6 +315,7 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
   const summarySiteAccess: SummarySiteAccess = mode === "supabase"
     ? siteAccess.projectId === projectId ? siteAccess.access : "loading"
     : readOnly ? "readOnly" : "writable";
+  const editingDisabled = busy || !assignmentId || !canChangeTrackingAccess(summarySiteAccess, readOnly);
   useEffect(() => {
     let current = true;
     async function load() {
@@ -444,31 +409,25 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
     demoDb,
     demoMemberships,
   ]);
+  const savedWorkValueChoice = canManageWorkValues ? viewWorkValues : opened?.viewWorkValues ?? false;
   const isDirty = () => Boolean(opened && assignmentId &&
-    (!sameAccessIds(editIds, opened.editIds) || !sameAccessIds(viewIds, opened.viewIds) || viewWorkValues !== opened.viewWorkValues));
+    (!sameAccessIds(editIds, opened.editIds) || !sameAccessIds(viewIds, opened.viewIds) || savedWorkValueChoice !== opened.viewWorkValues));
   async function save(): Promise<boolean> {
-    if (savingRef.current || busy || readOnly || !assignmentId) return false;
+    if (savingRef.current || editingDisabled || !opened) return false;
     savingRef.current = true;
     setBusy(true);
     setError("");
     try {
-      if (mode === "demo") auth.setTrackingAccess(profileId, projectId, editIds, viewIds, viewWorkValues);
+      let saved: TrackingGrants = { editIds: [...editIds], viewIds: [...viewIds], viewWorkValues: savedWorkValueChoice };
+      if (mode === "demo") auth.setTrackingAccess(profileId, projectId, editIds, viewIds, savedWorkValueChoice);
       else {
-        const result = await supabase
-          .from("project_memberships")
-          .update({ tracking_metric_ids: editIds, tracking_view_metric_ids: viewIds, view_work_values: viewWorkValues })
-          .eq("id", assignmentId)
-          .eq("organization_id", companyId)
-          .eq("project_id", projectId)
-          .eq("profile_id", profileId)
-          .eq("status", "active")
-          .select("id")
-          .single();
-        if (result.error) throw new Error(result.error.message);
-        await refreshWorkspace();
+        saved = await saveTrackingAccess(supabase, { assignmentId, companyId, projectId, profileId }, opened, saved);
       }
-      setOpened({ editIds: [...editIds], viewIds: [...viewIds], viewWorkValues });
-      toast.success("Tracking access saved.");
+      setOpened(saved);
+      setEditIds(saved.editIds);
+      setViewIds(saved.viewIds);
+      setViewWorkValues(saved.viewWorkValues);
+      if (mode !== "demo") await refreshWorkspace().catch(() => {});
       return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Tracking access could not be saved.");
@@ -478,16 +437,22 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
       setBusy(false);
     }
   }
+  const updateAccess: UpdateAccess = (ids, level, label, wholeWorkSheet) => {
+    const next = wholeWorkSheet ? changeWorkSheetAccess({ viewIds, editIds }, ids, level)
+      : changeSelectedAccess({ viewIds, editIds }, ids, level);
+    setViewIds(next.viewIds);
+    setEditIds(next.editIds);
+    setPermissionAnnouncement(`${label}, ${permissionLabels[level]}.`);
+  };
   useImperativeHandle(ref, () => ({ isDirty, save }));
   return (
     <>
-      <CurrentAccessSummary groups={groups} saved={assignmentId ? opened : null} siteAccess={summarySiteAccess} error={error}
-        expanded={summaryExpanded} onExpandedChange={setSummaryExpanded} />
-      <p className="hint tracking-access-site-hint">Your workspace site stays unchanged.</p>
+      <span className="visually-hidden" role="status">{permissionAnnouncement}</span>
       <div className="tracking-access-body">
-        <p className="hint">
-          Choose what this Employee can view or edit on this site. Site access is managed separately.
-        </p>
+        {summarySiteAccess === "readOnly" && <p className="hint" role="status">This site is read-only.</p>}
+        {(summarySiteAccess === "error" || summarySiteAccess === "unavailable") && <p className="error-message" role="alert">
+          {summarySiteAccess === "error" ? "Site access could not be checked. Reopen this dialog to retry." : "This site is currently unavailable."}
+        </p>}
         {!assignmentId && !error && (
           <p role="status">Loading tracking access…</p>
         )}
@@ -512,33 +477,36 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
               viewIds={viewIds}
               editIds={editIds}
               linkedLists={linkedLists}
-              disabled={busy || readOnly || !assignmentId}
-              onChange={(id, level) => {
-                setViewIds(current => level === "none" ? current.filter(item => item !== id) : [...new Set([...current, id])]);
-                setEditIds(current => level === "edit" ? [...new Set([...current, id])] : current.filter(item => item !== id));
-              }}
+              disabled={editingDisabled}
+              onChange={updateAccess}
             />
           ))}
         </div>
-        {assignmentId && <label className="tracking-work-value-grant">
-          <input type="checkbox" checked={viewWorkValues} disabled={busy || readOnly}
-            onChange={event => setViewWorkValues(event.target.checked)} />
-          <span><strong>View work rates and values</strong><small>Allow this employee to see Work Sheet valuation at this site. Quantity entry access stays separate.</small></span>
-        </label>}
-        {assignmentId && !groups.length && (
-          <p>No tracking metrics are currently enabled for this site.</p>
-        )}
-        <p className="hint">
-          Hidden metrics retain their grants. Site read-only and date restrictions still apply.
-        </p>
+        {assignmentId && canManageWorkValues && <details className="tracking-access-more">
+          <summary>More permissions<ChevronDown size={14} aria-hidden="true" /></summary>
+          <label className="tracking-work-value-grant">
+            <input type="checkbox" checked={viewWorkValues} disabled={editingDisabled}
+              onChange={event => setViewWorkValues(event.target.checked)} />
+            <span>View work rates and values</span>
+          </label>
+        </details>}
+        {assignmentId && !groups.length && <p>No tracking metrics are currently enabled for this site.</p>}
       </div>
       <div className="form-actions">
+        <span className="tracking-access-save-state" role="status">
+          {isDirty() ? "Unsaved changes" : savedOnSwitch ? "Previous site saved." : ""}
+        </span>
         <Button variant="secondary" disabled={busy} onClick={onRequestClose}>Cancel</Button>
         <Button
-          disabled={busy || readOnly || !assignmentId}
-          onClick={() => void save().then(saved => { if (saved) onClose(); })}
+          disabled={editingDisabled}
+          aria-label="Save tracking access"
+          onClick={() => void save().then(saved => {
+            if (!saved) return;
+            onClose();
+            toast.success("Tracking access saved.", { className: "tracking-access-saved-toast" });
+          })}
         >
-          {busy ? "Saving…" : "Save tracking access"}
+          {busy ? "Saving…" : "Save"}
         </Button>
       </div>
     </>

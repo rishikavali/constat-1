@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 export async function generateMetadata({
   params,
@@ -16,6 +17,8 @@ export async function generateMetadata({
       : slug.length === 1 && slug[0] === "profile" ? { title: "Profile — ConStat" } : slug[0] === "work-activities" ? { title: "Work Log — ConStat" } : {};
 }
 
-export default function Page() {
+export default async function Page({ params }: { params: Promise<{ slug: string[] }> }) {
+  const { slug } = await params;
+  if (slug.length === 1 && slug[0] === "work") redirect("/work-log");
   return null;
 }
