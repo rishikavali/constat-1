@@ -1,0 +1,45 @@
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow: _material-receipt.yaml
+- tapOn:
+    id: record-detail-close
+- tapOn:
+    id: register-add
+- tapOn:
+    id: register-consume
+- assertVisible: '.*Consumed.*'
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: quantity
+      VALUE: '4'
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: notes
+      VALUE: QA field allocation
+- runFlow: _save-record.yaml
+- runFlow:
+    file: _reopen-record.yaml
+    env:
+      COUNT: 2
+- assertVisible: Consumed
+- assertVisible: '4'
+- assertVisible: 'Quantity.*${UNIT}.*'
+- assertVisible: QA field allocation
+- runFlow: _edit-record.yaml
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: quantity
+      VALUE: '5'
+      REPLACE: 'true'
+- runFlow: _save-record.yaml
+- runFlow:
+    file: _reopen-record.yaml
+    env:
+      COUNT: 2
+- assertVisible: Consumed
+- assertVisible: '5'
+- assertVisible: 'Quantity.*${UNIT}.*'
+- assertVisible: QA field allocation

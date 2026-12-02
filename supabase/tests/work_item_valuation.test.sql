@@ -56,6 +56,7 @@ select pg_temp.assert((select count(*)=1 from public.work_item_rate_events),
   'Co-admin A sees only the explicitly granted site rate');
 select pg_temp.assert((select rate=25 from public.work_item_rate_events where definition_id=:'item_a'),
   'Co-admin A sees the correct value');
+select pg_temp.rejects(format('select public.set_work_item_rate(%L,%L,%L,30)',:'site_a',:'item_a','m³'),'42501');
 select set_config('request.jwt.claims',jsonb_build_object('sub',:'owner','role','authenticated')::text,true);
 select public.set_employee_summary_access(:'co_admin_membership',false);
 select set_config('request.jwt.claims',jsonb_build_object('sub',:'employee_a','role','authenticated')::text,true);
@@ -64,7 +65,7 @@ select pg_temp.assert((select view_work_values from public.project_memberships w
 select pg_temp.assert((select count(*)=0 from public.work_item_rate_events),
   'Employee A cannot read rates with the legacy flag and whole Work Sheet edit access');
 insert into public.custom_tracking_entries(organization_id,project_id,definition_id,record_date,parameter_values)
-  values (:'org',:'site_a',:'item_a',current_date,'{"work_sheet_quantity":"3","work_sheet_remarks":"QA quantity"}');
+  values (:'org',:'site_a',:'item_a',timezone('Asia/Kolkata',now())::date,'{"work_sheet_quantity":"3","work_sheet_remarks":"QA quantity"}');
 select pg_temp.assert((select count(*)=1 from public.custom_tracking_entries
   where definition_id=:'item_a' and parameter_values->>'work_sheet_quantity'='3'),
   'Employee A can still save and read work quantities');

@@ -1,0 +1,83 @@
+appId: ${MAESTRO_APP_ID}
+name: Focus machinery validation errors and save consecutive readings
+---
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Machinery Usage
+      METRIC: daily-machinery-usage
+- tapOn:
+    id: register-add
+- tapOn:
+    id: entry-submit-another
+- extendedWaitUntil:
+    visible: Choose an active machine on this site.
+    timeout: 12000
+- assertVisible:
+    id: machine-select
+- tapOn:
+    id: machine-select
+- tapOn:
+    id: machine-option-${MAESTRO_HOURS}
+- scrollUntilVisible:
+    element:
+      id: entry-field-opening
+    direction: DOWN
+- tapOn:
+    id: entry-field-opening
+- inputText: '100.5'
+- assertVisible:
+    id: entry-submit
+- assertVisible:
+    id: entry-submit-another
+- takeScreenshot: form-keyboard-actions
+- tapOn:
+    id: entry-submit-another
+- extendedWaitUntil:
+    visible: 'Closing reading is required.*'
+    timeout: 15000
+- assertVisible:
+    id: entry-field-closing
+- takeScreenshot: form-validation-focus
+- inputText: '108.5'
+- runFlow:
+    when:
+      platform: iOS
+      visible: Next
+    commands:
+      - tapOn: Next
+      - inputText: QA operator note
+      - assertVisible: QA operator note
+- tapOn:
+    id: entry-submit-another
+- extendedWaitUntil:
+    visible: Entry saved.
+    timeout: 25000
+- assertVisible: '.*${MAESTRO_TODAY}.*'
+- assertVisible:
+    id: machine-select
+- assertNotVisible: '100.5'
+- assertNotVisible: QA operator note
+- takeScreenshot: fresh-machinery-form
+- tapOn:
+    id: machine-select
+- tapOn:
+    id: machine-option-${MAESTRO_KILOMETRES}
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: opening
+      VALUE: '1200'
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: closing
+      VALUE: '1310'
+- runFlow: _save-record.yaml
+- assertVisible: Usage
+- assertVisible: '110 km'
+- tapOn:
+    id: record-detail-close
+- extendedWaitUntil:
+    visible: 2 entries
+    timeout: 15000

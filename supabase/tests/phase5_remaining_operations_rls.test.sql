@@ -2,7 +2,16 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
+set local timezone = 'Asia/Kolkata';
 select no_plan();
+
+create function pg_temp.save_attendance(site uuid, day date, entries jsonb) returns void
+language sql as $$
+  select public.save_mobile_technical_attendance_day(
+    site, day, public.read_technical_attendance_day(site, day, null)->>'revision',
+    gen_random_uuid(), entries
+  );
+$$;
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -95,9 +104,9 @@ select is(
 );
 select results_eq(
   $$select unnest(allowed_mime_types)::text from storage.buckets
-    where id = 'constat-private-media'$$,
-  $$values ('image/jpeg'::text)$$,
-  'the media bucket accepts only normalized JPEG uploads'
+    where id = 'constat-private-media' order by 1$$,
+  $$values ('application/pdf'::text), ('image/jpeg'::text)$$,
+  'the media bucket accepts normalized JPEGs and PDF bills'
 );
 select is(
   (select count(*) from pg_policies where schemaname = 'storage'
@@ -116,19 +125,20 @@ select ok(
 select ok(
   has_function_privilege(
     'authenticated',
+    'public.save_mobile_technical_attendance_day(uuid,date,text,uuid,jsonb)', 'EXECUTE'
+  ) and has_function_privilege(
+    'authenticated',
     'public.save_web_technical_attendance_day(uuid,date,text,uuid,jsonb)', 'EXECUTE'
   ),
-  'authenticated users can call the guarded attendance RPC'
+  'authenticated users can call both guarded attendance RPCs'
 );
 select ok(
   not has_function_privilege(
+    'anon', 'public.save_mobile_technical_attendance_day(uuid,date,text,uuid,jsonb)', 'EXECUTE'
+  ) and not has_function_privilege(
     'anon', 'public.save_web_technical_attendance_day(uuid,date,text,uuid,jsonb)', 'EXECUTE'
   ),
-  'anonymous users cannot call the attendance RPC'
-);
-select ok(
-  not has_function_privilege('authenticated', 'private.apply_technical_attendance_day(uuid,date,jsonb)', 'EXECUTE'),
-  'authenticated users cannot call the internal unversioned attendance writer'
+  'anonymous users cannot call either attendance RPC'
 );
 select ok(
   has_function_privilege(
@@ -159,14 +169,14 @@ select ok(
 );
 select ok(
   (
-    select function_record.prosecdef
-      and function_record.proconfig @> array['search_path=""']::text[]
+    select count(*) = 2 and bool_and(function_record.prosecdef
+      and function_record.proconfig @> array['search_path=""']::text[])
     from pg_proc function_record
     join pg_namespace namespace on namespace.oid = function_record.pronamespace
     where namespace.nspname = 'public'
-      and function_record.proname = 'save_web_technical_attendance_day'
+      and function_record.proname in ('save_mobile_technical_attendance_day', 'save_web_technical_attendance_day')
   ),
-  'the attendance RPC is security-definer with a fixed empty search path'
+  'both attendance RPCs are security-definer with a fixed empty search path'
 );
 select ok(
   (
@@ -394,6 +404,17 @@ select lives_ok(
   'Super Admin records two photos before another user edits the issues'
 );
 
+update public.project_memberships
+set tracking_metric_ids = array[
+  'attendance', 'labour', 'cement', 'stores', 'diesel', 'accounts', 'issues',
+  'custom:64000000-0000-0000-0000-000000000004'
+], tracking_view_metric_ids = array[
+  'attendance', 'labour', 'cement', 'stores', 'diesel', 'accounts', 'issues',
+  'custom:64000000-0000-0000-0000-000000000004', 'machinery', 'employees'
+]
+where project_id = '63000000-0000-0000-0000-000000000001'
+  and profile_id = '61000000-0000-0000-0000-000000000002';
+
 reset role;
 select set_config('request.jwt.claim.sub', '61000000-0000-0000-0000-000000000002', true);
 select set_config('request.jwt.claims', '{"sub":"61000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
@@ -406,7 +427,7 @@ select throws_matching(
       '62000000-0000-0000-0000-000000000001',
       '63000000-0000-0000-0000-000000000001', 'Unauthorized', 'Engineer'
     )$$,
-  'row-level security|permission denied',
+  'Tracking entry permission is not available for this metric',
   'employees cannot configure technical employees'
 );
 select throws_matching(
@@ -574,9 +595,8 @@ select ok(
 );
 
 select lives_ok(
-  $$select public.save_web_technical_attendance_day(
+  $$select pg_temp.save_attendance(
       '63000000-0000-0000-0000-000000000001', current_date,
-      public.read_technical_attendance_day('63000000-0000-0000-0000-000000000001', current_date)->>'revision', gen_random_uuid(),
       '[{"employee_id":"64000000-0000-0000-0000-000000000001","status":"present","notes":"On site"}]'::jsonb
     )$$,
   'an assigned employee can atomically save the whole attendance day'
@@ -586,17 +606,8 @@ select is(
   'the complete attendance sheet is stored once'
 );
 select throws_matching(
-  $$select public.save_technical_attendance_day(
-      '63000000-0000-0000-0000-000000000001', current_date,
-      '[{"employee_id":"64000000-0000-0000-0000-000000000001","status":"absent"}]'::jsonb
-    )$$,
-  'This attendance form is out of date',
-  'old clients receive refresh guidance without changing the stored day'
-);
-select throws_matching(
-  $$select public.save_web_technical_attendance_day(
-      '63000000-0000-0000-0000-000000000001', current_date,
-      public.read_technical_attendance_day('63000000-0000-0000-0000-000000000001', current_date)->>'revision', gen_random_uuid(), '[]'::jsonb
+  $$select pg_temp.save_attendance(
+      '63000000-0000-0000-0000-000000000001', current_date, '[]'::jsonb
     )$$,
   'must include every employee',
   'an incomplete whole-day attendance sheet is rejected'
@@ -606,25 +617,33 @@ select is(
   'present'::public.attendance_status,
   'a rejected attendance save leaves the previous complete day unchanged'
 );
-select lives_ok(
-  $$select public.clear_technical_attendance_day(
-      '63000000-0000-0000-0000-000000000001', current_date,
-      public.read_technical_attendance_day('63000000-0000-0000-0000-000000000001', current_date)->>'revision',
-      gen_random_uuid()
+select throws_ok(
+  $$select public.save_technical_attendance_day(
+      '63000000-0000-0000-0000-000000000001', current_date, '[]'::jsonb
     )$$,
-  'employees retain the existing audited Clear day behavior'
+  'PT428', null, 'older clients cannot save a day without the original revision'
+);
+select throws_ok(
+  $$delete from public.technical_attendance where project_id =
+      '63000000-0000-0000-0000-000000000001' and record_date = current_date$$,
+  '42501', null, 'older clients cannot clear a day by deleting directly'
+);
+select lives_ok(
+  $$select public.clear_technical_attendance_day(site, current_date,
+      public.read_technical_attendance_day(site, current_date, null)->>'revision', gen_random_uuid())
+    from (values ('63000000-0000-0000-0000-000000000001'::uuid)) as project(site)$$,
+  'employees retain the existing audited Clear day behavior through its guarded RPC'
 );
 select is(
   (select count(*) from public.technical_attendance), 0::bigint,
   'Clear day removes the selected attendance sheet'
 );
 select lives_ok(
-  $$select public.save_web_technical_attendance_day(
-      '63000000-0000-0000-0000-000000000001', current_date,
-      public.read_technical_attendance_day('63000000-0000-0000-0000-000000000001', current_date)->>'revision', gen_random_uuid(),
+  $$select public.save_web_technical_attendance_day(site, current_date,
+      public.read_technical_attendance_day(site, current_date)->>'revision', gen_random_uuid(),
       '[{"employee_id":"64000000-0000-0000-0000-000000000001","status":"absent","notes":""}]'::jsonb
-    )$$,
-  'attendance can be saved again after a clear'
+    ) from (values ('63000000-0000-0000-0000-000000000001'::uuid)) as project(site)$$,
+  'Website can save attendance after Mobile saves and the guarded clear'
 );
 
 select lives_ok(
@@ -667,7 +686,7 @@ select throws_matching(
       '63000000-0000-0000-0000-000000000001',
       'cement', 'consumed', 7, current_date
     )$$,
-  'cannot fall below zero|check constraint',
+  'Insufficient stock in bags. Incompatible units are kept separate',
   'database inventory integrity rejects an over-consumption'
 );
 select lives_ok(
@@ -688,28 +707,29 @@ select throws_matching(
       '63000000-0000-0000-0000-000000000002',
       '64000000-0000-0000-0000-000000000002', current_date, false
     )$$,
-  'row-level security|foreign key',
-  'project switching cannot reuse a Store identifier in another project'
+  'Tracking entry permission is not available for this metric',
+  'employee grants do not allow store usage in an unassigned project'
 );
-select lives_ok(
+select throws_ok(
   $$insert into public.concrete_consumption (
       organization_id, project_id, record_date, quantity, consumption_area
     ) values (
       '62000000-0000-0000-0000-000000000001',
       '63000000-0000-0000-0000-000000000001', current_date, 8.5, 'foundation'
     )$$,
-  'employees can record concrete consumption'
+  '42501', 'Tracking entry permission is not available for this metric. Contact your company Super Admin.',
+  'employees cannot create records for the retired Concrete Consumption metric'
 );
 select throws_matching(
   $$insert into public.diesel_logs (
       id, organization_id, project_id, machine_id, record_date, litres,
-      cost_per_litre, meter_reading, meter_photo
+      cost_per_litre, total_amount, meter_reading, meter_photo
     ) values (
       '64000000-0000-0000-0000-000000000013',
       '62000000-0000-0000-0000-000000000001',
       '63000000-0000-0000-0000-000000000001',
       '64000000-0000-0000-0000-000000000003', current_date,
-      25, 92, 1300,
+      25, 92, 2300, 1300,
       '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/diesel/64000000-0000-0000-0000-000000000013/other-new-meter.jpg'
     )$$,
   'existing upload owned by you',
@@ -728,13 +748,13 @@ select ok(
 select lives_ok(
   $$insert into public.diesel_logs (
       id, organization_id, project_id, machine_id, record_date, litres,
-      cost_per_litre, meter_reading, meter_photo, bill_photo
+      cost_per_litre, total_amount, meter_reading, meter_photo, bill_photo
     ) values (
       '64000000-0000-0000-0000-000000000005',
       '62000000-0000-0000-0000-000000000001',
       '63000000-0000-0000-0000-000000000001',
       '64000000-0000-0000-0000-000000000003', current_date,
-      25, 92, 1300,
+      25, 92, 2300, 1300,
       '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/diesel/64000000-0000-0000-0000-000000000005/meter.jpg',
       '62000000-0000-0000-0000-000000000001/63000000-0000-0000-0000-000000000001/diesel/64000000-0000-0000-0000-000000000005/bill.jpg'
     )$$,
@@ -924,7 +944,7 @@ select lives_ok(
 select throws_matching(
   $$delete from public.custom_tracking_definitions
     where id = '64000000-0000-0000-0000-000000000004'$$,
-  'must be deactivated',
+  'Definitions with historical entries cannot be deleted',
   'a custom definition with history cannot be hard-deleted'
 );
 
@@ -956,7 +976,7 @@ select throws_matching(
       '62000000-0000-0000-0000-000000000001',
       '63000000-0000-0000-0000-000000000002', current_date, 5
     )$$,
-  'row-level security|permission denied',
+  'Tracking entry permission is not available for this metric',
   'employees cannot write an unassigned project'
 );
 select throws_matching(

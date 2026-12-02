@@ -1,0 +1,27 @@
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Daily Expenses
+      METRIC: accounts
+- tapOn:
+    id: register-add
+- runFlow:
+    file: _attachment-source.yaml
+    env:
+      SOURCE: files
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - runFlow:
+          when:
+            notVisible: ${MAESTRO_BILL_FILE}
+          commands:
+            - tapOn: Show roots
+            - tapOn: Downloads
+      - extendedWaitUntil:
+          visible: ${MAESTRO_BILL_FILE}
+          timeout: 12000
+      - tapOn: ${MAESTRO_BILL_FILE}

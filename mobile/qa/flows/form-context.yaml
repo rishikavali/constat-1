@@ -1,0 +1,48 @@
+appId: ${MAESTRO_APP_ID}
+name: Preserve register search and drafts while navigating sheets
+---
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Diesel Log
+      METRIC: diesel
+- tapOn:
+    id: register-search
+- inputText: Tractor
+- pressKey: Enter
+- assertVisible: No matching records.
+- tapOn:
+    id: register-add
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: litres
+      VALUE: '57'
+- tapOn:
+    id: site-switcher
+- tapOn:
+    id: site-option-${MAESTRO_SOUTH}
+- tapOn: Keep editing
+- assertVisible: '57'
+- assertVisible:
+    id: entry-submit
+- takeScreenshot: retained-form
+- tapOn:
+    id: entry-cancel
+- tapOn:
+    id: draft-discard-and-leave
+- assertVisible: No matching records.
+- assertVisible: Tractor
+- tapOn:
+    id: register-search-clear
+- assertVisible: No entries recorded for this day.
+- tapOn:
+    id: site-switcher
+- tapOn:
+    id: site-option-${MAESTRO_SOUTH}
+- assertVisible: On site
+- assertNotVisible: '.*QA North.*'
+- tapOn:
+    id: site-switcher
+- tapOn:
+    id: site-option-${MAESTRO_NORTH}

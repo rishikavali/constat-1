@@ -1,0 +1,35 @@
+appId: ${MAESTRO_APP_ID}
+---
+- tapOn:
+    id: account-open
+- tapOn:
+    id: account-sign-out
+- runFlow:
+    file: _sign-in.yaml
+    env:
+      QA_EMAIL: ${MAESTRO_OWNER_EMAIL}
+      QA_PASSWORD: ${MAESTRO_OWNER_PASSWORD}
+- tapOn:
+    id: site-switcher
+- tapOn:
+    id: site-option-${MAESTRO_SOUTH}
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Daily Attendance
+      METRIC: attendance
+- tapOn:
+    id: date-previous
+- tapOn: Mark attendance
+- tapOn: Mark remaining present
+- runFlow: _scroll-entry-ios.yaml
+- tapOn:
+    id: attendance-toggle-note-${MAESTRO_SOUTH_ENGINEER}
+- scrollUntilVisible:
+    element:
+      id: attendance-notes-${MAESTRO_SOUTH_ENGINEER}
+    direction: DOWN
+- tapOn:
+    id: attendance-notes-${MAESTRO_SOUTH_ENGINEER}
+- inputText: Standard draft note
+- runFlow: _dismiss-keyboard.yaml

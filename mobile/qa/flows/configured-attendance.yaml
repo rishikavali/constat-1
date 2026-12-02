@@ -1,0 +1,57 @@
+appId: ${MAESTRO_APP_ID}
+name: Configured attendance saves and reopens marks and shift
+---
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Daily Attendance
+      METRIC: attendance
+- tapOn: Open configured attendance
+- tapOn:
+    id: register-add
+- runFlow:
+    file: _choose-record-field.yaml
+    env:
+      FIELD: employeeId
+      OPTION: North Engineer.*
+- assertVisible: 'Site attendance mark.*'
+- runFlow:
+    file: _choose-record-field.yaml
+    env:
+      FIELD: status
+      OPTION: Present
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: notes
+      VALUE: Checked in at gate
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: qa_shift
+      VALUE: Morning
+      KEYBOARD_SCREENSHOT: configured-attendance-keyboard
+- runFlow: _save-record.yaml
+- runFlow:
+    file: _reopen-record.yaml
+    env:
+      COUNT: 1
+- assertVisible: North Engineer
+- assertVisible: Present
+- assertVisible: Checked in at gate
+- assertVisible: Morning
+- runFlow: _edit-record.yaml
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: qa_shift
+      VALUE: Day shift
+      REPLACE: 'true'
+- runFlow: _save-record.yaml
+- runFlow:
+    file: _reopen-record.yaml
+    env:
+      COUNT: 1
+- assertVisible: Day shift
+- assertVisible: Checked in at gate
+- takeScreenshot: configured-attendance-corrected

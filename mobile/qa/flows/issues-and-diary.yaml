@@ -1,0 +1,137 @@
+appId: ${MAESTRO_APP_ID}
+name: Site issues keep assignee and due date when resolved, and diary text can be corrected
+---
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Site issues
+      METRIC: issues
+- tapOn:
+    id: register-add
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: title
+      VALUE: QA access barrier
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: description
+      VALUE: Secure the northern access barrier before delivery
+- runFlow:
+    file: _choose-record-field.yaml
+    env:
+      FIELD: assignedTo
+      OPTION: Mobile QA Employee
+- scrollUntilVisible:
+    element:
+      id: entry-field-targetResolutionDate
+    direction: DOWN
+- tapOn:
+    id: entry-field-targetResolutionDate
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          id: android:id/button1
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: date-accept
+- runFlow: _scroll-entry-ios.yaml
+- runFlow:
+    file: _choose-record-field.yaml
+    env:
+      FIELD: status
+      OPTION: In Progress
+- runFlow: _save-record.yaml
+- runFlow:
+    file: _reopen-record.yaml
+    env:
+      COUNT: 1
+- assertVisible: QA access barrier
+- assertVisible: Secure the northern access barrier before delivery
+- assertVisible: In Progress
+- scrollUntilVisible:
+    element: Mobile QA Employee
+    direction: DOWN
+- scrollUntilVisible:
+    element: Due date
+    direction: DOWN
+- assertVisible:
+    id: entry-detail-targetResolutionDate
+    text: ${MAESTRO_TODAY}
+- runFlow: _edit-record.yaml
+- runFlow: _scroll-entry-ios.yaml
+- runFlow:
+    file: _choose-record-field.yaml
+    env:
+      FIELD: status
+      OPTION: Resolved
+- runFlow: _scroll-entry-ios.yaml
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: resolutionNotes
+      VALUE: QA barrier secured
+      KEYBOARD_SCREENSHOT: issue-resolution-keyboard
+- runFlow: _save-record.yaml
+- runFlow:
+    file: _reopen-record.yaml
+    env:
+      COUNT: 1
+- assertVisible: Resolved
+- assertVisible: QA barrier secured
+- scrollUntilVisible:
+    element: Mobile QA Employee
+    direction: DOWN
+- scrollUntilVisible:
+    element: Due date
+    direction: DOWN
+- assertVisible:
+    id: entry-detail-targetResolutionDate
+    text: ${MAESTRO_TODAY}
+- takeScreenshot: resolved-issue
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Work Diary
+      METRIC: daily-work-notes
+- tapOn:
+    id: register-add
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: works
+      VALUE: QA placed concrete in the north trench
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: remarks
+      VALUE: Initial curing check complete
+      KEYBOARD_SCREENSHOT: work-diary-keyboard
+- runFlow: _save-record.yaml
+- runFlow:
+    file: _reopen-record.yaml
+    env:
+      COUNT: 1
+- assertVisible: QA placed concrete in the north trench
+- assertVisible: Initial curing check complete
+- runFlow: _edit-record.yaml
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: remarks
+      VALUE: Second curing check complete
+      REPLACE: 'true'
+- runFlow: _save-record.yaml
+- runFlow:
+    file: _reopen-record.yaml
+    env:
+      COUNT: 1
+- assertVisible: QA placed concrete in the north trench
+- assertVisible: Second curing check complete
+- takeScreenshot: corrected-work-diary

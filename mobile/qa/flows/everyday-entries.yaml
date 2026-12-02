@@ -1,0 +1,9 @@
+appId: ${MAESTRO_APP_ID}
+name: Everyday recording and corrections
+---
+- runFlow: configured-attendance.yaml
+- runFlow: materials.yaml
+- runFlow: work-and-stores.yaml
+- runFlow: issues-and-diary.yaml
+- runFlow: custom-activity.yaml
+- runFlow: standard-attendance.yaml

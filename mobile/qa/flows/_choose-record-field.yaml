@@ -1,0 +1,10 @@
+appId: ${MAESTRO_APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: entry-field-${FIELD}
+    direction: DOWN
+- tapOn:
+    id: entry-field-${FIELD}
+- tapOn:
+    text: ${OPTION}

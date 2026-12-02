@@ -1,0 +1,43 @@
+appId: ${MAESTRO_APP_ID}
+name: Save a staging diary entry and reopen both photos
+---
+- scrollUntilVisible:
+    element:
+      id: attachment-thumbnail-2
+    direction: DOWN
+- takeScreenshot: files-photo-preview
+- runFlow: _save-record.yaml
+- tapOn:
+    id: record-detail-close
+- tapOn:
+    id: register-search
+- inputText: ${MAESTRO_DIARY_TEXT}
+- extendedWaitUntil:
+    visible: 1 entry
+    timeout: 15000
+- tapOn:
+    id: register-row-.*
+    index: 0
+    point: "15%,50%"
+- assertVisible: ${MAESTRO_DIARY_TEXT}
+- scrollUntilVisible:
+    element: View photo 1
+    direction: DOWN
+- tapOn: View photo 1
+- extendedWaitUntil:
+    visible:
+      id: sheet-close
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: saved-library-photo
+- tapOn:
+    id: sheet-close
+- tapOn: View photo 2
+- extendedWaitUntil:
+    visible:
+      id: sheet-close
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: saved-files-photo

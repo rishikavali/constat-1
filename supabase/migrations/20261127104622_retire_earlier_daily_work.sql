@@ -1,3 +1,5 @@
+begin;
+
 set local lock_timeout = '5s';
 
 -- Quiesce legacy writes before the final inventory. A new record needs a
@@ -29,3 +31,5 @@ create trigger b_block_earlier_daily_work_insert
 before insert on public.default_tracking_entries
 for each row when (new.metric_id = 'work')
 execute function private.block_earlier_daily_work_insert();
+
+commit;

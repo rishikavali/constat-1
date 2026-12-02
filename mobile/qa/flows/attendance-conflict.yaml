@@ -1,0 +1,36 @@
+appId: ${MAESTRO_APP_ID}
+name: A website attendance save blocks the stale mobile draft
+---
+- tapOn:
+    id: entry-submit
+- extendedWaitUntil:
+    visible: '.*Newer attendance was saved.*Your draft is still on this device.*'
+    timeout: 20000
+- assertVisible: Standard draft note
+- takeScreenshot: attendance-conflict-retains-draft
+- scrollUntilVisible:
+    element: Review saved attendance
+    direction: UP
+- tapOn: Review saved attendance
+- tapOn:
+    id: register-row-${MAESTRO_SOUTH_ENGINEER}
+- assertVisible: Website attendance won
+- assertVisible: '.*Absent'
+- tapOn:
+    id: sheet-close
+- tapOn: Leave editor
+- tapOn:
+    id: draft-save-and-leave
+- tapOn:
+    id: navigation-on-site
+- extendedWaitUntil:
+    visible: Unfinished entry
+    timeout: 10000
+- assertVisible: '.*${MAESTRO_PREVIOUS_DAY}.*'
+- tapOn:
+    id: draft-resume
+- extendedWaitUntil:
+    visible: '.*Your draft is still on this device.*Review the saved attendance.*'
+    timeout: 10000
+- assertNotVisible:
+    id: entry-submit

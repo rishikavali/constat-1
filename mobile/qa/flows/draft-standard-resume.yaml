@@ -1,0 +1,38 @@
+appId: ${MAESTRO_APP_ID}
+---
+- extendedWaitUntil:
+    visible: Unfinished entry
+    timeout: 25000
+- assertVisible: '.*Mobile Recording QA South.*Attendance.*'
+- tapOn:
+    id: site-switcher
+- tapOn:
+    id: site-option-${MAESTRO_NORTH}
+- tapOn:
+    id: draft-resume
+- extendedWaitUntil:
+    visible: Mark remaining present
+    timeout: 18000
+- assertVisible: '.*${MAESTRO_PREVIOUS_DAY}.*'
+- assertVisible: '.*Mobile Recording QA South.*'
+- scrollUntilVisible:
+    element: Standard draft note
+    direction: DOWN
+- assertVisible: 'Present · South Engineer'
+- takeScreenshot: resumed-standard-attendance
+- tapOn:
+    id: entry-cancel
+- tapOn:
+    id: draft-discard-and-leave
+- tapOn:
+    id: navigation-on-site
+- assertNotVisible: Unfinished entry
+- tapOn:
+    id: account-open
+- tapOn:
+    id: account-sign-out
+- runFlow:
+    file: _sign-in.yaml
+    env:
+      QA_EMAIL: ${MAESTRO_EMAIL}
+      QA_PASSWORD: ${MAESTRO_PASSWORD}

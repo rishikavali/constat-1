@@ -1,0 +1,119 @@
+appId: ${MAESTRO_APP_ID}
+name: Focus an expense bill error and repeat material and Work Sheet entries
+---
+- tapOn:
+    id: account-open
+- tapOn:
+    id: appearance-dark
+- tapOn:
+    id: navigation-on-site
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Daily Expenses
+      METRIC: accounts
+- tapOn:
+    id: history-filter
+- tapOn:
+    id: history-yesterday
+- tapOn:
+    id: register-add
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: amount
+      VALUE: '1250.50'
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: description
+      VALUE: First expense repeat QA
+      KEYBOARD_SCREENSHOT: form-dark-keyboard
+- tapOn:
+    id: entry-submit-another
+- extendedWaitUntil:
+    visible: Upload a bill before recording an expense.
+    timeout: 15000
+- assertVisible:
+    id: choose-attachment
+- takeScreenshot: required-expense-bill-focus
+- tapOn:
+    id: entry-cancel
+- tapOn:
+    id: draft-discard-and-leave
+- assertVisible: No records in this period.
+- tapOn:
+    id: history-filter
+- tapOn:
+    id: history-today
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Cement
+      METRIC: cement
+- tapOn:
+    id: register-add
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: quantity
+      VALUE: '12'
+- tapOn:
+    id: entry-submit-another
+- extendedWaitUntil:
+    visible: Entry saved.
+    timeout: 25000
+- assertVisible: 'Quantity.*sacks.*'
+- runFlow:
+    file: _choose-record-field.yaml
+    env:
+      FIELD: type
+      OPTION: Consumed
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: quantity
+      VALUE: '3'
+- runFlow: _save-record.yaml
+- tapOn:
+    id: record-detail-close
+- extendedWaitUntil:
+    visible: 2 entries
+    timeout: 15000
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Work Sheet
+      METRIC: work-log
+- tapOn:
+    id: history-filter
+- tapOn:
+    id: history-yesterday
+- tapOn:
+    id: register-add
+- tapOn: 'Mobile QA excavation.*'
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: work_sheet_quantity
+      VALUE: '17'
+- tapOn:
+    id: entry-submit-another
+- extendedWaitUntil:
+    visible: Choose work item
+    timeout: 25000
+- takeScreenshot: repeated-work-item-picker
+- tapOn: 'Mobile QA excavation.*'
+- assertVisible: '.*${MAESTRO_PREVIOUS_DAY}.*'
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: work_sheet_quantity
+      VALUE: '19'
+- runFlow: _save-record.yaml
+- assertNotVisible: Entry value
+- tapOn:
+    id: record-detail-close
+- extendedWaitUntil:
+    visible: 2 entries
+    timeout: 15000

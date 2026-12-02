@@ -1,0 +1,34 @@
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Daily Attendance
+      METRIC: attendance
+- tapOn:
+    id: date-today
+    optional: true
+- tapOn: Open configured attendance
+- tapOn:
+    id: register-add
+- runFlow:
+    file: _choose-record-field.yaml
+    env:
+      FIELD: employeeId
+      OPTION: North Engineer.*
+- runFlow:
+    file: _choose-record-field.yaml
+    env:
+      FIELD: status
+      OPTION: Present
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: notes
+      VALUE: Configured draft note
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: qa_shift
+      VALUE: Early shift draft
+- assertNotVisible: 'Couldn.t protect this draft.*'

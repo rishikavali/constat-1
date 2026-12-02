@@ -1,0 +1,23 @@
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow:
+    file: _open-register.yaml
+    env:
+      SEARCH: Machinery Usage
+      METRIC: daily-machinery-usage
+- tapOn:
+    id: register-add
+- tapOn:
+    id: machine-select
+- tapOn:
+    id: machine-option-${MAESTRO_HOURS}
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: opening
+      VALUE: '130.25'
+- runFlow:
+    file: _fill-record-field.yaml
+    env:
+      FIELD: closing
+      VALUE: '138.25'

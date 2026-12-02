@@ -1,0 +1,7 @@
+appId: ${MAESTRO_APP_ID}
+---
+- tapOn:
+    id: entry-submit
+- extendedWaitUntil:
+    visible: Entry saved.
+    timeout: 25000
