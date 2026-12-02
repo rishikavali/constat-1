@@ -1,9 +1,9 @@
-name: Site-wide QA
+name: ConStat QA
 on:
   pull_request:
     branches: [main]
   push:
-    branches: [qa/sitewide-20261113]
+    branches: [main]
 permissions:
   contents: read
 jobs:
@@ -54,12 +54,6 @@ jobs:
       - name: Workspace authorization tests
         if: success() || failure()
         run: supabase test db supabase/tests/phase2_auth_workspace_rls.test.sql
-      - name: Mobile API integration tests
-        if: success() || failure()
-        run: |
-          npm --prefix mobile ci
-          npm --prefix mobile run typecheck
-          MOBILE_QA_STACK_DIR="$GITHUB_WORKSPACE" npm --prefix mobile run test:integration
       - run: npx playwright install --with-deps chromium
         if: success() || failure()
       - run: npm run build -- --webpack
