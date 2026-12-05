@@ -69,7 +69,7 @@ function ledgerSummary(data: RecordsDay | undefined, metric: string, row: Record
   };
   if (data?.materialMovements) return { ...base, value: cells.type === "Received" && row.value ? "+" + row.value : row.value };
   switch (metric) {
-    case "accounts": return { ...base, supporting: cells.bill ? "Receipt attached" : undefined,
+    case "accounts": return { ...base, supporting: cells.bill ? "Bill attached" : undefined,
       value: base.value?.replace(/\.00$/, "") };
     case "issues": return { ...base, supporting: [cells.assignedTo, cells.due && "Due " + cells.due].filter(Boolean).join(" · "),
       value: cells.status, status: true };
@@ -158,14 +158,17 @@ function Entry(props: Props & { entry: RecordingEntry }) {
     catch (error) { return <Page header={header}><Notice>{errorMessage(error)}</Notice></Page>; }
   }
   if (entry.editing && form.canEdit) return <Editor {...props} form={form} />;
+  const isExpense = entry.metric === "accounts";
   const titleField = { accounts: "description", issues: "title", stores: "storeItemId", attendance: "employeeId" }[entry.metric];
   const title = form.details.find(item => item.field.id === titleField);
-  const amount = entry.metric === "accounts" && form.details.find(item => item.field.id === "amount");
+  const amount = isExpense && form.details.find(item => item.field.id === "amount");
   const value = amount && amount.value.trim() && Number.isFinite(Number(amount.value)) ? money.format(Number(amount.value)) : undefined;
   const material = form.definition.fields.some(field => field.id === "type" && field.options?.some(option => option.id === "Consumed"));
-  const extra = form.details.filter(item => item.field.id !== "amount" || !value);
+  const extra = form.details.filter(({ field }) =>
+    (field.id !== "amount" || !value) && (!isExpense || field.id !== titleField));
   const core = value ? extra.filter(item => !item.field.multiline || item.field.id === titleField) : extra;
   const notes = value ? extra.filter(item => item.field.multiline && item.field.id !== titleField) : [];
+  const workValue = canShowWorkValues(site) ? form.individualValue : undefined;
   return <Page header={header}>
     <View style={{ gap: 2 }}>
       <Copy small tone="muted">{formatDay(form.date)}</Copy>
@@ -176,17 +179,17 @@ function Entry(props: Props & { entry: RecordingEntry }) {
       <Text testID="entry-detail-amount" style={[font.semibold, font.tabular,
         { color: color.text, fontSize: 32, lineHeight: 39, letterSpacing: -0.8 }]} selectable>{value}</Text>
     </View>}
-    <Group raised style={{ paddingHorizontal: 12 }}>
-      <DetailLine label="Date" value={formatDay(form.date)} />
+    {(!isExpense || core.length > 0 || workValue) && <Group raised style={{ paddingHorizontal: 12 }}>
+      {!isExpense && <DetailLine label="Date" value={formatDay(form.date)} />}
       {core.map(({ field, value }) => <DetailLine key={field.id} wide={field.multiline} numeric={field.dataType === "number"}
         testID={"entry-detail-" + field.id}
         label={field.name + (field.unit && !field.name.includes("(" + field.unit + ")") ? " (" + field.unit + ")" : "")}
         value={displayField(field, value)} />)}
-      {canShowWorkValues(site) && form.individualValue && <>
-        <DetailLine label={"Rate / " + form.individualValue.unit} value={money.format(form.individualValue.rate)} numeric />
-        <DetailLine label="Entry value" value={money.format(form.individualValue.value)} numeric />
+      {workValue && <>
+        <DetailLine label={"Rate / " + workValue.unit} value={money.format(workValue.rate)} numeric />
+        <DetailLine label="Entry value" value={money.format(workValue.value)} numeric />
       </>}
-    </Group>
+    </Group>}
     <SavedAttachments api={api} attachments={form.attachments} bill={form.attachmentMode === "bill"}
       basePath={path(api, site, "/media", entry.metric, form.date, entry.id)} />
     {notes.map(({ field, value }) => <Group key={field.id} style={{ paddingHorizontal: 12 }}>
