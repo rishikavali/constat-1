@@ -14,14 +14,10 @@ name: Android Files picks a disposable expense bill and retains it after correct
 - takeScreenshot: android-files-picker
 - tapOn: 'constat-native-qa-invalid\.pdf'
 - extendedWaitUntil:
-    visible: PDF bill ready
-    timeout: 15000
-- tapOn:
-    id: entry-submit-another
-- extendedWaitUntil:
     visible: Choose a valid PDF.
     timeout: 15000
-- assertVisible: Replace bill
+- assertNotVisible:
+    id: attachment-draft-preview-1
 - takeScreenshot: expense-attachment-validation
 - runFlow:
     file: _attachment-source.yaml

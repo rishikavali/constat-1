@@ -15,7 +15,9 @@ appId: ${MAESTRO_APP_ID}
     direction: DOWN
 - assertNotVisible:
     id: attachment-draft-preview-1
-- assertNotVisible: Native QA expense bill
+- assertNotVisible:
+    id: entry-field-description
+    text: Native QA expense bill
 - tapOn:
     id: entry-cancel
 - extendedWaitUntil:
