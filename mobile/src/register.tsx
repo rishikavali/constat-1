@@ -156,6 +156,8 @@ export function HistoryList<Row extends { id: string }>({
   const color = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const { data, records, more, hasNewer, hasNewerPage, loadingNewer, newerError, loadingMore, pageError, refreshing } = result;
+  const countTestID = data && !result.error && !refreshing && !more && !hasNewer
+    ? "register-record-count-" + records.length : undefined;
   const scroll = useHistoryScroll(records, result.scope, result.windowStart, width + ":" + fontScale);
   const newest = () => { scroll.reset(); result.resetWindow(); };
   return <PageLayout header={top} search={search} recordAction={recordAction} pullRefresh={{ ...result, enabled: visible }}
@@ -188,7 +190,7 @@ export function HistoryList<Row extends { id: string }>({
         const last = index === records.length - 1 || !!days && days.date(records[index + 1]) !== day;
         const radius = days ? 12 : 18;
         return <View onLayout={event => scroll.measure(item.id, event.nativeEvent.layout.height)}>
-          {day && first && <Text accessibilityRole="header" style={[ui.small, font.semibold, styles.groupLabel,
+          {day && first && <Text testID={index === 0 ? countTestID : undefined} accessibilityRole="header" style={[ui.small, font.semibold, styles.groupLabel,
             { color: color.muted, paddingTop: index ? 16 : 0, paddingBottom: 7 }]}>
             {day === days?.today ? "Today · " : ""}{formatDay(day)}
           </Text>}

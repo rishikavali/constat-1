@@ -20,7 +20,7 @@ appId: ${MAESTRO_APP_ID}
     id: entry-cancel
 - extendedWaitUntil:
     visible:
-      id: register-row-.*
+      id: register-record-count-1
     timeout: 15000
 - tapOn:
     id: register-row-.*
@@ -45,9 +45,10 @@ appId: ${MAESTRO_APP_ID}
 - tapOn:
     id: record-detail-close
 - extendedWaitUntil:
-    visible:
-      id: register-row-.*
+    visible: '.*₹1,325\.00.*'
     timeout: 15000
+- assertVisible:
+    id: register-record-count-1
 - tapOn:
     id: register-row-.*
     index: 0
