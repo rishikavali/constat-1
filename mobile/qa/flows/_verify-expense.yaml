@@ -1,7 +1,8 @@
 appId: ${MAESTRO_APP_ID}
 ---
 - extendedWaitUntil:
-    visible: PDF bill ready
+    visible:
+      id: attachment-draft-preview-1
     timeout: 20000
 - tapOn:
     id: entry-submit-another
@@ -9,20 +10,25 @@ appId: ${MAESTRO_APP_ID}
     visible: Entry saved.
     timeout: 25000
 - scrollUntilVisible:
-    element: Choose bill
+    element:
+      id: choose-attachment
     direction: DOWN
-- assertNotVisible: PDF bill ready
+- assertNotVisible:
+    id: attachment-draft-preview-1
 - assertNotVisible: Native QA expense bill
 - tapOn:
     id: entry-cancel
 - extendedWaitUntil:
-    visible: 1 entry
+    visible:
+      id: register-row-.*
     timeout: 15000
 - tapOn:
     id: register-row-.*
     index: 0
     point: "15%,50%"
-- assertVisible: '1250\.50?'
+- assertVisible:
+    id: entry-detail-amount
+    text: '₹1,250\.50'
 - assertVisible: Native QA expense bill
 - scrollUntilVisible:
     element: Expense bill
@@ -36,11 +42,19 @@ appId: ${MAESTRO_APP_ID}
       VALUE: '1325'
       REPLACE: 'true'
 - runFlow: _save-record.yaml
-- runFlow:
-    file: _reopen-record.yaml
-    env:
-      COUNT: 1
-- assertVisible: '1325(\.00?)?'
+- tapOn:
+    id: record-detail-close
+- extendedWaitUntil:
+    visible:
+      id: register-row-.*
+    timeout: 15000
+- tapOn:
+    id: register-row-.*
+    index: 0
+    point: "15%,50%"
+- assertVisible:
+    id: entry-detail-amount
+    text: '₹1,325\.00'
 - assertVisible: Native QA expense bill
 - scrollUntilVisible:
     element: Expense bill

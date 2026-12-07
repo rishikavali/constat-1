@@ -38,11 +38,11 @@ function calendarDay(date: Date) {
     String(part).padStart(index === 0 ? 4 : 2, "0")).join("-");
 }
 
-export function DateChoice({ day, fallback, minimum, maximum, select, disabled, flex, label, dayLabel, strip = false, pill, testID = "date-picker", controlRef, invalid, inlinePicker }: {
+export function DateChoice({ day, fallback, minimum, maximum, select, disabled, flex, label, dayLabel, strip = false, pill, testID = "date-picker", controlRef, invalid, inlinePicker, trailingCalendar }: {
   day: string; fallback: string; minimum?: string | null; maximum?: string;
   select: (day: string) => void; disabled?: boolean; flex?: boolean; label?: string; dayLabel?: string; strip?: boolean; testID?: string;
   controlRef?: Ref<ComponentRef<typeof View>>; invalid?: boolean;
-  pill?: boolean; inlinePicker?: boolean;
+  pill?: boolean; inlinePicker?: boolean; trailingCalendar?: boolean;
 }) {
   const color = useTheme();
   const [draft, setDraft] = useState<Date | null>(null);
@@ -67,23 +67,24 @@ export function DateChoice({ day, fallback, minimum, maximum, select, disabled, 
   return <>
     <Button testID={testID} label={dayLabel ?? (day ? formatDay(day) : "Choose date")}
       accessibilityLabel={(label ?? "Choose date") + (day ? ", " + formatDay(day) : "")}
-      ref={controlRef} invalid={invalid} icon={CalendarDays} kind={strip ? "text" : "secondary"}
+      ref={controlRef} invalid={invalid} icon={trailingCalendar ? undefined : CalendarDays}
+      trailingIcon={trailingCalendar ? CalendarDays : undefined} kind={strip ? "text" : "secondary"}
       pill={pill} leading={!strip && !pill} compact={strip || pill}
       labelMinWidth={strip && Platform.OS === "ios" ? 88 : undefined} onPress={pickDate} flex={flex} disabled={disabled} />
     {draft && (inlinePicker ? <View>{picker}</View> : <Sheet title="Choose date" close={() => setDraft(null)}>{picker}</Sheet>)}
   </>;
 }
 
-export function EntryDate({ day, today, minimum, editable, disabled, select, error, inline }: {
+export function EntryDate({ day, today, minimum, editable, disabled, select, error, inline, fullWidth }: {
   day: string; today: string; minimum: string | null; editable: boolean; disabled: boolean;
-  select: (day: string) => void; error?: string; inline?: boolean;
+  select: (day: string) => void; error?: string; inline?: boolean; fullWidth?: boolean;
 }) {
   const { width, fontScale } = useWindowDimensions();
   return <EntryControl id="date">{field => <View ref={field.attachAnchor} collapsable={false} style={ui.stack}>
     <View style={inline && width >= 345 && fontScale <= 1.3 ? ui.between : ui.stack}>
       <FieldLabel required>Date</FieldLabel>
       {editable ? <DateChoice day={day} fallback={today} maximum={today} minimum={minimum} disabled={disabled}
-        label="Date" select={select} controlRef={field.attachControl} invalid={!!error} strip={inline} />
+        label="Date" select={select} controlRef={field.attachControl} invalid={!!error} strip={inline} trailingCalendar={fullWidth} />
         : <View ref={field.attachControl} accessible accessibilityLabel={"Date, " + formatDay(day)}>
           <Copy tone="muted">{formatDay(day)}</Copy>
         </View>}

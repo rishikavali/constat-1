@@ -68,9 +68,11 @@ function SourceChoices({ api, siteId, field, selected, select, search }: {
     select(JSON.stringify({ kind: "record", sourceMetricId: source, recordId: item.id, label: item.label }))} />;
 }
 
-export function FieldInput({ api, siteId, field, value, disabled, change, error, multiline, today, decimal, navigationId, prominent }: {
+export function FieldInput({ api, siteId, field, value, disabled, change, error, multiline, today, decimal, navigationId, prominent,
+  placeholder, currencyInline, meterStyle }: {
   api: MobileApi; siteId: string; field: Field; value: string; disabled: boolean; change: (value: string) => void;
   error?: string; multiline?: boolean; today?: string; decimal?: boolean; navigationId?: string; prominent?: boolean;
+  placeholder?: string; currencyInline?: boolean; meterStyle?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -119,11 +121,13 @@ export function FieldInput({ api, siteId, field, value, disabled, change, error,
       {!!value && !field.required && <Button label="Clear date" kind="text" onPress={() => change("")} disabled={disabledInput} />}
     </View> : <View style={unit ? { flexDirection: "row", borderWidth: StyleSheet.hairlineWidth, borderColor, borderRadius: 12, overflow: "hidden",
       backgroundColor: disabledInput ? color.soft : color.surface } : undefined}>
-      {!!prefix && <View style={{ minWidth: 44, backgroundColor: color.pale, justifyContent: "center", alignItems: "center" }}>
-        <Copy small>{prefix}</Copy>
-      </View>}
+      {!!prefix && (currencyInline ? <Text aria-hidden style={[font.semibold, { alignSelf: "center", paddingLeft: 12,
+        fontSize: 25, color: value ? color.text : color.muted }]}>{prefix}</Text>
+        : <View style={{ minWidth: 44, backgroundColor: color.pale, justifyContent: "center", alignItems: "center" }}>
+          <Copy small>{prefix}</Copy>
+        </View>)}
       <TextInput ref={navigation.attachControl} testID={"entry-field-" + field.id} accessibilityLabel={title + (field.required ? ", required" : "")}
-      editable={!disabledInput} value={value} onChangeText={change}
+      editable={!disabledInput} value={value} onChangeText={change} placeholder={placeholder} placeholderTextColor={color.muted}
       onFocus={() => { setFocused(true); navigation.onFocus(); }} onBlur={() => { setFocused(false); navigation.onBlur(); }}
       multiline={multi} maxLength={2000}
       keyboardAppearance={navigation.attachAnchor ? keyboardAppearance : undefined}
@@ -136,8 +140,11 @@ export function FieldInput({ api, siteId, field, value, disabled, change, error,
           textAlignVertical: multi ? "top" : "center", borderColor,
           color: color.text, backgroundColor: disabledInput ? color.soft : color.surface },
         prominent && font.semibold, prominent && { fontSize: 25, lineHeight: 32 },
-      !!unit && { flex: 1, minWidth: 0, borderWidth: 0 }]} />
-      {!!unit && !prefix && <View style={{ minWidth: 44, maxWidth: "40%", justifyContent: "center", alignItems: "center", backgroundColor: color.pale, paddingHorizontal: 10 }}>
+        !!unit && { flex: 1, minWidth: 0, borderWidth: 0 },
+        currencyInline && { paddingLeft: 6, paddingVertical: 7 },
+        meterStyle && [font.semibold, { fontSize: 19, lineHeight: 24, minHeight: 44, paddingVertical: 8 }]]} />
+      {!!unit && !prefix && <View style={{ minWidth: 44, maxWidth: "40%", justifyContent: "center", alignItems: "center",
+        backgroundColor: meterStyle ? "transparent" : color.pale, paddingHorizontal: 10 }}>
         <Copy small tone="muted">{unit}</Copy>
       </View>}
     </View>}

@@ -56,11 +56,24 @@ export function BackButton({ back, label, testID = "detail-back" }: { back: () =
   </Pressable>;
 }
 
-export function SiteHeader({ site, choose, back, loading, detailTitle, backID, backLabel }: {
-  site?: Site; choose?: () => void; back?: () => void; loading?: boolean; detailTitle?: string; backID?: string; backLabel?: string;
+export function SiteHeader({ site, choose, back, loading, detailTitle, backID, backLabel, onSite }: {
+  site?: Site; choose?: () => void; back?: () => void; loading?: boolean; detailTitle?: string; backID?: string; backLabel?: string; onSite?: boolean;
 }) {
   const color = useTheme();
   const siteLabel = site?.name ?? (loading ? "Opening site…" : "No site assigned");
+  const label = [site?.companyName, "Current site", siteLabel].filter(Boolean).join(", ");
+  function switchSite() { Keyboard.dismiss(); choose?.(); }
+  if (onSite && site && choose) return <Pressable testID="site-switcher" accessibilityRole="button" accessibilityLabel={label}
+    onPress={switchSite} style={({ pressed }) => [ui.row, { marginHorizontal: 20, minHeight: 54, paddingVertical: 5,
+      borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.line, backgroundColor: pressed ? color.hover : color.background }]}>
+    <View style={{ width: 44 }} />
+    <View style={[ui.fill, { alignItems: "center", minWidth: 0 }]}>
+      {site.companyName && <Text numberOfLines={1} style={[ui.label, font.semibold, { color: color.text }]}>{site.companyName}</Text>}
+      <Text numberOfLines={2} style={[site.companyName ? ui.small : ui.label, { color: site.companyName ? color.muted : color.text,
+        textAlign: "center" }]}>{siteLabel}</Text>
+    </View>
+    <View style={{ width: 44, alignItems: "center" }}><ChevronDown aria-hidden size={18} color={color.text} /></View>
+  </Pressable>;
   if (back && backLabel) return <View style={{ paddingHorizontal: 16, paddingTop: 3, backgroundColor: color.background }}>
     <View style={{ alignSelf: "flex-start" }}><BackButton back={back} testID={backID} label={backLabel} /></View>
     {site && choose && <View style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
@@ -71,8 +84,7 @@ export function SiteHeader({ site, choose, back, loading, detailTitle, backID, b
   return <View style={[ui.row, styles.context, { backgroundColor: color.background }]}>
     {back && <BackButton back={back} testID={backID} />}
     <Pressable testID="site-switcher" accessibilityRole="button" disabled={!site || !choose}
-      accessibilityLabel={[site?.companyName, "Current site", siteLabel].filter(Boolean).join(", ")}
-      accessibilityState={{ disabled: !site || !choose }} onPress={() => { Keyboard.dismiss(); choose?.(); }}
+      accessibilityLabel={label} accessibilityState={{ disabled: !site || !choose }} onPress={switchSite}
       style={({ pressed }) => [ui.row, back ? styles.contextDetail : styles.siteControl,
         { borderColor: color.frame, backgroundColor: pressed ? color.hover : back ? "transparent" : color.surface }]}>
       {back ? <View style={styles.siteNames}>

@@ -1,11 +1,12 @@
 import { useRef, useState } from "react";
-import { Platform, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 import { ChevronRight } from "lucide-react-native";
 import type { QuickRecordChoices, Site } from "../shared/contracts";
 import { useResource, type MobileApi } from "./client";
 import { formatDay } from "./dates";
 import { trackingRegisterIcon } from "./tracking-icons";
-import { Button, Copy, Failure, Loading, Sheet, ui, useSelectionFeedback, useTheme } from "./ui";
+import { font } from "./typography";
+import { Copy, Failure, Loading, Sheet, ui, useSelectionFeedback, useTheme } from "./ui";
 
 export function QuickRecord({ api, site, day, close, record }: {
   api: MobileApi; site: Site; day: string; close: () => void; record: (id: string) => void;
@@ -30,19 +31,27 @@ export function QuickRecord({ api, site, day, close, record }: {
     if (Platform.OS !== "ios") requestAnimationFrame(dismissed);
   }
 
-  return <Sheet title="Quick Record" close={() => finish()} closeID="quick-record-close" visible={visible} onDismiss={dismissed}>
-    <View style={{ gap: 2, paddingBottom: 6 }}>
-      <Copy tone="muted" small>{site.name}</Copy>
+  return <Sheet title="Quick Record" close={() => finish()} closeID="quick-record-close" visible={visible} onDismiss={dismissed}
+    context={<>
+      <Copy tone="muted" small>{[site.companyName, site.name].filter(Boolean).join(" · ")}</Copy>
       <Copy tone="muted" small>{formatDay(day)}</Copy>
-    </View>
+    </>}>
     {result.loading && <Loading label="Checking available actions…" />}
     {result.error && <Failure message={result.error} retry={result.retry} />}
     {result.data && (result.data.actions.length ? <View>
-      {result.data.actions.map((action, index) => <View key={action.id}
-        style={[{ paddingVertical: 4 }, index > 0 && ui.rule, { borderColor: color.line }]}>
-        <Button testID={"quick-action-" + action.id} label={action.label} icon={trackingRegisterIcon(action.id)} kind="text" leading
-          trailingIcon={ChevronRight} onPress={() => finish(action.id)} />
-      </View>)}
+      {result.data.actions.map(action => {
+        const Icon = trackingRegisterIcon(action.id === "daily-work-notes" ? "work" : action.id);
+        return <Pressable key={action.id} testID={"quick-action-" + action.id} accessibilityRole="button"
+          onPress={() => finish(action.id)} style={({ pressed }) => [ui.row, ui.rule, { minHeight: 56, gap: 10, paddingVertical: 8,
+            borderColor: color.line, backgroundColor: pressed ? color.hover : color.surface }]}>
+          <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: color.pale,
+            alignItems: "center", justifyContent: "center" }}>
+            <Icon aria-hidden size={17} color={color.text} />
+          </View>
+          <Text style={[ui.label, font.semibold, ui.fill, { color: color.text }]}>{action.label}</Text>
+          <ChevronRight aria-hidden size={16} color={color.text} />
+        </Pressable>;
+      })}
     </View> : <Copy tone="muted">No recording actions are available for this site and date.</Copy>)}
   </Sheet>;
 }

@@ -42,7 +42,7 @@ export const useTheme = () => useContext(Theme);
 export const PageHeaderHeight = createContext(0);
 export const DockSpace = createContext(0);
 export const KeyboardShown = createContext(false);
-type RecordAction = { label: string; open: () => void; testID?: string };
+type RecordAction = { label: string; open: () => void; testID?: string; showLabel?: boolean };
 
 const NativeSettings = createContext({ reduceMotion: true, reduceTransparency: true });
 export const useReduceTransparency = () => useContext(NativeSettings).reduceTransparency;
@@ -168,9 +168,10 @@ export function SearchInput({ value, change, placeholder, label, testID, floatin
   const chrome = useChrome();
   const [focused, setFocused] = useState(false);
   return <View style={[ui.row, floating && ui.floating, {
-    minWidth: 0, minHeight: 50, borderWidth: StyleSheet.hairlineWidth, borderRadius: floating ? 999 : 12, paddingLeft: floating ? 14 : 10,
-    borderColor: focused ? color.focus : floating ? (opaque ? color.frame : color.chromeEdge) : "transparent",
-    backgroundColor: floating ? (opaque ? color.surface : chrome.backgroundColor) : color.pale,
+    minWidth: 0, minHeight: opaque && !floating ? 48 : 50, borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: floating ? 999 : 12, paddingLeft: floating ? 14 : 10,
+    borderColor: focused ? color.focus : opaque ? color.frame : floating ? color.chromeEdge : "transparent",
+    backgroundColor: opaque ? color.surface : floating ? chrome.backgroundColor : color.pale,
   }]}>
     <Search size={19} color={color.subtle} />
     <TextInput testID={testID} accessibilityLabel={label ?? placeholder} value={value} onChangeText={change} placeholder={placeholder}
@@ -266,17 +267,19 @@ export function ReadFailure({ error, data, reload }: { error?: string; data: unk
   </View>;
 }
 
-function FloatingRecordButton({ label, open, testID = "register-add" }: RecordAction) {
+function FloatingRecordButton({ label, open, testID = "register-add", showLabel }: RecordAction) {
   const color = useTheme();
   const feedback = useSelectionFeedback();
   return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label}
     onPress={() => { Keyboard.dismiss(); feedback(); open(); }}
-    style={({ pressed }) => [ui.raised, {
-      width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center",
+    style={({ pressed }) => [ui.raised, ui.row, showLabel ? { minHeight: 48, paddingHorizontal: 16, paddingVertical: 9, flexShrink: 1 }
+      : { width: 52, height: 52 }, {
+      borderRadius: 26, justifyContent: "center",
       backgroundColor: color.action, opacity: pressed ? 0.8 : 1,
       borderWidth: StyleSheet.hairlineWidth, borderColor: color.action,
     }]}>
-    <Plus size={24} strokeWidth={1.75} color={color.actionText} />
+    <Plus aria-hidden size={showLabel ? 18 : 24} strokeWidth={1.75} color={color.actionText} />
+    {showLabel && <Text style={[ui.label, font.semibold, { color: color.actionText, flexShrink: 1 }]}>{label}</Text>}
   </Pressable>;
 }
 
@@ -336,8 +339,8 @@ export function ScreenLayer({ hidden, children, keepVisible }: { hidden: boolean
 
 export const SiteContentReady = createContext(true);
 
-export function Sheet({ title, close, children, avoidKeyboard, footer, closeID = "sheet-close", visible = true, onDismiss }: {
-  title: string; close: () => void; children: ReactNode; avoidKeyboard?: boolean; footer?: ReactNode;
+export function Sheet({ title, context, close, children, avoidKeyboard, footer, closeID = "sheet-close", visible = true, onDismiss }: {
+  title: string; context?: ReactNode; close: () => void; children: ReactNode; avoidKeyboard?: boolean; footer?: ReactNode;
   closeID?: string; visible?: boolean; onDismiss?: () => void;
 }) {
   const color = useTheme();
@@ -354,8 +357,13 @@ export function Sheet({ title, close, children, avoidKeyboard, footer, closeID =
     <View {...gesture.panHandlers} aria-hidden style={{ height: 18, justifyContent: "center", alignItems: "center" }}>
       <View style={{ height: 4, width: 36, borderRadius: 2, backgroundColor: color.frame }} />
     </View>
-    <View style={ui.between}>
-      <View style={{ flex: 1 }}><Title small>{title}</Title></View>
+    <View style={[ui.between, context ? { paddingTop: 4, paddingBottom: 6 } : undefined]}>
+      <View style={{ flex: 1 }}>
+        {context ? <>
+          <Text accessibilityRole="header" style={[font.bold, { fontSize: 24, lineHeight: 30, color: color.text }]}>{title}</Text>
+          {context}
+        </> : <Title small>{title}</Title>}
+      </View>
       <Button testID={closeID} icon={X} pill kind="text" accessibilityLabel="Close" onPress={close} />
     </View>
     <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"

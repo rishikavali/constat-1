@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
-import { Check, ChevronDown } from "lucide-react-native";
+import { Check, ChevronDown, Gauge } from "lucide-react-native";
 import { calculatedDieselAmount, calculatedMeterUsage, recordedDieselAmounts } from "../../shared/machinery-calculations";
 import type { AttachmentDraft, DieselPhotoSlot, HistoryRange, MachineChoice, MachineryDay, MachineryForm, MachineryRecord, MachineryRegister, MachinerySave,
   PreviousClosing, Site } from "../shared/contracts";
@@ -17,6 +17,7 @@ import { displayField, FieldInput } from "./fields";
 import { DetailLine, HistoryList, historySubtitle, RegisterHeader, RegisterSearch } from "./register";
 import { useRegisterHistory } from "./register-history";
 import { trackingRegisterIcon } from "./tracking-icons";
+import { font } from "./typography";
 import { Button, Copy, Failure, FieldLabel, FormActions, Group, Loading, Notice, Page, ReadFailure, ScreenLayer, SearchInput, Sheet, Title, ui, useTheme } from "./ui";
 
 export type MachineryEntry = { id?: string; date?: string; editing: boolean; justSaved?: boolean; afterSave?: string; draft?: EntryDraft };
@@ -27,6 +28,7 @@ const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR
 const unitText = (unit: string) => unit === "Hours" ? "h" : unit === "Kilometres" ? "km" : unit;
 const measure = (value: number | null, unit: string) =>
   value === null ? "—" : quantity.format(value) + (unit ? " " + unit : "");
+const siteContext = (site: Site) => [site.companyName, site.name].filter(Boolean).join(" · ");
 
 function MachinePicker({ machines, selected, select, close }: {
   machines: MachineChoice[]; selected: string; select: (id: string) => void; close: () => void;
@@ -58,15 +60,19 @@ function MachinePicker({ machines, selected, select, close }: {
 function PreviousReading({ api, siteId, date, machineId, unit }: {
   api: MobileApi; siteId: string; date: string; machineId: string; unit: string;
 }) {
+  const color = useTheme();
   const path = api.sitePath(siteId, "machinery-usage/previous-closing", date) +
     "&machine=" + encodeURIComponent(machineId) + "&unit=" + encodeURIComponent(unit);
   const result = useResource<PreviousClosing>(api, path);
-  if (result.loading) return <Copy small tone="muted">Checking previous closing reading…</Copy>;
-  if (result.error) return <View style={ui.wrap}>
-    <Copy small tone="muted">Previous reading unavailable.</Copy><Button label="Retry" kind="text" onPress={result.retry} />
+  const reading = result.data;
+  const caption = result.loading ? "Checking previous closing reading…" : result.error ? "Previous reading unavailable."
+    : reading ? "Previous closing: " + measure(reading.closing, unitText(unit)) + " on " +
+      formatDay(reading.date, reading.date.slice(0, 4) !== date.slice(0, 4)) : "No earlier closing reading in " + unit.toLowerCase() + ".";
+  return <View style={[ui.row, { minHeight: 34, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: color.pale }]}>
+    <Gauge aria-hidden size={16} color={color.text} />
+    <View style={ui.fill}><Copy small tone="muted">{caption}</Copy></View>
+    {result.error && <Button label="Retry" kind="text" onPress={result.retry} />}
   </View>;
-  if (!result.data) return <Copy small tone="muted">No earlier closing reading in {unit.toLowerCase()}.</Copy>;
-  return <Copy small tone="muted">Previous closing: {measure(result.data.closing, unitText(unit))} on {formatDay(result.data.date)}.</Copy>;
 }
 
 function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved, cancel, store }: Context & {
@@ -163,21 +169,30 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
   const localError = !!fieldError && (fieldError === "date" || fieldError === "unit" && manualUnit ||
     fieldError === "machineId" && form.machineField || fields.some(field => field.id === fieldError) ||
     form.photoSlots?.some(slot => slot.id === fieldError));
+  const calculationAfterClosing = usage && usageInput === "meter" && fields.some(field => field.id === "closing");
+  const calculation = <View accessibilityLiveRegion="polite" style={[ui.between, ui.rule,
+    { borderColor: color.line, minHeight: 52, paddingTop: 8 }]}>
+    <Copy>{usage ? "Calculated usage" : "Total amount"}</Copy>
+    {usage ? <Text testID="calculated-usage" style={[font.bold, font.tabular, { color: color.text, textAlign: "right",
+      flexShrink: 1, fontSize: 24, lineHeight: 30 }]}>{usageInput === "none" ? form.record?.status ?? "—" : measure(unit ? result : null, unitText(unit))}</Text>
+      : <Title small numeric>{result === null ? "—" : money.format(result)}</Title>}
+  </View>;
   return <EntryPage fields={fields} error={localError ? error : undefined} errorField={fieldError}
     close={cancel} siteName={site.name} heading={form.record ? usage ? "Edit usage" : "Edit diesel entry" : usage ? "Record usage" : "Record diesel"}
+    contextTitle={usage ? "Machinery Usage" : undefined} contextSubtitle={usage ? siteContext(site) : undefined} closeLabel="Close usage form"
     footer={<FormActions save={() => save(false)} saveAnother={form.record ? undefined : () => save(true)} busy={saving}
     label={form.record ? "Save changes" : usage ? "Save usage" : "Save diesel"}
     disabled={!!preparingPhoto || form.machineField && !form.machines.length && !originalMachine}
     draft={recovery} dirty={dirty} error={error?.message} errorShownAtField={localError} />}>
     {entry.afterSave && <SavedFeedback />}
-    <Group raised style={{ gap: 6, padding: 12 }}>
-      <EntryDate inline day={date} today={today} minimum={form.minimumDay} disabled={busy} editable={form.allowDateChange}
+    <Group raised={!usage} style={usage ? { gap: 10, padding: 13, borderRadius: 12 } : { gap: 6, padding: 12 }}>
+      <EntryDate inline={!usage} fullWidth={usage} day={date} today={today} minimum={form.minimumDay} disabled={busy} editable={form.allowDateChange}
         select={next => { setDate(next); setError(undefined); }} error={error?.field === "date" ? error.message : undefined} />
       {form.machineField && <EntryControl id="machineId">{({ attachAnchor, attachControl }) => <View ref={attachAnchor} collapsable={false} style={ui.stack}>
         <FieldLabel required>Machine</FieldLabel>
         <Button testID="machine-select" label={machineName ?? "Select machine"} disabled={busy || !form.machines.length || usage && !!form.record}
           ref={attachControl} invalid={fieldError === "machineId"} accessibilityLabel={machineName ? "Machine, " + machineName : "Machine"}
-          leading icon={trackingRegisterIcon("machinery")} trailingIcon={ChevronDown}
+          leading icon={usage ? undefined : trackingRegisterIcon("machinery")} trailingIcon={ChevronDown}
           onPress={() => { Keyboard.dismiss(); setPicking(true); }} />
         {(machine || originalMachine) && <Copy small tone="muted">
           {[machine?.type || originalMachine?.type, unit].filter(Boolean).join(" · ")}
@@ -200,16 +215,15 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
           name: usage && field.id === "opening" ? "Opening meter" : usage && field.id === "closing" ? "Closing meter"
             : !usage && field.id === "litres" ? field.name.replace(/ \(L\)$/, "")
               : !usage && field.id === "costPerLitre" ? field.name.replace(/ \(₹\)$/, "") : field.name };
-        return <FieldInput key={field.id} api={api} siteId={site.id} field={shownField} value={values[field.id] ?? ""}
-          today={today} disabled={busy} change={value => change(field.id, value)} multiline={["notes", "remarks"].includes(field.id) || field.multiline}
-          decimal={meterField || !usage && ["litres", "costPerLitre"].includes(field.id)}
-          error={error?.field === field.id ? error.message : undefined} />;
+        return <Fragment key={field.id}>
+          <FieldInput api={api} siteId={site.id} field={shownField} value={values[field.id] ?? ""}
+            today={today} disabled={busy} change={value => change(field.id, value)} multiline={["notes", "remarks"].includes(field.id) || field.multiline}
+            decimal={meterField || !usage && ["litres", "costPerLitre"].includes(field.id)} meterStyle={usage && meterField}
+            error={error?.field === field.id ? error.message : undefined} />
+          {calculationAfterClosing && field.id === "closing" && calculation}
+        </Fragment>;
       })}
-      <View accessibilityLiveRegion="polite" style={[ui.between, ui.rule,
-        { borderColor: color.line, minHeight: 52, paddingTop: 8 }]}>
-        <Copy>{usage ? "Calculated usage" : "Total amount"}</Copy>
-        <Title small numeric>{usage ? usageInput === "none" ? form.record?.status ?? "—" : measure(unit ? result : null, unitText(unit)) : result === null ? "—" : money.format(result)}</Title>
-      </View>
+      {!calculationAfterClosing && calculation}
       {form.photoSlots?.map(slot => <AttachmentEditor key={slot.id} api={api} basePath={basePath} bill={false}
         slot={slot.id} label={slot.label} required={slot.required} attachments={photos.filter(photo => photo.slot === slot.id)}
         update={items => setPhotos(current => [...current.filter(photo => photo.slot !== slot.id), ...items])}
@@ -273,7 +287,8 @@ function EntryView(props: Context & {
 }) {
   const { api, site, register, initialDay, today, entry, open } = props;
   const day = entry.date ?? initialDay ?? today;
-  const header = entry.editing && <EntryTop title={register === "diesel" ? "Diesel Log" : "Machinery Usage"} close={props.back} />;
+  const header = entry.editing && <EntryTop title={register === "diesel" ? "Diesel Log" : "Machinery Usage"}
+    subtitle={register === "machinery-usage" ? siteContext(site) : undefined} close={props.back} closeLabel="Close usage form" />;
   const path = api.sitePath(site.id, register + "/entry", entry.draft?.revision ? entry.draft.baseDate : day) + (entry.id ? "&id=" + encodeURIComponent(entry.id) : "");
   const { data, loading, error, retry } = useResource<MachineryForm>(api, path, 0, { fresh: entry.editing });
   const message = loading ? <Loading label="Opening entry…" /> : error ? <Failure message={error} retry={retry} /> : null;

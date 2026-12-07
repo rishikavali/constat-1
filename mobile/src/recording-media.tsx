@@ -1,16 +1,17 @@
-import { useRef, useState } from "react";
-import { Image, Keyboard, Platform, Pressable, TextInput, View } from "react-native";
+import { useRef, useState, type ComponentRef, type Ref } from "react";
+import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { getDocumentAsync } from "expo-document-picker";
 import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync } from "expo-image-picker";
-import { Camera, ChevronRight, FileText, FolderOpen, Images } from "lucide-react-native";
+import { Camera, ChevronRight, FileText, FolderOpen, Images, Plus, type LucideIcon } from "lucide-react-native";
 import type { Attachment, AttachmentDraft, DieselPhotoSlot, JournalEntry, Site } from "../shared/contracts";
 import { useResource, type MobileApi } from "./client";
 import { pdfPreview, removeLocalCopy, writePreviewFile } from "./attachment-files";
 import { AttachmentViewer, mediaPath, type Media } from "./attachment-viewer";
 import { EntryControl } from "./entry-form";
+import { font } from "./typography";
 import { Button, Copy, FieldLabel, Group, Sheet, Title, ui, useTheme } from "./ui";
 
 const maxFileBytes = 1024 * 1024;
@@ -127,11 +128,32 @@ function StoredPhoto({ api, basePath, item, label, onOpen, compact }: {
   </Pressable> : thumbnail;
 }
 
-export function AttachmentEditor({ api, basePath, bill, slot, label, required, attachments, update, add, disabled, preparing, error }: {
+function BillRow({ label, detail, icon: Icon, testID, onPress, disabled, invalid, controlRef }: {
+  label: string; detail: string; icon: LucideIcon; testID: string; onPress: () => void;
+  disabled?: boolean; invalid?: boolean; controlRef?: Ref<ComponentRef<typeof View>>;
+}) {
+  const color = useTheme();
+  return <Pressable ref={controlRef} testID={testID} accessibilityRole="button" accessibilityState={{ disabled }}
+    accessibilityLabel={label} accessibilityHint={detail} disabled={disabled} onPress={onPress}
+    style={({ pressed }) => [ui.row, { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, minHeight: 58,
+      paddingHorizontal: 12, paddingVertical: 8, gap: 10, borderColor: invalid ? color.error : color.line,
+      backgroundColor: pressed ? color.hover : color.surface, opacity: disabled ? 0.6 : 1 }]}>
+    <View style={{ width: 32, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: color.pale }}>
+      <Icon aria-hidden size={16} color={color.text} />
+    </View>
+    <View style={ui.fill}>
+      <Text style={[ui.label, font.semibold, { color: color.text }]}>{label}</Text>
+      <Text style={[font.regular, { fontSize: 12, lineHeight: 16, color: color.muted }]}>{detail}</Text>
+    </View>
+    <ChevronRight aria-hidden size={16} color={color.text} />
+  </Pressable>;
+}
+
+export function AttachmentEditor({ api, basePath, bill, slot, label, required, attachments, update, add, disabled, preparing, error, attachmentRow }: {
   api: MobileApi; basePath?: string;
   bill: boolean; slot?: DieselPhotoSlot; label?: string; required?: boolean;
   attachments: AttachmentDraft[]; update: (items: AttachmentDraft[]) => void;
-  add: (source: AttachmentSource) => void; disabled: boolean; preparing: boolean; error?: string;
+  add: (source: AttachmentSource) => void; disabled: boolean; preparing: boolean; error?: string; attachmentRow?: boolean;
 }) {
   const color = useTheme();
   const [choosingSource, setChoosingSource] = useState(false);
@@ -145,6 +167,9 @@ export function AttachmentEditor({ api, basePath, bill, slot, label, required, a
     sourceToOpen.current = undefined;
     if (source) add(source);
   }
+  const choose = () => { Keyboard.dismiss(); setChoosingSource(true); };
+  const pickLabel = preparing ? "Preparing attachment…" : slot ? attachments.length ? "Replace photo" : "Choose photo"
+    : bill ? attachments.length ? "Replace bill" : attachmentRow ? "Attach bill" : "Choose bill" : "Add photo";
   return <EntryControl id={slot ?? "attachments"}>{field => <View style={{ gap: 8 }}>
     <FieldLabel required={required}>{title}</FieldLabel>
     {attachments.map((item, index) => {
@@ -178,12 +203,14 @@ export function AttachmentEditor({ api, basePath, bill, slot, label, required, a
     })}
     {(canAttach || error) && <View ref={field.attachAnchor} collapsable={false} style={{ gap: 10 }}
       accessibilityLiveRegion="polite" accessibilityState={{ busy: preparing }}>
-      {canAttach && <Button ref={field.attachControl} invalid={!!error} testID={slot ? "choose-" + slot : "choose-attachment"} label={preparing ? "Preparing attachment…" : slot ?
-          attachments.length ? "Replace photo" : "Choose photo" : bill ? attachments.length ? "Replace bill" : "Choose bill" : "Add photo"} disabled={disabled}
-          onPress={() => { Keyboard.dismiss(); setChoosingSource(true); }} />}
+      {canAttach && (attachmentRow
+        ? <BillRow controlRef={field.attachControl} testID="choose-attachment" label={pickLabel} detail="Photo or PDF · Up to 1 MB"
+          icon={Plus} disabled={disabled} invalid={!!error} onPress={choose} />
+        : <Button ref={field.attachControl} invalid={!!error} testID={slot ? "choose-" + slot : "choose-attachment"}
+          label={pickLabel} disabled={disabled} onPress={choose} />)}
       {error && <Copy tone="error">{error}</Copy>}
     </View>}
-    {bill && <Copy small tone="muted">Photo or PDF · Up to 1 MB</Copy>}
+    {bill && !attachmentRow && <Copy small tone="muted">Photo or PDF · Up to 1 MB</Copy>}
     <Sheet title={slot ? title : bill ? "Attach expense bill" : "Add photo"} visible={choosingSource} close={() => setChoosingSource(false)} onDismiss={openSelectedSource}>
       {sources.map(({ id, label, icon }) => <Button key={id} testID={"attachment-source-" + id}
         label={label} icon={icon} leading trailingIcon={ChevronRight} kind="text" disabled={disabled} onPress={() => {
@@ -205,15 +232,16 @@ export function SavedAttachments({ api, basePath, attachments, bill }: {
   if (!attachments.length) return null;
   const photos = attachments.filter(item => item.mime === "image/jpeg");
   const pdfs = attachments.filter(item => item.mime === "application/pdf");
-  const openPDF = (item: Attachment) => <Button key={item.id} testID="attachment-open-pdf" leading icon={FileText}
-    label={item.caption || "Expense bill"} trailingIcon={ChevronRight} kind={bill ? "text" : "secondary"}
-    onPress={() => setSelected({ ...item, caption: item.caption || "Expense bill" })} />;
-  return <View style={{ gap: 8, paddingTop: 6 }}>
-    {bill ? <Group>
-      {photos.map(item => <StoredPhoto key={item.id} api={api} basePath={basePath} item={item} label={item.caption || "Expense bill"}
-        compact onOpen={() => setSelected({ ...item, caption: item.caption || "Expense bill" })} />)}
-      {pdfs.map(openPDF)}
-    </Group> : <>
+  const openBill = (item: Attachment) => setSelected({ ...item, caption: item.caption || "Expense bill" });
+  return <View style={{ gap: 8, paddingTop: bill ? 0 : 6 }}>
+    {bill ? <>
+      {!!photos.length && <Group style={{ borderRadius: 12 }}>
+        {photos.map(item => <StoredPhoto key={item.id} api={api} basePath={basePath} item={item} label={item.caption || "Expense bill"}
+          compact onOpen={() => openBill(item)} />)}
+      </Group>}
+      {pdfs.map(item => <BillRow key={item.id} testID="attachment-open-pdf" label={item.caption || "Expense bill"}
+        detail="PDF" icon={FileText} onPress={() => openBill(item)} />)}
+    </> : <>
       <Title small>Attachments</Title>
       {!!photos.length && <View style={[ui.wrap, { alignItems: "flex-start" }]}>
         {photos.map((item, index) => <View key={item.id} style={{ flexBasis: "46%", flexGrow: 1, maxWidth: "50%" }}>
@@ -221,7 +249,8 @@ export function SavedAttachments({ api, basePath, attachments, bill }: {
             onOpen={() => setSelected({ ...item, caption: item.caption || "Photo " + (index + 1) })} />
         </View>)}
       </View>}
-      {pdfs.map(openPDF)}
+      {pdfs.map(item => <Button key={item.id} testID="attachment-open-pdf" leading icon={FileText}
+        label={item.caption || "Expense bill"} trailingIcon={ChevronRight} onPress={() => openBill(item)} />)}
     </>}
     <AttachmentViewer api={api} basePath={basePath} item={selected} close={() => setSelected(undefined)} />
   </View>;

@@ -427,7 +427,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
         if (dx > 55 && Math.abs(event.nativeEvent.pageY - start.y) * 1.75 < dx) back();
       }}>
     {!editing && <View onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)}>
-      <SiteHeader site={site} choose={() => {
+      <SiteHeader site={site} onSite={onSite} choose={() => {
         setSelectingSite(true);
         siteList.retry();
       }}
