@@ -10,8 +10,9 @@ name: Employee, Co-admin, and Super Admin stay in the operational app
     id: register-row-.*
     index: 0
 - assertVisible: 'Quantity executed.*'
+- assertNotVisible: Work value
 - assertNotVisible: Entry value
-- assertNotVisible: ".*Rate /.*"
+- assertNotVisible: ".*Rate per .*"
 - runFlow:
     file: _restricted-search.yaml
     env:

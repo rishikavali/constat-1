@@ -6,31 +6,31 @@ import type { MobileApi } from "./client";
 import { formatDay } from "./dates";
 import { JournalThumbnail } from "./recording-media";
 import { usePagedResource } from "./paged-resource";
-import { trackingRegisterIcon } from "./tracking-icons";
+import { RegisterIcon } from "./register";
 import { font } from "./typography";
 import { Button, Copy, DockSpace, Failure, Group, Loading, ReadFailure, refreshControl, Title, ui, useTheme } from "./ui";
+import { diaryIcon } from "./work-log";
 
-const DiaryIcon = trackingRegisterIcon("daily-work-notes");
-
-export function JournalCard({ api, site, entry, today, showPhoto, open }: {
-  api: MobileApi; site: Site; entry: JournalEntry; today: string; showPhoto: boolean; open: () => void;
+export function JournalCard({ api, site, entry, today, showPhoto, open, feed }: {
+  api: MobileApi; site: Site; entry: JournalEntry; today: string; showPhoto: boolean; open: () => void; feed?: boolean;
 }) {
   const color = useTheme();
   const summary = entry.works.trim() || entry.remarks.trim() || "Work Diary";
   const title = summary.split("\n")[0];
-  const date = entry.date === today ? "Today" : formatDay(entry.date);
+  const date = !feed && entry.date === today ? "Today" : formatDay(entry.date);
   const caption = [date, entry.photoCount ? entry.photoCount + (entry.photoCount === 1 ? " photo" : " photos") : ""].filter(Boolean).join(" · ");
-  return <Group raised>
+  const DiaryIcon = diaryIcon;
+  return <Group raised={!feed} style={feed && { borderRadius: 13 }}>
     <Pressable testID={"journal-record-" + entry.id} accessibilityRole="button" accessibilityLabel={title + ", " + caption}
       onPress={open} style={({ pressed }) => ({ backgroundColor: pressed ? color.hover : color.surface })}>
-      {entry.photo && <JournalThumbnail api={api} site={site} entry={entry} visible={showPhoto} />}
-      <View style={[ui.between, { padding: 10, minHeight: 56 }]}>
-        {!entry.photo && <DiaryIcon size={22} color={color.muted} />}
+      {entry.photo && <JournalThumbnail api={api} site={site} entry={entry} visible={showPhoto} feed={feed} />}
+      <View style={[ui.between, feed ? { padding: 12, minHeight: 64 } : { padding: 10, minHeight: 56 }]}>
+        {!entry.photo && (feed ? <RegisterIcon icon={DiaryIcon} /> : <DiaryIcon aria-hidden size={22} color={color.muted} />)}
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text numberOfLines={entry.photo ? 2 : 3} style={[ui.copy, font.semibold, { color: color.text }]}>{title}</Text>
           <Copy tone="muted" small>{caption}</Copy>
         </View>
-        <ChevronRight size={17} color={color.muted} />
+        <ChevronRight aria-hidden size={16} color={color.muted} />
       </View>
     </Pressable>
   </Group>;
@@ -51,13 +51,13 @@ export function SiteJournal({ api, site, today, enabled, active, refresh, open }
     setVisible(new Set(viewableItems.map(token => token.item.id)));
   }, []);
   return <FlatList testID="site-journal-list" data={result.records} style={{ backgroundColor: color.background }}
-    contentContainerStyle={{ padding: 16, paddingBottom: 18 + dock, gap: 12 }} keyExtractor={entry => entry.id}
+    contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 18 + dock, gap: 12 }} keyExtractor={entry => entry.id}
     initialNumToRender={4} maxToRenderPerBatch={4} windowSize={5}
     refreshControl={refreshControl({ ...result, enabled: active }, color)}
     onViewableItemsChanged={onVisible} viewabilityConfig={viewability}
     onEndReached={() => { if (!result.pageError) result.loadMore(); }} onEndReachedThreshold={0.5}
     ListHeaderComponent={<View style={ui.stack}>
-      <Title icon={DiaryIcon}>Site journal</Title>
+      <Title>Site journal</Title>
       <ReadFailure {...result} />
     </View>}
     ListEmptyComponent={result.loading ? <Loading label="Loading the site journal…" /> : result.data &&
@@ -65,6 +65,6 @@ export function SiteJournal({ api, site, today, enabled, active, refresh, open }
     ListFooterComponent={result.pageError ? <Failure message={result.pageError} retry={result.loadMore} /> :
       result.more ? <Button testID="journal-more" label={result.loadingMore ? "Loading earlier entries…" : "Load earlier entries"}
         onPress={result.loadMore} disabled={result.loadingMore || result.refreshing} /> : undefined}
-    renderItem={({ item }) => <JournalCard api={api} site={site} entry={item} today={today}
+    renderItem={({ item }) => <JournalCard api={api} site={site} entry={item} today={today} feed
       showPhoto={active && visible.has(item.id)} open={() => open(item)} />} />;
 }

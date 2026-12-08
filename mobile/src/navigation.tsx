@@ -1,7 +1,7 @@
 import { useState, type ComponentRef, type RefObject } from "react";
 import { Keyboard, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { BlurTargetView, BlurView } from "expo-blur";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, List, ListFilter, LockKeyhole, Pin, PinOff, UserRound } from "lucide-react-native";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, List, ListFilter, LockKeyhole, Pin, UserRound } from "lucide-react-native";
 import type { Metric, MetricGroup, Site } from "../shared/contracts";
 import { usePinnedRegisters } from "./pinned-registers";
 import { RegisterSearch } from "./register";
@@ -20,8 +20,8 @@ const tabs = [
 const androidDockBlur = Platform.OS === "android" && Number(Platform.Version) >= 31;
 export const DockBackdrop = androidDockBlur ? BlurTargetView : View;
 
-export function SectionTabs({ active, select, disabled, backdrop }: {
-  active: Section; select?: (section: Section) => void; disabled?: boolean;
+export function SectionTabs({ active, select, disabled, disableRegisters, backdrop }: {
+  active: Section; select?: (section: Section) => void; disabled?: boolean; disableRegisters?: boolean;
   backdrop?: RefObject<ComponentRef<typeof View> | null>;
 }) {
   const color = useTheme();
@@ -37,8 +37,9 @@ export function SectionTabs({ active, select, disabled, backdrop }: {
     {tabs.map(({ id, label, icon: Icon, testID }) => {
       const selected = id === active;
       const ink = selected ? color.text : color.muted;
+      const unavailable = disabled || disableRegisters && id === "registers";
       return <Pressable key={id} testID={testID} accessibilityRole="tab" accessibilityLabel={label}
-        disabled={disabled} accessibilityState={{ selected, disabled }} onPress={() => { Keyboard.dismiss(); select?.(id); }}
+        disabled={unavailable} accessibilityState={{ selected, disabled: unavailable }} onPress={() => { Keyboard.dismiss(); select?.(id); }}
         style={({ pressed }) => [styles.tab, { backgroundColor: pressed ? color.hover : selected ? selection : "transparent" }]}>
         <Icon size={18} color={ink} strokeWidth={1.75} />
         <Text style={[styles.tabLabel, { color: ink }]}>{label}</Text>
@@ -56,22 +57,33 @@ export function BackButton({ back, label, testID = "detail-back" }: { back: () =
   </Pressable>;
 }
 
-export function SiteHeader({ site, choose, back, loading, detailTitle, backID, backLabel, onSite }: {
-  site?: Site; choose?: () => void; back?: () => void; loading?: boolean; detailTitle?: string; backID?: string; backLabel?: string; onSite?: boolean;
+export function SiteHeader({ site, choose, back, loading, detailTitle, backID, backLabel, centeredBack }: {
+  site?: Site; choose?: () => void; back?: () => void; loading?: boolean; detailTitle?: string; backID?: string; backLabel?: string;
+  centeredBack?: boolean;
 }) {
   const color = useTheme();
-  const siteLabel = site?.name ?? (loading ? "Opening site…" : "No site assigned");
-  const label = [site?.companyName, "Current site", siteLabel].filter(Boolean).join(", ");
+  const siteLabel = site?.name ?? (loading ? "Opening site…" : "ConStat");
+  const label = ["Current site", siteLabel, site?.companyName].filter(Boolean).join(", ");
   function switchSite() { Keyboard.dismiss(); choose?.(); }
-  if (onSite && site && choose) return <Pressable testID="site-switcher" accessibilityRole="button" accessibilityLabel={label}
-    onPress={switchSite} style={({ pressed }) => [ui.row, { marginHorizontal: 20, minHeight: 54, paddingVertical: 5,
-      borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.line, backgroundColor: pressed ? color.hover : color.background }]}>
+  const names = <View style={[ui.fill, { alignItems: "center", justifyContent: "center", minWidth: 0 }]}>
+    <Text numberOfLines={2} style={[ui.label, font.semibold, { color: color.text, textAlign: "center" }]}>{siteLabel}</Text>
+    {!!site?.companyName && <Text numberOfLines={1} style={[styles.caption, { color: color.muted }]}>{site.companyName}</Text>}
+  </View>;
+  const headerRule = { marginHorizontal: 20, minHeight: 54, paddingVertical: 5,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.line };
+  if (!site && !back) return <View style={[ui.row, headerRule]}>{names}</View>;
+  if (back && centeredBack && site) return <View style={[ui.row, headerRule]}>
+    <BackButton back={back} testID={backID} />
+    <Pressable style={[ui.fill, { minHeight: 44, justifyContent: "center" }]} testID="site-switcher"
+      accessibilityRole="button" accessibilityLabel={label} disabled={!choose} onPress={switchSite}>
+      {names}
+    </Pressable>
     <View style={{ width: 44 }} />
-    <View style={[ui.fill, { alignItems: "center", minWidth: 0 }]}>
-      {site.companyName && <Text numberOfLines={1} style={[ui.label, font.semibold, { color: color.text }]}>{site.companyName}</Text>}
-      <Text numberOfLines={2} style={[site.companyName ? ui.small : ui.label, { color: site.companyName ? color.muted : color.text,
-        textAlign: "center" }]}>{siteLabel}</Text>
-    </View>
+  </View>;
+  if (!back && site && choose) return <Pressable testID="site-switcher" accessibilityRole="button" accessibilityLabel={label}
+    onPress={switchSite} style={({ pressed }) => [ui.row, headerRule, { backgroundColor: pressed ? color.hover : color.background }]}>
+    <View style={{ width: 44 }} />
+    {names}
     <View style={{ width: 44, alignItems: "center" }}><ChevronDown aria-hidden size={18} color={color.text} /></View>
   </Pressable>;
   if (back && backLabel) return <View style={{ paddingHorizontal: 16, paddingTop: 3, backgroundColor: color.background }}>
@@ -113,30 +125,43 @@ export function SitePicker({ current, sites, choose, close, loading, error, retr
     const searchable = (company + " " + site.name).toLocaleLowerCase();
     if (words.every(word => searchable.includes(word))) companies.set(company, [...(companies.get(company) ?? []), site]);
   }
-  return <Sheet title="Switch site" close={close} avoidKeyboard
-    footer={<SearchInput testID="site-search" value={search} change={setSearch} placeholder="Search sites" floating />}>
+  return <Sheet title="Switch site" prominent close={close} avoidKeyboard>
+    <SearchInput testID="site-search" value={search} change={setSearch} placeholder="Search sites" opaque />
     {loading && <Loading label="Loading other sites…" />}
     {error && <Failure message={error} retry={retry} />}
     {!loading && !error && !companies.size && <Copy tone="muted">No matching sites.</Copy>}
-    {[...companies].map(([company, options]) => <View key={company}>
-      {!!company && <Text accessibilityRole="header" style={[ui.small, font.medium,
-        { color: color.muted, paddingTop: 8, paddingBottom: 4 }]}>{company}</Text>}
+    {[...companies].map(([company, options]) => <View key={company} style={{ gap: 6 }}>
+      {!!company && <Text accessibilityRole="header" style={[styles.sectionLabel, { color: color.muted }]}>{company}</Text>}
       {options.map(site => {
         const selected = site.id === current?.id;
         return <Pressable key={site.id} testID={"site-option-" + site.id} accessibilityRole="button"
           accessibilityState={{ selected }} onPress={() => { Keyboard.dismiss(); choose(site); }}
-          style={({ pressed }) => [ui.between, styles.siteOption, { borderColor: color.line,
-            backgroundColor: pressed || selected ? color.pale : color.surface }]}>
+          style={({ pressed }) => [ui.between, styles.siteOption, selected && { minHeight: 62 },
+            { backgroundColor: pressed || selected ? color.pale : "transparent" }]}>
           <View style={styles.siteNames}>
-            <Text style={[ui.label, { color: color.text }]}>{site.name}</Text>
-            <Copy small tone="muted">{selected ? site.readOnly ? "Current site · Read-only" : "Current site"
-              : site.readOnly ? "Read-only" : "Available site"}</Copy>
+            <Text style={[ui.label, font.semibold, { color: color.text }]}>{site.name}</Text>
+            {(selected || site.readOnly) && <Text style={[styles.caption, { color: color.muted }]}>
+              {selected ? site.readOnly ? "Current site · Read-only" : "Current site" : "Read-only"}
+            </Text>}
           </View>
-          {selected ? <Check size={18} color={color.text} /> : site.readOnly ? <LockKeyhole size={17} color={color.muted} /> : null}
+          {selected ? <Check aria-hidden size={18} color={color.text} />
+            : site.readOnly ? <LockKeyhole aria-hidden size={16} color={color.muted} />
+              : <ChevronRight aria-hidden size={16} color={color.text} />}
         </Pressable>;
       })}
     </View>)}
   </Sheet>;
+}
+
+function RegisterLabel({ metric }: { metric: Metric }) {
+  const color = useTheme();
+  const Icon = trackingRegisterIcon(metric.id === "work-log" ? "work" : metric.id);
+  return <>
+    <View style={[styles.registerIcon, { backgroundColor: color.pale }]}>
+      <Icon aria-hidden size={16} color={color.text} />
+    </View>
+    <Text style={[ui.label, ui.fill, { color: color.text }]}>{metric.name}</Text>
+  </>;
 }
 
 export function RegisterDirectory({ active, groups, loading, error, reload, pullRefresh, openMetric, accountId, siteId, visible }: {
@@ -156,50 +181,78 @@ export function RegisterDirectory({ active, groups, loading, error, reload, pull
   const allowed = available.flatMap(group => group.metrics);
   const selectedGroup = available.find(group => group.id === groupFilter);
   const terms = search.trim().toLocaleLowerCase().split(/\s+/);
-  const rows = (selectedGroup?.metrics ?? allowed).filter(metric =>
-    (!pinnedOnly || pins.ids.includes(metric.id)) && terms.every(term => metric.name.toLocaleLowerCase().includes(term)));
+  const matchingGroups = (selectedGroup ? [selectedGroup] : available).map(group => ({
+    ...group, metrics: group.metrics.filter(metric =>
+      (!pinnedOnly || pins.ids.includes(metric.id)) && terms.every(term => metric.name.toLocaleLowerCase().includes(term))),
+  })).filter(group => group.metrics.length);
   const toggle = (id: string) => { void pins.toggle(id).then(changed => { if (changed) feedback(); }); };
   function chooseGroup(id: string, pinned = false) {
     setGroupFilter(id);
     setPinnedOnly(pinned);
     setFiltering(false);
   }
-  return <Page search={<RegisterSearch testID="navigation-search" value={search} change={setSearch} label="Search registers" />} pullRefresh={pullRefresh}>
+  const filters = [
+    { key: "register-group-all", label: "All groups", id: "", selected: !selectedGroup && !pinnedOnly },
+    { key: "register-group-pinned", label: "Pinned registers", id: "", pinned: true, selected: pinnedOnly },
+    ...available.map(group => ({ key: "register-filter-" + group.id, label: group.name, id: group.id, selected: selectedGroup === group })),
+  ];
+  return <Page search={<View style={{ marginHorizontal: 4 }}>
+    <RegisterSearch testID="navigation-search" value={search} change={setSearch} label="Search registers" inline />
+  </View>} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, gap: 12 }} pullRefresh={pullRefresh}>
     <Title>Registers</Title>
     {!!allowed.length && <View style={[ui.wrap, { justifyContent: "space-between" }]}>
-      <View style={{ maxWidth: "84%" }}>
-        <Button testID="register-group-filter" icon={ListFilter} label={pinnedOnly ? "Pinned registers" : selectedGroup?.name ?? "All groups"}
-          trailingIcon={ChevronDown} pill onPress={() => { Keyboard.dismiss(); setFiltering(true); }} />
-      </View>
-      <Button testID="manage-pins" icon={Ellipsis} pill accessibilityLabel="Manage pinned registers"
+      <Button testID="register-group-filter" icon={ListFilter} label={pinnedOnly ? "Pinned registers" : selectedGroup?.name ?? "All groups"}
+        trailingIcon={ChevronDown} expanded={filtering} onPress={() => { Keyboard.dismiss(); setFiltering(true); }} />
+      <Button testID="manage-pins" icon={Pin} label="Manage pins" expanded={managing}
         onPress={() => { Keyboard.dismiss(); setManaging(true); }} />
     </View>}
     {loading && <Loading label="Loading tracking areas…" />}
     <ReadFailure error={error} data={groups} reload={reload} />
     {!managing && pins.error && <Copy small tone="error">{pins.error}</Copy>}
-    {groups && !rows.length && <Copy tone="muted">{search.trim() || pinnedOnly ? "No matching registers." : "No tracking access assigned."}</Copy>}
-    {!!rows.length && <Group raised style={{ paddingHorizontal: 10 }}>
-      {rows.map((metric, index) => <View key={metric.id} style={[styles.directoryRow, index > 0 && ui.rule, { borderColor: color.line }]}>
-        <Button testID={"navigation-metric-" + metric.id} label={metric.name} icon={trackingRegisterIcon(metric.id)}
-          kind="text" leading trailingIcon={ChevronRight} selected={metric.id === active}
-          onPress={() => { Keyboard.dismiss(); openMetric(metric); }} />
-      </View>)}
-    </Group>}
-    {filtering && <Sheet title="Register groups" close={() => setFiltering(false)}>
-      <Button testID="register-group-all" label="All groups" selected={!selectedGroup && !pinnedOnly} onPress={() => chooseGroup("")} />
-      {available.map(group => <Button key={group.id} testID={"register-filter-" + group.id}
-        label={group.name} selected={selectedGroup === group} onPress={() => chooseGroup(group.id)} />)}
-      {!!pins.ids.length && <Button testID="register-group-pinned" label="Pinned registers" selected={pinnedOnly}
-        onPress={() => chooseGroup("", true)} />}
+    {groups && !matchingGroups.length && <View style={ui.stack}>
+      <Copy tone="muted">{search.trim() ? "No matching registers." : pinnedOnly ? "No pinned registers." : "No tracking access assigned."}</Copy>
+      {(search.trim() || pinnedOnly) && <Copy small tone="muted">{search.trim()
+        ? "Clear the search or choose another group." : "Use Manage pins to add a register."}</Copy>}
+    </View>}
+    {matchingGroups.map(group => <View key={group.id} style={{ gap: 5 }}>
+      <Text accessibilityRole="header" style={[styles.sectionLabel, { color: color.muted }]}>{group.name}</Text>
+      <Group style={{ borderRadius: 14, paddingHorizontal: 12 }}>
+        {group.metrics.map((metric, index) => <Pressable key={metric.id} testID={"navigation-metric-" + metric.id}
+          accessibilityRole="button" accessibilityState={{ selected: metric.id === active }}
+          onPress={() => { Keyboard.dismiss(); openMetric(metric); }}
+          style={({ pressed }) => [ui.row, styles.directoryRow, index > 0 && ui.rule,
+            { borderColor: color.line, backgroundColor: pressed || metric.id === active ? color.hover : "transparent" }]}>
+          <RegisterLabel metric={metric} />
+          <ChevronRight aria-hidden size={16} color={color.text} />
+        </Pressable>)}
+      </Group>
+    </View>)}
+    {filtering && <Sheet title="Register groups" prominent close={() => setFiltering(false)}>
+      <View style={{ gap: 2 }}>
+        {filters.map(option => <Pressable key={option.key} testID={option.key} accessibilityRole="button"
+          accessibilityState={{ selected: option.selected }} onPress={() => chooseGroup(option.id, option.pinned)}
+          style={({ pressed }) => [ui.between, styles.filterRow,
+            { backgroundColor: pressed || option.selected ? color.pale : "transparent" }]}>
+          <Text style={[ui.label, ui.fill, option.selected && font.semibold, { color: color.text }]}>{option.label}</Text>
+          {option.selected && <Check aria-hidden size={18} color={color.text} />}
+        </Pressable>)}
+      </View>
     </Sheet>}
-    {managing && <Sheet title="Pinned registers" close={() => setManaging(false)}>
+    {managing && <Sheet title="Manage pins" prominent close={() => setManaging(false)}>
       {pins.error && <Copy small tone="error">{pins.error}</Copy>}
-      <Group>{allowed.map((metric, index) => <View key={metric.id}
-        style={[index > 0 && ui.rule, { borderColor: color.line, paddingHorizontal: 8 }]}>
-        <Button testID={"manage-pin-" + metric.id} label={metric.name} icon={trackingRegisterIcon(metric.id)}
-          trailingIcon={pins.ids.includes(metric.id) ? PinOff : Pin} kind="text" leading disabled={pins.disabled}
-          onPress={() => toggle(metric.id)} accessibilityLabel={(pins.ids.includes(metric.id) ? "Unpin " : "Pin ") + metric.name} />
-      </View>)}</Group>
+      <View style={{ gap: 2 }}>
+        {allowed.map(metric => {
+          const pinned = pins.ids.includes(metric.id);
+          return <Pressable key={metric.id} testID={"manage-pin-" + metric.id} accessibilityRole="checkbox"
+            accessibilityState={{ checked: pinned, disabled: pins.disabled }} accessibilityLabel={(pinned ? "Unpin " : "Pin ") + metric.name}
+            disabled={pins.disabled} onPress={() => toggle(metric.id)}
+            style={({ pressed }) => [ui.row, styles.pinRow, { backgroundColor: pressed || pinned ? color.pale : "transparent" }]}>
+            <RegisterLabel metric={metric} />
+            {pinned && <Text style={[styles.sectionLabel, { color: color.muted }]}>Pinned</Text>}
+            <Pin aria-hidden size={17} color={color.text} />
+          </Pressable>;
+        })}
+      </View>
     </Sheet>}
   </Page>;
 }
@@ -216,6 +269,11 @@ const styles = StyleSheet.create({
   contextDetail: { flex: 1, minHeight: 44, paddingVertical: 5, justifyContent: "center" },
   siteNames: { flex: 1, minWidth: 0, gap: 1 },
   wordmark: { ...font.medium, fontSize: 14, lineHeight: 20 },
-  siteOption: { minHeight: 56, paddingVertical: 8, paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  directoryRow: { paddingVertical: 2 },
+  caption: { ...font.regular, fontSize: 12, lineHeight: 16 },
+  sectionLabel: { ...font.medium, fontSize: 12, lineHeight: 16 },
+  siteOption: { minHeight: 54, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 10 },
+  directoryRow: { minHeight: 48, paddingVertical: 6, gap: 10 },
+  registerIcon: { width: 30, height: 30, borderRadius: 9, alignItems: "center", justifyContent: "center" },
+  filterRow: { minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 9 },
+  pinRow: { minHeight: 50, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 },
 });

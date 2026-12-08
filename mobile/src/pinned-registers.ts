@@ -29,11 +29,12 @@ export function usePinnedRegisters(enabled: boolean, accountId: string, siteId?:
     writeInProgress.current = true;
     setWriting(true);
     setError("");
+    setStored({ ...stored, ids });
     try {
       await local.set(stored.key, JSON.stringify(ids));
-      setStored({ ...stored, ids });
       return true;
     } catch {
+      setStored(stored);
       setError("Couldn't save pins on this device.");
       return false;
     } finally { writeInProgress.current = false; setWriting(false); }

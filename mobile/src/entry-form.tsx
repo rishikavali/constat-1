@@ -139,14 +139,17 @@ export function EntryPage({ children, footer, fields, error, errorField = error?
   </EntryNavigation.Provider>;
 }
 
-export function SavedFeedback() {
+export function SavedFeedback({ persistent = false }: { persistent?: boolean } = {}) {
   const color = useTheme();
   const [visible, setVisible] = useState(true);
   useEffect(() => {
+    if (persistent) return;
     const timer = setTimeout(() => setVisible(false), 4000);
     return () => clearTimeout(timer);
-  }, []);
-  return visible && <Group style={[ui.row, { padding: 10 }]}><View accessibilityLiveRegion="polite" style={ui.row}>
-    <Check size={16} color={color.active.text} /><Copy small>Entry saved.</Copy>
+  }, [persistent]);
+  return visible && <Group style={[ui.row, { padding: 10, borderRadius: 10, backgroundColor: color.active.background, borderColor: color.active.border }]}>
+    <View accessibilityLiveRegion="polite" style={ui.row}>
+    <Check aria-hidden size={16} color={color.active.text} />
+    <Text style={[ui.small, font.semibold, { color: color.active.text }]}>Entry saved.</Text>
   </View></Group>;
 }

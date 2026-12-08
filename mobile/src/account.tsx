@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { Platform, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { requireOptionalNativeModule } from "expo";
 import { isEmbeddedLaunch, updateId } from "expo-updates";
-import { ChevronDown, ChevronRight, UserRound } from "lucide-react-native";
+import { ChevronDown, ChevronRight, CircleHelp, Info, type LucideIcon } from "lucide-react-native";
 import type { Site, Workspace } from "../shared/contracts";
 import staging from "../staging.json";
 import { apiUrl } from "./client";
 import { DetailLine } from "./register";
-import { Button, Copy, Group, Page, Sheet, Title, ui, useTheme } from "./ui";
+import { Button, Copy, FieldLabel, Group, Page, Sheet, Title, ui, useTheme } from "./ui";
+import { font } from "./typography";
 
 export type Appearance = "system" | "light" | "dark";
 
@@ -31,12 +33,28 @@ function installedVersion() {
 }
 
 const topics = [
-  ["Recording", "Use + on On site to record an eligible daily metric. For other entries, open the register and use its Add action."],
-  ["History", "Activity registers open to All dates. Use the date filter to narrow the period and Search to find entries across your available history."],
-  ["Drafts", "Choose Save draft and leave to keep an unfinished form on this device. Use Resume in Unfinished entry to return to it. Save submits the record."],
-  ["Attachments", "Use Camera, Photos or Files where attachments are supported. Tap a saved photo or PDF to open its preview."],
-  ["Access", "Read-only sites allow viewing saved records. Ask your site administrator about missing registers, recording permissions or corrections outside your editing window."],
+  ["Recording", "Use Quick Record on On site, or open a register and use its Add action."],
+  ["History", "Use the date filter and search to find saved entries."],
+  ["Drafts", "Choose Save draft and leave to keep an unfinished form on this device. Use Resume on On site to return to it."],
+  ["Attachments", "Choose Camera, Photos, or Files where available. Tap a saved attachment to open its preview."],
+  ["Access", "Ask your site administrator about missing sites, registers, or recording access."],
 ] as const;
+
+function AccountAction({ label, icon: Icon, testID, expanded, onPress }: {
+  label: string; icon: LucideIcon; testID: string; expanded?: boolean; onPress: () => void;
+}) {
+  const color = useTheme();
+  const Chevron = expanded ? ChevronDown : ChevronRight;
+  return <Pressable accessibilityRole="button" accessibilityState={{ expanded }} testID={testID}
+    onPress={onPress} style={({ pressed }) => [ui.row, { paddingVertical: 7, gap: 10, borderRadius: 10,
+      backgroundColor: pressed ? color.hover : "transparent" }]}>
+    <View style={{ width: 34, height: 34, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: color.pale }}>
+      <Icon size={16} color={color.text} aria-hidden />
+    </View>
+    <View style={ui.fill}><FieldLabel>{label}</FieldLabel></View>
+    <Chevron size={15} color={color.text} aria-hidden />
+  </Pressable>;
+}
 
 export function Account({ profile, role, appearance, setAppearance, signOut }: {
   profile: Workspace["profile"]; role?: Site["role"]; appearance: Appearance;
@@ -47,51 +65,78 @@ export function Account({ profile, role, appearance, setAppearance, signOut }: {
   const [technical, setTechnical] = useState(false);
   const [{ version, build }] = useState(installedVersion);
   const { width, fontScale } = useWindowDimensions();
-  const stackAppearance = (width - 60) / fontScale < 195;
-  return <Page contentContainerStyle={{ gap: 0 }}>
-    <View style={[ui.row, { gap: 12, paddingVertical: 10, paddingBottom: 16 }]}>
-      <View style={{ width: 48, height: 48, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: color.frame,
+  const stackAppearance = (width - 60) / fontScale < 225;
+  const words = (profile.name === profile.email ? profile.email.split("@")[0] : profile.name).trim().split(/\s+/);
+  const initials = words.slice(0, 2).map(word => Array.from(word)[0]).join("").toLocaleUpperCase();
+  return <Page contentContainerStyle={{ gap: 11 }}>
+    <Title>Account</Title>
+    <Group style={[ui.row, { padding: 13, gap: 12 }]}>
+      <View aria-hidden style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: color.pale,
         alignItems: "center", justifyContent: "center" }}>
-        <UserRound size={26} strokeWidth={1.5} color={color.text} />
+        <Text maxFontSizeMultiplier={1.2} style={[ui.heading, font.bold, { color: color.text }]}>{initials}</Text>
       </View>
       <View style={[ui.fill, { gap: 2 }]}>
-        <Title>{profile.name}</Title>
-        {!!role && <Copy tone="muted">{role}</Copy>}
+        <Title small>{profile.name}</Title>
         {profile.email !== profile.name && <Copy tone="muted" small>{profile.email}</Copy>}
+        {!!role && <Copy tone="muted" small>{role}</Copy>}
       </View>
-    </View>
-    <Group raised style={{ padding: 12, gap: 8 }}>
-      <Title small>Appearance</Title>
-      <View style={[stackAppearance ? ui.stack : ui.row, { gap: 2, borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: 12, borderColor: color.frame, padding: 2 }]}>
+    </Group>
+    <Group style={{ padding: 12, gap: 8 }}>
+      <FieldLabel>Appearance</FieldLabel>
+      <View style={[stackAppearance ? ui.stack : ui.row, { gap: 3, borderWidth: StyleSheet.hairlineWidth,
+        backgroundColor: color.pale, borderRadius: 12, borderColor: color.line, padding: 3 }]}>
         {(["system", "light", "dark"] as const).map(mode =>
           <Button key={mode} testID={"appearance-" + mode} label={mode[0].toUpperCase() + mode.slice(1)} flex={!stackAppearance}
-            selected={appearance === mode} kind={appearance === mode ? "primary" : "text"} onPress={() => setAppearance(mode)} />)}
+            selected={appearance === mode} kind="text" subdued onPress={() => setAppearance(mode)} />)}
       </View>
     </Group>
-    <Group raised style={{ paddingHorizontal: 12, marginTop: 10 }}>
-      <Button testID="account-help" label="Help" kind="text" leading trailingIcon={ChevronRight} onPress={() => setHelp(true)} />
+    <Group style={{ paddingHorizontal: 12 }}>
+      <AccountAction testID="account-help" label="Help" icon={CircleHelp} onPress={() => setHelp(true)} />
     </Group>
-    <Group raised style={{ paddingHorizontal: 12, paddingTop: 12, marginTop: 10 }}>
-      <Title small>About</Title>
-      <Copy small tone="muted">Version {version ?? "unavailable"} · Build {build ?? "unavailable"}</Copy>
-      <Button testID="account-technical-details" label="Technical details" kind="text" leading subdued expanded={technical}
-        trailingIcon={technical ? ChevronDown : ChevronRight} onPress={() => setTechnical(value => !value)} />
-      {technical && <View style={{ paddingBottom: 10 }}>
+    <Group style={{ paddingHorizontal: 12, paddingVertical: 5 }}>
+      <View style={{ paddingTop: 8, paddingBottom: 10, gap: 6 }}>
+        <FieldLabel>About</FieldLabel>
+        <Copy small tone="muted">Version {version ?? "unavailable"} · Build {build ?? "unavailable"}</Copy>
+      </View>
+      <View style={[ui.rule, { borderColor: color.line }]}>
+        <AccountAction testID="account-technical-details" label="Technical details" icon={Info} expanded={technical}
+          onPress={() => setTechnical(value => !value)} />
+      </View>
+      {technical && <View style={[ui.rule, { borderColor: color.line }]}>
         <DetailLine label="Environment" value={apiUrl === staging.apiUrl ? "Staging" : __DEV__ ? "Development" : "Custom"} />
-        <DetailLine label="Running update" value={isEmbeddedLaunch ? "Embedded in this build" : updateId ? "Downloaded update" : "Unavailable"} />
-        {!!updateId && <DetailLine testID="account-running-update" label="Update ID" value={updateId} wide />}
+        <DetailLine label="Running update" value={isEmbeddedLaunch ? "Embedded in this build" : updateId ? "Downloaded update" : "Unavailable"} last={!updateId} />
+        {!!updateId && <DetailLine testID="account-running-update" label="Update ID" value={updateId} wide last />}
       </View>}
     </Group>
-    <View style={{ paddingTop: 12 }}>
-      <Button testID="account-sign-out" label="Sign out" onPress={signOut} />
-    </View>
-    {help && <Sheet title="Help" close={() => setHelp(false)}>
-      {topics.map(([title, description], index) => <View style={[ui.stack, index > 0 && ui.rule,
-        { borderColor: color.line, paddingVertical: 8 }]} key={title}>
-        <Title small>{title}</Title>
-        <Copy small tone="muted">{description}</Copy>
-      </View>)}
+    <Group style={{ paddingHorizontal: 12, paddingVertical: 3 }}>
+      <Button testID="account-sign-out" label="Sign out" kind="text" leading destructive onPress={signOut} />
+    </Group>
+    {help && <Sheet title="Help" prominent close={() => setHelp(false)}>
+      <Group style={{ paddingHorizontal: 12 }}>
+        {topics.map(([title, description], index) => <View style={[ui.stack, index > 0 && ui.rule,
+          { borderColor: color.line, paddingVertical: 11 }]} key={title}>
+          <FieldLabel>{title}</FieldLabel>
+          <Copy small tone="muted">{description}</Copy>
+        </View>)}
+      </Group>
     </Sheet>}
   </Page>;
+}
+
+export function SignOutConfirmation({ count, choose }: { count: number; choose: (confirmed: boolean) => void }) {
+  const color = useTheme();
+  return <Modal transparent animationType="fade" onRequestClose={() => choose(false)}>
+    <SafeAreaView style={[ui.fill, { justifyContent: "center", padding: 24, backgroundColor: color.backdrop }]}>
+      <View accessibilityViewIsModal style={{ width: "100%", maxWidth: 440, maxHeight: "100%", alignSelf: "center" }}>
+        <ScrollView bounces={false} style={{ flexGrow: 0 }}>
+          <Group style={{ padding: 16, gap: 10 }}>
+            <Title small>Sign out?</Title>
+            <Copy tone="muted">{count} unfinished {count === 1 ? "draft" : "drafts"} will be removed from this device.</Copy>
+            <Button label="Sign out and remove drafts" kind="primary" destructive onPress={() => choose(true)} />
+            <Button label="Go back" onPress={() => choose(false)} />
+          </Group>
+        </ScrollView>
+      </View>
+    </SafeAreaView>
+  </Modal>;
 }
