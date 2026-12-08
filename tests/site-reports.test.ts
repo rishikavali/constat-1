@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { defaultMetricConfiguration } from "@/lib/default-tracking";
+import { defaultMetricConfiguration, type DefaultMetricId } from "@/lib/default-tracking";
 import { DEMO_PROJECT_ID } from "@/lib/demo-sample";
 import { shiftDay, today } from "@/lib/format";
 import { csvReport } from "@/lib/operational-report";
 import { machineryUsageTotals } from "@/lib/machinery-usage";
 import { createSeed, createDemoSeed } from "@/lib/seed";
 import { prepareSiteReport, siteReportOptions, type ReportRequest } from "@/lib/site-reports";
+import { registerActivityOptions, registerActivityRows } from "@/lib/register-activity";
+import { dashboardReportHref, dailyRecordHref } from "@/lib/daily-report-navigation";
+import { clearSiteRecordContext } from "@/lib/register-links";
 import { workItemPricedTotalsForRange, workItemRatesForSite } from "@/lib/work-sheet";
 
 const site = DEMO_PROJECT_ID;
@@ -14,6 +17,35 @@ const request = (id: string, overrides: Partial<ReportRequest> = {}): ReportRequ
 });
 
 describe("Data Management reports", () => {
+  it("counts the selected site's readable activity by record date without counting the daily cards or aggregate routes", () => {
+    const db = createSeed("");
+    const day = "2031-12-07";
+    const whenSaved = "2031-12-08T04:00:00Z";
+    const entry = (id: string, metricId: DefaultMetricId, values: Record<string, string>, projectId = site) => ({
+      id, metricId, date: day, projectId, createdAt: whenSaved, updatedAt: whenSaved,
+      definition: defaultMetricConfiguration(db, site, metricId), values: { date: day, ...values },
+    });
+    db.defaultTrackingEntries = [
+      entry("usage", "daily-machinery-usage", { machineId: db.machines[0].id, status: "Not used" }),
+      entry("cement-a", "cement", { type: "Received", quantity: "20" }),
+      entry("cement-b", "cement", { type: "Consumed", quantity: "10" }),
+      entry("other-site", "cement", { type: "Received", quantity: "3" }, "elsewhere"),
+      entry("note", "daily-work-notes", { works: "Protected from double counting" }),
+      entry("mark", "attendance", { status: "Present" }),
+    ];
+    const rows = (date: string, viewIds: string[] | null) => registerActivityRows({ db, projectId: site, viewIds }, date,
+      registerActivityOptions(db, site, viewIds)).map(({ id, entries }) => [id, entries]);
+    expect(rows(day, null)).toEqual([["daily-machinery-usage", 1], ["cement", 2]]);
+    expect(rows(day, ["attendance", "daily-work-notes", "cement"])).toEqual([["cement", 2]]);
+    expect(rows("2031-12-08", null)).toEqual([]);
+    const target = new URL(dailyRecordHref("/cement", site, day, { registerActivity: "1" }), "https://constat.invalid");
+    expect(target.searchParams.get("from")).toBe(day);
+    expect(target.searchParams.get("to")).toBe(day);
+    clearSiteRecordContext(target.searchParams);
+    expect(target.search).toBe("");
+    expect(dashboardReportHref(site, day, "/dashboard", true)).toContain(`reportDate=${day}&registerActivity=1`);
+  });
+
   it("retires Earlier Daily Work reports and keeps dated Work Sheet exports quantity-only", () => {
     const db = createSeed("");
     const date = today();

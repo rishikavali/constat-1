@@ -2,6 +2,7 @@
 
 import { DateInput } from "./date-input";
 import { Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useRegisterNavigation } from "./register-navigation";
 import { Camera, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -54,8 +55,12 @@ export function WorkRecordsPage({ projectId, kind }: { projectId: string; kind: 
 }
 
 function WorkLogPage({ projectId }: { projectId: string }) {
-  const [historyOpen, setHistoryOpen] = useState(false);
-  return historyOpen ? <><button type="button" className="work-sheet-history-action" onClick={() => setHistoryOpen(false)}>← Work Sheet</button>
+  const params = useSearchParams();
+  const { trackingViewMetricIds, trackingMetricIds } = useStore();
+  const viewIds = trackingViewMetricIds ?? trackingMetricIds;
+  const [historyOpen, setHistoryOpen] = useState(() => params.get("tab") === "earlier");
+  const showHistory = historyOpen && (viewIds === null || viewIds.includes("work-log"));
+  return showHistory ? <><button type="button" className="work-sheet-history-action" onClick={() => setHistoryOpen(false)}>← Work Sheet</button>
     <LegacyWorkLogPage projectId={projectId} /></> :
     <Suspense fallback={<p role="status">Loading Work Sheet…</p>}><WorkSheetPage projectId={projectId} onOpenHistory={() => setHistoryOpen(true)} /></Suspense>;
 }
@@ -72,11 +77,13 @@ function LegacyWorkLogPage({ projectId }: { projectId: string }) {
   const entries = useMemo(() => db.defaultTrackingEntries.filter(row =>
     row.projectId === projectId && row.metricId === "work-log"), [db.defaultTrackingEntries, projectId]);
   const sheets = sheetsFor(entries);
-  const visible = sheets.filter(sheet =>
+  const activityLink = useSearchParams().get("registerActivity") === "1";
+  const { from, to } = useReportingPeriod();
+  const visible = sheets.filter(sheet => (!activityLink || inRange(sheet.date, from, to)) &&
     (!query || sheet.lines.some(line => [line.values.description, line.values.unit, line.values.remarks]
       .some(value => (value ?? "").toLocaleLowerCase().includes(query.toLocaleLowerCase())))));
   return <div className="work-records-page work-log-page">
-    <RegisterHeader title="Earlier dated sheets" description="Saved BOQ sheets retain their original descriptions, quantities, units and remarks." dateControl={null} />
+    <RegisterHeader title="Earlier dated sheets" description="Saved BOQ sheets retain their original descriptions, quantities, units and remarks." dateControl={activityLink ? undefined : null} />
     <RegisterToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="Search earlier sheets" />} />
     {error && <p className="form-error" role="alert">{error}</p>}
     <Table register key={query} className="work-records-table" rows={visible} empty={loading ? "Loading earlier sheets…" : "No earlier dated sheets."}

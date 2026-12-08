@@ -33,7 +33,7 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
   const { db, role, readOnly, trackingViewMetricIds, trackingMetricIds, canViewSummaries, canViewWorkValues } = useStore();
   const params = useSearchParams();
   const period = useReportingPeriod();
-  const linkedDate = reportLinkedDate(params, projectId);
+  const linkedDate = params.get("registerActivity") === "1" ? null : reportLinkedDate(params, projectId);
   const from = linkedDate ?? period.from;
   const to = linkedDate ?? period.to;
   const request = useReportEntryLink(projectId);

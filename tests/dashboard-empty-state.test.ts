@@ -88,7 +88,7 @@ beforeEach(() => {
   store.cloudDailyWork.error = null;
   store.cloudDailyWork.loading = false;
   store.cloudDomains = Object.fromEntries(
-    ["costs", "workforce", "materials", "customTracking", "issues"].map(
+    ["costs", "workforce", "materials", "customTracking", "issues", "machinery"].map(
       (domain) => [
         domain,
         {
@@ -394,13 +394,16 @@ describe("dashboard record-aware empty states", () => {
     expect(html).not.toContain("Other selected totals");
     expect(html).not.toContain("Diesel trend");
   });
-  it("keeps empty permitted daily sections visible in Workforce, Work executed, Machinery Usage, Work Diary order", () => {
+  it("keeps Workforce attendance and Work Diary on the Dashboard daily card", () => {
     store.db = createDemoSeed(photo);
     const html = render();
-    const headings = ["daily-report-workforce", "daily-report-work", "daily-report-machinery", "daily-report-diary"];
+    const headings = ["daily-report-workforce", "daily-report-diary"];
     const positions = headings.map(id => html.indexOf(`id="${id}"`));
     expect(positions.every(position => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(html).not.toContain('id="daily-report-work"');
+    expect(html).not.toContain('id="daily-report-machinery"');
+    expect(text(html)).toContain("Other register activity");
     expect(html).not.toContain('href="/dashboard/totals?');
     expect(html).not.toContain("Reporting period ·");
   });
@@ -410,7 +413,7 @@ describe("dashboard record-aware empty states", () => {
     const html = render();
     expect(html.indexOf('id="dashboard-work-executed-title"')).toBeLessThan(html.indexOf('aria-label="Workforce and diesel totals"'));
     expect(html).toContain('href="/work-log?item=demo-earth-work');
-    expect(text(html)).toMatch(/Earth Work12\s?m³/);
+    expect(text(html)).toMatch(/Earth Work39\.5\s?m³/);
     expect(text(html)).toMatch(/Employees present\d+ person-days/);
     expect(text(html)).toContain("Labourers");
     store.trackingViewMetricIds = ["attendance", "labour"];
