@@ -26,6 +26,7 @@ import { readAllRows } from "@/lib/supabase/read-all";
 import { TrackingActionMenu } from "./tracking-action-menu";
 import { siteStartLabel } from "@/lib/site-start-date";
 import { MySitesDirectory } from "./my-sites-directory";
+import { SiteSetupAction } from "./dashboard-site-setup";
 import { employeeAccessLevel, summaryAccessHelp, workspaceHome } from "@/lib/workspace-access";
 
 export function CompanyOnboarding() {
@@ -225,7 +226,9 @@ export function CloudMySites() {
               toast.success("Payment verified. Your site is ready for tracking.");
             }}
             statusNote={holds[project.id] === "pausing" && <p role="alert">Read-only. Billing pause is not yet confirmed; retry completion.</p>}
-            actions={<><EditSiteButton project={project} />{project.status === "completed" ? holds[project.id] === "pausing" ? <CompleteSiteButton project={project} label="Retry completion" /> : <RenewSiteButton project={project} /> : <CompleteSiteButton project={project} />}</>}
+            actions={<><EditSiteButton project={project} />
+              {project.status === "active" && <SiteSetupAction companyId={project.organization_id} projectId={project.id} />}
+              {project.status === "completed" ? holds[project.id] === "pausing" ? <CompleteSiteButton project={project} label="Retry completion" /> : <RenewSiteButton project={project} /> : <CompleteSiteButton project={project} />}</>}
           /> : <><td className="site-status-cell"><Badge>{project.status === "completed" ? "Completed — read-only" : "Assigned"}</Badge></td><td className="site-actions-cell">{project.status === "completed" ? <Link href={workspaceHome(canViewSummaries)} onClick={() => selectWorkspace(project.organization_id, project.id)}>View history</Link> : <span className="muted">—</span>}</td></>;
         }}
         afterDirectory={(startDates.error || Object.values(startDates.dates).some(date => date.status === "missing")) && <p role="status" className="info-note">Some first-payment dates could not be verified. <Button variant="secondary" onClick={startDates.retry}>Retry dates</Button></p>}
@@ -313,6 +316,7 @@ function EmployeeAccessLevelField({ value, onChange, disabled }: {
 }
 
 export function CloudUserManagement() {
+  const requestedSite = useSearchParams().get("reportSite");
   const {
     supabase,
     workspace,
@@ -394,9 +398,9 @@ export function CloudUserManagement() {
   const emailLookupCurrent = emailLookup.companyId === companyId &&
     emailLookup.userId === userId && emailLookup.employeeIds === employeeIds;
   const emailsReady = !employeeIds || (emailLookupCurrent && !emailLookup.error);
-  const selectedSiteId = siteFilter.companyId === companyId &&
-    projects.some((project) => project.id === siteFilter.siteId)
-    ? siteFilter.siteId : "all";
+  const linkedSiteId = requestedSite === selection.projectId ? requestedSite : undefined;
+  const filterSiteId = siteFilter.companyId === companyId ? siteFilter.siteId : linkedSiteId;
+  const selectedSiteId = projects.find(project => project.id === filterSiteId)?.id ?? "all";
   const matchingEmployees = filterApprovedEmployees(
     employees, workspace.projectMemberships, companyId, selectedSiteId,
     employeeSearch, emailLookupCurrent ? emailLookup.emails : {},
@@ -685,6 +689,7 @@ export function CloudUserManagement() {
       {trackingAccess?.companyId === selection.companyId && <TrackingAccessEditor
         key={`${trackingAccess.companyId}:${trackingAccess.profileId}`}
         {...trackingAccess}
+        initialSiteId={selectedSiteId === "all" ? linkedSiteId : selectedSiteId}
         projects={projects.filter(p => workspace.projectMemberships.some(m => m.project_id === p.id && m.profile_id === trackingAccess.profileId && m.status === "active")).map(p => ({id:p.id,name:p.name,completed:p.status === "completed"}))}
         onClose={() => setTrackingAccess(null)}
       />}

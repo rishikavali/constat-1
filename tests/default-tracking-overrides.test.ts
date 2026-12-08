@@ -36,7 +36,10 @@ import { PageHeading, Field, Table } from "@/components/ui";
 
 const mock = vi.hoisted(() => ({ value: {} as object }));
 vi.mock("@/components/store", () => ({ useStore: () => mock.value }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {}, refresh: () => {} }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 const photo = "data:image/jpeg;base64,test";
 function setup() {
   let stored: string | null = null;

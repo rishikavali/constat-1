@@ -9,6 +9,7 @@ import { dashboardTotalOptions, type DashboardTotalOption } from "@/lib/dashboar
 import { visibleDashboardSectionIds } from "@/lib/dashboard-section-preferences";
 import { useDashboardTotalPreference } from "./dashboard-total-preference";
 import { DashboardDailyReport } from "./dashboard-daily-report";
+import { DashboardSiteSetup } from "./dashboard-site-setup";
 import { DashboardStandingResults } from "./dashboard-standing-results";
 import { MaterialInventoryTable } from "./dashboard-inventory";
 import { businessDay } from "@/lib/entry-edit-window";
@@ -62,6 +63,7 @@ function DashboardSections({ projectId }: { projectId: string }) {
   const demoStartDate = demoProject?.startDate ||
     (Number.isFinite(demoCreatedAt) ? businessDay(demoCreatedAt) : undefined);
   return <div className="dashboard-page group-summary-page">
+    <DashboardSiteSetup projectId={projectId} />
     <DashboardDailyReport projectId={projectId} date={reportDate} onDateChange={selectDate}
       visibleTotalIds={dailyTotalIds} totalsReady={preference.ready} totalsError={preference.error} showRegisterActivity />
     <DashboardStandingPeriodProvider key={`${mode}:${actorId}:${projectId}`} actorId={actorId} projectId={projectId} mode={mode} demoStartDate={demoStartDate}>

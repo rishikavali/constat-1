@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Plus, RotateCcw, Search, X } from "lucide-react";
 import { toast } from "sonner";
@@ -52,13 +53,17 @@ export function TrackingWorkspaceSettings({
   const {
     db,
     role,
+    readOnly,
     saveOperationalRecord,
     previewTrackingDeletion,
     permanentlyDeleteTracking,
   } = useStore();
   const layout = trackingLayout(db, projectId),
     settings = layout.settings;
-  const isAdmin = !useStore().readOnly && role === "Super Admin";
+  const isAdmin = !readOnly && role === "Super Admin";
+  const reviewSetup = useSearchParams().get("reportSite") === projectId &&
+    db.projects.some(project => project.id === projectId && project.status === "Active") &&
+    !db.trackingWorkspaces.some(workspace => workspace.projectId === projectId);
   const [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
   const [errorNotice, setErrorNotice] = useState("");
@@ -289,6 +294,9 @@ export function TrackingWorkspaceSettings({
       <div className="tracking-directory-heading">
         <div><h1 id="workspace-tracking-title">Tracking setup</h1><p>Choose what your site team records.</p></div>
         {isAdmin && <div className="tracking-directory-heading-actions">
+          {reviewSetup && <Button type="button" disabled={busy} onClick={() => void save(settings, "Tracking setup confirmed.")}>
+            Confirm tracking setup
+          </Button>}
           <Button type="button" disabled={busy} onClick={() => setGroupEditor({ group: "new", settings })}>
             <Plus size={16} /> Add group
           </Button>

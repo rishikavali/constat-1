@@ -17,7 +17,9 @@ const store = vi.hoisted(() => ({
   mode: "demo",
   role: "Super Admin",
   user: { id: "admin" },
-  workspace: { authUser: { id: "admin" } },
+  workspace: { authUser: { id: "admin" }, organizationMemberships: [], projectMemberships: [] },
+  memberships: [],
+  users: [],
   trackingViewMetricIds: null as string[] | null,
   trackingMetricIds: null as string[] | null,
   selection: { companyId: "company-demo", projectId: "project-demo" },
@@ -108,6 +110,8 @@ describe("dashboard record-aware empty states", () => {
     standingSelection = null;
     const html = render();
     expect(html).not.toContain('role="tablist"');
+    expect(html.indexOf('id="site-setup"')).toBeGreaterThan(-1);
+    expect(html.indexOf('id="site-setup"')).toBeLessThan(html.indexOf('id="today-on-site-title"'));
     expect(html.indexOf('id="today-on-site-title"')).toBeLessThan(html.indexOf("Site standing"));
     expect(html).toContain('class="group-summary-card dashboard-daily-report"');
     expect(html).toContain('Site standing date range: All time');

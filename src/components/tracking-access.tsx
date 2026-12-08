@@ -119,15 +119,17 @@ export function TrackingAccessEditor({
   profileId,
   employeeName,
   projects,
+  initialSiteId,
   onClose,
 }: {
   companyId: string;
   profileId: string;
   employeeName: string;
   projects: AccessSite[];
+  initialSiteId?: string;
   onClose: () => void;
 }) {
-  const [siteId, setSiteId] = useState(projects[0]?.id ?? "");
+  const [siteId, setSiteId] = useState(projects.find(site => site.id === initialSiteId)?.id ?? projects[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [savedOnSwitch, setSavedOnSwitch] = useState(false);
   const [pending, setPending] = useState<{ kind: "close" } | { kind: "switch"; siteId: string } | null>(null);

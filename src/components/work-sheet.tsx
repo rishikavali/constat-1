@@ -41,7 +41,8 @@ export function WorkSheetPage({ projectId, onOpenHistory }: { projectId: string;
   const { search, setSearch, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId);
   const [chooser, setChooser] = useState(false);
   const [chosenId, setChosenId] = useState("");
-  const [activeTab, setActiveTab] = useState<"entries" | "items">("entries");
+  const [activeTab, setActiveTab] = useState<"entries" | "items">(() =>
+    params.get("tab") === "items" ? "items" : "entries");
   const [itemSearch, setItemSearch] = useState("");
   const [itemEditor, setItemEditor] = useState<{ projectId: string; itemId?: string } | null>(null);
   const tabId = useId();
