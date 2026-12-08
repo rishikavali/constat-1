@@ -56,15 +56,15 @@ import { ReportingPeriodProvider } from "../src/components/reporting-period";
 const site = "project-demo";
 const photo = "data:image/png;base64,test";
 let standingSelection: string | null = '{"preset":"Today"}';
-function render() {
+function render(projectId = site) {
   vi.stubGlobal("window", {
     localStorage: { getItem: (key: string) => key.includes("dashboard-standing-period") ? standingSelection : null },
     sessionStorage: { getItem: () => null },
   });
   try {
     return renderToStaticMarkup(createElement(ReportingPeriodProvider, {
-      actorId: "admin", companyId: store.selection.companyId, projectId: site, mode: store.mode,
-    }, createElement(Dashboard, { projectId: site })));
+      actorId: "admin", companyId: store.selection.companyId, projectId, mode: store.mode,
+    }, createElement(Dashboard, { projectId })));
   } finally { vi.unstubAllGlobals(); }
 }
 function text(html: string) {
@@ -167,6 +167,34 @@ describe("dashboard record-aware empty states", () => {
       { ...seed.labour[0], projectId: "another-site", count: 0 },
     ];
     expect(render()).toContain('aria-label="Labour count not recorded">—');
+  });
+  it("shows the daily labour count below absences for the selected site, day, and view permission", () => {
+    const currentDay = today();
+    const earlier = shiftDay(currentDay, -1);
+    const noEntry = shiftDay(currentDay, -2);
+    const secondSite = "second-site";
+    const seed = createSeed(photo).labour[0];
+    store.db.projects.push({ ...store.db.projects[0], id: secondSite });
+    store.db.labour = [
+      { ...seed, id: "saved", projectId: site, date: currentDay, count: 5 },
+      { ...seed, id: "zero", projectId: site, date: earlier, count: 0 },
+      { ...seed, id: "elsewhere", projectId: secondSite, date: currentDay, count: 9 },
+    ];
+
+    const workforce = (date: string, projectId = site) => {
+      location.query = `reportSite=${projectId}&reportDate=${date}`;
+      return render(projectId).split('<div class="daily-report-workforce-grid">')[1]?.split("</section>")[0] ?? "";
+    };
+
+    expect(text(workforce(currentDay))).toBe("Employees present—Employees absent—Labourers5");
+    expect(text(workforce(earlier))).toBe("Employees present—Employees absent—Labourers0");
+    expect(workforce(noEntry)).toContain('<span>Labourers</span><strong aria-label="No labour count recorded">—</strong>');
+    expect(text(workforce(currentDay, secondSite))).toBe("Employees present—Employees absent—Labourers9");
+
+    store.trackingViewMetricIds = ["attendance"];
+    expect(text(workforce(currentDay))).toBe("Employees present—Employees absent—");
+    store.trackingViewMetricIds = ["labour"];
+    expect(text(workforce(currentDay))).toBe("Labourers5");
   });
   it("keeps a saved zero labour headcount without fabricating other totals or chart points", () => {
     store.db.labour = [

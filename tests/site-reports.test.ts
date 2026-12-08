@@ -32,6 +32,7 @@ describe("Data Management reports", () => {
       entry("other-site", "cement", { type: "Received", quantity: "3" }, "elsewhere"),
       entry("note", "daily-work-notes", { works: "Protected from double counting" }),
       entry("mark", "attendance", { status: "Present" }),
+      entry("labour", "labour", { count: "6" }),
     ];
     const rows = (date: string, viewIds: string[] | null) => registerActivityRows({ db, projectId: site, viewIds }, date,
       registerActivityOptions(db, site, viewIds)).map(({ id, entries }) => [id, entries]);

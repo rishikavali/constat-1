@@ -7,7 +7,7 @@ import { trackingItems } from "./tracking-workspace";
 // Skip the two On site sections, undated lists, and aggregate or alternate
 // routes to records counted by their own register.
 const excluded = new Set([
-  "attendance", "daily-work-notes", "machinery", "materials", "earlier-work-sheets",
+  "attendance", "labour", "daily-work-notes", "machinery", "materials", "earlier-work-sheets",
 ]);
 
 export function registerActivityOptions(db: Database, projectId: string, viewIds: readonly string[] | null) {

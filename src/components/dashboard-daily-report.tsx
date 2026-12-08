@@ -38,7 +38,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   const show = (id: string) => totalsReady && (visibleTotalIds?.has(id) ?? true);
   const showPresent = report.canViewAttendance && show("workforce:present");
   const showAbsent = report.canViewAttendance && show("workforce:absent");
-  const showLabour = !showRegisterActivity && report.canViewLabour && show("workforce:labour");
+  const showLabour = report.canViewLabour && show("workforce:labour");
   const showWork = !showRegisterActivity && totalsReady && report.canViewWork && (!visibleTotalIds || [...visibleTotalIds].some(id => id.startsWith("work-item:")));
   const showDiary = report.canViewDiary && show("daily:daily-work-notes");
   const showMachinery = !showRegisterActivity && report.canViewMachinery && show("machinery-usage:daily");
