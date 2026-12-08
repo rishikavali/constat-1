@@ -340,10 +340,11 @@ export function AppShell() {
     }
     const clearOldSiteLink = (siteChanged = false) => {
       const url = new URL(window.location.href);
-      const linkedSite = url.searchParams.get("reportSite");
-      if (!siteChanged && (!linkedSite || linkedSite === projectId)) return;
       const before = url.search;
-      clearSiteRecordContext(url.searchParams);
+      const checklistSite = url.searchParams.get("siteSetup");
+      if (checklistSite && checklistSite !== projectId) url.searchParams.delete("siteSetup");
+      const linkedSite = url.searchParams.get("reportSite");
+      if (siteChanged || (linkedSite && linkedSite !== projectId)) clearSiteRecordContext(url.searchParams);
       if (url.search !== before) window.history.replaceState(null, "", url);
     };
     clearOldSiteLink(changed);

@@ -16,9 +16,11 @@ const labels: Record<CloudDomain, string> = {
 export function CloudDomainGate({
   domains,
   children,
+  showFeedback = true,
 }: {
   domains: CloudDomain[];
   children: React.ReactNode;
+  showFeedback?: boolean;
 }) {
   const { mode, selection, cloudDomains, refreshCloudDomain } = useStore();
   if (mode !== "supabase") return children;
@@ -31,7 +33,7 @@ export function CloudDomainGate({
   }));
   const failed = scoped.find(({ ready, state }) => ready && state.error);
   if (failed)
-    return (
+    return showFeedback ? (
       <div className="panel empty" role="alert">
         <h3>{labels[failed.domain]} could not be loaded</h3>
         <p>{failed.state.error}</p>
@@ -43,13 +45,13 @@ export function CloudDomainGate({
           Try again
         </Button>
       </div>
-    );
+    ) : null;
   const pending = scoped.find(({ ready, state }) => !ready || state.loading);
   if (pending)
-    return (
+    return showFeedback ? (
       <div className="panel loading" role="status" aria-live="polite">
         <p>Loading {labels[pending.domain].toLowerCase()}…</p>
       </div>
-    );
+    ) : null;
   return children;
 }

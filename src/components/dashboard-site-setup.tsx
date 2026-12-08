@@ -1,10 +1,10 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Check, ChevronDown, ChevronRight, ChevronUp, ClipboardCheck } from "lucide-react";
+import { Check, ChevronRight, ClipboardCheck } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useContext, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useContext } from "react";
 import { withRegisterSite } from "@/lib/register-links";
 import { siteSetupProgress } from "@/lib/site-setup";
 import { CloudDomainGate } from "./cloud-domain";
@@ -18,32 +18,32 @@ export function SiteSetupAction({ companyId, projectId }: { companyId: string; p
   const router = useRouter();
   return <Button role="menuitem" type="button" variant="secondary" disabled={readOnly} onClick={() => {
     selectWorkspace(companyId, projectId);
-    router.push("/dashboard#site-setup");
-  }}>Site setup checklist</Button>;
+    router.push(`/dashboard?siteSetup=${encodeURIComponent(projectId)}`);
+  }}>View checklist</Button>;
 }
 
 export function DashboardSiteSetup({ projectId }: { projectId: string }) {
   const { db, role, readOnly } = useStore();
+  const explicitVisit = useSearchParams().get("siteSetup") === projectId;
   const site = db.projects.find(project => project.id === projectId);
   if (role !== "Super Admin" || readOnly || site?.status !== "Active") return null;
 
-  return <div className="dashboard-site-setup" id="site-setup">
-    <CloudDomainGate domains={["customTracking", "machinery", "workforce", "materials", "costs", "issues"]}>
-      <SiteSetupForSite projectId={projectId} />
-    </CloudDomainGate>
-  </div>;
+  return <CloudDomainGate domains={["customTracking", "machinery", "workforce", "materials", "costs", "issues"]}
+    showFeedback={explicitVisit}>
+    <SiteSetupForSite projectId={projectId} explicitVisit={explicitVisit} />
+  </CloudDomainGate>;
 }
 
-function SiteSetupForSite({ projectId }: { projectId: string }) {
+function SiteSetupForSite({ projectId, explicitVisit }: { projectId: string; explicitVisit: boolean }) {
   const { mode, db, workspace, selection, users, memberships, cloudDailyWork, refreshDailyWork } = useStore();
   if (mode === "supabase" && (cloudDailyWork.projectId !== projectId || cloudDailyWork.organizationId !== selection.companyId || cloudDailyWork.loading)) {
-    return <p className="hint" role="status">Checking site setup…</p>;
+    return explicitVisit ? <p className="hint" role="status">Checking site setup…</p> : null;
   }
   if (mode === "supabase" && cloudDailyWork.error) {
-    return <div className="info-note" role="alert">
+    return explicitVisit ? <div className="info-note" role="alert">
       <p>Site setup could not be checked.</p>
       <Button type="button" variant="secondary" onClick={refreshDailyWork}>Try again</Button>
-    </div>;
+    </div> : null;
   }
   const grants = mode === "supabase"
     ? workspace.organizationMemberships.flatMap(employee => {
@@ -60,14 +60,14 @@ function SiteSetupForSite({ projectId }: { projectId: string }) {
         viewIds: assignment.trackingViewMetricIds ?? assignment.trackingMetricIds ?? [],
         editIds: assignment.trackingMetricIds ?? [],
       }));
-  return <SiteSetupChecklist projectId={projectId} progress={siteSetupProgress(db, projectId, grants)} />;
+  return <SiteSetupChecklist projectId={projectId} progress={siteSetupProgress(db, projectId, grants)} explicitVisit={explicitVisit} />;
 }
 
-function SiteSetupChecklist({ projectId, progress }: {
+function SiteSetupChecklist({ projectId, progress, explicitVisit }: {
   projectId: string;
   progress: ReturnType<typeof siteSetupProgress>;
+  explicitVisit: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const steps = [
     {
       title: "Add your team",
@@ -96,27 +96,24 @@ function SiteSetupChecklist({ projectId, progress }: {
   ];
   const count = steps.filter(step => step.done).length;
   const complete = count === steps.length;
+  if (complete && !explicitVisit) return null;
   const countLabel = `${count} of ${steps.length} steps complete`;
 
-  return <section className={`panel site-setup-card${complete ? " is-complete" : ""}`} aria-labelledby="site-setup-title">
+  return <section id="site-setup" className={`panel dashboard-site-setup site-setup-card${complete ? " is-complete" : ""}`} aria-labelledby="site-setup-title">
     <header className="site-setup-header">
       <div className="site-setup-heading">
         <span className="site-setup-icon" aria-hidden="true">{complete ? <Check size={14} /> : <ClipboardCheck size={16} />}</span>
         <h2 id="site-setup-title">{complete ? "Site setup complete" : "Set up this site"}</h2>
       </div>
-      {complete ? <Button type="button" variant="secondary" aria-expanded={expanded} aria-controls="site-setup-steps"
-        onClick={() => setExpanded(value => !value)}>
-        {expanded ? "Hide checklist" : "View checklist"}
-        {expanded ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
-      </Button> : <div className="site-setup-progress">
+      <div className="site-setup-progress">
         <span className="site-setup-status">{countLabel}</span>
         <div className="site-setup-track" role="progressbar" aria-label="Site setup progress"
           aria-valuenow={count} aria-valuemin={0} aria-valuemax={steps.length} aria-valuetext={countLabel}>
           <div style={{ width: `${count / steps.length * 100}%` }} />
         </div>
-      </div>}
+      </div>
     </header>
-    <ol className="site-setup-steps" id="site-setup-steps" hidden={complete && !expanded}>
+    <ol className="site-setup-steps">
       {steps.map(({ title, description, done, action }, index) => <li key={title}>
         <span className={`site-setup-step-icon${done ? " is-done" : ""}`} aria-hidden="true">
           {done ? <Check size={12} /> : index + 1}

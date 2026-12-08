@@ -18,8 +18,8 @@ const store = vi.hoisted(() => ({
   role: "Super Admin",
   user: { id: "admin" },
   workspace: { authUser: { id: "admin" }, organizationMemberships: [], projectMemberships: [] },
-  memberships: [],
-  users: [],
+  memberships: [] as { projectId: string; userId: string; status: string; trackingMetricIds: string[] }[],
+  users: [] as { id: string; role: string; status: string }[],
   trackingViewMetricIds: null as string[] | null,
   trackingMetricIds: null as string[] | null,
   selection: { companyId: "company-demo", projectId: "project-demo" },
@@ -86,6 +86,8 @@ beforeEach(() => {
     projects: seed.projects,
   };
   store.mode = "demo";
+  store.memberships = [];
+  store.users = [];
   store.trackingViewMetricIds = null;
   store.trackingMetricIds = null;
   store.cloudDailyWork.error = null;
@@ -117,6 +119,22 @@ describe("dashboard record-aware empty states", () => {
     expect(html).toContain('Site standing date range: All time');
     expect(html).toContain(displayDate(store.db.projects[0].startDate));
     expect(html).toContain(displayDate(today()));
+  });
+  it("only shows completed setup for an explicit visit to that site's checklist", () => {
+    store.db = createSeed(photo);
+    store.db.trackingWorkspaces = [{ ...siteTrackingWorkspace(store.db, site),
+      hiddenItems: ["daily-machinery-usage", "diesel", "work-log", "stores"] }];
+    store.users = [{ id: "employee", role: "employee", status: "approved" }];
+    store.memberships = [{ projectId: site, userId: "employee", status: "active", trackingMetricIds: ["attendance"] }];
+
+    expect(render()).not.toContain('id="site-setup"');
+    location.query = "siteSetup=another-site";
+    expect(render()).not.toContain('id="site-setup"');
+    location.query = `siteSetup=${site}`;
+    const checklist = render();
+    expect(checklist).toContain("Site setup complete");
+    expect(checklist).toContain("4 of 4 steps complete");
+    expect(checklist).toContain('<ol class="site-setup-steps">');
   });
   it("keeps a linked daily date independent of a saved Site standing preset", () => {
     location.query = "tab=daily-report&reportSite=project-demo&reportDate=2026-11-09";
