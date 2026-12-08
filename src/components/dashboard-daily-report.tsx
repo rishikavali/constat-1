@@ -41,7 +41,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   const showLabour = report.canViewLabour && show("workforce:labour");
   const showWork = !showRegisterActivity && totalsReady && report.canViewWork && (!visibleTotalIds || [...visibleTotalIds].some(id => id.startsWith("work-item:")));
   const showDiary = report.canViewDiary && show("daily:daily-work-notes");
-  const showMachinery = !showRegisterActivity && report.canViewMachinery && show("machinery-usage:daily");
+  const showMachinery = report.canViewMachinery && show("machinery-usage:daily");
   const domainStatus = (domain: CloudDomain) => {
     if (activity || mode !== "supabase") return "ready";
     const state = cloudDomains[domain];
@@ -95,7 +95,9 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
 
   return <section className="group-summary-card dashboard-daily-report" aria-labelledby="today-on-site-title">
     <header className="register-header daily-report-header">
-      <PageHeading title="On site" headingId="today-on-site-title" hideIcon action={<div className="daily-report-actions">
+      <PageHeading title="On site" headingId="today-on-site-title" hideIcon
+        description={showRegisterActivity ? "See who was on site, what machinery was used, and what work was done." : undefined}
+        action={<div className="daily-report-actions">
         {showRegisterActivity && <DashboardRegisterActivity projectId={projectId} date={date} />}
         <div className="daily-report-date-controls" role="group" aria-label="Daily report date">
         <button type="button" className="btn btn-secondary" aria-label="Previous day" onClick={() => onDateChange(shiftDay(date, -1))}><ChevronLeft size={17} /></button>
@@ -113,7 +115,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
             : totalsError ? "Dashboard totals could not be loaded. Use Retry below." : "Loading Dashboard totals…"}</p>
       {totalsError && onRetry && <Button type="button" variant="secondary" onClick={onRetry}>Retry</Button>}
     </div> : <>
-    {(showPresent || showAbsent || showLabour || showWork || showMachinery || showRegisterActivity && showDiary) && <div className="daily-report-main">
+    {(showPresent || showAbsent || showLabour || showWork || showMachinery) && <div className="daily-report-main">
     {(showPresent || showAbsent || showLabour) && <section className="daily-report-section" aria-labelledby="daily-report-workforce">
         <div className={showRegisterActivity ? "daily-report-section-heading" : undefined}>
           <h2 id="daily-report-workforce" className="summary-register-heading">{showRegisterActivity ? "Workforce attendance" : "Workforce"}</h2>
@@ -158,9 +160,8 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
         <Link className="daily-report-text-link" href={machinerySheetHref}>View usage sheet <ChevronRight size={14} aria-hidden="true" /></Link></>}
       </section>)}
     </div>}
-    {showRegisterActivity && diarySection}
     </div>}
-    {!showRegisterActivity && diarySection}
+    {diarySection}
     {!showPresent && !showAbsent && !showLabour && !showMachinery && !showWork && !showDiary &&
       <div className="daily-report-section"><p className="hint">{!hasRegisters ? "No tracking access assigned" :
         !visibleTotalIds || (!report.canViewAttendance && !report.canViewLabour && !report.canViewWork && !report.canViewDiary && !report.canViewMachinery)

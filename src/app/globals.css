@@ -2337,6 +2337,7 @@ td.table-action-column .entry-window-notice {
 .daily-report-header { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--dashboard-line); }
 .app-shell main .register-header:is(.daily-report-header, .dashboard-standing-header) > .page-heading { align-items: center; }
 .app-shell main .register-header.daily-report-header > .page-heading { margin: 0; }
+.daily-report-header .page-heading-copy p { color: var(--muted); }
 .daily-report-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px 16px; min-width: 0; }
 .register-activity-trigger.btn { min-height: 40px; max-width: 100%; white-space: normal; text-align: left; }
 .register-activity-trigger svg { flex: none; }

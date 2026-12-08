@@ -18,8 +18,10 @@ const request = (id: string, overrides: Partial<ReportRequest> = {}): ReportRequ
 
 describe("Data Management reports", () => {
   it("counts the selected site's readable activity by record date without counting the daily cards or aggregate routes", () => {
-    const db = createSeed("");
+    const db = createDemoSeed("");
     const day = "2031-12-07";
+    const work = { ...db.customTrackingEntries[0], date: day };
+    db.customTrackingEntries = [work];
     const whenSaved = "2031-12-08T04:00:00Z";
     const entry = (id: string, metricId: DefaultMetricId, values: Record<string, string>, projectId = site) => ({
       id, metricId, date: day, projectId, createdAt: whenSaved, updatedAt: whenSaved,
@@ -36,7 +38,9 @@ describe("Data Management reports", () => {
     ];
     const rows = (date: string, viewIds: string[] | null) => registerActivityRows({ db, projectId: site, viewIds }, date,
       registerActivityOptions(db, site, viewIds)).map(({ id, entries }) => [id, entries]);
-    expect(rows(day, null)).toEqual([["daily-machinery-usage", 1], ["cement", 2]]);
+    expect(rows(day, null)).toEqual([["cement", 2], ["work-log", 1]]);
+    expect(rows(day, [`custom:${work.definitionId}`])).toEqual([["work-log", 1]]);
+    expect(rows(day, ["daily-machinery-usage"])).toEqual([]);
     expect(rows(day, ["attendance", "daily-work-notes", "cement"])).toEqual([["cement", 2]]);
     expect(rows("2031-12-08", null)).toEqual([]);
     const target = new URL(dailyRecordHref("/cement", site, day, { registerActivity: "1" }), "https://constat.invalid");

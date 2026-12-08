@@ -13,7 +13,7 @@ import { useStore } from "./store";
 import { Button, IconTile, Modal } from "./ui";
 
 const icons = {
-  "daily-machinery-usage": Truck, diesel: Truck, accounts: Wallet,
+  diesel: Truck, accounts: Wallet,
   cement: Package, steel: Package, "fine-aggregate": Package, "coarse-aggregate": Package, "store-usage": Package,
 } as const;
 

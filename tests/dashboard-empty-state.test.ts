@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyDatabase, type Database } from "../src/lib/models";
 import { createDemoSeed, createSeed } from "../src/lib/seed";
+import { defaultMetricConfiguration } from "../src/lib/default-tracking";
 import { displayDate, money, shiftDay, today } from "../src/lib/format";
 import { inventory, statistics } from "../src/lib/statistics";
 import { siteTrackingWorkspace } from "../src/lib/tracking-workspace";
@@ -195,6 +196,46 @@ describe("dashboard record-aware empty states", () => {
     expect(text(workforce(currentDay))).toBe("Employees present—Employees absent—");
     store.trackingViewMetricIds = ["labour"];
     expect(text(workforce(currentDay))).toBe("Labourers5");
+  });
+  it("shows the daily machinery sheet for the selected site and date with permission-aware actions", () => {
+    const usedDay = today();
+    const unusedDay = shiftDay(usedDay, -1);
+    const emptyDay = shiftDay(usedDay, -2);
+    const otherSite = "second-site";
+    store.db.projects.push({ ...store.db.projects[0], id: otherSite });
+    const usage = (projectId: string, date: string, machineName: string, status: string, quantity: string, unit: string) => ({
+      id: `${projectId}:${date}`, projectId, date, metricId: "daily-machinery-usage" as const,
+      definition: defaultMetricConfiguration(store.db, projectId, "daily-machinery-usage"),
+      values: { machineId: projectId, machineName, status, quantity, unit },
+      createdAt: `${usedDay}T12:00:00Z`, updatedAt: `${usedDay}T12:00:00Z`,
+    });
+    store.db.defaultTrackingEntries = [
+      usage(site, usedDay, "QA Mixer", "Used", "8", "Hours"),
+      usage(site, unusedDay, "QA Mixer", "Not used", "", ""),
+      usage(otherSite, usedDay, "QA Loader", "Used", "14", "Kilometres"),
+    ];
+
+    const card = (date: string, projectId = site) => {
+      location.query = `reportSite=${projectId}&reportDate=${date}`;
+      return render(projectId).split('id="today-on-site-title"')[1].split('id="site-standing"')[0];
+    };
+    const saved = card(usedDay);
+    expect(saved).toContain("See who was on site, what machinery was used, and what work was done.");
+    expect(saved).toMatch(/daily-report-workforce[\s\S]*QA Mixer[\s\S]*>8<.*>h<[\s\S]*View usage sheet[\s\S]*daily-report-diary/);
+    expect(saved).toContain(`viewDate=${usedDay}`);
+    expect(saved).not.toContain("QA Loader");
+    expect(card(unusedDay)).toContain("0 machines marked used.");
+    expect(card(unusedDay)).toContain(`viewDate=${unusedDay}`);
+    expect(card(emptyDay)).toContain("No machinery usage recorded for this day.");
+    expect(card(emptyDay)).toContain("Record usage");
+    expect(card(usedDay, otherSite)).toMatch(/QA Loader[\s\S]*>14<.*>km</);
+
+    store.trackingViewMetricIds = ["attendance", "daily-machinery-usage"];
+    store.trackingMetricIds = [];
+    expect(card(usedDay)).toContain("View usage sheet");
+    expect(card(emptyDay)).not.toContain("Record usage");
+    store.trackingViewMetricIds = ["attendance"];
+    expect(card(usedDay)).not.toContain('id="daily-report-machinery"');
   });
   it("keeps a saved zero labour headcount without fabricating other totals or chart points", () => {
     store.db.labour = [
@@ -422,15 +463,14 @@ describe("dashboard record-aware empty states", () => {
     expect(html).not.toContain("Other selected totals");
     expect(html).not.toContain("Diesel trend");
   });
-  it("keeps Workforce attendance and Work Diary on the Dashboard daily card", () => {
+  it("keeps Workforce attendance, Machinery Usage, and Work Diary on the Dashboard daily card", () => {
     store.db = createDemoSeed(photo);
     const html = render();
-    const headings = ["daily-report-workforce", "daily-report-diary"];
+    const headings = ["daily-report-workforce", "daily-report-machinery", "daily-report-diary"];
     const positions = headings.map(id => html.indexOf(`id="${id}"`));
     expect(positions.every(position => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
     expect(html).not.toContain('id="daily-report-work"');
-    expect(html).not.toContain('id="daily-report-machinery"');
     expect(text(html)).toContain("Other register activity");
     expect(html).not.toContain('href="/dashboard/totals?');
     expect(html).not.toContain("Reporting period ·");
