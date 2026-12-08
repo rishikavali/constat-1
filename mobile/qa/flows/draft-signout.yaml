@@ -8,10 +8,28 @@ appId: ${MAESTRO_APP_ID}
 - tapOn:
     id: account-sign-out
 - assertVisible: 1 unfinished draft will be removed from this device.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: Back
+      - assertNotVisible:
+          id: confirm-sign-out
+      - assertVisible:
+          id: account-sign-out
+      - tapOn:
+          id: account-sign-out
 - tapOn: Go back
+- tapOn:
+    id: navigation-on-site
+- assertVisible: Unfinished entry
+- tapOn:
+    id: account-open
 - tapOn:
     id: account-sign-out
 - tapOn: Sign out and remove drafts
+- assertVisible:
+    id: login-submit
 - runFlow:
     file: _sign-in.yaml
     env:
@@ -21,3 +39,35 @@ appId: ${MAESTRO_APP_ID}
     visible: On site
     timeout: 15000
 - assertNotVisible: Unfinished entry
+- tapOn:
+    id: account-open
+- tapOn:
+    id: account-sign-out
+- assertVisible: 'Sign out\?'
+- assertVisible: You’ll need to sign in again to use ConStat.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: Back
+      - assertNotVisible:
+          id: confirm-sign-out
+      - assertVisible:
+          id: account-sign-out
+      - tapOn:
+          id: account-sign-out
+- tapOn: Go back
+- assertVisible:
+    id: account-sign-out
+- tapOn:
+    id: account-sign-out
+- tapOn:
+    id: confirm-sign-out
+    text: Sign out
+- assertVisible:
+    id: login-submit
+- runFlow:
+    file: _sign-in.yaml
+    env:
+      QA_EMAIL: ${MAESTRO_EMAIL}
+      QA_PASSWORD: ${MAESTRO_PASSWORD}

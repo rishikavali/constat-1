@@ -695,7 +695,7 @@ function Root() {
         return;
       }
       if (currentToken.current !== token) return;
-      if (count > 0 && !await new Promise<boolean>(resolve => setConfirmation({ count, resolve }))) return;
+      if (!await new Promise<boolean>(resolve => setConfirmation({ count, resolve }))) return;
       if (currentToken.current !== token) return;
       try {
         await drafts?.clear();

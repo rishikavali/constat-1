@@ -13,6 +13,8 @@ appId: ${MAESTRO_APP_ID}
     id: account-open
 - tapOn:
     id: account-sign-out
+- tapOn:
+    id: confirm-sign-out
 - runFlow:
     file: _sign-in.yaml
     env:

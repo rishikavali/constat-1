@@ -125,14 +125,17 @@ export function Account({ profile, role, appearance, setAppearance, signOut }: {
 
 export function SignOutConfirmation({ count, choose }: { count: number; choose: (confirmed: boolean) => void }) {
   const color = useTheme();
+  const hasDrafts = count > 0;
   return <Modal transparent animationType="fade" onRequestClose={() => choose(false)}>
     <SafeAreaView style={[ui.fill, { justifyContent: "center", padding: 24, backgroundColor: color.backdrop }]}>
       <View accessibilityViewIsModal style={{ width: "100%", maxWidth: 440, maxHeight: "100%", alignSelf: "center" }}>
         <ScrollView bounces={false} style={{ flexGrow: 0 }}>
           <Group style={{ padding: 16, gap: 10 }}>
             <Title small>Sign out?</Title>
-            <Copy tone="muted">{count} unfinished {count === 1 ? "draft" : "drafts"} will be removed from this device.</Copy>
-            <Button label="Sign out and remove drafts" kind="primary" destructive onPress={() => choose(true)} />
+            <Copy tone="muted">{hasDrafts ? `${count} unfinished ${count === 1 ? "draft" : "drafts"} will be removed from this device.`
+              : "You’ll need to sign in again to use ConStat."}</Copy>
+            <Button testID="confirm-sign-out" label={hasDrafts ? "Sign out and remove drafts" : "Sign out"}
+              kind="primary" destructive onPress={() => choose(true)} />
             <Button label="Go back" onPress={() => choose(false)} />
           </Group>
         </ScrollView>

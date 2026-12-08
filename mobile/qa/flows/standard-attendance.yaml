@@ -8,6 +8,8 @@ name: Standard attendance saves, reopens and corrects a fresh day
     id: account-open
 - tapOn:
     id: account-sign-out
+- tapOn:
+    id: confirm-sign-out
 - runFlow:
     file: _sign-in.yaml
     env:
@@ -79,6 +81,8 @@ name: Standard attendance saves, reopens and corrects a fresh day
     id: account-open
 - tapOn:
     id: account-sign-out
+- tapOn:
+    id: confirm-sign-out
 - runFlow:
     file: _sign-in.yaml
     env:

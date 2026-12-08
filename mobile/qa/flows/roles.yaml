@@ -21,6 +21,8 @@ name: Employee, Co-admin, and Super Admin stay in the operational app
     id: account-open
 - tapOn:
     id: account-sign-out
+- tapOn:
+    id: confirm-sign-out
 - runFlow:
     file: _sign-in.yaml
     env:
@@ -48,6 +50,8 @@ name: Employee, Co-admin, and Super Admin stay in the operational app
     id: account-open
 - tapOn:
     id: account-sign-out
+- tapOn:
+    id: confirm-sign-out
 - runFlow:
     file: _sign-in.yaml
     env:

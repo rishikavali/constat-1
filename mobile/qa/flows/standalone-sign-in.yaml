@@ -19,6 +19,9 @@ name: Sign in to the standalone staging build
           id: account-open
       - tapOn:
           id: account-sign-out
+      - tapOn:
+          id: confirm-sign-out
+          optional: true
 - runFlow:
     file: _sign-in.yaml
     env:
