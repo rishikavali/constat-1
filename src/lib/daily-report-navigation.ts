@@ -13,8 +13,9 @@ export function storedReportDate(storage: Pick<Storage, "getItem">, key: string,
   }
 }
 
-export function dashboardReportHref(siteId: string, date: string, path: "/dashboard" | "/on-site" = "/dashboard") {
+export function dashboardReportHref(siteId: string, date: string, path: "/dashboard" | "/on-site" = "/dashboard", activityOpen = false) {
   const params = new URLSearchParams({ tab: "daily-report", reportSite: siteId, reportDate: date });
+  if (activityOpen) params.set("registerActivity", "1");
   return `${path}?${params}`;
 }
 

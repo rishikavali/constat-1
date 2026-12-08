@@ -63,7 +63,7 @@ function DashboardSections({ projectId }: { projectId: string }) {
     (Number.isFinite(demoCreatedAt) ? businessDay(demoCreatedAt) : undefined);
   return <div className="dashboard-page group-summary-page">
     <DashboardDailyReport projectId={projectId} date={reportDate} onDateChange={selectDate}
-      visibleTotalIds={dailyTotalIds} totalsReady={preference.ready} totalsError={preference.error} />
+      visibleTotalIds={dailyTotalIds} totalsReady={preference.ready} totalsError={preference.error} showRegisterActivity />
     <DashboardStandingPeriodProvider key={`${mode}:${actorId}:${projectId}`} actorId={actorId} projectId={projectId} mode={mode} demoStartDate={demoStartDate}>
       <DashboardOverview projectId={projectId} options={options} visibleTotalIds={standingTotalIds} preference={preference} />
     </DashboardStandingPeriodProvider>

@@ -6,8 +6,11 @@ export function withRegisterSite(href: string, projectId: string) {
 }
 
 export function clearSiteRecordContext(params: URLSearchParams) {
+  if (params.get("registerActivity") === "1") {
+    for (const name of ["period", "from", "to"]) params.delete(name);
+  }
   for (const name of ["reportSite", "reportDate", "rangeFrom", "rangeTo", "machineId", "employeeId",
-    "itemId", "item", "material", "unit", "rate", "entry", "expense", "issue", "viewDate", "record"]) {
+    "itemId", "item", "material", "unit", "rate", "entry", "expense", "issue", "viewDate", "record", "registerActivity"]) {
     params.delete(name);
   }
 }

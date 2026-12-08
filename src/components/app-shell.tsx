@@ -35,6 +35,7 @@ import {
 import { useStore } from "./store";
 import { clearSiteRecordContext } from "@/lib/register-links";
 import { Dashboard, InventoryPage } from "./dashboard";
+import { RegisterActivityBackLink } from "./dashboard-register-activity";
 import { OnSitePage } from "./on-site-page";
 import { DashboardTotalsPage } from "./dashboard-totals-page";
 import { RecordsPage } from "./records";
@@ -633,7 +634,10 @@ export function AppShell() {
   const overviewPage = pathname === "/dashboard" || pathname.startsWith("/tracking-groups/");
   const reportingContent = !overviewPage && pathname !== "/stores" ? <ReportingPeriodGate>{content}</ReportingPeriodGate> : content;
   const periodContent = reportingPage ? <Suspense fallback={<p className="hint" role="status">Opening records…</p>}>
-    <LinkedReportingPeriodProvider>{reportingContent}</LinkedReportingPeriodProvider>
+    <LinkedReportingPeriodProvider>
+      {!overviewPage && canViewSummaries && <RegisterActivityBackLink projectId={projectId} />}
+      {reportingContent}
+    </LinkedReportingPeriodProvider>
   </Suspense> : content;
   // Employees checks both metric grants separately inside its two registers.
   const metricContent = employeesPage ? periodContent : (
