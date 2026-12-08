@@ -97,10 +97,14 @@ test("day recording preserves operational rules, history and permissions", { tim
 
     const configured = await enter("cement", { type: "Received", quantity: "5" });
     assert.equal((await form("cement", configured)).definition.fields.find(field => field.id === "quantity")?.unit, "sacks");
-    await enter(material, { type: "Received", quantity: "7", supplier: "QA supplier" });
+    const fastenersId = await enter(material, { type: "Received", quantity: "7", supplier: "QA supplier",
+      reference: "QA delivery reference", notes: "These notes do not identify the supplier" });
     assert.equal((await put(material, payload(await form(material), { type: "Consumed", quantity: "10" }))).status, 400);
     await enter(material, { type: "Consumed", quantity: "2" });
     assert.deepEqual((await list(material)).records.map(item => item.value).sort(), ["2 pcs", "7 pcs"]);
+    const fastenersHistory = await get<RecordsDay>(route(material) + "&view=history");
+    const receipt = fastenersHistory.records.find(row => row.id === fastenersId);
+    assert.deepEqual([receipt?.title, receipt?.detail, receipt?.value], ["Received", "QA supplier", "7 pcs"]);
   });
 
   await t.test("expense bills and diary photos stay private and retry after a lost reply", async () => {
@@ -381,28 +385,40 @@ test("day recording preserves operational rules, history and permissions", { tim
     const savedChoice = JSON.stringify({ kind: "choice", choiceId: inspectionChoice.id, label: inspectionChoice.label });
     inspectionId = await enter(activity, { machine: savedMachine, checked: savedChoice, reading: "-2.5",
       next_check: shiftDay(date, 1), previous_notes: "Historical inspection text" });
+    const activityHistory = route(activity) + "&view=history";
+    const firstInspection = (await get<RecordsDay>(activityHistory)).records[0];
+    assert.deepEqual([firstInspection?.id, firstInspection?.title, firstInspection?.detail, firstInspection?.value],
+      [inspectionId, "QA Excavator", "Checked", "-2.5 mm"]);
     const [definition, workspace] = await Promise.all([
       ownerClient.from("custom_tracking_definitions").select("updated_at").eq("id", customActivity).single(),
       ownerClient.from("project_tracking_workspaces").select("updated_at").eq("project_id", north).single(),
     ]);
+    const reordered = [activityFields[1], activityFields[0], ...activityFields.slice(2)];
     const changed = await ownerClient.rpc("save_tracking_metric_with_role", {
       target_project_id: north, metric_id: customActivity, metric_name: "QA Equipment Inspection", sidebar_group: "Site Operations",
       metric_description: "", save_mode: "edit", expected_updated_at: definition.data!.updated_at,
-      expected_workspace_updated_at: workspace.data!.updated_at, metric_parameters: activityFields.filter(field => field.id !== "previous_notes")
+      expected_workspace_updated_at: workspace.data!.updated_at, metric_parameters: reordered.filter(field => field.id !== "previous_notes")
         .map(field => field.id === "reading" ? { ...field, name: "Measured clearance", unit: "cm" } : field),
       metric_role: "activity", metric_status: "active",
     });
     assert.equal(changed.error, null, changed.error?.message ?? "");
     const current = await form(activity);
     assert.ok(!current.definition.fields.some(field => field.id === "previous_notes"));
+    assert.deepEqual(current.definition.fields.slice(0, 2).map(field => field.id), ["checked", "machine"]);
     assert.equal(current.definition.fields.find(field => field.id === "reading")?.unit, "cm");
     const history = await form(activity, inspectionId);
+    assert.deepEqual(history.definition.fields.slice(0, 2).map(field => field.id), ["machine", "checked"]);
     assert.equal(history.definition.fields.find(field => field.id === "reading")?.name, "Clearance");
     assert.equal(history.definition.fields.find(field => field.id === "reading")?.unit, "mm");
     assert.equal(history.values.previous_notes, "Historical inspection text");
     assert.equal(history.values.machine, savedMachine);
-    assert.equal((await put(activity, payload(history, { reading: "-3" }))).status, 200);
+    const corrected = await put(activity, payload(history, { reading: "-3" }));
+    assert.equal(corrected.status, 200);
+    assert.equal(corrected.data.id, inspectionId);
     assert.equal((await form(activity, inspectionId)).values.previous_notes, "Historical inspection text");
+    const rows = (await get<RecordsDay>(activityHistory)).records;
+    assert.deepEqual(rows.map(({ id, title, detail, value }) => ({ id, title, detail, value })),
+      [{ id: inspectionId, title: "QA Excavator", detail: "Checked", value: "-3 mm" }]);
   });
 
   await t.test("site changes and direct requests keep records and management permissions isolated", async () => {

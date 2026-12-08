@@ -261,10 +261,18 @@ export function listRow(scope: RecordingScope, record: Stored, references?: Choi
         cells: cells({ works: values.works?.split("\n").filter(Boolean).join(" · "), photos: photos ? photos + (photos === 1 ? " photo" : " photos") : "" }) };
     }
     case "labour": return { ...base, value: values.count, cells: cells({ count: values.count, notes: values.notes }) };
-    default: return { ...base, cells: cells(Object.fromEntries(fields.filter(field => !["date", "photo"].includes(field.id)).map(field => {
-      const value = values[field.id];
-      return [field.id, !value ? "" : field.dataType === "dropdown" ? parseDropdownValue(value)?.label ?? "Saved selection"
-        : field.dataType === "number" ? [value, field.unit].filter(Boolean).join(" ") : value];
-    }))) };
+    default: {
+      const displayedFields = fields.filter(field => !["date", "photo"].includes(field.id));
+      const displayed = cells(Object.fromEntries(displayedFields.map(field => {
+        const value = values[field.id];
+        return [field.id, !value ? "" : field.dataType === "dropdown" ? parseDropdownValue(value)?.label ?? "Saved selection"
+          : field.dataType === "number" ? [value, field.unit].filter(Boolean).join(" ") : value];
+      })));
+      if (!scope.metric.startsWith("custom:")) return { ...base, cells: displayed };
+      const descriptions = displayedFields.filter(field => ["text", "dropdown"].includes(field.dataType) && displayed[field.id]);
+      const numeric = displayedFields.find(field => field.dataType === "number" && displayed[field.id]);
+      return { ...base, cells: displayed, title: displayed[descriptions[0]?.id] || base.title,
+        detail: displayed[descriptions[1]?.id], value: numeric && displayed[numeric.id] };
+    }
   }
 }
