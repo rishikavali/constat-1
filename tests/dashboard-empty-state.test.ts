@@ -220,14 +220,16 @@ describe("dashboard record-aware empty states", () => {
       return render(projectId).split('id="today-on-site-title"')[1].split('id="site-standing"')[0];
     };
     const saved = card(usedDay);
-    expect(saved).toContain("See who was on site, what machinery was used, and what work was done.");
-    expect(saved).toMatch(/daily-report-workforce[\s\S]*QA Mixer[\s\S]*>8<.*>h<[\s\S]*View usage sheet[\s\S]*daily-report-diary/);
-    expect(saved).toContain(`viewDate=${usedDay}`);
+    expect(saved).toContain("Daily attendance, machinery use, and work done.");
+    expect(saved).toMatch(/class="daily-report-section-heading"><h2 id="daily-report-machinery"[^>]*>Machinery Usage<\/h2><a[^>]*>View usage sheet/);
+    expect(saved).toMatch(/daily-report-workforce[\s\S]*View usage sheet[\s\S]*QA Mixer[\s\S]*>8<.*>h<[\s\S]*daily-report-diary/);
+    expect(saved).toContain(`viewDate=${usedDay}&amp;reportSite=${site}&amp;reportDate=${usedDay}`);
     expect(saved).not.toContain("QA Loader");
     expect(card(unusedDay)).toContain("0 machines marked used.");
     expect(card(unusedDay)).toContain(`viewDate=${unusedDay}`);
     expect(card(emptyDay)).toContain("No machinery usage recorded for this day.");
     expect(card(emptyDay)).toContain("Record usage");
+    expect(card(emptyDay)).not.toContain("View usage sheet");
     expect(card(usedDay, otherSite)).toMatch(/QA Loader[\s\S]*>14<.*>km</);
 
     store.trackingViewMetricIds = ["attendance", "daily-machinery-usage"];

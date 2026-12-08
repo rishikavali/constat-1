@@ -65,7 +65,9 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   const canRecord = (id: string) => !readOnly && !entryWindow.isDateLocked(date) &&
     (trackingMetricIds === null || trackingMetricIds.includes(id));
   const createHref = (path: string) => dailyRecordHref(path, projectId, date, { record: "new" });
-  const machinerySheetHref = dailyRecordHref("/daily-machinery-usage", projectId, date, { viewDate: date });
+  const machinerySheetAction = report.hasMachinerySheet &&
+    <Link className="daily-report-text-link" href={dailyRecordHref("/daily-machinery-usage", projectId, date, { viewDate: date })}>
+      View usage sheet <ChevronRight size={14} aria-hidden="true" /></Link>;
   const workWritable = visibleWorkItems(db, projectId, viewMetricIds).some(item => canRecord(item.id));
 
   const attendanceAction = (showPresent || showAbsent) && workforceStatus === "ready" && (report.attendance
@@ -96,7 +98,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   return <section className="group-summary-card dashboard-daily-report" aria-labelledby="today-on-site-title">
     <header className="register-header daily-report-header">
       <PageHeading title="On site" headingId="today-on-site-title" hideIcon
-        description={showRegisterActivity ? "See who was on site, what machinery was used, and what work was done." : undefined}
+        description={showRegisterActivity ? "Daily attendance, machinery use, and work done." : undefined}
         action={<div className="daily-report-actions">
         {showRegisterActivity && <DashboardRegisterActivity projectId={projectId} date={date} />}
         <div className="daily-report-date-controls" role="group" aria-label="Daily report date">
@@ -146,7 +148,10 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
       </section>)}
     {showMachinery && (machineryEntryStatus !== "ready" ? <section className="daily-report-section">{domainMessage("customTracking", machineryEntryStatus, machineryLabel)}</section> :
       <section className="daily-report-section daily-report-compact-section" aria-labelledby="daily-report-machinery">
-        <h2 id="daily-report-machinery" className="summary-register-heading">{machineryLabel}</h2>
+        <div className={showRegisterActivity ? "daily-report-section-heading" : undefined}>
+          <h2 id="daily-report-machinery" className="summary-register-heading">{machineryLabel}</h2>
+          {showRegisterActivity && machinerySheetAction}
+        </div>
         {!report.hasMachinerySheet ? <div className="daily-report-empty"><p className="hint">No machinery usage recorded for this day.</p>
           {canRecord("daily-machinery-usage") && <Link className="daily-report-text-link" href={createHref("/daily-machinery-usage")}>Record usage</Link>}</div> : <>
         {report.machinery.length === 0 && <p className="hint">0 machines marked used.</p>}
@@ -157,7 +162,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
           usage: [{ quantity: number(row.quantity, 6), unit: row.unit }],
           href: dailyRecordHref("/daily-machinery-usage", projectId, date, { machineId: row.machineId }),
         }))} />}
-        <Link className="daily-report-text-link" href={machinerySheetHref}>View usage sheet <ChevronRight size={14} aria-hidden="true" /></Link></>}
+        {!showRegisterActivity && machinerySheetAction}</>}
       </section>)}
     </div>}
     </div>}
