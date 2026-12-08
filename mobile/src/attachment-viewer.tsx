@@ -8,28 +8,34 @@ import type { Attachment, AttachmentDraft } from "../shared/contracts";
 import { pdfPreview, previewFile, removeLocalCopy, writePreviewFile } from "./attachment-files";
 import { AttachmentImage } from "./attachment-zoom";
 import { errorMessage, RequestError, type MobileApi } from "./client";
-import { Button, Copy, SiteContentReady, ui, useTheme } from "./ui";
+import { Button, Copy, Group, palettes, SiteContentReady, Theme, ui, useTheme } from "./ui";
+import { font } from "./typography";
 
 export type Media = { mime: string; base64: string };
 export const mediaPath = (basePath: string, id: string) => basePath + "&attachment=" + encodeURIComponent(id);
 
-function MediaStatus({ status, retry, busy = !retry }: { status: string; retry?: () => void; busy?: boolean }) {
+function MediaStatus({ status, retry, busy = !retry, heading }: { status: string; retry?: () => void; busy?: boolean; heading?: string }) {
   const color = useTheme();
+  if (!busy) return <View style={[ui.fill, ui.centered]}>
+    <Group style={{ padding: 14, gap: 8, width: "100%", maxWidth: 320, borderRadius: 12 }}>
+      {heading && <Text accessibilityRole="alert" style={[ui.copy, font.semibold, { color: color.text, textAlign: "center" }]}>{heading}</Text>}
+      <Text accessibilityRole={heading ? undefined : "alert"} style={[ui.small, { color: color.muted, textAlign: "center" }]}>{status}</Text>
+      {retry && <Button label="Retry" testID="attachment-retry" onPress={retry} />}
+    </Group>
+  </View>;
   return <View style={[ui.fill, { justifyContent: "center", alignItems: "center", gap: 12, padding: 14 }]}>
-    {busy && <ActivityIndicator color={color.muted} />}
-    <Text accessibilityRole={busy ? undefined : "alert"} accessibilityLiveRegion="polite"
-      style={[ui.copy, { textAlign: "center", color: busy ? color.muted : color.error }]}>{status}</Text>
-    {retry && <Button label="Retry" testID="attachment-retry" onPress={retry} />}
+    <ActivityIndicator color={color.muted} />
+    <Text accessibilityLiveRegion="polite" style={[ui.copy, { textAlign: "center", color: color.muted }]}>{status}</Text>
   </View>;
 }
 
-function PreviewImage({ file, label, retry }: { file: File; label: string; retry: () => void }) {
+function PreviewImage({ file, label, retry, paper }: { file: File; label: string; retry: () => void; paper?: boolean }) {
   const color = useTheme();
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const imageFailed = useCallback(() => setFailed(true), []);
   if (failed) return <MediaStatus status="Couldn’t display this image." retry={retry} />;
-  return <View style={ui.fill}>
+  return <View style={[ui.fill, paper && { marginHorizontal: 22, marginVertical: 14 }]}>
     <AttachmentImage uri={file.uri} label={label} onReady={() => setLoaded(true)} onError={imageFailed} />
     {!loaded && <View style={[StyleSheet.absoluteFill, { backgroundColor: color.background }]}>
       <MediaStatus status="Loading image…" />
@@ -40,6 +46,7 @@ function PreviewImage({ file, label, retry }: { file: File; label: string; retry
 function PdfPages({ file, share, sharing, shareError }: {
   file: File; share: () => void; sharing: boolean; shareError: string;
 }) {
+  const color = useTheme();
   const [index, setIndex] = useState(0);
   const [count, setCount] = useState(0);
   const [attempt, setAttempt] = useState(0);
@@ -71,19 +78,22 @@ function PdfPages({ file, share, sharing, shareError }: {
   }, [file, index, attempt]);
 
   return <>
-    {activePage?.image ? <PreviewImage key={activePage.image.uri} file={activePage.image} label={"PDF page " + (index + 1)} retry={retry} />
+    {activePage?.image ? <PreviewImage key={activePage.image.uri} file={activePage.image} label={"PDF page " + (index + 1)} paper retry={retry} />
       : <MediaStatus status={activePage?.error ?? "Preparing PDF preview…"} busy={!activePage?.error}
         retry={activePage?.error && pdfPreview ? retry : undefined} />}
-    {count > 0 && <View style={[ui.between, { gap: 12 }]}>
+    {count > 0 && <View style={{ backgroundColor: color.surface, borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.line,
+      paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, gap: 8 }}>
+    <View style={[ui.between, { gap: 12 }]}>
       <Button testID="attachment-page-previous" icon={ChevronLeft} accessibilityLabel="Previous page"
         disabled={index === 0 || !activePage} onPress={() => setIndex(current => current - 1)} />
       <View accessibilityLiveRegion="polite" style={{ flex: 1, alignItems: "center" }}><Copy>Page {index + 1} of {count}</Copy></View>
       <Button testID="attachment-page-next" icon={ChevronRight} accessibilityLabel="Next page"
         disabled={index + 1 >= count || !activePage} onPress={() => setIndex(current => current + 1)} />
-    </View>}
-    {count > 0 && <Button testID="attachment-share-pdf" label={sharing ? "Preparing to share…" : "Share PDF"}
-      icon={Share2} disabled={sharing} onPress={share} />}
+    </View>
+    <Button testID="attachment-share-pdf" label={sharing ? "Preparing to share…" : "Share PDF"}
+      kind="primary" icon={Share2} disabled={sharing} onPress={share} />
     {!!shareError && <Copy tone="error">{shareError}</Copy>}
+    </View>}
   </>;
 }
 
@@ -175,33 +185,39 @@ function ViewerBody({ api, basePath, item, title }: {
     }
   }
 
-  if (failure) return <MediaStatus status={failure} retry={retry} />;
+  if (failure) return <MediaStatus heading="Couldn’t load the attachment" status={failure} retry={retry} />;
   if (!content) return <MediaStatus status="Loading attachment…" />;
   return content.pdf ? <PdfPages file={content.file} share={() => void share()} sharing={sharing} shareError={shareError} />
     : <PreviewImage key={content.file.uri} file={content.file} label={title} retry={() => { setContent(undefined); retry(); }} />;
 }
 
-export function AttachmentViewer({ api, basePath, item, close }: {
-  api: MobileApi; basePath?: string; item?: AttachmentDraft; close: () => void;
+export function AttachmentViewer({ api, basePath, item, close, diary }: {
+  api: MobileApi; basePath?: string; item?: AttachmentDraft; close: () => void; diary?: boolean;
 }) {
   const authorized = useContext(SiteContentReady);
-  const color = useTheme();
+  const theme = useTheme();
   if (!item || !authorized) return null;
-  const title = item.caption || (item.mime === "application/pdf" ? "PDF attachment" : "Photo");
+  const darkPhoto = item.mime.startsWith("image/");
+  const color = darkPhoto ? palettes.dark : theme;
+  const title = diary ? "Diary photo" : item.caption || (item.mime === "application/pdf" ? "PDF attachment" : "Photo");
   return <Modal presentationStyle="fullScreen" animationType="none" onRequestClose={close} statusBarTranslucent navigationBarTranslucent>
+    <Theme.Provider value={color}>
     <SafeAreaProvider>
       <SafeAreaView testID="attachment-viewer" accessibilityViewIsModal style={[ui.fill, { backgroundColor: color.background }]}>
         <StatusBar barStyle={color.mode === "dark" ? "light-content" : "dark-content"} />
-        <View style={[ui.between, { paddingHorizontal: 16, paddingVertical: 8,
+        <View style={[ui.between, { paddingHorizontal: 16, paddingVertical: 8, backgroundColor: darkPhoto ? color.background : color.surface,
           borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.line }]}>
           <Text accessibilityRole="header" accessibilityLabel={title} numberOfLines={2}
             style={[ui.heading, { color: color.text, flex: 1 }]}>{title}</Text>
           <Button label="Close" kind="text" testID="attachment-close" onPress={close} />
         </View>
-        <View style={[ui.fill, { gap: 8, paddingHorizontal: 12, paddingBottom: 10 }]}>
+        <View style={ui.fill}>
           <ViewerBody key={item.id} api={api} basePath={basePath} item={item} title={title} />
+          {diary && !!item.caption && <Text testID="diary-photo-caption" selectable
+            style={[ui.copy, { color: color.text, textAlign: "center", paddingHorizontal: 16, paddingVertical: 12 }]}>{item.caption}</Text>}
         </View>
       </SafeAreaView>
     </SafeAreaProvider>
+    </Theme.Provider>
   </Modal>;
 }

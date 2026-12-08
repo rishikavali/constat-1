@@ -25,7 +25,7 @@ appId: ${MAESTRO_APP_ID}
       COUNT: 2
 - assertVisible: Consumed
 - assertVisible: '4'
-- assertVisible: 'Quantity.*${UNIT}.*'
+- assertVisible: '^(${UNIT}|Quantity.*${UNIT}.*)$'
 - assertVisible: QA field allocation
 - runFlow: _edit-record.yaml
 - runFlow:
@@ -41,5 +41,5 @@ appId: ${MAESTRO_APP_ID}
       COUNT: 2
 - assertVisible: Consumed
 - assertVisible: '5'
-- assertVisible: 'Quantity.*${UNIT}.*'
+- assertVisible: '^(${UNIT}|Quantity.*${UNIT}.*)$'
 - assertVisible: QA field allocation

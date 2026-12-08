@@ -2,13 +2,10 @@ import { Text, View } from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";
 import { ui, useTheme } from "./ui";
 
-export function Brand({ wordmarkOnly = false }: { wordmarkOnly?: boolean }) {
+export function Brand() {
   const color = useTheme();
-  if (wordmarkOnly) return <Text accessibilityRole="header" style={{ fontSize: 36, lineHeight: 43,
-    fontWeight: "800", letterSpacing: -1, color: color.text }}>ConStat</Text>;
-  return <View style={[ui.row, { gap: 7, flexShrink: 1 }]}
-    accessible accessibilityLabel="ConStat · Construction Statistics">
-    <Svg width={28} height={28} viewBox="0 0 32 32" aria-hidden>
+  return <View style={[ui.row, { gap: 10 }]} accessible accessibilityLabel="ConStat">
+    <Svg width={34} height={34} viewBox="0 0 32 32" aria-hidden>
       <Rect width={32} height={32} rx={7} fill={color.action} />
       {/* Same logo path as the website’s PublicBrand. */}
       <Path transform="translate(7 25) scale(1 -1)" fill={color.actionText} stroke={color.actionText} strokeWidth={0.9}
@@ -16,12 +13,6 @@ export function Brand({ wordmarkOnly = false }: { wordmarkOnly?: boolean }) {
       <Path fill={color.surface} d="M24 11h9v9h-9z" />
       <Path fill={color.action} d="M24 11h3v9h-3z" />
     </Svg>
-    <View style={{ flexShrink: 1 }}>
-      <Text style={{ fontSize: 17, lineHeight: 19,
-        fontWeight: "700", letterSpacing: -0.6, color: color.text }}>ConStat</Text>
-      <Text style={{ fontSize: 7, lineHeight: 10, fontWeight: "600", letterSpacing: 0.55, color: color.muted }}>
-        CONSTRUCTION STATISTICS
-      </Text>
-    </View>
+    <Text style={[ui.title, { flexShrink: 1, fontSize: 26, lineHeight: 32, color: color.text }]}>ConStat</Text>
   </View>;
 }

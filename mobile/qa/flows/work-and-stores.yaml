@@ -33,8 +33,9 @@ name: Work Sheet quantities and site-specific Stores usage can be corrected
       COUNT: 1
 - assertVisible: '17'
 - assertVisible: QA trench check
+- assertNotVisible: Work value
 - assertNotVisible: Entry value
-- assertNotVisible: 'Rate /.*'
+- assertNotVisible: 'Rate per .*'
 - runFlow: _edit-record.yaml
 - runFlow:
     file: _fill-record-field.yaml
@@ -49,7 +50,10 @@ name: Work Sheet quantities and site-specific Stores usage can be corrected
       COUNT: 1
 - assertVisible: '19'
 - assertVisible: QA trench check
-- assertVisible: 'Quantity executed.*m³.*'
+- assertVisible: Quantity executed
+- assertVisible: 'm³'
+- assertVisible:
+    id: entry-detail-work_sheet_quantity
 - assertNotVisible: Entry value
 - takeScreenshot: corrected-work-quantity
 - runFlow:
@@ -68,11 +72,8 @@ name: Work Sheet quantities and site-specific Stores usage can be corrected
     env:
       FIELD: storeItemId
       OPTION: QA Plate Compactor
-- runFlow:
-    file: _choose-record-field.yaml
-    env:
-      FIELD: used
-      OPTION: Used
+- tapOn:
+    id: entry-field-used-Yes
 - runFlow: _save-record.yaml
 - runFlow:
     file: _reopen-record.yaml
@@ -81,11 +82,8 @@ name: Work Sheet quantities and site-specific Stores usage can be corrected
 - assertVisible: QA Plate Compactor
 - assertVisible: Used
 - runFlow: _edit-record.yaml
-- runFlow:
-    file: _choose-record-field.yaml
-    env:
-      FIELD: used
-      OPTION: Not used
+- tapOn:
+    id: entry-field-used-No
 - runFlow: _save-record.yaml
 - runFlow:
     file: _reopen-record.yaml

@@ -27,7 +27,7 @@ appId: ${MAESTRO_APP_ID}
       COUNT: 1
 - assertVisible: Received
 - assertVisible: '12'
-- assertVisible: 'Quantity.*${UNIT}.*'
+- assertVisible: '^(${UNIT}|Quantity.*${UNIT}.*)$'
 - assertVisible: QA delivery team
 - runFlow: _edit-record.yaml
 - runFlow:
@@ -43,5 +43,5 @@ appId: ${MAESTRO_APP_ID}
       COUNT: 1
 - assertVisible: Received
 - assertVisible: '11'
-- assertVisible: 'Quantity.*${UNIT}.*'
+- assertVisible: '^(${UNIT}|Quantity.*${UNIT}.*)$'
 - assertVisible: QA delivery team

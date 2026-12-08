@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { Alert, View } from "react-native";
 import { ChevronRight } from "lucide-react-native";
 import type { MetricGroup, Site } from "../shared/contracts";
 import { errorMessage, type MobileApi } from "./client";
@@ -7,7 +7,7 @@ import { formatDay } from "./dates";
 import type { LocalDraft } from "./draft-model";
 import { draftEntryPath, recoverAttendance, recoverEntry } from "./draft-recovery";
 import type { DraftStorage, DraftSummary } from "./draft-storage";
-import { Button, Copy, Title, ui, useTheme } from "./ui";
+import { Button, Copy, Group, Title, ui } from "./ui";
 
 export type DraftLaunch = { draft: LocalDraft; saved: boolean };
 
@@ -16,7 +16,6 @@ export function DraftNotices({ api, sites, store, open, compact, heading, refres
   compact?: boolean; heading?: ReactNode; refresh?: number; active?: boolean;
   currentSiteId: string; accessRevision: number; findSites?: () => void;
 }) {
-  const color = useTheme();
   const [checked, setChecked] = useState<{ revision: number; items: DraftSummary[] }>();
   const items = (checked?.items ?? []).filter(item => item.siteId === currentSiteId || checked?.revision === accessRevision);
   const [warning, setWarning] = useState("");
@@ -87,19 +86,18 @@ export function DraftNotices({ api, sites, store, open, compact, heading, refres
   if (!items.length && !warning) return null;
   return <View style={ui.stack}>
     {items.length > 0 && heading}
-    {items.map(item => <View key={item.key} style={[ui.wrap, { backgroundColor: color.surface,
-      borderWidth: StyleSheet.hairlineWidth, borderColor: color.line, padding: 12, borderRadius: 16, gap: 8 }]}>
-      <View style={{ flexGrow: 1, flexBasis: 155 }}>
+    {items.map(item => <Group key={item.key} style={{ padding: 12, borderRadius: 13, gap: 9 }}>
+      <View>
         <Title small>{compact ? item.label : "Unfinished entry"}</Title>
         <Copy tone="muted" small>{compact ? formatDay(item.date) :
-          [sites.find(site => site.id === item.siteId)?.name, item.label, formatDay(item.date)].filter(Boolean).join(" · ")}</Copy>
+          [item.siteId !== currentSiteId && sites.find(site => site.id === item.siteId)?.name, item.label, formatDay(item.date)].filter(Boolean).join(" · ")}</Copy>
       </View>
-      <View style={[ui.row, { gap: 0 }]}>
-        <Button testID="draft-discard" label="Discard" compact kind="text" subdued disabled={!!working} onPress={() => discard(item)} />
-        <Button testID="draft-resume" label={working === item.key ? "Checking…" : "Resume"} compact kind="text" trailingIcon={ChevronRight}
+      <View style={[ui.wrap, { justifyContent: "flex-end" }]}>
+        <Button testID="draft-discard" label="Discard" disabled={!!working} onPress={() => discard(item)} />
+        <Button testID="draft-resume" label={working === item.key ? "Checking…" : "Resume"} kind="primary" icon={ChevronRight}
           disabled={!!working} onPress={() => void resume(item)} />
       </View>
-    </View>)}
+    </Group>)}
     {!!warning && <View accessibilityLiveRegion="polite"><Copy tone="error">{warning}</Copy></View>}
   </View>;
 }

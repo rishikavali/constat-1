@@ -3,6 +3,6 @@ appId: ${MAESTRO_APP_ID}
 - tapOn:
     id: entry-submit
 - extendedWaitUntil:
-    visible: '.*The last save may have gone through.*'
+    visible: Save couldn’t be confirmed
     timeout: 35000
 - assertVisible: Standard draft note

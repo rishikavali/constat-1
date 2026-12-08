@@ -61,7 +61,7 @@ name: Configured activity resolves and preserves a linked machine selection
       COUNT: 1
 - assertVisible: QA Excavator
 - assertVisible: Checked
-- assertVisible: '3'
-- assertVisible: 'Clearance.*mm.*'
+- assertVisible: '3 mm'
+- assertVisible: Clearance
 - assertVisible: QA clearance inspected
 - takeScreenshot: dark-corrected-custom-activity

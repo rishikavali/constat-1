@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { AccessibilityInfo, Keyboard, type ScrollView, type TextInput, View } from "react-native";
-import { Check } from "lucide-react-native";
+import { AccessibilityInfo, Keyboard, StyleSheet, Text, type ScrollView, type TextInput, View } from "react-native";
+import { Check, X } from "lucide-react-native";
 import type { Field } from "../shared/contracts";
+import { font } from "./typography";
 import { Button, Copy, DockSpace, Group, Page, Title, ui, useTheme } from "./ui";
 
 type Anchor = ComponentRef<typeof View>;
@@ -38,7 +39,20 @@ export function EntryControl({ id, children }: { id: string; children: (field: R
   return children(useEntryField(id));
 }
 
-export function EntryTop({ title, close }: { title?: string; close?: () => void }) {
+export function EntryTop({ title, subtitle, close, closeLabel = "Close expense form" }: {
+  title?: string; subtitle?: string; close?: () => void; closeLabel?: string;
+}) {
+  const color = useTheme();
+  if (subtitle) return <View style={{ marginHorizontal: 20, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.line }}>
+    <View style={[ui.row, { minHeight: 54, paddingVertical: 3 }]}>
+      {close && <Button testID="entry-cancel" icon={X} accessibilityLabel={closeLabel} kind="text" onPress={close} />}
+      <View style={{ flex: 1, alignItems: "center" }}>
+        <Text style={[ui.label, font.semibold, { color: color.text }]}>{title}</Text>
+        <Text numberOfLines={1} style={[ui.small, { color: color.muted, fontSize: 12, lineHeight: 16 }]}>{subtitle}</Text>
+      </View>
+      {close && <View style={{ width: 44 }} />}
+    </View>
+  </View>;
   return <View style={{ paddingTop: 2, paddingHorizontal: 16 }}>
     <View style={[ui.row, { minHeight: 44 }]}>
       {close && <Button testID="entry-cancel" label="Cancel" kind="text" leading onPress={close} />}
@@ -48,10 +62,10 @@ export function EntryTop({ title, close }: { title?: string; close?: () => void 
   </View>;
 }
 
-export function EntryPage({ children, footer, fields, error, errorField = error?.field, heading, contextTitle, siteName, close }: {
+export function EntryPage({ children, footer, fields, error, errorField = error?.field, heading, contextTitle, contextSubtitle, siteName, close, closeLabel }: {
   children: ReactNode; footer: ReactNode; fields: readonly Field[];
   error?: { message: string; field?: string }; errorField?: string;
-  heading?: string; contextTitle?: string; siteName?: string; close?: () => void;
+  heading?: string; contextTitle?: string; contextSubtitle?: string; siteName?: string; close?: () => void; closeLabel?: string;
 }) {
   const anchors = useRef(new Map<string, Anchor>());
   const controls = useRef(new Map<string, Control>());
@@ -103,8 +117,9 @@ export function EntryPage({ children, footer, fields, error, errorField = error?
     return () => { cancelAnimationFrame(frame); shown?.remove(); };
   }, [error, errorField, reveal, textError]);
 
-  const page = <Page header={heading && <EntryTop title={contextTitle} close={close} />} footer={footer} scrollRef={scroll} scrollEventThrottle={16}
-    contentContainerStyle={heading ? { paddingTop: 0, gap: 12 } : undefined}
+  const page = <Page header={heading && <EntryTop title={contextTitle} subtitle={contextSubtitle} close={close} closeLabel={closeLabel} />}
+    footer={footer} scrollRef={scroll} scrollEventThrottle={16}
+    contentContainerStyle={heading ? { paddingTop: contextSubtitle ? 18 : 0, paddingHorizontal: contextSubtitle ? 20 : 16, gap: 12 } : undefined}
     onScroll={event => { viewport.current.offset = event.nativeEvent.contentOffset.y; }}
     onLayout={event => {
       viewport.current.height = event.nativeEvent.layout.height;
@@ -112,7 +127,7 @@ export function EntryPage({ children, footer, fields, error, errorField = error?
       if (target) reveal(target, target === errorField);
     }}>
     {heading && <View style={{ gap: 2 }}><Title>{heading}</Title>
-      {siteName && <Copy tone="muted">{siteName}</Copy>}
+      {siteName && !contextSubtitle && <Copy tone="muted">{siteName}</Copy>}
     </View>}
     {children}
   </Page>;
@@ -124,14 +139,17 @@ export function EntryPage({ children, footer, fields, error, errorField = error?
   </EntryNavigation.Provider>;
 }
 
-export function SavedFeedback() {
+export function SavedFeedback({ persistent = false }: { persistent?: boolean } = {}) {
   const color = useTheme();
   const [visible, setVisible] = useState(true);
   useEffect(() => {
+    if (persistent) return;
     const timer = setTimeout(() => setVisible(false), 4000);
     return () => clearTimeout(timer);
-  }, []);
-  return visible && <Group style={[ui.row, { padding: 10 }]}><View accessibilityLiveRegion="polite" style={ui.row}>
-    <Check size={16} color={color.active.text} /><Copy small>Entry saved.</Copy>
+  }, [persistent]);
+  return visible && <Group style={[ui.row, { padding: 10, borderRadius: 10, backgroundColor: color.active.background, borderColor: color.active.border }]}>
+    <View accessibilityLiveRegion="polite" style={ui.row}>
+    <Check aria-hidden size={16} color={color.active.text} />
+    <Text style={[ui.small, font.semibold, { color: color.active.text }]}>Entry saved.</Text>
   </View></Group>;
 }

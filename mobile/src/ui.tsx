@@ -42,7 +42,17 @@ export const useTheme = () => useContext(Theme);
 export const PageHeaderHeight = createContext(0);
 export const DockSpace = createContext(0);
 export const KeyboardShown = createContext(false);
-type RecordAction = { label: string; open: () => void; testID?: string };
+type RecordAction = { label: string; open: () => void; testID?: string; showLabel?: boolean };
+
+export function useKeyboardShown() {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", () => setShown(true));
+    const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setShown(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  return shown;
+}
 
 const NativeSettings = createContext({ reduceMotion: true, reduceTransparency: true });
 export const useReduceTransparency = () => useContext(NativeSettings).reduceTransparency;
@@ -128,27 +138,28 @@ export function Group({ children, style, raised = false }: { children: ReactNode
 
 export function Button({
   label, onPress, kind = "secondary", disabled = false, selected, accessibilityLabel, flex = false,
-  icon: Icon, trailingIcon: TrailingIcon, leading = false, subdued = false, compact = false, labelMinWidth, testID, ref, invalid, attendance, pill, expanded,
+  icon: Icon, trailingIcon: TrailingIcon, leading = false, subdued = false, compact = false, labelMinWidth, testID, ref, invalid, attendance, pill, expanded, segment, destructive,
 }: {
   label?: string; onPress: () => void; kind?: "primary" | "secondary" | "text"; disabled?: boolean;
   selected?: boolean; accessibilityLabel?: string; flex?: boolean; icon?: LucideIcon; trailingIcon?: LucideIcon;
   leading?: boolean; subdued?: boolean; compact?: boolean; testID?: string; ref?: Ref<ComponentRef<typeof View>>; invalid?: boolean;
-  attendance?: "present" | "absent"; labelMinWidth?: number; pill?: boolean; expanded?: boolean;
+  attendance?: "present" | "absent"; labelMinWidth?: number; pill?: boolean; expanded?: boolean; segment?: boolean; destructive?: boolean;
 }) {
   const color = useTheme();
   const [focused, setFocused] = useState(false);
   const mark = selected && attendance ? (attendance === "present" ? color.active : color.absent) : undefined;
-  const filled = !mark && (kind === "primary" || selected);
-  const ink = mark?.text ?? (filled ? color.actionText : subdued ? color.muted : color.text);
-  return <Pressable ref={ref} testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel}
+  const filled = !mark && !segment && (kind === "primary" || selected);
+  const fill = destructive ? "#8e3931" : color.action;
+  const ink = mark?.text ?? (filled ? destructive ? "#fff" : color.actionText : destructive ? color.error : subdued || segment && !selected ? color.muted : color.text);
+  return <Pressable ref={ref} testID={testID} accessibilityRole={segment ? "tab" : "button"} accessibilityLabel={accessibilityLabel}
     accessibilityState={{ disabled, selected, expanded }} disabled={disabled} onPress={onPress}
     onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
     style={({ pressed }) => [ui.touch, flex && ui.fill, pill && { borderRadius: 999 }, {
       justifyContent: leading ? "flex-start" : "center",
       paddingHorizontal: !label || (leading && kind === "text") ? 0 : compact ? 6 : 10,
       gap: compact ? 5 : 7,
-      backgroundColor: mark?.background ?? (filled ? color.action : pressed ? color.hover : kind === "text" ? "transparent" : color.surface),
-      borderColor: invalid ? color.error : focused ? color.focus : mark?.border ?? (filled ? color.action : kind === "text" ? "transparent" : color.frame),
+      backgroundColor: mark?.background ?? (filled ? fill : pressed ? color.hover : kind === "text" && !(segment && selected) ? "transparent" : color.surface),
+      borderColor: invalid ? color.error : focused ? color.focus : mark?.border ?? (filled ? fill : kind === "text" && !(segment && selected) ? "transparent" : color.frame),
       opacity: disabled ? 0.52 : pressed && filled ? 0.82 : 1,
     }]}>
     {Icon && <Icon size={label ? 18 : 19} strokeWidth={1.85} color={ink} />}
@@ -168,9 +179,10 @@ export function SearchInput({ value, change, placeholder, label, testID, floatin
   const chrome = useChrome();
   const [focused, setFocused] = useState(false);
   return <View style={[ui.row, floating && ui.floating, {
-    minWidth: 0, minHeight: 50, borderWidth: StyleSheet.hairlineWidth, borderRadius: floating ? 999 : 12, paddingLeft: floating ? 14 : 10,
-    borderColor: focused ? color.focus : floating ? (opaque ? color.frame : color.chromeEdge) : "transparent",
-    backgroundColor: floating ? (opaque ? color.surface : chrome.backgroundColor) : color.pale,
+    minWidth: 0, minHeight: opaque && !floating ? 48 : 50, borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: floating ? 999 : 12, paddingLeft: floating ? 14 : 10,
+    borderColor: focused ? color.focus : opaque ? color.frame : floating ? color.chromeEdge : "transparent",
+    backgroundColor: opaque ? color.surface : floating ? chrome.backgroundColor : color.pale,
   }]}>
     <Search size={19} color={color.subtle} />
     <TextInput testID={testID} accessibilityLabel={label ?? placeholder} value={value} onChangeText={change} placeholder={placeholder}
@@ -188,33 +200,38 @@ export function FieldLabel({ children, required }: { children: ReactNode; requir
   return <Text style={[ui.label, font.semibold, { color: color.text }]}>{children}{required && <Text style={{ color: color.subtle }}> *</Text>}</Text>;
 }
 
-export function FormActions({ cancel, save, saveAnother, label, busy, disabled, draft, dirty, error, errorShownAtField }: {
+export function FormActions({ cancel, save, saveAnother, label, busy, disabled, draft, dirty, error, errorShownAtField, keepRepeatVisible }: {
   cancel?: () => void; save: () => void; saveAnother?: () => void;
   label: string; busy: boolean; disabled?: boolean;
   draft: Pick<ReturnType<typeof useLocalDraft>, "savedLocally" | "storageWarning" | "pending">;
-  dirty: boolean; error?: string; errorShownAtField?: boolean;
+  dirty: boolean; error?: string; errorShownAtField?: boolean; keepRepeatVisible?: boolean;
 }) {
   const color = useTheme();
   const keyboard = useContext(KeyboardShown);
   const { savedLocally, storageWarning, pending } = draft;
   const showSaveError = error && !errorShownAtField;
-  const hasFeedback = storageWarning || pending && !busy || showSaveError;
+  const interrupted = !!pending && !busy;
   return <View style={{
     backgroundColor: color.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, gap: 4,
     paddingHorizontal: 16, paddingTop: 8, paddingBottom: 5,
   }}>
-    {dirty && !pending && !busy && <Copy small tone="muted">{savedLocally ? "Draft saved on this device" : "Unsaved draft"}</Copy>}
-    {hasFeedback ? <View accessibilityLiveRegion="polite">
-      {storageWarning && storageWarning !== error && <Copy tone="error">{storageWarning}</Copy>}
-      {pending && !busy && <Copy small tone="muted">The last save may have gone through. Tap Save to check and retry.</Copy>}
+    <View accessibilityLiveRegion="polite" style={{ gap: 5 }}>
+      {dirty && !pending && !busy && <Group style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 9, backgroundColor: color.soft }}>
+        <Copy small tone="muted">{savedLocally ? "Draft saved on this device" : "Unsaved draft"}</Copy>
+      </Group>}
+      {!!storageWarning && storageWarning !== error && <Copy tone="error">{storageWarning}</Copy>}
+      {interrupted && <Group style={{ gap: 3, padding: 10, borderRadius: 9, backgroundColor: color.overdue.background, borderColor: color.overdue.border }}>
+        <Text style={[ui.small, font.semibold, { color: color.overdue.text }]}>Save couldn’t be confirmed</Text>
+        <Text style={[ui.small, { color: color.overdue.text }]}>Check your connection, then tap {label} to check and retry.</Text>
+      </Group>}
       {showSaveError && <Copy tone="error">{error}</Copy>}
-    </View> : undefined}
+    </View>
     <View style={ui.row}>
       {cancel && <Button testID="entry-cancel" label="Cancel" kind="text" onPress={cancel} disabled={busy} />}
       <Button testID="entry-submit" label={busy ? "Saving…" : label} kind="primary" flex onPress={save}
         disabled={busy || disabled} />
     </View>
-    {saveAnother && !keyboard && <Button testID="entry-submit-another" label="Save and add another" kind="text" subdued
+    {saveAnother && (!keyboard || keepRepeatVisible) && <Button testID="entry-submit-another" label="Save and add another" kind="text" subdued
       onPress={saveAnother} disabled={busy || disabled} />}
   </View>;
 }
@@ -266,17 +283,19 @@ export function ReadFailure({ error, data, reload }: { error?: string; data: unk
   </View>;
 }
 
-function FloatingRecordButton({ label, open, testID = "register-add" }: RecordAction) {
+function FloatingRecordButton({ label, open, testID = "register-add", showLabel }: RecordAction) {
   const color = useTheme();
   const feedback = useSelectionFeedback();
   return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label}
     onPress={() => { Keyboard.dismiss(); feedback(); open(); }}
-    style={({ pressed }) => [ui.raised, {
-      width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center",
+    style={({ pressed }) => [ui.raised, ui.row, showLabel ? { minHeight: 48, paddingHorizontal: 16, paddingVertical: 9, flexShrink: 1 }
+      : { width: 52, height: 52 }, {
+      borderRadius: 26, justifyContent: "center",
       backgroundColor: color.action, opacity: pressed ? 0.8 : 1,
       borderWidth: StyleSheet.hairlineWidth, borderColor: color.action,
     }]}>
-    <Plus size={24} strokeWidth={1.75} color={color.actionText} />
+    <Plus aria-hidden size={showLabel ? 18 : 24} strokeWidth={1.75} color={color.actionText} />
+    {showLabel && <Text style={[ui.label, font.semibold, { color: color.actionText, flexShrink: 1 }]}>{label}</Text>}
   </Pressable>;
 }
 
@@ -292,7 +311,7 @@ export function Page({ children, scrollRef, header, footer, search, recordAction
     contentContainerStyle={scrollProps.contentContainerStyle}>
     {layout => <ScrollView {...scrollProps} ref={scrollRef} style={ui.fill}
       refreshControl={layout.refreshControl ?? scrollProps.refreshControl} contentContainerStyle={layout.contentContainerStyle}
-      keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">{children}</ScrollView>}
+      keyboardShouldPersistTaps="handled" keyboardDismissMode={scrollProps.keyboardDismissMode ?? "on-drag"}>{children}</ScrollView>}
   </PageLayout>;
 }
 
@@ -307,19 +326,16 @@ export function PageLayout({ children, header, footer, search, recordAction, pul
   const keyboard = useContext(KeyboardShown);
   const action = dock && !keyboard ? recordAction : undefined;
   const hasControls = !!(search || action);
-  const [controlsHeight, setControlsHeight] = useState(50);
-  const controlsBottom = dock + 12;
-  const clearance = hasControls ? controlsBottom + controlsHeight : dock;
   return <KeyboardAvoidingView style={[ui.fill, { backgroundColor: color.background }]}
     behavior="padding" keyboardVerticalOffset={top + headerHeight}>
-    <View style={ui.fill}>
+    <View style={[ui.fill, dock > 0 && { paddingBottom: dock + (hasControls || footer ? 12 : 0) }]}>
       {header}
       {children({
         refreshControl: pullRefresh ? refreshControl(pullRefresh, color) : undefined,
-        contentContainerStyle: [ui.body, contentContainerStyle, clearance > 0 && { paddingBottom: 18 + clearance }],
+        contentContainerStyle: [ui.body, contentContainerStyle],
       })}
-      {hasControls && <View pointerEvents="box-none" onLayout={event => setControlsHeight(event.nativeEvent.layout.height)}
-        style={[ui.row, ui.floatingInsets, { position: "absolute", bottom: controlsBottom, alignItems: "flex-end", justifyContent: "flex-end", gap: 12 }]}>
+      {hasControls && <View pointerEvents="box-none"
+        style={[ui.row, { marginHorizontal: 16, alignItems: "flex-end", justifyContent: "flex-end", gap: 12 }]}>
         {search && <View style={{ flex: 1, minWidth: 0 }}>{search}</View>}
         {action && <FloatingRecordButton {...action} />}
       </View>}
@@ -336,13 +352,14 @@ export function ScreenLayer({ hidden, children, keepVisible }: { hidden: boolean
 
 export const SiteContentReady = createContext(true);
 
-export function Sheet({ title, close, children, avoidKeyboard, footer, closeID = "sheet-close", visible = true, onDismiss }: {
-  title: string; close: () => void; children: ReactNode; avoidKeyboard?: boolean; footer?: ReactNode;
+export function Sheet({ title, context, prominent, close, children, avoidKeyboard, footer, closeID = "sheet-close", visible = true, onDismiss }: {
+  title: string; context?: ReactNode; prominent?: boolean; close: () => void; children: ReactNode; avoidKeyboard?: boolean; footer?: ReactNode;
   closeID?: string; visible?: boolean; onDismiss?: () => void;
 }) {
   const color = useTheme();
   const { reduceMotion } = useContext(NativeSettings);
   const authorized = useContext(SiteContentReady);
+  const largeTitle = prominent || !!context;
   const gesture = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_event, { dx, dy }) => dy > 9 && dy > Math.abs(dx) * 1.4,
     onPanResponderRelease: (_event, { dy, vy }) => { if (dy > 48 || (dy > 18 && vy > 0.9)) close(); },
@@ -354,8 +371,13 @@ export function Sheet({ title, close, children, avoidKeyboard, footer, closeID =
     <View {...gesture.panHandlers} aria-hidden style={{ height: 18, justifyContent: "center", alignItems: "center" }}>
       <View style={{ height: 4, width: 36, borderRadius: 2, backgroundColor: color.frame }} />
     </View>
-    <View style={ui.between}>
-      <View style={{ flex: 1 }}><Title small>{title}</Title></View>
+    <View style={[ui.between, largeTitle && { paddingTop: 4, paddingBottom: 6 }]}>
+      <View style={{ flex: 1 }}>
+        {largeTitle ? <>
+          <Text accessibilityRole="header" style={[font.bold, { fontSize: 24, lineHeight: 30, color: color.text }]}>{title}</Text>
+          {context}
+        </> : <Title small>{title}</Title>}
+      </View>
       <Button testID={closeID} icon={X} pill kind="text" accessibilityLabel="Close" onPress={close} />
     </View>
     <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"

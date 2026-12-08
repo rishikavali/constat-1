@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react";
 import {
-  Alert, AppState, BackHandler, Keyboard, Platform, StatusBar, TextInput, View, useColorScheme,
+  ActivityIndicator, Alert, AppState, BackHandler, Keyboard, Platform, StatusBar, TextInput, View, useColorScheme,
 } from "react-native";
-import { Eye, EyeOff } from "lucide-react-native";
+import { Building2, CircleAlert, Eye, EyeOff, LockKeyhole, type LucideIcon } from "lucide-react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import type { DailyActivity, JournalEntry, MachineryRegister, Metric, MetricGroup, Site, Startup, Workspace } from "./shared/contracts";
-import { Account, type Appearance } from "./src/account";
+import { Account, SignOutConfirmation, type Appearance } from "./src/account";
 import { Attendance } from "./src/attendance";
 import { apiUrl, errorMessage, local, MobileApi, RequestError, startupSiteKey, useResource } from "./src/client";
 import type { DraftActions, FormGuard } from "./src/draft";
@@ -14,6 +14,7 @@ import { DraftNotices, type DraftLaunch } from "./src/draft-notices";
 import { DraftStorage } from "./src/draft-storage";
 import { EntryTop } from "./src/entry-form";
 import { Machinery, type MachineryEntry } from "./src/machinery";
+import { isBuiltInMaterial } from "./src/materials";
 import { Brand } from "./src/brand";
 import { SiteJournal } from "./src/journal";
 import { DockBackdrop, RegisterDirectory, SectionTabs, SiteHeader, SitePicker, type Section } from "./src/navigation";
@@ -22,8 +23,8 @@ import { QuickRecord } from "./src/quick-record";
 import { ReferenceList } from "./src/reference-register";
 import { useSiteAccess } from "./src/site-access";
 import { Recording, type RecordingEntry } from "./src/recording";
-import { Button, Copy, DockSpace, Failure, FieldLabel, KeyboardShown, LoadingOutline, NativePreferences, Notice, Page, PageHeaderHeight, palettes,
-  ScreenLayer, Sheet, SiteContentReady, Theme, Title, ui, useTheme } from "./src/ui";
+import { Button, Copy, DockSpace, Failure, FieldLabel, Group, KeyboardShown, NativePreferences, Page, PageHeaderHeight, palettes,
+  ScreenLayer, Sheet, SiteContentReady, Theme, Title, ui, useKeyboardShown, useTheme } from "./src/ui";
 import { openWebsite, stagingWebsiteUrl } from "./src/website";
 import staging from "./staging.json";
 
@@ -48,6 +49,7 @@ const recoveryUrl = stagingWebsiteUrl("/forgot-password");
 
 function SignIn({ accept }: { accept: (token: string) => Promise<void> }) {
   const color = useTheme();
+  const keyboard = useKeyboardShown();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -55,66 +57,79 @@ function SignIn({ accept }: { accept: (token: string) => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
-  const inputStyle = [ui.input, { color: color.text, borderColor: color.line, backgroundColor: color.surface }];
+  const inputStyle = [ui.input, { color: color.text, borderColor: color.frame, minHeight: 52 }];
 
   async function signIn() {
     if (submitting.current) return;
-    if (!email.trim() || !password) {
-      setError("Enter your ConStat email address and password.");
+    const address = email.trim().toLowerCase();
+    if (!address || !password || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+      setError(!address || !password ? "Enter your ConStat email address and password." : "Enter a valid email address.");
       return;
     }
     submitting.current = true;
     setBusy(true);
     setError("");
+    Keyboard.dismiss();
     try {
       const { token } = await new MobileApi().request<{ token: string }>("/v1/session", {
-        method: "POST", body: { email: email.trim().toLowerCase(), password },
+        method: "POST", body: { email: address, password },
       });
       await accept(token);
     } catch (error) {
-      setError(errorMessage(error));
+      setError(error instanceof RequestError && error.status === 401 ? "Email or password is incorrect." : errorMessage(error));
     } finally {
       submitting.current = false;
       setBusy(false);
     }
   }
 
-  return <Page contentContainerStyle={{ justifyContent: "center", width: "100%", maxWidth: 480, alignSelf: "center", padding: 24, gap: 18 }}>
-    <Brand wordmarkOnly />
-    <View style={{ gap: 5 }}>
-      <Title>Sign in</Title>
-      <Copy tone="muted">Use your existing ConStat account.</Copy>
-    </View>
-    <View style={{ gap: 12 }}>
-      <View style={ui.stack}>
-        <FieldLabel>Email address</FieldLabel>
-        <TextInput testID="login-email" accessibilityLabel="Email address" value={email} onChangeText={setEmail} keyboardType="email-address"
-          placeholder="you@company.com" placeholderTextColor={color.muted} keyboardAppearance={color.mode === "dark" ? "dark" : "light"}
-          autoCapitalize="none" autoCorrect={false} autoComplete="email" editable={!busy}
-          returnKeyType="next" onSubmitEditing={() => passwordInput.current?.focus()} style={inputStyle} />
-      </View>
-      <View style={ui.stack}>
-        <FieldLabel>Password</FieldLabel>
-        <View>
-          <TextInput ref={passwordInput} testID="login-password" accessibilityLabel="Password" value={password} onChangeText={setPassword}
-            secureTextEntry={!showPassword} autoCapitalize="none" autoCorrect={false} spellCheck={false} autoComplete="current-password" editable={!busy}
-            keyboardAppearance={color.mode === "dark" ? "dark" : "light"}
-            returnKeyType="go" onSubmitEditing={() => void signIn()} style={[inputStyle, { paddingRight: 54 }]} />
-          <View style={{ position: "absolute", top: 0, bottom: 0, right: 1, justifyContent: "center" }}>
-            <Button testID="login-password-toggle" kind="text" subdued icon={showPassword ? EyeOff : Eye}
-              accessibilityLabel={showPassword ? "Hide password" : "Show password"} disabled={busy}
-              onPress={() => setShowPassword(value => !value)} />
+  const submit = <Button testID="login-submit" label={busy ? "Signing in…" : "Sign in"} kind="primary"
+    onPress={() => void signIn()} disabled={busy} />;
+  const alert = !!error && <View accessibilityRole="alert" accessibilityLiveRegion="polite"
+    style={[ui.card, ui.row, { padding: 12, borderRadius: 10, backgroundColor: color.absent.background, borderColor: color.absent.border }]}>
+    <CircleAlert size={16} aria-hidden color={color.absent.text} />
+    <View style={ui.fill}><Copy tone="error">{error}</Copy></View>
+  </View>;
+  return <Page keyboardDismissMode="none"
+    footer={keyboard && <View style={{ width: "100%", maxWidth: 480, alignSelf: "center", paddingHorizontal: 24, paddingBottom: 8, gap: 8 }}>
+      {alert}
+      {submit}
+    </View>}
+    contentContainerStyle={{ width: "100%", maxWidth: 480, alignSelf: "center", padding: 24, gap: 16 }}>
+    <View style={{ flexGrow: 1, justifyContent: "center", gap: 32 }}>
+      <Brand />
+      <Group style={{ padding: 16, gap: 14 }}>
+        <Title>Sign in</Title>
+        <View style={ui.stack}>
+          <FieldLabel>Email address</FieldLabel>
+          <TextInput testID="login-email" accessibilityLabel="Email address" value={email} onChangeText={setEmail} keyboardType="email-address"
+            placeholder="you@company.com" placeholderTextColor={color.muted} keyboardAppearance={color.mode === "dark" ? "dark" : "light"}
+            autoCapitalize="none" autoCorrect={false} autoComplete="email" editable={!busy}
+            returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passwordInput.current?.focus()} style={inputStyle} />
+        </View>
+        <View style={ui.stack}>
+          <FieldLabel>Password</FieldLabel>
+          <View>
+            <TextInput ref={passwordInput} testID="login-password" accessibilityLabel="Password" value={password} onChangeText={setPassword}
+              secureTextEntry={!showPassword} autoCapitalize="none" autoCorrect={false} spellCheck={false} autoComplete="current-password" editable={!busy}
+              placeholder="Enter your password" placeholderTextColor={color.muted}
+              keyboardAppearance={color.mode === "dark" ? "dark" : "light"}
+              returnKeyType="go" onSubmitEditing={() => void signIn()} style={[inputStyle, { paddingRight: 54 }]} />
+            <View style={{ position: "absolute", top: 0, bottom: 0, right: 1, justifyContent: "center" }}>
+              <Button testID="login-password-toggle" kind="text" subdued icon={showPassword ? EyeOff : Eye}
+                accessibilityLabel={showPassword ? "Hide password" : "Show password"} disabled={busy}
+                onPress={() => setShowPassword(value => !value)} />
+            </View>
           </View>
         </View>
         {recoveryUrl && <View style={{ alignSelf: "flex-end" }}>
-          <Button testID="login-forgot-password" label="Forgot password?" kind="text" subdued leading disabled={busy}
+          <Button testID="login-forgot-password" label="Forgot password?" kind="text" leading disabled={busy}
             onPress={() => { setShowPassword(false); Keyboard.dismiss(); openWebsite(recoveryUrl); }} />
         </View>}
-      </View>
-      {!!error && <View accessibilityLiveRegion="polite"><Copy tone="error">{error}</Copy></View>}
-      <Button testID="login-submit" label={busy ? "Signing in…" : "Sign in"} kind="primary" onPress={() => void signIn()} disabled={busy} />
+        {!keyboard && <>{alert}{submit}</>}
+      </Group>
     </View>
-    <View style={{ alignItems: "center" }}><Copy tone="muted" small>{apiUrl === staging.apiUrl ? "ConStat Staging" : "ConStat"}</Copy></View>
+    {!keyboard && <View style={{ alignItems: "center" }}><Copy tone="muted" small>{apiUrl === staging.apiUrl ? "ConStat Staging" : "ConStat"}</Copy></View>}
   </Page>;
 }
 
@@ -151,7 +166,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   const [headerHeight, setHeaderHeight] = useState(0);
   const [dockHeight, setDockHeight] = useState(64);
   const dockBackdrop = useRef<ComponentRef<typeof View>>(null);
-  const [keyboard, setKeyboard] = useState(false);
+  const keyboard = useKeyboardShown();
   const [attendanceEditing, setAttendanceEditing] = useState<BrowseTab>();
   const attendanceBack = useRef<Partial<Record<BrowseTab, (() => void) | null>>>({});
   const attendanceControls = useMemo(() => Object.fromEntries(browseTabs.map(tab => [tab, {
@@ -182,12 +197,6 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
       setDay(selected => selected === previous ? workspace.today : selected);
     }
   }, [access.ready, workspace.today]);
-
-  useEffect(() => {
-    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", () => setKeyboard(true));
-    const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setKeyboard(false));
-    return () => { show.remove(); hide.remove(); };
-  }, []);
 
   const onSite = section === "on-site" && !detail && !journal;
   const dailyError = useCallback((error: unknown) => {
@@ -251,7 +260,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     if (detail?.kind === "attendance") {
       const closeEditor = attendanceBack.current[section];
       if (closeEditor) { closeEditor(); return; }
-      if (route.attendanceHistory) { updateRoute(section, { detail: route.attendanceHistory }); return; }
+      if (route.attendanceHistory) { updateRoute(section, { ...route, detail: route.attendanceHistory, attendanceHistory: undefined }); return; }
     }
     if (detail?.kind === "records") {
       if (detail.entry) {
@@ -261,7 +270,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
         } });
         return;
       }
-      if (detail.fromAttendance) {
+      if (detail.fromAttendance || detail.metric === "attendance" && route.attendanceReturn) {
         updateRoute(section, { ...route, detail: route.attendanceReturn ?? { kind: "attendance" }, attendanceReturn: undefined });
         return;
       }
@@ -329,10 +338,15 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   const openMetric = (metric: Metric) => navigate(() => {
     const screen = metric.screen;
     if (screen === "reference") showRegister({ kind: "reference", metric }, "registers");
-    else if (screen === "records" || screen === "attendance") showRegister({ kind: "records", metric: metric.id, label: metric.name }, "registers");
+    else if (screen === "attendance" || metric.id === "attendance") showRegister({ kind: "attendance", date: day }, "registers");
+    else if (screen === "records") showRegister({ kind: "records", metric: metric.id, label: metric.name }, "registers");
     else if (screen !== "later") showRegister({ kind: screen }, "registers");
   });
   const reviewing = detail?.kind === "records" && !!detail.entry && !detail.entry.editing;
+  const centeredRegisterHeader = !!journal || detail?.kind === "attendance" || detail?.kind === "reference" && (["employees", "machinery"].includes(detail.metric.id) || detail.metric.id.startsWith("custom:")) ||
+    detail?.kind === "machinery-usage" || detail?.kind === "diesel" ||
+    detail?.kind === "records" && (["labour", "attendance", "work-log", "daily-work-notes", "stores", "issues"].includes(detail.metric) ||
+      detail.metric.startsWith("custom:") || isBuiltInMaterial(detail.metric));
 
   function renderRecording(tab: BrowseTab, route: BrowseRoute, register: RecordsRoute, visible: boolean) {
     if (!site) return null;
@@ -377,7 +391,9 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
           openRegisters={() => selectSection("registers")} quickRecord={canQuickRecord ? () => setQuick(true) : undefined}
           openRecord={(metric, initialWorkItem) => showRegister({ kind: "records", metric, initialDay: day, initialWorkItem }, tab)}
           startRecord={startRecord} />
-          : <Page><Title>On site</Title><Notice>No accessible sites. Ask your site administrator for access.</Notice></Page>
+          : <Page><Title>On site</Title><SiteStatus icon={Building2} title="No accessible sites">
+            <Copy tone="muted">Ask your site administrator to assign you a site. You can still open Account for profile and app details.</Copy>
+          </SiteStatus></Page>
           : <RegisterDirectory groups={groups ?? (site ? undefined : [])} loading={metricGroups.loading}
             error={metricGroups.error} reload={metricGroups.reload} pullRefresh={site ? { ...metricGroups, enabled: directory && access.ready } : undefined}
             openMetric={openMetric} accountId={workspace.profile.id} siteId={site?.id} visible={visible && directory} />}
@@ -393,6 +409,9 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
           onGuard={configured ? noGuard : setGuards[tab]} store={drafts} leave={navigate}
           restored={attendance.draft} recoveredSave={attendance.recoveredSave}
           {...attendanceControls[tab]} onSavedDay={rereadAttendance} startRecording={attendance.startRecording}
+          refresh={registerRevisions.attendance}
+          openHistory={tab === "registers" && !attendanceHistory ? () => navigate(() => updateRoute(tab, { ...route, attendanceReturn: attendance,
+            detail: { kind: "records", metric: "attendance", label: "Daily Attendance" } })) : undefined}
           openConfigured={(id, create) => updateRoute(tab, { ...route, attendanceReturn: attendance,
             detail: { kind: "records", metric: "attendance", fromAttendance: true, initialDay: attendanceDay, label: "Daily Attendance",
               entry: id || create ? { id, date: attendanceDay, metric: "attendance", editing: !!create } : undefined },
@@ -427,18 +446,21 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
         if (dx > 55 && Math.abs(event.nativeEvent.pageY - start.y) * 1.75 < dx) back();
       }}>
     {!editing && <View onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)}>
-      <SiteHeader site={site} choose={() => {
+      <SiteHeader site={access.ready ? site : undefined} loading={!access.ready} choose={() => {
         setSelectingSite(true);
         siteList.retry();
       }}
         back={detail || journal ? back : undefined} backLabel={browse ? section === "on-site" ? "On site" : "Registers" : undefined}
-        backID={reviewing ? "record-detail-close" : undefined}
+        centeredBack={centeredRegisterHeader} backID={reviewing && detail.metric !== "labour" ? "record-detail-close" : undefined}
         detailTitle={reviewing && detail.metric === "accounts" ? "Daily Expenses" : undefined} />
     </View>}
     <DockBackdrop ref={dockBackdrop} style={ui.fill}>
       {!access.ready && section !== "account" && <Page header={editing ? <EntryTop close={back} /> : undefined}>
         <Title>{editing ? "Unfinished entry" : section === "registers" ? "Registers" : "On site"}</Title>
-        {access.error ? <Failure message={access.error} retry={access.retry} /> : <LoadingOutline label="Checking site access…" />}
+        {access.error ? <SiteStatus icon={CircleAlert} title="Couldn’t check site access">
+          <Copy tone="muted">{access.error}</Copy>
+          <Button label="Try again" kind="primary" onPress={access.retry} />
+        </SiteStatus> : <SiteLoading label="Checking site access…" />}
       </Page>}
       {browseTabs.filter(tab => visited.includes(tab)).map(renderBrowse)}
       {visited.includes("account") && <ScreenLayer hidden={section !== "account"}><SiteContentReady.Provider value={section === "account"}>
@@ -448,22 +470,22 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     </DockBackdrop>
     {!editing && !keyboard && <View pointerEvents="box-none" onLayout={event => setDockHeight(event.nativeEvent.layout.height + 9)}
       style={[ui.floatingInsets, { position: "absolute", bottom: 9 }]}>
-      <SectionTabs active={section} select={selectSection} backdrop={access.ready || section === "account" ? dockBackdrop : undefined} />
+      <SectionTabs active={section} select={selectSection} disableRegisters={!site} backdrop={access.ready || section === "account" ? dockBackdrop : undefined} />
     </View>}
     {quick && site && canQuickRecord && <QuickRecord api={api} site={site} day={day} close={() => setQuick(false)} record={startRecord} />}
-    {selectingSite && <SitePicker current={site} sites={workspace.sites} close={() => setSelectingSite(false)} {...siteList}
+    {selectingSite && access.ready && <SitePicker current={site} sites={workspace.sites} close={() => setSelectingSite(false)} {...siteList}
       choose={option => {
         setSelectingSite(false);
         if (option.id !== site?.id) navigate(() => chooseSite(option.id));
       }} />}
-    {leaving && <Sheet title="Unfinished entry" close={keepEditing}>
+    {leaving && <Sheet title="Unfinished entry" prominent close={keepEditing}>
       <Copy tone="muted">Save a draft on this device to finish it later.</Copy>
       {leaving.error && <View accessibilityLiveRegion="polite"><Copy tone="error">{leaving.error}</Copy></View>}
       <Button testID="draft-save-and-leave" label={leaving.action === "save" ? "Saving draft…" : "Save draft and leave"}
         kind="primary" disabled={!!leaving.action} onPress={() => void leaveForm("save")} />
       <Button label="Keep editing" disabled={!!leaving.action} onPress={keepEditing} />
       <Button testID="draft-discard-and-leave" label={leaving.action === "discard" ? "Discarding…" : "Discard changes"}
-        kind="text" disabled={!!leaving.action} onPress={() => void leaveForm("discard")} />
+        kind="text" destructive disabled={!!leaving.action} onPress={() => void leaveForm("discard")} />
     </Sheet>}
   </View></KeyboardShown.Provider></DockSpace.Provider></PageHeaderHeight.Provider>;
 }
@@ -513,6 +535,7 @@ function SignedIn({ api, savedSite, ...account }: {
   appearance: Appearance; setAppearance: (value: Appearance) => void; signOut: (store?: DraftStorage) => void;
 }) {
   const [result, setResult] = useState<{ api: MobileApi; data?: Startup; error?: string }>();
+  const [knownProfile, setKnownProfile] = useState<{ api: MobileApi; profile: Startup["profile"] }>();
   const [attempt, setAttempt] = useState(0);
   const discoverSites = useRef(false);
   const siteUnavailable = useCallback(() => {
@@ -534,6 +557,7 @@ function SignedIn({ api, savedSite, ...account }: {
       if (data.site && data.activity) api.resources.prime(api.sitePath(data.site.id, "on-site", data.today), data.activity);
       if (data.sites) api.resources.prime("/v1/workspace", { profile: data.profile, today: data.today, sites: data.sites });
       void api.rememberDraftAccount(data.profile.id).catch(() => {});
+      setKnownProfile({ api, profile: data.profile });
       setResult({ api, data });
     })().catch(error => {
       if (!controller.signal.aborted) setResult({ api, error: errorMessage(error) });
@@ -544,25 +568,62 @@ function SignedIn({ api, savedSite, ...account }: {
   const ready = result?.api === api ? result : undefined;
   if (ready?.data) return <SiteSelection api={api} key={ready.data.profile.id} startup={ready.data}
     siteUnavailable={siteUnavailable} {...account} />;
-  return <StartupScreen label="Loading site activity…" error={ready?.error} retry={() => {
+  return <StartupScreen label="Loading site activity…" accessChanged={discoverSites.current} error={ready?.error}
+    account={knownProfile?.api === api ? { ...account, profile: knownProfile.profile, signOut: () => account.signOut() } : undefined} retry={() => {
     setResult(undefined);
     setAttempt(current => current + 1);
   }} signOut={() => account.signOut()} />;
 }
 
-function StartupScreen({ label, error, retry, signOut }: {
-  label: string; error?: string; retry?: () => void; signOut?: () => void;
+function SiteStatus({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
+  const color = useTheme();
+  return <Group style={{ padding: 14, gap: 10 }}>
+    <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: color.pale, alignItems: "center", justifyContent: "center" }}>
+      <Icon size={18} aria-hidden color={color.text} />
+    </View>
+    <Title small>{title}</Title>
+    {children}
+  </Group>;
+}
+
+function SiteLoading({ label }: { label: string }) {
+  const color = useTheme();
+  return <Group style={[ui.row, { padding: 14, gap: 10 }]}>
+    <ActivityIndicator aria-hidden color={color.text} />
+    <View style={ui.fill} accessibilityLiveRegion="polite"><FieldLabel>{label}</FieldLabel></View>
+  </Group>;
+}
+
+function StartupScreen({ label, error, retry, signOut, accessChanged, account }: {
+  label: string; error?: string; retry?: () => void; signOut?: () => void; accessChanged?: boolean;
+  account?: ComponentProps<typeof Account>;
 }) {
+  const [tab, setTab] = useState<Section>("on-site");
+  const [dockHeight, setDockHeight] = useState(64);
+  const color = useTheme();
+  const active = tab === "account" && account ? "account" : "on-site";
   return <View style={ui.fill}>
-    <SiteHeader loading />
-    <DockSpace.Provider value={64}><Page>
+    <SiteHeader loading={!accessChanged} />
+    <DockSpace.Provider value={dockHeight}>{active === "account" && account ? <Account {...account} /> : <Page>
       <Title>On site</Title>
-      {error && retry ? <>
-        <Failure message={error} retry={retry} />
+      {error && retry ? <SiteStatus icon={CircleAlert} title="Couldn’t load site activity">
+        <View accessibilityLiveRegion="polite"><Copy tone="muted">{error}</Copy></View>
+        <Button label="Try again" kind="primary" onPress={retry} />
         {signOut && <Button label="Sign out" kind="text" onPress={signOut} />}
-      </> : <LoadingOutline label={label} />}
-    </Page></DockSpace.Provider>
-    <View style={[ui.floatingInsets, { position: "absolute", bottom: 9 }]}><SectionTabs active="on-site" disabled /></View>
+      </SiteStatus> : accessChanged ? <SiteStatus icon={LockKeyhole} title="Site access changed">
+        <SiteLoading label="Checking available sites…" />
+      </SiteStatus> : <>
+        <SiteLoading label={label} />
+        {[0, 1].map(card => <Group key={card} style={{ padding: 14, gap: 12 }}>
+          {(["42%", "66%", "66%"] as const).map((width, index) => <View key={index} aria-hidden
+            style={{ width, height: 10, borderRadius: 4, backgroundColor: color.pale }} />)}
+        </Group>)}
+      </>}
+    </Page>}</DockSpace.Provider>
+    <View onLayout={event => setDockHeight(event.nativeEvent.layout.height + 9)}
+      style={[ui.floatingInsets, { position: "absolute", bottom: 9 }]}>
+      <SectionTabs active={active} disabled={!account} disableRegisters select={setTab} />
+    </View>
   </View>;
 }
 
@@ -572,6 +633,7 @@ function Root() {
   const [session, setSession] = useState<{ token: string; api: MobileApi } | null>();
   const [savedSite, setSavedSite] = useState<string | null>(null);
   const [storageError, setStorageError] = useState<"restore" | "clear">();
+  const [confirmation, setConfirmation] = useState<{ count: number; resolve: (confirm: boolean) => void }>();
   const currentToken = useRef<string | null>(null);
   const signingOut = useRef(false);
   const mode = appearance === "system" ? (systemTheme === "dark" ? "dark" : "light") : appearance;
@@ -609,6 +671,11 @@ function Root() {
     }
   }, [activateSession]);
   useEffect(() => { void Promise.resolve().then(restore); }, [restore]);
+  useEffect(() => {
+    if (session || !confirmation) return;
+    confirmation.resolve(false);
+    setConfirmation(undefined);
+  }, [session, confirmation]);
 
   async function signOut(store?: DraftStorage) {
     if (!session || signingOut.current) return;
@@ -628,12 +695,7 @@ function Root() {
         return;
       }
       if (currentToken.current !== token) return;
-      if (count > 0 && !await new Promise<boolean>(confirm => {
-        Alert.alert("Sign out?", `${count} unfinished ${count === 1 ? "draft" : "drafts"} will be removed from this device.`, [
-          { text: "Go back", style: "cancel", onPress: () => confirm(false) },
-          { text: "Sign out and remove drafts", style: "destructive", onPress: () => confirm(true) },
-        ], { cancelable: true, onDismiss: () => confirm(false) });
-      })) return;
+      if (count > 0 && !await new Promise<boolean>(resolve => setConfirmation({ count, resolve }))) return;
       if (currentToken.current !== token) return;
       try {
         await drafts?.clear();
@@ -648,6 +710,11 @@ function Root() {
     } finally {
       signingOut.current = false;
     }
+  }
+
+  function confirmSignOut(confirmed: boolean) {
+    setConfirmation(undefined);
+    confirmation?.resolve(confirmed);
   }
 
   return <Theme.Provider value={color}><SafeAreaView style={[ui.fill, { backgroundColor: color.background }]}>
@@ -672,6 +739,7 @@ function Root() {
         setSavedSite(null);
         activateSession(next);
       }} />}
+    {confirmation && <SignOutConfirmation count={confirmation.count} choose={confirmSignOut} />}
   </SafeAreaView></Theme.Provider>;
 }
 

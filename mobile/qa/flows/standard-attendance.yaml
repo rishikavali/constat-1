@@ -67,6 +67,8 @@ name: Standard attendance saves, reopens and corrects a fresh day
       SEARCH: Daily Attendance
       METRIC: attendance
 - tapOn:
+    id: date-previous
+- tapOn:
     id: register-row-${MAESTRO_SOUTH_ENGINEER}
 - assertVisible: Present
 - assertVisible: Gate check complete

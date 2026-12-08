@@ -20,16 +20,30 @@ name: Configured attendance saves and reopens marks and shift
     env:
       FIELD: status
       OPTION: Present
+- scrollUntilVisible:
+    element:
+      id: entry-field-qa_shift
+    direction: DOWN
+- tapOn:
+    id: entry-field-qa_shift
+- inputText: Morning
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: Done
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
 - runFlow:
     file: _fill-record-field.yaml
     env:
       FIELD: notes
       VALUE: Checked in at gate
-- runFlow:
-    file: _fill-record-field.yaml
-    env:
-      FIELD: qa_shift
-      VALUE: Morning
       KEYBOARD_SCREENSHOT: configured-attendance-keyboard
 - runFlow: _save-record.yaml
 - runFlow:
