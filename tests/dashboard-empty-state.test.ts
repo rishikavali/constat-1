@@ -166,7 +166,6 @@ describe("dashboard record-aware empty states", () => {
     expect(text(html)).toContain("Work done in selected periodNo work items yet.");
     expect(html).toContain('aria-label="Attendance not recorded">—');
     expect(html).toContain('aria-label="Labour count not recorded">—');
-    expect(text(html)).toContain("Recorded workforce—");
     expect(html).toContain('aria-label="No diesel entries in this period">—');
     expect(html).not.toContain('class="period-label"');
     expect(html).toContain('href="/attendance?');
@@ -267,7 +266,6 @@ describe("dashboard record-aware empty states", () => {
     ];
     const html = render();
     expect(text(html)).toContain("Labourers0");
-    expect(text(html)).toContain("Recorded workforce0");
     expect(html).toContain('aria-label="No diesel entries in this period">—');
     expect(text(html)).toContain("Employees present—");
     expect(text(html)).toContain("Labourers0");
@@ -284,15 +282,13 @@ describe("dashboard record-aware empty states", () => {
     expect(page).toContain("Employees absent1");
     expect(page).toContain("Labourers—");
     expect(render()).toContain('aria-label="Labour count not recorded">—');
-    expect(page).toContain("Recorded workforce0");
   });
-  it("uses the complete single-day label when attendance and labour are both saved", () => {
+  it("shows attendance and labour separately when both are saved", () => {
     const seed = createSeed(photo);
     store.db.attendance = [{ ...seed.attendance[0], date: today(), status: "Present" }];
     store.db.labour = [{ ...seed.labour[0], date: today(), count: 0 }];
     const page = text(render());
     expect(page).toContain("Labourers0");
-    expect(page).toContain("Recorded workforce1");
     expect(render()).not.toContain('aria-label="Labour count not recorded"');
   });
   it("keeps depleted stock at zero but omits materials with no transactions", () => {
@@ -334,7 +330,7 @@ describe("dashboard record-aware empty states", () => {
     expect(html).toContain('aria-label="No consumption entries">—');
     expect(html).not.toContain('aria-label="No receipt entries">—');
   });
-  it("displays a saved custom value of zero and names a configured metric without entries", () => {
+  it("omits additional totals even when a site tracks them", () => {
     const base = {
       id: "metric-zero",
       projectId: site,
@@ -378,77 +374,8 @@ describe("dashboard record-aware empty states", () => {
       })),
     }];
     const html = render();
-    expect(text(html)).toContain("Measured waste0 kg1 entry");
-    expect(text(html)).toContain("Concrete tests—No entries in this period.");
-  });
-  it("uses current custom placement and group visibility, restoring totals without changing history", () => {
-    const definition = {
-      id: "custom-visible", projectId: site,
-      createdAt: "2026-10-14T00:00:00Z", updatedAt: "2026-10-14T00:00:00Z",
-      name: "Measured output", description: "", dataType: "number" as const,
-      unit: "kg", showOnDashboard: true, status: "Active" as const,
-    };
-    store.db.customTrackingDefinitions = [definition];
-    store.db.customTrackingEntries = [{
-      ...definition, id: "recorded-zero", definitionId: definition.id,
-      date: today(), value: "0",
-    }];
-    const history = JSON.stringify(store.db.customTrackingEntries);
-    const definitions = JSON.stringify(store.db.customTrackingDefinitions);
-    const settings = {
-      ...siteTrackingWorkspace(store.db, site),
-      groups: [{ id: "custom-group", name: "Renamed group", description: "" }],
-      customItems: [{ definitionId: definition.id, group: "Materials", hidden: false }],
-      hiddenGroups: [] as string[], deletedGroups: [] as "Materials"[],
-    };
-    store.db.trackingWorkspaces = [settings];
-    const visible = () => expect(text(render())).toContain("Measured output0 kg1 entry");
-    const hidden = () => expect(text(render())).not.toContain("Measured output");
-    visible();
-    settings.customItems[0].hidden = true; hidden();
-    settings.customItems[0].hidden = false; visible();
-    settings.hiddenGroups = ["Materials"]; hidden();
-    settings.customItems[0].group = "custom-group"; visible();
-    settings.hiddenGroups.push("custom-group"); hidden();
-    settings.hiddenGroups = []; visible();
-    settings.customItems[0].group = "Materials";
-    settings.deletedGroups = ["Materials"]; hidden();
-    settings.deletedGroups = []; visible();
-    expect(JSON.stringify(store.db.customTrackingEntries)).toBe(history);
-    expect(JSON.stringify(store.db.customTrackingDefinitions)).toBe(definitions);
-  });
-  it("requires a visible placement, this site, Active status and an eligible dashboard total", () => {
-    const base = {
-      projectId: site, createdAt: "2026-10-14T00:00:00Z", updatedAt: "2026-10-14T00:00:00Z",
-      description: "", dataType: "number" as const, unit: "kg",
-      showOnDashboard: true, status: "Active" as const,
-    };
-    store.db.customTrackingDefinitions = [
-      { ...base, id: "unplaced", name: "Unplaced measurement" },
-      { ...base, id: "inactive", name: "Inactive measurement", status: "Inactive" },
-      { ...base, id: "no-total", name: "No dashboard measurement", showOnDashboard: false },
-      { ...base, id: "other-site", name: "Other site measurement", projectId: "another-site" },
-    ];
-    store.db.trackingWorkspaces = [{
-      ...siteTrackingWorkspace(store.db, site),
-      customItems: store.db.customTrackingDefinitions.filter((d) => d.id !== "unplaced")
-        .map((d) => ({ definitionId: d.id, group: "Materials", hidden: false })),
-    }];
-    const html = render();
-    for (const definition of store.db.customTrackingDefinitions)
-      expect(html).not.toContain(definition.name);
-    expect(html).not.toContain("Custom site metrics");
-  });
-  it("keeps recorded equipment non-use at zero", () => {
-    store.db.storeUsage = [
-      {
-        ...createSeed(photo).storeUsage[0],
-        date: today(),
-        used: "No",
-        quantity: null,
-      },
-    ];
-    expect(text(render())).toContain("Equipment usage0Items marked used");
+    for (const label of ["Other selected totals", "Measured waste", "Concrete tests", "Equipment usage", "Recorded workforce", "Steel consumed"])
+      expect(html).not.toContain(label);
   });
   it("keeps current open issues independent of the selected period and keeps populated calculations", () => {
     const seed = createSeed(photo);
@@ -459,12 +386,11 @@ describe("dashboard record-aware empty states", () => {
     const calculated = statistics(store.db, site, today(), today());
     const html = render();
     expect(text(html)).toContain(`Diesel cost${money(calculated.cost)}`);
-    expect(text(html)).toContain(`Recorded workforce${calculated.workforce}`);
     expect(text(html)).toContain("Currently open issues1");
     expect(html).not.toContain('class="chart"');
     expect(html).not.toContain('class="operations-overview"');
   });
-  it("shows one linked open-issue count and hides every repeated total after an intentionally empty selection", () => {
+  it("ignores an empty legacy selection for Site standing while keeping it for On site", () => {
     const seed = createSeed(photo);
     const base = seed.issues[0];
     store.db.issues = [
@@ -481,9 +407,9 @@ describe("dashboard record-aware empty states", () => {
     html = render();
     expect(html).toContain("No daily report items selected.");
     expect(html).not.toContain('href="/dashboard/totals?');
-    expect(html).not.toContain('href="/issues?');
-    expect(html).not.toContain('aria-label="Workforce and diesel totals"');
-    expect(html).not.toContain("Material inventory");
+    expect(html.match(/href="\/issues\?/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Workforce and diesel totals"');
+    expect(html).toContain("Material inventory");
     expect(html).not.toContain("Other selected totals");
     expect(html).not.toContain("Diesel trend");
   });

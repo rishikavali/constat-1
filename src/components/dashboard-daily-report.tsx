@@ -26,7 +26,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   totalsReady: boolean;
   totalsError: string;
   activity?: DailyReportActivity;
-  onRetry?: () => void;
+  onRetry: () => void;
   hasRegisters?: boolean;
   showRegisterActivity?: boolean;
 }) {
@@ -112,10 +112,8 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
     </header>
 
     {!totalsReady ? <div className="daily-report-section"><p className="hint" role={totalsError ? "alert" : "status"}>
-          {onRetry
-            ? totalsError || "Loading On site…"
-            : totalsError ? "Dashboard totals could not be loaded. Use Retry below." : "Loading Dashboard totals…"}</p>
-      {totalsError && onRetry && <Button type="button" variant="secondary" onClick={onRetry}>Retry</Button>}
+          {totalsError || "Loading On site…"}</p>
+      {totalsError && <Button type="button" variant="secondary" onClick={onRetry}>Retry</Button>}
     </div> : <>
     {(showPresent || showAbsent || showLabour || showWork || showMachinery) && <div className="daily-report-main">
     {(showPresent || showAbsent || showLabour) && <section className="daily-report-section" aria-labelledby="daily-report-workforce">

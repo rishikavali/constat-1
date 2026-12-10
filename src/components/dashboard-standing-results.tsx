@@ -2,15 +2,14 @@
 
 import { useMemo } from "react";
 import { useStore } from "./store";
-import { Stat, Button } from "./ui";
+import { Button } from "./ui";
 import { MaterialInventoryTable } from "./dashboard-inventory";
 import { withReportingPeriod } from "@/lib/reporting-period";
 import { useReportingPeriod } from "./reporting-period";
 import { configuredMaterialInventory } from "@/lib/versioned-tracking";
-import { customMetricSummaries } from "@/lib/custom-tracking";
-import { defaultMetricLabel, defaultMetricSummaries, materialMetricIds } from "@/lib/default-tracking";
+import { defaultMetricLabel, materialMetricIds } from "@/lib/default-tracking";
 import { dashboardPresence } from "@/lib/dashboard-presence";
-import { canonicalDashboardTotalId, type DashboardTotalOption } from "@/lib/dashboard-totals";
+import type { DashboardTotalOption } from "@/lib/dashboard-totals";
 import { visibleWorkItems } from "@/lib/work-item-selection";
 import { workspaceTrackingItems } from "@/lib/tracking-workspace";
 import { WorkValueTable } from "./work-value-table";
@@ -40,12 +39,10 @@ export function DashboardStandingResults({
   projectId,
   options,
   visibleTotalIds,
-  totalsReady,
 }: {
   projectId: string;
   options: DashboardTotalOption[];
   visibleTotalIds: Set<string>;
-  totalsReady: boolean;
 }) {
   const {
     db, role, mode, selection, cloudDomains, canViewWorkValues,
@@ -53,7 +50,7 @@ export function DashboardStandingResults({
   } = useStore();
   const machines = useSiteMachineRecords(projectId);
   const { from, to, period, outsideBoundary } = useReportingPeriod();
-  const show = (id: string) => totalsReady && visibleTotalIds.has(id);
+  const show = (id: string) => visibleTotalIds.has(id);
   const label = (id: string, fallback: string) => options.find(option => option.id === id)?.label ?? fallback;
   const reportHref = (href: string) => withReportingPeriod(href, { ...period, bounds: { from, to } });
   const allDatesHref = (href: string) => withReportingPeriod(href, { preset: "All time" });
@@ -94,15 +91,6 @@ export function DashboardStandingResults({
   const machineryTotals = useMemo(() => machineryOverviewRows([], machineryUsageTotals(db, projectId, from, to)), [db, projectId, from, to]);
   const machineryLabel = defaultMetricLabel(db, projectId, "daily-machinery-usage");
   const issueCount = operations.open + operations.inProgress;
-  const numericSummaries = useMemo(() => [
-    ...customMetricSummaries(db, projectId, from, to),
-    ...defaultMetricSummaries(db, projectId, from, to),
-  ], [db, projectId, from, to]);
-  const additionalSummaries = numericSummaries.filter(metric =>
-    canonicalDashboardTotalId(`summary:${metric.key}`) === `summary:${metric.key}` &&
-    show(`summary:${metric.key}`),
-  );
-  const selectedOtherFixed = ["workforce:absent", "workforce:combined", "operations:equipment", "operations:steel"].some(show);
 
   return <div className="dashboard-standing-results">
     {from && to && from > to && <p className="error-message">{outsideBoundary ? "This period is before this site's reporting start date." : "The start date must be before the end date."}</p>}
@@ -172,24 +160,6 @@ export function DashboardStandingResults({
           recordHref={materialRecordsHref} /> :
         <p className="hint">No material receipts or consumption entries yet.</p>}
       {materialsStatus === "ready" && <p className="hint">— means no entries of that type.</p>}
-    </SummarySection>}
-
-    {(selectedOtherFixed || additionalSummaries.length > 0) && <SummarySection className="dashboard-additional-totals" id="dashboard-additional-totals-title" label="Other selected totals">
-      <div className="stats-grid dashboard-stats">
-        {show("workforce:absent") && workforceStatus === "ready" && <Stat label={label("workforce:absent", "Employees absent")}
-          value={presence.attendance ? <>{number(s.absent)}{multi && <em> person-days</em>}</> : "—"} />}
-        {show("workforce:combined") && workforceStatus === "ready" && <Stat label={label("workforce:combined", "Recorded workforce")}
-          value={presence.attendance || presence.labour ? <>{number(s.workforce)}{multi && <em> person-days</em>}</> : "—"} />}
-        {show("operations:equipment") && materialsStatus === "ready" && <Stat label={label("operations:equipment", "Equipment usage")}
-          value={presence.equipment ? number(operations.used) : "—"}
-          detail={presence.equipment ? multi ? "Equipment-days marked used" : "Items marked used" : "No equipment usage recorded."} />}
-        {show("operations:steel") && materialsStatus === "ready" && <Stat label={label("operations:steel", "Steel consumed")}
-          value={presence.steel ? <>{number(operations.steel)} <em>tonnes</em></> : "—"} />}
-        {customStatus === "ready" && additionalSummaries.map(metric => <Stat key={metric.key} label={metric.label}
-          value={metric.count ? <>{number(metric.total)} {metric.unit && <em>{metric.unit}</em>}</> : "—"}
-          detail={metric.count ? `${metric.count} ${metric.count === 1 ? "entry" : "entries"} · selected period` : "No entries in this period."} />)}
-      </div>
-      {customStatus !== "ready" && additionalSummaries.length > 0 && <DomainFeedback domain="customTracking" label="Configured totals" status={customStatus} />}
     </SummarySection>}
 
   </div>;

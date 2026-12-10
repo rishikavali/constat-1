@@ -1004,9 +1004,6 @@ main {
 .stats-grid.four {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-.dashboard-stats {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
 .stat {
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -1860,9 +1857,6 @@ td.table-action-column .entry-window-notice {
   display: none;
 }
 @media (min-width: 1500px) {
-  .dashboard-stats {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
   .stat {
     padding: 18px 16px;
   }
@@ -2068,7 +2062,6 @@ td.table-action-column .entry-window-notice {
   .date-separator {
     display: none;
   }
-  .dashboard-stats,
   .stats-grid.four,
   .stats-grid.three {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2490,10 +2483,6 @@ td.table-action-column .entry-window-notice {
 .dashboard-recordline { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 18px; padding: 10px 1px; border-bottom: 1px solid var(--dashboard-line); font-size: 13px; }
 .dashboard-recordline strong { display: inline-flex; align-items: center; gap: 5px; font-weight: 625; font-variant-numeric: tabular-nums; }
 .dashboard-recordline:hover { text-decoration: underline; }
-.dashboard-additional-totals .stat { padding: 11px 12px; background: transparent; border-color: var(--border-strong); }
-.dashboard-additional-totals .stat :is(strong, small) { overflow-wrap: anywhere; }
-.dashboard-additional-totals .stat-label { margin-bottom: 4px; }
-.dashboard-additional-totals .stat strong { font-size: 19px; }
 .dashboard-standing-trends .charts-grid { margin-top: 0; }
 .dashboard-standing-trends .chart { height: 170px; }
 .dashboard-standing-trends .chart-panel:has(.dashboard-trend-single) { border: 0; background: transparent; padding: 0; }

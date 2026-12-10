@@ -1364,8 +1364,7 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
   margin-bottom: 12px;
 }
 .dashboard-page .dashboard-workforce-stats:not(:has(> :nth-child(4))),
-.dashboard-page .stock-stats:not(:has(> :nth-child(4))),
-.dashboard-page .dashboard-stats:not(:has(> :nth-child(6))) {
+.dashboard-page .stock-stats:not(:has(> :nth-child(4))) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
 }
 .dashboard-page .dashboard-diesel-stats:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
@@ -1422,7 +1421,6 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
 .dashboard-standing-results .dashboard-workforce-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .dashboard-standing-results .dashboard-diesel-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .dashboard-standing-results .dashboard-expense-stats { grid-template-columns: minmax(0, 1fr); }
-.dashboard-standing-results .dashboard-additional-totals .stats-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
 .dashboard-work-executed .numeric { text-align: right; }
 .dashboard-work-executed td { overflow-wrap: anywhere; }
 .dashboard-standing-empty { padding: 16px; color: var(--muted); font-size: 13px; }
@@ -1440,8 +1438,7 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
 :root[data-theme="dark"] .dashboard-comparison-track { background: #292b2e; }
 @media (max-width: 900px) {
   .dashboard-page .dashboard-workforce-stats:not(:has(> :nth-child(4))),
-  .dashboard-page .stock-stats:not(:has(> :nth-child(4))),
-  .dashboard-page .dashboard-stats:not(:has(> :nth-child(6))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-page .stock-stats:not(:has(> :nth-child(4))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-page .stats-grid:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
   .dashboard-page .dashboard-workforce-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-page .dashboard-primary-grid { grid-template-columns: 1fr; }

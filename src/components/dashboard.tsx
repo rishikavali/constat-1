@@ -4,7 +4,7 @@ import { Suspense, useMemo } from "react";
 import { Plus, Package } from "lucide-react";
 import { useStore } from "./store";
 import { DashboardStandingDateRange, DashboardStandingPeriodProvider, ReportingPeriodGate, useReportingPeriod } from "./reporting-period";
-import { Button, PageHeading } from "./ui";
+import { PageHeading } from "./ui";
 import { dashboardTotalOptions, type DashboardTotalOption } from "@/lib/dashboard-totals";
 import { visibleDashboardSectionIds } from "@/lib/dashboard-section-preferences";
 import { useDashboardTotalPreference } from "./dashboard-total-preference";
@@ -54,7 +54,7 @@ function DashboardSections({ projectId }: { projectId: string }) {
   const preference = useDashboardTotalPreference(projectId);
   const options = useMemo(() => dashboardTotalOptions(db, projectId, trackingViewMetricIds ?? trackingMetricIds), [db, projectId, trackingViewMetricIds, trackingMetricIds]);
   const dailyTotalIds = useMemo(() => visibleDashboardSectionIds(options, preference.record, "daily"), [options, preference.record]);
-  const standingTotalIds = useMemo(() => visibleDashboardSectionIds(options, preference.record, "standing"), [options, preference.record]);
+  const standingTotalIds = useMemo(() => visibleDashboardSectionIds(options, null, "standing"), [options]);
   const { date: reportDate, selectDate, actorId } = useDailyReportDay(projectId, "/dashboard");
   const demoProject = db.projects.find((project) => project.id === projectId);
   const demoCreatedAt = demoProject?.createdAt ? Date.parse(demoProject.createdAt) : NaN;
@@ -65,17 +65,17 @@ function DashboardSections({ projectId }: { projectId: string }) {
   return <div className="dashboard-page group-summary-page">
     <DashboardSiteSetup projectId={projectId} />
     <DashboardDailyReport projectId={projectId} date={reportDate} onDateChange={selectDate}
-      visibleTotalIds={dailyTotalIds} totalsReady={preference.ready} totalsError={preference.error} showRegisterActivity />
+      visibleTotalIds={dailyTotalIds} totalsReady={preference.ready} totalsError={preference.error}
+      onRetry={preference.retry} showRegisterActivity />
     <DashboardStandingPeriodProvider key={`${mode}:${actorId}:${projectId}`} actorId={actorId} projectId={projectId} mode={mode} demoStartDate={demoStartDate}>
-      <DashboardOverview projectId={projectId} options={options} visibleTotalIds={standingTotalIds} preference={preference} />
+      <DashboardOverview projectId={projectId} options={options} visibleTotalIds={standingTotalIds} />
     </DashboardStandingPeriodProvider>
   </div>;
 }
-function DashboardOverview({ projectId, options, visibleTotalIds, preference }: {
+function DashboardOverview({ projectId, options, visibleTotalIds }: {
   projectId: string;
   options: DashboardTotalOption[];
   visibleTotalIds: Set<string>;
-  preference: ReturnType<typeof useDashboardTotalPreference>;
 }) {
   const reporting = useReportingPeriod();
   return (
@@ -84,9 +84,7 @@ function DashboardOverview({ projectId, options, visibleTotalIds, preference }: 
         <PageHeading title="Site standing" hideIcon action={reporting.ready &&
           <div className="register-date-control"><DashboardStandingDateRange /></div>} />
       </header>
-      {preference.error && <div className="info-note" role="alert"><p>{preference.error}</p><Button type="button" variant="secondary" onClick={preference.retry}>Retry</Button></div>}
-      {!preference.ready && !preference.error && <p className="hint" role="status">Loading Dashboard totals…</p>}
-      <ReportingPeriodGate><DashboardStandingResults projectId={projectId} options={options} visibleTotalIds={preference.ready ? visibleTotalIds : new Set()} totalsReady={preference.ready} /></ReportingPeriodGate>
+      <ReportingPeriodGate><DashboardStandingResults projectId={projectId} options={options} visibleTotalIds={visibleTotalIds} /></ReportingPeriodGate>
     </div>
   );
 }

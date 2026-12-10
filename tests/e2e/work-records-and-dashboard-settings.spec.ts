@@ -8,22 +8,39 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL(/\/dashboard$/);
 });
 
-test("Dashboard totals use a saved settings page and Cancel discards a draft", async ({ page }) => {
-  const settings = "/dashboard/totals?section=standing";
+test("On site choices still save, while older Site standing choices redirect and no longer hide totals", async ({ page }) => {
+  const settings = "/dashboard/totals?section=daily";
+  const onSite = page.getByRole("region", { name: "On site", exact: true });
+  const standing = page.locator("#site-standing");
+  const dailyPresent = onSite.getByText("Employees present", { exact: true });
+  const standingPresent = standing.getByRole("link", { name: "Employees present" });
   await page.goto(settings);
   const choice = page.getByRole("checkbox", { name: /^Employees present\b/ });
   await expect(choice).toBeChecked();
   await choice.uncheck();
   await page.getByRole("link", { name: "Cancel" }).click();
-  await expect(page.locator(".dashboard-standing-results").getByRole("link", { name: /Employees present/ })).toBeVisible();
+  await expect(dailyPresent).toBeVisible();
   await page.goto(settings);
   await expect(choice).toBeChecked();
   await choice.uncheck();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page).toHaveURL(/\/dashboard#site-standing$/);
-  await page.reload();
-  await expect(page.getByRole("region", { name: "On site", exact: true }).getByText("Employees present", { exact: true })).toBeVisible();
-  await expect(page.locator(".dashboard-standing-results").getByRole("link", { name: /Employees present/ })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/dashboard#today-on-site-title$/);
+  await expect(dailyPresent).toHaveCount(0);
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find(key => key.startsWith("constat.dashboard-totals.v2:demo:"));
+    if (!key) throw new Error("Expected a saved Dashboard preference");
+    const preference = JSON.parse(localStorage.getItem(key)!);
+    preference.standingOffered = ["workforce:present", "operations:equipment"];
+    preference.standingSelected = ["operations:equipment"];
+    localStorage.setItem(key, JSON.stringify(preference));
+  });
+  for (const legacyUrl of ["/dashboard/totals?section=standing", "/dashboard/totals"]) {
+    await page.goto(legacyUrl);
+    await expect(page).toHaveURL(/\/dashboard#site-standing$/);
+    await expect(standingPresent).toBeVisible();
+    await expect(standing.getByText("Other selected totals")).toHaveCount(0);
+    await expect(dailyPresent).toHaveCount(0);
+  }
   await page.goto(settings);
   await expect(choice).not.toBeChecked();
 });
