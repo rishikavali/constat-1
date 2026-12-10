@@ -215,7 +215,10 @@ describe("dashboard record-aware empty states", () => {
 
     expect(text(workforce(currentDay))).toContain("Employees present—Employees absent—Labourers5Attendance not marked.");
     expect(text(workforce(earlier))).toContain("Employees present—Employees absent—Labourers0Attendance not marked.");
-    expect(workforce(noEntry)).toContain('<span>Labourers</span><strong aria-label="No labour count recorded">—</strong>');
+    expect(workforce(earlier)).toContain('aria-label="Labourers: 0"');
+    expect(workforce(noEntry)).toContain('aria-label="No labour count recorded">—</strong>');
+    expect(workforce(noEntry)).toContain("Record labour count");
+    expect(workforce(noEntry)).toContain(`record=new&amp;reportReturn=dashboard&amp;reportSite=${site}&amp;reportDate=${noEntry}`);
     expect(text(workforce(currentDay, secondSite))).toContain("Employees present—Employees absent—Labourers9Attendance not marked.");
 
     store.trackingViewMetricIds = ["attendance"];
@@ -224,6 +227,8 @@ describe("dashboard record-aware empty states", () => {
     store.trackingViewMetricIds = ["labour"];
     expect(text(workforce(currentDay))).toContain("Labourers5");
     expect(text(workforce(currentDay))).not.toContain("Attendance not marked.");
+    store.trackingMetricIds = [];
+    expect(workforce(noEntry)).not.toContain("Record labour count");
   });
   it("shows the daily machinery sheet for the selected site and date with permission-aware actions", () => {
     const usedDay = today();
@@ -288,10 +293,14 @@ describe("dashboard record-aware empty states", () => {
     const page = text(render());
     expect(page).toContain("Employees present0");
     expect(page).toContain("Employees absent1");
-    expect(page).toContain("Labourers—");
+    expect(page).toContain("LabourersRecord labour count—");
     expect(page).toContain("No labour count recorded.");
     expect(page).not.toContain("Attendance not marked.");
-    expect(render()).toContain('aria-label="Labour count not recorded">—');
+    const html = render();
+    expect(html).toContain('aria-label="Employees present: 0"');
+    expect(html).toContain("attendanceStatus=Present");
+    expect(html).toContain("attendanceStatus=Absent");
+    expect(html).toContain('aria-label="Labour count not recorded">—');
   });
   it("shows attendance and labour separately when both are saved", () => {
     const seed = createSeed(photo);
@@ -528,13 +537,14 @@ describe("dashboard record-aware empty states", () => {
     expect(render()).not.toContain('aria-label="Date range"');
     expect(text(render())).not.toContain("No work items yet.");
     store.db.labour = [{ ...createSeed(photo).labour[0], id: "today-record", projectId: site, date: today(), count: 7 }];
-    expect(render()).not.toContain('href="/labour?');
+    const standing = () => render().split('id="site-standing"')[1];
+    expect(standing()).not.toContain('href="/labour?');
     boundary.loading = false; boundary.error = "Verified site date unavailable";
     expect(render()).toContain('role="alert"');
     expect(text(render())).toContain("Retry date options");
-    expect(render()).not.toContain('href="/labour?');
+    expect(standing()).not.toContain('href="/labour?');
     boundary.ready = true; boundary.error = null;
-    expect(render()).toContain('href="/labour?');
+    expect(standing()).toContain('href="/labour?');
   });
   it("waits for scoped cloud reads before claiming the site is empty", () => {
     store.mode = "supabase";

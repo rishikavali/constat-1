@@ -1,15 +1,22 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { reportLinkedDate } from "@/lib/daily-report-navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { dashboardReportHref, reportLinkedDate } from "@/lib/daily-report-navigation";
 
 export function useReportEntryLink(projectId: string) {
   const params = useSearchParams();
+  const router = useRouter();
   const date = params.get("record") === "new" ? reportLinkedDate(params, projectId) : null;
-  return { date, dismiss: () => {
-    if (!date) return;
-    const url = new URL(window.location.href);
-    url.searchParams.delete("record");
-    window.history.replaceState(null, "", url);
-  } };
+  return {
+    date,
+    returnToDashboard: date && params.get("reportReturn") === "dashboard"
+      ? () => router.replace(dashboardReportHref(projectId, date)) : undefined,
+    dismiss: () => {
+      if (!date) return;
+      const url = new URL(window.location.href);
+      url.searchParams.delete("record");
+      url.searchParams.delete("reportReturn");
+      window.history.replaceState(null, "", url);
+    },
+  };
 }

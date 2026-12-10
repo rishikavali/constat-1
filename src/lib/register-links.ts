@@ -10,7 +10,7 @@ export function clearSiteRecordContext(params: URLSearchParams) {
     for (const name of ["period", "from", "to"]) params.delete(name);
   }
   for (const name of ["reportSite", "reportDate", "rangeFrom", "rangeTo", "machineId", "employeeId",
-    "itemId", "item", "material", "unit", "rate", "entry", "expense", "issue", "viewDate", "record", "registerActivity"]) {
+    "itemId", "item", "material", "unit", "rate", "entry", "expense", "issue", "viewDate", "attendanceStatus", "record", "reportReturn", "registerActivity"]) {
     params.delete(name);
   }
 }

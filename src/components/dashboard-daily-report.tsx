@@ -83,6 +83,16 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
     showLabour && report.labour === null ? "No labour count recorded." : "",
   ].filter(Boolean).join(" ");
   const createHref = (path: string) => dailyRecordHref(path, projectId, date, { record: "new" });
+  const attendanceHref = (status?: "Present" | "Absent") => dailyRecordHref("/attendance", projectId, date,
+    status ? { viewDate: date, attendanceStatus: status } : { viewDate: date });
+  const savedCount = (label: string, count: number | undefined, href: string, missing: string) => (
+    showRegisterActivity && count !== undefined
+      ? <Link className="daily-report-count-link daily-report-text-link" href={href} aria-label={`${label}: ${number(count)}`}>
+        <strong>{number(count)}</strong><ChevronRight size={14} aria-hidden="true" />
+      </Link>
+      : <strong aria-label={count === undefined ? missing : undefined}>{count === undefined ? "—" : number(count)}</strong>
+  );
+  const labourCount = savedCount("Labourers", report.labour ?? undefined, dailyRecordHref("/labour", projectId, date), "No labour count recorded");
   const machineryAction = report.hasMachinerySheet ?
     <Link className="daily-report-text-link" href={dailyRecordHref("/daily-machinery-usage", projectId, date, { viewDate: date })}>
       View usage sheet <ChevronRight size={14} aria-hidden="true" /></Link>
@@ -90,7 +100,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   const workWritable = visibleWorkItems(db, projectId, viewMetricIds).some(item => canRecord(item.id));
 
   const attendanceAction = showAttendance && workforceStatus === "ready" && (report.attendance
-    ? <Link className="daily-report-text-link" href={dailyRecordHref("/attendance", projectId, date, { viewDate: date })}>
+    ? <Link className="daily-report-text-link" href={attendanceHref()}>
       View attendance <ChevronRight size={14} aria-hidden="true" /></Link>
     : canRecord("attendance") && <Link className="daily-report-text-link" href={createHref("/attendance")}>Mark attendance</Link>);
   const diaryAction = workStatus === "ready" && (report.diary
@@ -155,9 +165,16 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
         </div>
         {workforceStatus !== "ready" ? domainMessage("workforce", workforceStatus, "Workforce") : <>
           <div className="daily-report-workforce-grid">
-            {showPresent && <div><span>Employees present</span><strong aria-label={report.attendance ? undefined : "No attendance recorded"}>{report.attendance ? number(report.attendance.present) : "—"}</strong></div>}
-            {showAbsent && <div><span>Employees absent</span><strong aria-label={report.attendance ? undefined : "No attendance recorded"}>{report.attendance ? number(report.attendance.absent) : "—"}</strong></div>}
-            {showLabour && <div><span>Labourers</span><strong aria-label={report.labour === null ? "No labour count recorded" : undefined}>{report.labour === null ? "—" : number(report.labour)}</strong></div>}
+            {showPresent && <div><span>Employees present</span>
+              {savedCount("Employees present", report.attendance?.present, attendanceHref("Present"), "No attendance recorded")}</div>}
+            {showAbsent && <div><span>Employees absent</span>
+              {savedCount("Employees absent", report.attendance?.absent, attendanceHref("Absent"), "No attendance recorded")}</div>}
+            {showLabour && <div><span>Labourers</span>
+              {showRegisterActivity && report.labour === null && canRecord("labour") ? <div className="daily-report-labour-action">
+                <Link className="daily-report-text-link" href={dailyRecordHref("/labour", projectId, date, { record: "new", reportReturn: "dashboard" })}>Record labour count</Link>
+                {labourCount}
+              </div> : labourCount}
+            </div>}
           </div>
           {showRegisterActivity && workforceNote && <p className="hint daily-report-workforce-note">{workforceNote}</p>}
           {!showRegisterActivity && attendanceAction}

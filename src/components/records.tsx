@@ -43,6 +43,8 @@ import { dieselAmount } from "@/lib/diesel-amount";
 import { DashboardStandingDateRange } from "./reporting-period";
 import { machineAddedInRange, machineRegisterValue, machineTypeField, siteMachineRecords } from "@/lib/machine-register";
 import { machineRegisterColumns, machineTypeColumn } from "./machine-register-columns";
+import { useReportEntryLink } from "./report-entry-link";
+import { useEntryWindow } from "./entry-edit-window";
 import { useSiteMachineRecords } from "./use-site-machine-records";
 type Kind = "machines" | "diesel" | "labour" | "transactions";
 type Row =
@@ -171,11 +173,16 @@ export function RecordsPage({
   steelOnly?: boolean;
   materialType?: MaterialType;
 }) {
-  const { db, repo, role, readOnly, deleteOperationalRecord } = useStore();
+  const { db, repo, role, readOnly, deleteOperationalRecord, trackingMetricIds } = useStore();
   const searchParams = useSearchParams();
   const workforceRegister = kind === "labour";
   const writable = !readOnly && canWrite(role, kind);
   const legacyOnly=useLegacyHistory();
+  const request = useReportEntryLink(projectId);
+  const canOpenLinkedLabour = workforceRegister && writable && !legacyOnly &&
+    (trackingMetricIds == null || trackingMetricIds.includes("labour"));
+  const linkedWindow = useEntryWindow(undefined, canOpenLinkedLabour && !!request.date);
+  const linkedLabourDate = request.date && canOpenLinkedLabour && !linkedWindow.isDateLocked(request.date) ? request.date : null;
   const [area, setArea] = useState("");
   const { search, setSearch, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId);
   const { from, to, outsideBoundary, minimumDate, period, setPeriod } = useReportingPeriod();
@@ -390,10 +397,10 @@ export function RecordsPage({
           </Button> : undefined
         }
       />
-      {editing && (
+      {(editing || linkedLabourDate) && (
         <RecordForm
           defaults={
-            steelOnly
+            linkedLabourDate ? { date: linkedLabourDate } : steelOnly
               ? { material: "Steel", type: "Consumed" }
               : materialType
                 ? { material: materialType }
@@ -409,9 +416,10 @@ export function RecordsPage({
           collection={kind}
           projectId={projectId}
           companyId={companyId}
-          record={editing === "new" ? undefined : editing}
+          record={editing === "new" ? undefined : editing ?? undefined}
           title={kind === "diesel" ? editing === "new" ? "Record diesel" : "Edit diesel entry" : `${editing === "new" ? "Add" : "Edit"} ${singular}`}
-          onClose={() => setEditing(null)}
+          onSaved={linkedLabourDate ? request.returnToDashboard : undefined}
+          onClose={() => { setEditing(null); if (linkedLabourDate) request.dismiss(); }}
         />
       )}
       {view && (

@@ -43,6 +43,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
   projectId,
   companyId,
   onClose,
+  onSaved,
   title,
   defaults = {},
   lockedFields = [],
@@ -52,6 +53,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
   projectId: string;
   companyId: string;
   onClose: () => void;
+  onSaved?: () => void;
   title: string;
   defaults?: FormValues;
   lockedFields?: string[];
@@ -239,7 +241,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
         schemas[collection].parse(payload(values)) as RecordFor<K>,
       );
       toast.success(record ? "Changes saved." : "Record added.");
-      onClose();
+      (onSaved ?? onClose)();
     } catch (e) {
       setSaveError(
         e instanceof Error ? e.message : "Could not save this record.",

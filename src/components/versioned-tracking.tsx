@@ -43,6 +43,7 @@ import { RegisterHeader, RegisterToolbar } from "./overview-header";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useReportEntryLink } from "./report-entry-link";
+import { reportLinkedDate } from "@/lib/daily-report-navigation";
 import { RecordAttachment } from "./record-attachment";
 import { DefaultTrackingFields } from "./default-tracking-fields";
 import { MaterialStockPreview } from "./material-stock-preview";
@@ -76,6 +77,7 @@ export function VersionedTrackingPage({
 }) {
   const searchParams = useSearchParams();
   const request = useReportEntryLink(projectId);
+  const linkedWindow = useEntryWindow(undefined, id === "labour" && !!request.date);
   const machineIdFilter = id === "diesel" ? searchParams.get("machineId") : null;
   const removeMachineFilter = () => replaceRegisterQuery(params => params.delete("machineId"));
   const detailParam = id === "issues" ? "issue" : id === "accounts" ? "expense" : "entry";
@@ -112,9 +114,8 @@ export function VersionedTrackingPage({
       machineFor(entry)?.name, machineFor(entry)?.type]
       .some(value => value?.toLowerCase().includes(search.trim().toLowerCase())))
     .toSorted((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
-  // The dedicated attendance view combines standard and configured marks for
-  // one employee, including the latest saved update for each date.
-  if (id === "attendance" && searchParams.get("employeeId")) return legacy;
+  // The day sheet and individual view combine standard and configured marks.
+  if (id === "attendance" && (searchParams.get("employeeId") || searchParams.get("viewDate"))) return legacy;
   if (oldRecord && detailParam !== "entry") return legacy;
   if (
     !flexibleTemplate(config) &&
@@ -126,6 +127,8 @@ export function VersionedTrackingPage({
     role,
     defaultTrackingCatalog[id].collection as Collection,
   ) && (trackingMetricIds === null || trackingMetricIds.includes(id));
+  const linkedDate = id === "attendance" || (id === "labour" && !linkedWindow.isDateLocked(request.date ?? undefined)) ? request.date : null;
+  const reportDay = id === "labour" && !request.date ? reportLinkedDate(searchParams, projectId) : null;
   const consequences = trackingConsequences(config);
   const stock = isMaterialMetric(id) ? recordedMaterialStock(db, projectId, id) : [];
   const addLabel = id === "labour" ? "Record labour count" : "Add entry";
@@ -234,7 +237,7 @@ export function VersionedTrackingPage({
             ))}
           </div>
         )}
-      <details className="tracking-removed">
+      <details className="tracking-removed" open={reportDay && old.some(row => "date" in row && row.date === reportDay) ? true : undefined}>
         <summary>
           Original workflow and historical records ({old.length})
         </summary>
@@ -248,13 +251,14 @@ export function VersionedTrackingPage({
           </TrackingDefinitionProvider>
         </LegacyHistoryProvider>
       </details>
-      {writable && (editing || id === "attendance" && request.date) && (
+      {writable && (editing || linkedDate) && (
         <VersionedEntryForm
           key={editing && editing !== "new" ? editing.id : "new"}
           id={id}
           projectId={projectId}
           record={editing && editing !== "new" ? editing : undefined}
-          initialDate={id === "attendance" ? request.date ?? undefined : undefined}
+          initialDate={linkedDate ?? undefined}
+          onSaved={id === "labour" && linkedDate ? request.returnToDashboard : undefined}
           onClose={() => { setEditing(null); request.dismiss(); }}
         />
       )}
@@ -321,6 +325,7 @@ export function VersionedEntryForm({
   title,
   employeeType,
   onClose,
+  onSaved,
 }: {
   id: DefaultMetricId;
   projectId: string;
@@ -329,6 +334,7 @@ export function VersionedEntryForm({
   title?: string;
   employeeType?: EmployeeType;
   onClose: () => void;
+  onSaved?: () => void;
 }) {
   const { db, saveOperationalRecord } = useStore();
   const machines = useSiteMachineRecords(id === "diesel" ? projectId : undefined);
@@ -355,7 +361,8 @@ export function VersionedEntryForm({
     [busyCount, setBusyCount] = useState(0),
     [entryId] = useState(() => record?.id ?? newId());
   const submitting = useRef(false);
-  const workDate = definition.parameters.some(p => p.id === "date" && p.dataType === "date") && values.date ? values.date : record?.date ?? businessDay();
+  const workDate = definition.parameters.some(p => p.id === "date" && p.dataType === "date") && values.date
+    ? values.date : record?.date ?? initialDate ?? businessDay();
   const machineId = values.machineId ?? "";
   const machine = id === "diesel" ? db.machines.find((row) => row.projectId === projectId && row.id === machineId) : undefined;
   const meterReadingField = definition.parameters.find((field) => field.id === "meterReading");
@@ -427,17 +434,12 @@ export function VersionedEntryForm({
         meterUnit: id === "diesel" ? meterUnit || undefined : undefined,
         definition,
         values: versionedEntryPayload(definition, values, !record),
-        date:
-          definition.parameters.some(
-            (p) => p.id === "date" && p.dataType === "date",
-          ) && values.date
-            ? values.date
-            : (record?.date ?? businessDay()),
+        date: workDate,
         createdAt: record?.createdAt ?? stamp,
         updatedAt: stamp,
       });
       toast.success("Record saved.");
-      onClose();
+      (onSaved ?? onClose)();
     } catch (e) {
       const failure = e instanceof Error ? e : new Error("Could not save entry.");
       const validation = materialLayout && /^Insufficient stock\b/i.test(failure.message)

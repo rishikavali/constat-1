@@ -29,6 +29,7 @@ import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-per
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useReportEntryLink } from "./report-entry-link";
 import { replaceRegisterQuery, useRegisterNavigation } from "./register-navigation";
+import { reportLinkedDate } from "@/lib/daily-report-navigation";
 type AttendanceTablePerson = Pick<AttendancePerson, "id" | "name" | "designation" | "employeeType"> & { unavailable?: boolean };
 
 function attendancePersonOrder(a: AttendancePerson, b: AttendancePerson) {
@@ -36,10 +37,11 @@ function attendancePersonOrder(a: AttendancePerson, b: AttendancePerson) {
     a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 }
 
-function AttendanceEmployeeTable({ people, attendance, notes }: {
+function AttendanceEmployeeTable({ people, attendance, notes, onView }: {
   people: AttendanceTablePerson[];
   attendance: (person: AttendanceTablePerson) => React.ReactNode;
   notes: (person: AttendanceTablePerson) => React.ReactNode;
+  onView?: (person: AttendanceTablePerson) => void;
 }) {
   return <div className="table-scroll attendance-employee-table-scroll" role="region" aria-label="Employee attendance" tabIndex={0}>
     <table className="workspace-table attendance-employee-table">
@@ -47,7 +49,8 @@ function AttendanceEmployeeTable({ people, attendance, notes }: {
         <th key={label} scope="col">{label}</th>)}</tr></thead>
       <tbody>{people.map((person, index) => <tr key={person.id}>
         <td data-table-column="serial">{index + 1}</td>
-        <th scope="row">{person.name}</th>
+        <th scope="row">{onView ? <button type="button" className="text-link"
+          aria-label={`View attendance for ${person.name}`} onClick={() => onView(person)}>{person.name}</button> : person.name}</th>
         <td>{person.designation || "—"}</td>
         <td className="table-secondary">{person.unavailable ? "Unavailable" :
           employeeTypeOf(person) === "Technical" ? "Technical" : "Non-technical"}</td>
@@ -62,7 +65,11 @@ export function AttendancePage({ projectId }: { projectId: string }) {
   const searchParams = useSearchParams();
   const employeeId = searchParams.get("employeeId") ?? "";
   const request = useReportEntryLink(projectId);
-  const { search, setSearch, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId, "viewDate");
+  const { search, setSearch, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId, "viewDate", ["attendanceStatus"]);
+  const requestedStatus = searchParams.get("attendanceStatus");
+  const attendanceStatus = !employeeId && detailId && detailId === reportLinkedDate(searchParams, projectId) &&
+    (requestedStatus === "Present" || requestedStatus === "Absent") ? requestedStatus : null;
+  const [inspecting, setInspecting] = useState<{ person: AttendanceTablePerson; date: string } | null>(null);
   const [markDate, setDate] = useState(request.date ?? businessDay());
   const [markOpen, setMarkOpen] = useState(false);
   const [openedDate, setOpenedDate] = useState(markDate);
@@ -77,9 +84,9 @@ export function AttendancePage({ projectId }: { projectId: string }) {
   const rosterError = roster.error;
   const people: AttendancePerson[] = needsRoster
     ? roster.people
-    : (employeeId ? projectVersionedEntries(db).employees : db.employees).filter(employee => employee.projectId === projectId);
+    : (employeeId || detailId ? projectVersionedEntries(db).employees : db.employees).filter(employee => employee.projectId === projectId);
   const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
-  const attendanceRecords = employeeId
+  const attendanceRecords = employeeId || detailId
     ? savedAttendanceMarks(db, projectId, "", "").entries
     : db.attendance;
   const filteredPerson = employeeId ? people.find(person => person.id === employeeId) : undefined;
@@ -181,11 +188,21 @@ export function AttendancePage({ projectId }: { projectId: string }) {
         />
       </div>
       {mode === "view" && (rosterLoading ? <p role="status">Loading attendance details…</p> : rosterError ? <p role="alert">Attendance details could not be loaded: {rosterError} <Button variant="secondary" onClick={roster.retry}>Retry</Button></p> : <>
-        <AttendanceDayView projectId={projectId} date={date} entries={selected} people={people}
-          rosterKnown={fullRoster && date === businessDay()} />
+        {attendanceStatus && <div className="attendance-employee-filter">
+          <span role="status">Attendance: <strong>{attendanceStatus}</strong></span>
+          <button type="button" className="text-link" onClick={() => replaceRegisterQuery(params => params.delete("attendanceStatus"))}>Show full attendance</button>
+        </div>}
+        <AttendanceDayView projectId={projectId} date={date}
+          entries={attendanceStatus ? selected.filter(entry => entry.status === attendanceStatus) : selected} people={people}
+          rosterKnown={!attendanceStatus && fullRoster && date === businessDay()} statusFilter={attendanceStatus}
+          onView={attendanceStatus ? person => setInspecting({ person, date }) : undefined} />
         <RecordViewActions record={{ date }} onClose={closeDetail}
           onEdit={canEdit ? () => openMark(date) : undefined} />
       </>)}
+      {mode === "view" && attendanceStatus && inspecting?.date === date && <IndividualAttendanceRecord
+        key={inspecting.person.id} date={date} employeeName={inspecting.person.name}
+        entry={selected.find(entry => entry.employeeId === inspecting.person.id)} editable={canEdit}
+        onClose={() => setInspecting(null)} />}
       {individualDate && employeeId && validEmployee && <IndividualAttendanceRecord
         key={`${projectId}:${employeeId}:${individualDate}`}
         date={individualDate} employeeName={employeeName} entry={individualMark} editable={canEdit}
@@ -298,7 +315,10 @@ function IndividualAttendanceRecord({ date, employeeName, entry, editable, onClo
   </Modal>;
 }
 
-function AttendanceDayView({projectId,date,entries,people,rosterKnown}:{projectId:string;date:string;entries:TechnicalAttendance[];people:AttendancePerson[];rosterKnown:boolean}) {
+function AttendanceDayView({ projectId, date, entries, people, rosterKnown, statusFilter, onView }: {
+  projectId: string; date: string; entries: TechnicalAttendance[]; people: AttendancePerson[]; rosterKnown: boolean;
+  statusFilter?: "Present" | "Absent" | null; onView?: (person: AttendanceTablePerson) => void;
+}) {
   const { db } = useStore();
   const marks = new Map(entries.map(entry => [entry.employeeId, entry]));
   const knownPeople = people.filter(person => marks.has(person.id) || (rosterKnown && person.status === "Active"))
@@ -312,12 +332,13 @@ function AttendanceDayView({projectId,date,entries,people,rosterKnown}:{projectI
   const config = defaultMetricConfiguration(db, projectId, "attendance");
   return <div className="panel attendance-day-view">
     <h2>{displayDate(date)}</h2>
-    <dl className="attendance-view-summary">
+    {!statusFilter && <dl className="attendance-view-summary">
       <div><dt>Employees</dt><dd>{employees.length}</dd></div><div><dt>Present</dt><dd>{present}</dd></div>
       <div><dt>Absent</dt><dd>{absent}</dd></div>
       {rosterKnown && <div><dt>Not marked</dt><dd>{employees.length - entries.length}</dd></div>}
-    </dl>
-    <AttendanceEmployeeTable people={employees} attendance={person => <Badge>{marks.get(person.id)?.status ?? "Not marked"}</Badge>}
+    </dl>}
+    {statusFilter && !employees.length ? <p className="hint" role="status">No employees marked {statusFilter.toLowerCase()}.</p> :
+    <AttendanceEmployeeTable people={employees} onView={onView} attendance={person => <Badge>{marks.get(person.id)?.status ?? "Not marked"}</Badge>}
       notes={person => {
         const entry = marks.get(person.id);
         const fields = entry ? defaultExtraParameters(recordDefinition(entry, config)) : [];
@@ -328,7 +349,7 @@ function AttendanceDayView({projectId,date,entries,people,rosterKnown}:{projectI
               <dd>{defaultTrackingValue(entry?.trackingValues?.[field.id], field.dataType, "")}</dd></div>
           )}</dl>}
         </>;
-      }} />
+      }} />}
   </div>;
 }
 type DailyAttendanceProps = {
