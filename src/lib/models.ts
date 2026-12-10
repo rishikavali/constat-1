@@ -51,6 +51,7 @@ export const projectSchema = z.object({
   description: optional,
   // Legacy dates are retained on old records; new sites await verified payment.
   startDate: z.union([daySchema, z.literal("")]).default(""),
+  legacyMaterialDefaults: z.boolean().optional(),
   status: z.enum(["Active", "On Hold", "Completed"]),
 });
 export const machineSchema = z.object({

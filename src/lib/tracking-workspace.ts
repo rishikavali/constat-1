@@ -329,9 +329,21 @@ export function configuredDefaultItems(settings: TrackingWorkspace) {
       description: override?.description ?? "" };
   });
 }
+export const legacyMaterialIds = ["steel", "cement", "fine-aggregate", "coarse-aggregate"] as const;
+export function isLegacyMaterial(id: string): id is typeof legacyMaterialIds[number] {
+  return legacyMaterialIds.some(material => material === id);
+}
+export function siteUsesLegacyMaterials(db: Database, projectId: string) {
+  // Older local backups and sites loaded before the migration have no flag.
+  return db.projects.find(project => project.id === projectId)?.legacyMaterialDefaults !== false;
+}
+export function siteDefaultItems(db: Database, projectId: string, settings = siteTrackingWorkspace(db, projectId)) {
+  const legacyMaterials = siteUsesLegacyMaterials(db, projectId);
+  return configuredDefaultItems(settings).filter(item => legacyMaterials || !isLegacyMaterial(item.id));
+}
 export function workspaceTrackingItems(db: Database, projectId: string) {
   const settings = siteTrackingWorkspace(db, projectId);
-  const builtins = configuredDefaultItems(settings).filter(
+  const builtins = siteDefaultItems(db, projectId, settings).filter(
     (item) =>
       !("retired" in item) &&
       !("legacyOnly" in item) &&
@@ -496,7 +508,7 @@ export function trackingDefaultsResetPlan(db: Database, projectId: string) {
       action: (settings.deletedGroups ?? []).includes(id) ? "Add" as const : "Restore" as const,
       kind: "group" as const,
     })),
-    ...configuredDefaultItems(settings)
+    ...siteDefaultItems(db, projectId, settings)
       .filter(item => !("retired" in item) && !("legacyOnly" in item))
       .filter(item => (!activeBuiltin(settings, currentGroups, item.id) || customGroupIds.has(item.group)) &&
         activeBuiltin(restored, nextGroups, item.id))

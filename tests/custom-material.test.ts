@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { createSeed } from "@/lib/seed";
 import { Repository } from "@/lib/repository";
 import { customMetricSnapshot, type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/custom-tracking";
-import { customMaterialStock, isCustomMaterial } from "@/lib/custom-material";
+import { customMaterialStock, isCustomMaterial, siteMaterials } from "@/lib/custom-material";
 import { siteTrackingWorkspace } from "@/lib/tracking-workspace";
+import { siteMaterialInventory } from "@/lib/versioned-tracking";
+import { siteSetupProgress } from "@/lib/site-setup";
 import { visibleTrackingGroups } from "@/lib/tracking-group-navigation";
 import { groupMetricStatistics, materialClosingStock } from "@/lib/tracking-group-statistics";
 
@@ -28,6 +30,36 @@ const entry = (id: string, type: string, quantity: string, date: string): Custom
 });
 
 describe("site-created material tracking", () => {
+  it("requires an active material for new sites with Materials enabled and respects grants and saved units", () => {
+    const db = createSeed("");
+    const fresh = "new-site";
+    db.projects.push({ ...db.projects[0], id: fresh, legacyMaterialDefaults: false });
+    expect(siteMaterials(db, site, null).map(row => row.item.id)).toEqual(["steel", "cement", "fine-aggregate", "coarse-aggregate"]);
+    expect(siteMaterials(db, fresh, null)).toEqual([]);
+    const missing = () => siteSetupProgress(db, fresh, []).missingLists.map(list => list.label);
+    expect(missing()).toContain("Materials");
+    const steel = { ...material, id: "steel-rods", name: "25mm Steel", projectId: fresh,
+      parameters: material.parameters!.map(field => field.id === "quantity" ? { ...field, unit: "rods" } : field) };
+    db.trackingWorkspaces.push({ ...siteTrackingWorkspace(db, fresh), customItems: [{ definitionId: steel.id, group: "Materials" }] });
+    db.customTrackingDefinitions.push({ ...steel, status: "Inactive" });
+    expect(missing()).toContain("Materials");
+    db.customTrackingDefinitions = [steel];
+    expect(missing()).not.toContain("Materials");
+    expect(siteMaterials(db, fresh, ["cement"])).toEqual([]);
+    const rows = () => siteMaterialInventory(db, fresh, siteMaterials(db, fresh, ["custom:steel-rods"]));
+    expect(rows()).toEqual([expect.objectContaining({ metricId: "custom:steel-rods", label: "25mm Steel", unit: "rods", available: 0 })]);
+    const snapshot = customMetricSnapshot(steel);
+    db.customTrackingEntries.push(
+      { ...entry("rod-receipt", "Received", "8", "2026-11-17"), projectId: fresh, definitionId: steel.id, definition: snapshot },
+      { ...entry("rod-use", "Consumed", "3", "2026-11-18"), projectId: fresh, definitionId: steel.id, definition: snapshot },
+      { ...entry("different-site", "Received", "15", "2026-11-18"), definitionId: steel.id, definition: snapshot },
+    );
+    expect(rows()).toEqual([expect.objectContaining({ received: 8, consumed: 3, available: 5, unit: "rods" })]);
+    db.trackingWorkspaces[db.trackingWorkspaces.length - 1].hiddenGroups = ["Materials"];
+    expect(missing()).not.toContain("Materials");
+    expect(rows()).toEqual([]);
+  });
+
   it("uses prior movements for closing stock, keeping historical units and zero balances separate", () => {
     const db = createSeed("data:image/png;base64,test");
     db.customTrackingDefinitions.push(material);

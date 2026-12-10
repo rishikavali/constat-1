@@ -1,6 +1,8 @@
 import type { Database } from "./models";
 import { customEntryDefinition, entryParameterValues, type CustomTrackingDefinition, type CustomTrackingEntry } from "./custom-tracking";
-import { siteTrackingWorkspace } from "./tracking-workspace";
+import { defaultMetricConfiguration } from "./default-tracking";
+import { permittedTrackingItems } from "./tracking-access";
+import { isLegacyMaterial, siteTrackingWorkspace, workspaceTrackingItems, type legacyMaterialIds } from "./tracking-workspace";
 
 /** A material is a site tracker with receipt/consumption fields, not a global catalog item. */
 export function isCustomMaterial(db: Database, definition: CustomTrackingDefinition) {
@@ -12,6 +14,29 @@ export function isCustomMaterial(db: Database, definition: CustomTrackingDefinit
     fields.some(field => field.id === "supplier" && field.dataType === "text") &&
     fields.some(field => field.id === "reference" && field.dataType === "text") &&
     fields.some(field => field.id === "notes" && field.dataType === "text");
+}
+
+type SiteMaterial = {
+  item: ReturnType<typeof workspaceTrackingItems>[number];
+  unit: string;
+} & ({ legacyId: typeof legacyMaterialIds[number]; definition?: never } |
+  { definition: CustomTrackingDefinition; legacyId?: never });
+
+export function siteMaterials(db: Database, projectId: string, viewIds: readonly string[] | null): SiteMaterial[] {
+  const definitions = new Map(db.customTrackingDefinitions.filter(row => row.projectId === projectId).map(row => [`custom:${row.id}`, row]));
+  return permittedTrackingItems(workspaceTrackingItems(db, projectId), viewIds).flatMap((item): SiteMaterial[] => {
+    if (item.group !== "Materials") return [];
+    if (isLegacyMaterial(item.id)) {
+      const fields = defaultMetricConfiguration(db, projectId, item.id).parameters;
+      const quantity = fields.find(field => field.id === "quantity" && field.dataType === "number");
+      return quantity && fields.some(field => field.id === "type" && field.dataType === "text")
+        ? [{ item, unit: quantity.unit, legacyId: item.id }] : [];
+    }
+    const definition = definitions.get(item.id);
+    const quantity = definition?.parameters?.find(field => field.id === "quantity" && field.dataType === "number");
+    return definition?.status === "Active" && quantity && isCustomMaterial(db, definition)
+      ? [{ item, unit: quantity.unit, definition }] : [];
+  });
 }
 
 export function materialEntryUnit(entry: CustomTrackingEntry, current: CustomTrackingDefinition) {

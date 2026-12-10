@@ -1,8 +1,9 @@
 import type { Database } from "./models";
+import { siteMaterials } from "./custom-material";
 import { siteMachineRecords } from "./machine-register";
 import { linkedActivitySourceLists } from "./linked-metric";
 import { hasActivitySummary } from "./tracking-group-navigation";
-import { workspaceTrackingItems } from "./tracking-workspace";
+import { siteTrackingWorkspace, siteUsesLegacyMaterials, workspaceTrackingGroups, workspaceTrackingItems } from "./tracking-workspace";
 import { visibleWorkItems } from "./work-item-selection";
 import { expandWorkSheetGrant, WHOLE_WORK_SHEET } from "./whole-work-sheet-access";
 
@@ -19,6 +20,13 @@ export function siteSetupProgress(db: Database, projectId: string, employeeGrant
       definition.projectId === projectId && definition.id === id.slice(7) && definition.status === "Active");
   }));
   const missingLists = [
+    {
+      needed: !siteUsesLegacyMaterials(db, projectId) &&
+        workspaceTrackingGroups(siteTrackingWorkspace(db, projectId)).some(group => group.id === "Materials" && !group.hidden),
+      ready: siteMaterials(db, projectId, null).length > 0,
+      label: "Materials",
+      href: "/tracking-groups/Materials",
+    },
     {
       needed: enabled.has("daily-machinery-usage") || enabled.has("diesel"),
       ready: [...siteMachineRecords(db, projectId, null).values()].some(machine => machine.values.status === "Active"),

@@ -100,8 +100,12 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
       companyId,
       ...(defaultMetricForRecord(collection,values)?{trackingValues}:{}),
     };
-    if (collection === "projects")
-      Object.assign(data, projectEntryPayload(data, record as Project | undefined));
+    if (collection === "projects") {
+      const previous = record as Project | undefined;
+      Object.assign(data, projectEntryPayload(data, previous), {
+        legacyMaterialDefaults: previous ? previous.legacyMaterialDefaults : false,
+      });
+    }
     if (collection === "diesel") {
       const original = record as DieselLog | undefined;
       const litres = Number(values.litres), rate = Number(values.costPerLitre);

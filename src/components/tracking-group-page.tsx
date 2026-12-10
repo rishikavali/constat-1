@@ -1,6 +1,8 @@
 "use client";
 
 import { hasActivitySummary, visibleTrackingGroups } from "@/lib/tracking-group-navigation";
+import { siteMaterials } from "@/lib/custom-material";
+import { isLegacyMaterial } from "@/lib/tracking-workspace";
 import { useStore } from "./store";
 import { Empty } from "./ui";
 import { TrackingOverviewHeader } from "./tracking-overview-header";
@@ -49,6 +51,11 @@ export function TrackingGroupPage({
   const otherWorkforceItems = group.id === "Attendance"
     ? group.items.filter(item => !["employees", "non-technical-employees", "attendance", "labour"].includes(item.id))
     : [];
+  const materials = group.id === "Materials" ? siteMaterials(db, projectId, trackingViewMetricIds ?? trackingMetricIds) : undefined;
+  const groupItems = materials ? [
+    ...materials.map(material => material.item),
+    ...group.items.filter(item => !isLegacyMaterial(item.id) && !materials.some(material => material.item.id === item.id)),
+  ] : group.items;
   return (
     <div className="group-summary-page">
       <TrackingOverviewHeader
@@ -79,12 +86,12 @@ export function TrackingGroupPage({
         </> : <TrackingGroupOverview
           projectId={projectId}
           groupId={group.id}
-          items={group.items}
+          items={groupItems}
           empty={
             <Empty
               illustration={group.id === "Daily Work" ? "work" : "records"}
-              title={group.items.length ? "No activity summaries yet" : "No active metrics in this group"}
-              description={group.items.length
+              title={materials ? "No materials configured" : group.items.length ? "No activity summaries yet" : "No active metrics in this group"}
+              description={materials ? "Materials added for this site will appear here." : group.items.length
                 ? "Open a register from the sidebar to manage site items."
                 : "No metrics or activities are active in this group yet."}
             />

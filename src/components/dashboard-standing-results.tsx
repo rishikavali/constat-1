@@ -6,12 +6,13 @@ import { Button } from "./ui";
 import { MaterialInventoryTable } from "./dashboard-inventory";
 import { withReportingPeriod } from "@/lib/reporting-period";
 import { useReportingPeriod } from "./reporting-period";
-import { configuredMaterialInventory } from "@/lib/versioned-tracking";
-import { defaultMetricLabel, materialMetricIds } from "@/lib/default-tracking";
+import { siteMaterialInventory } from "@/lib/versioned-tracking";
+import { defaultMetricLabel } from "@/lib/default-tracking";
+import { siteMaterials } from "@/lib/custom-material";
 import { dashboardPresence } from "@/lib/dashboard-presence";
 import type { DashboardTotalOption } from "@/lib/dashboard-totals";
 import { visibleWorkItems } from "@/lib/work-item-selection";
-import { workspaceTrackingItems } from "@/lib/tracking-workspace";
+import { siteTrackingWorkspace, workspaceTrackingGroups } from "@/lib/tracking-workspace";
 import { WorkValueTable } from "./work-value-table";
 import { operationsStatistics } from "@/lib/operations-statistics";
 import { statistics } from "@/lib/statistics";
@@ -58,10 +59,11 @@ export function DashboardStandingResults({
   const s = useMemo(() => statistics(db, projectId, from, to), [db, projectId, from, to]);
   const operations = useMemo(() => operationsStatistics(db, projectId, from, to), [db, projectId, from, to]);
   const presence = useMemo(() => dashboardPresence(db, projectId, from, to), [db, projectId, from, to]);
-  const stock = useMemo(() => configuredMaterialInventory(db, projectId), [db, projectId]);
-  const selectedStock = stock.filter(row => show(`stock:${materialMetricIds[row.material]}:${row.unit}`));
-  const recordedStock = selectedStock.filter(row => row.count > 0);
   const viewMetricIds = trackingViewMetricIds ?? trackingMetricIds;
+  const materials = useMemo(() => siteMaterials(db, projectId, viewMetricIds), [db, projectId, viewMetricIds]);
+  const stock = useMemo(() => siteMaterialInventory(db, projectId, materials), [db, projectId, materials]);
+  const canOpenMaterials = role === "Super Admin" && viewMetricIds === null && workspaceTrackingGroups(siteTrackingWorkspace(db, projectId))
+    .some(group => group.id === "Materials" && !group.hidden);
   const needsFleetNames = mode === "supabase" && show("machinery-usage:standing") &&
     viewMetricIds?.includes("daily-machinery-usage") && !viewMetricIds.includes("machinery");
   const fleet = useDailyMachineryFleet(needsFleetNames ? projectId : "");
@@ -69,14 +71,6 @@ export function DashboardStandingResults({
   const workItems = useMemo(() => visibleWorkItems(db, projectId, role === "Super Admin" ? null : viewMetricIds), [db, projectId, role, viewMetricIds]);
   const selectedWorkItems = workItems.filter(item => show(`work-item:${item.definition.id}`));
   const canViewWorkSheet = role === "Super Admin" || viewMetricIds?.includes("work-log") === true;
-  const canViewMaterialLog = role === "Super Admin" || viewMetricIds?.includes("materials") === true;
-  const linkedMaterials = workspaceTrackingItems(db, projectId).filter(item =>
-    viewMetricIds === null || viewMetricIds.includes(item.id));
-  const materialRecordsHref = (name: string) => {
-    const register = linkedMaterials.find(item => item.id === materialMetricIds[name]);
-    if (register) return allDatesHref(register.href);
-    return canViewMaterialLog ? allDatesHref(`/materials?material=${encodeURIComponent(name)}`) : undefined;
-  };
   const statusFor = (domain: CloudDomain): DomainStatus => {
     if (mode !== "supabase") return "ready";
     const state = cloudDomains[domain];
@@ -88,6 +82,8 @@ export function DashboardStandingResults({
   const materialsStatus = statusFor("materials");
   const issuesStatus = statusFor("issues");
   const customStatus = statusFor("customTracking");
+  const stockStatus = customStatus !== "ready" ? customStatus
+    : materials.some(material => material.legacyId) ? materialsStatus : "ready";
   const machineryTotals = useMemo(() => machineryOverviewRows([], machineryUsageTotals(db, projectId, from, to)), [db, projectId, from, to]);
   const machineryLabel = defaultMetricLabel(db, projectId, "daily-machinery-usage");
   const issueCount = operations.open + operations.inProgress;
@@ -152,14 +148,14 @@ export function DashboardStandingResults({
       {issuesStatus !== "ready" ? <DomainFeedback domain="issues" label="Site issues" status={issuesStatus} /> : <SummaryMeasure value={number(issueCount)} />}
     </SummarySection>}
 
-    {selectedStock.length > 0 && <SummarySection id="dashboard-material-inventory-title" label="Material inventory"
-      href={canViewMaterialLog ? allDatesHref("/materials") : undefined}>
+    {(canOpenMaterials || materials.length > 0) && <SummarySection id="dashboard-material-inventory-title" label="Material inventory"
+      href={allDatesHref("/tracking-groups/Materials")}>
       <p className="hint">Stock · all recorded dates</p>
-      {materialsStatus !== "ready" ? <DomainFeedback domain="materials" label="Materials" status={materialsStatus} /> : recordedStock.length ?
-        <MaterialInventoryTable projectId={projectId} recordedOnly selectedIds={visibleTotalIds} rows={stock} summary
-          recordHref={materialRecordsHref} /> :
-        <p className="hint">No material receipts or consumption entries yet.</p>}
-      {materialsStatus === "ready" && <p className="hint">— means no entries of that type.</p>}
+      {stockStatus !== "ready" ? <DomainFeedback domain={customStatus !== "ready" ? "customTracking" : "materials"} label="Materials" status={stockStatus} />
+        : stock.length ? <>
+          <MaterialInventoryTable rows={stock} summary recordHref={allDatesHref} />
+          <p className="hint">— means no entries of that type.</p>
+        </> : <p className="hint">No materials configured.</p>}
     </SummarySection>}
 
   </div>;

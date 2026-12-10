@@ -11,6 +11,7 @@ import { CloudDomainGate } from "./cloud-domain";
 import { SiteReadOnlyContext } from "./site-read-only";
 import { useStore } from "./store";
 import { Button } from "./ui";
+import { AddMaterialButton } from "./add-material";
 
 export function SiteSetupAction({ companyId, projectId }: { companyId: string; projectId: string }) {
   const readOnly = useContext(SiteReadOnlyContext);
@@ -83,7 +84,7 @@ function SiteSetupChecklist({ projectId, progress, explicitVisit }: {
     },
     {
       title: "Add items for your registers",
-      description: "Add the machines, work items, or Stores items your team will use.",
+      description: "Add the materials, machines, work items, or Stores items your team will use.",
       done: !progress.missingLists.length,
       action: <SetupItemsAction lists={progress.missingLists} projectId={projectId} />,
     },
@@ -130,6 +131,7 @@ function SetupItemsAction({ lists, projectId }: {
   projectId: string;
 }) {
   if (!lists.length) return null;
+  if (lists.length === 1 && lists[0].label === "Materials") return <AddMaterialButton projectId={projectId} />;
   if (lists.length === 1) return <Link className="btn btn-secondary" href={withRegisterSite(lists[0].href, projectId)}>
     Add items <ChevronRight size={12} aria-hidden="true" />
   </Link>;

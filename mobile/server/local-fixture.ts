@@ -74,6 +74,7 @@ export async function makeFixture(stack = localStack(), label = "Mobile QA") {
       organization_id: suffix === "Other Company" ? otherCompany.id : company.id,
       name: label + " " + suffix, site_name: label + " " + suffix, location: "Local QA",
       start_date: "2026-01-01", requires_payment: false, created_by: suffix === "Other Company" ? undefined : owner.id,
+      legacy_material_defaults: true,
     })),
   ).select("id,name"))!;
   const byName = (name: string) => sites.find(site => site.name === label + " " + name)!.id;

@@ -15,6 +15,7 @@ import {
   trackingAccessGroups, type TrackingAccessGroup as Group, type TrackingAccessItem,
 } from "@/lib/tracking-group-navigation";
 import { pathTrackingMetric } from "@/lib/tracking-access";
+import { isLegacyMaterial, siteUsesLegacyMaterials } from "@/lib/tracking-workspace";
 import {
   accessItemIds, changeSelectedAccess, changeWorkSheetAccess, nextAccessChoice, selectedItemAccess,
   type AccessChoice, type AccessLevel,
@@ -260,6 +261,7 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
     row.organization_id === companyId && row.profile_id === profileId && row.role === "employee" &&
     row.status === "approved" && row.can_view_summaries);
   const demoDb = mode === "demo" ? localDb : null;
+  const accessProject = localDb.projects.find(project => project.id === projectId);
   const demoMemberships = mode === "demo" ? memberships : null;
   const [groups, setGroups] = useState<Group[]>([]);
   const [linkedLists, setLinkedLists] = useState<Record<string, LinkedSource[]>>({});
@@ -374,6 +376,7 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
           );
         if (!current) return;
         const db = emptyDatabase();
+        if (accessProject) db.projects = [accessProject];
         db.trackingWorkspaces = settings.data
           ? [trackingWorkspaceFromRow(settings.data)]
           : [];
@@ -404,6 +407,7 @@ const SiteTrackingAccessForm = forwardRef<AccessFormHandle, {
     };
   }, [
     supabase,
+    accessProject,
     companyId,
     projectId,
     profileId,
@@ -526,6 +530,8 @@ export function TrackingEntryGate({
   const viewIds = trackingViewMetricIds ?? trackingMetricIds;
   const inherited = useContext(SiteReadOnlyContext);
   const metric = pathTrackingMetric(path);
+  const unconfiguredMaterial = metric !== null && (isLegacyMaterial(metric) || metric === "materials") &&
+    !siteUsesLegacyMaterials(db, selection.projectId);
   const storePage = path === "/stores";
   const workSheet = path === "/work-log";
   const workItemGranted = (ids: readonly string[]) => ids.some(id => id.startsWith("custom:") &&
@@ -540,6 +546,9 @@ export function TrackingEntryGate({
     !trackingMetricIds.includes(metric) &&
     !(storePage && trackingMetricIds.includes("store-items")) &&
     !(workSheet && workItemGranted(trackingMetricIds));
+  if (unconfiguredMaterial) return <Empty title="This material register is unavailable"
+    description="Materials are configured separately for each site."
+    action={<Link href="/tracking-groups/Materials">Open Materials</Link>} />;
   if (noAccess) return <Empty
     title="Tracking metric unavailable"
     description="Ask your company Super Admin for access to this metric."

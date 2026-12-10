@@ -9,6 +9,8 @@ const projectId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const companyId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 function context(viewIds: string[] | null, editIds: string[] | null = []): SiteContext {
   return { companyId, site: { id: projectId, name: "Test site", role: "Employee", readOnly: false, earliestDay: null },
+    project: { id: projectId, companyId, name: "Test site", siteName: "Test site", location: "QA", description: "",
+      status: "Active", startDate: "", nextAccountNumber: 1, createdAt: "", updatedAt: "" },
     viewIds, editIds, viewWorkValues: false, trackingWorkspace: null };
 }
 function database() {

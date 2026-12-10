@@ -1,7 +1,8 @@
 import type { Database } from "./models";
-import { configuredMaterialInventory } from "./versioned-tracking";
+import { siteMaterials } from "./custom-material";
+import { siteMaterialInventory } from "./versioned-tracking";
 import { customMetricSummaries } from "./custom-tracking";
-import { defaultMetricConfiguration, defaultMetricSummaries, materialMetricIds, type DefaultMetricId } from "./default-tracking";
+import { defaultMetricConfiguration, defaultMetricSummaries, type DefaultMetricId } from "./default-tracking";
 import { hasActivitySummary, visibleTrackingGroups } from "./tracking-group-navigation";
 import { trackingItems } from "./tracking-workspace";
 import { metricParameters } from "./custom-tracking";
@@ -34,7 +35,7 @@ export function dashboardTotalOptions(
   const groups = visibleTrackingGroups(db, projectId, permittedMetricIds, permittedMetricIds === null,
     { includeDailyWorkCustomMetrics: true });
   const active = new Set(groups.flatMap((group) => group.items.map((item) => item.id)));
-  const stocks = configuredMaterialInventory(db, projectId);
+  const stocks = siteMaterialInventory(db, projectId, siteMaterials(db, projectId, permittedMetricIds));
   const defaultSummaries = defaultMetricSummaries(db, projectId, "", "");
   const customSummaries = customMetricSummaries(db, projectId, "", "");
   const result: DashboardTotalOption[] = [];
@@ -85,7 +86,7 @@ export function dashboardTotalOptions(
       add("operations:steel", named("Steel consumed", "consumed"), field("quantity")?.unit ?? "tonnes");
 
     for (const stock of stocks) {
-      if (materialMetricIds[stock.material] !== id) continue;
+      if (stock.metricId !== id) continue;
       add(`stock:${id}:${stock.unit}`, `${item.label} available${/\bstock$/i.test(item.label) ? "" : " stock"}`, stock.unit);
     }
     for (const summary of defaultSummaries) {

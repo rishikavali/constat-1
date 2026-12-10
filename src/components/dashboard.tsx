@@ -15,21 +15,27 @@ import { DashboardStandingResults } from "./dashboard-standing-results";
 import { MaterialInventoryTable } from "./dashboard-inventory";
 import { businessDay } from "@/lib/entry-edit-window";
 import { useDailyReportDay } from "./use-daily-report-day";
+import { siteMaterials } from "@/lib/custom-material";
+import { siteMaterialInventory } from "@/lib/versioned-tracking";
+import { CloudDomainGate } from "./cloud-domain";
 export function InventoryPage({ projectId }: { projectId: string }) {
-  const { db } = useStore();
+  const { db, trackingViewMetricIds, trackingMetricIds } = useStore();
+  const rows = siteMaterialInventory(db, projectId, siteMaterials(db, projectId, trackingViewMetricIds ?? trackingMetricIds));
   return (
     <>
       <PageHeading
         title="Inventory"
         description="Current stock, calculated from every receipt and consumption record."
         action={
-          <Link className="btn btn-primary" href="/materials">
+          <Link className="btn btn-primary" href="/tracking-groups/Materials">
             <Plus size={16} />
-            Add transaction
+            Open Materials
           </Link>
         }
       />
-      <MaterialInventoryTable projectId={projectId} />
+      <CloudDomainGate domains={["customTracking"]}>
+        {rows.length ? <MaterialInventoryTable rows={rows} /> : <p className="hint">No materials configured.</p>}
+      </CloudDomainGate>
       <div className="info-note">
         <Package size={18} />
         <p>
@@ -38,10 +44,6 @@ export function InventoryPage({ projectId }: { projectId: string }) {
           units are never combined.
         </p>
       </div>
-      <p className="hint">
-        {db.transactions.filter((r) => r.projectId === projectId).length}{" "}
-        material transactions in this project.
-      </p>
     </>
   );
 }

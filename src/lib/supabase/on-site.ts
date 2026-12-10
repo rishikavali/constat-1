@@ -51,6 +51,7 @@ export async function readDailySite(supabase: SupabaseClient<Database>, actorId:
   }
   const db = emptyDatabase();
   db.projects = [{ id: site.id, companyId, name: site.name, siteName: site.site_name, location: site.location,
+    legacyMaterialDefaults: site.legacy_material_defaults,
     description: site.description ?? "", startDate: site.start_date ?? "", nextAccountNumber: 1,
     status: site.status === "completed" ? "Completed" : site.status === "on_hold" ? "On Hold" : "Active",
     createdAt: site.created_at, updatedAt: site.updated_at }];

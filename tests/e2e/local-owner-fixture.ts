@@ -22,7 +22,7 @@ export function seedLocalLegacyStartDate(siteId: string, startDate = "2026-01-01
 
 /** A disposable registered owner and grandfathered free site for browser tests.
  * The public owner signup requires a paid subscription and is tested separately. */
-export async function createLocalOwnerFixture(page: Page, label: string, credentials?: { email: string; password: string }) {
+export async function createLocalOwnerFixture(page: Page, label: string, credentials?: { email: string; password: string }, legacyMaterials = true) {
   const api = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
   const app = new URL(process.env.PLAYWRIGHT_TEST_BASE_URL ?? "http://localhost:3000");
   if (api.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(api.hostname) ||
@@ -54,6 +54,7 @@ export async function createLocalOwnerFixture(page: Page, label: string, credent
   const site = await admin.from("projects").insert({
     organization_id: organizationId, name: `${label} sample site`, site_name: `${label} sample site`,
     location: "Disposable local", requires_payment: false, created_by: ownerId,
+    ...(legacyMaterials ? { legacy_material_defaults: true } : {}),
   }).select("id").single();
   expect(site.error).toBeNull();
   seedLocalLegacyStartDate(site.data!.id);

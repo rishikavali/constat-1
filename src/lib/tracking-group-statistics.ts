@@ -74,9 +74,12 @@ export function materialClosingStock(db: Database, site: string, item: GroupMetr
     : builtIn ? recordedMaterialStock(db, site, builtIn, end) : [];
   const units = new Set([quantity.unit, ...closing.map(row => row.unit)]);
   const byUnit = new Map(closing.map(row => [row.unit, row.available]));
+  const newMaterial = definition && !db.customTrackingEntries.some(entry =>
+    entry.projectId === site && entry.definitionId === definition.id && !entry.archivedAt);
   return [...units].map(unit => {
     const balance = byUnit.get(unit);
-    return { unit, balance: balance !== undefined && balance >= -1e-6 ? Math.max(0, balance) : null };
+    return { unit, balance: balance !== undefined && balance >= -1e-6 ? Math.max(0, balance)
+      : balance === undefined && newMaterial ? 0 : null };
   });
 }
 

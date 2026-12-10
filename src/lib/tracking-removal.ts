@@ -6,7 +6,7 @@ import {
   trackingGroups,
   trackingItems,
   workspaceTrackingGroups,
-  configuredDefaultItems,
+  siteDefaultItems,
   type TrackingWorkspace,
 } from "./tracking-workspace";
 
@@ -32,7 +32,7 @@ export function trackingLayout(db: Database, projectId: string) {
     .map((group) => ({
       ...group,
       items: registersFirst(db, projectId, [
-        ...configuredDefaultItems(settings)
+        ...siteDefaultItems(db, projectId, settings)
           .filter(
             (item) =>
               !("retired" in item) &&

@@ -211,6 +211,7 @@ export class Repository {
       location: string;
       description: string;
       startDate: string;
+      legacyMaterialDefaults?: boolean;
       status: "Active" | "On Hold" | "Completed";
       createdAt: string;
       updatedAt: string;

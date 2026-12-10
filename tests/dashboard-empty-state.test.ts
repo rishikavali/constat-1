@@ -346,7 +346,7 @@ describe("dashboard record-aware empty states", () => {
     expect(onSite()).toContain("Attendance not marked.");
     expect(onSite()).not.toContain("Mark attendance");
   });
-  it("keeps depleted stock at zero but omits materials with no transactions", () => {
+  it("keeps depleted stock at zero and lists configured materials before their first transaction", () => {
     const base = createSeed(photo).transactions[0];
     store.db.transactions = [
       {
@@ -368,8 +368,8 @@ describe("dashboard record-aware empty states", () => {
     const html = render();
     expect(html).toMatch(/<td><a[^>]*href="\/steel\?period=All\+time&amp;reportSite=project-demo"[^>]*>Steel.*?<\/td>.*?<td class="numeric-column"><strong>0<\/strong><\/td>/s);
     expect(html).toContain("Material inventory");
-    expect(html).not.toContain("Cement");
-    expect(html).not.toContain("Coarse Aggregate");
+    expect(html).toContain("Cement");
+    expect(html).toContain("Coarse Aggregate");
     expect(inventory(store.db, site)[0].available).toBe(0);
   });
   it("uses a missing-data mark for an inventory column with no source entries", () => {
@@ -381,9 +381,9 @@ describe("dashboard record-aware empty states", () => {
         quantity: 10,
       },
     ];
-    const html = render();
-    expect(html).toContain('aria-label="No consumption entries">—');
-    expect(html).not.toContain('aria-label="No receipt entries">—');
+    const steelRow = render().match(/<tr><td><a[^>]*href="\/steel\?[^"]*"[^>]*>Steel[\s\S]*?<\/tr>/)?.[0];
+    expect(steelRow).toContain('aria-label="No consumption entries">—');
+    expect(steelRow).not.toContain('aria-label="No receipt entries">—');
   });
   it("omits additional totals even when a site tracks them", () => {
     const base = {

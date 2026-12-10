@@ -1148,6 +1148,7 @@ export type Database = {
       projects: {
         Row: {
           requires_payment: boolean
+          legacy_material_defaults: boolean
           created_at: string
           created_by: string | null
           description: string | null
@@ -1164,6 +1165,7 @@ export type Database = {
         }
         Insert: {
           requires_payment?: boolean
+          legacy_material_defaults?: boolean
           created_at?: string
           created_by?: string | null
           description?: string | null
@@ -1180,6 +1182,7 @@ export type Database = {
         }
         Update: {
           requires_payment?: boolean
+          legacy_material_defaults?: boolean
           created_at?: string
           created_by?: string | null
           description?: string | null

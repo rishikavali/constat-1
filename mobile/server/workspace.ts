@@ -4,7 +4,7 @@ import { metricParameters, type TrackingParameter } from "@/lib/custom-tracking"
 import { defaultMetricConfiguration, type DefaultMetricId } from "@/lib/default-tracking";
 import { isCalendarDay, kolkataDay } from "@/lib/dashboard-date-range";
 import { earliestEntryDay } from "@/lib/entry-edit-window";
-import { emptyDatabase } from "@/lib/models";
+import { emptyDatabase, type Project as AppProject } from "@/lib/models";
 import { customDefinitionFromRow, trackingWorkspaceFromRow } from "@/lib/supabase/operations";
 import { readAllRows } from "@/lib/supabase/read-all";
 import type { Database } from "@/lib/supabase/database.types";
@@ -19,13 +19,16 @@ import type { StartupAuthDiagnostics } from "./startup-auth";
 
 export type Client = SupabaseClient<Database>;
 type TrackingWorkspace = Database["public"]["Tables"]["project_tracking_workspaces"]["Row"];
-const projectColumns = "id,organization_id,name,site_name,location";
-type Project = Pick<Database["public"]["Tables"]["projects"]["Row"], "id" | "organization_id" | "name" | "site_name" | "location"> & {
+const projectColumns = "id,organization_id,name,site_name,location,description,start_date,status,created_at,updated_at,next_account_number,legacy_material_defaults";
+type Project = Pick<Database["public"]["Tables"]["projects"]["Row"],
+  "id" | "organization_id" | "name" | "site_name" | "location" | "description" | "start_date" | "status" |
+  "created_at" | "updated_at" | "next_account_number" | "legacy_material_defaults"> & {
   project_tracking_workspaces?: TrackingWorkspace[] | TrackingWorkspace | null;
 };
 export type SiteContext = {
   site: Site; companyId: string; viewIds: readonly string[] | null; editIds: readonly string[] | null; viewWorkValues: boolean;
   trackingWorkspace?: TrackingWorkspace | null;
+  project: AppProject;
 };
 const readableSiteStatuses = ["covered", "legacy", "completed", "history"];
 
@@ -93,6 +96,13 @@ async function siteAccess(client: Client, userId: string, siteId?: string, inclu
     return {
       companyId,
       trackingWorkspace: Array.isArray(settings) ? settings[0] ?? null : settings,
+      project: {
+        id: project.id, companyId, name: project.name, siteName: project.site_name, location: project.location,
+        description: project.description ?? "", startDate: project.start_date ?? "",
+        status: project.status === "completed" ? "Completed" : project.status === "on_hold" ? "On Hold" : "Active",
+        createdAt: project.created_at, updatedAt: project.updated_at, nextAccountNumber: project.next_account_number,
+        legacyMaterialDefaults: project.legacy_material_defaults,
+      },
       site: {
         id: project.id,
         name: location && location !== project.name ? project.name + " — " + location : project.name,
@@ -214,6 +224,7 @@ export async function readTracking(client: Client, context: SiteContext) {
     }) : { data: [] },
   ]);
   const db = emptyDatabase();
+  db.projects = [context.project];
   const stored = dataOrThrow(settings);
   if (stored) db.trackingWorkspaces = [trackingWorkspaceFromRow(stored)];
   db.customTrackingDefinitions = definitions.data.map(customDefinitionFromRow);

@@ -31,6 +31,7 @@ import { TrackingActionMenu } from "./tracking-action-menu";
 import { defaultMetricLabel, validateDefaultConfiguration, type DefaultMetricId } from "@/lib/default-tracking";
 import { isWorkItem } from "@/lib/work-sheet";
 import { QuickTrackerForm } from "./quick-tracker-form";
+import { AddMaterialButton } from "./add-material";
 
 type Pending = {
   title: string;
@@ -327,7 +328,8 @@ export function TrackingWorkspaceSettings({
           <div className="tracking-directory-group-heading">
             <h2 id={`directory-group-${encodeURIComponent(group.id)}`}>{group.name}</h2>
             {isAdmin && <div className="tracking-directory-group-actions">
-              <button type="button" className="tracking-setup-add-tracker" disabled={busy} aria-label={`Add tracker to ${group.name}`} onClick={() => setSetupForm({ kind: "custom", group: group.id, groupName: group.name })}><Plus size={15} /> Add tracker</button>
+              {group.id === "Materials" ? <AddMaterialButton key={projectId} projectId={projectId} /> :
+                <button type="button" className="tracking-setup-add-tracker" disabled={busy} aria-label={`Add tracker to ${group.name}`} onClick={() => setSetupForm({ kind: "custom", group: group.id, groupName: group.name })}><Plus size={15} /> Add tracker</button>}
               <TrackingActionMenu name={`${group.name} group`} disabled={busy} onEdit={() => setGroupEditor({ group, settings })} onRemove={() => removeGroup(group)} />
             </div>}
           </div>

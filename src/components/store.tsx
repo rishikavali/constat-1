@@ -649,6 +649,7 @@ export function StoreProvider({
             location: project.location,
             description: project.description ?? "",
             startDate: project.start_date ?? "",
+            legacyMaterialDefaults: project.legacy_material_defaults,
             status: statusLabel(project.status),
             createdAt: isoTimestamp(project.created_at),
             updatedAt: isoTimestamp(project.updated_at),

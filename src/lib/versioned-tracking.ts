@@ -1,6 +1,7 @@
 import catalog from "./default-tracking-catalog.json";
 import { z } from "zod";
 import type { Collection, Database } from "./models";
+import { customMaterialStock, type siteMaterials } from "./custom-material";
 
 import { photoSchema, projectBase, daySchema, FieldValidationError } from "./schema-fields";
 import {
@@ -691,5 +692,14 @@ export function configuredMaterialInventory(db: Database, site: string) {
             },
           ]
     ).map((row) => ({ ...row, material }));
+  });
+}
+
+export function siteMaterialInventory(db: Database, site: string, materials: ReturnType<typeof siteMaterials>) {
+  return materials.flatMap(({ item, definition, legacyId, unit }) => {
+    const rows = definition ? customMaterialStock(db.customTrackingEntries, definition)
+      : recordedMaterialStock(db, site, legacyId);
+    return (rows.length ? rows : [{ unit, received: 0, consumed: 0, available: 0, count: 0 }])
+      .map(row => ({ ...row, metricId: item.id, label: item.label, href: item.href }));
   });
 }
