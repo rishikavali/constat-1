@@ -1,8 +1,9 @@
 "use client";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Plus, RotateCcw, Search, X } from "lucide-react";
+import { Archive, ChevronDown, MoreHorizontal, Plus, RotateCcw, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   resetTrackingMetricsToDefaults,
@@ -61,9 +62,10 @@ export function TrackingWorkspaceSettings({
   } = useStore();
   const layout = trackingLayout(db, projectId),
     settings = layout.settings;
+  const site = db.projects.find(project => project.id === projectId);
   const isAdmin = !readOnly && role === "Super Admin";
   const reviewSetup = useSearchParams().get("reportSite") === projectId &&
-    db.projects.some(project => project.id === projectId && project.status === "Active") &&
+    site?.status === "Active" &&
     !db.trackingWorkspaces.some(workspace => workspace.projectId === projectId);
   const [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
@@ -284,6 +286,7 @@ export function TrackingWorkspaceSettings({
   });
   const removedGroups = layout.removedGroups;
   const removedMetrics = layout.removedMetrics;
+  const removedCount = removedGroups.length + removedMetrics.length;
   const form = isAdmin && setupForm && <QuickTrackerForm key={`${projectId}:${setupForm.group ?? "all"}`} projectId={projectId} group={setupForm.group}
       groupName={setupForm.groupName} groups={layout.active.map(group => ({ id: group.id, name: group.name }))}
       onClose={() => setSetupForm(null)} />;
@@ -293,24 +296,35 @@ export function TrackingWorkspaceSettings({
       aria-labelledby="workspace-tracking-title"
     >
       <div className="tracking-directory-heading">
-        <div><h1 id="workspace-tracking-title">Tracking setup</h1><p>Choose what your site team records.</p></div>
+        <div>
+          <h1 id="workspace-tracking-title">Tracking setup</h1>
+          <p>Choose what your team records at <strong>{site?.name || "this site"}</strong>.</p>
+        </div>
         {isAdmin && <div className="tracking-directory-heading-actions">
           {reviewSetup && <Button type="button" disabled={busy} onClick={() => void save(settings, "Tracking setup confirmed.")}>
             Confirm tracking setup
           </Button>}
           <Button type="button" disabled={busy} onClick={() => setGroupEditor({ group: "new", settings })}>
-            <Plus size={16} /> Add group
+            <Plus size={16} aria-hidden="true" /> Add group
           </Button>
-          <Button type="button" variant="secondary" disabled={busy} onClick={defaults}>
-            <RotateCcw size={16} /> Load defaults
-          </Button>
+          <DropdownMenu.Root modal={false}>
+            <DropdownMenu.Trigger asChild>
+              <Button type="button" variant="secondary" className="tracking-directory-menu-trigger" aria-label="Tracking setup actions" disabled={busy}>
+                <MoreHorizontal size={17} aria-hidden="true" />
+              </Button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content className="compact-record-menu tracking-directory-menu" align="end" sideOffset={6} collisionPadding={8}>
+                <DropdownMenu.Item onSelect={defaults}><RotateCcw size={15} aria-hidden="true" /> Reset to defaults</DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
         </div>}
       </div>
       <div className="tracking-workspace-toolbar">
         <label className="tracking-workspace-search">
           <Search size={17} aria-hidden="true" />
-          <span className="sr-only">Find a tracker</span>
-          <input type="search" aria-label="Find a tracker" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a tracker…" />
+          <input type="search" aria-label="Search trackers" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search trackers" />
           {query && <button type="button" aria-label="Clear search" onClick={() => setQuery("")}><X size={15} /></button>}
         </label>
         <SmartSelect className="tracking-directory-filter" aria-label="Filter tracking groups" value={groupFilter} onChange={event => setGroupFilter(event.target.value)}>
@@ -328,8 +342,8 @@ export function TrackingWorkspaceSettings({
           <div className="tracking-directory-group-heading">
             <h2 id={`directory-group-${encodeURIComponent(group.id)}`}>{group.name}</h2>
             {isAdmin && <div className="tracking-directory-group-actions">
-              {group.id === "Materials" ? <AddMaterialButton key={projectId} projectId={projectId} /> :
-                <button type="button" className="tracking-setup-add-tracker" disabled={busy} aria-label={`Add tracker to ${group.name}`} onClick={() => setSetupForm({ kind: "custom", group: group.id, groupName: group.name })}><Plus size={15} /> Add tracker</button>}
+              {group.id === "Materials" ? <AddMaterialButton key={projectId} projectId={projectId} variant="secondary" /> :
+                <Button type="button" variant="secondary" disabled={busy} aria-label={`Add tracker to ${group.name}`} onClick={() => setSetupForm({ kind: "custom", group: group.id, groupName: group.name })}><Plus size={15} aria-hidden="true" /> Add tracker</Button>}
               <TrackingActionMenu name={`${group.name} group`} disabled={busy} onEdit={() => setGroupEditor({ group, settings })} onRemove={() => removeGroup(group)} />
             </div>}
           </div>
@@ -346,15 +360,20 @@ export function TrackingWorkspaceSettings({
               </li>;
             })}
           </ul>
-          {!items.length && <p className="tracking-workspace-empty">No active trackers in this group.</p>}
+          {!items.length && (group.id === "Materials" ? <div className="tracking-directory-empty-materials">
+            <strong>No materials added</strong>
+            <p>Add the materials this site will track.</p>
+          </div> : <p className="tracking-workspace-empty">No active trackers in this group.</p>)}
         </section>)}
       </div>
-      {!layout.active.length && <p className="tracking-workspace-empty">No active groups. Add a group, restore one below, or load defaults.</p>}
+      {!layout.active.length && <p className="tracking-workspace-empty">No active groups. Add a group, restore one below, or reset to defaults.</p>}
       {layout.active.length > 0 && !displayedGroups.length && <div className="tracking-search-empty" role="status">No matching trackers.
         <button type="button" onClick={() => { setQuery(""); setGroupFilter(""); }}>Clear search and filters</button>
       </div>}
       <div className="tracking-archive">
-        <button type="button" className="tracking-directory-removed-link" aria-expanded={removedOpen} aria-controls="tracking-removed-items" onClick={() => setRemovedOpen(current => !current)}>Removed items ({removedGroups.length + removedMetrics.length})</button>
+        <button type="button" className="tracking-directory-removed-link" aria-expanded={removedOpen} aria-controls="tracking-removed-items" onClick={() => setRemovedOpen(current => !current)}>
+          <Archive size={15} aria-hidden="true" /> Removed items{removedCount ? ` (${removedCount})` : ""} <ChevronDown size={15} aria-hidden="true" />
+        </button>
         {removedOpen && <div id="tracking-removed-items" className="tracking-removed-content">
           {!removedGroups.length && !removedMetrics.length && <p className="tracking-workspace-empty">No removed items.</p>}
           {removedGroups.map((group) => <section className="tracking-removed-group" key={group.id} aria-label={`Removed ${group.name} group`}>

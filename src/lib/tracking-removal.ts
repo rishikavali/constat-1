@@ -279,7 +279,7 @@ function deletionSelection(
     builtinIds.length ||
     (target.kind === "group" &&
       trackingGroups.some((name) => name === target.id))
-      ? "Default templates can be added again with Load defaults, but erased data will not return."
+      ? "Default templates can be added again with Reset to defaults, but erased data will not return."
       : "",
   ]
     .filter(Boolean)

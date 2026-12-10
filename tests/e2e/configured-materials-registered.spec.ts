@@ -3,7 +3,7 @@ import { reportingDateTrigger, setReportingPreset } from "./helpers";
 import { createLocalOwnerFixture, seedLocalLegacyStartDate } from "./local-owner-fixture";
 
 test("a new site adds its first material during setup and shows it in both inventories", async ({ page }, info) => {
-  const { admin, siteId } = await createLocalOwnerFixture(page, "Configured materials QA", undefined, false);
+  const { admin, organizationId, ownerId, siteId } = await createLocalOwnerFixture(page, "Configured materials QA", undefined, false);
   const project = await admin.from("projects").select("legacy_material_defaults").eq("id", siteId).single();
   expect(project.data?.legacy_material_defaults).toBe(false);
 
@@ -17,7 +17,36 @@ test("a new site adds its first material during setup and shows it in both inven
   await expect(page.getByRole("heading", { name: "No materials configured" })).toBeVisible();
   await page.screenshot({ path: info.outputPath("materials-empty.png"), fullPage: true });
 
-  await page.getByRole("button", { name: "Add material", exact: true }).click();
+  await page.goto("/dashboard");
+  await checklist.getByRole("link", { name: "Tracking setup", exact: true }).click();
+  const setup = page.getByRole("region", { name: "Tracking setup", exact: true });
+  const materials = setup.getByRole("region", { name: "Materials", exact: true });
+  await expect(setup.getByText("Configured materials QA sample site", { exact: true })).toBeVisible();
+  await expect(materials.getByText("No materials added", { exact: true })).toBeVisible();
+  await setup.getByRole("button", { name: "Confirm tracking setup" }).click();
+  await expect(setup.getByText("Tracking setup confirmed.")).toBeVisible();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const search = (await setup.getByRole("searchbox", { name: "Search trackers" }).boundingBox())!;
+    const filter = (await setup.getByRole("combobox", { name: "Filter tracking groups" }).boundingBox())!;
+    const machinery = (await setup.getByRole("region", { name: "Machinery", exact: true }).boundingBox())!;
+    const workforce = (await setup.getByRole("region", { name: "Workforce", exact: true }).boundingBox())!;
+    expect(Math.abs(search.y - filter.y)).toBeLessThan(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (width === 1440) {
+      expect(machinery.y).toBe(workforce.y);
+      expect(machinery.x + machinery.width).toBeLessThan(workforce.x);
+      await setup.getByRole("button", { name: "Tracking setup actions" }).click();
+      await expect(page.getByRole("menuitem", { name: "Reset to defaults" })).toBeVisible();
+      await page.screenshot({ path: info.outputPath("tracking-setup-1440.png") });
+      await page.keyboard.press("Escape");
+    } else {
+      expect(machinery.x).toBe(workforce.x);
+      expect(machinery.y + machinery.height).toBeLessThan(workforce.y);
+      await page.screenshot({ path: info.outputPath("tracking-setup-390.png"), fullPage: true });
+    }
+  }
+  await materials.getByRole("button", { name: "Add material", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add material" });
   await dialog.getByRole("textbox", { name: /Material name/ }).fill("25mm Steel");
   await dialog.getByRole("combobox").click();
@@ -25,6 +54,25 @@ test("a new site adds its first material during setup and shows it in both inven
   await dialog.getByRole("textbox", { name: /Custom unit/ }).fill("rods");
   await dialog.getByRole("button", { name: "Add material", exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  const materialLink = materials.getByRole("link", { name: "25mm Steel Activity" });
+  await expect(materialLink).toBeVisible();
+  await expect(materials.getByText("No materials added", { exact: true })).toHaveCount(0);
+  const { data: other, error: otherError } = await admin.from("projects").insert({
+    organization_id: organizationId, name: "Second tracking setup QA site", site_name: "Second tracking setup QA site",
+    location: "Disposable local", requires_payment: false, created_by: ownerId,
+  }).select("id").single();
+  expect(otherError).toBeNull();
+  seedLocalLegacyStartDate(other!.id);
+  await page.reload();
+  const picker = page.getByRole("combobox", { name: "Current project" });
+  await picker.selectOption(other!.id);
+  await expect(setup.getByText("Second tracking setup QA site", { exact: true })).toBeVisible();
+  await expect(materials.getByText("No materials added", { exact: true })).toBeVisible();
+  await expect(materialLink).toHaveCount(0);
+  await picker.selectOption(siteId);
+  await expect(materialLink).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/tracking-groups/Materials");
   const material = page.getByRole("region", { name: "25mm Steel", exact: true });
   await expect(material).toContainText("0 rods");
   await expect(page.locator(".materials-overview .group-stat-card")).toHaveCount(1);

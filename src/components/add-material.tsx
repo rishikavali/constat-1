@@ -10,7 +10,7 @@ import { SmartSelect } from "./smart-select";
 import { useStore } from "./store";
 import { Button, Field, Modal, ModalDismiss } from "./ui";
 
-export function AddMaterialButton({ projectId }: { projectId: string }) {
+export function AddMaterialButton({ projectId, variant = "primary" }: { projectId: string; variant?: "primary" | "secondary" }) {
   const { db, role, readOnly, saveTrackingMetric } = useStore();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -60,7 +60,7 @@ export function AddMaterialButton({ projectId }: { projectId: string }) {
     } finally { setSaving(false); }
   }
   return <>
-    <Button onClick={() => setOpen(true)}><Plus size={16} aria-hidden="true" />Add material</Button>
+    <Button variant={variant} onClick={() => setOpen(true)}><Plus size={16} aria-hidden="true" />Add material</Button>
     {open && <Modal open title="Add material" onClose={close} className="compact-entry-modal">
       <form className="record-form" onSubmit={submit}>
         <fieldset className="metric-form-fields" disabled={saving}>
