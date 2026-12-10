@@ -3245,9 +3245,6 @@ body:has(.tracking-access-modal) [data-sonner-toast].tracking-access-saved-toast
 .work-sheet-items-table .workspace-table { table-layout: fixed; }
 .work-sheet-items-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
 .work-sheet-items-table th:first-child { width: 50%; }
-.work-item-secondary-actions { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-.work-item-secondary-actions button { min-height: 36px; color: var(--muted); }
-.work-item-secondary-actions button:disabled { opacity: .55; cursor: default; }
 .work-sheet-value-footer { display: flex; justify-content: space-between; gap: 14px; margin-top: 14px; padding: 12px 9px; border-top: 1px solid var(--border); font-size: 13px; }
 .work-sheet-value-footer strong { font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) {

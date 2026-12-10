@@ -228,7 +228,7 @@ test("mobile Work Sheet adds and edits an item directly while preserving recorde
   await add.getByRole("combobox", { name: /Unit/ }).click();
   await add.getByRole("listbox", { name: /Unit/ }).getByRole("option", { name: "m³", exact: true }).click();
   await add.getByRole("spinbutton", { name: /Rate per m³/ }).fill("200");
-  await add.getByRole("button", { name: "Save work item" }).click();
+  await add.getByRole("button", { name: "Add work item" }).click();
   await expect(add).toBeHidden();
   await entriesTab.click();
   await page.getByRole("button", { name: "Add entry", exact: true }).first().click();

@@ -24,7 +24,7 @@ test("Work Sheet rows and sidebar share active work items while setup stays out 
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(unitPicker).toHaveValue("m³");
-  await form.getByRole("button", { name: "Save work item" }).click();
+  await form.getByRole("button", { name: "Add work item" }).click();
 
   await page.goto("/work-log");
   await expect(page.locator(".work-sheet-table tbody tr")).toHaveCount(beforeRows + 1);
@@ -64,7 +64,7 @@ test.describe("mobile Work Sheet unit picker", () => {
     }
     await units.getByRole("option", { name: "m³", exact: true }).click();
     await expect(form.getByRole("combobox", { name: "Unit *" })).toHaveValue("m³");
-    await form.getByRole("button", { name: "Save work item" }).click();
+    await form.getByRole("button", { name: "Add work item" }).click();
     await page.locator(".work-sheet-table").getByRole("link", { name: "Concrete", exact: true }).click();
     await page.getByRole("button", { name: "Add entry" }).first().click();
     const entry = page.getByRole("dialog", { name: "Add Concrete entry" });
@@ -81,10 +81,10 @@ test.describe("mobile Work Sheet unit picker", () => {
     await customForm.getByRole("combobox", { name: "Unit *" }).click();
     await customForm.getByRole("listbox", { name: "Unit *" }).getByRole("option", { name: "Add custom unit…" }).click();
     await customForm.getByRole("textbox", { name: "Custom unit *" }).fill("   ");
-    await customForm.getByRole("button", { name: "Save work item" }).click();
+    await customForm.getByRole("button", { name: "Add work item" }).click();
     await expect(customForm.getByRole("alert")).toHaveText("Enter a unit.");
     await customForm.getByRole("textbox", { name: "Custom unit *" }).fill("running ft");
-    await customForm.getByRole("button", { name: "Save work item" }).click();
+    await customForm.getByRole("button", { name: "Add work item" }).click();
     await page.goto("/work-log");
     await page.locator(".work-sheet-table").getByRole("link", { name: "Custom measure" }).click();
     await page.getByRole("button", { name: "Add entry" }).first().click();

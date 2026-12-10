@@ -991,6 +991,49 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
 .custom-record-entry-fields { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1px; }
 body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-actions { position: static; padding-bottom: 0; }
 
+.modal.work-item-dialog {
+  --work-item-inset: 22px;
+  max-width: 560px;
+  padding: var(--work-item-inset) var(--work-item-inset) 0;
+  box-shadow: 0 20px 64px #0003;
+}
+.work-item-dialog h2 { font-size: 22px; letter-spacing: -.03em; }
+.work-item-dialog .field { font-size: 13px; }
+.work-item-measure-fields { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: 14px; align-items: start; }
+.work-item-unit-fields { display: grid; gap: 12px; min-width: 0; }
+.field.work-item-rate {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(44%);
+  align-items: center;
+  column-gap: 8px;
+}
+.work-item-rate > :is(span:first-child, .field-error) { grid-column: 1 / -1; }
+.work-item-rate::before {
+  content: "";
+  grid-area: 2 / 1 / 3 / -1;
+  align-self: stretch;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  pointer-events: none;
+}
+.work-item-rate:has(input:disabled)::before { background: var(--surface-muted); }
+.work-item-rate :is(input, .work-item-rate-prefix, .work-item-rate-suffix) { grid-row: 2; z-index: 0; }
+.work-item-rate input { grid-column: 2; min-width: 0; border: 0; background: transparent; padding-inline: 0; }
+.work-item-rate input::-webkit-inner-spin-button { appearance: none; }
+.work-item-rate-prefix { grid-column: 1; margin-inline-start: 12px; }
+.work-item-rate-suffix { grid-column: 3; margin-inline-end: 12px; }
+.work-item-rate:not(:has(.work-item-rate-suffix)) input { margin-inline-end: 12px; width: calc(100% - 12px); }
+.work-item-rate :is(.work-item-rate-prefix, .work-item-rate-suffix) { color: var(--muted); font-weight: 400; }
+.work-item-save-actions { display: flex; gap: 8px; }
+body:has(.tracking-shell) .modal .record-form > .work-item-actions {
+  align-items: center;
+  bottom: 0;
+  margin-inline: calc(-1 * var(--work-item-inset));
+  padding: 12px var(--work-item-inset);
+  background: var(--surface-muted);
+}
+.work-item-actions .work-item-remove { order: -1; margin-inline-end: auto; padding-inline: 4px; color: var(--status-red-text); }
+
 @media (max-width: 700px) {
   .modal {
     top: var(--dialog-visible-center-y, 50%);
@@ -1016,6 +1059,11 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
   :root[data-theme="dark"] body:has(.tracking-shell) .modal .record-form > .form-actions {
     background: var(--background);
   }
+  .modal.work-item-dialog { --work-item-inset: 16px; }
+  .work-item-measure-fields { grid-template-columns: minmax(0, 1fr); }
+  body:has(.tracking-shell) .modal .record-form > .work-item-actions { flex-direction: column; align-items: stretch; gap: 6px; }
+  .work-item-save-actions .btn-primary { flex: 1; }
+  .work-item-actions .work-item-remove { order: 0; align-self: flex-start; }
   .tracking-shell .machine-name-cell { min-width: 115px; white-space: normal; }
   .tracking-shell .project-bar { min-height: 0; padding-block: 6px; row-gap: 4px; }
   .tracking-shell main { padding-top: 16px; padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
@@ -1042,6 +1090,10 @@ body:has(.tracking-shell) .custom-record-entry-modal .record-form > .form-action
     padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
     overscroll-behavior: contain;
     animation: none;
+  }
+  body:has(.tracking-shell) .modal.work-item-dialog {
+    width: min(calc(100vw - 24px), calc(var(--dialog-visible-width, 100vw) - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+    padding: var(--work-item-inset) var(--work-item-inset) 0;
   }
 }
 

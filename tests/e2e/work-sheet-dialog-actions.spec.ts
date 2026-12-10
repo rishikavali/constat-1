@@ -10,7 +10,7 @@ test("Work Sheet item dialog edits and removes only the selected entry", async (
   await add.getByRole("textbox", { name: /Description of work/ }).fill("QA edit check");
   await add.getByRole("combobox", { name: /Unit/ }).click();
   await add.getByRole("listbox", { name: /Unit/ }).getByRole("option", { name: "m³" }).click();
-  await add.getByRole("button", { name: "Save work item" }).click();
+  await add.getByRole("button", { name: "Add work item" }).click();
   await page.getByRole("button", { name: "QA edit check" }).click();
   const entries = page.getByRole("dialog", { name: "QA edit check" });
   await entries.getByRole("button", { name: "Add entry" }).first().click();

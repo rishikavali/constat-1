@@ -18,7 +18,7 @@ test("Work Log keeps two destinations while Work Sheet retains pricing and item 
   await add.getByRole("combobox", { name: /Unit/ }).click();
   await add.getByRole("listbox", { name: /Unit/ }).getByRole("option", { name: "m³" }).click();
   await add.getByRole("spinbutton", { name: /Rate per m³/ }).fill("100");
-  await add.getByRole("button", { name: "Save work item" }).click();
+  await add.getByRole("button", { name: "Add work item" }).click();
   await page.getByRole("button", { name: "QA priced piling" }).click();
   const entries = page.getByRole("dialog", { name: "QA priced piling" });
   await entries.getByRole("button", { name: "Add entry" }).first().click();

@@ -1,13 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { customTrackingDefinitionSchema, metricParameters, type CustomTrackingDefinition } from "@/lib/custom-tracking";
 import { newId } from "@/lib/id";
 import { setMetricRemoved } from "@/lib/tracking-removal";
 import { siteTrackingWorkspace } from "@/lib/tracking-workspace";
 import { workEntryUnit, workItemRatesForSite, workItemUnit, WORK_QUANTITY, WORK_RATE_CHANGE_HINT, WORK_REMARKS, WORK_REMOVED } from "@/lib/work-sheet";
-import { MetricForm } from "./custom-tracking";
 import { SmartSelect } from "./smart-select";
 import { useStore } from "./store";
 import { Button, Field, focusInvalidField, Modal, ModalDismiss } from "./ui";
@@ -37,7 +37,6 @@ export function WorkItemForm({ projectId, definition, requestedUnit, onClose, on
   const [invalid, setInvalid] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [advanced, setAdvanced] = useState(false);
   const [removing, setRemoving] = useState(false);
   const submitting = useRef(false);
 
@@ -111,7 +110,7 @@ export function WorkItemForm({ projectId, definition, requestedUnit, onClose, on
     }
   }
 
-  return <Modal open title={original ? "Edit work item" : "Add work item"} description={null} onClose={onClose}
+  return <Modal open className="work-item-dialog" title={original ? "Edit work item" : "Add work item"} description={null} onClose={onClose}
     onBeforeClose={() => !submitting.current} hasUnsavedChanges={changed}>
     <form className="record-form" onSubmit={submit}>
       <fieldset disabled={busy} className="metric-form-fields">
@@ -119,40 +118,41 @@ export function WorkItemForm({ projectId, definition, requestedUnit, onClose, on
           <input required={!historicalUnit} readOnly={!!historicalUnit} aria-invalid={invalid && !name.trim()}
             maxLength={200} value={name} onChange={event => setName(event.target.value)} />
         </Field>
-        {historicalUnit ? <Field label="Recorded unit"><input readOnly value={historicalUnit} /></Field> :
-          <Field label="Unit" required>
-            <SmartSelect required searchable={false} value={unitChoice} onChange={event => setUnitChoice(event.target.value)}>
-              <option value="">Select unit</option>
-              {standardUnits.map(value => <option key={value} value={value}>{value}</option>)}
-              <option value="custom">Add custom unit…</option>
-            </SmartSelect>
-          </Field>}
-        {!historicalUnit && unitChoice === "custom" && <Field label="Custom unit" required error={invalid && !unit ? "Enter a unit." : undefined}>
-          <input required aria-invalid={invalid && !unit} maxLength={50} value={customUnit} onChange={event => setCustomUnit(event.target.value)} />
-        </Field>}
-        <Field label={rateUnit ? `Rate per ${rateUnit} (₹)` : "Rate (₹/unit)"}
-          error={invalid && rateError ? "Enter a valid rate from ₹0 to ₹1 trillion." : undefined}>
-          <input type="number" inputMode="decimal" min="0" max="1000000000000" step="any" value={rateText} disabled={!rateUnit}
-            aria-invalid={invalid && rateError} placeholder="Optional"
-            onChange={event => { const value = event.target.value; setRateDrafts(draft => new Map(draft).set(rateUnit, value)); }} />
-        </Field>
+        <div className="work-item-measure-fields">
+          <div className="work-item-unit-fields">
+            {historicalUnit ? <Field label="Recorded unit"><input readOnly value={historicalUnit} /></Field> :
+              <Field label="Unit" required>
+                <SmartSelect required searchable={false} value={unitChoice} onChange={event => setUnitChoice(event.target.value)}>
+                  <option value="">Select unit</option>
+                  {standardUnits.map(value => <option key={value} value={value}>{value}</option>)}
+                  <option value="custom">Add custom unit…</option>
+                </SmartSelect>
+              </Field>}
+            {!historicalUnit && unitChoice === "custom" && <Field label="Custom unit" required error={invalid && !unit ? "Enter a unit." : undefined}>
+              <input required aria-invalid={invalid && !unit} maxLength={50} value={customUnit} onChange={event => setCustomUnit(event.target.value)} />
+            </Field>}
+          </div>
+          <Field label="Rate" className="work-item-rate" error={invalid && rateError ? "Enter a valid rate from ₹0 to ₹1 trillion." : undefined}>
+            <span className="work-item-rate-prefix" aria-hidden="true">₹</span>
+            <input type="number" inputMode="decimal" min="0" max="1000000000000" step="any" value={rateText} disabled={!rateUnit}
+              aria-label={rateUnit ? `Rate per ${rateUnit} (₹)` : "Rate (₹/unit)"} aria-invalid={invalid && rateError} placeholder="Optional"
+              onChange={event => { const value = event.target.value; setRateDrafts(draft => new Map(draft).set(rateUnit, value)); }} />
+            {rateUnit && <span className="work-item-rate-suffix" aria-hidden="true">per {rateUnit}</span>}
+          </Field>
+        </div>
       </fieldset>
       {original && rateChanged && !rateError && <p className="hint">{WORK_RATE_CHANGE_HINT}</p>}
       {savedRate !== undefined && rateText === "" && <p className="hint">Leave blank to keep the saved rate.</p>}
       {error && !removing && <p className="form-error" role="alert">{error}</p>}
-      {original && !historicalUnit && <div className="work-item-secondary-actions">
-        <button type="button" className="work-item-open" disabled={busy || changed}
-          onClick={() => setAdvanced(true)}>Edit custom fields</button>
-        <button type="button" className="work-item-open" disabled={busy}
-          onClick={() => { setError(""); setRemoving(true); }}>Remove work item</button>
-      </div>}
-      <div className="form-actions">
-        <ModalDismiss><Button type="button" variant="secondary" disabled={busy}>Cancel</Button></ModalDismiss>
-        <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save work item"}</Button>
+      <div className="form-actions work-item-actions">
+        <div className="work-item-save-actions">
+          <ModalDismiss><Button type="button" variant="secondary" disabled={busy}>Cancel</Button></ModalDismiss>
+          <Button type="submit" disabled={busy}>{busy ? "Saving…" : original ? "Save work item" : "Add work item"}</Button>
+        </div>
+        {original && !historicalUnit && <Button type="button" variant="ghost" className="work-item-remove" disabled={busy}
+          onClick={() => { setError(""); setRemoving(true); }}><Trash2 size={14} aria-hidden="true" />Remove work item</Button>}
       </div>
     </form>
-    {advanced && definition && <MetricForm projectId={projectId} definition={definition} initialGroup="Daily Work"
-      onClose={() => setAdvanced(false)} onSaved={onClose} />}
     {removing && definition && <Modal open title={`Remove ${definition.name}?`}
       description="Remove this work item from active tracking. Its records and rates remain in Removed items and can be restored."
       onClose={() => { setError(""); setRemoving(false); }} onBeforeClose={() => !submitting.current}>

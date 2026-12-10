@@ -15,7 +15,7 @@ test("Work Log keeps two cards while Work Sheet totals saved items by period", a
   await form.getByRole("combobox", { name: /Unit/ }).click();
   await form.getByRole("listbox", { name: /Unit/ }).getByRole("option", { name: "Add custom unit…" }).click();
   await form.getByRole("textbox", { name: /Custom unit/ }).fill("running ft");
-  await form.getByRole("button", { name: "Save work item" }).click();
+  await form.getByRole("button", { name: "Add work item" }).click();
   await expect(page.getByRole("row", { name: /Piling/ })).toHaveCount(1);
   const row = page.getByRole("row", { name: /Piling/ });
   await expect(row).toContainText("running ft");

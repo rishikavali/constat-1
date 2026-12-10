@@ -64,4 +64,4 @@ jobs:
           npm start -- --port 3000 > /tmp/constat-server.log 2>&1 &
           for i in $(seq 1 45); do curl -fsS http://127.0.0.1:3000/ -o /dev/null && break; sleep 2; done
           curl -fsS http://127.0.0.1:3000/ -o /dev/null || { cat /tmp/constat-server.log; exit 1; }
-          npm run test:e2e -- tests/e2e/daily-workflow-registered.spec.ts tests/e2e/tracking-access-counts.spec.ts tests/e2e/configured-materials-registered.spec.ts --workers=1
+          npm run test:e2e -- tests/e2e/daily-workflow-registered.spec.ts tests/e2e/tracking-access-counts.spec.ts tests/e2e/configured-materials-registered.spec.ts tests/e2e/work-item-editor-registered.spec.ts --workers=1

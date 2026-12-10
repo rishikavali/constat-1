@@ -10,7 +10,7 @@ test("work-item Add and Edit reject negatives but save zero and positive decimal
   await setup.getByRole("textbox", { name: "Description of work *" }).fill("Quantity QA");
   await setup.getByRole("combobox", { name: "Unit *" }).click();
   await setup.getByRole("listbox", { name: "Unit *" }).getByRole("option", { name: "m³" }).click();
-  await setup.getByRole("button", { name: "Save work item" }).click();
+  await setup.getByRole("button", { name: "Add work item" }).click();
   await page.getByRole("table").getByRole("link", { name: "Quantity QA" }).click();
 
   await page.getByRole("button", { name: "Add entry" }).first().click();

@@ -245,7 +245,7 @@ test("Work Sheet adds Earthwork once and keeps its fields accessible", async ({ 
   await expect(form.locator(".field")).toHaveCount(3);
   await form.getByLabel("Description of work").fill("Earthwork");
   await form.getByRole("combobox", { name: /^Unit/ }).selectOption("m³");
-  await form.getByRole("button", { name: "Save work item" }).click();
+  await form.getByRole("button", { name: "Add work item" }).click();
   await expect(form).toHaveCount(0);
   await expect(page.locator(".work-sheet-summary").getByRole("button", { name: "Earthwork" })).toHaveCount(1);
   await page.locator("aside.sidebar").getByRole("button", { name: "Expand Work Log" }).click();
