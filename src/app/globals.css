@@ -2397,6 +2397,10 @@ td.table-action-column .entry-window-notice {
 .dashboard-daily-report > .daily-report-section:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
 .daily-report-section h2 { margin: 0 0 8px; }
 .daily-report-section .hint { margin: 0; }
+.daily-report-section .daily-report-workforce-note { margin-top: 10px; }
+.daily-report-future { display: flex; align-items: flex-start; gap: 11px; }
+.daily-report-future > .icon-tile { display: grid; place-items: center; flex: 0 0 32px; height: 32px; border-radius: 7px; background: var(--surface-hover); color: var(--muted); }
+.daily-report-future h2 { margin: 1px 0 2px; font-size: .9375rem; line-height: 1.3; }
 .daily-report-workforce-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
 .daily-report-workforce-grid > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; padding: 7px 0; border-bottom: 1px solid var(--dashboard-line); }
 .dashboard-page .dashboard-daily-report .daily-report-workforce-grid > div:last-child,

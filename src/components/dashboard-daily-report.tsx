@@ -8,17 +8,17 @@ import { dailyReportActivity, type DailyReportActivity } from "@/lib/daily-repor
 import { dailyRecordHref, datedWorkItemHref } from "@/lib/daily-report-navigation";
 import { displayDate, number, shiftDay } from "@/lib/format";
 import { DashboardMachineTable } from "./dashboard-machine-table";
-import { DashboardRegisterActivity } from "./dashboard-register-activity";
+import { DashboardRegisterActivity, type useDashboardRegisterActivity } from "./dashboard-register-activity";
 import { visibleWorkItems } from "@/lib/work-item-selection";
 import { useEntryWindow } from "./entry-edit-window";
 import { defaultMetricLabel } from "@/lib/default-tracking";
 import type { CloudDomain } from "@/lib/supabase/operations";
 import { DiaryPhotoGallery } from "./diary-photo-gallery";
 import { useStore } from "./store";
-import { Button, PageHeading } from "./ui";
+import { Button, IconTile, PageHeading } from "./ui";
 
 export function DashboardDailyReport({ projectId, date, onDateChange, visibleTotalIds, totalsReady, totalsError,
-  activity, onRetry, hasRegisters = true, showRegisterActivity = false }: {
+  activity, onRetry, hasRegisters = true, registerActivity }: {
   projectId: string;
   date: string;
   onDateChange: (date: string) => void;
@@ -28,9 +28,10 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   activity?: DailyReportActivity;
   onRetry: () => void;
   hasRegisters?: boolean;
-  showRegisterActivity?: boolean;
+  registerActivity?: ReturnType<typeof useDashboardRegisterActivity>;
 }) {
   const { db, mode, selection, cloudDomains, refreshCloudDomain, trackingViewMetricIds, trackingMetricIds, readOnly } = useStore();
+  const showRegisterActivity = Boolean(registerActivity);
   const viewMetricIds = trackingViewMetricIds ?? trackingMetricIds;
   const entryWindow = useEntryWindow(undefined, totalsReady && !readOnly);
   const report = useMemo(() => activity ?? dailyReportActivity(db, projectId, date, viewMetricIds),
@@ -38,6 +39,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   const show = (id: string) => totalsReady && (visibleTotalIds?.has(id) ?? true);
   const showPresent = report.canViewAttendance && show("workforce:present");
   const showAbsent = report.canViewAttendance && show("workforce:absent");
+  const showAttendance = showPresent || showAbsent;
   const showLabour = report.canViewLabour && show("workforce:labour");
   const showWork = !showRegisterActivity && totalsReady && report.canViewWork && (!visibleTotalIds || [...visibleTotalIds].some(id => id.startsWith("work-item:")));
   const showDiary = report.canViewDiary && show("daily:daily-work-notes");
@@ -62,15 +64,29 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   const workLines = (report.diary?.works ?? "").split("\n").map(line => line.trim()).filter(Boolean);
   const machineryLabel = defaultMetricLabel(db, projectId, "daily-machinery-usage");
   const machineryEntryStatus = domainStatus("customTracking");
-  const canRecord = (id: string) => !readOnly && !entryWindow.isDateLocked(date) &&
+  const hasRecordAccess = (id: string) => !readOnly &&
     (trackingMetricIds === null || trackingMetricIds.includes(id));
+  const canRecord = (id: string) => hasRecordAccess(id) && !entryWindow.isDateLocked(date);
+  const hasWritableSection = (showAttendance && hasRecordAccess("attendance")) ||
+    (showLabour && hasRecordAccess("labour")) || (showMachinery && hasRecordAccess("daily-machinery-usage")) ||
+    (showDiary && hasRecordAccess("daily-work-notes"));
+  const hasSavedActivity = report.attendance !== null || report.labour !== null ||
+    report.hasMachinerySheet || report.diary !== null;
+  const showFutureDate = registerActivity && !registerActivity.loading && !registerActivity.failed &&
+    registerActivity.rows.length === 0 && workforceStatus === "ready" && !hasSavedActivity &&
+    hasWritableSection && entryWindow.now !== null && date > entryWindow.today && entryWindow.isDateLocked(date);
+  const workforceNote = [
+    showAttendance && !report.attendance ? "Attendance not marked." : "",
+    showLabour && report.labour === null ? "No labour count recorded." : "",
+  ].filter(Boolean).join(" ");
   const createHref = (path: string) => dailyRecordHref(path, projectId, date, { record: "new" });
-  const machinerySheetAction = report.hasMachinerySheet &&
+  const machineryAction = report.hasMachinerySheet ?
     <Link className="daily-report-text-link" href={dailyRecordHref("/daily-machinery-usage", projectId, date, { viewDate: date })}>
-      View usage sheet <ChevronRight size={14} aria-hidden="true" /></Link>;
+      View usage sheet <ChevronRight size={14} aria-hidden="true" /></Link>
+    : canRecord("daily-machinery-usage") && <Link className="daily-report-text-link" href={createHref("/daily-machinery-usage")}>Record usage</Link>;
   const workWritable = visibleWorkItems(db, projectId, viewMetricIds).some(item => canRecord(item.id));
 
-  const attendanceAction = (showPresent || showAbsent) && workforceStatus === "ready" && (report.attendance
+  const attendanceAction = showAttendance && workforceStatus === "ready" && (report.attendance
     ? <Link className="daily-report-text-link" href={dailyRecordHref("/attendance", projectId, date, { viewDate: date })}>
       View attendance <ChevronRight size={14} aria-hidden="true" /></Link>
     : canRecord("attendance") && <Link className="daily-report-text-link" href={createHref("/attendance")}>Mark attendance</Link>);
@@ -100,7 +116,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
       <PageHeading title="On site" headingId="today-on-site-title" hideIcon
         description={showRegisterActivity ? "Daily attendance, machinery use, and work done." : undefined}
         action={<div className="daily-report-actions">
-        {showRegisterActivity && <DashboardRegisterActivity projectId={projectId} date={date} />}
+        {registerActivity && <DashboardRegisterActivity projectId={projectId} date={date} activity={registerActivity} />}
         <div className="daily-report-date-controls" role="group" aria-label="Daily report date">
         <button type="button" className="btn btn-secondary" aria-label="Previous day" onClick={() => onDateChange(shiftDay(date, -1))}><ChevronLeft size={17} /></button>
         <label className="daily-report-date-picker"><CalendarDays size={16} aria-hidden="true" /><span>{displayDate(date)}</span>
@@ -114,9 +130,15 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
     {!totalsReady ? <div className="daily-report-section"><p className="hint" role={totalsError ? "alert" : "status"}>
           {totalsError || "Loading On site…"}</p>
       {totalsError && <Button type="button" variant="secondary" onClick={onRetry}>Retry</Button>}
-    </div> : <>
-    {(showPresent || showAbsent || showLabour || showWork || showMachinery) && <div className="daily-report-main">
-    {(showPresent || showAbsent || showLabour) && <section className="daily-report-section" aria-labelledby="daily-report-workforce">
+    </div> : showFutureDate ? <section className="daily-report-section daily-report-future" aria-labelledby="daily-report-future">
+      <IconTile><CalendarDays size={16} /></IconTile>
+      <div>
+        <h2 id="daily-report-future">Future date</h2>
+        <p className="hint">You can record activity starting {displayDate(date)}.</p>
+      </div>
+    </section> : <>
+    {(showAttendance || showLabour || showWork || showMachinery) && <div className="daily-report-main">
+    {(showAttendance || showLabour) && <section className="daily-report-section" aria-labelledby="daily-report-workforce">
         <div className={showRegisterActivity ? "daily-report-section-heading" : undefined}>
           <h2 id="daily-report-workforce" className="summary-register-heading">{showRegisterActivity ? "Workforce attendance" : "Workforce"}</h2>
           {showRegisterActivity && attendanceAction}
@@ -127,8 +149,9 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
             {showAbsent && <div><span>Employees absent</span><strong aria-label={report.attendance ? undefined : "No attendance recorded"}>{report.attendance ? number(report.attendance.absent) : "—"}</strong></div>}
             {showLabour && <div><span>Labourers</span><strong aria-label={report.labour === null ? "No labour count recorded" : undefined}>{report.labour === null ? "—" : number(report.labour)}</strong></div>}
           </div>
+          {showRegisterActivity && workforceNote && <p className="hint daily-report-workforce-note">{workforceNote}</p>}
           {!showRegisterActivity && attendanceAction}
-          {!visibleTotalIds && showLabour && !(showPresent || showAbsent) &&
+          {!visibleTotalIds && showLabour && !showAttendance &&
             <Link className="daily-report-text-link" href={dailyRecordHref("/labour", projectId, date)}>View labour records <ChevronRight size={14} aria-hidden="true" /></Link>}
         </>}
       </section>}
@@ -148,10 +171,10 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
       <section className="daily-report-section daily-report-compact-section" aria-labelledby="daily-report-machinery">
         <div className={showRegisterActivity ? "daily-report-section-heading" : undefined}>
           <h2 id="daily-report-machinery" className="summary-register-heading">{machineryLabel}</h2>
-          {showRegisterActivity && machinerySheetAction}
+          {showRegisterActivity && machineryAction}
         </div>
         {!report.hasMachinerySheet ? <div className="daily-report-empty"><p className="hint">No machinery usage recorded for this day.</p>
-          {canRecord("daily-machinery-usage") && <Link className="daily-report-text-link" href={createHref("/daily-machinery-usage")}>Record usage</Link>}</div> : <>
+          {!showRegisterActivity && machineryAction}</div> : <>
         {report.machinery.length === 0 && <p className="hint">0 machines marked used.</p>}
         {report.machinery.length > 0 && <DashboardMachineTable rows={report.machinery.map(row => ({
           id: row.id,
@@ -160,12 +183,12 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
           usage: [{ quantity: number(row.quantity, 6), unit: row.unit }],
           href: dailyRecordHref("/daily-machinery-usage", projectId, date, { machineId: row.machineId }),
         }))} />}
-        {!showRegisterActivity && machinerySheetAction}</>}
+        {!showRegisterActivity && machineryAction}</>}
       </section>)}
     </div>}
     </div>}
     {diarySection}
-    {!showPresent && !showAbsent && !showLabour && !showMachinery && !showWork && !showDiary &&
+    {!showAttendance && !showLabour && !showMachinery && !showWork && !showDiary &&
       <div className="daily-report-section"><p className="hint">{!hasRegisters ? "No tracking access assigned" :
         !visibleTotalIds || (!report.canViewAttendance && !report.canViewLabour && !report.canViewWork && !report.canViewDiary && !report.canViewMachinery)
           ? "No report sections are available for this site." : "No daily report items selected."}</p></div>}

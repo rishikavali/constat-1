@@ -17,11 +17,9 @@ const icons = {
   cement: Package, steel: Package, "fine-aggregate": Package, "coarse-aggregate": Package, "store-usage": Package,
 } as const;
 
-export function DashboardRegisterActivity({ projectId, date }: { projectId: string; date: string }) {
+export function useDashboardRegisterActivity(projectId: string, date: string) {
   const { db, mode, selection, trackingViewMetricIds, trackingMetricIds, cloudDomains, refreshCloudDomain } = useStore();
   const { ready, error, minimumDate, retry } = useReportingPeriod();
-  const params = useSearchParams();
-  const open = params.get("registerActivity") === "1" && reportLinkedDate(params, projectId) === date;
   const viewIds = trackingViewMetricIds ?? trackingMetricIds;
   const options = registerActivityOptions(db, projectId, viewIds);
   const domains = new Set<CloudDomain>(["customTracking", ...options.flatMap(option => option.domains)]);
@@ -32,6 +30,22 @@ export function DashboardRegisterActivity({ projectId, date }: { projectId: stri
     state.organizationId === selection.companyId && state.error);
   const rows = loading || failed || minimumDate && date < minimumDate
     ? [] : registerActivityRows({ db, projectId, viewIds }, date, options);
+  return { rows, loading, failed, retry: () => {
+    if (error) retry();
+    for (const domain of domains) {
+      if (cloudDomains[domain]?.error) refreshCloudDomain(domain);
+    }
+  } };
+}
+
+export function DashboardRegisterActivity({ projectId, date, activity }: {
+  projectId: string;
+  date: string;
+  activity: ReturnType<typeof useDashboardRegisterActivity>;
+}) {
+  const { rows, loading, failed, retry } = activity;
+  const params = useSearchParams();
+  const open = params.get("registerActivity") === "1" && reportLinkedDate(params, projectId) === date;
 
   return <>
     <Button type="button" variant="secondary" className="register-activity-trigger" aria-haspopup="dialog"
@@ -44,12 +58,7 @@ export function DashboardRegisterActivity({ projectId, date }: { projectId: stri
       onClose={() => replaceRegisterQuery(query => query.delete("registerActivity"))}>
       {failed ? <div className="info-note" role="alert">
         <p>Register activity could not be loaded.</p>
-        <Button variant="secondary" onClick={() => {
-          if (error) retry();
-          for (const domain of domains) {
-            if (cloudDomains[domain]?.error) refreshCloudDomain(domain);
-          }
-        }}>Retry</Button>
+        <Button variant="secondary" onClick={retry}>Retry</Button>
       </div> : loading ? <p className="hint" role="status">Loading register activity…</p>
         : !rows.length ? <p className="hint">No other register activity for this day.</p>
           : <ul className="register-activity-list">{rows.map(row => {

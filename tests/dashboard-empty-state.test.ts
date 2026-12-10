@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyDatabase, type Database } from "../src/lib/models";
 import { createDemoSeed, createSeed } from "../src/lib/seed";
 import { defaultMetricConfiguration } from "../src/lib/default-tracking";
+import { businessDay } from "../src/lib/entry-edit-window";
 import { displayDate, money, shiftDay, today } from "../src/lib/format";
 import { inventory, statistics } from "../src/lib/statistics";
 import { siteTrackingWorkspace } from "../src/lib/tracking-workspace";
@@ -16,6 +17,7 @@ const store = vi.hoisted(() => ({
   db: null as unknown as Database,
   mode: "demo",
   role: "Super Admin",
+  readOnly: false,
   user: { id: "admin" },
   workspace: { authUser: { id: "admin" }, organizationMemberships: [], projectMemberships: [] },
   memberships: [] as { projectId: string; userId: string; status: string; trackingMetricIds: string[] }[],
@@ -86,6 +88,8 @@ beforeEach(() => {
     projects: seed.projects,
   };
   store.mode = "demo";
+  store.role = "Super Admin";
+  store.readOnly = false;
   store.memberships = [];
   store.users = [];
   store.trackingViewMetricIds = null;
@@ -164,6 +168,7 @@ describe("dashboard record-aware empty states", () => {
   it("shows compact missing sections and distinguishes missing workforce from zero", () => {
     const html = render();
     expect(text(html)).toContain("Work done in selected periodNo work items yet.");
+    expect(text(html)).toContain("Attendance not marked. No labour count recorded.");
     expect(html).toContain('aria-label="Attendance not recorded">—');
     expect(html).toContain('aria-label="Labour count not recorded">—');
     expect(html).toContain('aria-label="No diesel entries in this period">—');
@@ -205,18 +210,20 @@ describe("dashboard record-aware empty states", () => {
 
     const workforce = (date: string, projectId = site) => {
       location.query = `reportSite=${projectId}&reportDate=${date}`;
-      return render(projectId).split('<div class="daily-report-workforce-grid">')[1]?.split("</section>")[0] ?? "";
+      return render(projectId).split('aria-labelledby="daily-report-workforce"')[1]?.split("</section>")[0] ?? "";
     };
 
-    expect(text(workforce(currentDay))).toBe("Employees present—Employees absent—Labourers5");
-    expect(text(workforce(earlier))).toBe("Employees present—Employees absent—Labourers0");
+    expect(text(workforce(currentDay))).toContain("Employees present—Employees absent—Labourers5Attendance not marked.");
+    expect(text(workforce(earlier))).toContain("Employees present—Employees absent—Labourers0Attendance not marked.");
     expect(workforce(noEntry)).toContain('<span>Labourers</span><strong aria-label="No labour count recorded">—</strong>');
-    expect(text(workforce(currentDay, secondSite))).toBe("Employees present—Employees absent—Labourers9");
+    expect(text(workforce(currentDay, secondSite))).toContain("Employees present—Employees absent—Labourers9Attendance not marked.");
 
     store.trackingViewMetricIds = ["attendance"];
-    expect(text(workforce(currentDay))).toBe("Employees present—Employees absent—");
+    expect(text(workforce(currentDay))).toContain("Employees present—Employees absent—Attendance not marked.");
+    expect(text(workforce(currentDay))).not.toContain("No labour count recorded.");
     store.trackingViewMetricIds = ["labour"];
-    expect(text(workforce(currentDay))).toBe("Labourers5");
+    expect(text(workforce(currentDay))).toContain("Labourers5");
+    expect(text(workforce(currentDay))).not.toContain("Attendance not marked.");
   });
   it("shows the daily machinery sheet for the selected site and date with permission-aware actions", () => {
     const usedDay = today();
@@ -249,7 +256,8 @@ describe("dashboard record-aware empty states", () => {
     expect(card(unusedDay)).toContain("0 machines marked used.");
     expect(card(unusedDay)).toContain(`viewDate=${unusedDay}`);
     expect(card(emptyDay)).toContain("No machinery usage recorded for this day.");
-    expect(card(emptyDay)).toContain("Record usage");
+    expect(card(emptyDay)).toMatch(/class="daily-report-section-heading"><h2 id="daily-report-machinery"[^>]*>Machinery Usage<\/h2><a[^>]*>Record usage/);
+    expect(card(emptyDay)).toContain(`record=new&amp;reportSite=${site}&amp;reportDate=${emptyDay}`);
     expect(card(emptyDay)).not.toContain("View usage sheet");
     expect(card(usedDay, otherSite)).toMatch(/QA Loader[\s\S]*>14<.*>km</);
 
@@ -281,6 +289,8 @@ describe("dashboard record-aware empty states", () => {
     expect(page).toContain("Employees present0");
     expect(page).toContain("Employees absent1");
     expect(page).toContain("Labourers—");
+    expect(page).toContain("No labour count recorded.");
+    expect(page).not.toContain("Attendance not marked.");
     expect(render()).toContain('aria-label="Labour count not recorded">—');
   });
   it("shows attendance and labour separately when both are saved", () => {
@@ -289,7 +299,40 @@ describe("dashboard record-aware empty states", () => {
     store.db.labour = [{ ...seed.labour[0], date: today(), count: 0 }];
     const page = text(render());
     expect(page).toContain("Labourers0");
+    expect(page).not.toContain("No labour count recorded.");
+    expect(page).not.toContain("Attendance not marked.");
     expect(render()).not.toContain('aria-label="Labour count not recorded"');
+  });
+  it("uses the compact future state only for a date-locked employee with write access and no saved activity", () => {
+    const future = shiftDay(businessDay(), 1);
+    location.query = `reportSite=${site}&reportDate=${future}`;
+    const onSite = () => render().split('id="today-on-site-title"')[1].split('id="site-standing"')[0];
+    expect(onSite()).not.toContain("Future date");
+    expect(onSite()).toContain("Record usage");
+    store.role = "Employee";
+    store.trackingViewMetricIds = ["attendance", "labour", "accounts"];
+    store.trackingMetricIds = ["attendance"];
+    const compact = onSite();
+    expect(text(compact)).toContain(`Future dateYou can record activity starting ${displayDate(future)}.`);
+    expect(compact).toContain("Other register activity");
+    expect(compact).toContain("Today</button>");
+    expect(compact).not.toContain("Workforce attendance");
+
+    store.db.labour = [{ ...createSeed(photo).labour[0], date: future, count: 0 }];
+    expect(text(onSite())).toContain("Labourers0");
+    expect(onSite()).not.toContain("Future date");
+    expect(onSite()).not.toContain("Mark attendance");
+
+    store.db.labour = [];
+    store.db.accounts = [{ ...createSeed(photo).accounts[1], date: future }];
+    expect(text(onSite())).toContain("Other register activity1");
+    expect(onSite()).not.toContain("Future date");
+    store.db.accounts = [];
+
+    store.trackingMetricIds = [];
+    expect(onSite()).not.toContain("Future date");
+    expect(onSite()).toContain("Attendance not marked.");
+    expect(onSite()).not.toContain("Mark attendance");
   });
   it("keeps depleted stock at zero but omits materials with no transactions", () => {
     const base = createSeed(photo).transactions[0];

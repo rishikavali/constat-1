@@ -9,6 +9,7 @@ import { dashboardTotalOptions, type DashboardTotalOption } from "@/lib/dashboar
 import { visibleDashboardSectionIds } from "@/lib/dashboard-section-preferences";
 import { useDashboardTotalPreference } from "./dashboard-total-preference";
 import { DashboardDailyReport } from "./dashboard-daily-report";
+import { useDashboardRegisterActivity } from "./dashboard-register-activity";
 import { DashboardSiteSetup } from "./dashboard-site-setup";
 import { DashboardStandingResults } from "./dashboard-standing-results";
 import { MaterialInventoryTable } from "./dashboard-inventory";
@@ -56,6 +57,7 @@ function DashboardSections({ projectId }: { projectId: string }) {
   const dailyTotalIds = useMemo(() => visibleDashboardSectionIds(options, preference.record, "daily"), [options, preference.record]);
   const standingTotalIds = useMemo(() => visibleDashboardSectionIds(options, null, "standing"), [options]);
   const { date: reportDate, selectDate, actorId } = useDailyReportDay(projectId, "/dashboard");
+  const registerActivity = useDashboardRegisterActivity(projectId, reportDate);
   const demoProject = db.projects.find((project) => project.id === projectId);
   const demoCreatedAt = demoProject?.createdAt ? Date.parse(demoProject.createdAt) : NaN;
   // Older browser-local demo sites predate the start-date field. Their saved
@@ -66,7 +68,7 @@ function DashboardSections({ projectId }: { projectId: string }) {
     <DashboardSiteSetup projectId={projectId} />
     <DashboardDailyReport projectId={projectId} date={reportDate} onDateChange={selectDate}
       visibleTotalIds={dailyTotalIds} totalsReady={preference.ready} totalsError={preference.error}
-      onRetry={preference.retry} showRegisterActivity />
+      onRetry={preference.retry} registerActivity={registerActivity} />
     <DashboardStandingPeriodProvider key={`${mode}:${actorId}:${projectId}`} actorId={actorId} projectId={projectId} mode={mode} demoStartDate={demoStartDate}>
       <DashboardOverview projectId={projectId} options={options} visibleTotalIds={standingTotalIds} />
     </DashboardStandingPeriodProvider>
