@@ -14,10 +14,33 @@ test("Dashboard keeps its date controls aligned and independent in both themes",
 
   const current = today();
   const previous = shiftDay(current, -1);
+  const futureLabel = onSite.getByText("Future date", { exact: true });
   await onSite.getByRole("button", { name: "Previous day" }).click();
   await expect(dailyDate).toHaveValue(previous);
+  await expect(futureLabel).toHaveCount(0);
   await onSite.getByRole("button", { name: "Next day" }).click();
   await expect(dailyDate).toHaveValue(current);
+  await expect(futureLabel).toHaveCount(0);
+  await onSite.getByRole("button", { name: "Next day" }).click();
+  await expect(dailyDate).toHaveValue(shiftDay(current, 1));
+  await expect(futureLabel).toBeVisible();
+  await expect(onSite.getByRole("link", { name: "Record usage", exact: true })).toBeVisible();
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const labelLayout = await futureLabel.evaluate(label => {
+      const notice = label.getBoundingClientRect();
+      const picker = label.closest("label")!.getBoundingClientRect();
+      const value = label.previousElementSibling!.getBoundingClientRect();
+      return {
+        fits: notice.right < picker.right && notice.bottom < picker.bottom,
+        wraps: notice.top >= value.bottom,
+      };
+    });
+    expect(labelLayout).toEqual({ fits: true, wraps: width === 320 });
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await onSite.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(futureLabel).toHaveCount(0);
 
   async function pickRange(from: string, to: string) {
     await standing.click();

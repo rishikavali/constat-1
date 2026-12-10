@@ -14,6 +14,7 @@ import { useEntryWindow } from "./entry-edit-window";
 import { defaultMetricLabel } from "@/lib/default-tracking";
 import type { CloudDomain } from "@/lib/supabase/operations";
 import { DiaryPhotoGallery } from "./diary-photo-gallery";
+import { useKolkataToday } from "./site-date-boundary";
 import { useStore } from "./store";
 import { Button, IconTile, PageHeading } from "./ui";
 
@@ -32,6 +33,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
 }) {
   const { db, mode, selection, cloudDomains, refreshCloudDomain, trackingViewMetricIds, trackingMetricIds, readOnly } = useStore();
   const showRegisterActivity = Boolean(registerActivity);
+  const todayInIndia = useKolkataToday();
   const viewMetricIds = trackingViewMetricIds ?? trackingMetricIds;
   const entryWindow = useEntryWindow(undefined, totalsReady && !readOnly);
   const report = useMemo(() => activity ?? dailyReportActivity(db, projectId, date, viewMetricIds),
@@ -75,6 +77,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   const showFutureDate = registerActivity && !registerActivity.loading && !registerActivity.failed &&
     registerActivity.rows.length === 0 && workforceStatus === "ready" && !hasSavedActivity &&
     hasWritableSection && entryWindow.now !== null && date > entryWindow.today && entryWindow.isDateLocked(date);
+  const showFutureDateLabel = showRegisterActivity && totalsReady && date > todayInIndia && !showFutureDate;
   const workforceNote = [
     showAttendance && !report.attendance ? "Attendance not marked." : "",
     showLabour && report.labour === null ? "No labour count recorded." : "",
@@ -119,8 +122,15 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
         {registerActivity && <DashboardRegisterActivity projectId={projectId} date={date} activity={registerActivity} />}
         <div className="daily-report-date-controls" role="group" aria-label="Daily report date">
         <button type="button" className="btn btn-secondary" aria-label="Previous day" onClick={() => onDateChange(shiftDay(date, -1))}><ChevronLeft size={17} /></button>
-        <label className="daily-report-date-picker"><CalendarDays size={16} aria-hidden="true" /><span>{displayDate(date)}</span>
-          <input type="date" aria-label="Choose report date" value={date} onChange={event => { if (event.target.value) onDateChange(event.target.value); }} /></label>
+        <label className="daily-report-date-picker">
+          <CalendarDays size={16} aria-hidden="true" />
+          <span className="daily-report-date-copy">
+            <span className="daily-report-date-value">{displayDate(date)}</span>
+            {showFutureDateLabel && <span id="daily-report-date-notice" className="daily-report-date-notice">Future date</span>}
+          </span>
+          <input type="date" aria-label="Choose report date" aria-describedby={showFutureDateLabel ? "daily-report-date-notice" : undefined}
+            value={date} onChange={event => { if (event.target.value) onDateChange(event.target.value); }} />
+        </label>
         <button type="button" className="btn btn-secondary" aria-label="Next day" onClick={() => onDateChange(shiftDay(date, 1))}><ChevronRight size={17} /></button>
         <button type="button" className="btn btn-secondary daily-report-today" onClick={() => onDateChange(businessDay())}>Today</button>
         </div>

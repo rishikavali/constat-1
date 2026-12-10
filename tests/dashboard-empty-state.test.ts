@@ -145,7 +145,7 @@ describe("dashboard record-aware empty states", () => {
     standingSelection = '{"preset":"30 days"}';
     const html = render();
     expect(html).toContain('<h1 id="today-on-site-title">On site</h1>');
-    expect(html).toContain('<span>9 Nov 2026</span>');
+    expect(html).toContain('<span class="daily-report-date-value">9 Nov 2026</span>');
     expect(html).toContain('Site standing date range: 30 days');
     expect(html).not.toContain('role="tablist"');
     expect(text(html)).toContain("Site standing");
@@ -304,33 +304,45 @@ describe("dashboard record-aware empty states", () => {
     expect(render()).not.toContain('aria-label="Labour count not recorded"');
   });
   it("uses the compact future state only for a date-locked employee with write access and no saved activity", () => {
-    const future = shiftDay(businessDay(), 1);
-    location.query = `reportSite=${site}&reportDate=${future}`;
+    const current = businessDay();
+    const future = shiftDay(current, 1);
     const onSite = () => render().split('id="today-on-site-title"')[1].split('id="site-standing"')[0];
-    expect(onSite()).not.toContain("Future date");
+    const selectDay = (date: string) => { location.query = `reportSite=${site}&reportDate=${date}`; };
+    const notice = 'class="daily-report-date-notice">Future date';
+    for (const date of [current, shiftDay(current, -1)]) {
+      selectDay(date);
+      expect(onSite()).not.toContain("Future date");
+    }
+    selectDay(future);
+    expect(onSite()).toContain(notice);
+    expect(onSite()).not.toContain('id="daily-report-future"');
     expect(onSite()).toContain("Record usage");
     store.role = "Employee";
     store.trackingViewMetricIds = ["attendance", "labour", "accounts"];
     store.trackingMetricIds = ["attendance"];
     const compact = onSite();
     expect(text(compact)).toContain(`Future dateYou can record activity starting ${displayDate(future)}.`);
+    expect(compact).not.toContain(notice);
     expect(compact).toContain("Other register activity");
     expect(compact).toContain("Today</button>");
     expect(compact).not.toContain("Workforce attendance");
 
     store.db.labour = [{ ...createSeed(photo).labour[0], date: future, count: 0 }];
     expect(text(onSite())).toContain("Labourers0");
-    expect(onSite()).not.toContain("Future date");
+    expect(onSite()).toContain(notice);
+    expect(onSite()).not.toContain('id="daily-report-future"');
     expect(onSite()).not.toContain("Mark attendance");
 
     store.db.labour = [];
     store.db.accounts = [{ ...createSeed(photo).accounts[1], date: future }];
     expect(text(onSite())).toContain("Other register activity1");
-    expect(onSite()).not.toContain("Future date");
+    expect(onSite()).toContain(notice);
+    expect(onSite()).not.toContain('id="daily-report-future"');
     store.db.accounts = [];
 
     store.trackingMetricIds = [];
-    expect(onSite()).not.toContain("Future date");
+    expect(onSite()).toContain(notice);
+    expect(onSite()).not.toContain('id="daily-report-future"');
     expect(onSite()).toContain("Attendance not marked.");
     expect(onSite()).not.toContain("Mark attendance");
   });
