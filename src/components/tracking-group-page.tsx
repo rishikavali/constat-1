@@ -1,10 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { hasActivitySummary, visibleTrackingGroups } from "@/lib/tracking-group-navigation";
 import { siteMaterials } from "@/lib/custom-material";
 import { isLegacyMaterial } from "@/lib/tracking-workspace";
 import { useStore } from "./store";
-import { Empty } from "./ui";
+import { Empty, SearchInput } from "./ui";
 import { TrackingOverviewHeader } from "./tracking-overview-header";
 import { TrackingGroupOverview } from "./tracking-group-overview";
 import { MachineryGroupOverview } from "./machinery-group-overview";
@@ -28,6 +29,7 @@ export function TrackingGroupPage({
   projectId: string;
   groupId: string;
 }) {
+  const [materialSearch, setMaterialSearch] = useState("");
   const { db, role, trackingViewMetricIds, trackingMetricIds } = useStore();
   const isAdmin = role === "Super Admin";
   const group = visibleTrackingGroups(
@@ -56,12 +58,16 @@ export function TrackingGroupPage({
     ...materials.map(material => material.item),
     ...group.items.filter(item => !isLegacyMaterial(item.id) && !materials.some(material => material.item.id === item.id)),
   ] : group.items;
+  const query = materials ? materialSearch.trim().toLowerCase() : "";
+  const visibleItems = query ? groupItems.filter(item => item.label.toLowerCase().includes(query)) : groupItems;
   return (
     <div className="group-summary-page">
       <TrackingOverviewHeader
         projectId={projectId}
         groupId={group.id}
         title={group.name}
+        search={materials && <SearchInput type="search" value={materialSearch} onChange={setMaterialSearch}
+          placeholder="Search materials" ariaLabel="Search materials" />}
         description={
           (["Machinery", "Attendance"].includes(group.id) ? defaultDescriptions[group.id] : group.description) ||
           defaultDescriptions[group.id] ||
@@ -86,8 +92,8 @@ export function TrackingGroupPage({
         </> : <TrackingGroupOverview
           projectId={projectId}
           groupId={group.id}
-          items={groupItems}
-          empty={
+          items={visibleItems}
+          empty={query ? <p className="hint" role="status">No materials match your search</p> :
             <Empty
               illustration={group.id === "Daily Work" ? "work" : "records"}
               title={materials ? "No materials configured" : group.items.length ? "No activity summaries yet" : "No active metrics in this group"}

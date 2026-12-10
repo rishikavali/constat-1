@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { createLocalOwnerFixture } from "./local-owner-fixture";
+import { reportingDateTrigger, setReportingPreset } from "./helpers";
+import { createLocalOwnerFixture, seedLocalLegacyStartDate } from "./local-owner-fixture";
 
 test("a new site adds its first material during setup and shows it in both inventories", async ({ page }, info) => {
   const { admin, siteId } = await createLocalOwnerFixture(page, "Configured materials QA", undefined, false);
@@ -43,4 +44,61 @@ test("a new site adds its first material during setup and shows it in both inven
 
   await checklist.getByRole("button", { name: "Add items" }).click();
   await expect(page.getByRole("menuitem", { name: "Materials", exact: true })).toHaveCount(0);
+});
+
+test("Materials search filters the selected site's cards and keeps the toolbar aligned", async ({ page }, info) => {
+  const { admin, organizationId, ownerId, siteId } = await createLocalOwnerFixture(page, "Materials search QA");
+  await expect(page.getByRole("heading", { name: "On site", exact: true })).toBeVisible();
+  const { data: secondSite, error } = await admin.from("projects").insert({
+    organization_id: organizationId, name: "Empty materials site", site_name: "Empty materials site",
+    location: "Disposable local", requires_payment: false, created_by: ownerId,
+  }).select("id").single();
+  expect(error).toBeNull();
+  seedLocalLegacyStartDate(secondSite!.id);
+
+  await page.goto("/tracking-groups/Materials?period=All+time");
+  const projectPicker = page.getByRole("combobox", { name: "Current project" });
+  await expect(projectPicker).toHaveValue(siteId);
+  const search = page.getByRole("searchbox", { name: "Search materials" });
+  const add = page.getByRole("button", { name: "Add material", exact: true });
+  const grid = page.locator(".materials-overview");
+  const headings = grid.getByRole("heading", { level: 2 });
+  await add.click();
+  const dialog = page.getByRole("dialog", { name: "Add material" });
+  await dialog.getByRole("textbox", { name: /Material name/ }).fill("25mm Steel");
+  await dialog.getByRole("combobox").click();
+  await dialog.getByRole("listbox").getByRole("option", { name: "tonnes", exact: true }).click();
+  await dialog.getByRole("button", { name: "Add material", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(headings).toHaveCount(5);
+
+  await search.fill("sTeEl");
+  await expect(headings).toHaveText(["Steel", "25mm Steel"]);
+  await setReportingPreset(page, "Today");
+  await expect(reportingDateTrigger(page)).toContainText("Today");
+  await expect(search).toHaveValue("sTeEl");
+  await expect(headings).toHaveText(["Steel", "25mm Steel"]);
+  await search.fill("unmatched material");
+  await expect(grid.getByRole("status")).toHaveText("No materials match your search");
+  await expect(headings).toHaveCount(0);
+  await search.clear();
+  await expect(headings).toHaveCount(5);
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const searchBox = (await search.locator("..").boundingBox())!;
+    const addBox = (await add.boundingBox())!;
+    const gridBox = (await grid.boundingBox())!;
+    expect(Math.abs(searchBox.height - addBox.height)).toBeLessThan(1);
+    expect(Math.abs(searchBox.y - addBox.y)).toBeLessThan(1);
+    expect(Math.abs(searchBox.x - gridBox.x)).toBeLessThan(1);
+    expect(Math.abs(addBox.x + addBox.width - gridBox.x - gridBox.width)).toBeLessThan(1);
+    await page.screenshot({ path: info.outputPath(`materials-search-${width}.png`) });
+  }
+  await search.fill("steel");
+  await projectPicker.selectOption(secondSite!.id);
+  await expect(search).toHaveValue("");
+  await expect(grid.getByRole("heading", { name: "No materials configured" })).toBeVisible();
+  await projectPicker.selectOption(siteId);
+  await expect(headings).toHaveCount(5);
 });
