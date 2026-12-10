@@ -2405,8 +2405,8 @@ td.table-action-column .entry-window-notice {
 .daily-report-future > .icon-tile { display: grid; place-items: center; flex: 0 0 32px; height: 32px; border-radius: 7px; background: var(--surface-hover); color: var(--muted); }
 .daily-report-future h2 { margin: 1px 0 2px; font-size: .9375rem; line-height: 1.3; }
 .daily-report-workforce-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
-.daily-report-workforce-grid > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; padding: 7px 0; border-bottom: 1px solid var(--dashboard-line); }
-.dashboard-page .dashboard-daily-report .daily-report-workforce-grid > div:last-child,
+.daily-report-workforce-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; padding: 7px 0; border-bottom: 1px solid var(--dashboard-line); }
+.dashboard-page .dashboard-daily-report .daily-report-workforce-grid > .daily-report-workforce-row:last-child,
 .dashboard-page .dashboard-daily-report .dashboard-machine-table tbody > tr:last-child > :is(th, td) { border-bottom: 0; }
 .daily-report-workforce-grid span { color: var(--foreground); font-size: 13px; font-weight: 400; }
 .daily-report-workforce-grid strong { flex: none; font-size: 15px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }

@@ -71,10 +71,27 @@ test("Dashboard workforce shortcuts keep the selected site's day and permissions
   expect(labourError).toBeNull();
   expect(labourRows).toEqual([{ project_id: siteId, record_date: day, labour_count: 0 }]);
 
+  const present = workforce.getByRole("link", { name: "Employees present: 2", exact: true });
+  const presentLabel = present.getByText("Employees present", { exact: true });
+  await expect(present).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await presentLabel.hover();
+  const highlight = await present.evaluate(row => getComputedStyle(row).backgroundColor);
+  expect(highlight).not.toBe("rgba(0, 0, 0, 0)");
+  await expect(present.locator("strong")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await report.screenshot({ path: info.outputPath("workforce-hover-1440.png") });
+  await workforce.getByRole("heading", { name: "Workforce attendance" }).hover();
+  await workforce.getByRole("link", { name: "View attendance", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(present).toBeFocused();
+  await expect(present).toHaveCSS("background-color", highlight);
+  await presentLabel.click();
+  await expect(page).toHaveURL(url => url.pathname === "/attendance" && url.searchParams.get("viewDate") === day && url.searchParams.get("attendanceStatus") === "Present");
+  await page.goto(reportPath);
+
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(workforce.getByRole("link", { name: "Employees absent: 0", exact: true })).toBeVisible();
   await report.screenshot({ path: info.outputPath("workforce-after-390.png") });
-  await saved.click();
+  await saved.getByText("Labourers", { exact: true }).click();
   await expect(page).toHaveURL(url => url.pathname === "/labour" && url.searchParams.get("from") === day && url.searchParams.get("to") === day);
   await expect(page.locator(".labour-register-table tbody tr")).toHaveText([new RegExp(`${displayDate(day)}.*0`)]);
   await page.goto(reportPath);
@@ -124,7 +141,7 @@ test("Dashboard workforce shortcuts keep the selected site's day and permissions
   expect((await owner.rpc("set_employee_summary_access", { target_membership_id: membership.data!, enabled: true })).error).toBeNull();
   expect((await owner.from("project_memberships").update({ tracking_view_metric_ids: ["attendance", "labour"], tracking_metric_ids: [] })
     .eq("profile_id", staff.data.user!.id).eq("project_id", siteId)).error).toBeNull();
-  const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  const context = await browser.newContext({ baseURL: new URL(page.url()).origin, viewport: { width: 390, height: 844 }, hasTouch: true });
   try {
     const staffPage = await context.newPage();
     await staffPage.goto("/login");
@@ -136,7 +153,7 @@ test("Dashboard workforce shortcuts keep the selected site's day and permissions
     const staffWorkforce = staffPage.getByRole("region", { name: "Workforce attendance", exact: true });
     await expect(staffWorkforce.getByLabel("No labour count recorded")).toHaveText("—");
     await expect(staffWorkforce.getByRole("link", { name: "Record labour count", exact: true })).toHaveCount(0);
-    await staffWorkforce.getByRole("link", { name: "Employees present: 1", exact: true }).click();
+    await staffWorkforce.getByRole("link", { name: "Employees present: 1", exact: true }).getByText("Employees present", { exact: true }).tap();
     await staffPage.getByRole("button", { name: "View attendance for QA surveyor", exact: true }).click();
     await expect(staffPage.getByRole("dialog").getByText("Saved surveyor note", { exact: true })).toBeVisible();
     await expect(staffPage.getByRole("dialog").getByRole("button", { name: "Edit record" })).toHaveCount(0);
