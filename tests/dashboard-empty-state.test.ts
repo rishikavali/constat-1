@@ -119,7 +119,7 @@ describe("dashboard record-aware empty states", () => {
     expect(html.indexOf('id="site-setup"')).toBeGreaterThan(-1);
     expect(html.indexOf('id="site-setup"')).toBeLessThan(html.indexOf('id="today-on-site-title"'));
     expect(html.indexOf('id="today-on-site-title"')).toBeLessThan(html.indexOf("Site standing"));
-    expect(html).toContain('class="group-summary-card dashboard-daily-report"');
+    expect(html).toContain('class="group-summary-card dashboard-daily-report dashboard-daily-report--overview"');
     expect(html).toContain('Site standing date range: All time');
     expect(html).toContain(displayDate(store.db.projects[0].startDate));
     expect(html).toContain(displayDate(today()));
@@ -254,14 +254,15 @@ describe("dashboard record-aware empty states", () => {
     };
     const saved = card(usedDay);
     expect(saved).toContain("Daily attendance, machinery use, and work done.");
-    expect(saved).toMatch(/class="daily-report-section-heading"><h2 id="daily-report-machinery"[^>]*>Machinery Usage<\/h2><a[^>]*>View usage sheet/);
+    expect(saved).toMatch(/class="daily-report-section-heading"><h2 id="daily-report-machinery"[^>]*>[\s\S]*?Machinery Usage[\s\S]*?<\/h2><a[^>]*>View usage sheet/);
+    expect(saved).toContain('aria-label="1 machine used">1</span>');
     expect(saved).toMatch(/daily-report-workforce[\s\S]*View usage sheet[\s\S]*QA Mixer[\s\S]*>8<.*>h<[\s\S]*daily-report-diary/);
     expect(saved).toContain(`viewDate=${usedDay}&amp;reportSite=${site}&amp;reportDate=${usedDay}`);
     expect(saved).not.toContain("QA Loader");
     expect(card(unusedDay)).toContain("0 machines marked used.");
     expect(card(unusedDay)).toContain(`viewDate=${unusedDay}`);
     expect(card(emptyDay)).toContain("No machinery usage recorded for this day.");
-    expect(card(emptyDay)).toMatch(/class="daily-report-section-heading"><h2 id="daily-report-machinery"[^>]*>Machinery Usage<\/h2><a[^>]*>Record usage/);
+    expect(card(emptyDay)).toMatch(/class="daily-report-section-heading"><h2 id="daily-report-machinery"[^>]*>[\s\S]*?Machinery Usage[\s\S]*?<\/h2><a[^>]*>Record usage/);
     expect(card(emptyDay)).toContain(`record=new&amp;reportSite=${site}&amp;reportDate=${emptyDay}`);
     expect(card(emptyDay)).not.toContain("View usage sheet");
     expect(card(usedDay, otherSite)).toMatch(/QA Loader[\s\S]*>14<.*>km</);

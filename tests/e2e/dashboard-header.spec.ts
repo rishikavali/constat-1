@@ -4,6 +4,7 @@ import { displayDate, shiftDay, today } from "../../src/lib/format";
 test("Dashboard keeps its date controls aligned and independent in both themes", async ({ page }, info) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await page.waitForURL(/\/dashboard(?:\?|$)/);
   const dashboard = page.locator(".dashboard-page");
   const onSite = page.getByRole("region", { name: "On site", exact: true });
   const dailyDate = onSite.getByLabel("Choose report date");
@@ -84,16 +85,18 @@ test("Dashboard keeps its date controls aligned and independent in both themes",
       expect(standingLayout).toEqual({ centered: true, sideBySide: true, rightAligned: true });
 
       const dailyLayout = await onSite.getByRole("group", { name: "Daily report date" }).evaluate(controls => {
-        const [previous, picker, next, today] = Array.from(controls.children, child => child.getBoundingClientRect());
+        const [navigation, todayButton] = Array.from(controls.children);
+        const [previous, picker, next] = Array.from(navigation.children, child => child.getBoundingClientRect());
+        const today = todayButton.getBoundingClientRect();
         const visibleDate = controls.querySelector("label span")!.getBoundingClientRect();
         return {
-          ordered: previous.right < picker.left && picker.right < next.left && next.right < today.left,
-          oneRow: [previous, next, today].every(button => button.top === picker.top),
+          segmented: Math.abs(previous.right - picker.left) <= 1 && Math.abs(picker.right - next.left) <= 1 && next.right < today.left,
+          oneRow: [previous, next, today].every(button => Math.abs((button.top + button.bottom) - (picker.top + picker.bottom)) <= 2),
           dateFits: visibleDate.right <= picker.right && visibleDate.top >= picker.top && visibleDate.bottom <= picker.bottom,
           rightAligned: Math.abs(today.right - controls.parentElement!.getBoundingClientRect().right) <= 1,
         };
       });
-      expect(dailyLayout).toEqual({ ordered: true, oneRow: true, dateFits: true, rightAligned: true });
+      expect(dailyLayout).toEqual({ segmented: true, oneRow: true, dateFits: true, rightAligned: true });
       expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth))).toBe(width);
       await expect(dashboard.getByText(/^Reporting period ·/)).toHaveCount(0);
       await expect(dashboard.getByRole("link", { name: /Customize/ })).toHaveCount(0);

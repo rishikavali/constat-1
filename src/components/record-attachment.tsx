@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Download, FileText, ZoomIn, ZoomOut } from "lucide-react";
 import { isPrivateMediaPath } from "@/lib/supabase/media";
 import { isDemoPhoto, MediaReadError, useMediaPreview } from "./cloud-media";
@@ -12,8 +12,8 @@ function attachmentSource(path: string) {
   return isPrivateMediaPath(path) || isDemoPhoto(path) || /^data:(?:image\/[\w.+-]+|application\/pdf);base64,/i.test(path) ? path : "";
 }
 
-function AttachmentDialog({ preview, title, caption, onClose }: {
-  preview: Preview; title: string; caption?: string; onClose: () => void;
+function AttachmentContent({ preview, title, caption }: {
+  preview: Preview; title: string; caption?: string;
 }) {
   const [zoomed, setZoomed] = useState(false);
   const [failedImage, setFailedImage] = useState("");
@@ -45,7 +45,7 @@ function AttachmentDialog({ preview, title, caption, onClose }: {
     }
   };
 
-  return <Modal open title={title} description={null} onClose={onClose} className="record-attachment-dialog">
+  return <>
     {failed ? <MediaReadError attachment onRetry={() => { setFailedImage(""); preview.retry(); }} /> :
       !preview.url ? <p className="hint" role="status">Loading attachment…</p> :
       image ? <div className={zoomed ? "record-attachment-image is-zoomed" : "record-attachment-image"}
@@ -66,22 +66,27 @@ function AttachmentDialog({ preview, title, caption, onClose }: {
       </>}
       <ModalDismiss><Button variant="secondary">Close</Button></ModalDismiss>
     </div>
+  </>;
+}
+
+export function AttachmentViewer({ path, title, caption, navigation, onClose }: {
+  path: string; title: string; caption?: string; navigation?: ReactNode; onClose: () => void;
+}) {
+  const source = attachmentSource(path);
+  const preview = useMediaPreview(source);
+  const unavailable = !source || !preview.url && !preview.error && !preview.loading;
+  return <Modal open title={title} description={null} onClose={onClose} className="record-attachment-dialog">
+    {navigation}
+    {unavailable ? <>
+      <p role="alert">This attachment is unavailable.</p>
+      {caption && <p className="record-attachment-caption">{caption}</p>}
+      <div className="form-actions"><ModalDismiss><Button variant="secondary">Close</Button></ModalDismiss></div>
+    </> : <AttachmentContent key={path} preview={preview} title={title} caption={caption} />}
   </Modal>;
 }
 
-export function AttachmentViewer({ path, title, onClose }: { path: string; title: string; onClose: () => void }) {
-  const source = attachmentSource(path);
-  const preview = useMediaPreview(source);
-  if (!source || !preview.url && !preview.error && !preview.loading) {
-    return <Modal open title={title} description={null} onClose={onClose}><p role="alert">This attachment is unavailable.</p>
-      <div className="form-actions"><ModalDismiss><Button variant="secondary">Close</Button></ModalDismiss></div>
-    </Modal>;
-  }
-  return <AttachmentDialog preview={preview} title={title} onClose={onClose} />;
-}
-
-export function RecordAttachment({ path, title, caption, label }: {
-  path: string; title: string; caption?: string; label?: string;
+export function RecordAttachment({ path, title, caption, label, onOpen }: {
+  path: string; title: string; caption?: string; label?: string; onOpen?: () => void;
 }) {
   const source = attachmentSource(path);
   const preview = useMediaPreview(source);
@@ -94,10 +99,16 @@ export function RecordAttachment({ path, title, caption, label }: {
 
   return <>
     <button type="button" className="diary-photo-thumb record-attachment-thumb"
-      aria-label={label || `Open ${title.toLowerCase()}`} onClick={event => { event.currentTarget.focus({ preventScroll: true }); setOpen(true); }}>
+      aria-label={label || `Open ${title.toLowerCase()}`} onClick={event => {
+        event.currentTarget.focus({ preventScroll: true });
+        if (onOpen) onOpen();
+        else setOpen(true);
+      }}>
       {preview.mime.startsWith("image/") ? <img src={preview.url} alt={caption || title} onError={() => setFailedThumbnail(preview.url)} /> : <FileText size={20} />}
       {caption ? <span>{caption}</span> : !preview.mime.startsWith("image/") ? <span>{title}</span> : null}
     </button>
-    {open && <AttachmentDialog preview={preview} title={title} caption={caption} onClose={() => setOpen(false)} />}
+    {open && <Modal open title={title} description={null} onClose={() => setOpen(false)} className="record-attachment-dialog">
+      <AttachmentContent preview={preview} title={title} caption={caption} />
+    </Modal>}
   </>;
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, type ReactNode } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, NotebookPen, Truck, Users } from "lucide-react";
 import { businessDay } from "@/lib/entry-edit-window";
 import { dailyReportActivity, type DailyReportActivity } from "@/lib/daily-report";
 import { dailyRecordHref, datedWorkItemHref } from "@/lib/daily-report-navigation";
@@ -64,6 +64,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
     key: `${item.id}:${total.unit}`, label: item.label, href: item.href, quantity: total.quantity, unit: total.unit,
   })));
   const workLines = (report.diary?.works ?? "").split("\n").map(line => line.trim()).filter(Boolean);
+  const WorkLines = showRegisterActivity ? "ul" : "ol";
   const machineryLabel = defaultMetricLabel(db, projectId, "daily-machinery-usage");
   const machineryEntryStatus = domainStatus("customTracking");
   const hasRecordAccess = (id: string) => !readOnly &&
@@ -117,28 +118,79 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
     : canRecord("daily-work-notes") && <Link className="daily-report-text-link" href={createHref("/daily-work-notes")}>Add diary note</Link>);
   const diarySection = showDiary && <section className="daily-report-section" aria-labelledby="daily-report-diary">
     <div className={showRegisterActivity ? "daily-report-section-heading" : undefined}>
-      <h2 id="daily-report-diary" className="summary-register-heading">Work Diary</h2>
+      <h2 id="daily-report-diary" className="summary-register-heading">
+        {showRegisterActivity && <NotebookPen aria-hidden="true" />}Work Diary
+      </h2>
       {showRegisterActivity && diaryAction}
     </div>
     {workStatus !== "ready" ? domainMessage("customTracking", workStatus, "Work Diary") : report.diary ? <>
       {workLines.length === 1 && workLines[0].length <= 120 ? <p className="daily-report-diary-note">{workLines[0]}</p>
-        : workLines.length > 0 ? <ol className="work-note-lines">{workLines.map((line, index) => <li key={index}>{line}</li>)}</ol>
+        : workLines.length > 0 ? <WorkLines className="work-note-lines">{workLines.map((line, index) => <li key={index}>{line}</li>)}</WorkLines>
           : <p className="hint">No work notes recorded.</p>}
       {report.diary.remarks && <div className="daily-report-remarks"><strong>General remarks</strong><p>{report.diary.remarks}</p></div>}
       {report.diary.photos.length > 0 && <div className="daily-report-photos"><strong>Photos of work done</strong>
-        <DiaryPhotoGallery photos={report.diary.photos} /></div>}
+        {showRegisterActivity && <span className="daily-report-count">{report.diary.photos.length}</span>}
+        <DiaryPhotoGallery key={report.diary.id} photos={report.diary.photos} compact={showRegisterActivity} /></div>}
       {!showRegisterActivity && !visibleTotalIds && diaryAction}
     </> : <div className="daily-report-empty"><p className="hint">No diary entry for this day.</p>
       {!showRegisterActivity && diaryAction}</div>}
   </section>;
 
-  return <section className="group-summary-card dashboard-daily-report" aria-labelledby="today-on-site-title">
+  const workforceSection = (showAttendance || showLabour) && <section className="daily-report-section" aria-labelledby="daily-report-workforce">
+    <div className={showRegisterActivity ? "daily-report-workforce-band" : undefined}>
+      <div className={showRegisterActivity ? "daily-report-workforce-heading" : undefined}>
+        {showRegisterActivity && <Users aria-hidden="true" />}
+        <div>
+          <h2 id="daily-report-workforce" className="summary-register-heading">{showRegisterActivity ? "Workforce attendance" : "Workforce"}</h2>
+          {showRegisterActivity && attendanceAction}
+        </div>
+      </div>
+      {workforceStatus === "ready" && <div className="daily-report-workforce-grid">
+        {showPresent && workforceRow("Employees present", report.attendance?.present, attendanceHref("Present"), "No attendance recorded")}
+        {showAbsent && workforceRow("Employees absent", report.attendance?.absent, attendanceHref("Absent"), "No attendance recorded")}
+        {showLabour && workforceRow("Labourers", report.labour ?? undefined, dailyRecordHref("/labour", projectId, date), "No labour count recorded", labourAction)}
+      </div>}
+    </div>
+    {workforceStatus !== "ready" ? domainMessage("workforce", workforceStatus, "Workforce") : <>
+      {showRegisterActivity && workforceNote && <p className="hint daily-report-workforce-note">{workforceNote}</p>}
+      {!showRegisterActivity && attendanceAction}
+      {!visibleTotalIds && showLabour && !showAttendance &&
+        <Link className="daily-report-text-link" href={dailyRecordHref("/labour", projectId, date)}>View labour records <ChevronRight size={14} aria-hidden="true" /></Link>}
+    </>}
+  </section>;
+  const machineCount = new Set(report.machinery.map(row => row.machineId)).size;
+  const machinerySection = showMachinery && <section className="daily-report-section daily-report-compact-section" aria-labelledby="daily-report-machinery">
+    <div className={showRegisterActivity ? "daily-report-section-heading" : undefined}>
+      <h2 id="daily-report-machinery" className="summary-register-heading">
+        {showRegisterActivity && <Truck aria-hidden="true" />}{machineryLabel}
+        {showRegisterActivity && machineryEntryStatus === "ready" && report.hasMachinerySheet &&
+          <span className="daily-report-count" aria-label={`${machineCount} ${machineCount === 1 ? "machine" : "machines"} used`}>{machineCount}</span>}
+      </h2>
+      {showRegisterActivity && machineryEntryStatus === "ready" && machineryAction}
+    </div>
+    {machineryEntryStatus !== "ready" ? domainMessage("customTracking", machineryEntryStatus, machineryLabel)
+      : !report.hasMachinerySheet ? <div className="daily-report-empty"><p className="hint">No machinery usage recorded for this day.</p>
+        {!showRegisterActivity && machineryAction}</div> : <>
+        {report.machinery.length === 0 && <p className="hint">0 machines marked used.</p>}
+        {report.machinery.length > 0 && <DashboardMachineTable rows={report.machinery.map(row => ({
+          id: row.id,
+          name: row.name,
+          type: row.type,
+          usage: [{ quantity: number(row.quantity, 6), unit: row.unit }],
+          href: dailyRecordHref("/daily-machinery-usage", projectId, date, { machineId: row.machineId }),
+        }))} />}
+        {!showRegisterActivity && machineryAction}
+      </>}
+  </section>;
+
+  return <section className={`group-summary-card dashboard-daily-report${showRegisterActivity ? " dashboard-daily-report--overview" : ""}`} aria-labelledby="today-on-site-title">
     <header className="register-header daily-report-header">
       <PageHeading title="On site" headingId="today-on-site-title" hideIcon
         description={showRegisterActivity ? "Daily attendance, machinery use, and work done." : undefined}
         action={<div className="daily-report-actions">
         {registerActivity && <DashboardRegisterActivity projectId={projectId} date={date} activity={registerActivity} />}
         <div className="daily-report-date-controls" role="group" aria-label="Daily report date">
+        <div className="daily-report-date-navigation">
         <button type="button" className="btn btn-secondary" aria-label="Previous day" onClick={() => onDateChange(shiftDay(date, -1))}><ChevronLeft size={17} /></button>
         <label className="daily-report-date-picker">
           <CalendarDays size={16} aria-hidden="true" />
@@ -150,7 +202,8 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
             value={date} onChange={event => { if (event.target.value) onDateChange(event.target.value); }} />
         </label>
         <button type="button" className="btn btn-secondary" aria-label="Next day" onClick={() => onDateChange(shiftDay(date, 1))}><ChevronRight size={17} /></button>
-        <button type="button" className="btn btn-secondary daily-report-today" onClick={() => onDateChange(businessDay())}>Today</button>
+        </div>
+        <button type="button" className={`btn ${showRegisterActivity ? "btn-primary" : "btn-secondary"} daily-report-today`} onClick={() => onDateChange(businessDay())}>Today</button>
         </div>
       </div>} />
     </header>
@@ -165,25 +218,12 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
         <p className="hint">You can record activity starting {displayDate(date)}.</p>
       </div>
     </section> : <>
+    {showRegisterActivity ? <>
+      {workforceSection}
+      {(showMachinery || showDiary) && <div className="daily-report-main daily-report-details">{machinerySection}{diarySection}</div>}
+    </> : <>
     {(showAttendance || showLabour || showWork || showMachinery) && <div className="daily-report-main">
-    {(showAttendance || showLabour) && <section className="daily-report-section" aria-labelledby="daily-report-workforce">
-        <div className={showRegisterActivity ? "daily-report-section-heading" : undefined}>
-          <h2 id="daily-report-workforce" className="summary-register-heading">{showRegisterActivity ? "Workforce attendance" : "Workforce"}</h2>
-          {showRegisterActivity && attendanceAction}
-        </div>
-        {workforceStatus !== "ready" ? domainMessage("workforce", workforceStatus, "Workforce") : <>
-          <div className="daily-report-workforce-grid">
-            {showPresent && workforceRow("Employees present", report.attendance?.present, attendanceHref("Present"), "No attendance recorded")}
-            {showAbsent && workforceRow("Employees absent", report.attendance?.absent, attendanceHref("Absent"), "No attendance recorded")}
-            {showLabour && workforceRow("Labourers", report.labour ?? undefined, dailyRecordHref("/labour", projectId, date), "No labour count recorded", labourAction)}
-          </div>
-          {showRegisterActivity && workforceNote && <p className="hint daily-report-workforce-note">{workforceNote}</p>}
-          {!showRegisterActivity && attendanceAction}
-          {!visibleTotalIds && showLabour && !showAttendance &&
-            <Link className="daily-report-text-link" href={dailyRecordHref("/labour", projectId, date)}>View labour records <ChevronRight size={14} aria-hidden="true" /></Link>}
-        </>}
-      </section>}
-
+    {workforceSection}
     {(showMachinery || showWork) && <div className="daily-report-middle">
     {showWork && (workStatus !== "ready" ? <section className="daily-report-section">{domainMessage("customTracking", workStatus, "Work executed")}</section> :
       <section className="daily-report-section daily-report-compact-section" aria-labelledby="daily-report-work">
@@ -195,27 +235,11 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
           : <div className="daily-report-empty"><p className="hint">No work quantities recorded for this day.</p>
             {workWritable && <Link className="daily-report-text-link" href={createHref("/work-log")}>Record work</Link>}</div>}
       </section>)}
-    {showMachinery && (machineryEntryStatus !== "ready" ? <section className="daily-report-section">{domainMessage("customTracking", machineryEntryStatus, machineryLabel)}</section> :
-      <section className="daily-report-section daily-report-compact-section" aria-labelledby="daily-report-machinery">
-        <div className={showRegisterActivity ? "daily-report-section-heading" : undefined}>
-          <h2 id="daily-report-machinery" className="summary-register-heading">{machineryLabel}</h2>
-          {showRegisterActivity && machineryAction}
-        </div>
-        {!report.hasMachinerySheet ? <div className="daily-report-empty"><p className="hint">No machinery usage recorded for this day.</p>
-          {!showRegisterActivity && machineryAction}</div> : <>
-        {report.machinery.length === 0 && <p className="hint">0 machines marked used.</p>}
-        {report.machinery.length > 0 && <DashboardMachineTable rows={report.machinery.map(row => ({
-          id: row.id,
-          name: row.name,
-          type: row.type,
-          usage: [{ quantity: number(row.quantity, 6), unit: row.unit }],
-          href: dailyRecordHref("/daily-machinery-usage", projectId, date, { machineId: row.machineId }),
-        }))} />}
-        {!showRegisterActivity && machineryAction}</>}
-      </section>)}
+    {machinerySection}
     </div>}
     </div>}
     {diarySection}
+    </>}
     {!showAttendance && !showLabour && !showMachinery && !showWork && !showDiary &&
       <div className="daily-report-section"><p className="hint">{!hasRegisters ? "No tracking access assigned" :
         !visibleTotalIds || (!report.canViewAttendance && !report.canViewLabour && !report.canViewWork && !report.canViewDiary && !report.canViewMachinery)
