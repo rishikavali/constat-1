@@ -731,6 +731,11 @@ tbody tr:hover { background: var(--surface-hover); }
 .attendance-page-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .attendance-day-view { padding: 16px; min-width: 0; }
 .attendance-day-view > h2 { margin: 0; font-size: 18px; }
+.attendance-day-view > h2 + .attendance-employee-table-scroll { margin-top: 10px; }
+.attendance-page .attendance-employee-filter > button.text-link,
+.attendance-day-view .attendance-employee-table th[scope="row"] > button.text-link {
+  margin-top: 0;
+}
 .attendance-view-summary { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin: 12px 0 18px; }
 .attendance-view-summary > div { min-width: 0; padding: 9px 11px; background: var(--surface-pale); border-radius: 5px; }
 .attendance-view-summary dt { color: var(--muted); font-size: 11px; }

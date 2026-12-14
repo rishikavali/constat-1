@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { dashboardReportHref, dailyRecordHref } from "../../src/lib/daily-report-navigation";
 import trackingCatalog from "../../src/lib/default-tracking-catalog.json" with { type: "json" };
 import { businessDay } from "../../src/lib/entry-edit-window";
@@ -7,7 +7,63 @@ import { displayDate, shiftDay } from "../../src/lib/format";
 import type { Database } from "../../src/lib/supabase/database.types";
 import { createLocalOwnerFixture, seedLocalLegacyStartDate } from "./local-owner-fixture";
 
-test("Dashboard workforce shortcuts keep the selected site's day and permissions", async ({ page, browser }, info) => {
+async function verifyFilteredAttendanceAlignment(page: Page, status: "Present" | "Absent", info: TestInfo) {
+  const card = page.locator(".attendance-day-view");
+  const filter = page.locator(".attendance-employee-filter").filter({ hasText: `Attendance: ${status}` });
+  const nameButtons = card.getByRole("button", { name: /^View attendance for / });
+  const fullButton = filter.getByRole("button", { name: "Show full attendance", exact: true });
+  const previousViewport = page.viewportSize()!;
+
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(value => localStorage.setItem("constat.appearance.v1", value), theme);
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await expect(nameButtons.first()).toBeVisible();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(fullButton).toHaveCSS("margin-top", "0px");
+      const filterOffset = await filter.evaluate(element => {
+        const label = element.querySelector("span[role='status']")!.getBoundingClientRect();
+        const button = element.querySelector("button")!.getBoundingClientRect();
+        return Math.abs((label.top + label.bottom - button.top - button.bottom) / 2);
+      });
+      expect(filterOffset).toBeLessThanOrEqual(1);
+
+      const rows = await nameButtons.evaluateAll(buttons => buttons.map(button => {
+        const name = button.getBoundingClientRect();
+        const row = button.closest("tr")!.getBoundingClientRect();
+        const center = (bounds: DOMRect) => (bounds.top + bounds.bottom) / 2;
+        const offsets = Array.from(button.closest("tr")!.querySelectorAll("td"), cell => {
+          const text = document.createRange();
+          text.selectNodeContents(cell);
+          return Math.abs(center(name) - center(text.getBoundingClientRect()));
+        });
+        return {
+          marginTop: getComputedStyle(button).marginTop,
+          weight: Number(getComputedStyle(button).fontWeight),
+          offset: Math.max(Math.abs(center(name) - center(row)), ...offsets),
+        };
+      }));
+      for (const row of rows) {
+        expect(row.marginTop).toBe("0px");
+        expect(row.weight).toBeGreaterThanOrEqual(600);
+        expect(row.offset).toBeLessThanOrEqual(2);
+      }
+      expect(await card.evaluate(element =>
+        element.querySelector("thead")!.getBoundingClientRect().top - element.querySelector("h2")!.getBoundingClientRect().bottom,
+      )).toBeGreaterThanOrEqual(8);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.locator(".attendance-page").screenshot({ path: info.outputPath(`attendance-${status.toLowerCase()}-${theme}-${width}.png`) });
+    }
+  }
+
+  await page.evaluate(() => localStorage.setItem("constat.appearance.v1", "light"));
+  await page.setViewportSize(previousViewport);
+  await page.reload();
+  await expect(nameButtons.first()).toBeVisible();
+}
+
+test("Dashboard workforce shortcuts keep the selected site's day and permissions", async ({ page, browser, browserName }, info) => {
   test.setTimeout(90_000);
   const { admin, email, password, organizationId, ownerId, siteId } = await createLocalOwnerFixture(page, "Workforce shortcuts QA");
   await expect(page.getByRole("heading", { name: "On site", exact: true })).toBeVisible();
@@ -81,7 +137,7 @@ test("Dashboard workforce shortcuts keep the selected site's day and permissions
   await report.screenshot({ path: info.outputPath("workforce-hover-1440.png") });
   await workforce.getByRole("heading", { name: "Workforce attendance" }).hover();
   await workforce.getByRole("link", { name: "View attendance", exact: true }).focus();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
   await expect(present).toBeFocused();
   await expect(present).toHaveCSS("background-color", highlight);
   await presentLabel.click();
@@ -101,6 +157,7 @@ test("Dashboard workforce shortcuts keep the selected site's day and permissions
   await workforce.getByRole("link", { name: "Employees present: 1", exact: true }).click();
   const employees = page.getByRole("region", { name: "Employee attendance", exact: true });
   await expect(employees.getByRole("rowheader")).toHaveText(["QA surveyor"]);
+  await verifyFilteredAttendanceAlignment(page, "Present", info);
   await employees.getByRole("button", { name: "View attendance for QA surveyor", exact: true }).click();
   const entry = page.getByRole("dialog", { name: `QA surveyor · ${displayDate(today)}` });
   await expect(entry.getByText("Saved surveyor note", { exact: true })).toBeVisible();
@@ -110,6 +167,16 @@ test("Dashboard workforce shortcuts keep the selected site's day and permissions
   await expect(employees.getByRole("rowheader")).toHaveCount(2);
   await page.goto(dashboardReportHref(siteId, today));
   await workforce.getByRole("link", { name: "Employees absent: 1", exact: true }).click();
+  await expect(employees.getByRole("rowheader")).toHaveText(["QA operator"]);
+  await verifyFilteredAttendanceAlignment(page, "Absent", info);
+  await employees.getByRole("button", { name: "View attendance for QA operator", exact: true }).click();
+  const absentEntry = page.getByRole("dialog", { name: `QA operator · ${displayDate(today)}` });
+  await absentEntry.getByRole("button", { name: "Edit record", exact: true }).click();
+  const edit = page.getByRole("dialog", { name: "Edit attendance · QA operator", exact: true });
+  await edit.getByRole("textbox", { name: "Notes", exact: true }).fill("Updated operator note");
+  await edit.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(absentEntry.getByText("Updated operator note", { exact: true })).toBeVisible();
+  await absentEntry.getByRole("button", { name: "Close", exact: true }).first().click();
   await expect(employees.getByRole("rowheader")).toHaveText(["QA operator"]);
   await page.goto(dashboardReportHref(siteId, today));
   await workforce.getByRole("link", { name: "View attendance", exact: true }).click();
