@@ -19,7 +19,7 @@ import { Brand } from "./src/brand";
 import { SiteJournal } from "./src/journal";
 import { DockBackdrop, RegisterDirectory, SectionTabs, SiteHeader, SitePicker, type Section } from "./src/navigation";
 import { OnSite } from "./src/operations";
-import { QuickRecord } from "./src/quick-record";
+import { onSiteQuickActions, QuickRecord } from "./src/quick-record";
 import { ReferenceList } from "./src/reference-register";
 import { useSiteAccess } from "./src/site-access";
 import { Recording, type RecordingEntry } from "./src/recording";
@@ -32,7 +32,7 @@ const sessionKey = "constat-field.session";
 const themeKey = "constat-field.appearance";
 type AttendanceRoute = { kind: "attendance"; date?: string; draft?: AttendanceDraft; recoveredSave?: boolean; startRecording?: boolean };
 type RecordsRoute = { kind: "records"; metric: string; label?: string; entry?: RecordingEntry; initialDay?: string;
-  fromAttendance?: boolean; chooseWorkItem?: "new" | "another"; nextWorkDay?: string; initialWorkItem?: { id: string; label: string }; };
+  fromAttendance?: boolean; chooseWorkItem?: "another"; nextWorkDay?: string; openDayRecord?: boolean; };
 type Detail = AttendanceRoute | { kind: "reference"; metric: Metric } | RecordsRoute |
   { kind: MachineryRegister; entry?: MachineryEntry; initialDay?: string };
 type BrowseTab = Exclude<Section, "account">;
@@ -205,8 +205,10 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   const daily = useResource<DailyActivity>(api, site ? api.sitePath(site.id, "on-site", day) : null, refreshDaily, {
     enabled: onSite && access.ready, onError: dailyError,
   });
-  const canQuickRecord = !!(access.ready && onSite && site && !site.readOnly && daily.data?.quickActions?.length &&
-    day <= workspace.today && (!site.earliestRecordingDay || day >= site.earliestRecordingDay));
+  const canRecordOnDay = access.ready && onSite && site && !site.readOnly && day <= workspace.today &&
+    (!site.earliestRecordingDay || day >= site.earliestRecordingDay);
+  const quickActions = canRecordOnDay ? onSiteQuickActions(daily.data?.quickActions) : [];
+  const canQuickRecord = quickActions.length > 0;
   const directory = section === "registers" && !detail && !journal;
   const metricGroups = useResource<MetricGroup[]>(api, site ? api.sitePath(site.id, "metrics") : null, 0, { enabled: directory && access.ready });
   const groups = useMemo(() => {
@@ -312,7 +314,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     updateRoute(tab, { detail: next });
     setSection(tab);
   }
-  function showJournal(tab: BrowseTab, returnDetail: RecordsRoute | null) {
+  function showJournal(tab: BrowseTab, returnDetail: RecordsRoute) {
     navigate(() => updateRoute(tab, { detail: null, journal: { returnDetail } }));
   }
   function diaryDetail(entry: JournalEntry): RecordsRoute {
@@ -324,7 +326,6 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     else if (id === "daily-machinery-usage") showRegister({
       kind: "machinery-usage", initialDay: day, entry: { date: day, editing: true },
     }, "on-site");
-    else if (id === "work-log") showRegister({ kind: "records", metric: id, initialDay: day, chooseWorkItem: "new" }, "on-site");
     else showRegister({ kind: "records", metric: id, initialDay: day, entry: { metric: id, date: day, editing: true } }, "on-site");
   }
   function resume(resumed: DraftLaunch) {
@@ -334,7 +335,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     if (resumed.draft.siteId !== site?.id) chooseSite(resumed.draft.siteId, resumed);
     else showRegister(draftDetail(resumed), "on-site");
   }
-  const selectDay = (next: string) => { if (next !== day) navigate(() => setDay(next)); };
+  const selectDay = (next: string) => { if (next !== day) navigate(() => { setQuick(false); setDay(next); }); };
   const openMetric = (metric: Metric) => navigate(() => {
     const screen = metric.screen;
     if (screen === "reference") showRegister({ kind: "reference", metric }, "registers");
@@ -353,14 +354,14 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     const setRecord = (next: Detail) => updateRoute(tab, { ...route, detail: next });
     return <Recording key={register.metric} api={api} site={site} metric={register.metric} label={register.label}
       today={workspace.today} initialDay={register.initialDay} entry={register.entry} chooseWorkItem={register.chooseWorkItem}
-      nextWorkDay={register.nextWorkDay} initialWorkItem={register.initialWorkItem}
+      nextWorkDay={register.nextWorkDay} openDayRecord={register.openDayRecord}
       refresh={registerRevisions[register.metric]}
       suspended={!visible} authorized={access.previouslyVerified}
       openAttendanceDay={register.metric === "attendance" && !register.fromAttendance ? date => {
         updateRoute(tab, { ...route, attendanceHistory: register, detail: { kind: "attendance", date, startRecording: true } });
       } : undefined}
       openJournal={register.metric === "daily-work-notes" ? () => showJournal(tab, register) : undefined}
-      onGuard={setGuards[tab]} store={drafts} open={entry => setRecord({ ...register, entry, chooseWorkItem: undefined })}
+      onGuard={setGuards[tab]} store={drafts} open={entry => setRecord({ ...register, entry, chooseWorkItem: undefined, openDayRecord: undefined })}
       back={back} onSaved={(id, date, metric, another) => {
         rereadRegister(register.metric);
         const chooseWorkItem = another && register.metric === "work-log" ? "another" as const : undefined;
@@ -387,10 +388,10 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
           api={api} site={site} today={workspace.today} day={day} result={daily} selectDay={selectDay} enabled={visible && onSite}
           openAttendance={startRecording => showRegister({ kind: "attendance", date: day, startRecording }, tab)}
           openMachinery={id => showRegister({ kind: "machinery-usage", initialDay: day, entry: id ? { id, date: day, editing: false } : undefined }, tab)}
-          openJournal={() => showJournal(tab, null)} openDiary={entry => showRegister(diaryDetail(entry), tab)}
+          openLabour={() => showRegister({ kind: "records", metric: "labour", initialDay: day, openDayRecord: true }, tab)}
+          openDiary={entry => showRegister(diaryDetail(entry), tab)}
           openRegisters={() => selectSection("registers")} quickRecord={canQuickRecord ? () => setQuick(true) : undefined}
-          openRecord={(metric, initialWorkItem) => showRegister({ kind: "records", metric, initialDay: day, initialWorkItem }, tab)}
-          startRecord={startRecord} />
+          canRecordLabour={quickActions.some(action => action.id === "labour")} startRecord={startRecord} />
           : <Page><Title>On site</Title><SiteStatus icon={Building2} title="No accessible sites">
             <Copy tone="muted">Ask your site administrator to assign you a site. You can still open Account for profile and app details.</Copy>
           </SiteStatus></Page>

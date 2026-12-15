@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Keyboard, Text, View, useWindowDimensions } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { ChevronRight, FileText, Lock, Minus, Plus } from "lucide-react-native";
@@ -27,8 +27,8 @@ const expenseMoney = new Intl.NumberFormat("en-IN", { style: "currency", currenc
 type Context = { api: MobileApi; site: Site; today: string; initialDay?: string };
 export type RecordingEntry = EntryLink & { draft?: EntryDraft };
 type Props = Context & {
-  metric: string; label?: string; entry?: RecordingEntry; chooseWorkItem?: "new" | "another"; nextWorkDay?: string; refresh?: number;
-  initialWorkItem?: { id: string; label: string };
+  metric: string; label?: string; entry?: RecordingEntry; chooseWorkItem?: "another"; nextWorkDay?: string; refresh?: number;
+  openDayRecord?: boolean;
   open: (entry: RecordingEntry) => void; openAttendanceDay?: (day: string) => void; suspended?: boolean; authorized: boolean;
   onSaved: (id: string, date: string, metric: string, another: boolean) => void;
   store: DraftStorage; onGuard: FormGuard; back: () => void; openJournal?: () => void;
@@ -43,7 +43,6 @@ export function Recording(props: Props) {
   const [range, setRange] = useState<HistoryRange | undefined>(() =>
     props.initialDay ? { from: props.initialDay, to: props.initialDay } : undefined);
   const [inventory, setInventory] = useState(false);
-  const [workItem, setWorkItem] = useState(props.initialWorkItem);
   const entry = props.entry;
   const labourDetail = props.metric === "labour" && !!entry && !entry.editing;
   const hasInventory = props.metric === "stores" && !!props.site.canViewStoresInventory;
@@ -51,7 +50,7 @@ export function Recording(props: Props) {
   const tabs = hasInventory && <StoresTabs inventory={inventory} change={setInventory} />;
   return <View style={ui.fill}>
     <ScreenLayer hidden={!!entry && !labourDetail || showingInventory} keepVisible={entry?.editing}>
-      <Register {...props} range={range} setRange={setRange} visible={(!entry || labourDetail) && !showingInventory && !props.suspended} search={search} setSearch={setSearch} workItem={workItem} clearItem={() => setWorkItem(undefined)} controls={tabs} />
+      <Register {...props} range={range} setRange={setRange} visible={(!entry || labourDetail) && !showingInventory && !props.suspended} search={search} setSearch={setSearch} controls={tabs} />
     </ScreenLayer>
     {showingInventory && <ReferenceList api={props.api} site={props.site}
       metric={{ id: "stores", name: props.label ?? "Stores" }} controls={tabs} refresh={props.refresh} />}
@@ -97,19 +96,25 @@ function labourTitle(label?: string) {
   return !label || label === "Labour Count / Day" ? "Labour Count" : label;
 }
 
-function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay, refresh, open, search, setSearch, openJournal, workItem, clearItem,
-  controls, range, setRange, openAttendanceDay, visible, authorized }: Props & {
-  search: string; setSearch: (value: string) => void; workItem?: Props["initialWorkItem"]; clearItem: () => void; controls?: ReactNode;
+function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay, refresh, open, search, setSearch, openJournal,
+  controls, range, setRange, initialDay, openDayRecord, openAttendanceDay, visible, authorized }: Props & {
+  search: string; setSearch: (value: string) => void; controls?: ReactNode;
   range?: HistoryRange; setRange: (range?: HistoryRange) => void; visible: boolean;
 }) {
   const [choosing, setChoosing] = useState(false);
   const [dismissed, setDismissed] = useState<number>();
   const chooseDirect = !!chooseWorkItem && dismissed !== (refresh ?? 0);
   const recordDay = (chooseDirect ? nextWorkDay : undefined) ?? (range && range.from === range.to ? range.from : today);
-  const base = api.sitePath(site.id, "records") + "?view=history&metric=" + encodeURIComponent(metric) +
-    (workItem ? "&item=" + encodeURIComponent(workItem.id) : "");
+  const base = api.sitePath(site.id, "records") + "?view=history&metric=" + encodeURIComponent(metric);
   const result = useRegisterHistory<RecordRow, RecordsDay>(api, base, range, recordDay, search, refresh, authorized, visible);
   const { data } = result;
+  const dayRecord = openDayRecord && visible && range?.from === initialDay && range?.to === initialDay &&
+    !result.more && result.records.length === 1 ? result.records[0] : undefined;
+  useEffect(() => {
+    if (dayRecord && dayRecord.date === initialDay) {
+      open({ id: dayRecord.id, date: dayRecord.date, metric: dayRecord.metric, editing: false });
+    }
+  }, [dayRecord, initialDay, open]);
   const create = (target: string, movement?: MaterialMovement) => {
     setChoosing(false);
     open({ metric: target, date: recordDay, editing: true, movement });
@@ -162,8 +167,6 @@ function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay
       header={<>
         {!topControls && heading}
         {!topControls && controls}
-        {workItem && <View style={ui.wrap}><Copy tone="muted" small>{workItem.label}</Copy>
-          <Button kind="text" compact label="Clear work item filter" onPress={clearItem} /></View>}
         {result.loading && <Loading label="Loading records…" />}
         <ReadFailure {...result} />
         {data?.notice && <Notice>{data.notice}</Notice>}

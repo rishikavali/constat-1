@@ -21,7 +21,8 @@ export function JournalCard({ api, site, entry, today, showPhoto, open, feed }: 
   const caption = [date, entry.photoCount ? entry.photoCount + (entry.photoCount === 1 ? " photo" : " photos") : ""].filter(Boolean).join(" · ");
   const DiaryIcon = diaryIcon;
   return <Group raised={!feed} style={feed && { borderRadius: 13 }}>
-    <Pressable testID={"journal-record-" + entry.id} accessibilityRole="button" accessibilityLabel={title + ", " + caption}
+    <Pressable testID={"journal-record-" + entry.id} accessibilityRole="button"
+      accessibilityLabel={[!feed && "View diary entry", title, caption].filter(Boolean).join(", ")}
       onPress={open} style={({ pressed }) => ({ backgroundColor: pressed ? color.hover : color.surface })}>
       {entry.photo && <JournalThumbnail api={api} site={site} entry={entry} visible={showPhoto} feed={feed} />}
       <View style={[ui.between, feed ? { padding: 12, minHeight: 64 } : { padding: 10, minHeight: 56 }]}>
@@ -29,6 +30,7 @@ export function JournalCard({ api, site, entry, today, showPhoto, open, feed }: 
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text numberOfLines={entry.photo ? 2 : 3} style={[ui.copy, font.semibold, { color: color.text }]}>{title}</Text>
           <Copy tone="muted" small>{caption}</Copy>
+          {!feed && <Text style={[ui.small, font.semibold, { color: color.text }]}>View diary entry</Text>}
         </View>
         <ChevronRight aria-hidden size={16} color={color.muted} />
       </View>

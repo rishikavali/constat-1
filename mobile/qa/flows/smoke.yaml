@@ -11,7 +11,7 @@ name: Native sign-in, On site, and register ledger
     id: appearance-light
 - tapOn:
     id: navigation-on-site
-- assertVisible: Workforce
+- assertVisible: Workforce attendance
 - takeScreenshot: light-on-site
 - tapOn:
     id: navigation-open
@@ -44,5 +44,5 @@ name: Native sign-in, On site, and register ledger
     id: appearance-dark
 - tapOn:
     id: navigation-on-site
-- assertVisible: Workforce
+- assertVisible: Workforce attendance
 - takeScreenshot: dark-on-site
