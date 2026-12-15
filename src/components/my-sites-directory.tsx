@@ -74,7 +74,7 @@ export function MySitesDirectory({ sites, currentSiteId, isAdmin, subscriptionSi
     </div>
     <div className="tab-motion-body" id="my-sites-results" role="tabpanel" aria-labelledby={`my-sites-tab-${tab}`}>
       {matchingSites.length ? <div className="site-directory"><table className="workspace-table">
-        <thead><tr><th scope="col">Site</th><th scope="col">Location</th><th scope="col">Start date</th>
+        <thead><tr><th>Site</th><th>Location</th><th>Start date</th>
           <th scope="col" className="site-status-heading">Status</th><th scope="col" className="site-actions-heading">Actions</th></tr></thead>
         <tbody>{visibleSites.map((site) => <tr key={site.id}>
           <td className="site-project-cell"><div className="site-project-name"><strong>{site.name}</strong>{currentSiteId === site.id && <span className="site-current-label">Current site</span>}</div>
