@@ -16,7 +16,6 @@ import { EntryTop } from "./src/entry-form";
 import { Machinery, type MachineryEntry } from "./src/machinery";
 import { isBuiltInMaterial } from "./src/materials";
 import { Brand } from "./src/brand";
-import { SiteJournal } from "./src/journal";
 import { DockBackdrop, RegisterDirectory, SectionTabs, SiteHeader, SitePicker, type Section } from "./src/navigation";
 import { OnSite } from "./src/operations";
 import { onSiteQuickActions, QuickRecord } from "./src/quick-record";
@@ -38,7 +37,6 @@ type Detail = AttendanceRoute | { kind: "reference"; metric: Metric } | RecordsR
 type BrowseTab = Exclude<Section, "account">;
 type BrowseRoute = {
   detail: Detail | null; attendanceReturn?: AttendanceRoute; attendanceHistory?: RecordsRoute;
-  journal?: { returnDetail: RecordsRoute | null };
 };
 const browseRoot: BrowseRoute = { detail: null };
 const browseTabs: BrowseTab[] = ["on-site", "registers"];
@@ -156,7 +154,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     "on-site": launch ? { detail: draftDetail(launch) } : browseRoot, registers: browseRoot,
   }));
   const route = section === "account" ? browseRoot : routes[section];
-  const { detail, journal } = route;
+  const { detail } = route;
   const updateRoute = useCallback((tab: BrowseTab, update: BrowseRoute) => {
     setRoutes(current => ({ ...current, [tab]: update }));
   }, []);
@@ -198,7 +196,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     }
   }, [access.ready, workspace.today]);
 
-  const onSite = section === "on-site" && !detail && !journal;
+  const onSite = section === "on-site" && !detail;
   const dailyError = useCallback((error: unknown) => {
     if (error instanceof RequestError && error.code === "site_unavailable") siteUnavailable();
   }, [siteUnavailable]);
@@ -209,7 +207,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     (!site.earliestRecordingDay || day >= site.earliestRecordingDay);
   const quickActions = canRecordOnDay ? onSiteQuickActions(daily.data?.quickActions) : [];
   const canQuickRecord = quickActions.length > 0;
-  const directory = section === "registers" && !detail && !journal;
+  const directory = section === "registers" && !detail;
   const metricGroups = useResource<MetricGroup[]>(api, site ? api.sitePath(site.id, "metrics") : null, 0, { enabled: directory && access.ready });
   const groups = useMemo(() => {
     // Both employee categories share a read-only register. The API checks each category grant.
@@ -267,7 +265,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     if (detail?.kind === "records") {
       if (detail.entry) {
         const { id, metric, editing, date, draft } = detail.entry;
-        updateRoute(section, { ...route, detail: journal && (!editing || !id) ? null : {
+        updateRoute(section, { ...route, detail: section === "on-site" && metric === "daily-work-notes" && (!editing || !id) ? null : {
           ...detail, entry: editing && id ? { id, metric, date: draft?.baseDate ?? date, editing: false } : undefined,
         } });
         return;
@@ -284,25 +282,25 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
       } });
       return;
     }
-    if (detail || journal) updateRoute(section, { detail: journal?.returnDetail ?? null });
+    if (detail) updateRoute(section, browseRoot);
     else setSection("on-site");
-  }, [detail, journal, route, section, updateRoute]);
+  }, [detail, route, section, updateRoute]);
   const back = useCallback(() => navigate(closeDetail), [navigate, closeDetail]);
 
   useEffect(() => {
     const listener = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (detail || journal || section !== "on-site") { back(); return true; }
+      if (detail || section !== "on-site") { back(); return true; }
       return false;
     });
     return () => listener.remove();
-  }, [back, detail, journal, section]);
+  }, [back, detail, section]);
 
   const editing = section !== "account" && (attendanceEditing === section && detail?.kind === "attendance" ||
     !!(detail && "entry" in detail && detail.entry?.editing));
   const selectSection = (next: Section) => navigate(() => {
     Keyboard.dismiss();
     if (next === section) {
-      if (next !== "account" && (detail || journal)) updateRoute(next, browseRoot);
+      if (next !== "account" && detail) updateRoute(next, browseRoot);
     } else {
       if (editing) closeDetail();
       if (!visited.includes(next)) setVisited([...visited, next]);
@@ -313,9 +311,6 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
   function showRegister(next: Detail, tab: BrowseTab) {
     updateRoute(tab, { detail: next });
     setSection(tab);
-  }
-  function showJournal(tab: BrowseTab, returnDetail: RecordsRoute) {
-    navigate(() => updateRoute(tab, { detail: null, journal: { returnDetail } }));
   }
   function diaryDetail(entry: JournalEntry): RecordsRoute {
     return { kind: "records", metric: "daily-work-notes", initialDay: entry.date,
@@ -344,7 +339,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     else if (screen !== "later") showRegister({ kind: screen }, "registers");
   });
   const reviewing = detail?.kind === "records" && !!detail.entry && !detail.entry.editing;
-  const centeredRegisterHeader = !!journal || detail?.kind === "attendance" || detail?.kind === "reference" && (["employees", "machinery"].includes(detail.metric.id) || detail.metric.id.startsWith("custom:")) ||
+  const centeredRegisterHeader = detail?.kind === "attendance" || detail?.kind === "reference" && (["employees", "machinery"].includes(detail.metric.id) || detail.metric.id.startsWith("custom:")) ||
     detail?.kind === "machinery-usage" || detail?.kind === "diesel" ||
     detail?.kind === "records" && (["labour", "attendance", "work-log", "daily-work-notes", "stores", "issues"].includes(detail.metric) ||
       detail.metric.startsWith("custom:") || isBuiltInMaterial(detail.metric));
@@ -360,9 +355,8 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
       openAttendanceDay={register.metric === "attendance" && !register.fromAttendance ? date => {
         updateRoute(tab, { ...route, attendanceHistory: register, detail: { kind: "attendance", date, startRecording: true } });
       } : undefined}
-      openJournal={register.metric === "daily-work-notes" ? () => showJournal(tab, register) : undefined}
       onGuard={setGuards[tab]} store={drafts} open={entry => setRecord({ ...register, entry, chooseWorkItem: undefined, openDayRecord: undefined })}
-      back={back} onSaved={(id, date, metric, another) => {
+      back={back} leave={navigate} onSaved={(id, date, metric, another) => {
         rereadRegister(register.metric);
         const chooseWorkItem = another && register.metric === "work-log" ? "another" as const : undefined;
         setRecord({ ...register, chooseWorkItem, nextWorkDay: chooseWorkItem ? date : undefined,
@@ -373,15 +367,15 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
 
   function renderBrowse(tab: BrowseTab) {
     const route = routes[tab];
-    const { detail, journal, attendanceReturn, attendanceHistory } = route;
+    const { detail, attendanceReturn, attendanceHistory } = route;
     const visible = section === tab && access.ready;
     const configured = detail?.kind === "records" && detail.fromAttendance;
     const attendance = detail?.kind === "attendance" ? detail : configured ? attendanceReturn : undefined;
     const attendanceDay = attendance?.date ?? day;
-    const register = journal ? journal.returnDetail : detail?.kind === "records" && !configured ? detail : attendanceHistory;
+    const register = detail?.kind === "records" && !configured ? detail : attendanceHistory;
     const machinery = detail?.kind === "machinery-usage" || detail?.kind === "diesel" ? detail : undefined;
     return <ScreenLayer key={tab} hidden={!visible}><SiteContentReady.Provider value={visible}>
-      <ScreenLayer hidden={!!detail || !!journal}>
+      <ScreenLayer hidden={!!detail}>
         {tab === "on-site" ? site ? <OnSite
           drafts={<DraftNotices api={api} sites={workspace.sites} store={drafts} open={resume} active={visible && onSite}
             currentSiteId={site.id} accessRevision={access.revision} findSites={findDraftSites} refresh={refreshDrafts + refreshDaily} />}
@@ -400,10 +394,6 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
             openMetric={openMetric} accountId={workspace.profile.id} siteId={site?.id} visible={visible && directory} />}
       </ScreenLayer>
       {register && <ScreenLayer hidden={register !== detail}>{renderRecording(tab, route, register, visible && register === detail)}</ScreenLayer>}
-      {site && journal && <ScreenLayer hidden={!!detail}>
-        <SiteJournal api={api} site={site} today={workspace.today} enabled={access.previouslyVerified} active={visible && !detail} refresh={registerRevisions["daily-work-notes"] ?? 0}
-          open={entry => updateRoute(tab, { ...route, detail: diaryDetail(entry) })} />
-      </ScreenLayer>}
       {site && attendance && <ScreenLayer hidden={!!configured}>
         <Attendance key={attendanceDay + ":" + (attendance.draft?.key ?? "")} api={api} site={site} today={workspace.today} day={attendanceDay}
           selectDay={date => navigate(() => updateRoute(tab, { ...route, detail: { kind: "attendance", date } }))}
@@ -419,7 +409,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
           })} />
       </ScreenLayer>}
       {site && detail?.kind === "reference" && <ReferenceList key={detail.metric.id} api={api} site={site} metric={detail.metric} />}
-      {detail?.kind === "records" && (configured || journal) && renderRecording(tab, route, detail, visible)}
+      {detail?.kind === "records" && configured && renderRecording(tab, route, detail, visible)}
       {site && machinery && <Machinery key={machinery.kind} api={api} site={site} register={machinery.kind}
         authorized={access.previouslyVerified} suspended={!visible} today={workspace.today} initialDay={machinery.initialDay}
         entry={machinery.entry} refresh={registerRevisions[machinery.kind]} onGuard={setGuards[tab]} store={drafts}
@@ -430,13 +420,13 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
         }} />}
     </SiteContentReady.Provider></ScreenLayer>;
   }
-  const browse = detail && !reviewing && !editing && !journal;
+  const browse = detail && !reviewing && !editing;
   return <PageHeaderHeight.Provider value={editing ? 0 : headerHeight}><DockSpace.Provider value={keyboard || editing ? 0 : dockHeight}>
     <KeyboardShown.Provider value={keyboard}>
     <View style={ui.fill}
       onTouchStart={event => {
         const { pageX, pageY } = event.nativeEvent;
-        backTouch.current = Platform.OS === "ios" && (detail || journal) && pageX < 20 ? { x: pageX, y: pageY } : null;
+        backTouch.current = Platform.OS === "ios" && detail && pageX < 20 ? { x: pageX, y: pageY } : null;
       }}
       onTouchCancel={() => { backTouch.current = null; }}
       onTouchEnd={event => {
@@ -451,7 +441,7 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
         setSelectingSite(true);
         siteList.retry();
       }}
-        back={detail || journal ? back : undefined} backLabel={browse ? section === "on-site" ? "On site" : "Registers" : undefined}
+        back={detail ? back : undefined} backLabel={browse ? section === "on-site" ? "On site" : "Registers" : undefined}
         centeredBack={centeredRegisterHeader} backID={reviewing && detail.metric !== "labour" ? "record-detail-close" : undefined}
         detailTitle={reviewing && detail.metric === "accounts" ? "Daily Expenses" : undefined} />
     </View>}

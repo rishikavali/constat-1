@@ -1,5 +1,6 @@
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { ClipboardList, NotebookText } from "lucide-react-native";
+import { CalendarDays, ClipboardList, NotebookPen } from "lucide-react-native";
 import type { EntryForm, Site } from "../shared/contracts";
 import { formatDay } from "./dates";
 import { displayField } from "./fields";
@@ -11,7 +12,7 @@ import { canShowWorkValues } from "./work-value-access";
 const number = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: 0 });
 export const workItemIcon = ClipboardList;
-export const diaryIcon = NotebookText;
+export const diaryIcon = NotebookPen;
 
 export function WorkItemCard({ name }: { name: string }) {
   return <Group style={styles.card}>
@@ -58,18 +59,26 @@ export function WorkRecordDetails({ form, site, editing }: { form: EntryForm; si
   </>;
 }
 
-export function DiaryRecordDetails({ form }: { form: EntryForm }) {
-  const fields = form.details.filter(({ field }) => field.id !== "date");
+export function DiaryRecordDetails({ form, action }: { form: EntryForm; action?: ReactNode }) {
+  const fields = form.details.filter(({ field, value }) => field.id !== "date" && (field.id !== "remarks" || value.trim()));
   const color = useTheme();
   return <>
-    <Copy small tone="muted">{formatDay(form.date)}</Copy>
-    <Title>Work Diary</Title>
+    <View style={[ui.wrap, { justifyContent: "space-between" }]}><Title>Work Diary</Title>{action}</View>
+    <View style={[ui.row, { gap: 7 }]}><CalendarDays aria-hidden size={15} color={color.muted} />
+      <Copy small tone="muted">{formatDay(form.date)}</Copy>
+    </View>
     {!!fields.length && <Group style={styles.card}>
-      {fields.map(({ field, value }, index) => <View key={field.id} style={[{ gap: 5 },
+      {fields.map(({ field, value }, index) => {
+        const text = displayField(field, value);
+        const lines = field.id === "works" ? text.split("\n").map(line => line.trim()).filter(Boolean) : [];
+        return <View key={field.id} style={[{ gap: 6 },
         index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.line, paddingTop: 10 }]}>
-        <Title small>{field.name}</Title>
-        <Text testID={"entry-detail-" + field.id} selectable style={[ui.copy, { color: color.text }]}>{displayField(field, value)}</Text>
-      </View>)}
+        <Text style={[ui.small, font.semibold, { color: color.muted }]}>{field.name}</Text>
+        <Text testID={"entry-detail-" + field.id} selectable style={[ui.copy, { color: color.text }]}>
+          {lines.length > 1 ? lines.map(line => "•  " + line).join("\n") : text}
+        </Text>
+      </View>;
+      })}
     </Group>}
   </>;
 }

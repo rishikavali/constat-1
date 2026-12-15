@@ -12,9 +12,9 @@ import type { DraftStorage } from "./draft-storage";
 import { EntryPage, EntryTop, SavedFeedback } from "./entry-form";
 import { FieldInput, displayField, OptionSheet } from "./fields";
 import { isBuiltInMaterial, MaterialDetails, materialFieldLayout, MaterialFields, MaterialMovementSheet, materialSummary } from "./materials";
-import { AttachmentEditor, pickAttachment, SavedAttachments, type AttachmentSource } from "./recording-media";
+import { AttachmentEditor, DiaryThumbnail, pickAttachment, SavedAttachments, type AttachmentSource } from "./recording-media";
 import { ReferenceList } from "./reference-register";
-import { DetailLine, HistoryList, historySubtitle, RegisterHeader, RegisterSearch } from "./register";
+import { DetailLine, HistoryList, historySubtitle, RegisterHeader, RegisterIcon, RegisterSearch } from "./register";
 import { useRegisterHistory } from "./register-history";
 import { OperationDetails, operationFieldOrder, OperationFields, storeIcon, StoresTabs } from "./site-operations";
 import { trackingRegisterIcon } from "./tracking-icons";
@@ -31,7 +31,7 @@ type Props = Context & {
   openDayRecord?: boolean;
   open: (entry: RecordingEntry) => void; openAttendanceDay?: (day: string) => void; suspended?: boolean; authorized: boolean;
   onSaved: (id: string, date: string, metric: string, another: boolean) => void;
-  store: DraftStorage; onGuard: FormGuard; back: () => void; openJournal?: () => void;
+  store: DraftStorage; onGuard: FormGuard; back: () => void; leave: (action: () => void) => void;
 };
 function path(api: MobileApi, site: Site, resource: string, metric: string, day: string, id?: string) {
   return api.sitePath(site.id, "records" + resource, day) + "&metric=" + encodeURIComponent(metric) +
@@ -96,7 +96,13 @@ function labourTitle(label?: string) {
   return !label || label === "Labour Count / Day" ? "Labour Count" : label;
 }
 
-function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay, refresh, open, search, setSearch, openJournal,
+function DiaryHistoryThumbnail({ api, site, row, enabled, refresh }: { api: MobileApi; site: Site; row: RecordRow; enabled: boolean; refresh?: number }) {
+  const result = useResource<EntryForm>(api, path(api, site, "/entry", row.metric, row.date, row.id), refresh, { enabled });
+  const photo = result.data?.attachments.find(item => item.mime === "image/jpeg");
+  return <DiaryThumbnail api={api} site={site} entry={{ id: row.id, date: row.date, photo }} enabled={enabled} />;
+}
+
+function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay, refresh, open, search, setSearch,
   controls, range, setRange, initialDay, openDayRecord, openAttendanceDay, visible, authorized }: Props & {
   search: string; setSearch: (value: string) => void; controls?: ReactNode;
   range?: HistoryRange; setRange: (range?: HistoryRange) => void; visible: boolean;
@@ -122,16 +128,17 @@ function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay
   const builtInMaterial = isBuiltInMaterial(metric);
   const customActivity = metric.startsWith("custom:") && !data?.materialMovements;
   const workSheet = metric === "work-log";
+  const diary = metric === "daily-work-notes";
   const action = builtInMaterial ? "Record movement" : data?.materialMovements ? "Record material movement" : data?.workItems ? "Record work" : metric === "issues" ? "Report issue"
     : metric === "stores" ? "Record usage" : metric === "accounts" ? "Add expense"
       : metric === "daily-work-notes" ? "Add note" : metric === "attendance" ? "Mark attendance" : "Add entry";
-  const add = visible && data?.canAdd && (workSheet || !choosing && !chooseDirect) ? () => {
+  const canOpenDay = data && (data.canAdd || diary && !data.notice && !site.readOnly);
+  const add = visible && canOpenDay && (workSheet || !choosing && !chooseDirect) ? () => {
     if (openAttendanceDay) openAttendanceDay(recordDay);
-    else if (data.workItems || data.materialMovements) setChoosing(true);
+    else if (data?.workItems || data?.materialMovements) setChoosing(true);
     else create(metric);
   } : undefined;
   const labour = metric === "labour";
-  const diary = metric === "daily-work-notes";
   const siteOperation = metric === "stores" || metric === "issues";
   const searchLabel = builtInMaterial ? "Search movements" : metric === "accounts" ? "Search expenses" : metric === "issues" ? "Search issues"
     : metric === "stores" ? "Search items" : workSheet ? "Search work items" : diary ? "Search diary notes"
@@ -145,21 +152,34 @@ function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay
     description={historySubtitle(range) ?? (metric.startsWith("custom:") ? data?.description : undefined)}
     control={filter} />;
   const searchInput = <RegisterSearch value={search} change={setSearch} label={searchLabel} inline={topControls} />;
+  const addButton = add && <Button testID="register-add" label={namedAction ? action : labour ? "Add entry" : "Add"}
+    accessibilityLabel={action} kind="primary" icon={Plus} onPress={() => { Keyboard.dismiss(); add(); }} />;
+  const count = result.records.length;
   return <>
     <HistoryList result={result} visible={visible}
       days={grouped ? { date: row => row.date, today } : undefined} compactRows={namedAction} hideCount={diary}
+      leading={diary ? (row, inView) => row.cells.photos
+        ? <DiaryHistoryThumbnail api={api} site={site} row={row} enabled={inView} refresh={refresh} />
+        : <RegisterIcon icon={diaryIcon} /> : undefined}
       top={topControls && <View style={{ gap: 12, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 12 }}>
-        {namedAction ? <Title>{data?.label ?? label ?? (workSheet ? "Work Sheet" : diary ? "Work Diary"
+        {diary ? <>
+          <View style={[ui.wrap, { justifyContent: "space-between" }]}><Title>{data?.label ?? label ?? "Work Diary"}</Title>{addButton}</View>
+          {searchInput}
+          <View style={ui.between}>{filter}{data && !result.seeking && <Copy tone="muted" small>
+            {count} {count === 1 ? "entry" : "entries"}{result.more || result.hasNewer ? " loaded" : ""}
+          </Copy>}</View>
+        </> : <>
+        {namedAction ? <Title>{data?.label ?? label ?? (workSheet ? "Work Sheet"
           : metric === "stores" ? "Stores" : metric === "issues" ? "Site Issues" : "Materials")}</Title>
           : labour ? <Title>{labourTitle(data?.label ?? label)}</Title> : heading}
         {controls}
         <View style={namedAction ? [ui.wrap, { justifyContent: "space-between" }] : labour ? ui.between : ui.row}>
           {expenses ? <View style={ui.fill}>{searchInput}</View> : filter}
-          {add && <Button testID="register-add" label={namedAction ? action : labour ? "Add entry" : "Add"} accessibilityLabel={action} kind="primary" icon={Plus}
-            onPress={() => { Keyboard.dismiss(); add(); }} />}
+          {addButton}
         </View>
+        </>}
       </View>}
-      search={expenses ? undefined : searchInput}
+      search={expenses || diary ? undefined : searchInput}
       recordAction={!topControls && add ? { label: action, open: add } : undefined}
       empty={result.pageError ? "Search interrupted." : search.trim() ? "No matching records." : "No records in this period."}
       summary={row => ledgerSummary(data, metric, row)}
@@ -170,8 +190,6 @@ function Register({ api, site, today, metric, label, chooseWorkItem, nextWorkDay
         {result.loading && <Loading label="Loading records…" />}
         <ReadFailure {...result} />
         {data?.notice && <Notice>{data.notice}</Notice>}
-        {data && openJournal && <Button testID="register-open-journal" label="Site journal" leading
-          icon={diaryIcon} trailingIcon={ChevronRight} onPress={openJournal} />}
       </>} />
     {data && <>
       {visible && choosing && data.canAdd && data.materialMovements && (builtInMaterial ?
@@ -212,9 +230,17 @@ function Entry(props: Props & { entry: RecordingEntry }) {
   const color = useTheme();
   const formDay = entry.draft?.revision ? entry.draft.baseDate : entry.date ?? initialDay ?? today;
   const entryPath = path(api, site, "/entry", entry.metric, formDay, entry.id);
-  const result = useResource<EntryForm>(api, entry.editing ? entryPath + "&quantitiesOnly=1" : entryPath, entry.editing ? 0 : props.refresh, { fresh: entry.editing });
-  const message = result.loading ? <Loading label="Opening entry…" />
-    : result.error ? <Failure message={result.error} retry={result.retry} /> : null;
+  const checkDiaryDay = diary && entry.editing && !entry.id && !entry.draft;
+  const day = useResource<RecordsDay>(api, checkDiaryDay ? path(api, site, "", entry.metric, formDay) : null, 0, { fresh: true });
+  const savedDiary = day.data?.records[0];
+  useEffect(() => {
+    if (savedDiary) open({ id: savedDiary.id, date: savedDiary.date, metric: savedDiary.metric, editing: false });
+  }, [open, savedDiary]);
+  const formPath = checkDiaryDay && (!day.data || savedDiary) ? null : entry.editing ? entryPath + "&quantitiesOnly=1" : entryPath;
+  const result = useResource<EntryForm>(api, formPath, entry.editing ? 0 : props.refresh, { fresh: entry.editing });
+  const message = day.loading || result.loading || savedDiary ? <Loading label="Opening entry…" />
+    : day.error ? <Failure message={day.error} retry={day.retry} />
+      : result.error ? <Failure message={result.error} retry={result.retry} /> : null;
   if (labourDetail && message) return <Sheet title={labourTitle(props.label)} prominent closeID="record-detail-close"
     close={props.back} visible={!props.suspended}>{message}</Sheet>;
   if (message) return <Page header={header}>{entry.afterSave && <SavedFeedback />}{message}</Page>;
@@ -262,19 +288,20 @@ function Entry(props: Props & { entry: RecordingEntry }) {
     value={[displayField(field, value), customDetails && value && field.unit].filter(Boolean).join(" ")}
     last={customDetails && index === details.length - 1} />);
   const actions = !entry.editing && form.canEdit && <>
-    <Button testID="record-edit" label={expense ? "Edit expense" : diary ? "Edit note" : issue ? "Update issue" : stores ? "Edit usage" : "Edit record"} kind="primary"
+    <Button testID="record-edit" label={expense ? "Edit expense" : diary ? "Edit note" : issue ? "Update issue" : stores ? "Edit usage" : "Edit record"}
+      kind={diary ? "secondary" : "primary"}
       onPress={() => open({ ...entry, editing: true, saved: false })} />
     {entry.saved && (entry.metric === "accounts" || material) &&
       <Button testID="record-add-another" label="Add another" kind="text" subdued onPress={() =>
         open({ metric: entry.metric, date: form.date, editing: true, afterSave: form.id, movement: form.values.type === "Consumed" ? "Consumed" :
           material ? "Received" : undefined })} />}
   </>;
-  const pinActions = fontScale >= 1.5;
+  const pinActions = !diary && fontScale >= 1.5;
   return <Page header={header} footer={pinActions && actions && <View style={{ paddingHorizontal: 20, gap: 4 }}>{actions}</View>}
     contentContainerStyle={expense || builtInMaterial || registerTitle || customDetails ? { paddingHorizontal: 20, paddingTop: 18, gap: 13 } : undefined}>
     {entry.saved && <SavedFeedback persistent />}
     {builtInMaterial ? <MaterialDetails form={form} /> : workSheet ? <WorkRecordDetails form={form} site={site} editing={entry.editing} />
-      : diary ? <DiaryRecordDetails form={form} /> : operation ? <OperationDetails form={form} issue={issue} name={name} /> : <>
+      : diary ? <DiaryRecordDetails form={form} action={actions} /> : operation ? <OperationDetails form={form} issue={issue} name={name} /> : <>
       <View style={{ gap: 2 }}>
         <Copy small tone="muted">{formatDay(form.date)}</Copy>
         <Title icon={expense || customDetails ? undefined : trackingRegisterIcon(entry.metric)}>{name}</Title>
@@ -301,7 +328,7 @@ function Entry(props: Props & { entry: RecordingEntry }) {
       <Lock aria-hidden size={14} color={color.muted} style={{ marginTop: 3 }} />
       <View style={ui.fill}><Copy small tone="muted">{form.notice}</Copy></View>
     </View> : <Copy tone="muted">{form.notice}</Copy>)}
-    {!pinActions && actions}
+    {!pinActions && !diary && actions}
   </Page>;
 }
 
@@ -309,7 +336,7 @@ function expenseSite(site: Site) {
   return [site.companyName, site.name].filter(Boolean).join(" · ");
 }
 
-function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back, store }: Props & { form: EntryForm; entry: RecordingEntry }) {
+function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back, store, open, leave }: Props & { form: EntryForm; entry: RecordingEntry }) {
   const [key] = useState(() => entry.draft?.key ?? randomUUID());
   const [date, setDate] = useState(entry.draft?.date ?? form.date);
   const movement = entry.movement;
@@ -376,6 +403,10 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
   const workforce = labour || configuredAttendance;
   const workSheet = metric === "work-log";
   const diary = metric === "daily-work-notes";
+  const checkChangedDiaryDay = diary && !entry.id && date !== form.date && !recovery.pending;
+  const changedDiaryDay = useResource<RecordsDay>(api,
+    checkChangedDiaryDay ? path(api, site, "", metric, date) : null, 0, { fresh: true });
+  const existingDiary = changedDiaryDay.data?.records[0];
   const stores = metric === "stores";
   const issue = metric === "issues";
   const operation = stores || issue;
@@ -387,7 +418,7 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
   const localError = !!error?.field && (error.field === "date" || error.field === "attachments" && !!form.attachmentMode ||
     visible.some(field => field.id === error.field));
   const fullWidthDate = expense || customActivity || workforce || builtInMaterial || !!registerTitle;
-  const dateInput = <EntryDate inline={!fullWidthDate} fullWidth={fullWidthDate}
+  const dateInput = <EntryDate inline={diary || !fullWidthDate} fullWidth={fullWidthDate && !diary}
       showLock={editExpense || customActivity || builtInMaterial || !!registerTitle}
       alignWithPicker={builtInMaterial || operation} day={date} today={today} minimum={form.minimumDay}
       disabled={disabled} editable={form.allowDateChange} select={next => { setDate(next); setError(undefined); }}
@@ -407,6 +438,7 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
         workSheet && field.id === "work_sheet_remarks" ? true : undefined}
       placeholder={issue && field.id === "assignedTo" ? "Select assignee" : issue && field.id === "targetResolutionDate" ? "Select date"
         : expense ? field.id === "description" ? "e.g. Fuel for the site pump" : field.id === "amount" ? "0.00" : undefined
+        : diary && field.id === "remarks" && !field.required ? "Add optional remarks"
         : (workforce || builtInMaterial) && field.id === "notes" && !field.required ? "Add a note (optional)" : undefined}
       decimal={material && field.id === "quantity" || form.attachmentMode === "bill" && field.id === "amount" ||
         workQuantity}
@@ -437,11 +469,12 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
       : issue ? entry.id ? "Update issue" : "Report issue"
       : expense ? editExpense ? "Edit expense" : "New expense"
       : customActivity ? entry.id ? "Edit record" : "New entry" : form.label}
-    footer={<FormActions save={() => save(false)} saveAnother={repeatable ? () => save(true) : undefined} keepRepeatVisible={builtInMaterial || workSheet}
+    footer={<FormActions cancel={diary ? back : undefined}
+    save={() => save(false)} saveAnother={repeatable ? () => save(true) : undefined} keepRepeatVisible={builtInMaterial || workSheet}
     label={labour ? "Save labour count" : entry.id ? "Save changes" : builtInMaterial ? consumed ? "Save consumption" : "Save receipt"
       : metric === "accounts" ? "Save expense" : metric === "work-log" ? "Save record"
       : diary ? "Save note" : stores ? "Save usage" : issue ? "Save issue" : "Save entry"}
-    busy={saving} disabled={preparing} draft={recovery} dirty={dirty} error={error?.message} errorShownAtField={localError} />}>
+    busy={saving} disabled={preparing || changedDiaryDay.loading || !!existingDiary} draft={recovery} dirty={dirty} error={error?.message} errorShownAtField={localError} />}>
     {entry.afterSave && <SavedFeedback />}
     {materialLayout ? <>
       <MaterialFields date={dateInput} layout={materialLayout} render={renderField} stock={consumed ? form.stock : undefined} />
@@ -456,14 +489,23 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
         {visible.filter(field => field.id !== "amount").map(renderField)}
       </Group>
       {media}
-    </> : newExpense ? <View style={{ gap: 14 }}>{fields}{media}</View> : <>
+    </> : newExpense ? <View style={{ gap: 14 }}>{fields}{media}</View> : diary ? <>
+      <Group style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12 }}>{dateInput}</Group>
+      {existingDiary && <>
+        <Notice>A diary note is already saved for this day.</Notice>
+        <Button label="View diary entry" onPress={() => leave(() => open({
+          id: existingDiary.id, date: existingDiary.date, metric: existingDiary.metric, editing: false,
+        }))} />
+      </>}
+      {visible.map(renderField)}
+      {media}
+    </> : <>
       {workSheet && <WorkItemCard name={form.label} />}
       <Group raised={!workforce && !registerTitle && !customActivity} style={{ gap: workforce || registerTitle || customActivity ? 12 : 6, padding: 12,
         borderRadius: workforce || registerTitle || customActivity ? 13 : 18 }}>
         {fields}
-        {!diary && media}
+        {media}
       </Group>
-      {diary && media && <Group style={{ gap: 8, padding: 12, borderRadius: 13 }}>{media}</Group>}
     </>}
   </EntryPage>;
 }

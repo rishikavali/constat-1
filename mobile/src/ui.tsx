@@ -138,11 +138,11 @@ export function Group({ children, style, raised = false }: { children: ReactNode
 
 export function Button({
   label, onPress, kind = "secondary", disabled = false, selected, accessibilityLabel, flex = false,
-  icon: Icon, trailingIcon: TrailingIcon, leading = false, subdued = false, compact = false, labelMinWidth, testID, ref, invalid, attendance, pill, expanded, segment, destructive,
+  icon: Icon, trailingIcon: TrailingIcon, leading = false, subdued = false, compact = false, smallLabel = false, labelMinWidth, testID, ref, invalid, attendance, pill, expanded, segment, destructive,
 }: {
   label?: string; onPress: () => void; kind?: "primary" | "secondary" | "text"; disabled?: boolean;
   selected?: boolean; accessibilityLabel?: string; flex?: boolean; icon?: LucideIcon; trailingIcon?: LucideIcon;
-  leading?: boolean; subdued?: boolean; compact?: boolean; testID?: string; ref?: Ref<ComponentRef<typeof View>>; invalid?: boolean;
+  leading?: boolean; subdued?: boolean; compact?: boolean; smallLabel?: boolean; testID?: string; ref?: Ref<ComponentRef<typeof View>>; invalid?: boolean;
   attendance?: "present" | "absent"; labelMinWidth?: number; pill?: boolean; expanded?: boolean; segment?: boolean; destructive?: boolean;
 }) {
   const color = useTheme();
@@ -154,7 +154,7 @@ export function Button({
   return <Pressable ref={ref} testID={testID} accessibilityRole={segment ? "tab" : "button"} accessibilityLabel={accessibilityLabel}
     accessibilityState={{ disabled, selected, expanded }} disabled={disabled} onPress={onPress}
     onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-    style={({ pressed }) => [ui.touch, flex && ui.fill, pill && { borderRadius: 999 }, {
+    style={({ pressed }) => [ui.touch, flex && ui.fill, pill && { borderRadius: 999 }, smallLabel && { minHeight: 44 }, {
       justifyContent: leading ? "flex-start" : "center",
       paddingHorizontal: !label || (leading && kind === "text") ? 0 : compact ? 6 : 10,
       gap: compact ? 5 : 7,
@@ -163,7 +163,7 @@ export function Button({
       opacity: disabled ? 0.52 : pressed && filled ? 0.82 : 1,
     }]}>
     {Icon && <Icon size={label ? 18 : 19} strokeWidth={1.85} color={ink} />}
-    {label !== undefined && <Text textBreakStrategy={labelMinWidth ? "simple" : undefined} style={[ui.label, !leading && font.semibold, {
+    {label !== undefined && <Text textBreakStrategy={labelMinWidth ? "simple" : undefined} style={[smallLabel ? ui.small : ui.label, !leading && font.semibold, {
       color: ink, flexShrink: 1, flexGrow: leading && TrailingIcon ? 1 : 0,
       textAlign: leading ? "left" : "center", minWidth: labelMinWidth,
     }]}>{label}</Text>}
@@ -227,7 +227,7 @@ export function FormActions({ cancel, save, saveAnother, label, busy, disabled, 
       {showSaveError && <Copy tone="error">{error}</Copy>}
     </View>
     <View style={ui.row}>
-      {cancel && <Button testID="entry-cancel" label="Cancel" kind="text" onPress={cancel} disabled={busy} />}
+      {cancel && <Button testID="form-cancel" label="Cancel" onPress={cancel} disabled={busy} />}
       <Button testID="entry-submit" label={busy ? "Saving…" : label} kind="primary" flex onPress={save}
         disabled={busy || disabled} />
     </View>

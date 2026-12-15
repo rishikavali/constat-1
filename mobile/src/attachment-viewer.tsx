@@ -191,8 +191,9 @@ function ViewerBody({ api, basePath, item, title }: {
     : <PreviewImage key={content.file.uri} file={content.file} label={title} retry={() => { setContent(undefined); retry(); }} />;
 }
 
-export function AttachmentViewer({ api, basePath, item, close, diary }: {
+export function AttachmentViewer({ api, basePath, item, close, diary, gallery, select }: {
   api: MobileApi; basePath?: string; item?: AttachmentDraft; close: () => void; diary?: boolean;
+  gallery?: readonly Attachment[]; select?: (item: Attachment) => void;
 }) {
   const authorized = useContext(SiteContentReady);
   const theme = useTheme();
@@ -200,6 +201,7 @@ export function AttachmentViewer({ api, basePath, item, close, diary }: {
   const darkPhoto = item.mime.startsWith("image/");
   const color = darkPhoto ? palettes.dark : theme;
   const title = diary ? "Diary photo" : item.caption || (item.mime === "application/pdf" ? "PDF attachment" : "Photo");
+  const index = gallery?.findIndex(photo => photo.id === item.id) ?? -1;
   return <Modal presentationStyle="fullScreen" animationType="none" onRequestClose={close} statusBarTranslucent navigationBarTranslucent>
     <Theme.Provider value={color}>
     <SafeAreaProvider>
@@ -211,6 +213,13 @@ export function AttachmentViewer({ api, basePath, item, close, diary }: {
             style={[ui.heading, { color: color.text, flex: 1 }]}>{title}</Text>
           <Button label="Close" kind="text" testID="attachment-close" onPress={close} />
         </View>
+        {!!select && !!gallery && gallery.length > 1 && index >= 0 && <View style={[ui.between, { paddingHorizontal: 16 }]}>
+          <Button testID="diary-photo-previous" icon={ChevronLeft} kind="text" accessibilityLabel="Previous photo"
+            disabled={index === 0} onPress={() => select(gallery[index - 1])} />
+          <Copy small>{index + 1} of {gallery.length}</Copy>
+          <Button testID="diary-photo-next" icon={ChevronRight} kind="text" accessibilityLabel="Next photo"
+            disabled={index === gallery.length - 1} onPress={() => select(gallery[index + 1])} />
+        </View>}
         <View style={ui.fill}>
           <ViewerBody key={item.id} api={api} basePath={basePath} item={item} title={title} />
           {diary && !!item.caption && <Text testID="diary-photo-caption" selectable

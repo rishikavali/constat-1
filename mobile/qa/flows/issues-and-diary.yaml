@@ -100,6 +100,8 @@ name: Site issues keep assignee and due date when resolved, and diary text can b
     env:
       SEARCH: Work Diary
       METRIC: daily-work-notes
+- assertVisible: All dates
+- assertNotVisible: Site journal
 - tapOn:
     id: register-add
 - runFlow:
@@ -135,3 +137,12 @@ name: Site issues keep assignee and due date when resolved, and diary text can b
 - assertVisible: QA placed concrete in the north trench
 - assertVisible: Second curing check complete
 - takeScreenshot: corrected-work-diary
+- tapOn:
+    id: record-detail-close
+- tapOn:
+    id: register-add
+- extendedWaitUntil:
+    visible: QA placed concrete in the north trench
+    timeout: 15000
+- assertNotVisible:
+    id: entry-submit

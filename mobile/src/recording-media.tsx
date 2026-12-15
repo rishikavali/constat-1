@@ -92,23 +92,24 @@ function PhotoPreview({ uri, label, testID, compact }: { uri: string; label: str
 
 const mediaUri = (media: Media) => `data:${media.mime};base64,${media.base64}`;
 
-export function JournalThumbnail({ api, site, entry, visible, feed }: {
-  api: MobileApi; site: Site; entry: JournalEntry; visible: boolean; feed?: boolean;
+export function DiaryThumbnail({ api, site, entry, enabled, size = "history" }: {
+  api: MobileApi; site: Site; entry: Pick<JournalEntry, "id" | "date" | "photo">; enabled: boolean; size?: "history" | "preview";
 }) {
   const color = useTheme();
   const photo = entry.photo;
   const photoPath = photo ? mediaPath(api.sitePath(site.id, "records/media", entry.date) +
     "&metric=daily-work-notes&id=" + encodeURIComponent(entry.id), photo.id) : null;
-  const result = useResource<Media>(api, photoPath, 0, { enabled: visible });
-  if (result.error) return null;
-  const style = { width: "100%" as const, aspectRatio: feed ? 2.1 : 2.65, backgroundColor: color.pale };
-  return result.data ? <Image testID="journal-thumbnail" alt={photo?.caption || "Site journal photo"}
+  const result = useResource<Media>(api, photoPath, 0, { enabled });
+  const style = { width: size === "preview" ? 70 : 46, height: size === "preview" ? 62 : 46, borderRadius: 8, backgroundColor: color.pale };
+  return result.data ? <Image testID="diary-thumbnail" alt={photo?.caption || "Diary photo"}
     source={{ uri: mediaUri(result.data) }} resizeMode="cover" resizeMethod="resize" fadeDuration={0} style={style} />
-    : <View aria-hidden style={style} />;
+    : <View aria-hidden style={[style, { alignItems: "center", justifyContent: "center" }]}>
+      <Images size={17} color={color.muted} />
+    </View>;
 }
 
-function StoredPhoto({ api, basePath, item, label, onOpen, compact, diary }: {
-  api: MobileApi; basePath: string; item: Attachment; label: string; onOpen?: () => void; compact?: boolean; diary?: boolean;
+function StoredPhoto({ api, basePath, item, label, onOpen, compact, tile }: {
+  api: MobileApi; basePath: string; item: Attachment; label: string; onOpen?: () => void; compact?: boolean; tile?: boolean;
 }) {
   const color = useTheme();
   const photo = useResource<Media>(api, mediaPath(basePath, item.id));
@@ -118,13 +119,14 @@ function StoredPhoto({ api, basePath, item, label, onOpen, compact, diary }: {
       { justifyContent: "center", alignItems: "center", backgroundColor: color.pale, borderRadius: 7 }]}>
       <Images size={22} color={color.muted} />
     </View>;
-  if (compact && onOpen) return <Pressable testID={diary ? "diary-photo-" + item.id : "expense-receipt"} accessibilityRole="button" accessibilityLabel={label}
+  if (tile) return <Pressable testID={"diary-photo-" + item.id} accessibilityRole="button" accessibilityLabel={label}
+    onPress={onOpen} style={{ width: "100%", minHeight: 44 }}>{thumbnail}</Pressable>;
+  if (compact && onOpen) return <Pressable testID="expense-receipt" accessibilityRole="button" accessibilityLabel={label}
     onPress={onOpen} style={({ pressed }) => [ui.row, { gap: 12, padding: 10,
       backgroundColor: pressed ? color.hover : color.surface }]}>
     {thumbnail}
     <View style={ui.fill}>
-      {diary ? <Text style={[ui.label, font.semibold, { color: color.text }]}>{label}</Text>
-        : <><Copy>{label}</Copy><Copy tone="muted" small>Tap to open</Copy></>}
+      <Copy>{label}</Copy><Copy tone="muted" small>Tap to open</Copy>
     </View>
     <ChevronRight size={17} color={color.muted} />
   </Pressable>;
@@ -164,10 +166,13 @@ export function AttachmentEditor({ api, basePath, bill, slot, label, required, a
   const color = useTheme();
   const [choosingSource, setChoosingSource] = useState(false);
   const [preview, setPreview] = useState<AttachmentDraft>();
+  const [editingPhoto, setEditingPhoto] = useState<string>();
   const sourceToOpen = useRef<AttachmentSource | undefined>(undefined);
   const multiple = !bill && !slot;
   const canAttach = !multiple || attachments.length < 8;
-  const title = label ?? (bill ? "Expense bill" : "Diary photos");
+  const title = label ?? (bill ? "Expense bill" : "Photos");
+  const photoIndex = multiple ? attachments.findIndex(photo => photo.id === editingPhoto) : -1;
+  const photo = attachments[photoIndex];
   function openSelectedSource() {
     const source = sourceToOpen.current;
     sourceToOpen.current = undefined;
@@ -199,7 +204,43 @@ export function AttachmentEditor({ api, basePath, bill, slot, label, required, a
   });
   const sourceCard = !!slot || multiple || expenseEdit;
   return <EntryControl id={slot ?? "attachments"}>{field => <View style={{ gap: 8 }}>
-    {slot ? <View ref={field.attachAnchor} collapsable={false} style={ui.fill} accessibilityLiveRegion="polite" accessibilityState={{ busy: preparing }}>
+    {multiple ? <View ref={field.attachAnchor} collapsable={false} style={ui.stack}>
+      <FieldLabel>{title}</FieldLabel>
+      <View style={ui.wrap}>
+        {canAttach && <Pressable ref={field.attachControl} testID="choose-attachment" accessibilityRole="button"
+          disabled={disabled} accessibilityState={{ disabled }} onPress={choose}
+          style={({ pressed }) => ({ width: 90, minHeight: 73, padding: 6, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth,
+            borderColor: error ? color.error : color.line, backgroundColor: pressed ? color.hover : color.surface,
+            alignItems: "center", justifyContent: "center", gap: 5 })}>
+          <Camera aria-hidden color={color.muted} size={17} />
+          <Copy small>{preparing ? "Preparing…" : "Add photos"}</Copy>
+        </Pressable>}
+        {attachments.map((item, index) => <Pressable key={item.id} testID={"attachment-edit-photo-" + (index + 1)}
+          accessibilityRole="button" accessibilityLabel={item.caption ? `Photo ${index + 1}, ${item.caption}` : `Photo ${index + 1}`}
+          accessibilityState={{ expanded: editingPhoto === item.id }}
+          style={{ width: 90, minHeight: 73, justifyContent: "center" }}
+          onPress={() => setEditingPhoto(editingPhoto === item.id ? undefined : item.id)}>
+          {item.base64 ? <PhotoPreview testID={"attachment-thumbnail-" + (index + 1)} label={item.caption || `Photo ${index + 1}`}
+            uri={mediaUri({ mime: item.mime, base64: item.base64 })} />
+            : basePath && <StoredPhoto api={api} basePath={basePath} item={item} label={item.caption || `Photo ${index + 1}`} />}
+        </Pressable>)}
+      </View>
+      {photo && <Group style={{ borderRadius: 10, padding: 10, gap: 6 }}>
+        <FieldLabel>Caption</FieldLabel>
+        <TextInput testID={"attachment-caption-" + (photoIndex + 1)} accessibilityLabel={"Caption for photo " + (photoIndex + 1)} value={photo.caption}
+          placeholder="Caption (optional)" maxLength={160} editable={!disabled} placeholderTextColor={color.muted}
+          onChangeText={caption => update(attachments.map(item => item.id === photo.id ? { ...item, caption } : item))}
+          keyboardAppearance={color.mode === "dark" ? "dark" : "light"}
+          style={[ui.input, { color: color.text, borderColor: color.frame, backgroundColor: color.surface }]} />
+        <View style={ui.wrap}>
+          <Button testID={"attachment-draft-preview-" + (photoIndex + 1)} label="Preview photo" kind="text" compact
+            disabled={!photo.base64 && !basePath} onPress={() => { Keyboard.dismiss(); setPreview(photo); }} />
+          <Button testID={"attachment-remove-photo-" + (photoIndex + 1)} label="Remove photo" kind="text" compact destructive
+            disabled={disabled} onPress={() => { update(attachments.filter(item => item.id !== photo.id)); setEditingPhoto(undefined); }} />
+        </View>
+      </Group>}
+      {!!error && <Copy tone="error">{error}</Copy>}
+    </View> : slot ? <View ref={field.attachAnchor} collapsable={false} style={ui.fill} accessibilityLiveRegion="polite" accessibilityState={{ busy: preparing }}>
       <Group style={{ flex: 1, padding: 8, borderRadius: 12, gap: 6 }}>
         {slotPhoto ? <Pressable testID={"attachment-draft-preview-" + slot} accessibilityRole="button" accessibilityLabel={"Preview " + title}
           disabled={!slotPhoto.base64 && !basePath} style={{ minHeight: 44, justifyContent: "center" }}
@@ -232,54 +273,31 @@ export function AttachmentEditor({ api, basePath, bill, slot, label, required, a
     </View> : <>
     <FieldLabel required={required}>{title}</FieldLabel>
     {attachments.map((item, index) => {
-      const name = item.caption || (multiple ? "Photo " + (index + 1) : title);
+      const name = item.caption || title;
       return <View key={item.id} style={ui.stack}>
-      <Pressable style={({ pressed }) => [ui.row, { gap: 10, minHeight: 44, opacity: pressed ? 0.75 : 1 },
-        multiple && { borderWidth: StyleSheet.hairlineWidth, borderColor: color.frame, borderRadius: 12, padding: 9 }]}
+      <Pressable style={({ pressed }) => [ui.row, { gap: 10, minHeight: 44, opacity: pressed ? 0.75 : 1 }]}
         testID={"attachment-draft-preview-" + (index + 1)} accessibilityRole="button" accessibilityLabel={"Preview " + name}
-        disabled={!item.base64 && !basePath} onPress={() => { Keyboard.dismiss(); setPreview(multiple ? item : { ...item, caption: name }); }}>
+        disabled={!item.base64 && !basePath} onPress={() => { Keyboard.dismiss(); setPreview({ ...item, caption: name }); }}>
         {item.mime === "application/pdf" ? <FileText size={22} color={color.muted} />
-          : <View style={{ width: multiple ? receiptSize.width : 94 }}>
+          : <View style={{ width: 94 }}>
             {item.base64 ? <PhotoPreview testID={"attachment-thumbnail-" + (index + 1)}
-              label={multiple ? "Preview of photo " + (index + 1) : title + " preview"}
-              compact={multiple} uri={mediaUri({ mime: item.mime, base64: item.base64 })} />
-              : basePath && <StoredPhoto api={api} basePath={basePath} item={item} compact={multiple} label={item.caption || "Photo " + (index + 1)} />}
+              label={title + " preview"} uri={mediaUri({ mime: item.mime, base64: item.base64 })} />
+              : basePath && <StoredPhoto api={api} basePath={basePath} item={item} label={name} />}
           </View>}
-        {multiple ? <View style={ui.fill}>
-          <Text style={[ui.label, font.semibold, { color: color.text }]}>{"Photo " + (index + 1)}</Text>
-          <Copy small tone="muted">Tap to preview</Copy>
-        </View> : <Copy small>{item.mime === "application/pdf" ? "PDF ready" : "Photo ready"}</Copy>}
+        <Copy small>{item.mime === "application/pdf" ? "PDF ready" : "Photo ready"}</Copy>
         <ChevronRight size={17} color={color.muted} />
       </Pressable>
-      {multiple && <>
-        <FieldLabel>Caption</FieldLabel>
-        <TextInput testID={"attachment-caption-" + (index + 1)} accessibilityLabel={"Caption for photo " + (index + 1)} value={item.caption}
-          placeholder="Caption (optional)" maxLength={160} editable={!disabled} placeholderTextColor={color.muted}
-          onChangeText={caption => update(attachments.map(photo => photo.id === item.id ? { ...photo, caption } : photo))}
-          keyboardAppearance={color.mode === "dark" ? "dark" : "light"}
-          style={[ui.input, { color: color.text, borderColor: color.frame, backgroundColor: color.surface }]} />
-        <View style={[ui.wrap, { justifyContent: "space-between" }]}>
-          {canAttach && index === attachments.length - 1 && <Button ref={field.attachControl} invalid={!!error} testID="choose-attachment"
-            label={pickLabel} icon={Plus} disabled={disabled} onPress={choose} />}
-          <Pressable ref={!canAttach && index === attachments.length - 1 ? field.attachControl : undefined}
-            testID={"attachment-remove-photo-" + (index + 1)} accessibilityRole="button" accessibilityState={{ disabled }}
-            disabled={disabled} onPress={() => update(attachments.filter(photo => photo.id !== item.id))}
-            style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", opacity: pressed || disabled ? 0.6 : 1 })}>
-            <Text style={[ui.label, font.semibold, { color: color.error }]}>Remove photo</Text>
-          </Pressable>
-        </View>
-      </>}
       {bill && <Button testID="attachment-remove-bill" label="Remove bill" kind="text" disabled={disabled}
         onPress={() => update([])} />}
     </View>;
     })}
     {(canAttach || error) && <View ref={field.attachAnchor} collapsable={false} style={{ gap: 10 }}
       accessibilityLiveRegion="polite" accessibilityState={{ busy: preparing }}>
-      {canAttach && (!multiple || !attachments.length) && (attachmentRow
+      {canAttach && (attachmentRow
         ? <BillRow controlRef={field.attachControl} testID="choose-attachment" label={pickLabel} detail="Photo or PDF · Up to 1 MB"
           icon={Plus} disabled={disabled} invalid={!!error} onPress={choose} />
-        : <Button ref={field.attachControl} invalid={!!error} testID={slot ? "choose-" + slot : "choose-attachment"}
-          label={pickLabel} icon={multiple ? Plus : undefined} disabled={disabled} onPress={choose} />)}
+        : <Button ref={field.attachControl} invalid={!!error} testID="choose-attachment"
+          label={pickLabel} disabled={disabled} onPress={choose} />)}
       {error && <Copy tone="error">{error}</Copy>}
     </View>}
     {bill && !attachmentRow && <Copy small tone="muted">Photo or PDF · Up to 1 MB</Copy>}
@@ -315,11 +333,18 @@ export function SavedAttachments({ api, basePath, attachments, bill, diesel, dia
       {pdfs.map(item => <BillRow key={item.id} testID="attachment-open-pdf" label={item.caption || "Expense bill"}
         detail="PDF" icon={FileText} onPress={() => openBill(item)} />)}
     </> : diary ? <>
-      <Title small>Diary photos</Title>
-      {photos.map((item, index) => <Group key={item.id} style={{ borderRadius: 12 }}>
-        <StoredPhoto api={api} basePath={basePath} item={item} compact diary label={item.caption || "Photo " + (index + 1)}
-          onOpen={() => setSelected(item)} />
-      </Group>)}
+      <View style={ui.between}>
+        <Title small>Photos</Title>
+        <Copy tone="muted" small>{photos.length} {photos.length === 1 ? "photo" : "photos"}</Copy>
+      </View>
+      <View style={[ui.wrap, { gap: 8 }]}>
+        {photos.slice(0, 3).map((item, index) => <View key={item.id} style={{ flexBasis: "30%", flexGrow: 1, maxWidth: 118 }}>
+          <StoredPhoto api={api} basePath={basePath} item={item} tile label={item.caption || "Photo " + (index + 1)}
+            onOpen={() => setSelected(item)} />
+        </View>)}
+      </View>
+      {photos.length > 3 && <Button testID="diary-view-all-photos" compact label={`View all ${photos.length} photos`}
+        onPress={() => setSelected(photos[0])} />}
     </> : <>
       <Title small>Attachments</Title>
       {!!photos.length && <View style={[ui.wrap, { alignItems: "flex-start" }]}>
@@ -331,6 +356,7 @@ export function SavedAttachments({ api, basePath, attachments, bill, diesel, dia
       {pdfs.map(item => <Button key={item.id} testID="attachment-open-pdf" leading icon={FileText}
         label={item.caption || "Expense bill"} trailingIcon={ChevronRight} onPress={() => openBill(item)} />)}
     </>}
-    <AttachmentViewer api={api} basePath={basePath} item={selected} diary={diary} close={() => setSelected(undefined)} />
+    <AttachmentViewer api={api} basePath={basePath} item={selected} diary={diary} gallery={diary ? photos : undefined}
+      select={setSelected} close={() => setSelected(undefined)} />
   </View>;
 }

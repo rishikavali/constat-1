@@ -1,5 +1,5 @@
-import { useState, type ComponentProps, type ReactNode } from "react";
-import { FlatList, Keyboard, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { FlatList, Keyboard, Pressable, StyleSheet, Text, View, useWindowDimensions, type FlatListProps } from "react-native";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react-native";
 import type { HistoryRange, RegisterRow } from "../shared/contracts";
 import { formatDay, formatLongDay } from "./dates";
@@ -105,9 +105,9 @@ export function RegisterLedger<Row extends RegisterRow>({
   </Group>;
 }
 
-function RegisterRowView({ id, summary, open, separated, history, stackValue, grouped, compact }: {
+function RegisterRowView({ id, summary, open, separated, history, stackValue, grouped, compact, leading }: {
   id: string; summary: Summary; open: () => void; separated: boolean; history?: boolean; stackValue?: boolean; grouped?: boolean;
-  compact?: boolean;
+  compact?: boolean; leading?: ReactNode;
 }) {
   const color = useTheme();
   const { title, date, supporting, note, value, valueDetail, status, secondaryStatus, icon: Icon, supportingIcon: SupportingIcon, iconTint } = summary;
@@ -130,7 +130,7 @@ function RegisterRowView({ id, summary, open, separated, history, stackValue, gr
     onPress={() => { Keyboard.dismiss(); open(); }}
     style={({ pressed }) => [ui.between, styles.row, history && styles.historySpacing, grouped && styles.groupedSpacing, separated && ui.rule,
       { borderColor: color.line, backgroundColor: pressed ? color.hover : "transparent" }]}>
-    {Icon && (compact ? <RegisterIcon icon={Icon} tint={iconTint} /> : <Icon color={color.text} size={history ? 18 : 25} strokeWidth={history ? 1.75 : undefined} />)}
+    {leading ?? (Icon && (compact ? <RegisterIcon icon={Icon} tint={iconTint} /> : <Icon color={color.text} size={history ? 18 : 25} strokeWidth={history ? 1.75 : undefined} />))}
     <View style={[styles.identity, history && styles.historyIdentity]}>
       <Text numberOfLines={grouped ? 2 : undefined} style={[history ? ui.label : styles.ledgerTitle, { color: color.text }]}>{title}</Text>
       {!!(date || supporting) && <View style={SupportingIcon && styles.supporting}>
@@ -177,17 +177,22 @@ export function historySubtitle(range?: HistoryRange) {
 }
 
 export function HistoryList<Row extends { id: string }>({
-  result, visible, top, header, empty, summary, open, search, recordAction, days, compactRows, hideCount,
+  result, visible, top, header, empty, summary, open, search, recordAction, days, compactRows, hideCount, leading,
 }: {
   result: ReturnType<typeof useRegisterHistory<Row, CursorPage<Row>>>; top?: ReactNode;
   visible: boolean; header: ReactNode; empty: string; summary: (row: Row) => Summary; open: (row: Row) => void;
   search?: ReactNode; recordAction?: ComponentProps<typeof PageLayout>["recordAction"];
   days?: { date: (row: Row) => string; today: string };
   compactRows?: boolean; hideCount?: boolean;
+  leading?: (row: Row, inView: boolean) => ReactNode;
 }) {
   const color = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const { data, records, more, hasNewer, hasNewerPage, loadingNewer, newerError, loadingMore, pageError, refreshing } = result;
+  const [visibleRows, setVisibleRows] = useState<Set<string>>(() => new Set());
+  const onViewableItemsChanged = useRef<NonNullable<FlatListProps<Row>["onViewableItemsChanged"]>>(({ viewableItems }) => {
+    setVisibleRows(new Set(viewableItems.map(({ item }) => item.id)));
+  }).current;
   const countTestID = data && !result.error && !refreshing && !more && !hasNewer
     ? "register-record-count-" + records.length : undefined;
   const scroll = useHistoryScroll(records, result.scope, result.windowStart, width + ":" + fontScale);
@@ -198,6 +203,7 @@ export function HistoryList<Row extends { id: string }>({
       data={records} keyExtractor={row => row.id} windowSize={5} initialNumToRender={8} maxToRenderPerBatch={10}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       onScroll={scroll.onScroll} scrollEventThrottle={16}
+      onViewableItemsChanged={leading ? onViewableItemsChanged : undefined}
       onStartReached={visible && hasNewerPage && !newerError ? () => {
         if (!scroll.adjusting.current) result.loadNewer();
       } : undefined} onStartReachedThreshold={0.35}
@@ -233,7 +239,7 @@ export function HistoryList<Row extends { id: string }>({
             first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: radius, borderTopRightRadius: radius },
             last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomLeftRadius: radius, borderBottomRightRadius: radius }]}>
             <RegisterRowView history grouped={!!days} compact={compactRows} id={item.id} summary={summary(item)} open={() => open(item)}
-              separated={!first} stackValue={width / fontScale < 200} />
+              separated={!first} stackValue={width / fontScale < 200} leading={leading?.(item, visible && visibleRows.has(item.id))} />
           </View>
         </View>;
       }} />}

@@ -21,22 +21,22 @@ name: Save a staging diary entry and reopen both photos
     point: "15%,50%"
 - assertVisible: ${MAESTRO_DIARY_TEXT}
 - scrollUntilVisible:
-    element: View photo 1
+    element: Photo 1
     direction: DOWN
-- tapOn: View photo 1
+- tapOn: Photo 1
 - extendedWaitUntil:
     visible:
-      id: sheet-close
+      id: attachment-close
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: saved-library-photo
 - tapOn:
-    id: sheet-close
-- tapOn: View photo 2
+    id: attachment-close
+- tapOn: Photo 2
 - extendedWaitUntil:
     visible:
-      id: sheet-close
+      id: attachment-close
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 2000

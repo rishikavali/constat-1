@@ -97,21 +97,27 @@ export function EntryDate({ day, today, minimum, editable, disabled, select, err
   </View>}</EntryControl>;
 }
 
-export function DateBar({ day, today, minimum, select, disabled = false, compact }: {
-  day: string; today: string; minimum: string | null; select: (day: string) => void; disabled?: boolean; compact?: boolean;
+export function DateBar({ day, today, minimum, select, disabled = false, compact, overview }: {
+  day: string; today: string; minimum: string | null; select: (day: string) => void; disabled?: boolean; compact?: boolean; overview?: boolean;
 }) {
   const color = useTheme();
-  const dayLabel = day === today ? (compact ? "Today · " : Platform.OS === "ios" ? "Today, " : "") + formatDay(day, false) : formatDay(day);
+  const dayLabel = day === today && !overview ? (compact ? "Today · " : Platform.OS === "ios" ? "Today, " : "") + formatDay(day, false) : formatDay(day);
   const kind = compact ? "secondary" : "text";
-  return <View style={[ui.row, !compact && { gap: 0, borderWidth: StyleSheet.hairlineWidth, borderRadius: 14,
-    borderColor: color.line, backgroundColor: color.surface }]}>
+  const divider = overview && <View style={{ height: 24, width: StyleSheet.hairlineWidth, backgroundColor: color.line }} />;
+  const todayButton = <Button testID="date-today" label="Today" kind={overview ? "secondary" : kind} compact={!compact && !overview}
+    onPress={() => select(today)} disabled={disabled || day === today} />;
+  const controls = <View style={[ui.row, !compact && { gap: 0, borderWidth: StyleSheet.hairlineWidth, borderRadius: overview ? 12 : 14,
+    borderColor: color.line, backgroundColor: color.surface }, overview && { flex: 1, minWidth: 0 }]}>
     <Button testID="date-previous" icon={ChevronLeft} kind={kind} accessibilityLabel="Previous day" onPress={() => select(shiftDay(day, -1))}
       disabled={disabled || Boolean(minimum && day <= minimum)} />
+    {divider}
     <DateChoice day={day} fallback={today} minimum={minimum} maximum={today} select={select} dayLabel={dayLabel} flex strip={!compact} centered={compact} disabled={disabled} />
+    {divider}
     <Button testID="date-next" icon={ChevronRight} kind={kind} accessibilityLabel="Next day" onPress={() => select(shiftDay(day, 1))}
       disabled={disabled || day >= today} />
-    {day !== today && <Button testID="date-today" label="Today" kind={kind} compact={!compact} onPress={() => select(today)} disabled={disabled} />}
+    {!overview && day !== today && todayButton}
   </View>;
+  return overview ? <View style={ui.row}>{controls}{todayButton}</View> : controls;
 }
 
 
