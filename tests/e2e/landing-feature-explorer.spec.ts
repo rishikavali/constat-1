@@ -14,7 +14,7 @@ const whyExamples = [
     "ConStat gives every site a structured digital record—whether tracking begins here or moves from registers and scattered sheets.",
     "It brings work, resources, costs and issues into one place, then turns daily entries into useful statistics and insights that are difficult to uncover on paper.",
   ]],
-  ["Why we built ConStat", "Built by contractors, for\ncontractors.", [
+  ["Why we built ConStat", "Built by contractors,\nfor contractors.", [
     "From our own experience as contractors, we learned that trust matters—but site operations still need verification.",
     "ConStat turns daily records into accountability, helping prevent waste, misuse and unnecessary costs.",
     "People can miss details. Numbers leave a record.",

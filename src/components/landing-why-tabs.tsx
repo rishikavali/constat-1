@@ -53,7 +53,7 @@ export function LandingWhyTabs() {
             label: "Why we built ConStat",
             content: (
               <>
-                <h2>Built by contractors, for<br /> contractors.</h2>
+                <h2>Built by contractors,<br />for contractors.</h2>
                 <div className={styles.contractorCopy}>
                   <p>
                     From our own experience as contractors, we learned that trust matters—but site operations
