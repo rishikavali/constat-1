@@ -106,13 +106,14 @@ export type MachineryForm = {
   canEdit: boolean;
   notice?: string;
   savedUnit?: string;
-  photoSlots?: { id: DieselPhotoSlot; label: string; required: boolean }[];
+  photoSlots?: { id: MachineryPhotoSlot; label: string; required: boolean }[];
   attachments?: Attachment[];
+  previousClosing?: PreviousClosing;
   record?: MachineryRecord;
   details: { field: Field; value: string }[];
 };
 export type MachinerySave = { id: string; revision: string | null; version: number; values: Record<string, string>; attachments?: AttachmentDraft[] };
-export type PreviousClosing = { date: string; closing: number; unit: string } | null;
+export type PreviousClosing = { date: string; closing: number; closingText?: string; unit: string } | null;
 
 export type MaterialMovement = "Received" | "Consumed";
 export type HistoryRange = { from: string; to: string };
@@ -131,7 +132,8 @@ export type RecordsDay = {
   workItems?: { id: string; label: string; detail?: string }[];
 };
 export type DieselPhotoSlot = "photo" | "billPhoto";
-export type Attachment = { id: string; caption: string; mime: "image/jpeg" | "application/pdf"; slot?: DieselPhotoSlot };
+export type MachineryPhotoSlot = DieselPhotoSlot | import("../../shared/machinery-meter-photos").MeterPhotoSlot;
+export type Attachment = { id: string; caption: string; mime: "image/jpeg" | "application/pdf"; slot?: MachineryPhotoSlot };
 export type JournalEntry = {
   id: string; date: string; works: string; remarks: string; photoCount: number;
   photo?: Attachment;

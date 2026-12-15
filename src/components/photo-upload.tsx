@@ -9,12 +9,14 @@ export function PhotoUpload({
   onChange,
   onBusyChange,
   optional = false,
+  camera = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   onBusyChange: (busy: boolean) => void;
   optional?: boolean;
+  camera?: boolean;
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -70,6 +72,11 @@ export function PhotoUpload({
         />
         <small>JPG, PNG or WebP · Compressed automatically</small>
       </span>
+      {camera && <label className="btn btn-secondary">
+        Take photo
+        <input aria-label={`Take ${label.toLowerCase()}`} className="sr-only" type="file" accept="image/*" capture="environment"
+          disabled={busy} onChange={(event) => { void upload(event.target.files?.[0]); event.target.value = ""; }} />
+      </label>}
       {error && (
         <small role="alert" className="field-error">
           {error}
@@ -87,6 +94,7 @@ export function PhotoUpload({
         <button
           type="button"
           className="btn btn-ghost"
+          aria-label={camera ? `Remove ${label.toLowerCase()}` : undefined}
           onClick={(e) => {
             e.preventDefault();
             onChange("");

@@ -5,6 +5,18 @@ export function calculatedMeterUsage(openingText: string, closingText: string): 
   return Math.round((closing - opening) * 1_000_000) / 1_000_000;
 }
 
+export function meterUsageGap(openingText: string, previousClosing: number | undefined, unit: string) {
+  if (!openingText.trim() || previousClosing === undefined) return null;
+  const opening = Number(openingText);
+  if (!Number.isFinite(opening) || opening < 0 || !Number.isFinite(previousClosing) || previousClosing < 0) return null;
+  const tolerance = /^(h|hours)$/i.test(unit) ? 200_000 : /^(km|kilometres|kilometers)$/i.test(unit) ? 1_200_000 : null;
+  if (tolerance === null) return null;
+  const difference = opening - previousClosing;
+  const micros = Math.round(Math.abs(difference) * 1_000_000);
+  if (micros <= tolerance) return null;
+  return difference > 0 ? { kind: "unreported" as const, quantity: micros / 1_000_000 } : { kind: "check" as const };
+}
+
 /** New fills use a litre rate. Round using the stored precisions. */
 export function calculatedDieselAmount(litres: number, rate: number): number | null {
   if (!Number.isFinite(litres) || litres <= 0 || litres > 1e9 || !Number.isFinite(rate) || rate < 0 || rate > 1e9) return null;

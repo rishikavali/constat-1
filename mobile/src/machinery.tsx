@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import { Keyboard, Pressable, Text, View, useWindowDimensions } from "react-native";
 import { Check, ChevronDown, Gauge, LockKeyhole, Plus } from "lucide-react-native";
-import { calculatedDieselAmount, calculatedMeterUsage, recordedDieselAmounts } from "../../shared/machinery-calculations";
-import type { AttachmentDraft, DieselPhotoSlot, HistoryRange, MachineChoice, MachineryDay, MachineryForm, MachineryRecord, MachineryRegister, MachinerySave,
+import { calculatedDieselAmount, calculatedMeterUsage, meterUsageGap, recordedDieselAmounts } from "../../shared/machinery-calculations";
+import type { AttachmentDraft, HistoryRange, MachineChoice, MachineryDay, MachineryForm, MachineryPhotoSlot, MachineryRecord, MachineryRegister, MachinerySave,
   PreviousClosing, Site } from "../shared/contracts";
 import { errorMessage, MobileApi, useResource } from "./client";
 import { EntryDate, formatDay, HistoryFilter } from "./dates";
@@ -60,21 +60,30 @@ function MachinePicker({ machines, selected, select, close }: {
   </Sheet>;
 }
 
-function PreviousReading({ api, siteId, date, machineId, unit }: {
-  api: MobileApi; siteId: string; date: string; machineId: string; unit: string;
+function PreviousReading({ result, date, unit, useReading, disabled }: {
+  result: ReturnType<typeof useResource<PreviousClosing>>; date: string; unit: string;
+  useReading: (opening: string) => void; disabled: boolean;
 }) {
   const color = useTheme();
-  const path = api.sitePath(siteId, "machinery-usage/previous-closing", date) +
-    "&machine=" + encodeURIComponent(machineId) + "&unit=" + encodeURIComponent(unit);
-  const result = useResource<PreviousClosing>(api, path);
   const reading = result.data;
   const caption = result.loading ? "Checking previous closing reading…" : result.error ? "Previous reading unavailable."
     : reading ? "Previous closing: " + measure(reading.closing, unitText(unit)) + " on " +
       formatDay(reading.date, reading.date.slice(0, 4) !== date.slice(0, 4)) : "No earlier closing reading in " + unit.toLowerCase() + ".";
-  return <View style={[ui.row, { minHeight: 34, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: color.pale }]}>
+  return <View style={[ui.wrap, { minHeight: 34, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: color.pale }]}>
     <Gauge aria-hidden size={16} color={color.text} />
     <View style={ui.fill}><Copy small tone="muted">{caption}</Copy></View>
     {result.error && <Button label="Retry" kind="text" onPress={result.retry} />}
+    {reading && <Button testID="use-previous-closing" label="Use previous closing" kind="text" disabled={disabled}
+      onPress={() => useReading(reading.closingText ?? String(reading.closing))} />}
+  </View>;
+}
+
+function MeterAdvisory({ opening, previous }: { opening: string; previous?: PreviousClosing }) {
+  if (!previous) return null;
+  const gap = meterUsageGap(opening, previous.closing, previous.unit);
+  if (!gap) return null;
+  return <View testID="meter-usage-advisory" accessibilityLiveRegion="polite">
+    <Copy tone="muted">{gap.kind === "unreported" ? `Unreported usage: ${measure(gap.quantity, unitText(previous.unit))}` : "Check meter reading"}</Copy>
   </View>;
 }
 
@@ -92,7 +101,7 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
   const [values, setValues] = useState(entry.draft?.values ?? form.values);
   const [picking, setPicking] = useState(false);
   const [photos, setPhotos] = useState<AttachmentDraft[]>(entry.draft?.attachments ?? form.attachments ?? []);
-  const [preparingPhoto, setPreparingPhoto] = useState<DieselPhotoSlot>();
+  const [preparingPhoto, setPreparingPhoto] = useState<MachineryPhotoSlot>();
   const pickingPhoto = useRef(false);
   const usage = register === "machinery-usage";
   const machine = form.machines.find(row => row.id === values.machineId);
@@ -103,9 +112,10 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
   const defaultMeter = meter?.toLowerCase() === "machine meter" ? "" : meter;
   const unit = usage ? configuredUnit || values.unit || ""
     : originalMachine ? form.savedUnit ?? "" : configuredUnit || defaultMeter || "";
-  const photosChanged = photos.some(photo => !!photo.base64) || photos.length !== (form.attachments?.length ?? 0);
+  const photosChanged = photos.some(photo => !!photo.base64 || !form.attachments?.some(saved => saved.slot === photo.slot && saved.id === photo.id)) ||
+    photos.length !== (form.attachments?.length ?? 0);
   const dirty = photosChanged || date !== form.date || Object.entries(values).some(([key, value]) => value !== form.values[key]);
-  const basePath = form.record ? api.sitePath(site.id, "diesel/media", form.date) + "&id=" + encodeURIComponent(form.id) : undefined;
+  const basePath = form.record ? api.sitePath(site.id, register + "/media", form.date) + "&id=" + encodeURIComponent(form.id) : undefined;
   const snapshot = useMemo<EntryDraft>(() => ({
     kind: register, key, siteId: site.id, metric: usage ? "daily-machinery-usage" : "diesel", register,
     label: usage ? "Machinery Usage" : "Diesel Log", date, baseDate: entry.draft?.baseDate ?? form.date,
@@ -121,6 +131,9 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
   const priceUnchanged = values.litres === form.values.litres && values.costPerLitre === form.values.costPerLitre;
   const litres = Number(values.litres), rate = Number(values.costPerLitre);
   const usageInput = form.usageInput ?? "meter";
+  const previousPath = usage && usageInput === "meter" && values.machineId && unit
+    ? api.sitePath(site.id, "machinery-usage/previous-closing", date) + "&machine=" + encodeURIComponent(values.machineId) + "&unit=" + encodeURIComponent(unit) : null;
+  const previous = useResource<PreviousClosing>(api, previousPath, 0, { fresh: true });
   let result = usage && usageInput === "meter" ? calculatedMeterUsage(values.opening ?? "", values.closing ?? "") : null;
   if (!usage && form.record && priceUnchanged) result = form.record.amount ?? null;
   else if (!usage && values.costPerLitre?.trim() && litres > 0 && rate >= 0) {
@@ -137,12 +150,13 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
       setValues(current => usage
         ? { ...current, machineId: id, unit: "", opening: "", closing: "" }
         : { ...current, machineId: id, ...(Object.hasOwn(current, "meterReading") && { meterReading: "" }) });
+      if (usage) setPhotos([]);
     }
     setError(undefined);
     setPicking(false);
   }
 
-  function choosePhoto(slot: DieselPhotoSlot, label: string, source: AttachmentSource) {
+  function choosePhoto(slot: MachineryPhotoSlot, label: string, source: AttachmentSource) {
     if (pickingPhoto.current || busy) return;
     pickingPhoto.current = true;
     setPreparingPhoto(slot);
@@ -199,6 +213,14 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
   const measurements = usage ? ["opening", "closing", "quantity"] : ["litres", "costPerLitre"];
   const measurementFields = measurements.flatMap(id => fields.filter(field => field.id === id));
   const otherFields = fields.filter(field => !measurements.includes(field.id));
+  function photoEditor(id: MachineryPhotoSlot) {
+    const slot = form.photoSlots?.find(item => item.id === id);
+    return slot && <AttachmentEditor api={api} basePath={basePath} bill={false}
+      slot={slot.id} label={slot.label} required={slot.required} attachments={photos.filter(photo => photo.slot === slot.id)}
+      update={items => setPhotos(current => [...current.filter(photo => photo.slot !== slot.id), ...items])}
+      add={source => choosePhoto(slot.id, slot.label, source)} disabled={busy} preparing={preparingPhoto === slot.id}
+      error={fieldError === slot.id ? error?.message : undefined} />;
+  }
   const card = { gap: 10, padding: 13, borderRadius: 12 };
   const headerTitle = registerLabel(register);
   const closeLabel = usage ? "Close usage form" : "Close diesel form";
@@ -214,7 +236,8 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
       <View style={!usage && form.machineField ? columnLayout : ui.stack}>
       <View style={!usage && form.machineField ? fieldColumn : undefined}>
         <EntryDate fullWidth showLock day={date} today={today} minimum={form.minimumDay} disabled={busy} editable={form.allowDateChange}
-          select={next => { setDate(next); setError(undefined); }} error={error?.field === "date" ? error.message : undefined} />
+          select={next => { if (usage && next !== date) setPhotos([]); setDate(next); setError(undefined); }}
+          error={error?.field === "date" ? error.message : undefined} />
       </View>
       {form.machineField && <EntryControl id="machineId">{({ attachAnchor, attachControl }) => <View ref={attachAnchor} collapsable={false}
         style={[ui.stack, !usage && fieldColumn]}>
@@ -243,9 +266,14 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
       <Group style={card}>
         {usageInput === "direct" && <Title small>Direct entry</Title>}
         {usageInput === "none" && <DetailLine label="Usage status" value={form.record?.status || "—"} last />}
-        {usageInput === "meter" && !!values.machineId && !!unit &&
-          <PreviousReading api={api} siteId={site.id} date={date} machineId={values.machineId} unit={unit} />}
-        {measurementFields.map(input)}
+        {measurementFields.map(field => <View key={field.id} style={ui.stack}>
+          {input(field)}
+          {field.id === "opening" && !!previousPath && <PreviousReading result={previous} date={date} unit={unit}
+            useReading={opening => change("opening", opening)} disabled={busy} />}
+          {!!values.machineId && field.id === "opening" && photoEditor("openingPhoto")}
+          {!!values.machineId && field.id === "closing" && photoEditor("closingPhoto")}
+        </View>)}
+        {usageInput === "meter" && <MeterAdvisory opening={values.opening ?? ""} previous={previous.data} />}
         {usageInput === "meter" && calculation}
       </Group>
       {!!otherFields.length && <Group style={card}>{otherFields.map(input)}</Group>}
@@ -256,15 +284,11 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
       {calculation}
       {otherFields.map(input)}
     </Group>}
-    {!!form.photoSlots?.length && <View style={ui.stack}>
+    {!usage && !!form.photoSlots?.length && <View style={ui.stack}>
       <Title small>Photos</Title>
       <View style={form.photoSlots.length > 1 ? columnLayout : ui.stack}>
       {form.photoSlots.map(slot => <View key={slot.id} style={form.photoSlots!.length > 1 ? fieldColumn : undefined}>
-        <AttachmentEditor api={api} basePath={basePath} bill={false}
-        slot={slot.id} label={slot.label} required={slot.required} attachments={photos.filter(photo => photo.slot === slot.id)}
-        update={items => setPhotos(current => [...current.filter(photo => photo.slot !== slot.id), ...items])}
-        add={source => choosePhoto(slot.id, slot.label, source)} disabled={busy} preparing={preparingPhoto === slot.id}
-        error={fieldError === slot.id ? error?.message : undefined} />
+        {photoEditor(slot.id)}
       </View>)}
       </View>
     </View>}
@@ -389,7 +413,8 @@ function EntryView(props: Context & {
         })}
         {!cost && record.amount != null && <DetailLine label="Total amount" numeric value={money.format(record.amount)} last />}
       </Group>
-      {!!data.attachments?.length && <SavedAttachments diesel api={api} basePath={api.sitePath(site.id, "diesel/media", data.date) +
+      {usage && <MeterAdvisory opening={record.opening ?? ""} previous={data.previousClosing} />}
+      {!!data.attachments?.length && <SavedAttachments slottedPhotos api={api} basePath={api.sitePath(site.id, register + "/media", data.date) +
         "&id=" + encodeURIComponent(record.id)} attachments={data.attachments} />}
       {data.notice && <Copy tone="muted">{data.notice}</Copy>}
   </>;

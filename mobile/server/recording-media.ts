@@ -18,7 +18,7 @@ export const attachmentInput = z.object({
 }).strict();
 
 export type PrivateAttachment = Attachment & { path: string };
-type Scope = "accounts" | "diary" | "diesel" | "issues";
+type Scope = "accounts" | "diary" | "diesel" | "issues" | "machinery-usage";
 type Upload = { path: string; body: Buffer<ArrayBuffer>; mime: Attachment["mime"] };
 
 export function savedAttachments(record?: Stored): PrivateAttachment[] {
@@ -69,7 +69,8 @@ export async function prepareAttachments(context: SiteContext, recordId: string,
     // different paths and cannot replace an object owned by another editor.
     const digest = createHash("sha256").update(actorId).update(id).update(body).digest("hex").slice(0, 32);
     const fileId = [digest.slice(0, 8), digest.slice(8, 12), digest.slice(12, 16), digest.slice(16, 20), digest.slice(20)].join("-");
-    const name = mode === "accounts" ? `photo-${fileId}.${mime === "application/pdf" ? "pdf" : "jpg"}` : `photo-${fileId}.jpg`;
+    const prefix = mode === "machinery-usage" ? slot : "photo";
+    const name = `${prefix}-${fileId}.${mode === "accounts" && mime === "application/pdf" ? "pdf" : "jpg"}`;
     const path = `${context.companyId}/${context.site.id}/${mode}/${recordId}/${name}`;
     if (!mediaPathBelongsToRecord(path, context.companyId, context.site.id, mode, recordId))
       throw new ApiError(400, "The attachment could not be assigned to this record.", "attachments");

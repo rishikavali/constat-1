@@ -4,6 +4,7 @@ import { projectVersionedEntries } from "./versioned-tracking";
 import { machineIdentity, siteMachineRecords } from "./machine-register";
 import { FieldValidationError } from "./schema-fields";
 import { calculatedMeterUsage } from "../../shared/machinery-calculations";
+import type { MeterPhotos } from "../../shared/machinery-meter-photos";
 
 export { calculatedMeterUsage };
 
@@ -28,6 +29,7 @@ export type MachineryUsageDraft = {
   closing: string;
   quantity: string;
   remarks: string;
+  meterPhotos?: MeterPhotos;
   saved?: VersionedTrackingEntry;
 };
 
@@ -151,12 +153,18 @@ export function machineryUsageForDate(db: Database, projectId: string, date: str
 /** A reference only: never fill a new entry or borrow a different meter unit. */
 export function previousMachineryClosing(db: Database, projectId: string, machineId: string, date: string, unit: string) {
   if (!machineId || !date || !unit) return null;
-  const previous = machineryUsageEntries(db, projectId)
-    .filter(row => row.values.machineId === machineId && row.date < date && row.values.status === "Used" &&
-      row.values.method === "Meter readings" && savedMachineryUsageUnit(row) === unit &&
-      row.values.closing?.trim() && Number.isFinite(Number(row.values.closing)) && Number(row.values.closing) >= 0)
-    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))[0];
-  return previous ? { date: previous.date, closing: Number(previous.values.closing), unit } : null;
+  const history = machineryUsageEntries(db, projectId)
+    .filter(row => row.values.machineId === machineId && row.date < date && row.values.status !== "Not used")
+    .filter(row => !savedMachineryUsageUnit(row) || savedMachineryUsageUnit(row) === unit)
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const previous = history[0];
+  // Ambiguous and direct entries can already account for part of the gap.
+  if (!previous || history[1]?.date === previous.date || previous.values.status !== "Used" ||
+    previous.values.method !== "Meter readings" || savedMachineryUsageUnit(previous) !== unit) return null;
+  const closingText = previous.values.closing?.trim();
+  const closing = Number(closingText);
+  if (!closingText || !Number.isFinite(closing) || closing < 0) return null;
+  return { date: previous.date, closing, unit, ...(closingText === String(closing) ? {} : { closingText }) };
 }
 
 export function machineryUsageTotals(db: Database, projectId: string, from: string, to: string) {

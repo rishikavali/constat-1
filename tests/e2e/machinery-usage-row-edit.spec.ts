@@ -88,6 +88,86 @@ test("configured kilometres carry into the compact mobile usage form", async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+test("machinery batch keeps each machine's meter photos and calculates usage independently of gaps", async ({ page }) => {
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/machinery");
+  for (const [name, type, unit] of [["QA batch excavator", "Excavator", "Hours"], ["QA batch truck", "Truck", "Kilometres"]]) {
+    await page.locator(".machines-add-action").click();
+    const machine = page.getByRole("dialog", { name: "Add machine" });
+    await machine.getByLabel("Machine name").fill(name);
+    await machine.getByLabel("Machine type").fill(type);
+    await machine.getByLabel("Meter unit").selectOption(unit);
+    await machine.getByRole("button", { name: "Save machine" }).click();
+    await expect(machine).toBeHidden();
+  }
+  await page.goto("/daily-machinery-usage");
+
+  await page.locator(".register-toolbar").getByRole("button", { name: "Record usage", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "Record usage" });
+  const date = form.getByLabel("Choose date", { exact: true });
+  const prior = new Date(`${await date.inputValue()}T12:00:00Z`);
+  prior.setUTCDate(prior.getUTCDate() - 1);
+  await date.fill(prior.toISOString().slice(0, 10));
+  await form.getByRole("combobox", { name: "Machine" }).selectOption({ label: "QA batch excavator" });
+  await form.getByRole("spinbutton", { name: /Opening meter/ }).fill("90");
+  await form.getByRole("spinbutton", { name: /Closing meter/ }).fill("100");
+  await form.getByRole("button", { name: "Save usage" }).click();
+  await expect(form).toBeHidden();
+
+  await page.getByRole("button", { name: "Daily batch" }).click();
+  const batch = page.getByRole("dialog", { name: "Record daily machinery usage" });
+  const [excavator, truck] = ["QA batch excavator", "QA batch truck"].map(name =>
+    batch.locator(".daily-batch-row").filter({ hasText: name }));
+  const opening = excavator.getByRole("spinbutton", { name: /Opening meter/ });
+  await expect(opening).toHaveValue("");
+  await excavator.getByRole("button", { name: "Use previous closing" }).click();
+  await expect(opening).toHaveValue("100");
+  await opening.fill("100.2");
+  await expect(excavator.getByText(/Unreported usage/)).toHaveCount(0);
+  await opening.fill("100.200001");
+  await expect(excavator.getByText("Unreported usage: 0.200001 h")).toBeVisible();
+  await excavator.getByRole("spinbutton", { name: /Closing meter/ }).fill("101.200001");
+  await expect(excavator.getByText("Calculated usage · 1 h")).toBeVisible();
+  await expect(truck.getByRole("button", { name: "Use previous closing" })).toHaveCount(0);
+  await truck.getByRole("spinbutton", { name: /Opening meter/ }).fill("200");
+  await truck.getByRole("spinbutton", { name: /Closing meter/ }).fill("205");
+
+  const photos = await page.evaluate(() => ["red", "blue", "green"].map(color => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 32;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = color;
+    context.fillRect(0, 0, 32, 32);
+    return canvas.toDataURL("image/png").split(",")[1];
+  }));
+  for (const [row, label, index] of [[excavator, "Opening meter photo", 0], [excavator, "Closing meter photo", 1], [truck, "Closing meter photo", 2]] as const) {
+    await row.locator("summary").filter({ hasText: label }).click();
+    await row.getByLabel(label, { exact: true }).setInputFiles({ name: `meter-${index}.png`, mimeType: "image/png", buffer: Buffer.from(photos[index], "base64") });
+    await expect(row.getByRole("img", { name: `${label} preview`, exact: true })).toBeVisible();
+  }
+  await batch.getByRole("button", { name: "Save 2 records" }).click();
+  await expect(batch).toBeHidden();
+  await page.reload();
+
+  const rows = page.locator(".machinery-usage-records-table tbody tr");
+  await rows.filter({ hasText: "QA batch excavator" }).filter({ hasText: "1 h" }).getByRole("button", { name: /View QA batch excavator/ }).click();
+  const detail = page.getByRole("dialog", { name: /Machinery Usage/ });
+  const detailsTable = detail.getByRole("table");
+  await expect(detailsTable.getByText("Unreported usage: 0.200001 h")).toBeVisible();
+  for (const label of ["Opening meter photo", "Closing meter photo"]) {
+    await detailsTable.getByRole("button", { name: label, exact: true }).click();
+    const photo = page.getByRole("dialog", { name: label, exact: true });
+    await expect(photo.getByRole("img")).toBeVisible();
+    await photo.getByRole("button", { name: "Close", exact: true }).last().click();
+  }
+  await detail.getByRole("button", { name: /Close/ }).last().click();
+  await rows.filter({ hasText: "QA batch truck" }).getByRole("button", { name: /View QA batch truck/ }).click();
+  await expect(detail.getByRole("button", { name: /Opening meter photo/ })).toHaveCount(0);
+  await expect(detail.getByRole("button", { name: /Closing meter photo/ })).toBeVisible();
+});
+
 test("a mobile usage row deletes only its own saved record and updates the summary", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/demo-login");

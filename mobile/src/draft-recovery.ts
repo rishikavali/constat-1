@@ -63,7 +63,7 @@ async function matchesSubmission(api: MobileApi, draft: EntryDraft, record: Entr
     if (!item.base64) {
       if (item.id !== actual.id) return false;
     } else {
-      const path = api.sitePath(draft.siteId, draft.kind === "diesel" ? "diesel/media" : "records/media", draft.date) +
+      const path = api.sitePath(draft.siteId, draft.kind + "/media", draft.date) +
         (draft.kind === "records" ? "&metric=" + encodeURIComponent(draft.metric) : "") +
         "&id=" + encodeURIComponent(draft.id) + "&attachment=" + encodeURIComponent(actual.id);
       const media = await api.request<{ base64: string }>(path);

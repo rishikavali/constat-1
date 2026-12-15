@@ -70,11 +70,11 @@ export type Database = {
       }
       default_tracking_entries: {
         Row: {
-          entry_created_at: string | null; work_type_id:string|null; work_sheet_id:string|null; diary_photos:Json; meter_unit:string|null; id:string;organization_id:string;project_id:string;metric_id:string;definition:Json;field_values:Json;record_date:string;created_at:string;updated_at:string};
+          entry_created_at: string | null; work_type_id:string|null; work_sheet_id:string|null; diary_photos:Json; meter_photos:Json; meter_unit:string|null; id:string;organization_id:string;project_id:string;metric_id:string;definition:Json;field_values:Json;record_date:string;created_at:string;updated_at:string};
         Insert: {
-          entry_created_at?: string | null; work_type_id?:string|null; work_sheet_id?:string|null; diary_photos?:Json; meter_unit?:string|null; id:string;organization_id:string;project_id:string;metric_id:string;definition:Json;field_values:Json;record_date:string};
+          entry_created_at?: string | null; work_type_id?:string|null; work_sheet_id?:string|null; diary_photos?:Json; meter_photos?:Json; meter_unit?:string|null; id:string;organization_id:string;project_id:string;metric_id:string;definition:Json;field_values:Json;record_date:string};
         Update: {
-          entry_created_at?: string | null; work_type_id?:string|null; work_sheet_id?:string|null; diary_photos?:Json; meter_unit?:string|null; definition?:Json;field_values?:Json;record_date?:string}; Relationships: [];
+          entry_created_at?: string | null; work_type_id?:string|null; work_sheet_id?:string|null; diary_photos?:Json; meter_photos?:Json; meter_unit?:string|null; definition?:Json;field_values?:Json;record_date?:string}; Relationships: [];
       }
       work_log_types: {
         Row: {id:string;organization_id:string;project_id:string;description:string;unit:string;sort_order:number;active:boolean;created_at:string;updated_at:string};

@@ -6,6 +6,7 @@ import { machineryUsageDrafts, machineryUsageTotals, machineryUsageValues, previ
 import { dailyReportActivity, dailySiteOperationalReport } from "@/lib/daily-report";
 import { prepareSiteReport } from "@/lib/site-reports";
 import type { VersionedTrackingEntry } from "@/lib/versioned-tracking";
+import { meterUsageGap } from "../shared/machinery-calculations";
 
 function fixture() {
   const db = createSeed("");
@@ -88,11 +89,7 @@ describe("previous machinery closing reference", () => {
       copy("distance", "2026-11-10", { unit: "Kilometres", closing: "200" }),
       copy("offsite", "2026-11-10", { closing: "999" }, "other-site"),
       copy("another-machine", "2026-11-10", { machineId: "other-machine", closing: "888" }),
-      copy("direct", "2026-11-10", { method: "Direct entry", closing: "777" }),
       copy("not-used", "2026-11-10", { status: "Not used", closing: "666" }),
-      copy("blank", "2026-11-10", { closing: " " }),
-      copy("invalid", "2026-11-10", { closing: "NaN" }),
-      copy("negative", "2026-11-10", { closing: "-1" }),
     );
     expect(previousMachineryClosing(db, site, machine.id, "2026-11-11", "Hours"))
       .toEqual({ date: entry.date, closing: 58, unit: "Hours" });
@@ -110,5 +107,28 @@ describe("previous machinery closing reference", () => {
     entry.values.closing = "0";
     expect(previousMachineryClosing(db, site, machine.id, "2026-11-11", "Hours")?.closing).toBe(0);
     expect(previousMachineryClosing(db, site, machine.id, "2026-11-11", "Kilometres")).toBeNull();
+  });
+
+  it.each<Record<string, string>>([{ method: "Direct entry" }, { closing: " " }, { closing: "NaN" }, { closing: "-1" }, { unit: "" }])(
+    "skips an uncertain intervening reading %j without using a later day", changes => {
+      const { db, machine, site, entry } = fixture();
+      entry.values.closing = "58.000000";
+      db.defaultTrackingEntries.push({ ...entry, id: "uncertain", date: "2026-11-11", values: { ...entry.values, ...changes } });
+      expect(previousMachineryClosing(db, site, machine.id, "2026-11-11", "Hours"))
+        .toEqual({ date: entry.date, closing: 58, closingText: "58.000000", unit: "Hours" });
+      expect(previousMachineryClosing(db, site, machine.id, "2026-11-12", "Hours")).toBeNull();
+    });
+
+  it.each([
+    { unit: "Hours", at: "58.2", atLower: "57.8", above: "58.200001", below: "57.799999", gap: 0.200001 },
+    { unit: "Kilometres", at: "59.2", atLower: "56.8", above: "59.200001", below: "56.799999", gap: 1.200001 },
+  ])("uses six-decimal gap precision in $unit", ({ unit, at, atLower, above, below, gap }) => {
+    const { db, machine, site, entry } = fixture();
+    entry.values.unit = unit;
+    const previous = previousMachineryClosing(db, site, machine.id, "2026-11-11", unit)?.closing;
+    for (const opening of ["", "58", at, atLower, at + "000004"]) expect(meterUsageGap(opening, previous, unit)).toBeNull();
+    expect(meterUsageGap(above, previous, unit)).toEqual({ kind: "unreported", quantity: gap });
+    expect(meterUsageGap(below, previous, unit)).toEqual({ kind: "check" });
+    expect(meterUsageGap(above, undefined, unit)).toBeNull();
   });
 });

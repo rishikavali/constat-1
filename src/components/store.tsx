@@ -1672,6 +1672,12 @@ export function StoreProvider({
         nextRecord = { ...entry, diaryPhotos: media.photos };
         uploaded = media.uploaded;
       }
+      if (entry.metricId === "daily-machinery-usage" && entry.meterPhotos !== undefined) {
+        const media = await uploadRecordMedia(supabase, "machinery-usage", { id: entry.id, projectId, ...entry.meterPhotos }, organizationId);
+        const { openingPhoto, closingPhoto } = media.record;
+        nextRecord = { ...entry, meterPhotos: { openingPhoto, closingPhoto } };
+        uploaded = media.uploaded;
+      }
       const source = versionedMediaRecord(entry);
       if (source) {
         const media = await uploadRecordMedia(
@@ -1791,6 +1797,10 @@ export function StoreProvider({
           await removePrivateMedia(supabase, (beforeDiary.diaryPhotos ?? [])
             .map(photo => photo.path).filter(path => !retained.has(path)));
         }
+        if (beforeDiary.metricId === "daily-machinery-usage") {
+          const retained = new Set(Object.values(afterDiary.meterPhotos ?? {}));
+          await removePrivateMedia(supabase, Object.values(beforeDiary.meterPhotos ?? {}).filter(path => !retained.has(path)));
+        }
         const before = versionedMediaRecord(
           previous as RecordFor<"defaultTrackingEntries">,
         );
@@ -1861,8 +1871,10 @@ export function StoreProvider({
       }));
       if (previous && isMediaCollection(cloudCollection))
         await removePrivateMedia(supabase, mediaPaths(previous as MediaRecord));
-      if (previous && cloudCollection === "defaultTrackingEntries")
-        await removePrivateMedia(supabase, ((previous as RecordFor<"defaultTrackingEntries">).diaryPhotos ?? []).map(photo => photo.path));
+      if (previous && cloudCollection === "defaultTrackingEntries") {
+        const entry = previous as RecordFor<"defaultTrackingEntries">;
+        await removePrivateMedia(supabase, [...(entry.diaryPhotos ?? []).map(photo => photo.path), ...Object.values(entry.meterPhotos ?? {})]);
+      }
     } catch (caught) {
       throw new Error(operationalErrorMessage(caught));
     }

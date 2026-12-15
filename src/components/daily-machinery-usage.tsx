@@ -20,6 +20,8 @@ import {
   type MachineryUsageDraft, type MachineryUsageUnit,
 } from "@/lib/machinery-usage";
 import { FieldValidationError } from "@/lib/schema-fields";
+import { meterUsageGap } from "../../shared/machinery-calculations";
+import { meterPhotoLabels, meterPhotoSlots, type MeterPhotos, type MeterPhotoSlot } from "../../shared/machinery-meter-photos";
 import { useStore } from "./store";
 import { DashboardStandingDateRange, openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
@@ -31,6 +33,8 @@ import { SmartSelect } from "./smart-select";
 import { useDailyMachineryFleet } from "./use-daily-machinery-fleet";
 import { useSiteMachineRecords } from "./use-site-machine-records";
 import { MachineIdentity, machineTypeColumn } from "./machine-register-columns";
+import { PhotoUpload } from "./photo-upload";
+import { AttachmentViewer, RecordAttachment } from "./record-attachment";
 import { Badge, Button, Confirm, Field, focusInvalidField, Modal, ModalDismiss, SearchInput, Table } from "./ui";
 
 type DaySheet = { id: string; date: string; rows: ReturnType<typeof machineryUsageEntries>; focusRecordId?: string };
@@ -210,12 +214,14 @@ function MachineUsageReadOnly({ projectId, date, recordId, machineFor, machineTy
   </tr></thead><tbody>{rows.map(row => <tr key={row.machineId}><td><MachineIdentity machine={machineFor(row.machineId)} recordedName={row.machineName} /></td><td>{machineType(row.machineId)}</td>
     <td>{row.saved ? <Badge>{row.status}</Badge> : row.status}</td>
     <td className="numeric-column">{row.saved ? usageText(row.saved) : "—"}</td>
-    <td>{method(row)}{row.saved && <RecordedMeterNote configured={machineFor(row.machineId)?.meterUnit} recorded={savedMachineryUsageUnit(row.saved)} />}</td><td>{row.remarks || "—"}</td>{showActions && <td>{deleteAction(row)}</td>}</tr>)}</tbody></table></div>
+    <td>{method(row)}{row.saved && <RecordedMeterNote configured={machineFor(row.machineId)?.meterUnit} recorded={savedMachineryUsageUnit(row.saved)} />}
+      <SavedMeterDetails row={row} projectId={projectId} date={date} /></td><td>{row.remarks || "—"}</td>{showActions && <td>{deleteAction(row)}</td>}</tr>)}</tbody></table></div>
     <div className="machinery-usage-view-cards">{rows.map(row => <div className="machinery-usage-view-card" key={row.machineId}>
       <strong><MachineIdentity machine={machineFor(row.machineId)} recordedName={row.machineName} /></strong><small className="machine-type-caption">{machineTypeField.title}: {machineType(row.machineId)}</small>
       <span>{row.saved ? <Badge>{row.status}</Badge> : row.status}{row.saved && row.status === "Used" ? ` · ${usageText(row.saved)}` : ""}</span>
       {row.status === "Used" && <small>{method(row)}</small>}
       {row.saved && <RecordedMeterNote configured={machineFor(row.machineId)?.meterUnit} recorded={savedMachineryUsageUnit(row.saved)} />}
+      <SavedMeterDetails row={row} projectId={projectId} date={date} />
       {row.remarks && <p>{row.remarks}</p>}
       {deleteAction(row)}
     </div>)}</div></>;
@@ -227,11 +233,62 @@ function RecordedMeterNote({ configured, recorded }: { configured?: string; reco
   </small> : null;
 }
 
-function PreviousMeterReading({ projectId, machineId, date, unit }: { projectId: string; machineId: string; date: string; unit: string }) {
-  const { db } = useStore();
-  const previous = previousMachineryClosing(db, projectId, machineId, date, unit);
-  return previous ? <p className="hint machinery-previous-reading">Previous closing: <strong>{number(previous.closing, 6)} {unitLabel(previous.unit)}</strong>
-    {" · "}{displayDate(previous.date)}</p> : null;
+function useMachineryHistory(projectId: string) {
+  const { db, mode, cloudDomains, selection } = useStore();
+  const history = cloudDomains.customTracking;
+  return mode === "demo" || mode === "supabase" && history.projectId === projectId && history.organizationId === selection.companyId &&
+    !history.loading && !history.error ? db : undefined;
+}
+
+type PreviousReading = ReturnType<typeof previousMachineryClosing>;
+
+function MeterAdvisory({ opening, previous }: { opening: string; previous: PreviousReading }) {
+  if (!previous) return null;
+  const gap = meterUsageGap(opening, previous.closing, previous.unit);
+  if (!gap) return null;
+  return <p className="hint machinery-previous-reading" role="status">{gap.kind === "unreported"
+    ? <>Unreported usage: <strong>{number(gap.quantity, 6)} {unitLabel(previous.unit)}</strong></>
+    : "Check meter reading"}</p>;
+}
+
+function PreviousMeterReading({ previous, onUseReading }: { previous: PreviousReading; onUseReading: (reading: string) => void }) {
+  if (!previous) return null;
+  return <div className="machinery-meter-tools">
+    <p className="hint machinery-previous-reading">Previous closing: <strong>{number(previous.closing, 6)} {unitLabel(previous.unit)}</strong>
+      {" · "}{displayDate(previous.date)}</p>
+    <Button type="button" variant="secondary" onClick={() => onUseReading(previous.closingText ?? String(previous.closing))}>Use previous closing</Button>
+  </div>;
+}
+
+function SavedMeterDetails({ row, projectId, date }: { row: MachineryUsageDraft; projectId: string; date: string }) {
+  const history = useMachineryHistory(projectId);
+  const previous = row.method === "Meter readings" && row.status === "Used" && history && row.saved
+    ? previousMachineryClosing(history, projectId, row.machineId, date, savedMachineryUsageUnit(row.saved)) : null;
+  return <><MeterAdvisory opening={row.opening} previous={previous} />
+    {meterPhotoSlots.map(slot => {
+      const path = row.saved?.meterPhotos?.[slot];
+      return path && <RecordAttachment key={slot} path={path} title={meterPhotoLabels[slot]} label={meterPhotoLabels[slot]} />;
+    })}</>;
+}
+
+function MeterPhotoControl({ slot, value, change, preparing }: {
+  slot: MeterPhotoSlot; value?: string; change: (value: string) => void; preparing: (busy: boolean) => void;
+}) {
+  const [preview, setPreview] = useState(false);
+  const title = meterPhotoLabels[slot];
+  return <details className="machinery-meter-photo" open={value ? true : undefined}>
+    <summary>{title}</summary>
+    <PhotoUpload label={title} value={value ?? ""} onChange={change} onBusyChange={preparing} optional camera />
+    {value && <Button type="button" variant="secondary" onClick={() => setPreview(true)}>Preview {title.toLowerCase()}</Button>}
+    {value && preview && <AttachmentViewer path={value} title={title} onClose={() => setPreview(false)} />}
+  </details>;
+}
+
+function changeMeterPhoto(photos: MeterPhotos | undefined, slot: MeterPhotoSlot, value: string) {
+  const next = { ...photos };
+  if (value) next[slot] = value;
+  else delete next[slot];
+  return next;
 }
 
 function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheets, fleet, machineType, onClose, onOpenExisting }: {
@@ -239,7 +296,8 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
   machineType: (id: string) => string;
   onClose: () => void; onOpenExisting: (sheet: DaySheet) => void;
 }) {
-  const { db, mode, supabase, selection, saveOperationalRecord, refreshCloudDomain } = useStore();
+  const { db, mode, saveOperationalRecord, refreshCloudDomain } = useStore();
+  const history = useMachineryHistory(projectId);
   const definition = defaultMetricConfiguration(db, projectId, MACHINERY_USAGE_METRIC);
   const [openedDate] = useState(() => sheet?.date ?? initialDate ?? businessDay());
   const [date, setDate] = useState(openedDate);
@@ -251,15 +309,18 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
     ?? available.find(row => row.saved) ?? blankRow() : blankRow();
   const draft = editedDraft ?? initialDraft;
   const changed = date !== openedDate || draft.machineId !== initialDraft.machineId ||
-    draft.unit !== initialDraft.unit || draft.opening !== initialDraft.opening || draft.closing !== initialDraft.closing;
+    draft.unit !== initialDraft.unit || draft.opening !== initialDraft.opening || draft.closing !== initialDraft.closing || draft.meterPhotos !== undefined;
   const [error, setError] = useState<Error | null>(null);
   const [saving, setSaving] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const pendingId = useRef(newId());
   const submitting = useRef(false);
   const openingRef = useRef<HTMLInputElement>(null);
   const entryWindow = useEntryWindow(draft.saved);
   const duplicate = !sheet && draft.saved;
   const duplicateSheet = duplicate ? sheets.find(row => row.date === date) : undefined;
+  const previous = history ? previousMachineryClosing(history, projectId, draft.machineId, date, draft.unit) : null;
+  const meterPhotos = draft.meterPhotos ?? draft.saved?.meterPhotos;
   const meterUsage = calculatedMeterUsage(draft.opening, draft.closing);
   const invalidClosing = draft.opening.trim() && draft.closing.trim() &&
     Number.isFinite(Number(draft.opening)) && Number.isFinite(Number(draft.closing)) &&
@@ -272,7 +333,7 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
   };
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting.current || fleetUnavailable) return;
+    if (submitting.current || fleetUnavailable || preparing) return;
     const form = event.currentTarget;
     setError(null);
     try {
@@ -285,25 +346,12 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
       const record: VersionedTrackingEntry = {
         id: draft.saved?.id ?? pendingId.current, projectId, metricId: MACHINERY_USAGE_METRIC,
         definition: draft.saved?.definition ?? definition, date, values,
+        meterPhotos: draft.meterPhotos,
         createdAt: draft.saved?.createdAt ?? now, updatedAt: now,
       };
       submitting.current = true;
       setSaving(true);
-      try {
-        await saveOperationalRecord("defaultTrackingEntries", record);
-      } catch (cause) {
-        if (mode !== "supabase" || selection.projectId !== projectId) throw cause;
-        // A lost response can follow a successful insert. Reconcile the stable ID
-        // so a retry cannot create a second contribution for this machine/day.
-        const result = await supabase.from("default_tracking_entries").select("*")
-          .eq("id", record.id).eq("organization_id", selection.companyId).eq("project_id", projectId)
-          .eq("metric_id", MACHINERY_USAGE_METRIC).maybeSingle();
-        const stored = result.data?.field_values;
-        const matches = stored && typeof stored === "object" && !Array.isArray(stored) &&
-          Object.keys(stored).length === Object.keys(values).length &&
-          Object.entries(values).every(([key, value]) => (stored as Record<string, unknown>)[key] === value);
-        if (!matches || !result.data) throw cause;
-      }
+      await saveOperationalRecord("defaultTrackingEntries", record);
       toast.success("Machinery usage saved.");
       onClose();
       if (mode === "supabase") refreshCloudDomain("customTracking");
@@ -316,7 +364,7 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
     }
   }
   return <Modal open title={sheet ? "Edit usage" : "Record usage"} description="* Required"
-    onClose={onClose} onBeforeClose={() => !submitting.current} hasUnsavedChanges={changed} className="machinery-entry-modal"
+    onClose={onClose} onBeforeClose={() => !submitting.current && !preparing} hasUnsavedChanges={changed} className="machinery-entry-modal"
     initialFocusRef={focusMachineId ? openingRef : undefined}>
     {fleetUnavailable ? <>
       {fleet.loading
@@ -328,7 +376,7 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
       </div>
     </> : <form onSubmit={save} className="record-form machinery-entry-form">
       <EntryWindowNotice record={draft.saved} date={date} />
-      <fieldset className="machinery-entry-fields entry-window-fields" disabled={saving}>
+      <fieldset className="machinery-entry-fields entry-window-fields" disabled={saving || preparing}>
         <Field label="Date" required><DateInput value={date} required {...entryWindow.dateProps} readOnly={!!sheet || entryWindow.dateProps.readOnly}
           onChange={day => { setDate(day); setDraft(blankRow()); pendingId.current = newId(); setError(null); }} /></Field>
         <div className="machine-selection-field"><Field label="Machine" required><SmartSelect value={draft.machineId} disabled={!!sheet}
@@ -348,16 +396,21 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
           <SmartSelect value={draft.unit} onChange={event => update({ unit: event.target.value as MachineryUsageUnit })}>
             <option value="">Select unit</option><option value="Hours">Hours</option><option value="Kilometres">Kilometres</option>
           </SmartSelect></Field>}
-        <Field label={`Opening meter${draft.unit ? ` (${unitLabel(draft.unit)})` : ""}`} required error={errorFor("opening")}>
+        <div className="machinery-meter-field"><Field label={`Opening meter${draft.unit ? ` (${unitLabel(draft.unit)})` : ""}`} required error={errorFor("opening")}>
           <input ref={openingRef} type="number" min="0" step="any" inputMode="decimal" value={draft.opening}
             onChange={event => update({ opening: event.target.value, method: "Meter readings" })} /></Field>
-        <Field label={`Closing meter${draft.unit ? ` (${unitLabel(draft.unit)})` : ""}`} required
+          <PreviousMeterReading previous={previous} onUseReading={opening => update({ opening })} />
+          {draft.machineId && !duplicate && <MeterPhotoControl slot="openingPhoto" value={meterPhotos?.openingPhoto}
+            change={value => update({ meterPhotos: changeMeterPhoto(meterPhotos, "openingPhoto", value) })} preparing={setPreparing} />}
+        </div>
+        <div className="machinery-meter-field"><Field label={`Closing meter${draft.unit ? ` (${unitLabel(draft.unit)})` : ""}`} required
           error={errorFor("closing") ?? (invalidClosing ? "Closing meter must be greater than or equal to opening meter." : undefined)}>
           <input type="number" min="0" step="any" inputMode="decimal" value={draft.closing}
             onChange={event => update({ closing: event.target.value, method: "Meter readings" })} />
-        </Field>
+        </Field>{draft.machineId && !duplicate && <MeterPhotoControl slot="closingPhoto" value={meterPhotos?.closingPhoto}
+          change={value => update({ meterPhotos: changeMeterPhoto(meterPhotos, "closingPhoto", value) })} preparing={setPreparing} />}</div>
       </fieldset>
-      {draft.machineId && <PreviousMeterReading projectId={projectId} machineId={draft.machineId} date={date} unit={draft.unit} />}
+      <MeterAdvisory opening={draft.opening} previous={previous} />
       {draft.saved && <>{machineIdentity(machines.find(machine => machine.id === draft.machineId), draft.machineName).recordedName &&
         <small className="machine-recorded-name">Recorded as {draft.machineName}</small>}
         <RecordedMeterNote configured={draft.configuredUnit} recorded={savedMachineryUsageUnit(draft.saved)} /></>}
@@ -369,21 +422,23 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
       <div className="machinery-form-result" aria-live="polite"><strong>Calculated usage</strong>
         <output>{meterUsage === null || !draft.unit ? "—" : `${number(meterUsage, 6)} ${unitLabel(draft.unit)}`}</output></div>
       {error && !fieldError && <p className="form-error" role="alert">{error.message}</p>}
-      <div className="form-actions"><ModalDismiss><Button type="button" variant="secondary" disabled={saving}>Cancel</Button></ModalDismiss>
-        <Button type="submit" disabled={saving || !!duplicate || !draft.machineId || entryWindow.isDateLocked(date)}>{saving ? "Saving…" : sheet ? "Save changes" : "Save usage"}</Button></div>
+      <div className="form-actions"><ModalDismiss><Button type="button" variant="secondary" disabled={saving || preparing}>Cancel</Button></ModalDismiss>
+        <Button type="submit" disabled={saving || preparing || !!duplicate || !draft.machineId || entryWindow.isDateLocked(date)}>{saving ? "Saving…" : sheet ? "Save changes" : "Save usage"}</Button></div>
     </form>}
   </Modal>;
 }
 
-type BatchMeter = Pick<MachineryUsageDraft, "opening" | "closing" | "unit">;
+type BatchMeter = Pick<MachineryUsageDraft, "opening" | "closing" | "unit" | "meterPhotos">;
 
 function MachineryUsageBatch({ projectId, fleet, machineType, onClose }: {
   projectId: string; fleet: ReturnType<typeof useDailyMachineryFleet>; machineType: (id: string) => string; onClose: () => void;
 }) {
   const { db, saveOperationalRecord } = useStore();
+  const history = useMachineryHistory(projectId);
+  const [preparing, setPreparing] = useState(false);
   const definition = defaultMetricConfiguration(db, projectId, MACHINERY_USAGE_METRIC);
   const activeIds = new Set(fleet.machines.filter(machine => machine.status === "Active").map(machine => machine.id));
-  return <DailyBatchEntry title="Record daily machinery usage" onClose={onClose} empty="No active machines for this site."
+  return <DailyBatchEntry title="Record daily machinery usage" onClose={onClose} empty="No active machines for this site." preparing={preparing}
     unavailable={fleet.loading ? <p className="hint" role="status">Loading the site fleet…</p> :
       fleet.error ? <div className="info-note" role="alert"><p>{fleet.error}</p>
         <Button type="button" variant="secondary" onClick={fleet.retry}>Retry</Button></div> : undefined}
@@ -392,10 +447,11 @@ function MachineryUsageBatch({ projectId, fleet, machineType, onClose }: {
       .map(row => ({ id: row.machineId, label: machineIdentity(fleet.machines.find(machine => machine.id === row.machineId), row.machineName).name,
         description: `${machineTypeField.title}: ${machineType(row.machineId)}`, row, date, readOnly: !!row.saved,
         existing: row.saved ? `Already recorded · ${usageText(row.saved)}` : undefined }))}
-    selected={(draft: BatchMeter) => !!(draft.opening || draft.closing)}
+    selected={(draft: BatchMeter) => !!(draft.opening || draft.closing || Object.keys(draft.meterPhotos ?? {}).length)}
     renderFields={({ row, date }, entered, change) => {
       const draft = entered ?? { opening: "", closing: "", unit: row.configuredUnit };
       const result = calculatedMeterUsage(draft.opening, draft.closing);
+      const previous = history ? previousMachineryClosing(history, projectId, row.machineId, date, draft.unit) : null;
       const unit = draft.unit ? ` (${unitLabel(draft.unit)})` : "";
       return <>
         {!row.configuredUnit && <Field label={`Meter unit for ${row.machineName}`}><SmartSelect value={draft.unit}
@@ -403,12 +459,19 @@ function MachineryUsageBatch({ projectId, fleet, machineType, onClose }: {
           <option value="">Choose meter unit</option><option>Hours</option><option>Kilometres</option>
         </SmartSelect></Field>}
         <div className="daily-batch-meters">
-          <Field label={`Opening meter${unit}`}><input type="number" min="0" step="any" inputMode="decimal" value={draft.opening}
+          <div className="machinery-meter-field"><Field label={`Opening meter${unit}`}><input type="number" min="0" step="any" inputMode="decimal" value={draft.opening}
             onChange={event => change({ ...draft, opening: event.target.value })} /></Field>
-          <Field label={`Closing meter${unit}`}><input type="number" min="0" step="any" inputMode="decimal" value={draft.closing}
+            <PreviousMeterReading previous={previous} onUseReading={opening => change({ ...draft, opening })} />
+            <MeterPhotoControl slot="openingPhoto" value={draft.meterPhotos?.openingPhoto}
+              change={value => change({ ...draft, meterPhotos: changeMeterPhoto(draft.meterPhotos, "openingPhoto", value) })} preparing={setPreparing} />
+          </div>
+          <div className="machinery-meter-field"><Field label={`Closing meter${unit}`}><input type="number" min="0" step="any" inputMode="decimal" value={draft.closing}
             onChange={event => change({ ...draft, closing: event.target.value })} /></Field>
+            <MeterPhotoControl slot="closingPhoto" value={draft.meterPhotos?.closingPhoto}
+              change={value => change({ ...draft, meterPhotos: changeMeterPhoto(draft.meterPhotos, "closingPhoto", value) })} preparing={setPreparing} />
+          </div>
         </div>
-        <PreviousMeterReading projectId={projectId} machineId={row.machineId} date={date} unit={draft.unit} />
+        <MeterAdvisory opening={draft.opening} previous={previous} />
         <p className="hint" aria-live="polite">Calculated usage · {result === null || !draft.unit ? "—" : `${number(result, 6)} ${unitLabel(draft.unit)}`}</p>
       </>;
     }}
@@ -417,6 +480,6 @@ function MachineryUsageBatch({ projectId, fleet, machineType, onClose }: {
       validateVersionedValues(definition, values);
       const stamp = new Date().toISOString();
       return () => saveOperationalRecord("defaultTrackingEntries", { id, projectId, metricId: MACHINERY_USAGE_METRIC,
-        definition, date, values, createdAt: stamp, updatedAt: stamp });
+        definition, date, values, meterPhotos: draft.meterPhotos, createdAt: stamp, updatedAt: stamp });
     }} />;
 }

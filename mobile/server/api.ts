@@ -8,7 +8,7 @@ import { siteJournal } from "./journal";
 import { historyRequest } from "./history";
 import { attendanceDay, saveAttendance } from "./attendance";
 import { ApiError, rethrowFieldValidation } from "./errors";
-import { dieselMedia, machineryDay, machineryForm, machineryHistory, previousClosing, saveMachinery } from "./machinery";
+import { machineryMedia, machineryDay, machineryForm, machineryHistory, previousClosing, saveMachinery } from "./machinery";
 import { recordingForm, recordingMedia, recordsDay, recordsHistory, saveRecording } from "./recording";
 import { maxEntryBody } from "./recording-media";
 import { referenceRegister, references } from "./references";
@@ -209,7 +209,7 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
     const isStartup = method === "GET" && path === "/v1/startup";
     const isSiteRequest = siteRoute && (child === "entry" ? (machineryMetric || action === "records") && (method === "GET" || method === "PUT")
       : child === "previous-closing" ? action === "machinery-usage" && method === "GET"
-        : child === "media" ? (action === "records" || action === "diesel") && method === "GET"
+        : child === "media" ? (action === "records" || !!machineryMetric) && method === "GET"
         : method === "GET" || method === "PUT" && action === "attendance");
     if (!isSignOut && !isWorkspace && !isStartup && !isSiteRequest) throw new ApiError(404, "This mobile action is unavailable.");
 
@@ -279,13 +279,13 @@ export function createMobileHandler(config: MobileApiConfig, pathPrefix = "") {
       return siteJson(200, saved);
     }
     if (machineryMetric) {
-      if (child === "media") return siteJson(200, await dieselMedia(client, context, date, url.searchParams.get("id"), url.searchParams.get("attachment")));
+      if (child === "media") return siteJson(200, await machineryMedia(client, context, machineryMetric, date, url.searchParams.get("id"), url.searchParams.get("attachment")));
       if (child === "previous-closing") return siteJson(200, await previousClosing(
         client, context, date, url.searchParams.get("machine"), url.searchParams.get("unit"),
       ));
       if (child !== "entry") return siteJson(200, await machineryDay(client, context, machineryMetric, date));
       if (method === "GET") return siteJson(200, await machineryForm(client, context, machineryMetric, date, url.searchParams.get("id")));
-      const saved = await saveMachinery(client, context, machineryMetric, date, await readJson(request, machineryMetric === "diesel" ? maxEntryBody : undefined), user.id).catch(rethrowFieldValidation);
+      const saved = await saveMachinery(client, context, machineryMetric, date, await readJson(request, maxEntryBody), user.id).catch(rethrowFieldValidation);
       return siteJson(200, saved);
     }
     const day = method === "PUT"

@@ -20,8 +20,8 @@ async function saveUsageFixture(page: Page, daysAgo = 0) {
   const picker = dialog.getByRole("combobox", { name: /Machine/ });
   const machineId = await picker.selectOption({ label: "QA mixer" });
   await expect(dialog.getByText("Machine type: Mixer")).toBeVisible();
-  await dialog.getByLabel(/Opening meter/).fill("10");
-  await dialog.getByLabel(/Closing meter/).fill("18");
+  await dialog.getByRole("spinbutton", { name: /Opening meter/ }).fill("10");
+  await dialog.getByRole("spinbutton", { name: /Closing meter/ }).fill("18");
   await dialog.getByRole("button", { name: "Save usage" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator(".machinery-usage-records-table")).toContainText("8 h");
@@ -94,7 +94,7 @@ test("saved usage remains usable while the fleet loads and after a fleet error",
   await row.getByRole("button", { name: /View QA mixer usage/ }).click();
   await view.getByRole("button", { name: "Edit record", exact: true }).click();
   await expect(edit.getByRole("combobox", { name: /Machine/ })).toHaveValue(machineId);
-  await expect(edit.getByLabel(/Closing meter/)).toHaveValue("18");
+  await expect(edit.getByRole("spinbutton", { name: /Closing meter/ })).toHaveValue("18");
 });
 
 test("the usage register looks the same on direct, sidebar and history navigation", async ({ page }, testInfo) => {

@@ -39,6 +39,8 @@ export const versionedTrackingEntrySchema = z.object({
     path: z.string().max(450000),
     caption: z.string().max(160),
   })).max(8).optional(),
+  meterPhotos: z.object({ openingPhoto: z.string().min(1).max(1_400_000).optional(),
+    closingPhoto: z.string().min(1).max(1_400_000).optional() }).optional(),
   meterUnit: z.string().trim().min(1).max(50).optional(),
   values: z.record(z.string(), z.string().max(450000)),
 });

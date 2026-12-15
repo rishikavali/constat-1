@@ -118,15 +118,34 @@ test("Machinery Usage and Diesel Log use the website's site data and permissions
     assert.equal(broken.data.field, "closing");
     assert.equal((await get<MachineryDay>(day(north, usage), employee)).records.length, 0);
     const hourly = input(draft, { machineId: hours, opening: "100", closing: "108" });
+    const jpeg = Buffer.from(qaJpeg, "base64");
+    const closingJpeg = Buffer.concat([jpeg.subarray(0, -2), Buffer.from([0xff, 0xfe, 0, 3, 65]), jpeg.subarray(-2)]).toString("base64");
+    hourly.attachments = [
+      { id: randomUUID(), slot: "openingPhoto", caption: "Opening meter photo", mime: "image/jpeg", base64: qaJpeg },
+      { id: randomUUID(), slot: "closingPhoto", caption: "Closing meter photo", mime: "image/jpeg", base64: closingJpeg },
+    ];
     hourlyId = hourly.id;
     await assert.rejects(put(north, usage, hourly, employee, true), /fetch failed/);
     const results = await Promise.all([put(north, usage, hourly), put(north, usage, hourly)]);
     assert.deepEqual(results.map(result => result.status), [200, 200]);
     assert.deepEqual(results.map(result => result.data.id), [hourlyId, hourlyId]);
+    const saved = await form(north, usage, hourlyId);
+    assert.deepEqual(saved.previousClosing, { date: fixture.previousDay, unit: "Hours", closing: 98 });
+    assert.deepEqual(saved.photoSlots?.map(slot => slot.id), ["openingPhoto", "closingPhoto"]);
+    assert.deepEqual(saved.attachments?.map(photo => photo.slot), ["openingPhoto", "closingPhoto"]);
+    for (const [index, photo] of saved.attachments!.entries()) {
+      const media = (site: string, id = hourlyId) => resource(site, `${usage}/media?date=${date}&id=${id}&attachment=${photo.id}`);
+      assert.equal((await get<{ base64: string }>(media(north), employee)).base64, [qaJpeg, closingJpeg][index]);
+      assert.equal((await request(media(north), coAdmin)).status, 403);
+      assert.equal((await request(media(south), employee)).status, 404);
+    }
     assert.equal((await put(north, usage, input(await form(north, usage), hourly.values))).status, 409);
     const km = input(await form(north, usage), { machineId: kilometres, opening: "1200", closing: "1320" });
     const kmSave = await put(north, usage, km);
     assert.equal(kmSave.status, 200, JSON.stringify(kmSave.data));
+    const hourlyPhoto = saved.attachments![0];
+    assert.equal((await request(resource(north, `${usage}/media?date=${date}&id=${km.id}&attachment=${hourlyPhoto.id}`), employee)).status, 404);
+    assert.deepEqual((await form(north, usage, km.id)).attachments, []);
     const daily = (await get<DailyActivity>(onSite(north), employee)).machinery;
     assert.deepEqual(daily?.rows.map(row => [row.name, row.quantity, row.unit, row.type]).sort(),
       [["QA Excavator", 8, "h", "Excavator"], ["QA Site Tractor", 120, "km", "Tractor"]]);
@@ -179,6 +198,7 @@ test("Machinery Usage and Diesel Log use the website's site data and permissions
     assert.equal(retry.status, 200, JSON.stringify(retry.data));
     assert.equal((await put(north, usage, { ...correction, values: { ...correction.values, closing: "112" } })).status, 409);
     const usageCorrected = await form(north, usage, hourlyId);
+    assert.deepEqual(usageCorrected.attachments, usageDetails.attachments);
     assert.equal(usageCorrected.record?.unit, "h");
     assert.equal(usageCorrected.record?.quantity, 10);
     assert.equal(usageCorrected.record?.recordedName, "QA Excavator");
@@ -208,6 +228,18 @@ test("Machinery Usage and Diesel Log use the website's site data and permissions
     assert.deepEqual(final.attachments, reopened.attachments);
     assert.equal((await form(north, diesel, fuelId, coAdmin)).canEdit, false);
     assert.equal((await put(north, diesel, corrected, coAdmin)).status, 403);
+  });
+
+  await t.test("removing one meter photo keeps the other and prevents reopening the detached photo", async () => {
+    const loaded = await form(north, usage, hourlyId);
+    const [removed, retained] = loaded.attachments!;
+    const change = input(loaded, {});
+    change.attachments = [retained];
+    assert.equal((await put(north, usage, change)).status, 200);
+    assert.deepEqual((await form(north, usage, hourlyId)).attachments, [retained]);
+    const url = (id: string) => resource(north, `${usage}/media?date=${date}&id=${hourlyId}&attachment=${id}`);
+    assert.equal((await request(url(removed.id), employee)).status, 404);
+    assert.equal((await request(url(retained.id), employee)).status, 200);
   });
 
   await t.test("configured diesel works with a versioned machine, preserves zero and denies read-only saves", async () => {

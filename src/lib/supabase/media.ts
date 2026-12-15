@@ -1,6 +1,7 @@
 import type { RecordFor } from "@/lib/models";
 import { isEmbeddedBillPdf, isPrivateBillPdf, pdfMime, validateBillPdf } from "@/lib/expense-bill";
 import { preparePhoto } from "@/lib/images";
+import { meterPhotoSlots } from "../../../shared/machinery-meter-photos";
 import { createClient } from "./client";
 import type { CloudCollection } from "./operations";
 
@@ -12,7 +13,7 @@ const embeddedPhotoPrefix = /^data:(image\/(?:jpeg|png|webp));base64,/;
 const maxEmbeddedBytes = 1024 * 1024;
 type MediaCollection = (typeof mediaCollections)[number];
 const mediaPathPattern =
-  /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/(diesel|accounts|issues|diary)\/[0-9a-f-]{36}\/[A-Za-z0-9_-]+\.jpg$/i;
+  /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/(diesel|accounts|issues|diary|machinery-usage)\/[0-9a-f-]{36}\/[A-Za-z0-9_-]+\.jpg$/i;
 
 type Client = ReturnType<typeof createClient>;
 export type MediaRecord =
@@ -36,7 +37,7 @@ export function mediaPathBelongsToRecord(
   path: string,
   organizationId: string,
   projectId: string,
-  collection: MediaCollection | "diary",
+  collection: MediaCollection | "diary" | "machinery-usage",
   recordId: string,
 ) {
   return (
@@ -183,15 +184,23 @@ export async function retryPendingMediaCleanup(
   writeCleanupQueue(allQueued.filter(path => !removed.has(path)));
 }
 
-export async function uploadRecordMedia<T extends Pick<MediaRecord, "id" | "projectId" | "photo"> & { billPhoto?: string }>(
+async function meterPhotoObjectId(ownerId: string, file: Blob) {
+  const hash = await crypto.subtle.digest("SHA-256", await new Blob([ownerId, file]).arrayBuffer());
+  const hex = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20, 32)].join("-");
+}
+
+export async function uploadRecordMedia<T extends Pick<MediaRecord, "id" | "projectId"> & {
+  photo?: string; billPhoto?: string; openingPhoto?: string; closingPhoto?: string;
+}>(
   supabase: Client,
-  collection: MediaCollection,
+  collection: MediaCollection | "machinery-usage",
   record: T,
   organizationId: string,
 ) {
   const next = { ...record };
   const uploaded: string[] = [];
-  const fields = collection === "diesel" ? ["photo", "billPhoto"] : ["photo"];
+  const fields = collection === "machinery-usage" ? meterPhotoSlots : collection === "diesel" ? ["photo", "billPhoto"] : ["photo"];
   try {
     for (const field of fields) {
       const value = String(
@@ -206,7 +215,10 @@ export async function uploadRecordMedia<T extends Pick<MediaRecord, "id" | "proj
       const contentType = pdf ? pdfMime : "image/jpeg";
       const file = pdf ? dataUrlToBlob(value, contentType) : await jpegPhotoBlob(value);
       if (pdf) await validateBillPdf(file);
-      const path = `${organizationId}/${record.projectId}/${collection}/${record.id}/${field}-${crypto.randomUUID()}.${extension}`;
+      const ownerId = collection === "machinery-usage" ? (await supabase.auth.getSession()).data.session?.user.id : undefined;
+      if (collection === "machinery-usage" && !ownerId) throw new Error("Sign in again to upload a meter photo.");
+      const objectId = ownerId ? await meterPhotoObjectId(ownerId, file) : crypto.randomUUID();
+      const path = `${organizationId}/${record.projectId}/${collection}/${record.id}/${field}-${objectId}.${extension}`;
       if (
         !mediaPathBelongsToRecord(
           path,
@@ -224,8 +236,11 @@ export async function uploadRecordMedia<T extends Pick<MediaRecord, "id" | "proj
           cacheControl: "0",
           upsert: false,
         });
-      if (result.error) throw result.error;
-      uploaded.push(path);
+      if (result.error) {
+        if (!ownerId) throw result.error;
+        const existing = await supabase.storage.from(PRIVATE_MEDIA_BUCKET).download(path);
+        if (existing.error || await meterPhotoObjectId(ownerId, existing.data) !== objectId) throw result.error;
+      } else uploaded.push(path);
       (next as unknown as Record<string, unknown>)[field] = path;
     }
     return { record: next, uploaded };

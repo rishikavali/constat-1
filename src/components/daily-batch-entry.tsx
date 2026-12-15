@@ -18,7 +18,7 @@ export type BatchEntryRow = {
 };
 
 export function DailyBatchEntry<Row extends BatchEntryRow, Draft>({ title, initialDate, candidates, empty, unavailable,
-  selected, renderFields, prepare, onClose }: {
+  selected, renderFields, prepare, onClose, preparing = false }: {
   title: string;
   initialDate?: string;
   candidates: (date: string) => Row[];
@@ -28,6 +28,7 @@ export function DailyBatchEntry<Row extends BatchEntryRow, Draft>({ title, initi
   renderFields: (row: Row, draft: Draft | undefined, change: (draft: Draft) => void) => ReactNode;
   prepare: (row: Row, draft: Draft, date: string, id: string) => () => Promise<void>;
   onClose: () => void;
+  preparing?: boolean;
 }) {
   const [date, setDate] = useState(initialDate ?? businessDay());
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -42,7 +43,7 @@ export function DailyBatchEntry<Row extends BatchEntryRow, Draft>({ title, initi
   const rows = candidates(date);
   const selectedRows = rows.filter(row => !saved.includes(row.id) && drafts[row.id] !== undefined && selected(drafts[row.id]));
   const closeOrConfirm = () => {
-    if (submitting.current) return false;
+    if (submitting.current || preparing) return false;
     if (selectedRows.length) { setDiscard({}); return false; }
     return true;
   };
@@ -61,7 +62,7 @@ export function DailyBatchEntry<Row extends BatchEntryRow, Draft>({ title, initi
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!selectedRows.length || submitting.current || unavailable) return;
+    if (!selectedRows.length || submitting.current || unavailable || preparing) return;
     setMessage("");
     const invalid: Record<string, string> = {};
     const jobs: { row: Row; save: () => Promise<void> }[] = [];
@@ -107,11 +108,11 @@ export function DailyBatchEntry<Row extends BatchEntryRow, Draft>({ title, initi
   return <>
     <Modal open title={title} description={null} className="daily-batch-modal" onClose={onClose} onBeforeClose={closeOrConfirm}>
       <form className="record-form" noValidate onSubmit={submit}>
-        <fieldset className="daily-batch-date-fields" disabled={busy}>
+        <fieldset className="daily-batch-date-fields" disabled={busy || preparing}>
           <Field className="daily-batch-date" label="Date" required><DateInput value={date} required {...entryWindow.dateProps} onChange={changeDate} /></Field>
         </fieldset>
         <div className="daily-batch-scroll" role="region" aria-label="Batch records" tabIndex={0}>
-          <fieldset className="daily-batch-fields" disabled={busy}>
+          <fieldset className="daily-batch-fields" disabled={busy || preparing}>
           {unavailable ?? (rows.length ? <div className="daily-batch-list">
             {rows.map(row => <div key={row.id} className="daily-batch-row">
               <div><strong>{row.label}</strong>{row.description && <p className="hint">{row.description}</p>}
@@ -129,8 +130,8 @@ export function DailyBatchEntry<Row extends BatchEntryRow, Draft>({ title, initi
         </div>
         {message && <p className="form-error" role="alert">{message}</p>}
         <div className="form-actions">
-          <Button variant="secondary" disabled={busy} type="button" onClick={() => { if (closeOrConfirm()) onClose(); }}>Cancel</Button>
-          <Button type="submit" disabled={busy || !!unavailable || !selectedRows.length || entryWindow.isDateLocked(date)}>
+          <Button variant="secondary" disabled={busy || preparing} type="button" onClick={() => { if (closeOrConfirm()) onClose(); }}>Cancel</Button>
+          <Button type="submit" disabled={busy || preparing || !!unavailable || !selectedRows.length || entryWindow.isDateLocked(date)}>
             {busy ? "Saving…" : `Save ${selectedRows.length || ""} ${selectedRows.length === 1 ? "record" : "records"}`.replace("  ", " ")}
           </Button>
         </div>

@@ -15,19 +15,20 @@ import { readAllRows } from "@/lib/supabase/read-all";
 import type { DefaultMetricOverride } from "@/lib/tracking-workspace";
 import { flexibleTemplate, legacyFieldValues, recordDefinition, validateVersionedValues,
   type VersionedTrackingEntry } from "@/lib/versioned-tracking";
-import type { DieselPhotoSlot, MachineryDay, MachineryForm, MachineryRecord } from "../shared/contracts";
+import type { DieselPhotoSlot, MachineryDay, MachineryForm, MachineryPhotoSlot, MachineryRecord } from "../shared/contracts";
 import { ApiError, dataOrThrow } from "./errors";
 import { historyPage, historyRows, type HistoryRequest } from "./history";
 import { attachmentInput, attachmentMetadata, deleteUnreferencedAttachments, prepareAttachments, readPrivateAttachment,
   uploadAttachments, type PrivateAttachment } from "./recording-media";
 import { machineChoices, type FleetMachine, type MachineryMetric } from "./machine-choices";
 import { fieldDefinition, readTracking, writable, type Client, type SiteContext } from "./workspace";
+import { meterPhotoLabels, meterPhotoSlots, type MeterPhotos } from "../../shared/machinery-meter-photos";
 
 type DieselRow = Database["public"]["Tables"]["diesel_logs"]["Row"];
 type Stored = ({ source: "versioned"; row: VersionedTrackingEntry } | { source: "legacy"; row: DieselRow }) & { revision: string };
-const attachments = ["photo", "billPhoto"] as const;
-const photoLabel = { photo: "Meter photo", billPhoto: "Diesel bill photo" } as const;
-const isPhoto = (id: string): id is DieselPhotoSlot => attachments.some(field => field === id);
+const dieselPhotoSlots = ["photo", "billPhoto"] as const;
+const photoLabel = { photo: "Meter photo", billPhoto: "Diesel bill photo", ...meterPhotoLabels };
+const isPhoto = (id: string): id is DieselPhotoSlot => dieselPhotoSlots.some(field => field === id);
 function usageInput(record: Stored | null) {
   if (record?.source !== "versioned") return "meter" as const;
   if (record.row.values.status !== "Used") return "none" as const;
@@ -38,7 +39,7 @@ const saveSchema = z.object({
   revision: z.iso.datetime({ offset: true }).nullable(),
   version: z.number().int().positive(),
   values: z.record(z.string().max(100), z.string().max(2000)),
-  attachments: z.array(attachmentInput.extend({ slot: z.enum(attachments) })).max(2).optional(),
+  attachments: z.array(attachmentInput.extend({ slot: z.enum([...dieselPhotoSlots, ...meterPhotoSlots]) })).max(2).optional(),
 }).strict();
 
 async function settings(client: Client, context: SiteContext, metric: MachineryMetric) {
@@ -174,24 +175,31 @@ export async function machineryHistory(client: Client, context: SiteContext, met
   return { ...page, label: config.name, canAdd: !notice, notice };
 }
 
-function savedDieselPhotos(config: DefaultMetricOverride, values: Record<string, string>): PrivateAttachment[] {
-  return attachments.flatMap(slot => {
-    const path = values[slot];
-    if (!path || !config.parameters.some(field => field.id === slot && field.dataType === "text")) return [];
+function availablePhotoSlots(metric: MachineryMetric, config: DefaultMetricOverride, record: Stored | null): MachineryPhotoSlot[] {
+  return metric === "diesel" ? dieselPhotoSlots.filter(slot => config.parameters.some(field => field.id === slot && field.dataType === "text"))
+    : usageInput(record) === "meter" ? meterPhotoSlots : [];
+}
+
+function savedPhotos(metric: MachineryMetric, config: DefaultMetricOverride, record: Stored | null): PrivateAttachment[] {
+  if (!record) return [];
+  const paths = metric === "diesel" ? valuesOf(record, config) : record.source === "versioned" ? record.row.meterPhotos : undefined;
+  return availablePhotoSlots(metric, config, record).flatMap(slot => {
+    const path = (paths as Record<string, string> | undefined)?.[slot];
+    if (!path) return [];
     const digest = createHash("sha256").update(slot).update(path).digest("hex").slice(0, 32);
     const id = [digest.slice(0, 8), digest.slice(8, 12), "4" + digest.slice(13, 16), "a" + digest.slice(17, 20), digest.slice(20)].join("-");
     return [{ id, caption: photoLabel[slot], slot, path, mime: "image/jpeg" }];
   });
 }
 
-export async function dieselMedia(client: Client, context: SiteContext, date: string, recordId: string | null, id: string | null) {
-  const current = await settings(client, context, "diesel");
-  const record = recordId && z.uuid().safeParse(recordId).success ? await findRecord(client, context, "diesel", recordId) : null;
+export async function machineryMedia(client: Client, context: SiteContext, metric: MachineryMetric, date: string, recordId: string | null, id: string | null) {
+  const current = await settings(client, context, metric);
+  const record = recordId && z.uuid().safeParse(recordId).success ? await findRecord(client, context, metric, recordId) : null;
   if (!record || recordDay(record) !== date) throw new ApiError(404, "This record is unavailable on this date.");
   const config = record.source === "versioned" ? record.row.definition : recordDefinition(dieselLog(record.row), current);
-  const attachment = savedDieselPhotos(config, valuesOf(record, config)).find(photo => photo.id === id);
+  const attachment = savedPhotos(metric, config, record).find(photo => photo.id === id);
   if (!attachment) throw new ApiError(404, "This attachment is unavailable.");
-  return readPrivateAttachment(client, context, "diesel", record.row.id, attachment);
+  return readPrivateAttachment(client, context, metric === "diesel" ? "diesel" : "machinery-usage", record.row.id, attachment);
 }
 
 export async function machineryForm(client: Client, context: SiteContext, metric: MachineryMetric, date: string, id: string | null): Promise<MachineryForm> {
@@ -211,6 +219,9 @@ export async function machineryForm(client: Client, context: SiteContext, metric
   const detailFields = fields.filter(field => !["date", "machineId", "machineName", "status"].includes(field.id) &&
     !(metric === MACHINERY_USAGE_METRIC && ["unit", "quantity"].includes(field.id)));
   const meterUnit = record ? recordUnit(record, metric) : undefined;
+  const comparableUnit = usageUnit(meterUnit);
+  const previous = metric === MACHINERY_USAGE_METRIC && record && usageInput(record) === "meter" && comparableUnit
+    ? await findPreviousClosing(client, context, date, values.machineId, comparableUnit).catch(() => null) : undefined;
   return {
     id: record?.row.id ?? randomUUID(), date, revision: record?.revision ?? null,
     definition: editable, allowDateChange: fields.some(field => field.id === "date" && field.dataType === "date") &&
@@ -224,12 +235,9 @@ export async function machineryForm(client: Client, context: SiteContext, metric
       .map(({ id, name, type, meterUnit }) => ({ id, name, type, meterUnit })) : [],
     values: Object.fromEntries(editable.fields.map(field => [field.id, values[field.id] ?? ""])),
     canEdit, notice, savedUnit: meterUnit,
-    ...(metric === MACHINERY_USAGE_METRIC ? { usageInput: usageInput(record) } : {}),
-    ...(metric === "diesel" ? {
-      photoSlots: fields.flatMap(field => isPhoto(field.id) && field.dataType === "text"
-        ? [{ id: field.id, label: photoLabel[field.id], required: false }] : []),
-      attachments: attachmentMetadata(savedDieselPhotos(config, values)),
-    } : {}),
+    ...(metric === MACHINERY_USAGE_METRIC ? { usageInput: usageInput(record), previousClosing: previous } : {}),
+    photoSlots: availablePhotoSlots(metric, config, record).map(id => ({ id, label: photoLabel[id], required: false })),
+    attachments: attachmentMetadata(savedPhotos(metric, config, record)),
     record: record ? describe(record, new Map(fleet.map(machine => [machine.id, machine]))) : undefined,
     details: detailFields.flatMap(field => {
       const value = values[field.id];
@@ -246,10 +254,14 @@ export async function previousClosing(client: Client, context: SiteContext, date
   if (!machineId || !z.uuid().safeParse(machineId).success || unit !== "Hours" && unit !== "Kilometres") {
     throw new ApiError(400, "Select a machine and meter unit.");
   }
+  return findPreviousClosing(client, context, date, machineId, unit);
+}
+
+async function findPreviousClosing(client: Client, context: SiteContext, date: string, machineId: string, unit: string) {
   const project = context.site;
   const { data } = await readAllRows((from, to) => {
     const query = versionedQuery(client, context, MACHINERY_USAGE_METRIC, true).lt("record_date", date)
-      .eq("field_values->>machineId", machineId).eq("field_values->>status", "Used").eq("field_values->>method", "Meter readings");
+      .eq("field_values->>machineId", machineId);
     return (project.earliestDay ? query.gte("record_date", project.earliestDay) : query).order("id").range(from, to);
   });
   const db = emptyDatabase();
@@ -291,16 +303,18 @@ export async function saveMachinery(client: Client, context: SiteContext, metric
   const savedValues = saved ? valuesOf(saved, config) : {};
   const values = { ...savedValues, ...input.data.values };
   const submitted = input.data.attachments;
-  const prior = metric === "diesel" ? savedDieselPhotos(config, savedValues) : [];
-  if (submitted && (metric !== "diesel" || submitted.some(item => !config.parameters.some(field => field.id === item.slot && field.dataType === "text")) ||
+  const prior = savedPhotos(metric, config, saved);
+  const slots = availablePhotoSlots(metric, config, saved);
+  const scope = metric === "diesel" ? "diesel" : "machinery-usage";
+  if (submitted && (submitted.some(item => !slots.includes(item.slot)) ||
     new Set(submitted.map(item => item.slot)).size !== submitted.length)) {
-    throw new ApiError(400, "Review the selected diesel photos.", "photo");
+    throw new ApiError(400, "Review the selected meter photos.", "attachments");
   }
-  const photos = await Promise.all(attachments.map(async slot => {
+  const photos = await Promise.all(slots.map(async slot => {
     try {
       const existing = prior.filter(item => item.slot === slot);
       const selected = submitted?.filter(item => item.slot === slot);
-      return { slot, ...await prepareAttachments(context, id, "diesel", existing, selected, actorId) };
+      return { slot, ...await prepareAttachments(context, id, scope, existing, selected, actorId) };
     } catch (error) {
       if (error instanceof ApiError) throw new ApiError(error.status, error.message, slot);
       throw error;
@@ -310,6 +324,8 @@ export async function saveMachinery(client: Client, context: SiteContext, metric
     if (config.parameters.some(field => field.id === photo.slot && field.dataType === "text") && (submitted || values[photo.slot]))
       values[photo.slot] = photo.attachments[0]?.path ?? "";
   }
+  const meterPhotos: MeterPhotos | undefined = metric === MACHINERY_USAGE_METRIC && submitted
+    ? Object.fromEntries(photos.flatMap(photo => photo.attachments.map(item => [photo.slot, item.path]))) : undefined;
   const hasDate = config.parameters.some(field => field.id === "date" && field.dataType === "date");
   if (hasDate) values.date = date;
   else if (date !== (saved ? recordDay(saved) : businessDay())) throw new ApiError(400, "This form uses its original record date.", "date");
@@ -380,6 +396,7 @@ export async function saveMachinery(client: Client, context: SiteContext, metric
   function matches(record: Stored | null) {
     if (!record || recordDay(record) !== date) return false;
     if (record.source === "versioned") return !legacy && record.row.meterUnit === (meterUnit || undefined) &&
+      (!meterPhotos || meterPhotoSlots.every(slot => record.row.meterPhotos?.[slot] === meterPhotos[slot])) &&
       Object.keys(values).length === Object.keys(record.row.values).length &&
       Object.entries(values).every(([key, value]) => value === record.row.values[key]);
     return legacyPayload && Object.entries(legacyPayload).every(([key, value]) => {
@@ -400,12 +417,13 @@ export async function saveMachinery(client: Client, context: SiteContext, metric
   const ownership = { id, organization_id: context.companyId, project_id: context.site.id };
   const table = client.from("default_tracking_entries");
   const diesel = client.from("diesel_logs");
-  const payload = { field_values: values, record_date: date, meter_unit: meterUnit || null };
+  const payload = { field_values: values, record_date: date, meter_unit: meterUnit || null,
+    ...(meterPhotos && { meter_photos: meterPhotos }) };
   const uploaded: string[] = [];
   const attachmentsToSave = photos.flatMap(photo => photo.attachments);
   const oldPaths = prior.filter(item => !attachmentsToSave.some(next => next.path === item.path)).map(item => item.path);
   try {
-    if (submitted) await uploadAttachments(client, "diesel", photos.flatMap(photo => photo.uploads), uploaded);
+    if (submitted) await uploadAttachments(client, scope, photos.flatMap(photo => photo.uploads), uploaded);
     const write = legacyPayload ? revision
       ? diesel.update(legacyPayload).match(ownership).eq("updated_at", revision)
       : diesel.insert({ ...ownership, ...legacyPayload, machine_id: values.machineId, record_date: date,
@@ -415,16 +433,19 @@ export async function saveMachinery(client: Client, context: SiteContext, metric
         : table.insert({ ...ownership, ...payload, metric_id: metric, definition: config });
     const result = await write.select("id,record_date").maybeSingle();
     if (result.data) {
-      if (submitted) await deleteUnreferencedAttachments(client, "diesel", oldPaths);
+      if (submitted) await deleteUnreferencedAttachments(client, scope, oldPaths);
       return { id, date: result.data.record_date };
     }
     // A timeout or a concurrent retry may follow a successful write. Only
     // acknowledge the same payload, and never turn an insert into an update.
-    if (matches(await findRecord(client, context, metric, id))) return { id, date };
+    if (matches(await findRecord(client, context, metric, id))) {
+      if (submitted) await deleteUnreferencedAttachments(client, scope, oldPaths);
+      return { id, date };
+    }
     if (result.error) saveError(result.error);
     throw new ApiError(409, staleForm);
   } catch (error) {
-    await deleteUnreferencedAttachments(client, "diesel", uploaded);
+    await deleteUnreferencedAttachments(client, scope, uploaded);
     throw error;
   }
 }

@@ -457,7 +457,7 @@ export async function saveNewCloudExpense(
 }
 
 export function versionedEntryFromRow(row: Tables["default_tracking_entries"]["Row"]) {
- return versionedTrackingEntrySchema.parse({id:row.id,projectId:row.project_id,metricId:row.metric_id,definition:row.definition,values:row.field_values,date:row.record_date,workTypeId:row.work_type_id??undefined,workSheetId:row.work_sheet_id??undefined,diaryPhotos:row.metric_id==="daily-work-notes"?row.diary_photos:undefined,meterUnit:row.meter_unit??undefined,...timestamps(row)});
+ return versionedTrackingEntrySchema.parse({id:row.id,projectId:row.project_id,metricId:row.metric_id,definition:row.definition,values:row.field_values,date:row.record_date,workTypeId:row.work_type_id??undefined,workSheetId:row.work_sheet_id??undefined,diaryPhotos:row.metric_id==="daily-work-notes"?row.diary_photos:undefined,meterPhotos:row.metric_id==="daily-machinery-usage"?row.meter_photos:undefined,meterUnit:row.meter_unit??undefined,...timestamps(row)});
 }
 export function trackingWorkspaceFromRow(row: Tables["project_tracking_workspaces"]["Row"]) {
   return upgradeTrackingWorkspace(trackingWorkspaceSchema.parse({
@@ -490,8 +490,24 @@ export async function saveCloudRecord<K extends CloudCollection>(
     case "defaultTrackingEntries": {
       const value=versionedTrackingEntrySchema.parse(record);
       const payload={definition:value.definition,field_values:value.values,record_date:value.date,work_type_id:value.workTypeId??null,work_sheet_id:value.workSheetId??null,diary_photos:value.metricId==="daily-work-notes"?(value.diaryPhotos??[]):[],meter_unit:value.metricId==="diesel"?(value.meterUnit??null):null};
-      const query=exists?supabase.from("default_tracking_entries").update(payload).eq("id",value.id).eq("project_id",value.projectId):supabase.from("default_tracking_entries").insert({...payload,id:value.id,organization_id:organizationId,project_id:value.projectId,metric_id:value.metricId});
-      return versionedEntryFromRow(await resultOrThrow(await atRevision(query).select("*").single())) as RecordFor<K>;
+      const fields = value.metricId === "daily-machinery-usage" && value.meterPhotos !== undefined
+        ? { ...payload, meter_photos: value.meterPhotos } : payload;
+      const query=exists?supabase.from("default_tracking_entries").update(fields).eq("id",value.id).eq("project_id",value.projectId):supabase.from("default_tracking_entries").insert({...fields,id:value.id,organization_id:organizationId,project_id:value.projectId,metric_id:value.metricId});
+      try {
+        return versionedEntryFromRow(await resultOrThrow(await atRevision(query).select("*").single())) as RecordFor<K>;
+      } catch (error) {
+        if (value.metricId !== "daily-machinery-usage") throw error;
+        // The browser retains the row ID and photo paths when retrying a batch.
+        const { data } = await supabase.from("default_tracking_entries").select("*")
+          .match({ id: value.id, organization_id: organizationId, project_id: value.projectId, metric_id: value.metricId }).maybeSingle();
+        if (!data || data.record_date !== value.date) throw error;
+        const stored = versionedEntryFromRow(data);
+        if (Object.keys(stored.values).length !== Object.keys(value.values).length ||
+            !Object.entries(value.values).every(([key, item]) => stored.values[key] === item) ||
+            (value.meterPhotos && (stored.meterPhotos?.openingPhoto !== value.meterPhotos.openingPhoto ||
+              stored.meterPhotos?.closingPhoto !== value.meterPhotos.closingPhoto))) throw error;
+        return stored as RecordFor<K>;
+      }
     }
     case "trackingWorkspaces": {
       const value = upgradeTrackingWorkspace(trackingWorkspaceSchema.parse(record));

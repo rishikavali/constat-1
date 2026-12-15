@@ -6,7 +6,7 @@ import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync } from "expo-image-picker";
 import { Camera, ChevronRight, FileText, FolderOpen, Images, Plus, type LucideIcon } from "lucide-react-native";
-import type { Attachment, AttachmentDraft, DieselPhotoSlot, JournalEntry, Site } from "../shared/contracts";
+import type { Attachment, AttachmentDraft, JournalEntry, MachineryPhotoSlot, Site } from "../shared/contracts";
 import { useResource, type MobileApi } from "./client";
 import { pdfPreview, removeLocalCopy, writePreviewFile } from "./attachment-files";
 import { AttachmentViewer, mediaPath, type Media } from "./attachment-viewer";
@@ -172,7 +172,7 @@ function DiaryPhotoRow({ label, thumbnail, testID, onPress, expanded }: {
 
 export function AttachmentEditor({ api, basePath, bill, slot, label, required, attachments, update, add, disabled, preparing, error, attachmentRow, expenseEdit, diaryEdit }: {
   api: MobileApi; basePath?: string;
-  bill: boolean; slot?: DieselPhotoSlot; label?: string; required?: boolean;
+  bill: boolean; slot?: MachineryPhotoSlot; label?: string; required?: boolean;
   attachments: AttachmentDraft[]; update: (items: AttachmentDraft[]) => void;
   add: (source: AttachmentSource) => void; disabled: boolean; preparing: boolean; error?: string; attachmentRow?: boolean; expenseEdit?: boolean;
   diaryEdit?: boolean;
@@ -348,8 +348,8 @@ export function AttachmentEditor({ api, basePath, bill, slot, label, required, a
   </View>}</EntryControl>;
 }
 
-export function SavedAttachments({ api, basePath, attachments, bill, diesel, diary }: {
-  api: MobileApi; basePath: string; attachments: Attachment[]; bill?: boolean; diesel?: boolean; diary?: boolean;
+export function SavedAttachments({ api, basePath, attachments, bill, slottedPhotos, diary }: {
+  api: MobileApi; basePath: string; attachments: Attachment[]; bill?: boolean; slottedPhotos?: boolean; diary?: boolean;
 }) {
   const [selected, setSelected] = useState<Attachment>();
   if (!attachments.length) return null;
@@ -358,7 +358,7 @@ export function SavedAttachments({ api, basePath, attachments, bill, diesel, dia
   const onePhoto = photos.length === 1 ? photos[0] : undefined;
   const openBill = (item: Attachment) => setSelected({ ...item, caption: item.caption || "Expense bill" });
   return <View style={{ gap: 8, paddingTop: bill || diary ? 0 : 6 }}>
-    {diesel ? attachments.map((item, index) => {
+    {slottedPhotos ? attachments.map((item, index) => {
       const caption = item.slot === "photo" ? "Meter photo" : item.slot === "billPhoto" ? "Diesel bill photo" : item.caption || "View photo";
       return <BillRow key={item.id} testID={"attachment-open-" + (item.slot ?? index)} label={caption}
         icon={item.slot === "billPhoto" ? FileText : Camera} onPress={() => setSelected({ ...item, caption })} />;

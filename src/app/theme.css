@@ -2428,6 +2428,12 @@ body:has(.tracking-shell) .daily-batch-modal .record-form > .form-actions { posi
 .daily-batch-modal .form-error { flex: 0 0 auto; max-height: 4.5em; overflow-y: auto; }
 .machine-recorded-name { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.45; }
 .machinery-previous-reading { margin: 8px 0; }
+.machinery-meter-field { min-width: 0; }
+.machinery-meter-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-block: 6px; }
+.machinery-meter-tools .machinery-previous-reading { margin: 0; }
+.machinery-meter-photo { margin-top: 8px; }
+.machinery-meter-photo > summary { cursor: pointer; color: var(--muted); }
+.machinery-meter-photo > .upload-box { margin-block: 8px; }
 .site-payment-details { border-top: 1px solid var(--border); padding-top: 12px; }
 .site-payment-details > summary { color: var(--muted); cursor: pointer; }
 .site-access-note a { margin-left: 8px; white-space: nowrap; text-underline-offset: 3px; }
@@ -2436,6 +2442,9 @@ body:has(.tracking-shell) .daily-batch-modal .record-form > .form-actions { posi
 .daily-batch-row .hint { margin: 4px 0 0; }
 .daily-batch-row .field { min-width: 0; }
 .daily-batch-meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (width <= 480px) {
+  .daily-batch-meters:has(.machinery-meter-field) { grid-template-columns: 1fr; }
+}
 
 .daily-report-empty { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
 .daily-report-empty .hint { margin-block: 0; }
