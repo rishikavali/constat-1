@@ -1406,6 +1406,10 @@ td.table-action-column .entry-window-notice {
 .user-invite-result .btn { flex: 0 0 auto; }
 :root[data-theme="dark"] .user-management-page .user-pending-bar { background: var(--background); border-color: #56595f; box-shadow: inset 0 1px 0 #ffffff12; }
 :root[data-theme="dark"] .user-management-page .approved-employees-table { background: var(--background); border-color: #56595f; }
+@media (width > 650px) {
+  .approved-employees-table .approved-employee-access-column { text-align: center; vertical-align: middle; }
+  .approved-employees-table .approved-employee-access-column > .btn { vertical-align: middle; }
+}
 @media (max-width: 650px) {
   .user-management-page .page-heading { align-items: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
   .user-management-page .page-heading > .btn { min-height: 40px; }

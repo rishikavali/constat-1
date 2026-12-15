@@ -569,6 +569,7 @@ export function CloudUserManagement() {
           },
           {
             title: "Access level",
+            className: "approved-employee-access-column",
             render: (membership) => (
               <Button variant="secondary" aria-label={`Edit access level for ${membership.profile?.full_name ?? "employee"}`}
                 disabled={Boolean(saving)} onClick={() => {
@@ -582,6 +583,7 @@ export function CloudUserManagement() {
           },
           {
             title: "Project access",
+            className: "approved-employee-access-column",
             render: (membership) => (
               <Button variant="secondary" onClick={() => setProjectAccess({
                 companyId: selection.companyId, profileId: membership.profile_id,
@@ -591,6 +593,7 @@ export function CloudUserManagement() {
           },
           {
             title: "Tracking access",
+            className: "approved-employee-access-column",
             render: (membership) => <Button variant="secondary" onClick={() => setTrackingAccess({
               companyId: selection.companyId, profileId: membership.profile_id,
               employeeName: membership.profile?.full_name ?? "Employee",
