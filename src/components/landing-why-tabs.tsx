@@ -73,7 +73,7 @@ export function LandingWhyTabs() {
             label: "Why start now",
             content: (
               <>
-                <h2>Start with the site you’re<br /> running today.</h2>
+                <h2>The site you are running today is already generating work and costs.</h2>
                 <div className={styles.startNowCopy}>
                   <p>
                     You don’t need a complete history to begin. Record what happens

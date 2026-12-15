@@ -19,7 +19,7 @@ const whyExamples = [
     "ConStat turns daily records into accountability, helping prevent waste, misuse and unnecessary costs.",
     "People can miss details. Numbers leave a record.",
   ]],
-  ["Why start now", "Start with the site you’re\nrunning today.", [
+  ["Why start now", "The site you are running today is already generating work and costs.", [
     "You don’t need a complete history to begin. Record what happens today and build a clearer picture from here.",
   ]],
 ] as const;
@@ -235,12 +235,8 @@ for (const width of [1920, 1512, 1440, 1280, 1001, 390, 320]) {
       if (width > 740 && index > 0) {
         const spaceBelowHeading = cardBounds.height - spaceAboveHeading - headingBounds.height;
         expect(spaceAboveHeading).toBeCloseTo(spaceBelowHeading, 1);
-        if (index === 2) {
-          const copyBounds = (await paragraphs.first().locator("..").boundingBox())!;
-          const spaceAboveCopy = copyBounds.y - cardBounds.y;
-          const spaceBelowCopy = cardBounds.height - spaceAboveCopy - copyBounds.height;
-          expect(spaceAboveCopy).toBeCloseTo(spaceBelowCopy, 1);
-        }
+        const copyBounds = (await paragraphs.first().locator("..").boundingBox())!;
+        expect(copyBounds.y + copyBounds.height / 2).toBeCloseTo(headingBounds.y + headingBounds.height / 2, 1);
       } else {
         expect(spaceAboveHeading).toBeGreaterThanOrEqual(20);
         expect(spaceAboveHeading).toBeLessThanOrEqual(28);
