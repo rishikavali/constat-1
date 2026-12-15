@@ -3283,9 +3283,17 @@ body:has(.tracking-access-modal) [data-sonner-toast].tracking-access-saved-toast
 .site-directory .site-row-actions > .btn { white-space: nowrap; }
 .site-directory .site-row-actions > .btn svg { flex: none; }
 .site-directory .site-actions-cell > a { font-size: 11px; }
-@media (min-width: 701px) {
-  .site-directory th:last-child, .site-directory .site-actions-cell { padding-inline: 12px; text-align: center; }
-  .site-directory .site-actions-cell .site-row-actions { justify-content: center; }
+@media (width > 700px) {
+  .my-sites-page .site-directory td { vertical-align: middle; }
+  .my-sites-page .site-directory :is(.site-status-heading, .site-status-cell, .site-actions-heading, .site-actions-cell) { text-align: center; }
+  .my-sites-page .site-directory :is(.site-actions-heading, .site-actions-cell) { padding-inline: 12px; }
+  .my-sites-page .site-directory .site-project-name { flex-wrap: nowrap; }
+  .my-sites-page .site-directory .site-project-name > strong { min-width: 0; }
+  .my-sites-page .site-directory .site-current-label { flex-shrink: 0; }
+  .my-sites-page .site-directory .site-status-cell .badge { max-width: 100%; white-space: normal; justify-content: center; vertical-align: middle; }
+  .my-sites-page .site-directory .site-actions-cell .site-row-actions { justify-content: center; }
+  .my-sites-page .site-directory .site-actions-cell .site-row-actions > .btn { max-width: 100%; white-space: normal; }
+  .my-sites-page .site-directory .site-actions-cell > a { vertical-align: middle; }
 }
 .mobile-site-date-label { display: none; }
 .my-sites-empty { padding: 22px 18px; border: 1px solid var(--border); border-radius: 7px; }
