@@ -59,7 +59,7 @@ export function WorkRecordDetails({ form, site, editing }: { form: EntryForm; si
   </>;
 }
 
-export function DiaryRecordDetails({ form, action }: { form: EntryForm; action?: ReactNode }) {
+export function DiaryRecordDetails({ form, action, photos }: { form: EntryForm; action?: ReactNode; photos?: ReactNode }) {
   const fields = form.details.filter(({ field, value }) => field.id !== "date" && (field.id !== "remarks" || value.trim()));
   const color = useTheme();
   return <>
@@ -67,18 +67,21 @@ export function DiaryRecordDetails({ form, action }: { form: EntryForm; action?:
     <View style={[ui.row, { gap: 7 }]}><CalendarDays aria-hidden size={15} color={color.muted} />
       <Copy small tone="muted">{formatDay(form.date)}</Copy>
     </View>
-    {!!fields.length && <Group style={styles.card}>
+    {(fields.length > 0 || !!photos) && <Group style={[styles.card, { gap: 12 }]}>
       {fields.map(({ field, value }, index) => {
         const text = displayField(field, value);
         const lines = field.id === "works" ? text.split("\n").map(line => line.trim()).filter(Boolean) : [];
         return <View key={field.id} style={[{ gap: 6 },
-        index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.line, paddingTop: 10 }]}>
-        <Text style={[ui.small, font.semibold, { color: color.muted }]}>{field.name}</Text>
-        <Text testID={"entry-detail-" + field.id} selectable style={[ui.copy, { color: color.text }]}>
-          {lines.length > 1 ? lines.map(line => "•  " + line).join("\n") : text}
-        </Text>
-      </View>;
+          index > 0 && [ui.rule, { borderColor: color.line, paddingTop: 10 }]]}>
+          <Text style={[ui.small, font.semibold, { color: color.muted }]}>{field.name}</Text>
+          <Text testID={"entry-detail-" + field.id} selectable style={[ui.copy, { color: color.text }]}>
+            {lines.length > 1 ? lines.map(line => "•  " + line).join("\n") : text}
+          </Text>
+        </View>;
       })}
+      {photos && <View style={fields.length ? [ui.rule, { borderColor: color.line, paddingTop: 10 }] : undefined}>
+        {photos}
+      </View>}
     </Group>}
   </>;
 }

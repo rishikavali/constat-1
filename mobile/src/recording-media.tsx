@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef, type Ref } from "react";
+import { useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { getDocumentAsync } from "expo-document-picker";
@@ -157,11 +157,25 @@ function BillRow({ label, detail, icon: Icon, testID, onPress, disabled, invalid
   </Pressable>;
 }
 
-export function AttachmentEditor({ api, basePath, bill, slot, label, required, attachments, update, add, disabled, preparing, error, attachmentRow, expenseEdit }: {
+function DiaryPhotoRow({ label, thumbnail, testID, onPress, expanded }: {
+  label: string; thumbnail: ReactNode; testID: string; onPress: () => void; expanded?: boolean;
+}) {
+  const color = useTheme();
+  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded }}
+    onPress={onPress} style={({ pressed }) => [ui.row, { minHeight: 56, paddingVertical: 4, gap: 12,
+      borderRadius: 8, backgroundColor: pressed ? color.hover : color.surface }]}>
+    {thumbnail}
+    <View style={ui.fill}><Copy>{label}</Copy></View>
+    <ChevronRight aria-hidden size={17} color={color.muted} />
+  </Pressable>;
+}
+
+export function AttachmentEditor({ api, basePath, bill, slot, label, required, attachments, update, add, disabled, preparing, error, attachmentRow, expenseEdit, diaryEdit }: {
   api: MobileApi; basePath?: string;
   bill: boolean; slot?: DieselPhotoSlot; label?: string; required?: boolean;
   attachments: AttachmentDraft[]; update: (items: AttachmentDraft[]) => void;
   add: (source: AttachmentSource) => void; disabled: boolean; preparing: boolean; error?: string; attachmentRow?: boolean; expenseEdit?: boolean;
+  diaryEdit?: boolean;
 }) {
   const color = useTheme();
   const [choosingSource, setChoosingSource] = useState(false);
@@ -203,8 +217,43 @@ export function AttachmentEditor({ api, basePath, bill, slot, label, required, a
       label={label} icon={icon} leading trailingIcon={ChevronRight} kind="text" disabled={disabled} onPress={select} />;
   });
   const sourceCard = !!slot || multiple || expenseEdit;
+  const photoControls = photo && <Group style={{ borderRadius: 10, padding: 10, gap: 6 }}>
+    <FieldLabel>Caption</FieldLabel>
+    <TextInput testID={"attachment-caption-" + (photoIndex + 1)} accessibilityLabel={"Caption for photo " + (photoIndex + 1)} value={photo.caption}
+      placeholder="Caption (optional)" maxLength={160} editable={!disabled} placeholderTextColor={color.muted}
+      onChangeText={caption => update(attachments.map(item => item.id === photo.id ? { ...item, caption } : item))}
+      keyboardAppearance={color.mode === "dark" ? "dark" : "light"}
+      style={[ui.input, { color: color.text, borderColor: color.frame, backgroundColor: color.surface }]} />
+    <View style={ui.wrap}>
+      <Button testID={"attachment-draft-preview-" + (photoIndex + 1)} label="Preview photo" kind="text" compact
+        disabled={!photo.base64 && !basePath} onPress={() => { Keyboard.dismiss(); setPreview(photo); }} />
+      <Button testID={"attachment-remove-photo-" + (photoIndex + 1)} label="Remove photo" kind="text" compact destructive
+        disabled={disabled} onPress={() => { update(attachments.filter(item => item.id !== photo.id)); setEditingPhoto(undefined); }} />
+    </View>
+  </Group>;
   return <EntryControl id={slot ?? "attachments"}>{field => <View style={{ gap: 8 }}>
-    {multiple ? <View ref={field.attachAnchor} collapsable={false} style={ui.stack}>
+    {diaryEdit ? <View ref={field.attachAnchor} collapsable={false} accessibilityLiveRegion="polite" accessibilityState={{ busy: preparing }}>
+      <Group style={{ padding: 12, gap: 8, borderRadius: 13 }}>
+        <View style={[ui.wrap, { justifyContent: "space-between" }]}>
+          <Title small>{title}</Title>
+          {canAttach && <Button ref={field.attachControl} testID="choose-attachment" label={preparing ? "Preparing…" : "Add photos"}
+            icon={Camera} disabled={disabled} invalid={!!error} onPress={choose} />}
+        </View>
+        {attachments.map((item, index) => {
+          const rowLabel = item.caption || `Photo ${index + 1}`;
+          const expanded = item.id === editingPhoto;
+          const thumbnail = item.base64
+            ? <PhotoPreview uri={mediaUri({ mime: item.mime, base64: item.base64 })} label={rowLabel} compact />
+            : basePath && <StoredPhoto api={api} basePath={basePath} item={item} label={rowLabel} compact />;
+          return <View key={item.id} style={[ui.rule, { borderColor: color.line, gap: 6, paddingTop: 4 }]}>
+            <DiaryPhotoRow label={rowLabel} thumbnail={thumbnail} testID={"attachment-edit-photo-" + (index + 1)} expanded={expanded}
+              onPress={() => { Keyboard.dismiss(); setEditingPhoto(expanded ? undefined : item.id); }} />
+            {expanded && photoControls}
+          </View>;
+        })}
+        {!!error && <Copy tone="error">{error}</Copy>}
+      </Group>
+    </View> : multiple ? <View ref={field.attachAnchor} collapsable={false} style={ui.stack}>
       <FieldLabel>{title}</FieldLabel>
       <View style={ui.wrap}>
         {canAttach && <Pressable ref={field.attachControl} testID="choose-attachment" accessibilityRole="button"
@@ -225,20 +274,7 @@ export function AttachmentEditor({ api, basePath, bill, slot, label, required, a
             : basePath && <StoredPhoto api={api} basePath={basePath} item={item} label={item.caption || `Photo ${index + 1}`} />}
         </Pressable>)}
       </View>
-      {photo && <Group style={{ borderRadius: 10, padding: 10, gap: 6 }}>
-        <FieldLabel>Caption</FieldLabel>
-        <TextInput testID={"attachment-caption-" + (photoIndex + 1)} accessibilityLabel={"Caption for photo " + (photoIndex + 1)} value={photo.caption}
-          placeholder="Caption (optional)" maxLength={160} editable={!disabled} placeholderTextColor={color.muted}
-          onChangeText={caption => update(attachments.map(item => item.id === photo.id ? { ...item, caption } : item))}
-          keyboardAppearance={color.mode === "dark" ? "dark" : "light"}
-          style={[ui.input, { color: color.text, borderColor: color.frame, backgroundColor: color.surface }]} />
-        <View style={ui.wrap}>
-          <Button testID={"attachment-draft-preview-" + (photoIndex + 1)} label="Preview photo" kind="text" compact
-            disabled={!photo.base64 && !basePath} onPress={() => { Keyboard.dismiss(); setPreview(photo); }} />
-          <Button testID={"attachment-remove-photo-" + (photoIndex + 1)} label="Remove photo" kind="text" compact destructive
-            disabled={disabled} onPress={() => { update(attachments.filter(item => item.id !== photo.id)); setEditingPhoto(undefined); }} />
-        </View>
-      </Group>}
+      {photoControls}
       {!!error && <Copy tone="error">{error}</Copy>}
     </View> : slot ? <View ref={field.attachAnchor} collapsable={false} style={ui.fill} accessibilityLiveRegion="polite" accessibilityState={{ busy: preparing }}>
       <Group style={{ flex: 1, padding: 8, borderRadius: 12, gap: 6 }}>
@@ -319,8 +355,9 @@ export function SavedAttachments({ api, basePath, attachments, bill, diesel, dia
   if (!attachments.length) return null;
   const photos = attachments.filter(item => item.mime === "image/jpeg");
   const pdfs = attachments.filter(item => item.mime === "application/pdf");
+  const onePhoto = photos.length === 1 ? photos[0] : undefined;
   const openBill = (item: Attachment) => setSelected({ ...item, caption: item.caption || "Expense bill" });
-  return <View style={{ gap: 8, paddingTop: bill ? 0 : 6 }}>
+  return <View style={{ gap: 8, paddingTop: bill || diary ? 0 : 6 }}>
     {diesel ? attachments.map((item, index) => {
       const caption = item.slot === "photo" ? "Meter photo" : item.slot === "billPhoto" ? "Diesel bill photo" : item.caption || "View photo";
       return <BillRow key={item.id} testID={"attachment-open-" + (item.slot ?? index)} label={caption}
@@ -337,12 +374,14 @@ export function SavedAttachments({ api, basePath, attachments, bill, diesel, dia
         <Title small>Photos</Title>
         <Copy tone="muted" small>{photos.length} {photos.length === 1 ? "photo" : "photos"}</Copy>
       </View>
-      <View style={[ui.wrap, { gap: 8 }]}>
+      {onePhoto ? <DiaryPhotoRow label={onePhoto.caption || "Photo 1"} testID={"diary-photo-" + onePhoto.id}
+        thumbnail={<StoredPhoto api={api} basePath={basePath} item={onePhoto} label={onePhoto.caption || "Photo 1"} compact />}
+        onPress={() => setSelected(onePhoto)} /> : <View style={ui.wrap}>
         {photos.slice(0, 3).map((item, index) => <View key={item.id} style={{ flexBasis: "30%", flexGrow: 1, maxWidth: 118 }}>
           <StoredPhoto api={api} basePath={basePath} item={item} tile label={item.caption || "Photo " + (index + 1)}
             onOpen={() => setSelected(item)} />
         </View>)}
-      </View>
+      </View>}
       {photos.length > 3 && <Button testID="diary-view-all-photos" compact label={`View all ${photos.length} photos`}
         onPress={() => setSelected(photos[0])} />}
     </> : <>

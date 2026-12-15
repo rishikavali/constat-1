@@ -75,20 +75,23 @@ export function DateChoice({ day, fallback, minimum, maximum, select, disabled, 
   </>;
 }
 
-export function EntryDate({ day, today, minimum, editable, disabled, select, error, inline, fullWidth, showLock, alignWithPicker }: {
+export function EntryDate({ day, today, minimum, editable, disabled, select, error, inline, fullWidth, showLock, alignWithPicker, plainLocked }: {
   day: string; today: string; minimum: string | null; editable: boolean; disabled: boolean;
   select: (day: string) => void; error?: string; inline?: boolean; fullWidth?: boolean; showLock?: boolean; alignWithPicker?: boolean;
+  plainLocked?: boolean;
 }) {
   const color = useTheme();
   const { width, fontScale } = useWindowDimensions();
+  const lockedInCard = plainLocked && !editable;
   return <EntryControl id="date">{field => <View ref={field.attachAnchor} collapsable={false} style={ui.stack}>
     <View style={inline && width >= 345 && fontScale <= 1.3 ? ui.between : ui.stack}>
-      <FieldLabel required>Date</FieldLabel>
+      <FieldLabel required={!lockedInCard}>Date</FieldLabel>
       {editable ? <DateChoice day={day} fallback={today} maximum={today} minimum={minimum} disabled={disabled}
         label="Date" select={select} controlRef={field.attachControl} invalid={!!error} strip={inline} trailingCalendar={fullWidth} />
         : <View ref={field.attachControl} accessible testID={showLock ? "date-locked" : undefined} accessibilityLabel={"Date, " + formatDay(day)}
-          style={showLock && [alignWithPicker ? ui.touch : ui.input, ui.between, { borderColor: color.line, backgroundColor: color.soft }]}>
-          {showLock ? <><View style={ui.fill}>{alignWithPicker ? <Text style={[ui.label, { color: color.muted }]}>{formatDay(day)}</Text>
+          style={showLock && (lockedInCard ? [ui.row, { flexShrink: 1, minHeight: 28 }]
+            : [alignWithPicker ? ui.touch : ui.input, ui.between, { borderColor: color.line, backgroundColor: color.soft }])}>
+          {showLock ? <><View style={lockedInCard ? { flexShrink: 1 } : ui.fill}>{alignWithPicker ? <Text style={[ui.label, { color: color.muted }]}>{formatDay(day)}</Text>
             : <Copy tone="muted">{formatDay(day)}</Copy>}</View>
             <LockKeyhole aria-hidden size={16} color={color.muted} /></> : <Copy tone="muted">{formatDay(day)}</Copy>}
         </View>}

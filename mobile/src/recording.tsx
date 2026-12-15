@@ -297,11 +297,15 @@ function Entry(props: Props & { entry: RecordingEntry }) {
           material ? "Received" : undefined })} />}
   </>;
   const pinActions = !diary && fontScale >= 1.5;
+  const attachments = <SavedAttachments api={api} attachments={form.attachments} bill={form.attachmentMode === "bill"} diary={diary}
+    basePath={path(api, site, "/media", entry.metric, form.date, entry.id)} />;
   return <Page header={header} footer={pinActions && actions && <View style={{ paddingHorizontal: 20, gap: 4 }}>{actions}</View>}
     contentContainerStyle={expense || builtInMaterial || registerTitle || customDetails ? { paddingHorizontal: 20, paddingTop: 18, gap: 13 } : undefined}>
     {entry.saved && <SavedFeedback persistent />}
     {builtInMaterial ? <MaterialDetails form={form} /> : workSheet ? <WorkRecordDetails form={form} site={site} editing={entry.editing} />
-      : diary ? <DiaryRecordDetails form={form} action={actions} /> : operation ? <OperationDetails form={form} issue={issue} name={name} /> : <>
+      : diary ? <DiaryRecordDetails form={form} action={actions}
+        photos={form.attachments.some(item => item.mime === "image/jpeg") ? attachments : undefined} />
+        : operation ? <OperationDetails form={form} issue={issue} name={name} /> : <>
       <View style={{ gap: 2 }}>
         <Copy small tone="muted">{formatDay(form.date)}</Copy>
         <Title icon={expense || customDetails ? undefined : trackingRegisterIcon(entry.metric)}>{name}</Title>
@@ -316,8 +320,7 @@ function Entry(props: Props & { entry: RecordingEntry }) {
         {detailLines}
       </Group>}
     </>}
-    <SavedAttachments api={api} attachments={form.attachments} bill={form.attachmentMode === "bill"} diary={diary}
-      basePath={path(api, site, "/media", entry.metric, form.date, entry.id)} />
+    {!diary && attachments}
     {operation && form.notice && <Group style={{ padding: 12, borderRadius: 13, backgroundColor: color.pale }}>
       <View style={[ui.row, { alignItems: "flex-start" }]}>
         <Lock aria-hidden size={14} color={color.muted} style={{ marginTop: 3 }} />
@@ -337,6 +340,7 @@ function expenseSite(site: Site) {
 }
 
 function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back, store, open, leave }: Props & { form: EntryForm; entry: RecordingEntry }) {
+  const color = useTheme();
   const [key] = useState(() => entry.draft?.key ?? randomUUID());
   const [date, setDate] = useState(entry.draft?.date ?? form.date);
   const movement = entry.movement;
@@ -403,6 +407,7 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
   const workforce = labour || configuredAttendance;
   const workSheet = metric === "work-log";
   const diary = metric === "daily-work-notes";
+  const editDiary = diary && !!entry.id;
   const checkChangedDiaryDay = diary && !entry.id && date !== form.date && !recovery.pending;
   const changedDiaryDay = useResource<RecordsDay>(api,
     checkChangedDiaryDay ? path(api, site, "", metric, date) : null, 0, { fresh: true });
@@ -420,6 +425,7 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
   const fullWidthDate = expense || customActivity || workforce || builtInMaterial || !!registerTitle;
   const dateInput = <EntryDate inline={diary || !fullWidthDate} fullWidth={fullWidthDate && !diary}
       showLock={editExpense || customActivity || builtInMaterial || !!registerTitle}
+      plainLocked={editDiary}
       alignWithPicker={builtInMaterial || operation} day={date} today={today} minimum={form.minimumDay}
       disabled={disabled} editable={form.allowDateChange} select={next => { setDate(next); setError(undefined); }}
       error={error?.field === "date" ? error.message : undefined} />;
@@ -451,7 +457,8 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
   </>;
   const media = form.attachmentMode && <AttachmentEditor api={api} basePath={entry.id ? path(api, site, "/media", entry.metric, form.date, entry.id) : undefined}
     bill={form.attachmentMode === "bill"} required={form.attachmentMode === "bill" && !entry.id} attachments={attachments}
-    attachmentRow={newExpense} expenseEdit={editExpense} update={items => { setAttachments(items); if (error?.field === "attachments") setError(undefined); }}
+    attachmentRow={newExpense} expenseEdit={editExpense} diaryEdit={editDiary}
+    update={items => { setAttachments(items); if (error?.field === "attachments") setError(undefined); }}
     add={source => void attach(source)} disabled={disabled} preparing={preparing}
     error={error?.field === "attachments" ? error.message : undefined} />;
   return <EntryPage fields={materialLayout?.ordered ?? operationFields ?? visible} error={localError ? error : undefined} siteName={site.name} close={back}
@@ -489,7 +496,14 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
         {visible.filter(field => field.id !== "amount").map(renderField)}
       </Group>
       {media}
-    </> : newExpense ? <View style={{ gap: 14 }}>{fields}{media}</View> : diary ? <>
+    </> : newExpense ? <View style={{ gap: 14 }}>{fields}{media}</View> : editDiary ? <>
+      <Group style={{ gap: 12, padding: 12, borderRadius: 13 }}>
+        {dateInput}
+        <View style={[ui.rule, { borderColor: color.line }]} />
+        {visible.map(renderField)}
+      </Group>
+      {media}
+    </> : diary ? <>
       <Group style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12 }}>{dateInput}</Group>
       {existingDiary && <>
         <Notice>A diary note is already saved for this day.</Notice>
