@@ -10,7 +10,7 @@ for (const width of [1440, 390]) {
   test(`Add and Edit work item share the compact layout at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
     await createLocalOwnerFixture(page, "Compact work item QA");
-    await expect(page.getByRole("heading", { name: "On site", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Today on site", exact: true })).toBeVisible();
     await page.goto("/work-log");
     await page.getByRole("tab", { name: "Work items", exact: true }).click();
     const addTrigger = page.getByRole("button", { name: "Add work item", exact: true });
@@ -97,7 +97,7 @@ test("the registered editor retains a failed draft, revalues entries, and preser
   test.setTimeout(90_000);
   page.setDefaultTimeout(12_000);
   await createLocalOwnerFixture(page, "Work rates QA");
-  await expect(page.getByRole("heading", { name: "On site", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Today on site", exact: true })).toBeVisible();
   await page.goto("/work-log");
   const itemsTab = page.getByRole("tab", { name: "Work items", exact: true });
   const entriesTab = page.getByRole("tab", { name: "Entries", exact: true });

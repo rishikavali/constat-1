@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 
 test("On site choices still save, while older Site standing choices redirect and no longer hide totals", async ({ page }) => {
   const settings = "/dashboard/totals?section=daily";
-  const onSite = page.getByRole("region", { name: "On site", exact: true });
+  const onSite = page.locator(".dashboard-daily-report--overview");
   const standing = page.locator("#site-standing");
   const dailyPresent = onSite.getByText("Employees present", { exact: true });
   const standingPresent = standing.getByRole("link", { name: "Employees present" });

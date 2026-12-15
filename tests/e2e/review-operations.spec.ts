@@ -7,7 +7,7 @@ import type { Database } from "../../src/lib/models";
 async function demo(page: Page, role: "Super Admin" | "Employee" = "Super Admin") {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: `Explore as ${role}` }).click();
-  await expect(page.getByRole("heading", { name: "On site", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: role === "Super Admin" ? "Today on site" : "On site", exact: true })).toBeVisible();
   await expect(page.getByRole("banner").getByText("Demo", { exact: true })).toBeVisible();
 }
 
@@ -137,7 +137,7 @@ test("missing daily sections open the correct dated entry forms", async ({ page 
     ["Add diary note", "Add Work Diary", "Date"],
   ]) {
     await page.goto(path);
-    await page.getByRole("region", { name: "On site", exact: true }).getByRole("link", { name: action, exact: true }).click();
+    await page.getByRole("region", { name: `On site · ${displayDate(date)}`, exact: true }).getByRole("link", { name: action, exact: true }).click();
     const dialog = page.getByRole("dialog", { name: title, exact: true });
     await expect(dialog.getByRole("textbox", { name: new RegExp(`^${label}`) })).toHaveValue(displayDate(date));
     await dialog.getByRole("button", { name: "Close", exact: true }).first().click();

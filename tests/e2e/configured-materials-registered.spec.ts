@@ -96,7 +96,7 @@ test("a new site adds its first material during setup and shows it in both inven
 
 test("Materials search filters the selected site's cards and keeps the toolbar aligned", async ({ page }, info) => {
   const { admin, organizationId, ownerId, siteId } = await createLocalOwnerFixture(page, "Materials search QA");
-  await expect(page.getByRole("heading", { name: "On site", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Today on site", exact: true })).toBeVisible();
   const { data: secondSite, error } = await admin.from("projects").insert({
     organization_id: organizationId, name: "Empty materials site", site_name: "Empty materials site",
     location: "Disposable local", requires_payment: false, created_by: ownerId,

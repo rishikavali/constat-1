@@ -34,6 +34,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   const { db, mode, selection, cloudDomains, refreshCloudDomain, trackingViewMetricIds, trackingMetricIds, readOnly } = useStore();
   const showRegisterActivity = Boolean(registerActivity);
   const todayInIndia = useKolkataToday();
+  const dashboardHeading = date === todayInIndia ? "Today on site" : `On site · ${displayDate(date)}`;
   const viewMetricIds = trackingViewMetricIds ?? trackingMetricIds;
   const entryWindow = useEntryWindow(undefined, totalsReady && !readOnly);
   const report = useMemo(() => activity ?? dailyReportActivity(db, projectId, date, viewMetricIds),
@@ -185,7 +186,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
 
   return <section className={`group-summary-card dashboard-daily-report${showRegisterActivity ? " dashboard-daily-report--overview" : ""}`} aria-labelledby="today-on-site-title">
     <header className="register-header daily-report-header">
-      <PageHeading title="On site" headingId="today-on-site-title" hideIcon
+      <PageHeading title={showRegisterActivity ? dashboardHeading : "On site"} headingId="today-on-site-title" hideIcon
         description={showRegisterActivity ? "Daily attendance, machinery use, and work done." : undefined}
         action={<div className="daily-report-actions">
         {registerActivity && <DashboardRegisterActivity projectId={projectId} date={date} activity={registerActivity} />}

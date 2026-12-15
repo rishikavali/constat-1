@@ -66,7 +66,7 @@ async function verifyFilteredAttendanceAlignment(page: Page, status: "Present" |
 test("Dashboard workforce shortcuts keep the selected site's day and permissions", async ({ page, browser, browserName }, info) => {
   test.setTimeout(90_000);
   const { admin, email, password, organizationId, ownerId, siteId } = await createLocalOwnerFixture(page, "Workforce shortcuts QA");
-  await expect(page.getByRole("heading", { name: "On site", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Today on site", exact: true })).toBeVisible();
   const client = () => createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     { auth: { persistSession: false, autoRefreshToken: false } });
   const owner = client();
@@ -104,7 +104,7 @@ test("Dashboard workforce shortcuts keep the selected site's day and permissions
     field_values: { date: day, count: "9" },
   })).error).toBeNull();
 
-  const report = page.getByRole("region", { name: "On site", exact: true });
+  const report = page.locator(".dashboard-daily-report--overview");
   const reportDate = report.locator('input[aria-label="Choose report date"]');
   const workforce = report.getByRole("region", { name: "Workforce attendance", exact: true });
   const labour = workforce.getByRole("link", { name: "Record labour count", exact: true });
@@ -215,7 +215,7 @@ test("Dashboard workforce shortcuts keep the selected site's day and permissions
     await staffPage.getByRole("textbox", { name: /Email Address/ }).fill(staffEmail);
     await staffPage.locator('input[name="password"]').fill(password);
     await staffPage.getByRole("button", { name: "Login", exact: true }).click();
-    await expect(staffPage.getByRole("heading", { name: "On site", exact: true })).toBeVisible();
+    await expect(staffPage.getByRole("heading", { name: /^(Today on site|On site)$/ })).toBeVisible();
     await staffPage.goto(dashboardReportHref(siteId, today));
     const staffWorkforce = staffPage.getByRole("region", { name: "Workforce attendance", exact: true });
     await expect(staffWorkforce.getByLabel("No labour count recorded")).toHaveText("—");

@@ -6,7 +6,8 @@ test("Dashboard keeps its date controls aligned and independent in both themes",
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await page.waitForURL(/\/dashboard(?:\?|$)/);
   const dashboard = page.locator(".dashboard-page");
-  const onSite = page.getByRole("region", { name: "On site", exact: true });
+  const onSite = dashboard.locator(".dashboard-daily-report--overview");
+  const heading = onSite.getByRole("heading", { level: 1 });
   const dailyDate = onSite.getByLabel("Choose report date");
   const standing = page.getByRole("button", { name: /^Site standing date range:/ });
   const work = dashboard.getByRole("row", { name: /Earth Work/ });
@@ -15,15 +16,20 @@ test("Dashboard keeps its date controls aligned and independent in both themes",
 
   const current = today();
   const previous = shiftDay(current, -1);
+  const future = shiftDay(current, 1);
   const futureLabel = onSite.getByText("Future date", { exact: true });
+  await expect(heading).toHaveText("Today on site");
   await onSite.getByRole("button", { name: "Previous day" }).click();
   await expect(dailyDate).toHaveValue(previous);
+  await expect(heading).toHaveText(`On site · ${displayDate(previous)}`);
   await expect(futureLabel).toHaveCount(0);
   await onSite.getByRole("button", { name: "Next day" }).click();
   await expect(dailyDate).toHaveValue(current);
+  await expect(heading).toHaveText("Today on site");
   await expect(futureLabel).toHaveCount(0);
   await onSite.getByRole("button", { name: "Next day" }).click();
-  await expect(dailyDate).toHaveValue(shiftDay(current, 1));
+  await expect(dailyDate).toHaveValue(future);
+  await expect(heading).toHaveText(`On site · ${displayDate(future)}`);
   await expect(futureLabel).toBeVisible();
   await expect(onSite.getByRole("link", { name: "Record usage", exact: true })).toBeVisible();
   for (const width of [1440, 320]) {
@@ -41,6 +47,7 @@ test("Dashboard keeps its date controls aligned and independent in both themes",
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await onSite.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(heading).toHaveText("Today on site");
   await expect(futureLabel).toHaveCount(0);
 
   async function pickRange(from: string, to: string) {
@@ -62,6 +69,8 @@ test("Dashboard keeps its date controls aligned and independent in both themes",
   await expect(standing).toContainText(appliedRange);
   await dailyDate.fill(longDate);
   await expect(dailyDate).toHaveValue(longDate);
+  await expect(heading).toHaveText(`On site · ${displayDate(longDate)}`);
+  await expect(onSite.getByText("No machinery usage recorded for this day.")).toBeVisible();
   await expect(standing).toContainText(appliedRange);
 
   for (const theme of ["light", "dark"] as const) {
@@ -73,6 +82,13 @@ test("Dashboard keeps its date controls aligned and independent in both themes",
 
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: 844 });
+      expect(await heading.evaluate(title => {
+        const bounds = title.getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(title);
+        const content = text.getBoundingClientRect();
+        return content.left >= bounds.left - 1 && content.right <= bounds.right + 1;
+      })).toBe(true);
       const standingLayout = await dashboard.locator(".dashboard-standing-header").evaluate(header => {
         const title = header.querySelector("h1")!.getBoundingClientRect();
         const filter = header.querySelector("button")!.getBoundingClientRect();
@@ -120,6 +136,7 @@ test("Dashboard keeps its date controls aligned and independent in both themes",
   await expect(work.getByRole("cell", { name: "19.5", exact: true })).toBeVisible();
   await onSite.getByRole("button", { name: "Today", exact: true }).click();
   await expect(dailyDate).toHaveValue(current);
+  await expect(heading).toHaveText("Today on site");
   await expect(standing).toContainText(new RegExp(displayDate(recordedDay).replace(/Sep(?:t)?/, "Sept?")));
   await expect(work.getByRole("cell", { name: "19.5", exact: true })).toBeVisible();
 

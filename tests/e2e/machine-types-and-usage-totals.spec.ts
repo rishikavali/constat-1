@@ -83,7 +83,7 @@ test("machine types and saved usage units stay readable across registers, summar
   await expect(page.locator(".machinery-usage-records-table tbody tr")).toHaveCount(2);
 
   await page.goto("/dashboard");
-  const onSite = page.getByRole("region", { name: "On site", exact: true });
+  const onSite = page.getByRole("region", { name: "Today on site", exact: true });
   await expect(onSite.locator(".dashboard-machine-table")).toContainText("10 h");
   await expect(onSite.locator(".dashboard-machine-table")).toContainText("0 h");
   await expect(onSite.locator(".dashboard-machine-table")).not.toContainText("120 km");

@@ -119,6 +119,7 @@ describe("dashboard record-aware empty states", () => {
     expect(html.indexOf('id="site-setup"')).toBeGreaterThan(-1);
     expect(html.indexOf('id="site-setup"')).toBeLessThan(html.indexOf('id="today-on-site-title"'));
     expect(html.indexOf('id="today-on-site-title"')).toBeLessThan(html.indexOf("Site standing"));
+    expect(html).toContain('<h1 id="today-on-site-title">Today on site</h1>');
     expect(html).toContain('class="group-summary-card dashboard-daily-report dashboard-daily-report--overview"');
     expect(html).toContain('Site standing date range: All time');
     expect(html).toContain(displayDate(store.db.projects[0].startDate));
@@ -144,7 +145,7 @@ describe("dashboard record-aware empty states", () => {
     location.query = "tab=daily-report&reportSite=project-demo&reportDate=2026-11-09";
     standingSelection = '{"preset":"30 days"}';
     const html = render();
-    expect(html).toContain('<h1 id="today-on-site-title">On site</h1>');
+    expect(html).toContain('<h1 id="today-on-site-title">On site · 9 Nov 2026</h1>');
     expect(html).toContain('<span class="daily-report-date-value">9 Nov 2026</span>');
     expect(html).toContain('Site standing date range: 30 days');
     expect(html).not.toContain('role="tablist"');
