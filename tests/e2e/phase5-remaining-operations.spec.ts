@@ -107,7 +107,8 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
 
   await page.goto("/labour");
   dialog = await openAdd(page, "Record labour count");
-  await dialog.getByLabel("Labourers present").fill("42");
+  await dialog.getByLabel("Zone 1 description").fill("General crew");
+  await dialog.getByLabel("Zone 1 labourers").fill("42");
   await dialog.getByRole("button", { name: "Save record" }).click();
   await expect(page.locator("tbody")).toContainText("42");
 
@@ -349,7 +350,7 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await page.getByRole("button", { name: /Actions for labour count \/ day/ }).click();
   await page.getByRole("menuitem", { name: "Edit" }).click();
   dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Labourers present").fill("43");
+  await dialog.getByLabel("Zone 1 labourers").fill("43");
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(page.locator("tbody")).toContainText("43");
   await page.goto(`/custom-tracking/${waterMetricId}`);

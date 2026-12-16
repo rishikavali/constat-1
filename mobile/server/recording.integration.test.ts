@@ -160,6 +160,37 @@ test("day recording preserves operational rules, history and permissions", { tim
     assert.equal((await form("daily-work-notes", diaryId)).values.remarks, "Corrected diary note");
   });
 
+  await t.test("labour zones derive totals, preserve historical entries and survive legacy edits", async () => {
+    const zones = [{ description: "Blasting team", count: 5 }, { description: "Centering team", count: 10 }];
+    const create = await form("labour");
+    const entry = { ...payload(create, { count: "99", notes: "Two crews" }), labourZones: zones };
+    assert.equal((await put("labour", { ...entry, labourZones: [{ description: "", count: -1 }] })).status, 400);
+    assert.equal((await put("labour", entry)).status, 200);
+    assert.equal((await put("labour", entry)).status, 200);
+    const saved = await form("labour", create.id);
+    assert.equal(saved.values.count, "15");
+    assert.deepEqual(saved.labourZones, zones);
+    assert.equal((await put("labour", payload(saved, { count: "77", notes: "Legacy correction" }))).status, 200);
+    const edited = await form("labour", create.id);
+    assert.equal(edited.values.notes, "Legacy correction");
+    assert.equal(edited.values.count, "15");
+    assert.deepEqual(edited.labourZones, zones);
+    assert.equal((await list("labour")).records.length, 1);
+    const direct = await ownerClient.from("labour_attendance").update({ labour_count: 88 }).eq("id", create.id).select("labour_count,labour_zones").single();
+    assert.equal(direct.error, null);
+    assert.equal(direct.data?.labour_count, 15);
+    assert.deepEqual(direct.data?.labour_zones, zones);
+
+    const olderDate = shiftDay(date, -2);
+    const earlier = await ownerClient.from("labour_attendance").insert({
+      project_id: north, organization_id: fixture.companyId, record_date: olderDate, labour_count: 9,
+    }).select("id").single();
+    assert.equal(earlier.error, null);
+    const historical = await get<EntryForm>(route("labour", north, "/entry", earlier.data!.id, olderDate), admin);
+    assert.equal(historical.values.count, "9");
+    assert.equal(historical.labourZones, null);
+  });
+
   await t.test("Work Sheet quantities, store usage and issue follow-up use their current permissions", async () => {
     const sheet = await list("work-log");
     assert.equal(sheet.workItems?.[0].id, work);

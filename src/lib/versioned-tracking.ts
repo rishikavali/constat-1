@@ -1,3 +1,4 @@
+import { labourZonesSchema } from "../../shared/labour-zones-schema";
 import catalog from "./default-tracking-catalog.json";
 import { z } from "zod";
 import type { Collection, Database } from "./models";
@@ -39,6 +40,7 @@ export const versionedTrackingEntrySchema = z.object({
     path: z.string().max(450000),
     caption: z.string().max(160),
   })).max(8).optional(),
+  labourZones: labourZonesSchema.optional(),
   meterPhotos: z.object({ openingPhoto: z.string().min(1).max(1_400_000).optional(),
     closingPhoto: z.string().min(1).max(1_400_000).optional() }).optional(),
   meterUnit: z.string().trim().min(1).max(50).optional(),
@@ -158,9 +160,13 @@ export function trackingConsequences(config: DefaultMetricOverride) {
     );
   return messages;
 }
+export function usesDailyLabourCount(definition: DefaultMetricOverride) {
+  return definition.id === "labour" && definition.parameters.some(p => p.id === "date" && p.dataType === "date" && p.unit === "") &&
+    definition.parameters.some(p => p.id === "count" && p.dataType === "number" && p.unit === "people");
+}
+
 export function compatibleDailyLabour(entry: Pick<VersionedTrackingEntry, "metricId" | "definition" | "values">) {
-  return entry.metricId === "labour" && entry.definition.parameters.some(p => p.id === "date" && p.dataType === "date" && p.unit === "") &&
-    entry.definition.parameters.some(p => p.id === "count" && p.dataType === "number" && p.unit === "people") && Boolean(entry.values.count?.trim());
+  return entry.metricId === "labour" && usesDailyLabourCount(entry.definition) && Boolean(entry.values.count?.trim());
 }
 
 export function validateVersionedValues(

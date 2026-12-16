@@ -14,7 +14,7 @@ describe("hosted entry metadata survives form validation", () => {
   it.each(["2026-10-17T06:28:41.748864+00:00", "2026-10-17T11:58:41.748864+05:30", null])(
     "normalizes provider timestamp %s without fabricating missing evidence", entry_created_at => {
       const expected = entry_created_at === null ? null : "2026-10-17T06:28:41.748Z";
-      const labour = labourFromRow({ ...common, entry_created_at, labour_count: 0, notes: "Disposable" });
+      const labour = labourFromRow({ ...common, entry_created_at, labour_count: 0, labour_zones: null, notes: "Disposable" });
       expect(labour.entryCreatedAt).toBe(expected);
       expect(labourSchema.safeParse({ ...labour, count: 1, notes: "Edited" }).success).toBe(true);
       const work = workLogFromRow({ ...common, entry_created_at, activity_id: "activity", location: null,

@@ -167,7 +167,7 @@ test("bulk attendance, labour uniqueness and workforce", async ({ page }) => {
   await page
     .getByRole("button", { name: "Record labour count", exact: true })
     .click();
-  await form(page, { "Labourers present": "63" });
+  await form(page, { "Zone 1 description": "General crew", "Zone 1 labourers": "63" });
   await page.getByRole("button", { name: "Save record", exact: true }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "already exists" }),

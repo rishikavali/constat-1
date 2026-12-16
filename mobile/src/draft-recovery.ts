@@ -54,6 +54,8 @@ async function matchesSubmission(api: MobileApi, draft: EntryDraft, record: Entr
     if (!value.trim() || !fromServer.trim()) return value.trim() === fromServer.trim();
     return field?.dataType === "number" ? Number.isFinite(Number(value)) && Number(value) === Number(fromServer) : value.trim() === fromServer;
   })) return false;
+  if (draft.labourZones && (!("labourZones" in record) ||
+      JSON.stringify(draft.labourZones) !== JSON.stringify(record.labourZones))) return false;
   if (!draft.attachments) return true;
   const savedAttachments = record.attachments ?? [];
   if (savedAttachments.length !== draft.attachments.length) return false;

@@ -2,6 +2,8 @@
 import { useEntryWindow, EntryWindowNotice } from "./entry-edit-window";
 import { businessDay } from "@/lib/entry-edit-window";
 import { labourRegisterColumns } from "./records";
+import { LabourZoneDetails, LabourZoneFields } from "./labour-zones";
+import { blankLabourZone, labourZoneDrafts, labourZoneTotal, parseLabourZoneDrafts } from "../../shared/labour-zones";
 import { machineRegisterColumns, machineTypeColumn } from "./machine-register-columns";
 import { machineRegisterValue, machineTypeField } from "@/lib/machine-register";
 import { useSiteMachineRecords } from "./use-site-machine-records";
@@ -18,6 +20,7 @@ import {
 } from "@/lib/default-tracking";
 import {
   compatibleDailyLabour,
+  usesDailyLabourCount,
   recordedMaterialStock,
   hasVersionedDependencies,
   effectiveEntryParameters,
@@ -99,10 +102,13 @@ export function VersionedTrackingPage({
     );
   const [editing, setEditing] = useState<VersionedTrackingEntry | "new" | null>(null);
   const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
-  const oldRecord = !!detailId && old.some(record => record.id === detailId);
+  const labourViewDate = id === "labour" ? searchParams.get("viewDate") : null;
+  const closeRecord = labourViewDate ? () => replaceRegisterQuery(params => params.delete("viewDate")) : closeDetail;
+  const oldRecord = old.some(record => detailId ? record.id === detailId :
+    labourViewDate && "date" in record && record.date === labourViewDate);
   const compactTarget = compactTrackingIds.has(id);
   const dated = datedTrackingIds.has(id);
-  const view = entries.find(entry => entry.id === detailId && (!dated || !minimumDate || entry.date >= minimumDate));
+  const view = entries.find(entry => (detailId ? entry.id === detailId : labourViewDate === entry.date && compatibleDailyLabour(entry)) && (!dated || !minimumDate || entry.date >= minimumDate));
   const workforceRegister = id === "labour";
   const workforceTableStyle = workforceRegister ? " work-value-table workforce-register-table labour-register-table" : "";
   const machineryTableStyle = id === "machinery" ? " machinery-records-table machinery-register-table work-value-table versioned-machinery-table"
@@ -116,7 +122,7 @@ export function VersionedTrackingPage({
     .toSorted((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
   // The day sheet and individual view combine standard and configured marks.
   if (id === "attendance" && (searchParams.get("employeeId") || searchParams.get("viewDate"))) return legacy;
-  if (oldRecord && detailParam !== "entry") return legacy;
+  if (oldRecord && (detailParam !== "entry" || labourViewDate)) return legacy;
   if (
     !flexibleTemplate(config) &&
     !entries.length &&
@@ -268,7 +274,7 @@ export function VersionedTrackingPage({
           title={detailTitle || view.definition.name}
           description={null}
           className={isMaterialMetric(id) ? "material-detail-modal" : undefined}
-          onClose={closeDetail}
+          onClose={closeRecord}
         >
           {isMaterialMetric(id) ? <MaterialRecordDetails
             date={view.values.date || view.date}
@@ -289,7 +295,8 @@ export function VersionedTrackingPage({
             </>}
             {id === "machinery" && <div><dt>{machineTypeField.title}</dt><dd>{machineRegisterValue(view.values, "type")}</dd></div>}
             {totalDieselCost !== null && <div><dt>Total cost</dt><dd>{money(totalDieselCost)}</dd></div>}
-            {view.definition.parameters.filter(p => !(id === "issues" && p.id === "severity")
+            {id === "labour" && compatibleDailyLabour(view) && <LabourZoneDetails count={Number(view.values.count)} zones={view.labourZones} />}
+            {view.definition.parameters.filter(p => !(id === "issues" && p.id === "severity") && !(p.id === "count" && compatibleDailyLabour(view))
               && !(id === "diesel" && p.id === "machineId") && !(id === "machinery" && p.id === "type")).map(p => {
               const value = view.values[p.id];
               const attachment = (id === "diesel" && ["photo", "billPhoto"].includes(p.id)) ||
@@ -310,8 +317,8 @@ export function VersionedTrackingPage({
               </div>;
             })}
           </dl>}
-          <RecordViewActions record={view} onClose={closeDetail}
-            onEdit={writable ? () => { setEditing(view); closeDetail(); } : undefined} />
+          <RecordViewActions record={view} onClose={closeRecord}
+            onEdit={writable ? () => { setEditing(view); closeRecord(); } : undefined} />
         </Modal>
       )}
     </div>
@@ -360,6 +367,9 @@ export function VersionedEntryForm({
     [saving, setSaving] = useState(false),
     [busyCount, setBusyCount] = useState(0),
     [entryId] = useState(() => record?.id ?? newId());
+  const useZones = id === "labour" && usesDailyLabourCount(definition);
+  const [initialZones] = useState(() => record ? labourZoneDrafts(record.labourZones) : [blankLabourZone]);
+  const [zones, setZones] = useState(initialZones);
   const submitting = useRef(false);
   const workDate = definition.parameters.some(p => p.id === "date" && p.dataType === "date") && values.date
     ? values.date : record?.date ?? initialDate ?? businessDay();
@@ -412,6 +422,7 @@ export function VersionedEntryForm({
     return null;
   };
   const entryParameters = effectiveEntryParameters(definition, values).filter(p =>
+    (!useZones || p.id !== "count") &&
     (id !== "diesel" || !["photo", "billPhoto", "notes"].includes(p.id)) &&
     !(employeeType && p.id === "employeeType" && p.dataType === "text" && values.employeeType));
   const fieldError = error instanceof FieldValidationError && entryParameters.some(field => field.id === error.fieldId) ? error : undefined;
@@ -425,7 +436,9 @@ export function VersionedEntryForm({
     setError(null);
     try {
       window.check(workDate);
-      validateVersionedValues(definition, values);
+      const labourZones = useZones && zones.length ? parseLabourZoneDrafts(zones) : undefined;
+      const nextValues = labourZones ? { ...values, count: String(labourZoneTotal(labourZones)) } : values;
+      validateVersionedValues(definition, nextValues);
       const stamp = new Date().toISOString();
       await saveOperationalRecord("defaultTrackingEntries", {
         id: entryId,
@@ -433,7 +446,8 @@ export function VersionedEntryForm({
         metricId: id,
         meterUnit: id === "diesel" ? meterUnit || undefined : undefined,
         definition,
-        values: versionedEntryPayload(definition, values, !record),
+        values: versionedEntryPayload(definition, nextValues, !record),
+        labourZones,
         date: workDate,
         createdAt: record?.createdAt ?? stamp,
         updatedAt: stamp,
@@ -456,7 +470,7 @@ export function VersionedEntryForm({
       open
       onClose={onClose}
       onBeforeClose={() => !submitting.current && busyCount === 0}
-      hasUnsavedChanges={fieldValuesChanged(values, initialValues)}
+      hasUnsavedChanges={fieldValuesChanged(values, initialValues) || (useZones && JSON.stringify(zones) !== JSON.stringify(initialZones))}
       title={title ?? (id === "diesel" ? record ? "Edit diesel entry" : "Record diesel" : `${record ? "Edit" : "Add"} ${definition.name}`)}
       description={id === "diesel" || id === "machinery" ? "* Required" : record ? "This record keeps its original fields and units." : "Saved changes apply only to this site."}
       className={materialLayout ? "compact-entry-modal material-entry-modal" : compactTarget ? `compact-entry-modal${id === "diesel" || id === "machinery" ? " machinery-entry-modal" : ""}` : undefined}
@@ -483,6 +497,7 @@ export function VersionedEntryForm({
               : materialLayout ? { type: "Transaction type" } : undefined}
             afterField={afterField}
           />
+          {useZones && <LabourZoneFields zones={zones} change={setZones} savedCount={Number(record?.values.count ?? 0)} />}
         </fieldset>
         {id === "diesel" && <div className="machinery-form-result" aria-live="polite">
           <div><strong>Total amount</strong>{dieselTotal !== null && <small>{number(Number(values.litres))} L × ₹{number(Number(values.costPerLitre))}/L</small>}</div>

@@ -265,7 +265,8 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     if (detail?.kind === "records") {
       if (detail.entry) {
         const { id, metric, editing, date, draft } = detail.entry;
-        updateRoute(section, { ...route, detail: section === "on-site" && metric === "daily-work-notes" && (!editing || !id) ? null : {
+        const backToSite = section === "on-site" && (metric === "daily-work-notes" || metric === "labour") && (!editing || !id);
+        updateRoute(section, { ...route, detail: backToSite ? null : {
           ...detail, entry: editing && id ? { id, metric, date: draft?.baseDate ?? date, editing: false } : undefined,
         } });
         return;
@@ -355,11 +356,12 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
       openAttendanceDay={register.metric === "attendance" && !register.fromAttendance ? date => {
         updateRoute(tab, { ...route, attendanceHistory: register, detail: { kind: "attendance", date, startRecording: true } });
       } : undefined}
-      onGuard={setGuards[tab]} store={drafts} open={entry => setRecord({ ...register, entry, chooseWorkItem: undefined, openDayRecord: undefined })}
+      onGuard={setGuards[tab]} store={drafts} open={entry => setRecord({ ...register, entry, chooseWorkItem: undefined })}
       back={back} leave={navigate} onSaved={(id, date, metric, another) => {
         rereadRegister(register.metric);
         const chooseWorkItem = another && register.metric === "work-log" ? "another" as const : undefined;
         setRecord({ ...register, chooseWorkItem, nextWorkDay: chooseWorkItem ? date : undefined,
+          openDayRecord: tab === "on-site" && register.metric === "labour" ? true : register.openDayRecord,
           entry: chooseWorkItem ? undefined : another ? { metric, date, editing: true, afterSave: id, movement: register.entry?.movement }
             : { id, date, metric, editing: false, saved: true } });
       }} />;
@@ -374,8 +376,9 @@ function SiteShell({ api, workspace, site, chooseSite, appearance, setAppearance
     const attendanceDay = attendance?.date ?? day;
     const register = detail?.kind === "records" && !configured ? detail : attendanceHistory;
     const machinery = detail?.kind === "machinery-usage" || detail?.kind === "diesel" ? detail : undefined;
+    const labourOverlay = tab === "on-site" && register?.metric === "labour" && register.openDayRecord && register.entry && !register.entry.editing;
     return <ScreenLayer key={tab} hidden={!visible}><SiteContentReady.Provider value={visible}>
-      <ScreenLayer hidden={!!detail}>
+      <ScreenLayer hidden={!!detail} keepVisible={!!labourOverlay}>
         {tab === "on-site" ? site ? <OnSite
           drafts={<DraftNotices api={api} sites={workspace.sites} store={drafts} open={resume} active={visible && onSite}
             currentSiteId={site.id} accessRevision={access.revision} findSites={findDraftSites} refresh={refreshDrafts + refreshDaily} />}

@@ -1,3 +1,4 @@
+import type { LabourZoneDraft, LabourZones } from "../../shared/labour-zones";
 import type { AttachmentDraft, AttendanceDay, AttendanceInput, Definition, Mark } from "../shared/contracts";
 
 type DraftLocation = {
@@ -19,6 +20,8 @@ export type EntryDraft = DraftLocation & {
   machineUnit?: string;
   values: Record<string, string>;
   attachments?: AttachmentDraft[];
+  labourZones?: LabourZones;
+  labourZoneDrafts?: LabourZoneDraft[];
   submitted?: true;
 };
 

@@ -254,9 +254,9 @@ function MeterAdvisory({ opening, previous }: { opening: string; previous: Previ
 function PreviousMeterReading({ previous, onUseReading }: { previous: PreviousReading; onUseReading: (reading: string) => void }) {
   if (!previous) return null;
   return <div className="machinery-meter-tools">
-    <p className="hint machinery-previous-reading">Previous closing: <strong>{number(previous.closing, 6)} {unitLabel(previous.unit)}</strong>
+    <p className="hint machinery-previous-reading">Previous: <strong>{number(previous.closing, 6)} {unitLabel(previous.unit)}</strong>
       {" · "}{displayDate(previous.date)}</p>
-    <Button type="button" variant="secondary" onClick={() => onUseReading(previous.closingText ?? String(previous.closing))}>Use previous closing</Button>
+    <button type="button" className="machinery-use-previous" onClick={() => onUseReading(previous.closingText ?? String(previous.closing))}>Use previous closing</button>
   </div>;
 }
 
@@ -400,8 +400,6 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
           <input ref={openingRef} type="number" min="0" step="any" inputMode="decimal" value={draft.opening}
             onChange={event => update({ opening: event.target.value, method: "Meter readings" })} /></Field>
           <PreviousMeterReading previous={previous} onUseReading={opening => update({ opening })} />
-          {draft.machineId && !duplicate && <MeterPhotoControl slot="openingPhoto" value={meterPhotos?.openingPhoto}
-            change={value => update({ meterPhotos: changeMeterPhoto(meterPhotos, "openingPhoto", value) })} preparing={setPreparing} />}
         </div>
         <div className="machinery-meter-field"><Field label={`Closing meter${draft.unit ? ` (${unitLabel(draft.unit)})` : ""}`} required
           error={errorFor("closing") ?? (invalidClosing ? "Closing meter must be greater than or equal to opening meter." : undefined)}>
@@ -462,8 +460,6 @@ function MachineryUsageBatch({ projectId, fleet, machineType, onClose }: {
           <div className="machinery-meter-field"><Field label={`Opening meter${unit}`}><input type="number" min="0" step="any" inputMode="decimal" value={draft.opening}
             onChange={event => change({ ...draft, opening: event.target.value })} /></Field>
             <PreviousMeterReading previous={previous} onUseReading={opening => change({ ...draft, opening })} />
-            <MeterPhotoControl slot="openingPhoto" value={draft.meterPhotos?.openingPhoto}
-              change={value => change({ ...draft, meterPhotos: changeMeterPhoto(draft.meterPhotos, "openingPhoto", value) })} preparing={setPreparing} />
           </div>
           <div className="machinery-meter-field"><Field label={`Closing meter${unit}`}><input type="number" min="0" step="any" inputMode="decimal" value={draft.closing}
             onChange={event => change({ ...draft, closing: event.target.value })} /></Field>

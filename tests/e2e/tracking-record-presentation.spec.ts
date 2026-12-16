@@ -129,7 +129,7 @@ test("Machine, Employee and Labour dialogs keep their actual inputs and validati
   await page.getByRole("button", { name: "Record labour count" }).first().click();
   dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("textbox", { name: "Date", exact: true })).toBeVisible();
-  await expect(dialog.getByRole("spinbutton", { name: "Labourers present *" })).toBeVisible();
+  await expect(dialog.getByLabel("Zone 1 labourers")).toBeVisible();
   await expect(dialog.getByRole("textbox", { name: "Notes" })).toBeVisible();
   await dialog.getByRole("button", { name: "Save record" }).click();
   await expect(dialog.getByRole("alert").first()).toBeVisible();

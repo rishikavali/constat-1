@@ -7,10 +7,11 @@ export function useReportEntryLink(projectId: string) {
   const params = useSearchParams();
   const router = useRouter();
   const date = params.get("record") === "new" ? reportLinkedDate(params, projectId) : null;
+  const destination = params.get("reportReturn");
   return {
     date,
-    returnToDashboard: date && params.get("reportReturn") === "dashboard"
-      ? () => router.replace(dashboardReportHref(projectId, date)) : undefined,
+    returnToDashboard: date && (destination === "dashboard" || destination === "on-site")
+      ? () => router.replace(dashboardReportHref(projectId, date, destination === "on-site" ? "/on-site" : "/dashboard")) : undefined,
     dismiss: () => {
       if (!date) return;
       const url = new URL(window.location.href);

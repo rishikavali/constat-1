@@ -2431,6 +2431,7 @@ body:has(.tracking-shell) .daily-batch-modal .record-form > .form-actions { posi
 .machinery-meter-field { min-width: 0; }
 .machinery-meter-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-block: 6px; }
 .machinery-meter-tools .machinery-previous-reading { margin: 0; }
+.machinery-use-previous { min-height: 32px; padding: 0; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: .875rem; text-decoration: underline; cursor: pointer; }
 .machinery-meter-photo { margin-top: 8px; }
 .machinery-meter-photo > summary { cursor: pointer; color: var(--muted); }
 .machinery-meter-photo > .upload-box { margin-block: 8px; }
@@ -2481,3 +2482,13 @@ body:has(.tracking-shell) .daily-batch-modal .record-form > .form-actions { posi
   .register-toolbar-search { flex-basis: 64px; }
   .register-toolbar-actions { gap: 5px; }
 }
+
+.labour-zone-fields { display: grid; gap: 12px; }
+.labour-zone-header, .labour-zone-total { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.labour-zone-header h3 { margin: 0; }
+.labour-zone-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5rem, .34fr) auto; gap: 8px; align-items: end; border-top: 1px solid var(--border); padding-top: 10px; }
+.labour-zone-row > .btn { min-height: 40px; }
+.labour-zone-total { padding-block: 10px; border-top: 1px solid var(--border); }
+.labour-zone-total output { font-weight: 600; font-variant-numeric: tabular-nums; }
+.labour-zone-detail dt { overflow-wrap: anywhere; }
+.labour-zone-detail small { display: block; color: var(--muted); }

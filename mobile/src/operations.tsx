@@ -41,7 +41,7 @@ function DailySection({ title, icon: Icon, action, children }: { title: string; 
 
 const quantity = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
 
-function WorkforceCounts({ workforce }: { workforce: NonNullable<DailyActivity["workforce"]> }) {
+function WorkforceCounts({ workforce, openLabour }: { workforce: NonNullable<DailyActivity["workforce"]>; openLabour: () => void }) {
   const color = useTheme();
   const { fontScale, width } = useWindowDimensions();
   const stacked = fontScale >= 1.55 || (width < 360 && fontScale >= 1.3);
@@ -53,17 +53,22 @@ function WorkforceCounts({ workforce }: { workforce: NonNullable<DailyActivity["
     ...(workforce.labour === undefined ? [] : [{ label: "Labourers", value: workforce.labour }]),
   ];
   return <View style={{ flexDirection: stacked ? "column" : "row" }}>
-    {counts.map(({ label, value }, index) => <View key={label} accessible accessibilityLabel={`${label}, ${value == null ? "not recorded" : quantity.format(value)}`} style={[stacked
+    {counts.map(({ label, value }, index) => {
+      const link = label === "Labourers" && value != null;
+      const Cell = link ? Pressable : View;
+      return <Cell key={label} accessible accessibilityLabel={`${label}, ${value == null ? "not recorded" : quantity.format(value)}`}
+        {...(link && { accessibilityRole: "button" as const, onPress: openLabour, testID: "on-site-labour-total" })} style={[stacked
       ? [ui.between, { flexDirection: "row-reverse" }] : { flex: 1, alignItems: "center" }, {
       minWidth: 0, gap: 3, paddingHorizontal: 4, paddingVertical: 4,
       ...(!stacked && index > 0 ? { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: color.line } : {}),
     }]}>
-      <Text style={[font.semibold, font.tabular, { fontSize: stacked ? 20 : 24, lineHeight: stacked ? 26 : 30,
-        color: value == null ? color.muted : color.text }]}>
-        {value == null ? "—" : quantity.format(value)}
-      </Text>
+      <View style={[ui.row, { gap: 3 }]}>
+        <Text style={[font.semibold, font.tabular, { fontSize: stacked ? 20 : 24, lineHeight: stacked ? 26 : 30,
+          color: value == null ? color.muted : color.text }]}>{value == null ? "—" : quantity.format(value)}</Text>
+        {link && <ChevronRight aria-hidden size={13} color={color.muted} />}
+      </View>
       <Text style={[ui.small, { color: color.muted, textAlign: "center", fontSize: 11, lineHeight: 15 }]}>{label}</Text>
-    </View>)}
+    </Cell>})}
   </View>;
 }
 
@@ -93,7 +98,7 @@ export function OnSite({ api, site, today, day, result, selectDay, openAttendanc
     <ReadFailure {...result} />
     {report && <>
       {workforce && <DailySection title="Workforce attendance" icon={Users}>
-        <WorkforceCounts workforce={workforce} />
+        <WorkforceCounts workforce={workforce} openLabour={openLabour} />
         {(showAttendance || showLabour) && <View style={[ui.wrap, ui.rule, { borderColor: color.line, paddingTop: 2, columnGap: 8, rowGap: 0 }]}>
           {showAttendance && <View style={styles.workforceAction}>
             <Button testID="on-site-attendance" label={markAttendance ? "Mark attendance" : "View attendance"}

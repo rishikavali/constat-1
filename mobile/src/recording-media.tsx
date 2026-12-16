@@ -276,6 +276,17 @@ export function AttachmentEditor({ api, basePath, bill, slot, label, required, a
       </View>
       {photoControls}
       {!!error && <Copy tone="error">{error}</Copy>}
+    </View> : slot === "closingPhoto" && !slotPhoto ? <View ref={field.attachAnchor} collapsable={false}
+      style={[ui.rule, { borderColor: color.line, paddingTop: 8 }]}>
+      <Pressable ref={field.attachControl} testID="choose-closingPhoto" accessibilityRole="button"
+        accessibilityLabel="Add closing meter photo" accessibilityState={{ disabled, busy: preparing }} disabled={disabled} onPress={choose}
+        style={({ pressed }) => [ui.row, { minHeight: 44, gap: 8, opacity: disabled || pressed ? 0.55 : 1 }]}>
+        <Camera aria-hidden size={18} color={color.muted} />
+        <View style={ui.fill}><FieldLabel>{title}</FieldLabel><Copy tone="muted" small>Optional</Copy></View>
+        <Copy small>{preparing ? "Preparing…" : "Add photo"}</Copy>
+        <ChevronRight aria-hidden size={15} color={color.muted} />
+      </Pressable>
+      {!!error && <Copy tone="error">{error}</Copy>}
     </View> : slot ? <View ref={field.attachAnchor} collapsable={false} style={ui.fill} accessibilityLiveRegion="polite" accessibilityState={{ busy: preparing }}>
       <Group style={{ flex: 1, padding: 8, borderRadius: 12, gap: 6 }}>
         {slotPhoto ? <Pressable testID={"attachment-draft-preview-" + slot} accessibilityRole="button" accessibilityLabel={"Preview " + title}

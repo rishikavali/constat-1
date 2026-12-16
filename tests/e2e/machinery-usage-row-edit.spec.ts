@@ -134,7 +134,8 @@ test("machinery batch keeps each machine's meter photos and calculates usage ind
   await truck.getByRole("spinbutton", { name: /Opening meter/ }).fill("200");
   await truck.getByRole("spinbutton", { name: /Closing meter/ }).fill("205");
 
-  const photos = await page.evaluate(() => ["red", "blue", "green"].map(color => {
+  await expect(batch.getByLabel("Opening meter photo", { exact: true })).toHaveCount(0);
+  const photos = await page.evaluate(() => ["blue", "green"].map(color => {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 32;
     const context = canvas.getContext("2d")!;
@@ -142,7 +143,7 @@ test("machinery batch keeps each machine's meter photos and calculates usage ind
     context.fillRect(0, 0, 32, 32);
     return canvas.toDataURL("image/png").split(",")[1];
   }));
-  for (const [row, label, index] of [[excavator, "Opening meter photo", 0], [excavator, "Closing meter photo", 1], [truck, "Closing meter photo", 2]] as const) {
+  for (const [row, label, index] of [[excavator, "Closing meter photo", 0], [truck, "Closing meter photo", 1]] as const) {
     await row.locator("summary").filter({ hasText: label }).click();
     await row.getByLabel(label, { exact: true }).setInputFiles({ name: `meter-${index}.png`, mimeType: "image/png", buffer: Buffer.from(photos[index], "base64") });
     await expect(row.getByRole("img", { name: `${label} preview`, exact: true })).toBeVisible();
@@ -156,12 +157,11 @@ test("machinery batch keeps each machine's meter photos and calculates usage ind
   const detail = page.getByRole("dialog", { name: /Machinery Usage/ });
   const detailsTable = detail.getByRole("table");
   await expect(detailsTable.getByText("Unreported usage: 0.200001 h")).toBeVisible();
-  for (const label of ["Opening meter photo", "Closing meter photo"]) {
-    await detailsTable.getByRole("button", { name: label, exact: true }).click();
-    const photo = page.getByRole("dialog", { name: label, exact: true });
-    await expect(photo.getByRole("img")).toBeVisible();
-    await photo.getByRole("button", { name: "Close", exact: true }).last().click();
-  }
+  await expect(detailsTable.getByRole("button", { name: "Opening meter photo", exact: true })).toHaveCount(0);
+  await detailsTable.getByRole("button", { name: "Closing meter photo", exact: true }).click();
+  const photo = page.getByRole("dialog", { name: "Closing meter photo", exact: true });
+  await expect(photo.getByRole("img")).toBeVisible();
+  await photo.getByRole("button", { name: "Close", exact: true }).last().click();
   await detail.getByRole("button", { name: /Close/ }).last().click();
   await rows.filter({ hasText: "QA batch truck" }).getByRole("button", { name: /View QA batch truck/ }).click();
   await expect(detail.getByRole("button", { name: /Opening meter photo/ })).toHaveCount(0);

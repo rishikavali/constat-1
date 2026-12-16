@@ -1,3 +1,4 @@
+import { labourZonesSchema } from "../../shared/labour-zones-schema";
 import { z } from "zod";
 export const materials = [
   "Steel",
@@ -100,6 +101,7 @@ export const labourSchema = z.object({
   ...projectBase,
   date: daySchema,
   count: z.number().int("Enter a whole number.").min(0).max(100000),
+  labourZones: labourZonesSchema.optional(),
   notes: optional,
 });
 export const materialSchema = z

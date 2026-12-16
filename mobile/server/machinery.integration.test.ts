@@ -230,9 +230,10 @@ test("Machinery Usage and Diesel Log use the website's site data and permissions
     assert.equal((await put(north, diesel, corrected, coAdmin)).status, 403);
   });
 
-  await t.test("removing one meter photo keeps the other and prevents reopening the detached photo", async () => {
+  await t.test("removing a closing photo preserves the historical opening photo", async () => {
     const loaded = await form(north, usage, hourlyId);
-    const [removed, retained] = loaded.attachments!;
+    const retained = loaded.attachments!.find(photo => photo.slot === "openingPhoto")!;
+    const removed = loaded.attachments!.find(photo => photo.slot === "closingPhoto")!;
     const change = input(loaded, {});
     change.attachments = [retained];
     assert.equal((await put(north, usage, change)).status, 200);

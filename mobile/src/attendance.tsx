@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
+import { Keyboard, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { randomUUID } from "expo-crypto";
-import { Check, ChevronDown, ChevronRight, X } from "lucide-react-native";
+import { Check, MessageSquare, X } from "lucide-react-native";
 import type { AttendanceDay, AttendanceInput, AttendanceSave, AttendanceStatus, Mark, RegisterRow, Site } from "../shared/contracts";
 import { errorMessage, MobileApi, RequestError, useResource } from "./client";
 import { useLocalDraft, type FormGuard } from "./draft";
@@ -34,6 +34,8 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, leave, o
   onEditing: (editing: boolean) => void; registerBack: (action: (() => void) | null) => void; onSavedDay: () => void;
 }) {
   const color = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const stackMarks = width / fontScale < 350 || fontScale >= 1.35;
   const path = api.sitePath(site.id, "attendance", day);
   const resource = useResource<AttendanceDay>(api, path, refresh);
   const [search, setSearch] = useState("");
@@ -193,15 +195,26 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, leave, o
           const mark = markFor(row);
           const noteOpen = openNotes[row.employeeId] ?? !!restored?.marks[row.employeeId]?.notes;
           const statusError = validation?.field === fieldKey(row, "mark") ? validation.message : undefined;
-          return <View key={row.employeeId} style={[{ gap: 3, borderColor: color.line, paddingVertical: 11 }, index > 0 && ui.rule]}>
+          return <View key={row.employeeId} style={[{ gap: 5, borderColor: color.line, paddingVertical: 7 }, index > 0 && ui.rule]}>
             <EntryControl id={fieldKey(row, "mark")}>{({ attachAnchor, attachControl }) => <View ref={attachAnchor} collapsable={false} style={ui.stack}>
-              <View style={[ui.wrap, { justifyContent: "space-between", gap: 6 }]}>
-                <View style={{ minWidth: 95, flex: 1, gap: 1 }}>
-                  <Text style={[ui.copy, font.semibold, { color: color.text }]}>{row.name}</Text>
-                  {(row.designation || row.category) && <Copy tone="muted" small>{row.designation || row.category}</Copy>}
+              <View testID={"attendance-row-" + row.employeeId} style={{ flexDirection: stackMarks ? "column" : "row",
+                alignItems: stackMarks ? "stretch" : "center", gap: 5 }}>
+                <View style={[ui.row, { minWidth: 0, flex: stackMarks ? undefined : 1, gap: 1 }]}>
+                  <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+                    <Text style={[ui.copy, font.semibold, { color: color.text }]}>{row.name}</Text>
+                    {(row.designation || row.category) && <Copy tone="muted" small>{row.designation || row.category}</Copy>}
+                  </View>
+                  <View style={{ opacity: mark ? 1 : 0 }} accessibilityElementsHidden={!mark}
+                    importantForAccessibility={mark ? "auto" : "no-hide-descendants"}>
+                    <Button testID={"attendance-toggle-note-" + row.employeeId} kind="text" subdued compact icon={MessageSquare}
+                      accessibilityLabel={(noteOpen ? "Hide note for " : mark?.notes ? "Show note for " : "Add note for ") + row.name}
+                      expanded={noteOpen} disabled={!mark || busy}
+                      onPress={() => setOpenNotes(current => ({ ...current, [row.employeeId]: !noteOpen }))} />
+                  </View>
                 </View>
-                <View style={[ui.wrap, { gap: 5 }]}>
-                  {(["present", "absent"] as const).map(status => <Button key={status} compact
+                <View style={{ flexDirection: "row", alignItems: "stretch", gap: 5,
+                  width: stackMarks ? "100%" : 190 * fontScale }}>
+                  {(["present", "absent"] as const).map(status => <Button key={status} compact smallLabel flex reserveIcon
                     label={statusLabel(status)} accessibilityLabel={statusLabel(status) + " · " + row.name} attendance={status}
                     ref={status === "present" ? attachControl : undefined} invalid={!!statusError}
                     icon={mark?.status === status ? status === "present" ? Check : X : undefined}
@@ -212,11 +225,6 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, leave, o
               {statusError && <Copy tone="error" small>{statusError}</Copy>}
             </View>}</EntryControl>
             {mark && <>
-              <View style={{ alignSelf: "flex-start" }}>
-                <Button testID={"attendance-toggle-note-" + row.employeeId} kind="text" leading subdued compact
-                  label={noteOpen ? "Hide note" : mark.notes ? "Show note" : "Add note"} trailingIcon={noteOpen ? ChevronDown : ChevronRight}
-                  onPress={() => setOpenNotes(current => ({ ...current, [row.employeeId]: !noteOpen }))} disabled={busy} />
-              </View>
               {noteOpen && <EntryControl id={fieldKey(row, "notes")}>{({ attachAnchor, attachControl, onFocus, onBlur }) => <View ref={attachAnchor}
                 collapsable={false} style={ui.stack}>
                 <FieldLabel>Notes</FieldLabel>

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Keyboard, Text, View, useWindowDimensions } from "react-native";
+import { Keyboard, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { blankLabourZone, labourDescriptionLimit, labourZoneDrafts, labourZoneLimit, labourZoneTotal, parseLabourZoneDrafts,
+  type LabourZoneDraft } from "../../shared/labour-zones";
 import { randomUUID } from "expo-crypto";
-import { ChevronRight, FileText, Lock, Minus, Plus } from "lucide-react-native";
+import { ChevronRight, FileText, Lock, Minus, Plus, Trash2 } from "lucide-react-native";
 import type { AttachmentDraft, EntryForm, EntryLink, EntrySave, Field, HistoryRange, MaterialMovement, RecordRow, RecordsDay, Site } from "../shared/contracts";
 import { errorMessage, MobileApi, useResource } from "./client";
 import { EntryDate, formatDay, HistoryFilter } from "./dates";
@@ -20,7 +22,7 @@ import { OperationDetails, operationFieldOrder, OperationFields, storeIcon, Stor
 import { trackingRegisterIcon } from "./tracking-icons";
 import { font } from "./typography";
 import { diaryIcon, DiaryRecordDetails, WorkItemCard, workItemIcon, WorkRecordDetails } from "./work-log";
-import { Button, Copy, Failure, FormActions, Group, Loading, Notice, Page, ReadFailure, ScreenLayer, Sheet, Title, ui, useTheme } from "./ui";
+import { Button, Copy, Failure, FieldLabel, FormActions, Group, Loading, Notice, Page, ReadFailure, ScreenLayer, Sheet, Title, ui, useTheme } from "./ui";
 
 const number = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });
 const expenseMoney = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
@@ -49,8 +51,8 @@ export function Recording(props: Props) {
   const showingInventory = hasInventory && inventory;
   const tabs = hasInventory && <StoresTabs inventory={inventory} change={setInventory} />;
   return <View style={ui.fill}>
-    <ScreenLayer hidden={!!entry && !labourDetail || showingInventory} keepVisible={entry?.editing}>
-      <Register {...props} range={range} setRange={setRange} visible={(!entry || labourDetail) && !showingInventory && !props.suspended} search={search} setSearch={setSearch} controls={tabs} />
+    <ScreenLayer hidden={!!entry && (!labourDetail || !!props.openDayRecord) || showingInventory} keepVisible={entry?.editing}>
+      <Register {...props} openDayRecord={props.openDayRecord && !entry} range={range} setRange={setRange} visible={(!entry || labourDetail) && !showingInventory && !props.suspended} search={search} setSearch={setSearch} controls={tabs} />
     </ScreenLayer>
     {showingInventory && <ReferenceList api={props.api} site={props.site}
       metric={{ id: "stores", name: props.label ?? "Stores" }} controls={tabs} refresh={props.refresh} />}
@@ -257,15 +259,16 @@ function Entry(props: Props & { entry: RecordingEntry }) {
     return <Sheet title={labourTitle(form.label)} closeID="record-detail-close" close={props.back} visible={!props.suspended}
       context={<Copy small tone="muted">{formatDay(form.date)}</Copy>}>
       <Group style={{ borderRadius: 13, paddingHorizontal: 12, paddingTop: 10 }}>
-        {count && <View style={{ gap: 2, paddingBottom: 10 }}>
-          <Copy small tone="muted">{count.field.name}</Copy>
-          <View style={[ui.wrap, { alignItems: "baseline" }]}>
-            <Text testID="entry-detail-count" selectable style={[font.bold, font.tabular, { color: color.text, fontSize: 34, lineHeight: 40 }]}>
-              {formatPeople(count.value)}
-            </Text>
-            <Copy tone="muted">people</Copy>
-          </View>
+        {count && <View style={[ui.between, { gap: 12, paddingBottom: 10 }]}>
+          <FieldLabel>Total labourers</FieldLabel>
+          <Text testID="entry-detail-count" selectable style={[font.bold, font.tabular, { color: color.text, fontSize: 26, lineHeight: 32 }]}>
+            {formatPeople(count.value)}
+          </Text>
         </View>}
+        {form.labourZones?.map((zone, index) => <View key={index} style={[ui.rule, ui.between, { borderColor: color.line, paddingVertical: 8, gap: 12 }]}>
+          <View style={ui.fill}><Copy>{zone.description}</Copy><Copy small tone="muted">Zone {index + 1}</Copy></View>
+          <Copy>{formatPeople(String(zone.count))} {zone.count === 1 ? "person" : "people"}</Copy>
+        </View>)}
         {details.map(({ field, value }, index) => <DetailLine key={field.id} label={field.name} value={displayField(field, value)}
           testID={"entry-detail-" + field.id} numeric={field.dataType === "number"} last={index === details.length - 1} />)}
       </Group>
@@ -348,10 +351,15 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
     form.definition.fields.find(field => field.id === "type")?.options?.some(option => option.id === movement)
     ? { ...form.values, type: movement } : form.values;
   const [values, setValues] = useState(() => entry.draft?.values ?? initialValues);
+  const usesZones = form.labourZones !== undefined;
+  const [initialZones] = useState(() => entry.id ? labourZoneDrafts(form.labourZones) :
+    [{ ...blankLabourZone, count: entry.draft?.values.count ?? "" }]);
+  const [zones, setZones] = useState(entry.draft?.labourZoneDrafts ?? initialZones);
+  const zonesDirty = usesZones && JSON.stringify(zones) !== JSON.stringify(initialZones);
   const [attachments, setAttachments] = useState<AttachmentDraft[]>(entry.draft?.attachments ?? form.attachments);
   const [preparing, setPreparing] = useState(false);
   const preparingNow = useRef(false);
-  const dirty = date !== form.date || Object.entries(values).some(([id, value]) => value !== initialValues[id]) ||
+  const dirty = zonesDirty || date !== form.date || Object.entries(values).some(([id, value]) => value !== initialValues[id]) ||
     attachments.length !== form.attachments.length || attachments.some((item, index) =>
       item.base64 || item.id !== form.attachments[index]?.id || item.caption !== form.attachments[index]?.caption);
   const snapshot = useMemo<EntryDraft>(() => ({
@@ -359,7 +367,8 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
     date, baseDate: entry.draft?.baseDate ?? form.date, id: entry.draft?.id ?? form.id,
     revision: form.revision, version: form.definition.version, template: entryTemplate(form),
     values, attachments: form.attachmentMode ? attachments : undefined, submitted: entry.draft?.submitted,
-  }), [attachments, date, entry.draft, entry.metric, form, key, metric, site.id, values]);
+    ...(usesZones && { labourZoneDrafts: zones, labourZones: entry.draft?.labourZones }),
+  }), [attachments, date, entry.draft, entry.metric, form, key, metric, site.id, usesZones, values, zones]);
   const recovery = useLocalDraft(store, snapshot, dirty);
   const guarded = dirty || !!recovery.pending;
   const submission = useDraftSave(guarded, onGuard, preparing, recovery.actions);
@@ -386,10 +395,13 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
   function save(another: boolean) {
     if (preparingNow.current) return;
     void submission.save(async () => {
-      const body: EntrySave = { id: snapshot.id, revision: snapshot.revision, version: snapshot.version, values,
+      const labourZones = usesZones && zones.length ? parseLabourZoneDrafts(zones) : undefined;
+      const submittedValues = labourZones ? { ...values, count: String(labourZoneTotal(labourZones)) } : values;
+      const body: EntrySave = { id: snapshot.id, revision: snapshot.revision, version: snapshot.version, values: submittedValues, labourZones,
         ...(form.attachmentMode ? { attachments } : {}) };
-      const result = await recovery.commit({ ...snapshot, submitted: true }, () =>
-        recovery.pending || entry.draft ? recoverEntry(api, { ...snapshot, submitted: recovery.pending }) : Promise.resolve(undefined),
+      const submitted = { ...snapshot, values: submittedValues, labourZones };
+      const result = await recovery.commit({ ...submitted, submitted: true }, () =>
+        recovery.pending || entry.draft ? recoverEntry(api, { ...submitted, submitted: recovery.pending }) : Promise.resolve(undefined),
       () => api.request<SaveResult>(draftEntryPath(api, snapshot, date), { method: "PUT", body }));
       Keyboard.dismiss();
       onGuard(false, false);
@@ -483,7 +495,12 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
       : diary ? "Save note" : stores ? "Save usage" : issue ? "Save issue" : "Save entry"}
     busy={saving} disabled={preparing || changedDiaryDay.loading || !!existingDiary} draft={recovery} dirty={dirty} error={error?.message} errorShownAtField={localError} />}>
     {entry.afterSave && <SavedFeedback />}
-    {materialLayout ? <>
+    {usesZones ? <>
+      <Group style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 13 }}>{dateInput}</Group>
+      <LabourZonesEditor zones={zones} count={Number(values.count || 0)} disabled={disabled}
+        change={next => { setZones(next); setError(undefined); }} />
+      {visible.filter(field => field.id !== "count").map(renderField)}
+    </> : materialLayout ? <>
       <MaterialFields date={dateInput} layout={materialLayout} render={renderField} stock={consumed ? form.stock : undefined} />
       {media}
     </> : operationFields ? <>
@@ -522,4 +539,50 @@ function Editor({ api, site, today, metric, form, entry, onGuard, onSaved, back,
       </Group>
     </>}
   </EntryPage>;
+}
+
+
+function LabourZonesEditor({ zones, count, disabled, change }: {
+  zones: LabourZoneDraft[]; count: number; disabled: boolean; change: (next: LabourZoneDraft[]) => void;
+}) {
+  const color = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = width / fontScale < 300;
+  const update = (index: number, patch: Partial<LabourZoneDraft>) =>
+    change(zones.map((zone, position) => index === position ? { ...zone, ...patch } : zone));
+  const inputStyle = [ui.input, { backgroundColor: color.surface, borderColor: color.frame, color: color.text }];
+  return <>
+    <Group style={{ padding: 12, borderRadius: 13, gap: 6 }}>
+      <View style={[ui.wrap, { justifyContent: "space-between" }]}>
+        <Title small>Zones</Title>
+        <Button testID="labour-add-zone" label="Add zone" icon={Plus} disabled={disabled || zones.length >= labourZoneLimit}
+          onPress={() => change([...zones, blankLabourZone])} />
+      </View>
+      {zones.map((zone, index) => <View key={index} style={[ui.rule, { borderColor: color.line, paddingVertical: 6, gap: 6 }]}>
+        <View style={[ui.between, { minHeight: 28 }]}>
+          <View style={[ui.row, ui.fill]}><FieldLabel>Zone {index + 1}</FieldLabel>
+            {zones.length > 1 && <Button testID={"labour-remove-zone-" + (index + 1)} kind="text" icon={Trash2}
+              accessibilityLabel={`Remove zone ${index + 1}`} disabled={disabled}
+              onPress={() => change(zones.filter((_, position) => position !== index))} />}
+          </View>
+          {!stacked && <View style={{ width: 96, alignItems: "center" }}><Copy tone="muted" small>Labourers</Copy></View>}
+        </View>
+        <View style={{ flexDirection: stacked ? "column" : "row", alignItems: "stretch", gap: 8 }}>
+          <TextInput testID={"labour-zone-description-" + (index + 1)} accessibilityLabel={`Zone ${index + 1} description, required`}
+            style={[inputStyle, !stacked && ui.fill]} placeholder="Description" placeholderTextColor={color.muted} value={zone.description}
+            editable={!disabled} maxLength={labourDescriptionLimit} onChangeText={description => update(index, { description })} />
+          <TextInput testID={"labour-zone-count-" + (index + 1)} accessibilityLabel={`Zone ${index + 1} labourers, required`}
+            style={[inputStyle, { textAlign: "center", width: stacked ? undefined : 96 }]} placeholder="Labourers"
+            placeholderTextColor={color.muted} keyboardType="number-pad" value={zone.count} editable={!disabled}
+            onChangeText={value => update(index, { count: value })} />
+        </View>
+      </View>)}
+    </Group>
+    <Group style={[ui.between, { padding: 12, borderRadius: 13, gap: 12 }]}>
+      <FieldLabel>Total labourers</FieldLabel>
+      <Text testID="labour-zone-total" accessibilityLiveRegion="polite" style={[font.semibold, font.tabular, { color: color.text, fontSize: 24 }]}>
+        {formatPeople(String(zones.length ? labourZoneTotal(zones) : count))}
+      </Text>
+    </Group>
+  </>;
 }

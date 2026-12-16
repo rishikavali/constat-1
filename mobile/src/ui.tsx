@@ -138,12 +138,12 @@ export function Group({ children, style, raised = false }: { children: ReactNode
 
 export function Button({
   label, onPress, kind = "secondary", disabled = false, selected, accessibilityLabel, flex = false,
-  icon: Icon, trailingIcon: TrailingIcon, leading = false, subdued = false, compact = false, smallLabel = false, labelMinWidth, testID, ref, invalid, attendance, pill, expanded, segment, destructive,
+  icon: Icon, trailingIcon: TrailingIcon, leading = false, subdued = false, compact = false, smallLabel = false, labelMinWidth, reserveIcon, testID, ref, invalid, attendance, pill, expanded, segment, destructive,
 }: {
   label?: string; onPress: () => void; kind?: "primary" | "secondary" | "text"; disabled?: boolean;
   selected?: boolean; accessibilityLabel?: string; flex?: boolean; icon?: LucideIcon; trailingIcon?: LucideIcon;
   leading?: boolean; subdued?: boolean; compact?: boolean; smallLabel?: boolean; testID?: string; ref?: Ref<ComponentRef<typeof View>>; invalid?: boolean;
-  attendance?: "present" | "absent"; labelMinWidth?: number; pill?: boolean; expanded?: boolean; segment?: boolean; destructive?: boolean;
+  attendance?: "present" | "absent"; labelMinWidth?: number; reserveIcon?: boolean; pill?: boolean; expanded?: boolean; segment?: boolean; destructive?: boolean;
 }) {
   const color = useTheme();
   const [focused, setFocused] = useState(false);
@@ -162,7 +162,7 @@ export function Button({
       borderColor: invalid ? color.error : focused ? color.focus : mark?.border ?? (filled ? fill : kind === "text" && !(segment && selected) ? "transparent" : color.frame),
       opacity: disabled ? 0.52 : pressed && filled ? 0.82 : 1,
     }]}>
-    {Icon && <Icon size={label ? 18 : 19} strokeWidth={1.85} color={ink} />}
+    {Icon ? <Icon size={label ? 18 : 19} strokeWidth={1.85} color={ink} /> : reserveIcon && <View style={{ width: 18 }} /> }
     {label !== undefined && <Text textBreakStrategy={labelMinWidth ? "simple" : undefined} style={[smallLabel ? ui.small : ui.label, !leading && font.semibold, {
       color: ink, flexShrink: 1, flexGrow: leading && TrailingIcon ? 1 : 0,
       textAlign: leading ? "left" : "center", minWidth: labelMinWidth,

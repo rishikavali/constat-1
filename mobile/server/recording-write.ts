@@ -1,3 +1,4 @@
+import { labourZoneTotal, type LabourZones } from "../../shared/labour-zones";
 import { customMaterialStock, validateCustomMaterialStock } from "@/lib/custom-material";
 import { customMetricSnapshot, customTrackingEntrySchema, validateMetricEntry, validateTrackingField } from "@/lib/custom-tracking";
 import { defaultExtraParameters, validateDefaultValues } from "@/lib/default-tracking";
@@ -40,12 +41,15 @@ function checkMaterial(values: Record<string, string>) {
 }
 
 export function prepareRecord(scope: RecordingScope, context: SiteContext, kind: Stored["kind"], id: string, date: string,
-  changes: Record<string, string>, previous: Stored | undefined, attachments: { id: string; path: string; caption: string }[]): Stored {
+  changes: Record<string, string>, previous: Stored | undefined, attachments: { id: string; path: string; caption: string }[], zones?: LabourZones): Stored {
   const metric = scope.metric;
   const stamp = new Date().toISOString();
   const common = { id, projectId: context.site.id, date, createdAt: previous?.row.createdAt ?? stamp, updatedAt: stamp };
   const original = recordValues(scope, previous);
   const values = { ...original, ...changes };
+  const labourZones = metric === "labour" ? zones ??
+    (previous?.kind === "labour" || previous?.kind === "versioned" ? previous.row.labourZones : undefined) : undefined;
+  if (labourZones) values.count = String(labourZoneTotal(labourZones));
   if (hasMaterialMovement(scope, previous) && values.type === "Consumed") {
     for (const key of ["supplier", "reference", "vehicle"]) {
       if (original[key] === undefined) delete values[key];
@@ -81,6 +85,7 @@ export function prepareRecord(scope: RecordingScope, context: SiteContext, kind:
     return { kind, row: validated(versionedTrackingEntrySchema.safeParse({
       ...(previous?.kind === "versioned" ? previous.row : undefined),
       ...common, metricId: metric, definition: config, values: payload,
+      ...(labourZones && { labourZones }),
       ...(metric === "daily-work-notes" ? { diaryPhotos: attachments } : {}),
     })) };
   }
@@ -127,7 +132,7 @@ export function prepareRecord(scope: RecordingScope, context: SiteContext, kind:
     })) };
   }
   if (kind === "labour") {
-    return { kind, row: validated(schemas.labour.safeParse({ ...legacyBase, count: number("count"), notes: values.notes })) };
+    return { kind, row: validated(schemas.labour.safeParse({ ...legacyBase, count: number("count"), notes: values.notes, labourZones })) };
   }
   if (kind === "attendance") {
     return { kind, row: validated(schemas.attendance.safeParse({ ...legacyBase, status: values.status, notes: values.notes })) };

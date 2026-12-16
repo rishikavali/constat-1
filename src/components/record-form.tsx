@@ -37,6 +37,8 @@ import { MaterialStockPreview } from "./material-stock-preview";
 import { MaterialEntrySections } from "./material-entry-sections";
 import { fields, FormValues, type Config } from "./form-fields";
 import { toast } from "sonner";
+import { LabourZoneFields } from "./labour-zones";
+import { blankLabourZone, labourZoneDrafts, labourZoneTotal, parseLabourZoneDrafts } from "../../shared/labour-zones";
 export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>({
   collection,
   record,
@@ -90,6 +92,8 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
     initial.costPerLitre = dieselDisplayRate(record as DieselLog) ?? "";
     initial.amount = dieselAmount(record as DieselLog) ?? "";
   }
+  const [initialZones] = useState(() => record && "count" in record ? labourZoneDrafts(record.labourZones) : [blankLabourZone]);
+  const [zones, setZones] = useState(initialZones);
   const [id] = useState(() => record?.id ?? newId());
   function payload(values: FormValues) {
     const stamp = new Date().toISOString();
@@ -102,6 +106,10 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
       companyId,
       ...(defaultMetricForRecord(collection,values)?{trackingValues}:{}),
     };
+    if (collection === "labour" && zones.length) {
+      data.labourZones = parseLabourZoneDrafts(zones);
+      data.count = labourZoneTotal(zones);
+    }
     if (collection === "projects") {
       const previous = record as Project | undefined;
       Object.assign(data, projectEntryPayload(data, previous), {
@@ -361,7 +369,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
   };
   const content = (
     <Modal open onClose={onClose} onBeforeClose={() => !submitting.current && busyCount === 0}
-      hasUnsavedChanges={isDirty || fieldValuesChanged(trackingValues, initialTrackingValues)} title={collection === "diesel" ? record ? "Edit diesel" : "Record diesel" : collection === "machines" ? record ? "Edit machine" : "Add machine" : title} description={collection === "diesel" || collection === "machines" ? "* Required" : compactEntry ? "Required fields are marked with an asterisk." : undefined} className={collection === "transactions" ? "compact-entry-modal material-entry-modal" : compactEntry ? `compact-entry-modal${collection === "diesel" || collection === "machines" ? " machinery-entry-modal" : ""}` : undefined}>
+      hasUnsavedChanges={isDirty || (collection === "labour" && JSON.stringify(zones) !== JSON.stringify(initialZones)) || fieldValuesChanged(trackingValues, initialTrackingValues)} title={collection === "diesel" ? record ? "Edit diesel" : "Record diesel" : collection === "machines" ? record ? "Edit machine" : "Add machine" : title} description={collection === "diesel" || collection === "machines" ? "* Required" : compactEntry ? "Required fields are marked with an asterisk." : undefined} className={collection === "transactions" ? "compact-entry-modal material-entry-modal" : compactEntry ? `compact-entry-modal${collection === "diesel" || collection === "machines" ? " machinery-entry-modal" : ""}` : undefined}>
       <form className={`record-form${compactEntry ? ` compact-entry-form compact-entry-form--${collection}` : ""}${collection === "diesel" || collection === "machines" ? " machinery-entry-form" : ""}${collection === "transactions" && values.type === "Consumed" ? " compact-entry-form--consumed" : ""}`} onSubmit={submit} noValidate>
         {entryNotice && <p className="hint" role="status">{entryNotice}</p>}
         <fieldset className={`form-fields entry-window-fields${compactEntry ? " compact-entry-fields" : ""}`} disabled={window.locked}>
@@ -373,7 +381,9 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
           {collection === "transactions" ? (
             <MaterialEntrySections type={String(values.type ?? "")}
               fields={visibleFields.map((f) => ({ id: f.key, required: !f.optional, node: renderField(f) }))} />
-          ) : visibleFields.map(renderField)}
+          ) : visibleFields.map(field => collection === "labour" && field.key === "count"
+            ? <LabourZoneFields key={field.key} zones={zones} change={setZones} savedCount={record && "count" in record ? Number(record.count) : undefined} />
+            : renderField(field))}
           {collection === "diesel" && <div className="machinery-form-result" aria-live="polite">
             <div><strong>Total amount</strong>{calculatedAmount !== null && <small>{number(Number(values.litres))} L × ₹{number(Number(values.costPerLitre))}/L</small>}</div>
             <output>{calculatedAmount === null ? "—" : `₹${number(calculatedAmount, 2)}`}</output>

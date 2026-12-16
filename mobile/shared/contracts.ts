@@ -1,3 +1,4 @@
+import type { LabourZones } from "../../shared/labour-zones";
 export type Site = {
   id: string;
   name: string;
@@ -152,10 +153,11 @@ export type EntryForm = {
   details: { field: Field; value: string }[];
   attachments: Attachment[];
   attachmentMode?: "bill" | "photos";
+  labourZones?: LabourZones | null;
   individualValue?: { rate: number; value: number; unit: string };
   stock?: { unit: string; available: number };
 };
-export type EntrySave = MachinerySave & { attachments?: AttachmentDraft[] };
+export type EntrySave = MachinerySave & { attachments?: AttachmentDraft[]; labourZones?: LabourZones };
 
 export type DailyActivity = {
   workforce?: {

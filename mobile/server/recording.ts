@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { labourZonesSchema } from "../../shared/labour-zones-schema";
 import { earliestEntryDay, entryRuleMessage } from "@/lib/entry-edit-window";
-import { flexibleTemplate } from "@/lib/versioned-tracking";
+import { flexibleTemplate, usesDailyLabourCount } from "@/lib/versioned-tracking";
 import { workItemUnit, WORK_QUANTITY } from "@/lib/work-sheet";
 import type { EntryForm, RecordsDay } from "../shared/contracts";
 import { ApiError, dataOrThrow } from "./errors";
@@ -19,12 +20,17 @@ const bodySchema = z.object({
   version: z.number().int().positive(),
   values: z.record(z.string().max(100), z.string().max(2000)),
   attachments: z.array(attachmentInput).max(8).optional(),
+  labourZones: labourZonesSchema.optional(),
 }).strict();
 
 async function currentRecord(client: Client, context: SiteContext, metric: string, id: string) {
   const [record] = await storedRecords(client, context, metric, { id });
   if (record && context.site.earliestDay && record.row.date < context.site.earliestDay) return undefined;
   return record;
+}
+
+function recordLabourZones(record?: Stored) {
+  return record?.kind === "labour" || record?.kind === "versioned" ? record.row.labourZones : undefined;
 }
 
 async function configuredAttendance(client: Client, context: SiteContext, scope: RecordingScope) {
@@ -147,6 +153,9 @@ export async function recordingForm(client: Client, context: SiteContext, metric
     definition, values: scope.metric === "work-log" ? {} : Object.fromEntries(definition.fields.map(field => [field.id, values[field.id] ?? ""])),
     details: record ? recordDetails(scope, record, references) : [],
     attachments: attachmentMetadata(savedAttachments(record)),
+    ...(scope.metric === "labour" && usesDailyLabourCount(defaultSnapshot(scope, record)) && {
+      labourZones: recordLabourZones(record) ?? null,
+    }),
     attachmentMode: mode === "accounts" ? "bill" : mode === "diary" ? "photos" : undefined,
   };
   if (form.canEdit && hasMaterialMovement(scope, record)) {
@@ -179,7 +188,8 @@ function sameEntry(scope: RecordingScope, expected: Stored, actual: Stored | und
     return (a[field.id] ?? "") === (b[field.id] ?? "");
   });
   const attachments = (record: Stored) => savedAttachments(record).map(photo => [photo.path, photo.caption]);
-  return same && JSON.stringify(attachments(expected)) === JSON.stringify(attachments(actual));
+  return same && JSON.stringify(recordLabourZones(expected)) === JSON.stringify(recordLabourZones(actual)) &&
+    JSON.stringify(attachments(expected)) === JSON.stringify(attachments(actual));
 }
 
 function failure(error: unknown): never {
@@ -196,7 +206,7 @@ function failure(error: unknown): never {
 export async function saveRecording(client: Client, context: SiteContext, metric: string | null, date: string, actorId: string, input: unknown) {
   const parsed = bodySchema.safeParse(input);
   if (!parsed.success) throw new ApiError(400, "Review the entry and attachments, then try again.");
-  const { id, revision, version, values, attachments: draft } = parsed.data;
+  const { id, revision, version, values, attachments: draft, labourZones } = parsed.data;
   const scope = await recordingScope(client, context, metric);
   const prior = await currentRecord(client, context, scope.metric, id);
   if (revision && !prior) throw new ApiError(404, "This record is unavailable for correction.");
@@ -206,6 +216,8 @@ export async function saveRecording(client: Client, context: SiteContext, metric
   const references = await recordingChoices(client, context, scope);
   const form = entryFields(scope, kind, prior, references);
   if (form.version !== version) throw new ApiError(409, "The form changed. Reopen the entry to load the latest fields.");
+  if (labourZones && (scope.metric !== "labour" || !usesDailyLabourCount(defaultSnapshot(scope, prior))))
+    throw new ApiError(400, "This form does not use labour zones.");
   const original = recordValues(scope, prior);
   for (const [key, value] of Object.entries(values)) {
     const field = form.fields.find(field => field.id === key);
@@ -225,7 +237,7 @@ export async function saveRecording(client: Client, context: SiteContext, metric
   const oldMedia = savedAttachments(prior);
   const media = await prepareAttachments(context, id, mode, oldMedia, draft, actorId);
   const expected = prepareRecord(scope, context, kind, id, date, values, prior, media.attachments.map(({ id, path, caption }) =>
-    ({ id, path, caption })));
+    ({ id, path, caption })), labourZones);
   if (sameEntry(scope, expected, prior)) return { id, date };
   if (prior && (!revision || revision !== prior.revision))
     throw new ApiError(409, "This record changed while it was open. Reopen it to review the latest version.");

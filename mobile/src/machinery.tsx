@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Keyboard, Pressable, Text, View, useWindowDimensions } from "react-native";
-import { Check, ChevronDown, Gauge, LockKeyhole, Plus } from "lucide-react-native";
+import { Check, ChevronDown, LockKeyhole, Plus } from "lucide-react-native";
 import { calculatedDieselAmount, calculatedMeterUsage, meterUsageGap, recordedDieselAmounts } from "../../shared/machinery-calculations";
 import type { AttachmentDraft, HistoryRange, MachineChoice, MachineryDay, MachineryForm, MachineryPhotoSlot, MachineryRecord, MachineryRegister, MachinerySave,
   PreviousClosing, Site } from "../shared/contracts";
@@ -67,14 +67,16 @@ function PreviousReading({ result, date, unit, useReading, disabled }: {
   const color = useTheme();
   const reading = result.data;
   const caption = result.loading ? "Checking previous closing reading…" : result.error ? "Previous reading unavailable."
-    : reading ? "Previous closing: " + measure(reading.closing, unitText(unit)) + " on " +
+    : reading ? "Previous: " + measure(reading.closing, unitText(unit)) + " · " +
       formatDay(reading.date, reading.date.slice(0, 4) !== date.slice(0, 4)) : "No earlier closing reading in " + unit.toLowerCase() + ".";
-  return <View style={[ui.wrap, { minHeight: 34, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: color.pale }]}>
-    <Gauge aria-hidden size={16} color={color.text} />
-    <View style={ui.fill}><Copy small tone="muted">{caption}</Copy></View>
+  return <View style={[ui.wrap, { alignItems: "center", justifyContent: "space-between", columnGap: 8 }]}>
+    <Copy small tone="muted">{caption}</Copy>
     {result.error && <Button label="Retry" kind="text" onPress={result.retry} />}
-    {reading && <Button testID="use-previous-closing" label="Use previous closing" kind="text" disabled={disabled}
-      onPress={() => useReading(reading.closingText ?? String(reading.closing))} />}
+    {reading && <Pressable testID="use-previous-closing" accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
+      style={({ pressed }) => ({ minHeight: 44, opacity: disabled || pressed ? 0.55 : 1, justifyContent: "center" })}
+      onPress={() => useReading(reading.closingText ?? String(reading.closing))}>
+      <Text style={[ui.small, { color: color.muted, textDecorationLine: "underline" }]}>Use previous closing</Text>
+    </Pressable>}
   </View>;
 }
 
@@ -100,7 +102,13 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
   const [date, setDate] = useState(entry.draft?.date ?? form.date);
   const [values, setValues] = useState(entry.draft?.values ?? form.values);
   const [picking, setPicking] = useState(false);
-  const [photos, setPhotos] = useState<AttachmentDraft[]>(entry.draft?.attachments ?? form.attachments ?? []);
+  const [photos, setPhotos] = useState<AttachmentDraft[]>(() => {
+    const current = form.attachments ?? [];
+    const draft = entry.draft?.attachments;
+    if (!draft || register !== "machinery-usage") return draft ?? current;
+    const savedOpening = current.find(photo => photo.slot === "openingPhoto");
+    return savedOpening ? [...draft.filter(photo => photo.slot !== "openingPhoto"), savedOpening] : draft;
+  });
   const [preparingPhoto, setPreparingPhoto] = useState<MachineryPhotoSlot>();
   const pickingPhoto = useRef(false);
   const usage = register === "machinery-usage";
@@ -270,7 +278,6 @@ function EntryEditor({ api, site, register, today, form, entry, onGuard, onSaved
           {input(field)}
           {field.id === "opening" && !!previousPath && <PreviousReading result={previous} date={date} unit={unit}
             useReading={opening => change("opening", opening)} disabled={busy} />}
-          {!!values.machineId && field.id === "opening" && photoEditor("openingPhoto")}
           {!!values.machineId && field.id === "closing" && photoEditor("closingPhoto")}
         </View>)}
         {usageInput === "meter" && <MeterAdvisory opening={values.opening ?? ""} previous={previous.data} />}

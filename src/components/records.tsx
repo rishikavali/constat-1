@@ -45,6 +45,7 @@ import { machineAddedInRange, machineRegisterValue, machineTypeField, siteMachin
 import { machineRegisterColumns, machineTypeColumn } from "./machine-register-columns";
 import { useReportEntryLink } from "./report-entry-link";
 import { useEntryWindow } from "./entry-edit-window";
+import { LabourZoneDetails } from "./labour-zones";
 import { useSiteMachineRecords } from "./use-site-machine-records";
 type Kind = "machines" | "diesel" | "labour" | "transactions";
 type Row =
@@ -149,7 +150,7 @@ export function RecordDetails({
       {"status" in row && <div><dt>Status</dt><dd><Badge>{row.status}</Badge></dd></div>}
       {"count" in row && <>
         <div><dt>Date</dt><dd>{displayDate(row.date)}</dd></div>
-        <div><dt>Labourers present</dt><dd>{number(row.count, 0)}</dd></div>
+        <LabourZoneDetails count={row.count} zones={row.labourZones} />
         {row.notes && <div><dt>Notes</dt><dd>{row.notes}</dd></div>}
       </>}
       <TrackingRecordValues record={row} details />
@@ -222,7 +223,9 @@ export function RecordsPage({
         !steelOnly ||
         ("material" in r && r.material === "Steel" && r.type === "Consumed"),
     );
-  const view = scopedRows.find(row => row.id === detailId &&
+  const labourViewDate = workforceRegister ? searchParams.get("viewDate") : null;
+  const closeRecord = labourViewDate ? () => replaceRegisterQuery(params => params.delete("viewDate")) : closeDetail;
+  const view = scopedRows.find(row => (detailId ? row.id === detailId : labourViewDate && "date" in row && row.date === labourViewDate) &&
     (!minimumDate || !("date" in row) || row.date >= minimumDate));
   const filters = `${search}:${from}:${to}:${machine}:${area}:${material}`;
   const periodRows = scopedRows.filter((r) => kind === "machines"
@@ -423,9 +426,9 @@ export function RecordsPage({
         />
       )}
       {view && (
-        <RecordDetails row={view} db={db} onClose={closeDetail}
-          actions={<RecordViewActions record={view} onClose={closeDetail} deleteTitle={`Delete ${recordLabel(view)}?`}
-            onEdit={writable ? () => { setEditing(view); closeDetail(); } : undefined}
+        <RecordDetails row={view} db={db} onClose={closeRecord}
+          actions={<RecordViewActions record={view} onClose={closeRecord} deleteTitle={`Delete ${recordLabel(view)}?`}
+            onEdit={writable ? () => { setEditing(view); closeRecord(); } : undefined}
             onDelete={writable ? async () => {
               if (kind === "machines") repo.remove(kind, view.id);
               else await deleteOperationalRecord(kind, view.id);
