@@ -18,6 +18,10 @@ import { Button, Copy, Failure, FieldLabel, FormActions, Group, Loading, Notice,
 
 type Row = AttendanceDay["rows"][number];
 const fieldKey = (row: Row, field: string) => row.employeeId + ":" + field;
+const attendanceStatuses = ["present", "absent"] as const;
+const markGap = 5;
+// Each compact button reserves an icon, its gap, horizontal padding and two borders.
+const markButtonChrome = 18 + 5 + 2 * (6 + StyleSheet.hairlineWidth);
 
 function statusLabel(mark: AttendanceStatus | undefined) {
   return mark === "present" ? "Present" : mark === "absent" ? "Absent" : "Not marked";
@@ -34,8 +38,14 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, leave, o
   onEditing: (editing: boolean) => void; registerBack: (action: (() => void) | null) => void; onSavedDay: () => void;
 }) {
   const color = useTheme();
-  const { width, fontScale } = useWindowDimensions();
-  const stackMarks = width / fontScale < 350 || fontScale >= 1.35;
+  const { fontScale } = useWindowDimensions();
+  const [markLabelWidth, setMarkLabelWidth] = useState(0);
+  const [markRowWidth, setMarkRowWidth] = useState(0);
+  const minimumPairWidth = 2 * (Math.ceil(markLabelWidth + markButtonChrome) + 1) + markGap;
+  const pairWidth = Math.max(190 * fontScale, minimumPairWidth);
+  const employeeWidth = 44 + 88 * Math.max(1, fontScale);
+  const stackMarks = !markLabelWidth || markRowWidth < employeeWidth + markGap + pairWidth;
+  const stackButtons = markLabelWidth > 0 && markRowWidth > 0 && markRowWidth < minimumPairWidth;
   const path = api.sitePath(site.id, "attendance", day);
   const resource = useResource<AttendanceDay>(api, path, refresh);
   const [search, setSearch] = useState("");
@@ -191,14 +201,19 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, leave, o
         }} />
       </View>
       <Group style={{ paddingHorizontal: 12, borderRadius: 13 }}>
+        <View style={{ position: "absolute", alignSelf: "flex-start", opacity: 0 }} pointerEvents="none" accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants" onLayout={event => setMarkLabelWidth(event.nativeEvent.layout.width)}>
+          {attendanceStatuses.map(status => <Text key={status} style={[ui.small, font.semibold]}>{statusLabel(status)}</Text>)}
+        </View>
         {rows.map((row, index) => {
           const mark = markFor(row);
           const noteOpen = openNotes[row.employeeId] ?? !!restored?.marks[row.employeeId]?.notes;
           const statusError = validation?.field === fieldKey(row, "mark") ? validation.message : undefined;
           return <View key={row.employeeId} style={[{ gap: 5, borderColor: color.line, paddingVertical: 7 }, index > 0 && ui.rule]}>
             <EntryControl id={fieldKey(row, "mark")}>{({ attachAnchor, attachControl }) => <View ref={attachAnchor} collapsable={false} style={ui.stack}>
-              <View testID={"attendance-row-" + row.employeeId} style={{ flexDirection: stackMarks ? "column" : "row",
-                alignItems: stackMarks ? "stretch" : "center", gap: 5 }}>
+              <View testID={"attendance-row-" + row.employeeId}
+                onLayout={index === 0 ? event => setMarkRowWidth(event.nativeEvent.layout.width) : undefined}
+                style={{ flexDirection: stackMarks ? "column" : "row", alignItems: stackMarks ? "stretch" : "center", gap: markGap }}>
                 <View style={[ui.row, { minWidth: 0, flex: stackMarks ? undefined : 1, gap: 1 }]}>
                   <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
                     <Text style={[ui.copy, font.semibold, { color: color.text }]}>{row.name}</Text>
@@ -212,9 +227,9 @@ export function Attendance({ api, site, today, day, selectDay, onGuard, leave, o
                       onPress={() => setOpenNotes(current => ({ ...current, [row.employeeId]: !noteOpen }))} />
                   </View>
                 </View>
-                <View style={{ flexDirection: "row", alignItems: "stretch", gap: 5,
-                  width: stackMarks ? "100%" : 190 * fontScale }}>
-                  {(["present", "absent"] as const).map(status => <Button key={status} compact smallLabel flex reserveIcon
+                <View style={{ flexDirection: stackButtons ? "column" : "row", alignItems: "stretch", gap: markGap,
+                  width: stackMarks ? "100%" : pairWidth }}>
+                  {attendanceStatuses.map(status => <Button key={status} compact smallLabel flex={!stackButtons} reserveIcon
                     label={statusLabel(status)} accessibilityLabel={statusLabel(status) + " · " + row.name} attendance={status}
                     ref={status === "present" ? attachControl : undefined} invalid={!!statusError}
                     icon={mark?.status === status ? status === "present" ? Check : X : undefined}
