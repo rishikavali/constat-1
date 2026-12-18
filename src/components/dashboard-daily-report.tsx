@@ -17,6 +17,7 @@ import { DiaryPhotoGallery } from "./diary-photo-gallery";
 import { useKolkataToday } from "./site-date-boundary";
 import { DailyReportRecording } from "./daily-report-recording";
 import { useStore, type DailyRecordingMetric } from "./store";
+import { SummaryMeasure } from "./summary-register-link";
 import { Button, IconTile, PageHeading } from "./ui";
 
 export function DashboardDailyReport({ projectId, date, onDateChange, visibleTotalIds, totalsReady, totalsError,
@@ -46,7 +47,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   }, [recording]);
   const showRegisterActivity = Boolean(registerActivity);
   const todayInIndia = useKolkataToday();
-  const dashboardHeading = date === todayInIndia ? "Today on site" : `On site · ${displayDate(date)}`;
+  const dashboardHeading = date === todayInIndia ? "Today on site" : "On site";
   const viewMetricIds = trackingViewMetricIds ?? trackingMetricIds;
   const entryWindow = useEntryWindow(undefined, totalsReady && !readOnly);
   const report = useMemo(() => activity ?? dailyReportActivity(db, projectId, date, viewMetricIds),
@@ -98,7 +99,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   ].filter(Boolean).join(" ");
   const createHref = (path: string) => dailyRecordHref(path, projectId, date, { record: "new" });
   const recordButton = (metric: DailyRecordingMetric, label: string) =>
-    <button type="button" className="daily-report-text-link" aria-haspopup="dialog"
+    <button type="button" className={showRegisterActivity ? "summary-compact-action" : "daily-report-text-link"} aria-haspopup="dialog"
       onClick={event => {
         recordingScroll.current = { left: window.scrollX, top: window.scrollY };
         event.currentTarget.focus({ preventScroll: true });
@@ -108,13 +109,17 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
     status ? { viewDate: date, attendanceStatus: status } : { viewDate: date });
   const workforceRow = (label: string, count: number | undefined, href: string, missing: string, action?: ReactNode, linkSaved = showRegisterActivity) => {
     const value = count === undefined ? "—" : number(count);
+    const missingLabel = count === undefined ? missing : undefined;
+    const total = showRegisterActivity
+      ? <SummaryMeasure value={missingLabel ? <span aria-label={missingLabel}>{value}</span> : value} />
+      : <strong aria-label={missingLabel}>{value}</strong>;
     if (linkSaved && count !== undefined) {
+      const chevron = <ChevronRight size={14} aria-hidden="true" />;
       return <Link className="daily-report-workforce-row daily-report-workforce-link" href={href} aria-label={`${label}: ${value}`}>
         <span>{label}</span>
-        <span className="daily-report-workforce-value"><strong>{value}</strong><ChevronRight size={14} aria-hidden="true" /></span>
+        {showRegisterActivity ? <>{total}{chevron}</> : <span className="daily-report-workforce-value">{total}{chevron}</span>}
       </Link>;
     }
-    const total = <strong aria-label={count === undefined ? missing : undefined}>{value}</strong>;
     return <div className="daily-report-workforce-row"><span>{label}</span>
       {action ? <div className="daily-report-labour-action">{action}{total}</div> : total}
     </div>;
@@ -157,20 +162,18 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   </section>;
 
   const workforceSection = (showAttendance || showLabour) && <section className="daily-report-section" aria-labelledby="daily-report-workforce">
-    <div className={showRegisterActivity ? "daily-report-workforce-band" : undefined}>
-      <div className={showRegisterActivity ? "daily-report-workforce-heading" : undefined}>
-        {showRegisterActivity && <Users aria-hidden="true" />}
-        <div>
-          <h2 id="daily-report-workforce" className="summary-register-heading">{showRegisterActivity ? "Workforce attendance" : "Workforce"}</h2>
-          {showRegisterActivity && attendanceAction}
-        </div>
-      </div>
-      {workforceStatus === "ready" && <div className="daily-report-workforce-grid">
-        {showPresent && workforceRow("Employees present", report.attendance?.present, attendanceHref("Present"), "No attendance recorded")}
-        {showAbsent && workforceRow("Employees absent", report.attendance?.absent, attendanceHref("Absent"), "No attendance recorded")}
-        {showLabour && workforceRow("Labourers", report.labour ?? undefined, dailyRecordHref("/labour", projectId, date, { viewDate: date }), "No labour count recorded", labourAction, true)}
-      </div>}
+    <div className={showRegisterActivity ? "daily-report-section-heading" : undefined}>
+      <h2 id="daily-report-workforce" className="summary-register-heading">
+        {showRegisterActivity ? <><Users aria-hidden="true" />Workforce attendance</> : "Workforce"}
+      </h2>
+      {showRegisterActivity && workforceStatus === "ready" && (attendanceAction || (showLabour && labourAction)) &&
+        <div className="daily-report-workforce-actions">{attendanceAction}{showLabour && labourAction}</div>}
     </div>
+    {workforceStatus === "ready" && <div className="daily-report-workforce-grid">
+      {showPresent && workforceRow("Employees present", report.attendance?.present, attendanceHref("Present"), "No attendance recorded")}
+      {showAbsent && workforceRow("Employees absent", report.attendance?.absent, attendanceHref("Absent"), "No attendance recorded")}
+      {showLabour && workforceRow("Labourers", report.labour ?? undefined, dailyRecordHref("/labour", projectId, date, { viewDate: date }), "No labour count recorded", showRegisterActivity ? undefined : labourAction, true)}
+    </div>}
     {workforceStatus !== "ready" ? domainMessage("workforce", workforceStatus, "Workforce") : <>
       {showRegisterActivity && workforceNote && <p className="hint daily-report-workforce-note">{workforceNote}</p>}
       {!showRegisterActivity && attendanceAction}
@@ -206,7 +209,6 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   return <section className={`group-summary-card dashboard-daily-report${showRegisterActivity ? " dashboard-daily-report--overview" : ""}`} aria-labelledby="today-on-site-title">
     <header className="register-header daily-report-header">
       <PageHeading title={showRegisterActivity ? dashboardHeading : "On site"} headingId="today-on-site-title" hideIcon
-        description={showRegisterActivity ? "Daily attendance, machinery use, and work done." : undefined}
         action={<div className="daily-report-actions">
         {registerActivity && <DashboardRegisterActivity projectId={projectId} date={date} activity={registerActivity} />}
         <div className="daily-report-date-controls" role="group" aria-label="Daily report date">
@@ -235,7 +237,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
       <IconTile><CalendarDays size={16} /></IconTile>
       <div>
         <h2 id="daily-report-future">Future date</h2>
-        <p className="hint">You can record activity starting {displayDate(date)}.</p>
+        <p className="hint">You can start recording activity on the selected date.</p>
       </div>
     </section> : <>
     {showRegisterActivity ? <>

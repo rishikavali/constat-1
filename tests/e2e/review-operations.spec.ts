@@ -191,7 +191,7 @@ test("missing daily sections open the correct dated entry forms", async ({ page 
   ]) {
     const work = action === "Record work";
     await page.goto(work ? `/on-site?${selection}` : `/dashboard?tab=daily-report&${selection}`);
-    const section = work ? `Work executed on ${displayDate(date)}` : `On site · ${displayDate(date)}`;
+    const section = work ? `Work executed on ${displayDate(date)}` : "On site";
     const originalUrl = page.url();
     await page.getByRole("region", { name: section, exact: true }).getByRole(work ? "link" : "button", { name: action, exact: true }).click();
     const dialog = page.getByRole("dialog", { name: title, exact: true });
