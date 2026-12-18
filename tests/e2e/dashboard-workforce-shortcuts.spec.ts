@@ -385,7 +385,8 @@ test("Dashboard recording shortcuts save in place and keep the originating view"
   await page.getByRole("tab", { name: "Completed 1" }).click();
   await page.getByRole("link", { name: "View history" }).click();
   const emptyDay = shiftDay(day, -1);
-  await page.goto(dashboardReportHref(siteId, emptyDay));
+  await expect(page).toHaveURL(/\/dashboard(?:\?|$)/);
+  await page.getByLabel("Choose report date").fill(emptyDay);
   const history = page.getByRole("region", { name: `On site · ${displayDate(emptyDay)}`, exact: true });
   await expect(history.getByText("No machinery usage recorded for this day.")).toBeVisible();
   for (const name of ["Mark attendance", "Record labour count", "Record usage", "Add diary note"]) {

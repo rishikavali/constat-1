@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, NotebookPen, Truck, Users } from "lucide-react";
 import { businessDay } from "@/lib/entry-edit-window";
 import { dailyReportActivity, type DailyReportActivity } from "@/lib/daily-report";
@@ -35,6 +35,15 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
 }) {
   const { db, mode, selection, cloudDomains, refreshCloudDomain, trackingViewMetricIds, trackingMetricIds, readOnly } = useStore();
   const [recording, setRecording] = useState<{ metric: DailyRecordingMetric; projectId: string; date: string } | null>(null);
+  const recordingScroll = useRef<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    if (recording || !recordingScroll.current) return;
+    const position = recordingScroll.current;
+    recordingScroll.current = null;
+    // The dialog releases its focus and scroll locks as it unmounts.
+    const frame = requestAnimationFrame(() => window.scrollTo({ ...position, behavior: "instant" }));
+    return () => cancelAnimationFrame(frame);
+  }, [recording]);
   const showRegisterActivity = Boolean(registerActivity);
   const todayInIndia = useKolkataToday();
   const dashboardHeading = date === todayInIndia ? "Today on site" : `On site · ${displayDate(date)}`;
@@ -90,7 +99,11 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   const createHref = (path: string) => dailyRecordHref(path, projectId, date, { record: "new" });
   const recordButton = (metric: DailyRecordingMetric, label: string) =>
     <button type="button" className="daily-report-text-link" aria-haspopup="dialog"
-      onClick={() => setRecording({ metric, projectId, date })}>{label}</button>;
+      onClick={event => {
+        recordingScroll.current = { left: window.scrollX, top: window.scrollY };
+        event.currentTarget.focus({ preventScroll: true });
+        setRecording({ metric, projectId, date });
+      }}>{label}</button>;
   const attendanceHref = (status?: "Present" | "Absent") => dailyRecordHref("/attendance", projectId, date,
     status ? { viewDate: date, attendanceStatus: status } : { viewDate: date });
   const workforceRow = (label: string, count: number | undefined, href: string, missing: string, action?: ReactNode, linkSaved = showRegisterActivity) => {
