@@ -324,7 +324,7 @@ export function UnsavedChangesPrompt({
           {switching ? "Save or discard your changes before switching sites." : "Discard the changes you made in this form?"}
         </AlertDialog.Description>
         <div className="form-actions unsaved-prompt-actions">
-          <AlertDialog.Cancel asChild><Button type="button" variant="secondary" disabled={busy} onClick={onStay}>
+          <AlertDialog.Cancel asChild><Button type="button" variant="secondary" disabled={busy}>
             {switching ? "Stay here" : "Keep editing"}
           </Button></AlertDialog.Cancel>
           <Button type="button" variant="secondary" disabled={busy} onClick={onDiscard}>
