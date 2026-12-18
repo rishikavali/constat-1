@@ -269,7 +269,29 @@ test("Dashboard recording shortcuts save in place and keep the originating view"
   await standingPeriod.click();
   await page.getByRole("menuitem", { name: "7 days", exact: true }).click();
   const period = await standingPeriod.getAttribute("aria-label");
-  const card = page.getByRole("region", { name: `On site · ${displayDate(day)}`, exact: true });
+  const card = page.getByRole("region", { name: "On site", exact: true });
+  const reportHeading = card.getByRole("heading", { level: 1 });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(reportHeading).toHaveCSS("font-size", "25px");
+  await expect(reportHeading).toHaveCSS("font-weight", "600");
+  await expect(reportHeading).toHaveCSS("line-height", "32.5px");
+  const labourButton = card.getByRole("button", { name: "Record labour count", exact: true });
+  await expect(labourButton).toBeVisible();
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(card.locator(".daily-report-workforce-actions button")).toHaveText(["Mark attendance", "Record labour count"]);
+    await expect(card.locator(".daily-report-section-heading button.summary-compact-action")).toHaveText([
+      "Mark attendance", "Record labour count", "Record usage", "Add diary note",
+    ]);
+    expect(await card.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(await card.evaluate(element => element.clientWidth + 1));
+    const metrics = await card.locator(".daily-report-workforce-row").evaluateAll(rows => rows.map(row => {
+      const label = row.firstElementChild!.getBoundingClientRect();
+      const value = row.querySelector(".summary-measure")!.getBoundingClientRect();
+      return Math.round(value.top - label.bottom);
+    }));
+    expect(metrics).toEqual([7, 7, 7]);
+  }
+  await page.setViewportSize({ width: 1100, height: 620 });
   const location = page.url();
   const navigation = await page.evaluate(() => performance.timeOrigin);
   const open = async (label: string) => {
@@ -387,7 +409,7 @@ test("Dashboard recording shortcuts save in place and keep the originating view"
   const emptyDay = shiftDay(day, -1);
   await expect(page).toHaveURL(/\/dashboard(?:\?|$)/);
   await page.getByLabel("Choose report date").fill(emptyDay);
-  const history = page.getByRole("region", { name: `On site · ${displayDate(emptyDay)}`, exact: true });
+  const history = page.getByRole("region", { name: "On site", exact: true });
   await expect(history.getByText("No machinery usage recorded for this day.")).toBeVisible();
   for (const name of ["Mark attendance", "Record labour count", "Record usage", "Add diary note"]) {
     await expect(history.getByRole("button", { name, exact: true })).toHaveCount(0);

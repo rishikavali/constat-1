@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { displayDate } from "../../src/lib/format";
 
 const captions = ["South footing", "Rebar cage", "Excavation", "Site approach", "Deck works", "Drainage", "Canal works", "North approach"];
 const photos = [
@@ -85,7 +84,7 @@ test("On site handles large diary galleries and machinery lists at representativ
 
   for (const [index, [machineCount, photoCount]] of scenarios.entries()) {
     await date.fill(dates[index]);
-    await expect(onSite.getByRole("heading", { level: 1 })).toHaveText(index === 0 ? "Today on site" : `On site · ${displayDate(dates[index])}`);
+    await expect(onSite.getByRole("heading", { level: 1 })).toHaveText(index === 0 ? "Today on site" : "On site");
     await expect(machines.getByRole("row")).toHaveCount(machineCount + 1);
     await expect(onSite.getByLabel(`${machineCount} ${machineCount === 1 ? "machine" : "machines"} used`)).toHaveText(String(machineCount));
     await expect(diary.getByRole("button", { name: /^Open work photo / })).toHaveCount(photoCount ? 3 : 0);

@@ -21,7 +21,8 @@ test("Dashboard keeps its date controls aligned and independent in both themes",
   await expect(heading).toHaveText("Today on site");
   await onSite.getByRole("button", { name: "Previous day" }).click();
   await expect(dailyDate).toHaveValue(previous);
-  await expect(heading).toHaveText(`On site · ${displayDate(previous)}`);
+  await expect(heading).toHaveText("On site");
+  await expect(onSite.getByText(displayDate(previous), { exact: true })).toHaveCount(1);
   await expect(futureLabel).toHaveCount(0);
   await onSite.getByRole("button", { name: "Next day" }).click();
   await expect(dailyDate).toHaveValue(current);
@@ -29,7 +30,7 @@ test("Dashboard keeps its date controls aligned and independent in both themes",
   await expect(futureLabel).toHaveCount(0);
   await onSite.getByRole("button", { name: "Next day" }).click();
   await expect(dailyDate).toHaveValue(future);
-  await expect(heading).toHaveText(`On site · ${displayDate(future)}`);
+  await expect(heading).toHaveText("On site");
   await expect(futureLabel).toBeVisible();
   await expect(onSite.getByRole("button", { name: "Record usage", exact: true })).toBeVisible();
   for (const width of [1440, 320]) {
@@ -69,7 +70,7 @@ test("Dashboard keeps its date controls aligned and independent in both themes",
   await expect(standing).toContainText(appliedRange);
   await dailyDate.fill(longDate);
   await expect(dailyDate).toHaveValue(longDate);
-  await expect(heading).toHaveText(`On site · ${displayDate(longDate)}`);
+  await expect(heading).toHaveText("On site");
   await expect(onSite.getByText("No machinery usage recorded for this day.")).toBeVisible();
   await expect(standing).toContainText(appliedRange);
 

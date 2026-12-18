@@ -145,7 +145,7 @@ describe("dashboard record-aware empty states", () => {
     location.query = "tab=daily-report&reportSite=project-demo&reportDate=2026-11-09";
     standingSelection = '{"preset":"30 days"}';
     const html = render();
-    expect(html).toContain('<h1 id="today-on-site-title">On site · 9 Nov 2026</h1>');
+    expect(html).toContain('<h1 id="today-on-site-title">On site</h1>');
     expect(html).toContain('<span class="daily-report-date-value">9 Nov 2026</span>');
     expect(html).toContain('Site standing date range: 30 days');
     expect(html).not.toContain('role="tablist"');
@@ -217,7 +217,7 @@ describe("dashboard record-aware empty states", () => {
     expect(text(workforce(currentDay))).toContain("Employees present—Employees absent—Labourers5Attendance not marked.");
     expect(text(workforce(earlier))).toContain("Employees present—Employees absent—Labourers0Attendance not marked.");
     expect(workforce(earlier)).toContain('aria-label="Labourers: 0"');
-    expect(workforce(noEntry)).toContain('aria-label="No labour count recorded">—</strong>');
+    expect(workforce(noEntry)).toContain('aria-label="No labour count recorded">—</span>');
     expect(workforce(noEntry)).toMatch(/<button[^>]*aria-haspopup="dialog">Record labour count<\/button>/);
     expect(text(workforce(currentDay, secondSite))).toContain("Employees present—Employees absent—Labourers9Attendance not marked.");
 
@@ -253,7 +253,7 @@ describe("dashboard record-aware empty states", () => {
       return render(projectId).split('id="today-on-site-title"')[1].split('id="site-standing"')[0];
     };
     const saved = card(usedDay);
-    expect(saved).toContain("Daily attendance, machinery use, and work done.");
+    expect(saved).toMatch(/^>Today on site<\/h1>/);
     expect(saved).toMatch(/class="daily-report-section-heading"><h2 id="daily-report-machinery"[^>]*>[\s\S]*?Machinery Usage[\s\S]*?<\/h2><a[^>]*>View usage sheet/);
     expect(saved).toContain('aria-label="1 machine used">1</span>');
     expect(saved).toMatch(/daily-report-workforce[\s\S]*View usage sheet[\s\S]*QA Mixer[\s\S]*>8<.*>h<[\s\S]*daily-report-diary/);
@@ -293,7 +293,8 @@ describe("dashboard record-aware empty states", () => {
     const page = text(render());
     expect(page).toContain("Employees present0");
     expect(page).toContain("Employees absent1");
-    expect(page).toContain("LabourersRecord labour count—");
+    expect(page).toContain("Workforce attendanceView attendance Record labour countEmployees present0");
+    expect(page).toContain("Labourers—");
     expect(page).toContain("No labour count recorded.");
     expect(page).not.toContain("Attendance not marked.");
     const html = render();
@@ -330,7 +331,7 @@ describe("dashboard record-aware empty states", () => {
     store.trackingViewMetricIds = ["attendance", "labour", "accounts"];
     store.trackingMetricIds = ["attendance"];
     const compact = onSite();
-    expect(text(compact)).toContain(`Future dateYou can record activity starting ${displayDate(future)}.`);
+    expect(text(compact)).toContain("Future dateYou can start recording activity on the selected date.");
     expect(compact).not.toContain(notice);
     expect(compact).toContain("Other register activity");
     expect(compact).toContain("Today</button>");

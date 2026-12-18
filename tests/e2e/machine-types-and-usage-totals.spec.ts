@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import { displayDate, shiftDay, today } from "../../src/lib/format";
+import { shiftDay, today } from "../../src/lib/format";
 import type { Database } from "../../src/lib/models";
 
 const date = today();
@@ -88,7 +88,8 @@ test("machine types and saved usage units stay readable across registers, summar
   await expect(onSite.locator(".dashboard-machine-table")).toContainText("0 h");
   await expect(onSite.locator(".dashboard-machine-table")).not.toContainText("120 km");
   await onSite.getByRole("button", { name: "Previous day" }).click();
-  const previousDay = page.getByRole("region", { name: `On site · ${displayDate(yesterday)}`, exact: true });
+  const previousDay = page.getByRole("region", { name: "On site", exact: true });
+  await expect(previousDay.getByLabel("Choose report date")).toHaveValue(yesterday);
   await expect(previousDay.locator(".dashboard-machine-table")).toContainText("120 km");
   await expect(previousDay.locator(".dashboard-machine-table")).toContainText("Retired site rig");
   const standing = page.locator("#site-standing");
