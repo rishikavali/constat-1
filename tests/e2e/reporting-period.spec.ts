@@ -34,7 +34,7 @@ test("the applied reporting period follows navigation, site changes and refresh"
   expect(otherProject).toBeTruthy();
   await project.selectOption(otherProject!);
 
-  await page.goto("/steel");
+  await page.goto("/diesel");
   await expect(trigger).toContainText("2–5 Oct 2026");
   await page.reload();
   await expect(trigger).toContainText("2–5 Oct 2026");
@@ -44,7 +44,7 @@ test("the applied reporting period follows navigation, site changes and refresh"
   await sheet.getByRole("button", { name: "Cancel", exact: true }).click();
   await project.selectOption(initialProject);
 
-  await setReportingPreset(page, "Today");
+  await setReportingPreset(page, "7 days");
   await page.goto("/tracking-groups/Materials");
-  await expect(reportingDateTrigger(page)).toHaveText("Today");
+  await expect(reportingDateTrigger(page)).toHaveText("7 days");
 });

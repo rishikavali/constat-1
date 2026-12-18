@@ -1,6 +1,8 @@
 -- Dedicated request/connection; every fixture and any mocked access function rolls
 -- back even on error. No billing evidence, provider calls or customer edits.
 begin;
+\ir fixtures/current-tracking-editor.psql
+\ir fixtures/paid-workspaces.psql
 create function pg_temp.assert(ok boolean, message text) returns void language plpgsql as $$
 begin if ok is distinct from true then raise exception 'FAIL: %',message; end if; end $$;
 create function pg_temp.actor(id uuid) returns void language plpgsql as $$ begin
@@ -12,8 +14,8 @@ create function pg_temp.denied(statement text) returns void language plpgsql as 
  raise exception 'FAIL: unauthorized statement succeeded: %',statement;
 end $$;
 create temp table original_sites as select id,to_jsonb(p) body from public.projects p;
-select set_config('qa.org',organization_id::text,true),set_config('qa.owner',created_by::text,true) from public.projects where name='Staging paid-site test 2026-09-29';
-select set_config('qa.other',id::text,true) from public.projects where name='Staging isolation B — 2026-09-30';
+select set_config('qa.org',organization_id::text,true),set_config('qa.owner',created_by::text,true) from public.projects where name='Local QA primary site';
+select set_config('qa.other',id::text,true) from public.projects where name='Local QA other company site';
 select pg_temp.assert(private.payment_mode()='test','staging Test Mode');
 select pg_temp.assert(private.entry_work_date_open('2026-10-16','2026-10-17 18:29:59.999Z'),'just before deadline');
 select pg_temp.assert(not private.entry_work_date_open('2026-10-16','2026-10-17 18:30:00Z'),'exact deadline');
@@ -34,9 +36,9 @@ end $$;
 select pg_temp.actor(current_setting('qa.owner')::uuid);
 set local role authenticated;
 do $$ declare site uuid:=current_setting('qa.site')::uuid;org uuid:=current_setting('qa.org')::uuid;metric uuid:=gen_random_uuid(); person uuid; day date:=(clock_timestamp() at time zone 'Asia/Kolkata')::date; begin
- perform public.save_tracking_metric(site,metric,'Window QA activity','', '[{"id":"quantity","name":"Quantity","dataType":"number","unit":"m","required":true,"showOnDashboard":true}]','Daily Work');
+ perform pg_temp.save_metric(site,metric,'Window QA activity','', '[{"id":"quantity","name":"Quantity","dataType":"number","unit":"m","required":true,"showOnDashboard":true}]','Daily Work');
  perform set_config('qa.metric',metric::text,true);
- update public.project_memberships set tracking_metric_ids=array['labour','attendance','cement','issues','work','custom:'||metric] where project_id=site and profile_id=current_setting('qa.employee')::uuid;
+ update public.project_memberships set tracking_metric_ids=array['labour','attendance','cement','issues','work','custom:'||metric],tracking_view_metric_ids=array['labour','attendance','cement','issues','work','custom:'||metric] where project_id=site and profile_id=current_setting('qa.employee')::uuid;
  insert into public.technical_employees(organization_id,project_id,name,designation) values(org,site,'Window QA','Test') returning id into person;
  perform set_config('qa.person',person::text,true);
  -- Admin exemption: past and future dates both allowed without relaxing other guards.

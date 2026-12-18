@@ -82,8 +82,8 @@ select is(
     where grant_row.table_schema = 'public'
       and grant_row.grantee = 'authenticated'
   ),
-  72::bigint,
-  'authenticated has exactly the 72 table privileges used by the browser'
+  71::bigint,
+  'authenticated has exactly the 71 table privileges used by the browser'
 );
 
 select results_eq(
@@ -112,7 +112,6 @@ select results_eq(
         ('technical_employees', 'INSERT'),
         ('technical_employees', 'SELECT'),
         ('technical_employees', 'UPDATE'),
-        ('technical_attendance', 'DELETE'),
         ('technical_attendance', 'SELECT'),
         ('labour_attendance', 'DELETE'),
         ('labour_attendance', 'INSERT'),
@@ -252,16 +251,9 @@ select is(
   'future public tables, sequences and functions have no automatic browser grants'
 );
 
-select is(
-  (
-    select count(*)
-    from pg_proc function_record
-    join pg_namespace namespace on namespace.oid = function_record.pronamespace
-    where namespace.nspname = 'private'
-      and has_function_privilege('anon', function_record.oid, 'EXECUTE')
-  ),
-  0::bigint,
-  'anon cannot execute private application functions'
+select ok(
+  not has_schema_privilege('anon','private','USAGE'),
+  'anon cannot resolve private application functions'
 );
 
 select results_eq(
@@ -281,18 +273,54 @@ select results_eq(
     select helper_name::text collate "C"
     from (
       values
+        ('attendance_day_metadata'),
+        ('audit_site_deletion'),
         ('can_access_media_object'),
         ('can_access_project'),
         ('can_delete_media_object'),
+        ('can_enter_tracking_metric'),
         ('can_manage_organization'),
         ('can_view_billing_project'),
         ('can_view_profile'),
+        ('can_view_site_summaries'),
+        ('can_view_tracking_metric'),
+        ('can_view_work_values'),
+        ('capture_default_definition'),
+        ('create_employee_invitation_with_access'),
+        ('default_metric_for_row'),
+        ('default_template_snapshot'),
+        ('default_tracking_catalog'),
+        ('default_tracking_record_values'),
+        ('diary_photo_deletable'),
+        ('diary_photo_scope'),
+        ('diary_photo_writable'),
+        ('entry_metric_for_row'),
+        ('guard_deleted_site_cancellation'),
+        ('guard_deleted_subscription_binding'),
+        ('guard_site_deletion'),
         ('is_organization_admin'),
         ('is_organization_member'),
-        ('is_project_admin')
+        ('is_project_admin'),
+        ('media_entry_window_open'),
+        ('media_site_writable'),
+        ('media_tracking_writable'),
+        ('meter_photo_deletable'),
+        ('meter_photo_readable'),
+        ('meter_photo_writable'),
+        ('normalize_machine_type'),
+        ('permanently_delete_tracking'),
+        ('project_is_completed'),
+        ('set_employee_summary_access'),
+        ('site_deleted'),
+        ('site_deletion_started'),
+        ('site_issue_assignees'),
+        ('tracking_deletion_plan'),
+        ('valid_default_parameter'),
+        ('validate_versioned_entry'),
+        ('version_default_templates')
     ) as expected(helper_name)
   $$,
-  'authenticated can execute only the private helpers required by active RLS policies'
+  'authenticated private function grants match the approved inventory'
 );
 
 select ok(
@@ -328,12 +356,12 @@ select ok(
 );
 
 select ok(
-  has_function_privilege(
+  not has_function_privilege(
     'authenticated',
     'public.create_organization_with_owner(text)',
     'EXECUTE'
   ),
-  'authenticated retains company-onboarding RPC execution'
+  'authenticated cannot bypass payment-first registration'
 );
 
 select ok(
@@ -469,9 +497,11 @@ select lives_ok(
   'the required profile onboarding RPC still works'
 );
 
-select lives_ok(
+select throws_ok(
   $$select public.create_organization_with_owner('Grant Test Construction')$$,
-  'the required company onboarding RPC still works'
+  '42501',
+  'permission denied for function create_organization_with_owner',
+  'legacy company onboarding cannot bypass verified registration'
 );
 
 select is(
@@ -495,8 +525,8 @@ select is(
       and membership.role = 'super_admin'
       and membership.status = 'approved'
   ),
-  1::bigint,
-  'company onboarding still creates one approved Super Admin membership'
+  0::bigint,
+  'rejected legacy onboarding creates no approved Super Admin membership'
 );
 
 select * from finish();

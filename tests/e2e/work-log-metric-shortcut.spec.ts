@@ -5,15 +5,11 @@ async function expandWorkLog(page: import("@playwright/test").Page) {
   if (await expand.isVisible()) await expand.click();
 }
 
-test("Work Sheet opens Work Log metric management for add and reversible removal", async ({ page }) => {
+test("Work Log tracking setup adds and reversibly removes an activity", async ({ page }) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await page.goto("/work-log");
-
-  await page.getByRole("button", { name: "Work Sheet actions" }).click();
-  await page.getByRole("menuitem", { name: "Manage tracking metrics" }).click();
-  await expect(page).toHaveURL(/\/custom-tracking\?group=Daily%20Work$/);
+  await page.goto("/custom-tracking?group=Daily%20Work");
   const group = page.locator('[id="manage-group-Daily%20Work"]');
   await expect(group.getByRole("heading", { name: "Work Log" })).toBeVisible();
 
@@ -27,11 +23,10 @@ test("Work Sheet opens Work Log metric management for add and reversible removal
   await page.reload();
   await expandWorkLog(page);
   await expect(page.locator("aside.sidebar").getByRole("link", { name: "BOQ shortcut test", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: /BOQ shortcut test.*View records/ })).toBeVisible();
+  await page.locator("aside.sidebar").getByRole("link", { name: "BOQ shortcut test", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "BOQ shortcut test", level: 1 })).toBeVisible();
 
-  await page.goto("/work-log");
-  await page.getByRole("button", { name: "Work Sheet actions" }).click();
-  await page.getByRole("menuitem", { name: "Manage tracking metrics" }).click();
+  await page.goto("/custom-tracking?group=Daily%20Work");
   const item = group.locator("li").filter({ hasText: "BOQ shortcut test" });
   await item.getByRole("button", { name: "Actions for BOQ shortcut test" }).click();
   await page.getByRole("menuitem", { name: "Remove" }).click();

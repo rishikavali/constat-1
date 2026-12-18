@@ -1,10 +1,11 @@
--- Staging-only fixture writes in a single rollback transaction.
+-- Local fixture writes in a single rollback transaction.
 -- An exception aborts the transaction; no fixture data is committed on failure.
 begin;
+\ir fixtures/paid-workspaces.psql
 select set_config('constat.test_site', p.id::text, true),
        set_config('constat.test_org', p.organization_id::text, true),
        set_config('request.jwt.claims', jsonb_build_object('sub',p.created_by,'role','authenticated')::text,true)
-from public.projects p where p.name='Staging isolation A — 2026-09-30';
+from public.projects p where p.name='Local QA primary site';
 set local role authenticated;
 do $$
 declare

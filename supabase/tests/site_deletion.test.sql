@@ -1,12 +1,14 @@
 -- Newly generated disposable sites only. The entire test always rolls back.
 begin;
+\ir fixtures/current-tracking-editor.psql
+\ir fixtures/paid-workspaces.psql
 create function pg_temp.assert(ok boolean, message text) returns void language plpgsql as $$
 begin if ok is distinct from true then raise exception 'FAIL: %',message; end if; end $$;
 create temp table deletion_test_sites(id uuid primary key);
 create temp table deletion_before as select id,to_jsonb(p) body from public.projects p;
 select set_config('test.owner',created_by::text,true),set_config('test.org',organization_id::text,true)
-from public.projects where name='Staging paid-site test 2026-09-29';
-select set_config('test.other_owner',created_by::text,true) from public.projects where name='Staging isolation B — 2026-09-30';
+from public.projects where name='Local QA primary site';
+select set_config('test.other_owner',created_by::text,true) from public.projects where name='Local QA other company site';
 
 do $$ declare site uuid; proof uuid; employee uuid; custom_id uuid:=gen_random_uuid(); result jsonb; scenario text; t text; empty_table boolean;
  owner_id uuid:=current_setting('test.owner')::uuid; org uuid:=current_setting('test.org')::uuid;
@@ -21,10 +23,16 @@ begin
   insert into public.labour_attendance(organization_id,project_id,record_date,labour_count) values(org,site,current_date,0);
   insert into public.material_transactions(organization_id,project_id,material,transaction_type,quantity,record_date) values(org,site,'cement','received',10,current_date),(org,site,'cement','consumed',2,current_date);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',owner_id,'role','authenticated')::text,true);
-  result:=public.save_tracking_metric(site,gen_random_uuid(),'Deletion custom','',
+  result:=pg_temp.save_metric(site,gen_random_uuid(),'Deletion custom','',
    '[{"id":"value","name":"Value","dataType":"number","unit":"m","required":true,"showOnDashboard":true}]','Daily Work');
   select id into custom_id from public.custom_tracking_definitions where project_id=site;
   insert into public.custom_tracking_entries(organization_id,project_id,definition_id,record_date,parameter_values) values(org,site,custom_id,current_date,'{"value":"4"}');
+  begin
+   delete from public.custom_tracking_definitions where id=custom_id;
+   raise exception 'FAIL: ordinary deletion bypassed custom tracking history';
+  exception when raise_exception then
+   if sqlerrm <> 'Definitions with historical entries cannot be deleted.' then raise; end if;
+  end;
   end if;
   perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   if scenario='completed' then

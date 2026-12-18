@@ -2,12 +2,13 @@
 -- With psql use -v ON_ERROR_STOP=1 in a dedicated connection: failure closes
 -- the connection and rolls back. No provider API or payment write is used.
 begin;
+\ir fixtures/paid-workspaces.psql
 create function pg_temp.assert(ok boolean, message text) returns void language plpgsql as $$
 begin if ok is distinct from true then raise exception 'FAIL: %',message; end if; end $$;
 select set_config('fixture.site',id::text,true),set_config('fixture.org',organization_id::text,true),
-  set_config('fixture.owner',created_by::text,true) from public.projects where name='Staging isolation A — 2026-09-30';
+  set_config('fixture.owner',created_by::text,true) from public.projects where name='Local QA primary site';
 select set_config('fixture.other',id::text,true),set_config('fixture.other_owner',created_by::text,true)
-  from public.projects where name='Staging isolation B — 2026-09-30';
+  from public.projects where name='Local QA other company site';
 select pg_temp.assert(private.payment_mode()='test','Test Mode required');
 select pg_temp.assert(current_setting('fixture.site',true) is not null and current_setting('fixture.other',true) is not null,'isolated fixtures required');
 select pg_temp.assert((select status='active' and requires_payment from public.projects where id=current_setting('fixture.site')::uuid)

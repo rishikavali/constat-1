@@ -105,7 +105,7 @@ test("verified Employee invitation, approval and first sign-in stay within one p
     await employeePage
       .getByRole("button", { name: "Check access again" })
       .click();
-    await expect(employeePage).toHaveURL(/\/dashboard$/);
+    await expect(employeePage).toHaveURL(/\/on-site$/);
     await expect(employeePage.getByRole("banner")).toContainText(companyName);
     await expect(employeePage.getByRole("banner").getByRole("combobox", { name: "Current project" })).toContainText(
       northName,
@@ -120,7 +120,7 @@ test("verified Employee invitation, approval and first sign-in stay within one p
       .getByRole("button", { name: "Logout", exact: true })
       .click();
     await expect(employeePage).toHaveURL(/\/login$/);
-    await login(employeePage, employeeEmail, password);
+    await login(employeePage, employeeEmail, password, "/on-site");
     await expect(employeePage.getByRole("banner").getByRole("combobox", { name: "Current project" })).toContainText(
       northName,
     );

@@ -22,7 +22,6 @@ const registers = [
   ["/stores?tab=usage", "Record usage", true],
   ["/issues", "Report issue", true],
   ["/concrete", "Add Concrete Entry", true],
-  ["/work", "Add Work Entry", true],
   ["/custom-tracking/review-piers", "Add record", true],
   ["/custom-tracking/review-supplies", "Add entry", true],
 ] as const;
@@ -144,7 +143,7 @@ for (const width of [1440, 390, 320]) {
           const primaryBox = (await primary.boundingBox())!;
           const date = header.getByRole("button", { name: /date range:/i });
           await expect(date, path).toHaveCount(hasDates ? 1 : 0);
-          const inlineFilters = path.startsWith("/stores") || ["/issues", "/materials", "/work", "/concrete"].includes(path);
+          const inlineFilters = path.startsWith("/stores") || ["/issues", "/materials", "/work-log", "/concrete"].includes(path);
           const mayWrap = inlineFilters && width !== 1440;
           if (employees) {
             expect(primaryBox.y, path).toBeGreaterThan(searchBox.y + searchBox.height);

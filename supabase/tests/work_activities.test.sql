@@ -1,6 +1,8 @@
 -- Focused activity regression. All fixture identities, grants, settings and
 -- records are transaction-local and roll back together, including on error.
 begin;
+\ir fixtures/current-tracking-editor.psql
+\ir fixtures/paid-workspaces.psql
 create function pg_temp.assert(ok boolean, message text) returns void language plpgsql as $$ begin
  if ok is distinct from true then raise exception 'FAIL: %',message; end if;
 end $$;
@@ -13,9 +15,9 @@ create function pg_temp.denied(statement text) returns void language plpgsql as 
  raise exception 'FAIL: unauthorized write succeeded';
 end $$;
 select set_config('fixture.site',id::text,true),set_config('fixture.org',organization_id::text,true),set_config('fixture.owner',created_by::text,true)
- from public.projects where name='Staging isolation A — 2026-09-30';
+ from public.projects where name='Local QA primary site';
 select set_config('fixture.other',id::text,true),set_config('fixture.other_org',organization_id::text,true),set_config('fixture.other_owner',created_by::text,true)
- from public.projects where name='Staging isolation B — 2026-09-30';
+ from public.projects where name='Local QA other company site';
 select pg_temp.assert(private.payment_mode()='test','Test Mode required');
 select pg_temp.assert(private.billing_project_covered(current_setting('fixture.site')::uuid),'existing paid fixture required');
 create temp table history_before as select
@@ -40,24 +42,24 @@ do $$ declare
 begin
  insert into public.project_tracking_workspaces(id,organization_id,project_id,defaults_version) values(site,org,site,2) on conflict(project_id) do nothing;
  select to_jsonb(w) into settings from public.project_tracking_workspaces w where project_id=site;
- perform public.save_tracking_metric(site,earth,'Rollback earthwork '||earth,'',params,'Daily Work');
- perform public.save_tracking_metric(site,blast,'Rollback blasting '||blast,'',params,'Daily Work');
+ perform pg_temp.save_metric(site,earth,'Rollback earthwork '||earth,'',params,'Daily Work');
+ perform pg_temp.save_metric(site,blast,'Rollback blasting '||blast,'',params,'Daily Work');
  perform pg_temp.assert((select count(*)=2 from public.custom_tracking_definitions where id in(earth,blast) and project_id=site),'independent activity definitions saved');
  perform pg_temp.assert((select count(*)=2 from public.project_tracking_workspaces w,jsonb_array_elements(w.custom_items) item where w.project_id=site and item->>'group'='Daily Work' and item->>'definitionId' in(earth::text,blast::text)),'activity placements saved');
  perform pg_temp.assert((select (to_jsonb(w)-array['custom_items','updated_at','updated_by'])=(settings-array['custom_items','updated_at','updated_by']) from public.project_tracking_workspaces w where project_id=site),'original settings preserved');
- insert into public.custom_tracking_entries(organization_id,project_id,definition_id,record_date,parameter_values) values(org,site,earth,'2026-10-15','{"quantity":"20"}') returning id,definition_snapshot into entry_id,old_snapshot;
- insert into public.custom_tracking_entries(organization_id,project_id,definition_id,record_date,parameter_values) values(org,site,earth,'2026-10-16','{"quantity":"10"}'),(org,site,blast,'2026-10-16','{"quantity":"0"}');
+ insert into public.custom_tracking_entries(organization_id,project_id,definition_id,record_date,parameter_values) values(org,site,earth,(timezone('Asia/Kolkata',now())::date-1),'{"quantity":"20"}') returning id,definition_snapshot into entry_id,old_snapshot;
+ insert into public.custom_tracking_entries(organization_id,project_id,definition_id,record_date,parameter_values) values(org,site,earth,timezone('Asia/Kolkata',now())::date,'{"quantity":"10"}'),(org,site,blast,timezone('Asia/Kolkata',now())::date,'{"quantity":"0"}');
  perform pg_temp.assert((select count(*)=2 from public.custom_tracking_entries where definition_id=earth),'multiple dated entries');
  perform pg_temp.assert((select count(*)=1 and sum((parameter_values->>'quantity')::numeric)=0 from public.custom_tracking_entries where definition_id=blast),'independent zero entry');
- perform public.save_tracking_metric(site,earth,'Rollback earthwork '||earth,'',replace(params::text,'m³','kg')::jsonb||'[{"id":"notes","name":"Notes","dataType":"text","unit":"","required":true,"showOnDashboard":false}]','Daily Work');
+ perform pg_temp.save_metric(site,earth,'Rollback earthwork '||earth,'',replace(params::text,'m³','kg')::jsonb||'[{"id":"notes","name":"Notes","dataType":"text","unit":"","required":true,"showOnDashboard":false}]','Daily Work');
  update public.custom_tracking_entries set parameter_values='{"quantity":"21"}' where id=entry_id;
  perform pg_temp.assert((select definition_snapshot=old_snapshot from public.custom_tracking_entries where id=entry_id),'original fields and units retained for edits');
  -- Assign only one activity. A second activity never inherits entry permission.
- update public.project_memberships set tracking_metric_ids=array['custom:'||earth] where project_id=site and profile_id=employee;
+ update public.project_memberships set tracking_metric_ids=array['custom:'||earth],tracking_view_metric_ids=array['custom:'||earth] where project_id=site and profile_id=employee;
  perform pg_temp.actor(employee);
  update public.custom_tracking_entries set parameter_values='{"quantity":"22"}' where id=entry_id;
- perform pg_temp.denied(format('insert into public.custom_tracking_entries(organization_id,project_id,definition_id,record_date,parameter_values) values(%L,%L,%L,''2026-10-16'',''{"quantity":"1"}'')',org,site,blast));
- perform pg_temp.denied(format('select public.save_tracking_metric(%L,%L,''Forbidden'','''',%L::jsonb,''Daily Work'')',site,earth,params));
+ perform pg_temp.denied(format('insert into public.custom_tracking_entries(organization_id,project_id,definition_id,record_date,parameter_values) values(%L,%L,%L,timezone(''Asia/Kolkata'',now())::date,''{"quantity":"1"}'')',org,site,blast));
+ perform pg_temp.denied(format('select pg_temp.save_metric(%L,%L,''Forbidden'','''',%L::jsonb,''Daily Work'')',site,earth,params));
  perform pg_temp.actor(current_setting('fixture.owner')::uuid);
  update public.project_memberships set tracking_metric_ids='{}' where project_id=site and profile_id=employee;
  perform pg_temp.actor(employee);
@@ -66,7 +68,7 @@ begin
  perform pg_temp.assert(not private.can_enter_tracking_metric(current_setting('fixture.other')::uuid,'custom:'||earth),'site isolation');
  perform pg_temp.actor(current_setting('fixture.other_owner')::uuid);
  perform pg_temp.assert(not exists(select 1 from public.custom_tracking_entries where id=entry_id),'company isolation');
- perform pg_temp.denied(format('select public.save_tracking_metric(%L,%L,''Forbidden'','''',%L::jsonb,''Daily Work'')',site,earth,params));
+ perform pg_temp.denied(format('select pg_temp.save_metric(%L,%L,''Forbidden'','''',%L::jsonb,''Daily Work'')',site,earth,params));
 end $$;
 reset role;
 select pg_temp.assert((select logs=(select md5(coalesce(string_agg(to_jsonb(w)::text,',' order by id),'')) from public.work_logs w)

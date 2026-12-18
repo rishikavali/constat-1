@@ -102,16 +102,17 @@ for (const width of [1440, 390]) {
     await expect(footer.getByRole("cell")).toHaveText(["15", "0"]);
     await expect(stats).toHaveText(["0 person-days", "1 day", "0 people"]);
     const period = `period=Custom&from=${from}&to=${to}`;
+    const reportSite = "&reportSite=project-demo";
     await body.getByRole("row").filter({ hasText: "Ananya Reddy" }).getByRole("cell").last().click({ force: true });
-    await expect(page).toHaveURL(`/attendance?${period}&employeeId=${employeeId}`);
+    await expect(page).toHaveURL(`/attendance?${period}&employeeId=${employeeId}${reportSite}`);
     await expect(page.getByRole("status").filter({ hasText: "Employee:" })).toContainText("Ananya Reddy");
     await page.goBack();
     await attendance.getByRole("link", { name: "Employee attendance" }).click();
-    await expect(page).toHaveURL(`/attendance?${period}`);
+    await expect(page).toHaveURL(`/attendance?${period}${reportSite}`);
     await expect(page.getByRole("heading", { level: 1, name: "Daily Attendance" })).toBeVisible();
     await page.goBack();
     await labour.getByRole("link", { name: "Labour", exact: true }).click();
-    await expect(page).toHaveURL(`/labour?${period}`);
+    await expect(page).toHaveURL(`/labour?${period}${reportSite}`);
     await expect(page.getByRole("heading", { level: 1, name: "Labour Count / Day" })).toBeVisible();
     await page.goBack();
 

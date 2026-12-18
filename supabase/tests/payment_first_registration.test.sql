@@ -1,5 +1,5 @@
 begin;
--- Rollback-only staging test. Fixture Auth, invitation and checkout rows vanish.
+-- Rollback-only local test. Fixture Auth, invitation and checkout rows vanish.
 do $$
 declare
   owner_id uuid := gen_random_uuid();
@@ -14,8 +14,7 @@ declare
   facts jsonb;
   starts bigint := floor(extract(epoch from clock_timestamp()))::bigint;
 begin
-  select id into company_id from public.organizations where status='active' order by created_at limit 1;
-  if company_id is null then raise exception 'Active fixture company required.'; end if;
+  insert into public.organizations(name) values ('Local registration invitation company') returning id into company_id;
 
   begin
     perform private.assert_registration_auth_evidence(other_id,owner_email,

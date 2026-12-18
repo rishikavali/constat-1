@@ -60,7 +60,7 @@ test("registered machine records persist, stay site-scoped, and enforce employee
   const row = page.getByRole("row", { name: /QA Excavator/ });
   await row.getByRole("button", { name: "View QA Excavator" }).click();
   await expect(page.getByRole("dialog")).toContainText("QA Excavator");
-  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Edit machine" }).click();
+  await page.getByRole("dialog", { name: "QA Excavator" }).getByRole("button", { name: "Edit record" }).click();
   await page.getByRole("dialog").getByLabel("Machine name").fill("QA Excavator Updated");
   await page.getByRole("dialog").getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("row", { name: /QA Excavator Updated/ })).toBeVisible();
@@ -134,8 +134,8 @@ test("registered machine records persist, stay site-scoped, and enforce employee
 
   const updatedRow = page.getByRole("row", { name: /QA Excavator Updated/ });
   await updatedRow.getByRole("button", { name: "View QA Excavator Updated" }).click();
-  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Delete machine" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Confirm" }).click();
+  await page.getByRole("dialog", { name: "QA Excavator Updated" }).getByRole("button", { name: "Delete record" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete record" }).click();
   await expect(page.getByRole("row", { name: /QA Excavator Updated/ })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("row", { name: /QA Excavator Updated/ })).toHaveCount(0);

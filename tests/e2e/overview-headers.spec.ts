@@ -4,7 +4,7 @@ import { setReportingPreset } from "./helpers";
 async function demo(page: import("@playwright/test").Page, role = "Super Admin") {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: `Explore as ${role}` }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(role === "Employee" ? /\/on-site$/ : /\/dashboard$/);
 }
 
 test("compact overview headers keep date filters and primary actions without group menus", async ({ page }) => {
@@ -13,12 +13,12 @@ test("compact overview headers keep date filters and primary actions without gro
   const dashboardHeader = page.locator(".dashboard-standing-header");
   await expect(dashboardHeader).toContainText("Site standing");
   await expect(dashboardHeader.getByRole("button", { name: /Actions for/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Site standing date range:/ })).toBeVisible();
   const dashboardGeometry = await page.evaluate(() => {
-    const daily = document.querySelector(".dashboard-daily-report")!.getBoundingClientRect();
-    const toolbar = document.querySelector(".dashboard-standing-toolbar")!.getBoundingClientRect();
+    const toolbar = document.querySelector(".dashboard-standing-header .register-date-control button")!.getBoundingClientRect();
     const header = document.querySelector(".dashboard-standing-header")!.getBoundingClientRect();
     const results = document.querySelector(".dashboard-standing-results")?.getBoundingClientRect();
-    return { inOrder: daily.bottom < header.top && header.bottom <= toolbar.top && (!results || toolbar.bottom <= results.top) };
+    return { inOrder: header.top <= toolbar.top && toolbar.bottom <= header.bottom && (!results || header.bottom <= results.top) };
   });
   expect(dashboardGeometry.inOrder).toBe(true);
   await page.getByRole("button", { name: /^Site standing date range:/ }).click();
@@ -85,11 +85,11 @@ test("record headers align the date above the primary action and keep search and
 test("standard and custom group headers keep mobile filters without configuration menus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await demo(page);
+  await expect(page.getByRole("button", { name: /^Site standing date range:/ })).toBeVisible();
   const dashboardMobile = await page.evaluate(() => {
-    const daily = document.querySelector(".dashboard-daily-report")!.getBoundingClientRect();
-    const toolbar = document.querySelector(".dashboard-standing-toolbar")!.getBoundingClientRect();
+    const toolbar = document.querySelector(".dashboard-standing-header .register-date-control button")!.getBoundingClientRect();
     const header = document.querySelector(".dashboard-standing-header")!.getBoundingClientRect();
-    return { inOrder: daily.bottom < header.top && header.bottom <= toolbar.top,
+    return { inOrder: header.top <= toolbar.top && toolbar.bottom <= header.bottom,
       toolbarWidth: toolbar.width, viewportWidth: document.documentElement.clientWidth };
   });
   expect(dashboardMobile.inOrder).toBe(true);
@@ -157,6 +157,7 @@ test("standard and custom group headers keep mobile filters without configuratio
 test("employees cannot open tracking configuration from overviews", async ({ page }) => {
   await demo(page, "Employee");
   await page.goto("/tracking-groups/Materials");
-  await expect(page.getByRole("heading", { name: "Tracking group unavailable" })).toBeVisible();
+  await expect(page).toHaveURL(/\/on-site\?access=summary/);
+  await expect(page.getByRole("status").filter({ hasText: "access to that dashboard or summary" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Actions for Materials group" })).toHaveCount(0);
 });

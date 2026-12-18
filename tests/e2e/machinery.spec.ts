@@ -37,7 +37,7 @@ test("Supabase owner manages isolated machinery across projects and sessions", a
   await expect(page.getByText("No entries yet.")).toBeVisible();
   await page.getByRole("button", { name: "Add machine" }).first().click();
   const createDialog = page.getByRole("dialog");
-  await createDialog.getByRole("button", { name: "Save record" }).click();
+  await createDialog.getByRole("button", { name: "Save machine" }).click();
   await expect(createDialog.getByText("This field is required.")).toHaveCount(2);
   await createDialog.getByLabel("Machine name").fill("North Excavator");
   await createDialog.getByLabel("Machine type").fill("Excavator");
@@ -56,7 +56,7 @@ test("Supabase owner manages isolated machinery across projects and sessions", a
   const saveRecord = createDialog.locator('button[type="submit"]');
   const saveRequest = saveRecord.click();
   await expect(saveRecord).toBeDisabled();
-  await expect(saveRecord).toHaveText("Saving record…");
+  await expect(saveRecord).toHaveText("Saving machine…");
   await saveRequest;
   await expect(createDialog).toHaveCount(0);
   await page.unroute(/\/rest\/v1\/machines(?:\?.*)?$/);
@@ -72,10 +72,10 @@ test("Supabase owner manages isolated machinery across projects and sessions", a
   await expect(page.locator("tbody")).toContainText("North Excavator");
   await page.getByRole("button", { name: "View North Excavator" }).click();
   await expect(page.getByRole("dialog")).toContainText("NORTH-EX-01");
-  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).first().click();
 
   await page.getByRole("button", { name: "View North Excavator" }).click();
-  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Edit machine" }).click();
+  await page.getByRole("dialog", { name: "North Excavator" }).getByRole("button", { name: "Edit record" }).click();
   const editDialog = page.getByRole("dialog");
   await editDialog.getByLabel("Machine name").fill("North Excavator Updated");
   let failedOnce = false;
@@ -110,7 +110,7 @@ test("Supabase owner manages isolated machinery across projects and sessions", a
   const southDialog = page.getByRole("dialog");
   await southDialog.getByLabel("Machine name").fill("South Tractor");
   await southDialog.getByLabel("Machine type").fill("Tractor");
-  await southDialog.getByRole("button", { name: "Save record" }).click();
+  await southDialog.getByRole("button", { name: "Save machine" }).click();
   await expect(page.locator("tbody")).toContainText("South Tractor");
   await expect(page.locator("tbody")).not.toContainText("North Excavator");
 
@@ -142,8 +142,8 @@ test("Supabase owner manages isolated machinery across projects and sessions", a
   await secondContext.close();
 
   await page.getByRole("button", { name: "View North Excavator Updated" }).click();
-  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Delete machine" }).click();
-  await page.getByRole("button", { name: "Confirm" }).click();
+  await page.getByRole("dialog", { name: "North Excavator Updated" }).getByRole("button", { name: "Delete record" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete record" }).click();
   await expect(page.getByText("No entries yet.")).toBeVisible();
   await page.reload();
   await expect(page.getByText("No entries yet.")).toBeVisible();

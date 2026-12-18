@@ -1,6 +1,7 @@
 -- All temporary entries/configurations stay inside this rollback transaction.
 begin;
-select set_config('constat.test_site',p.id::text,true),set_config('constat.test_org',p.organization_id::text,true),set_config('constat.test_owner',p.created_by::text,true),set_config('request.jwt.claims',jsonb_build_object('sub',p.created_by,'role','authenticated')::text,true) from public.projects p where p.name='Staging isolation A — 2026-09-30';
+\ir fixtures/paid-workspaces.psql
+select set_config('constat.test_site',p.id::text,true),set_config('constat.test_org',p.organization_id::text,true),set_config('constat.test_owner',p.created_by::text,true),set_config('request.jwt.claims',jsonb_build_object('sub',p.created_by,'role','authenticated')::text,true) from public.projects p where p.name='Local QA primary site';
 do $$ declare actor uuid:=gen_random_uuid();site uuid:=current_setting('constat.test_site')::uuid;org uuid:=current_setting('constat.test_org')::uuid;owner_id uuid:=current_setting('constat.test_owner')::uuid;begin
  perform set_config('constat.test_employee',actor::text,true);
  insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) values('00000000-0000-0000-0000-000000000000',actor,'authenticated','authenticated',actor::text||'@example.invalid','',now(),'{"provider":"email","providers":["email"]}',jsonb_build_object('full_name','Rollback employee','username','version_'||substr(actor::text,1,8)),now(),now());
@@ -20,7 +21,7 @@ begin
  update public.project_tracking_workspaces set default_metric_overrides=jsonb_build_array(config) where id=site;
  config:=private.default_template_snapshot(site,'labour');
  if config->>'version'<>'2' then raise exception 'Expected version 2';end if;
- insert into public.default_tracking_entries(organization_id,project_id,metric_id,definition,field_values,record_date) values(org,site,'labour',config,jsonb_build_object('date',day::text,'count','Many','notes',''),day) returning id into new_id;
+ insert into public.default_tracking_entries(organization_id,project_id,metric_id,definition,field_values,record_date) values(org,site,'labour',config,jsonb_build_object('date',(day-2)::text,'count','Many','notes',''),day-2) returning id into new_id;
  config:=jsonb_set(config,'{parameters}',(select jsonb_agg(p) from jsonb_array_elements(config->'parameters') p where p->>'id'<>'count'));
  update public.project_tracking_workspaces set default_metric_overrides=jsonb_build_array(config) where id=site;
  if (select tracking_definition from public.labour_attendance where id=old_id)<>original or (select labour_count from public.labour_attendance where id=old_id)<>0 then raise exception 'Original zero or definition changed';end if;
@@ -52,13 +53,14 @@ begin
  perform public.save_web_technical_attendance_day(site,day,public.read_technical_attendance_day(site,day)->>'revision',gen_random_uuid(),sheet);
  if (select array_agg(id order by id) from public.technical_attendance where project_id=site and record_date=day)<>attendance_ids then raise exception 'Historical attendance IDs changed';end if;
  if exists(select 1 from public.technical_attendance where project_id=site and record_date=day and tracking_definition->>'version'<>'1') then raise exception 'Historical attendance version changed';end if;
- -- Every preloaded metric permits a fully replaced four-type template.
- for metric in select jsonb_object_keys(private.default_tracking_catalog()) loop
+ -- Exercise the four field types on registers that accept generic entries.
+ -- Dedicated guards for machinery usage, Work Diary and Work Log have their own suites.
+ for metric in select jsonb_object_keys(private.default_tracking_catalog()-array['work','daily-machinery-usage','work-log','daily-work-notes']) loop
   config:=private.default_template_snapshot(site,metric);
   config:=jsonb_set(config,'{parameters}','[{"id":"a","name":"Notes","dataType":"text","unit":"","required":false,"showOnDashboard":false},{"id":"b","name":"Quantity","dataType":"number","unit":"kg","required":true,"showOnDashboard":true},{"id":"c","name":"Ready","dataType":"yes_no","unit":"","required":false,"showOnDashboard":false},{"id":"d","name":"Day","dataType":"date","unit":"","required":false,"showOnDashboard":false}]');
   update public.project_tracking_workspaces set default_metric_overrides=(select coalesce(jsonb_agg(p),'[]') from jsonb_array_elements(default_metric_overrides) p where p->>'id'<>metric)||jsonb_build_array(config) where id=site;
   config:=private.default_template_snapshot(site,metric);
-  insert into public.default_tracking_entries(organization_id,project_id,metric_id,definition,field_values,record_date) values(org,site,metric,config,'{"a":"Text","b":"0","c":"No","d":"2026-10-14"}',day);
+  insert into public.default_tracking_entries(organization_id,project_id,metric_id,definition,field_values,record_date) values(org,site,metric,config,'{"a":"Text","b":"0","c":"No","d":"2026-10-14"}',case when metric='labour' then day-3 else day end);
   begin insert into public.default_tracking_entries(organization_id,project_id,metric_id,definition,field_values,record_date) values(org,site,metric,config,'{"b":"invalid"}',day);raise exception 'Invalid typed field accepted';exception when check_violation then null;end;
  end loop;
  if (select custom_items from public.project_tracking_workspaces where id=site)<>before_custom or (select tracking_groups from public.project_tracking_workspaces where id=site)<>before_groups then raise exception 'Custom settings changed';end if;
@@ -84,18 +86,18 @@ begin
  if not (purged->'media_paths' @> jsonb_build_array(photo_path)) then raise exception 'Scoped versioned photo omitted from purge cleanup';end if;
  if exists(select 1 from public.default_tracking_entries where id=photo_id) then raise exception 'Temporary versioned entry not purged';end if;
  -- Approved employees need explicit grants; master/configuration privileges remain unchanged.
- update public.project_memberships set tracking_metric_ids=array['labour'] where project_id=site and profile_id=current_setting('constat.test_employee')::uuid;
+ update public.project_memberships set tracking_metric_ids=array['labour'],tracking_view_metric_ids=array['labour'] where project_id=site and profile_id=current_setting('constat.test_employee')::uuid;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('constat.test_employee')::uuid,'role','authenticated')::text,true);
  if not exists(select 1 from public.default_tracking_entries where project_id=site) then raise exception 'Approved employee could not read entries';end if;
  config:=private.default_template_snapshot(site,'labour');
- insert into public.default_tracking_entries(organization_id,project_id,metric_id,definition,field_values,record_date) values(org,site,'labour',config,'{"b":"0"}',day);
+ insert into public.default_tracking_entries(organization_id,project_id,metric_id,definition,field_values,record_date) values(org,site,'labour',config,'{"b":"0"}',day-1);
  update public.project_tracking_workspaces set default_metric_overrides='[]' where id=site;get diagnostics changed_rows=row_count;if changed_rows<>0 then raise exception 'Employee configured a site';end if;
  begin insert into public.default_tracking_entries(organization_id,project_id,metric_id,definition,field_values,record_date) values(org,site,'machinery',private.default_template_snapshot(site,'machinery'),'{"b":"0"}',day);raise exception 'Employee wrote master records';exception when insufficient_privilege then null;end;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',owner_id,'role','authenticated')::text,true);
  -- A non-member cannot read entries or configure a site.
  perform set_config('request.jwt.claims',jsonb_build_object('sub',gen_random_uuid(),'role','authenticated')::text,true);
  if exists(select 1 from public.default_tracking_entries where project_id=site) then raise exception 'Unrelated identity could read entries';end if;
- begin insert into public.default_tracking_entries(organization_id,project_id,metric_id,definition,field_values,record_date) values(org,site,'labour',config,'{"b":"0"}',day);raise exception 'Unrelated identity could write';exception when insufficient_privilege then null;end;
+ begin insert into public.default_tracking_entries(organization_id,project_id,metric_id,definition,field_values,record_date) values(org,site,'labour',config,'{"b":"0"}',day-1);raise exception 'Unrelated identity could write';exception when insufficient_privilege then null;end;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',owner_id,'role','authenticated')::text,true);
 end $$;
 reset role;

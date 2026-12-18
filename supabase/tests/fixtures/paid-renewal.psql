@@ -1,0 +1,36 @@
+-- Record a second synthetic invoice through the real recovery RPC. Only use
+-- this fixture inside a disposable local test transaction.
+create function pg_temp.add_test_renewal(site uuid)
+returns text language plpgsql as $$
+declare
+  link public.razorpay_test_subscriptions;
+  next_start timestamptz;
+  suffix text := replace(gen_random_uuid()::text, '-', '');
+  payment text := 'pay_'||suffix;
+  invoice text := 'inv_'||suffix;
+  facts jsonb;
+begin
+  select subscription.* into strict link
+    from public.razorpay_test_subscriptions subscription
+    where subscription.project_ids=array[site];
+  select max(period_end) into next_start
+    from public.razorpay_test_entitlement_periods where link_id=link.id;
+  facts := jsonb_build_object(
+    'binding',jsonb_build_object('subscription',link.subscription_id,'plan',link.plan_id,
+      'quantity',1,'company',link.organization_id,'actor',link.created_by,'link',link.id,
+      'sites_digest',encode(sha256(convert_to(site::text,'UTF8')),'hex')),
+    'plan',jsonb_build_object('period','monthly','interval',1,'amount',299900,'currency','INR'),
+    'invoice',jsonb_build_object('id',invoice,'subscription',link.subscription_id,'payment',payment,
+      'status','paid','amount',299900,'paid',299900,'due',0,'currency','INR','quantity',1,
+      'unit_amount',299900,'line_type','plan','line_count',1,
+      'start',extract(epoch from next_start)::bigint,
+      'end',extract(epoch from next_start+interval '30 days')::bigint),
+    'payment',jsonb_build_object('id',payment,'invoice',invoice,'amount',299900,
+      'currency','INR','captured',true,'status','captured','refunded',0),
+    'subscription_status','active');
+  if public.recover_razorpay_test_charge(link.id,facts,now()) <> 'settled' then
+    raise exception 'Synthetic renewal did not settle.';
+  end if;
+  return payment;
+end;
+$$;

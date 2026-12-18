@@ -1,16 +1,17 @@
--- Staging integration validation. All fixture writes are rolled back.
--- Reuses an existing staging owner/site; never creates accounts, sites or payments.
+-- Local integration using synthetic payment evidence. All fixture writes roll back.
 begin;
+\ir fixtures/current-tracking-editor.psql
+\ir fixtures/paid-workspaces.psql
 select set_config('constat.test_site', p.id::text, true),
        set_config('constat.test_org', p.organization_id::text, true),
        set_config('constat.test_owner', p.created_by::text, true),
        set_config('request.jwt.claims', jsonb_build_object('sub',p.created_by,'role','authenticated')::text,true)
-from public.projects p where p.name='Staging isolation A — 2026-09-30';
+from public.projects p where p.name='Local QA primary site';
 select set_config('constat.test_expense', gen_random_uuid()::text, true);
 insert into storage.objects(id,bucket_id,name,owner_id)
 select gen_random_uuid(), 'constat-private-media',
   p.organization_id::text||'/'||p.id::text||'/accounts/'||current_setting('constat.test_expense')||'/bill.jpg',
-  p.created_by::text from public.projects p where p.name='Staging isolation A — 2026-09-30';
+  p.created_by::text from public.projects p where p.name='Local QA primary site';
 set local role authenticated;
 
 do $$
@@ -25,7 +26,7 @@ declare
   plan jsonb; result jsonb; existing_groups jsonb; existing_custom jsonb;
 begin
   if not exists(select 1 from public.projects where id=site and organization_id=org) then
-    raise exception 'The existing staging fixture is not accessible to its owner.';
+    raise exception 'The generated fixture is not accessible to its owner.';
   end if;
   while exists(select 1 from public.technical_attendance where project_id=site and record_date=test_day)
      or exists(select 1 from public.labour_attendance where project_id=site and record_date=test_day) loop
@@ -109,14 +110,14 @@ begin
     raise exception 'Cement deletion preview includes other materials.';
   end if;
   update public.project_tracking_workspaces set hidden_groups='{}' where id=site;
-  result:=public.save_tracking_metric(site,definition,'Rollback metric','',
+  result:=pg_temp.save_metric(site,definition,'Rollback metric','',
     '[{"id":"amount","name":"Amount","dataType":"number","unit":"m","required":true,"showOnDashboard":true}]'::jsonb,'Accounts');
   if result->'workspace'->>'defaults_version'<>'2'
     or (select tracking_groups from public.project_tracking_workspaces where id=site)<>existing_groups
     or not ((select custom_items from public.project_tracking_workspaces where id=site) @> existing_custom) then
     raise exception 'New default group validation damaged existing custom groups or placements.';
   end if;
-  perform public.save_tracking_metric(site,definition,'Rollback metric','',
+  perform pg_temp.save_metric(site,definition,'Rollback metric','',
     '[{"id":"amount","name":"Amount","dataType":"number","unit":"m","required":true,"showOnDashboard":true}]'::jsonb,'Daily Work');
 
   -- An unrelated authenticated identity sees no site records and cannot write to the site.

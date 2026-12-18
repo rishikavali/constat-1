@@ -3,7 +3,7 @@ export async function login(
   page: Page,
   identifier = "superadmin",
   password = "Admin@123",
-  target = "/dashboard",
+  target?: string,
 ) {
   const demoRole = ["superadmin", "admin@constat.in"].includes(identifier)
     ? "Super Admin"
@@ -24,8 +24,9 @@ export async function login(
     await page.locator('input[name="password"]').fill(password);
     await page.getByRole("button", { name: "Login", exact: true }).click();
   }
-  await expect(page).toHaveURL(new RegExp(`${target}$`));
-  if (target === "/dashboard") {
+  const destination = target ?? (demoRole === "Employee" ? "/on-site" : "/dashboard");
+  await expect(page).toHaveURL(new RegExp(`${destination}$`));
+  if (destination === "/dashboard") {
     await expect(page.getByRole("heading", { name: "Site standing" })).toBeVisible();
   }
 }
@@ -38,6 +39,20 @@ export async function setReportingPreset(page: Page, preset: "Today" | "7 days" 
   await reportingDateTrigger(page).click();
   await page.getByRole("menuitem", { name: preset, exact: true }).click();
   return preset === "Custom" ? page.getByRole("dialog", { name: "Custom date range" }) : null;
+}
+
+export async function openWorkEntry(page: Page, item: string) {
+  await page.getByRole("button", { name: "Add entry", exact: true }).first().click();
+  const form = page.getByRole("dialog", { name: `Add ${item} entry`, exact: true });
+  const chooser = page.getByRole("dialog", { name: "Choose a work item to record" });
+  await expect(form.or(chooser)).toBeVisible();
+  if (await chooser.isVisible()) {
+    await chooser.getByRole("combobox", { name: /Work item/ }).click();
+    await chooser.getByRole("listbox", { name: /Work item/ }).getByRole("option", { name: item, exact: true }).click();
+    await chooser.getByRole("button", { name: "Continue", exact: true }).click();
+  }
+  await expect(form).toBeVisible();
+  return form;
 }
 
 export function trackingPermissionControl(scope: Page | Locator, label: string) {
