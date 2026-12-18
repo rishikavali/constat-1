@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, NotebookPen, Truck, Users } from "lucide-react";
 import { businessDay } from "@/lib/entry-edit-window";
 import { dailyReportActivity, type DailyReportActivity } from "@/lib/daily-report";
@@ -107,7 +107,8 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
       }}>{label}</button>;
   const attendanceHref = (status?: "Present" | "Absent") => dailyRecordHref("/attendance", projectId, date,
     status ? { viewDate: date, attendanceStatus: status } : { viewDate: date });
-  const workforceRow = (label: string, count: number | undefined, href: string, missing: string, action?: ReactNode, linkSaved = showRegisterActivity) => {
+  const labourHref = dailyRecordHref("/labour", projectId, date, { viewDate: date });
+  const workforceRow = (label: string, count: number | undefined, href: string, missing: string, linkSaved = showRegisterActivity) => {
     const value = count === undefined ? "—" : number(count);
     const missingLabel = count === undefined ? missing : undefined;
     const total = showRegisterActivity
@@ -120,13 +121,8 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
         {showRegisterActivity ? <>{total}{chevron}</> : <span className="daily-report-workforce-value">{total}{chevron}</span>}
       </Link>;
     }
-    return <div className="daily-report-workforce-row"><span>{label}</span>
-      {action ? <div className="daily-report-labour-action">{action}{total}</div> : total}
-    </div>;
+    return <div className="daily-report-workforce-row"><span>{label}</span>{total}</div>;
   };
-  const labourAction = report.labour === null && canRecord("labour")
-    ? recordButton("labour", "Record labour count")
-    : undefined;
   const machineryAction = report.hasMachinerySheet ?
     <Link className="daily-report-text-link" href={dailyRecordHref("/daily-machinery-usage", projectId, date, { viewDate: date })}>
       View usage sheet <ChevronRight size={14} aria-hidden="true" /></Link>
@@ -137,6 +133,10 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
     ? <Link className="daily-report-text-link" href={attendanceHref()}>
       View attendance <ChevronRight size={14} aria-hidden="true" /></Link>
     : canRecord("attendance") && recordButton("attendance", "Mark attendance"));
+  const labourAction = showLabour && workforceStatus === "ready" && (report.labour !== null
+    ? <Link className="daily-report-text-link" href={labourHref}>
+      View labour count <ChevronRight size={14} aria-hidden="true" /></Link>
+    : canRecord("labour") && recordButton("labour", "Record labour count"));
   const diaryAction = workStatus === "ready" && (report.diary
     ? <Link className="daily-report-text-link" href={dailyRecordHref("/daily-work-notes", projectId, date, { entry: report.diary.id })}>
       View diary entry <ChevronRight size={14} aria-hidden="true" /></Link>
@@ -162,21 +162,20 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   </section>;
 
   const workforceSection = (showAttendance || showLabour) && <section className="daily-report-section" aria-labelledby="daily-report-workforce">
-    <div className={showRegisterActivity ? "daily-report-section-heading" : undefined}>
+    <div className="daily-report-section-heading">
       <h2 id="daily-report-workforce" className="summary-register-heading">
         {showRegisterActivity ? <><Users aria-hidden="true" />Workforce attendance</> : "Workforce"}
       </h2>
-      {showRegisterActivity && workforceStatus === "ready" && (attendanceAction || (showLabour && labourAction)) &&
-        <div className="daily-report-workforce-actions">{attendanceAction}{showLabour && labourAction}</div>}
+      {(attendanceAction || labourAction) &&
+        <div className="daily-report-workforce-actions">{attendanceAction}{labourAction}</div>}
     </div>
     {workforceStatus === "ready" && <div className="daily-report-workforce-grid">
       {showPresent && workforceRow("Employees present", report.attendance?.present, attendanceHref("Present"), "No attendance recorded")}
       {showAbsent && workforceRow("Employees absent", report.attendance?.absent, attendanceHref("Absent"), "No attendance recorded")}
-      {showLabour && workforceRow("Labourers", report.labour ?? undefined, dailyRecordHref("/labour", projectId, date, { viewDate: date }), "No labour count recorded", showRegisterActivity ? undefined : labourAction, true)}
+      {showLabour && workforceRow("Labourers", report.labour ?? undefined, labourHref, "No labour count recorded", true)}
     </div>}
     {workforceStatus !== "ready" ? domainMessage("workforce", workforceStatus, "Workforce") : <>
       {showRegisterActivity && workforceNote && <p className="hint daily-report-workforce-note">{workforceNote}</p>}
-      {!showRegisterActivity && attendanceAction}
       {!visibleTotalIds && showLabour && !showAttendance &&
         <Link className="daily-report-text-link" href={dailyRecordHref("/labour", projectId, date)}>View labour records <ChevronRight size={14} aria-hidden="true" /></Link>}
     </>}

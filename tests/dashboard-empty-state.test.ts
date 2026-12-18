@@ -217,17 +217,22 @@ describe("dashboard record-aware empty states", () => {
     expect(text(workforce(currentDay))).toContain("Employees present—Employees absent—Labourers5Attendance not marked.");
     expect(text(workforce(earlier))).toContain("Employees present—Employees absent—Labourers0Attendance not marked.");
     expect(workforce(earlier)).toContain('aria-label="Labourers: 0"');
+    expect(workforce(earlier)).toContain("View labour count");
+    expect(workforce(earlier)).not.toContain("Record labour count");
     expect(workforce(noEntry)).toContain('aria-label="No labour count recorded">—</span>');
+    expect(workforce(noEntry)).not.toContain("View labour count");
     expect(workforce(noEntry)).toMatch(/<button[^>]*aria-haspopup="dialog">Record labour count<\/button>/);
     expect(text(workforce(currentDay, secondSite))).toContain("Employees present—Employees absent—Labourers9Attendance not marked.");
 
     store.trackingViewMetricIds = ["attendance"];
+    expect(workforce(currentDay)).not.toContain("View labour count");
     expect(text(workforce(currentDay))).toContain("Employees present—Employees absent—Attendance not marked.");
     expect(text(workforce(currentDay))).not.toContain("No labour count recorded.");
     store.trackingViewMetricIds = ["labour"];
     expect(text(workforce(currentDay))).toContain("Labourers5");
     expect(text(workforce(currentDay))).not.toContain("Attendance not marked.");
     store.trackingMetricIds = [];
+    expect(workforce(currentDay)).toContain("View labour count");
     expect(workforce(noEntry)).not.toContain("Record labour count");
   });
   it("shows the daily machinery sheet for the selected site and date with permission-aware actions", () => {

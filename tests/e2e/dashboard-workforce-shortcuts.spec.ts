@@ -108,9 +108,11 @@ test("Dashboard workforce shortcuts keep the selected site's day and permissions
   const reportDate = report.locator('input[aria-label="Choose report date"]');
   const workforce = report.getByRole("region", { name: "Workforce attendance", exact: true });
   const labour = workforce.getByRole("button", { name: "Record labour count", exact: true });
+  const viewLabour = workforce.getByRole("link", { name: "View labour count", exact: true });
   const reportPath = dashboardReportHref(siteId, day);
   await page.goto(reportPath);
   await expect(labour).toHaveAttribute("aria-haspopup", "dialog");
+  await expect(viewLabour).toHaveCount(0);
   await expect(workforce.getByLabel("No labour count recorded")).toHaveText("—");
   await report.screenshot({ path: info.outputPath("workforce-before-1440.png") });
   await labour.click();
@@ -123,6 +125,9 @@ test("Dashboard workforce shortcuts keep the selected site's day and permissions
   await expect(reportDate).toHaveValue(day);
   const saved = workforce.getByRole("link", { name: "Labourers: 0", exact: true });
   await expect(saved).toBeVisible();
+  await expect(labour).toHaveCount(0);
+  await expect(viewLabour).toHaveAttribute("href", dailyRecordHref("/labour", siteId, day, { viewDate: day }));
+  await expect(saved).toHaveAttribute("href", (await viewLabour.getAttribute("href"))!);
   const { data: labourRows, error: labourError } = await owner.from("labour_attendance")
     .select("project_id,record_date,labour_count").eq("project_id", siteId);
   expect(labourError).toBeNull();
@@ -138,7 +143,10 @@ test("Dashboard workforce shortcuts keep the selected site's day and permissions
   await report.screenshot({ path: info.outputPath("workforce-hover-1440.png") });
   await workforce.getByRole("heading", { name: "Workforce attendance" }).hover();
   await workforce.getByRole("link", { name: "View attendance", exact: true }).focus();
-  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  const tabKey = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await page.keyboard.press(tabKey);
+  await expect(viewLabour).toBeFocused();
+  await page.keyboard.press(tabKey);
   await expect(present).toBeFocused();
   await expect(present).toHaveCSS("background-color", highlight);
   await presentLabel.click();
@@ -241,6 +249,10 @@ test("Dashboard workforce shortcuts keep the selected site's day and permissions
     await staffPage.getByRole("button", { name: "View attendance for QA surveyor", exact: true }).click();
     await expect(staffPage.getByRole("dialog").getByText("Saved surveyor note", { exact: true })).toBeVisible();
     await expect(staffPage.getByRole("dialog").getByRole("button", { name: "Edit record" })).toHaveCount(0);
+    await staffPage.goto(reportPath);
+    await staffWorkforce.getByRole("link", { name: "View labour count", exact: true }).tap();
+    await expect(staffPage.getByRole("dialog")).toContainText("No crew scheduled");
+    await expect(staffPage.getByRole("dialog").getByRole("button", { name: /Edit/ })).toHaveCount(0);
     expect((await owner.from("project_memberships").update({ tracking_metric_ids: ["labour"] })
       .eq("profile_id", staff.data.user!.id).eq("project_id", siteId)).error).toBeNull();
     await staffPage.goto(dashboardReportHref(siteId, today));
@@ -393,6 +405,8 @@ test("Dashboard recording shortcuts save in place and keep the originating view"
   await onSiteLabour.getByLabel("Zone 1 labourers").fill("4");
   await onSiteLabour.getByRole("button", { name: "Save record" }).click();
   await expect(onSite.getByRole("link", { name: "Labourers: 4" })).toBeVisible();
+  await expect(onSite.getByRole("link", { name: "View labour count", exact: true }))
+    .toHaveAttribute("href", dailyRecordHref("/labour", siteId, today, { viewDate: today }));
   await onSite.getByRole("button", { name: "Add diary note", exact: true }).click();
   const onSiteDiary = page.getByRole("dialog", { name: "Add Work Diary" });
   await onSiteDiary.getByRole("textbox", { name: "Work 1" }).fill("Standalone diary test");
