@@ -204,6 +204,12 @@ function WorkLogForm({ projectId, entries, types, sheet, onClose, onViewExisting
   </Modal>;
 }
 
+function useWorkDiaryEntries(projectId: string) {
+  const { db } = useStore();
+  return useMemo(() => db.defaultTrackingEntries.filter(row => row.projectId === projectId && row.metricId === "daily-work-notes"),
+    [db.defaultTrackingEntries, projectId]);
+}
+
 function WorkDiaryPage({ projectId }: { projectId: string }) {
   const { db, role, readOnly, trackingMetricIds, deleteOperationalRecord } = useStore();
   const request = useReportEntryLink(projectId);
@@ -213,8 +219,7 @@ function WorkDiaryPage({ projectId }: { projectId: string }) {
   const [editing, setEditing] = useState<VersionedTrackingEntry | "new" | null>(null);
   const writable = !readOnly && canWrite(role, "workLogs") &&
     (trackingMetricIds === null || trackingMetricIds.includes("daily-work-notes"));
-  const entries = useMemo(() => db.defaultTrackingEntries.filter(row => row.projectId === projectId && row.metricId === "daily-work-notes"),
-    [db.defaultTrackingEntries, projectId]);
+  const entries = useWorkDiaryEntries(projectId);
   const view = entries.find(row => row.id === detailId && (!minimumDate || row.date >= minimumDate));
   const filters = `${from}:${to}:${query}`;
   const periodEntries = entries.filter(row => inRange(row.date, from, to));
@@ -259,9 +264,18 @@ function WorkDiaryPage({ projectId }: { projectId: string }) {
   </div>;
 }
 
-function WorkDiaryForm({ projectId, entries, record, initialDate, onClose, onOpenExisting }: {
+export function WorkDiaryRecordingDialog({ projectId, date, onClose, onSaved, onOpenExisting }: {
+  projectId: string; date: string; onClose: () => void; onSaved: () => void;
+  onOpenExisting: (entry: VersionedTrackingEntry) => void;
+}) {
+  const entries = useWorkDiaryEntries(projectId);
+  return <WorkDiaryForm projectId={projectId} initialDate={date} entries={entries}
+    onClose={onClose} onSaved={onSaved} onOpenExisting={onOpenExisting} />;
+}
+
+function WorkDiaryForm({ projectId, entries, record, initialDate, onClose, onSaved, onOpenExisting }: {
   projectId: string; entries: VersionedTrackingEntry[]; record?: VersionedTrackingEntry; initialDate?: string;
-  onClose: () => void; onOpenExisting: (entry: VersionedTrackingEntry) => void;
+  onClose: () => void; onSaved?: () => void; onOpenExisting: (entry: VersionedTrackingEntry) => void;
 }) {
   const { db, saveOperationalRecord } = useStore();
   const definition = record?.definition ?? defaultMetricConfiguration(db, projectId, "daily-work-notes");
@@ -281,7 +295,7 @@ function WorkDiaryForm({ projectId, entries, record, initialDate, onClose, onOpe
     defaultExtraParameters(definition).map(field => [field.id, values[field.id] ?? ""]),
   );
   const [opened] = useState(() => ({
-    date: record?.date ?? businessDay(),
+    date,
     lines: record ? workLines(record) : [""],
     remarks: record?.values.remarks ?? "",
     photos: (record?.diaryPhotos ?? []).map(photo => ({ id: photo.id, path: photo.path, caption: photo.caption })),
@@ -318,7 +332,7 @@ function WorkDiaryForm({ projectId, entries, record, initialDate, onClose, onOpe
         definition, values, date, diaryPhotos: photos,
         createdAt: record?.createdAt ?? stamp, updatedAt: stamp,
       });
-      toast.success("Daily note saved."); onClose();
+      toast.success("Daily note saved."); (onSaved ?? onClose)();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save the record."); }
     finally { setSaving(false); }
   }

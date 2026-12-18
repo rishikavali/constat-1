@@ -31,7 +31,7 @@ test("Dashboard keeps its date controls aligned and independent in both themes",
   await expect(dailyDate).toHaveValue(future);
   await expect(heading).toHaveText(`On site · ${displayDate(future)}`);
   await expect(futureLabel).toBeVisible();
-  await expect(onSite.getByRole("link", { name: "Record usage", exact: true })).toBeVisible();
+  await expect(onSite.getByRole("button", { name: "Record usage", exact: true })).toBeVisible();
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const labelLayout = await futureLabel.evaluate(label => {

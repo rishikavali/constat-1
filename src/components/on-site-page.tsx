@@ -25,6 +25,6 @@ function OnSiteActivity({ projectId, hasRegisters }: { projectId: string; hasReg
     {accessMessage && <p className="info-note" role="status">{accessMessage}</p>}
     <DashboardDailyReport projectId={projectId} date={date} onDateChange={selectDate}
       activity={activity.data} totalsReady={mode === "demo" || !!activity.data}
-      totalsError={activity.error} onRetry={activity.retry} hasRegisters={hasRegisters} />
+      totalsError={activity.error} onRetry={activity.retry} onRecordingSaved={activity.refresh} hasRegisters={hasRegisters} />
   </div>;
 }

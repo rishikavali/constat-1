@@ -37,7 +37,7 @@ describe("complete cloud history", () => {
   it("paginates every site-domain table with its existing site filters", () => {
     const store = readFileSync("src/components/store.tsx", "utf8");
     for (const table of ["machines", "technical_employees", "technical_attendance", "labour_attendance", "custom_tracking_definitions", "custom_tracking_entries", "default_tracking_entries", "material_transactions", "store_items", "store_usage", "concrete_consumption", "diesel_logs", "account_entries", "site_issues", "work_activities", "work_logs"]) {
-      expect(store).toMatch(new RegExp(`readAllRows\\(\\(from, to\\) => supabase\\s*\\.from\\("${table}"\\)[\\s\\S]*?\\.eq\\("project_id", projectId\\)[\\s\\S]*?\\.order\\("id"\\)\\.range\\(from, to\\)`));
+      expect(store).toMatch(new RegExp(`readAllRows\\(\\(from, to\\) => (?:\\{\\s*const entries = )?supabase\\s*\\.from\\("${table}"\\)[\\s\\S]*?\\.eq\\("project_id", projectId\\)[\\s\\S]*?\\.order\\("id"\\)\\.range\\(from, to\\)`));
     }
   });
 });

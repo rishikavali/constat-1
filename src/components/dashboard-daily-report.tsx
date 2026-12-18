@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, NotebookPen, Truck, Users } from "lucide-react";
 import { businessDay } from "@/lib/entry-edit-window";
 import { dailyReportActivity, type DailyReportActivity } from "@/lib/daily-report";
@@ -15,11 +15,12 @@ import { defaultMetricLabel } from "@/lib/default-tracking";
 import type { CloudDomain } from "@/lib/supabase/operations";
 import { DiaryPhotoGallery } from "./diary-photo-gallery";
 import { useKolkataToday } from "./site-date-boundary";
-import { useStore } from "./store";
+import { DailyReportRecording } from "./daily-report-recording";
+import { useStore, type DailyRecordingMetric } from "./store";
 import { Button, IconTile, PageHeading } from "./ui";
 
 export function DashboardDailyReport({ projectId, date, onDateChange, visibleTotalIds, totalsReady, totalsError,
-  activity, onRetry, hasRegisters = true, registerActivity }: {
+  activity, onRetry, onRecordingSaved, hasRegisters = true, registerActivity }: {
   projectId: string;
   date: string;
   onDateChange: (date: string) => void;
@@ -28,10 +29,12 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   totalsError: string;
   activity?: DailyReportActivity;
   onRetry: () => void;
+  onRecordingSaved?: () => void;
   hasRegisters?: boolean;
   registerActivity?: ReturnType<typeof useDashboardRegisterActivity>;
 }) {
   const { db, mode, selection, cloudDomains, refreshCloudDomain, trackingViewMetricIds, trackingMetricIds, readOnly } = useStore();
+  const [recording, setRecording] = useState<{ metric: DailyRecordingMetric; projectId: string; date: string } | null>(null);
   const showRegisterActivity = Boolean(registerActivity);
   const todayInIndia = useKolkataToday();
   const dashboardHeading = date === todayInIndia ? "Today on site" : `On site · ${displayDate(date)}`;
@@ -85,6 +88,9 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
     showLabour && report.labour === null ? "No labour count recorded." : "",
   ].filter(Boolean).join(" ");
   const createHref = (path: string) => dailyRecordHref(path, projectId, date, { record: "new" });
+  const recordButton = (metric: DailyRecordingMetric, label: string) =>
+    <button type="button" className="daily-report-text-link" aria-haspopup="dialog"
+      onClick={() => setRecording({ metric, projectId, date })}>{label}</button>;
   const attendanceHref = (status?: "Present" | "Absent") => dailyRecordHref("/attendance", projectId, date,
     status ? { viewDate: date, attendanceStatus: status } : { viewDate: date });
   const workforceRow = (label: string, count: number | undefined, href: string, missing: string, action?: ReactNode, linkSaved = showRegisterActivity) => {
@@ -101,22 +107,22 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
     </div>;
   };
   const labourAction = report.labour === null && canRecord("labour")
-    ? <Link className="daily-report-text-link" href={dailyRecordHref("/labour", projectId, date, { record: "new", reportReturn: showRegisterActivity ? "dashboard" : "on-site" })}>Record labour count</Link>
+    ? recordButton("labour", "Record labour count")
     : undefined;
   const machineryAction = report.hasMachinerySheet ?
     <Link className="daily-report-text-link" href={dailyRecordHref("/daily-machinery-usage", projectId, date, { viewDate: date })}>
       View usage sheet <ChevronRight size={14} aria-hidden="true" /></Link>
-    : canRecord("daily-machinery-usage") && <Link className="daily-report-text-link" href={createHref("/daily-machinery-usage")}>Record usage</Link>;
+    : canRecord("daily-machinery-usage") && recordButton("daily-machinery-usage", "Record usage");
   const workWritable = visibleWorkItems(db, projectId, viewMetricIds).some(item => canRecord(item.id));
 
   const attendanceAction = showAttendance && workforceStatus === "ready" && (report.attendance
     ? <Link className="daily-report-text-link" href={attendanceHref()}>
       View attendance <ChevronRight size={14} aria-hidden="true" /></Link>
-    : canRecord("attendance") && <Link className="daily-report-text-link" href={createHref("/attendance")}>Mark attendance</Link>);
+    : canRecord("attendance") && recordButton("attendance", "Mark attendance"));
   const diaryAction = workStatus === "ready" && (report.diary
     ? <Link className="daily-report-text-link" href={dailyRecordHref("/daily-work-notes", projectId, date, { entry: report.diary.id })}>
       View diary entry <ChevronRight size={14} aria-hidden="true" /></Link>
-    : canRecord("daily-work-notes") && <Link className="daily-report-text-link" href={createHref("/daily-work-notes")}>Add diary note</Link>);
+    : canRecord("daily-work-notes") && recordButton("daily-work-notes", "Add diary note"));
   const diarySection = showDiary && <section className="daily-report-section" aria-labelledby="daily-report-diary">
     <div className={showRegisterActivity ? "daily-report-section-heading" : undefined}>
       <h2 id="daily-report-diary" className="summary-register-heading">
@@ -246,5 +252,10 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
         !visibleTotalIds || (!report.canViewAttendance && !report.canViewLabour && !report.canViewWork && !report.canViewDiary && !report.canViewMachinery)
           ? "No report sections are available for this site." : "No daily report items selected."}</p></div>}
     </>}
+    {recording?.projectId === projectId && <DailyReportRecording {...recording} standalone={!showRegisterActivity}
+      onClose={() => setRecording(null)} onSaved={() => {
+        setRecording(null);
+        onRecordingSaved?.();
+      }} />}
   </section>;
 }

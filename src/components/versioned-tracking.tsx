@@ -22,10 +22,9 @@ import {
   compatibleDailyLabour,
   usesDailyLabourCount,
   recordedMaterialStock,
-  hasVersionedDependencies,
+  usesVersionedTracking,
   effectiveEntryParameters,
   versionedEntryPayload,
-  flexibleTemplate,
   legacyMetricRecords,
   recordDefinition,
   projectVersionedEntries,
@@ -123,12 +122,7 @@ export function VersionedTrackingPage({
   // The day sheet and individual view combine standard and configured marks.
   if (id === "attendance" && (searchParams.get("employeeId") || searchParams.get("viewDate"))) return legacy;
   if (oldRecord && (detailParam !== "entry" || labourViewDate)) return legacy;
-  if (
-    !flexibleTemplate(config) &&
-    !entries.length &&
-    !hasVersionedDependencies(db, projectId, id)
-  )
-    return legacy;
+  if (!usesVersionedTracking(db, projectId, id)) return legacy;
   const writable = !readOnly && canWrite(
     role,
     defaultTrackingCatalog[id].collection as Collection,

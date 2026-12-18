@@ -2417,6 +2417,7 @@ td.table-action-column .entry-window-notice {
 .daily-report-workforce-grid span { color: var(--foreground); font-size: 13px; font-weight: 400; }
 .daily-report-workforce-grid strong { flex: none; font-size: 15px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .daily-report-text-link { display: inline-block; margin-top: 9px; color: var(--muted); font-size: 12px; }
+button.daily-report-text-link { padding: 0; border: 0; background: none; }
 .daily-report-text-link:hover, .dashboard-compact-list a:hover { color: var(--foreground); }
 .dashboard-compact-list { list-style: none; min-width: 0; margin: 0; padding: 0; }
 .dashboard-compact-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; padding: 6px 0; border-bottom: 1px solid var(--dashboard-line); font-size: 13px; }

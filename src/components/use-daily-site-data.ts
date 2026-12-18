@@ -16,6 +16,7 @@ export async function fetchDailySiteData<T>(projectId: string, date: string, vie
 export function useDailySiteData<T>(projectId: string, date: string, view: "card" | "report", enabled: boolean) {
   const { mode, workspace, trackingMetricIds, trackingViewMetricIds, canViewSummaries, canViewWorkValues } = useStore();
   const [attempt, setAttempt] = useState(0);
+  const [refresh, setRefresh] = useState(0);
   const [result, setResult] = useState<{ key: string; data?: T; error: string }>();
   const grants = trackingViewMetricIds ?? trackingMetricIds;
   const key = enabled && mode === "supabase" && (view === "card" || canViewSummaries)
@@ -30,8 +31,9 @@ export function useDailySiteData<T>(projectId: string, date: string, view: "card
       if (!controller.signal.aborted) setResult({ key, error: error instanceof Error ? error.message : "Site activity could not be loaded." });
     });
     return () => controller.abort();
-  }, [key, projectId, date, view]);
+  }, [key, projectId, date, view, refresh]);
   const visible = result?.key === key ? result : undefined;
   return { data: visible?.data, error: visible?.error ?? "", loading: Boolean(key && !visible),
-    retry: () => setAttempt(value => value + 1) };
+    retry: () => setAttempt(value => value + 1),
+    refresh: () => setRefresh(value => value + 1) };
 }

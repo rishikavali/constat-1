@@ -37,6 +37,16 @@ function attendancePersonOrder(a: AttendancePerson, b: AttendancePerson) {
     a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 }
 
+export function useAttendancePeople(projectId: string, includeVersioned = false) {
+  const { db, role, trackingViewMetricIds } = useStore();
+  const needsRoster = role === "Employee" &&
+    !(trackingViewMetricIds?.includes("employees") && trackingViewMetricIds?.includes("non-technical-employees"));
+  const roster = useAttendanceRoster(projectId, needsRoster);
+  const people = needsRoster ? roster.people :
+    (includeVersioned ? projectVersionedEntries(db).employees : db.employees).filter(employee => employee.projectId === projectId);
+  return { roster, people };
+}
+
 function AttendanceEmployeeTable({ people, attendance, notes, onView }: {
   people: AttendanceTablePerson[];
   attendance: (person: AttendanceTablePerson) => React.ReactNode;
@@ -72,19 +82,10 @@ export function AttendancePage({ projectId }: { projectId: string }) {
   const [inspecting, setInspecting] = useState<{ person: AttendanceTablePerson; date: string } | null>(null);
   const [markDate, setDate] = useState(request.date ?? businessDay());
   const [markOpen, setMarkOpen] = useState(false);
-  const [openedDate, setOpenedDate] = useState(markDate);
-  const [markDirty, setMarkDirty] = useState(false);
-  const [markBusy, setMarkBusy] = useState(false);
-  const [pendingDismiss, setPendingDismiss] = useState<{ kind: "close" } | { kind: "date"; date: string } | null>(null);
   const { db, readOnly, role, trackingViewMetricIds, trackingMetricIds } = useStore();
-  const needsRoster = role === "Employee" &&
-    !(trackingViewMetricIds?.includes("employees") && trackingViewMetricIds?.includes("non-technical-employees"));
-  const roster = useAttendanceRoster(projectId, needsRoster);
+  const { roster, people } = useAttendancePeople(projectId, Boolean(employeeId || detailId));
   const rosterLoading = roster.loading;
   const rosterError = roster.error;
-  const people: AttendancePerson[] = needsRoster
-    ? roster.people
-    : (employeeId || detailId ? projectVersionedEntries(db).employees : db.employees).filter(employee => employee.projectId === projectId);
   const { from, to, outsideBoundary, minimumDate } = useReportingPeriod();
   const attendanceRecords = employeeId || detailId
     ? savedAttendanceMarks(db, projectId, "", "").entries
@@ -116,8 +117,6 @@ export function AttendancePage({ projectId }: { projectId: string }) {
     : undefined;
   const openMark = (nextDate: string) => {
     setDate(nextDate);
-    setOpenedDate(nextDate);
-    setMarkDirty(false);
     setMarkOpen(true);
     if (detailId) closeDetail();
   };
@@ -126,15 +125,6 @@ export function AttendancePage({ projectId }: { projectId: string }) {
   unfiltered.delete("employeeId");
   unfiltered.delete("viewDate");
   const filters = `${employeeId}:${from}:${to}:${search}`;
-  const beforeMarkClose = () => {
-    if (markBusy) return false;
-    if (markDirty || date !== openedDate) {
-      setPendingDismiss({ kind: "close" });
-      return false;
-    }
-    return true;
-  };
-  const requestMarkClose = () => { if (beforeMarkClose()) closeMark(); };
   return (
     <div className="attendance-page">
       {mode === "list" ? <>
@@ -207,30 +197,56 @@ export function AttendancePage({ projectId }: { projectId: string }) {
         key={`${projectId}:${employeeId}:${individualDate}`}
         date={individualDate} employeeName={employeeName} entry={individualMark} editable={canEdit}
         onClose={closeDetail} />}
-      {mode === "mark" && <Modal open title={selected.length ? "Edit attendance" : "Mark attendance"} onBeforeClose={beforeMarkClose} onClose={closeMark} className="attendance-mark-modal">{rosterLoading ? <p role="status">Loading employees…</p> : rosterError ? <p role="alert">Employees could not be loaded: {rosterError} <Button variant="secondary" onClick={roster.retry}>Retry</Button></p> : <DailyAttendance
-        key={`${projectId}:${date}`}
-        projectId={projectId}
-        date={date}
-        people={people}
-        onSaved={closeMark}
-        onCancel={requestMarkClose}
-        onDirtyChange={setMarkDirty}
-        onBusyChange={setMarkBusy}
-        dateControl={<div className="attendance-date-field"><DateInput label="Attendance date" required value={date} disabled={markBusy} onChange={next => {
-          if (!next || next === date) return;
-          if (markDirty) setPendingDismiss({ kind: "date", date: next });
-          else setDate(next);
-        }} /></div>}
-      />}</Modal>}
-      <UnsavedChangesPrompt open={pendingDismiss !== null} onStay={() => setPendingDismiss(null)}
-        onDiscard={() => {
-          if (pendingDismiss?.kind === "date") setDate(pendingDismiss.date);
-          else closeMark();
-          setPendingDismiss(null);
-        }} />
+      {mode === "mark" && <AttendanceMarkDialog projectId={projectId} initialDate={date}
+        people={people} roster={roster} attendanceRecords={attendanceRecords} onClose={closeMark} />}
     </div>
   );
 }
+
+export function AttendanceMarkDialog({ projectId, initialDate, people, roster, attendanceRecords, onClose, onSaved }: {
+  projectId: string;
+  initialDate: string;
+  people: AttendancePerson[];
+  roster: ReturnType<typeof useAttendanceRoster>;
+  attendanceRecords: TechnicalAttendance[];
+  onClose: () => void;
+  onSaved?: () => void;
+}) {
+  const [date, setDate] = useState(initialDate);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [pendingDismiss, setPendingDismiss] = useState<{ kind: "close" } | { kind: "date"; date: string } | null>(null);
+  const beforeClose = () => {
+    if (busy) return false;
+    if (!dirty && date === initialDate) return true;
+    setPendingDismiss({ kind: "close" });
+    return false;
+  };
+  const marked = attendanceRecords.some(row => row.projectId === projectId && row.date === date);
+  return <>
+    <Modal open title={marked ? "Edit attendance" : "Mark attendance"} onBeforeClose={beforeClose} onClose={onClose} className="attendance-mark-modal">
+      {roster.loading ? <p role="status">Loading employees…</p> : roster.error
+        ? <p role="alert">Employees could not be loaded: {roster.error} <Button variant="secondary" onClick={roster.retry}>Retry</Button></p>
+        : <DailyAttendance
+          key={`${projectId}:${date}`} projectId={projectId} date={date} people={people}
+          onSaved={onSaved ?? onClose} refreshInPlace={!!onSaved}
+          onCancel={() => { if (beforeClose()) onClose(); }} onDirtyChange={setDirty} onBusyChange={setBusy}
+          dateControl={<div className="attendance-date-field"><DateInput label="Attendance date" required value={date} disabled={busy} onChange={next => {
+            if (!next || next === date) return;
+            if (dirty) setPendingDismiss({ kind: "date", date: next });
+            else setDate(next);
+          }} /></div>}
+        />}
+    </Modal>
+    <UnsavedChangesPrompt open={pendingDismiss !== null} onStay={() => setPendingDismiss(null)}
+      onDiscard={() => {
+        if (pendingDismiss?.kind === "date") setDate(pendingDismiss.date);
+        else onClose();
+        setPendingDismiss(null);
+      }} />
+  </>;
+}
+
 function IndividualAttendanceRecord({ date, employeeName, entry, editable, onClose }: {
   date: string; employeeName: string; entry?: TechnicalAttendance; editable: boolean; onClose: () => void;
 }) {
@@ -357,6 +373,7 @@ type DailyAttendanceProps = {
   date: string;
   people: AttendancePerson[];
   dateControl: React.ReactNode;
+  refreshInPlace: boolean;
   onSaved: () => void;
   onCancel: () => void;
   onDirtyChange: (dirty: boolean) => void;
@@ -392,7 +409,7 @@ function DailyAttendance(props: DailyAttendanceProps) {
 }
 
 function DailyAttendanceEditor({
-  projectId, date, people, dateControl, onSaved, onCancel, onDirtyChange, onBusyChange, baseline,
+  projectId, date, people, dateControl, onSaved, onCancel, onDirtyChange, onBusyChange, refreshInPlace, baseline,
 }: DailyAttendanceProps & { baseline?: SavedDay }) {
   const { db, readOnly, supabase, saveAttendanceDay, clearAttendanceDay } = useStore();
   const window = useEntryWindow();
@@ -451,8 +468,8 @@ function DailyAttendanceEditor({
     setSaveError("");
     if (baseline) setPending(change);
     try {
-      if (change.kind === "clear") await clearAttendanceDay(scope.projectId, scope.date, submission);
-      else await saveAttendanceDay(scope.projectId, scope.date, change.entries, submission);
+      if (change.kind === "clear") await clearAttendanceDay(scope.projectId, scope.date, submission, refreshInPlace);
+      else await saveAttendanceDay(scope.projectId, scope.date, change.entries, submission, refreshInPlace);
       setPending(undefined);
       setDraft({});
       toast.success(change.kind === "save" ? "Attendance saved for " + displayDate(scope.date) + "."
