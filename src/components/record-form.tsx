@@ -4,7 +4,7 @@ import { SmartSelect } from "./smart-select";
 import { useEntryWindow } from "./entry-edit-window";
 import { businessDay, timedEntryCollections } from "@/lib/entry-edit-window";
 import { useRef, useState } from "react";
-import { FieldErrors, useForm, useWatch } from "react-hook-form";
+import { type FieldErrors, type ResolverResult, useForm, useWatch } from "react-hook-form";
 import {
   Collection,
   RecordFor,
@@ -38,7 +38,7 @@ import { MaterialEntrySections } from "./material-entry-sections";
 import { fields, FormValues, type Config } from "./form-fields";
 import { toast } from "sonner";
 import { LabourZoneFields } from "./labour-zones";
-import { blankLabourZone, labourZoneDrafts, labourZoneTotal, parseLabourZoneDrafts } from "../../shared/labour-zones";
+import { blankLabourZone, labourZoneDrafts, labourZoneTotal, parseLabourZoneDrafts, type LabourZones } from "../../shared/labour-zones";
 export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>({
   collection,
   record,
@@ -95,7 +95,8 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
   const [initialZones] = useState(() => record && "count" in record ? labourZoneDrafts(record.labourZones) : [blankLabourZone]);
   const [zones, setZones] = useState(initialZones);
   const [id] = useState(() => record?.id ?? newId());
-  function payload(values: FormValues) {
+  const parseZones = () => collection === "labour" && zones.length ? parseLabourZoneDrafts(zones) : undefined;
+  function payload(values: FormValues, labourZones?: LabourZones) {
     const stamp = new Date().toISOString();
     const data: Record<string, unknown> = {
       ...values,
@@ -106,9 +107,9 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
       companyId,
       ...(defaultMetricForRecord(collection,values)?{trackingValues}:{}),
     };
-    if (collection === "labour" && zones.length) {
-      data.labourZones = parseLabourZoneDrafts(zones);
-      data.count = labourZoneTotal(zones);
+    if (labourZones) {
+      data.labourZones = labourZones;
+      data.count = labourZoneTotal(labourZones);
     }
     if (collection === "projects") {
       const previous = record as Project | undefined;
@@ -158,8 +159,15 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
     formState: { errors, isDirty, isSubmitting },
   } = useForm<FormValues>({
     defaultValues: initial,
-    resolver: async (values) => {
-      const result = schemas[collection].safeParse(payload(values));
+    resolver: async (values): Promise<ResolverResult<FormValues>> => {
+      let labourZones: LabourZones | undefined;
+      try {
+        labourZones = parseZones();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Check the labour zones.";
+        return { values: {}, errors: { labourZones: { type: "validation", message } } };
+      }
+      const result = schemas[collection].safeParse(payload(values, labourZones));
       if (result.success) return { values, errors: {} };
       const errs: FieldErrors<FormValues> = {};
       for (const issue of result.error.issues)
@@ -170,6 +178,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
       return { values: {}, errors: errs };
     },
   });
+  const formError = errors.labourZones?.message || saveError;
   const values = useWatch({ control });
   const dieselRecord = collection === "diesel" ? record as DieselLog | undefined : undefined;
   const selectedMachineId = String(values.machineId ?? "");
@@ -246,7 +255,7 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
       }
       await saveOperationalRecord(
         collection,
-        schemas[collection].parse(payload(values)) as RecordFor<K>,
+        schemas[collection].parse(payload(values, parseZones())) as RecordFor<K>,
       );
       toast.success(record ? "Changes saved." : "Record added.");
       (onSaved ?? onClose)();
@@ -396,9 +405,9 @@ export function RecordForm<K extends Exclude<Collection, "workItemRateEvents">>(
                 ` Owned: ${db.storeItems.find((r) => r.id === values.storeItemId)?.totalQuantity} ${db.storeItems.find((r) => r.id === values.storeItemId)?.unit}.`}
             </p>
           )}
-          {saveError && (
+          {formError && (
             <div role="alert" className="error-message">
-              {saveError}
+              {formError}
             </div>
           )}
         </fieldset>

@@ -1,5 +1,8 @@
 import { test, expect, Page } from "@playwright/test";
 import { login, setReportingPreset } from "./helpers";
+import { displayDate, today } from "../../src/lib/format";
+import type { Database } from "../../src/lib/models";
+
 test.beforeEach(async ({ page }) => {
   await login(page);
 });
@@ -11,10 +14,10 @@ async function navigate(page: Page, path: string) {
   await page.goto(path);
   await expect(page.locator(".loading")).toHaveCount(0);
 }
-async function confirm(page: Page) {
+async function confirm(page: Page, label = "Confirm") {
   await page
     .getByRole("alertdialog")
-    .getByRole("button", { name: "Confirm", exact: true })
+    .getByRole("button", { name: label, exact: true })
     .click();
 }
 async function form(page: Page, values: Record<string, string>) {
@@ -24,71 +27,64 @@ async function form(page: Page, values: Record<string, string>) {
       .getByLabel(label, { exact: false })
       .fill(value);
 }
-test("diesel create, image compression, edit, filter, refresh, delete and dashboard recalculation", async ({
+test("diesel CRUD preserves historical attachments and recalculates dashboard totals", async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await navigate(page, "/diesel");
-  const before = Number(
-    (await page.locator(".stat").first().locator("strong").innerText()).replace(
-      /[^\d.]/g,
-      "",
-    ),
-  );
-  await page
-    .getByRole("button", { name: "Add Diesel Entry", exact: true })
-    .click();
-  await form(page, {
-    "Diesel filled": "80",
-    "Cost per litre": "95",
-    "Meter reading": "1245",
-  });
-  await page
-    .getByRole("dialog")
-    .getByLabel("Machine", { exact: false })
-    .selectOption("machine-1");
-  await page
-    .getByLabel("Meter photo", { exact: true })
-    .setInputFiles({ name: "meter.png", mimeType: "image/png", buffer: png });
-  await expect(page.getByAltText("Meter photo preview")).toBeVisible();
-  await page
-    .getByLabel("Diesel bill photo", { exact: true })
-    .setInputFiles({ name: "bill.png", mimeType: "image/png", buffer: png });
-  await expect(page.getByAltText("Diesel bill photo preview")).toBeVisible();
-  await expect(page.locator(".calculation strong")).toHaveText("₹7,600");
-  await page.getByRole("button", { name: "Save record", exact: true }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator(".stat").first().locator("strong")).toHaveText(
-    `${new Intl.NumberFormat("en-IN").format(before + 80)} L`,
-  );
+  await navigate(page, "/dashboard");
+  const dieselTotal = page.getByRole("region", { name: "Diesel filled", exact: true });
+  const litres = dieselTotal.locator(".summary-measure strong");
+  await expect(litres).toHaveText(/^[\d,]+$/);
+  const before = Number((await litres.innerText()).replaceAll(",", ""));
+  await navigate(page, "/diesel?period=All+time");
+  await page.getByRole("button", { name: "Record diesel", exact: true }).first().click();
+  const form = page.getByRole("dialog", { name: "Record diesel", exact: true });
+  await form.getByLabel("Machine").selectOption("machine-1");
+  await form.getByLabel("Quantity (L)").fill("83");
+  await form.getByLabel("Rate (₹/L)").fill("95");
+  await form.getByLabel("Meter reading").fill("1500");
+  await expect(form.locator('input[type="file"]')).toHaveCount(0);
+  await expect(form.locator(".machinery-form-result output")).toHaveText("₹7,885");
+  await form.getByRole("button", { name: "Save diesel", exact: true }).click();
+  await expect(form).toBeHidden();
+  await navigate(page, "/dashboard");
+  await expect(litres).toHaveText(new Intl.NumberFormat("en-IN").format(before + 83));
   await page.reload();
-  await expect(page.locator(".stat").first().locator("strong")).toHaveText(
-    `${new Intl.NumberFormat("en-IN").format(before + 80)} L`,
-  );
-  const row = page
-    .locator("tbody tr")
-    .filter({ has: page.getByText("₹7,600", { exact: true }) })
-    .first();
-  await row.getByRole("button", { name: /Actions for diesel entry/ }).click();
-  await page.getByRole("menuitem", { name: "Edit" }).click();
-  await form(page, { "Diesel filled": "81" });
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page
-    .getByLabel("Filter machine", { exact: true })
-    .selectOption("machine-2");
-  await expect(
-    page.locator("tbody tr").filter({ hasText: "₹7,695" }),
-  ).toHaveCount(0);
-  await page.getByLabel("Filter machine", { exact: true }).selectOption("");
-  await page.locator("tbody tr").filter({ hasText: "₹7,695" })
-    .getByRole("button", { name: /Actions for diesel entry/ }).click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
-  await confirm(page);
-  await expect(page.locator(".stat").first().locator("strong")).toHaveText(
-    `${new Intl.NumberFormat("en-IN").format(before)} L`,
-  );
+  await expect(litres).toHaveText(new Intl.NumberFormat("en-IN").format(before + 83));
+
+  await navigate(page, "/diesel?period=All+time");
+  const row = (amount: string) => page.getByRole("row").filter({ has: page.getByRole("cell", { name: amount, exact: true }) });
+  await expect(row("₹7,885")).toBeVisible();
+  // New diesel forms omit uploads. Model a record from the older form with its saved attachments.
+  await page.evaluate(photo => {
+    const key = "constat.database.v1";
+    const db: Database = JSON.parse(localStorage.getItem(key)!);
+    const record = db.diesel.find(entry => entry.projectId === "project-demo" && entry.machineId === "machine-1" && entry.litres === 83)!;
+    Object.assign(record, { photo, billPhoto: photo });
+    localStorage.setItem(key, JSON.stringify(db));
+  }, `data:image/png;base64,${png.toString("base64")}`);
+  await page.reload();
+  await row("₹7,885").getByRole("button", { name: /View diesel entry/ }).click();
+  const details = page.getByRole("dialog", { name: /^Diesel entry ·/ });
+  await expect(details.getByAltText("Saved meter photo")).toBeVisible();
+  await expect(details.getByRole("button", { name: "Open diesel bill" })).toBeVisible();
+  await details.getByRole("button", { name: "Edit record", exact: true }).click();
+  const edit = page.getByRole("dialog", { name: "Edit diesel", exact: true });
+  await edit.getByLabel("Quantity (L)").fill("81");
+  await edit.getByRole("button", { name: "Save changes" }).click();
+  await expect(edit).toBeHidden();
+  await navigate(page, "/diesel?period=All+time&machineId=machine-2");
+  await expect(row("₹7,695")).toHaveCount(0);
+  await page.getByRole("button", { name: "Clear machine filter" }).click();
+  await row("₹7,695").getByRole("button", { name: /View diesel entry/ }).click();
+  await expect(details.getByAltText("Saved meter photo")).toBeVisible();
+  await expect(details.getByRole("button", { name: "Open diesel bill" })).toBeVisible();
+  await details.getByRole("button", { name: "Delete record" }).click();
+  await confirm(page, "Delete record");
+  await expect(row("₹7,695")).toHaveCount(0);
+  await navigate(page, "/dashboard");
+  await expect(litres).toHaveText(new Intl.NumberFormat("en-IN").format(before));
   expect(errors).toEqual([]);
 });
 test("material create, edit, negative-stock validation, delete and inventory", async ({
@@ -126,9 +122,9 @@ test("material create, edit, negative-stock validation, delete and inventory", a
     .locator("tbody tr")
     .filter({ has: page.getByRole("cell", { name: "Consumed", exact: true }) })
     .filter({ has: page.getByRole("cell", { name: "7", exact: true }) })
-    .getByRole("button", { name: /Actions for/ })
+    .getByRole("button", { name: /^View / })
     .click();
-  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Edit record" }).click();
   await form(page, { Quantity: "5" });
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -136,10 +132,10 @@ test("material create, edit, negative-stock validation, delete and inventory", a
     .locator("tbody tr")
     .filter({ has: page.getByRole("cell", { name: "Consumed", exact: true }) })
     .filter({ has: page.getByRole("cell", { name: "5", exact: true }) })
-    .getByRole("button", { name: /Actions for/ })
+    .getByRole("button", { name: /^View / })
     .click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
-  await confirm(page);
+  await page.getByRole("dialog").getByRole("button", { name: "Delete record" }).click();
+  await confirm(page, "Delete record");
   await navigate(page, "/inventory");
   await expect(
     page.locator("tbody tr").filter({ hasText: "Steel" }).locator("td").nth(3),
@@ -159,10 +155,12 @@ test("bulk attendance, labour uniqueness and workforce", async ({ page }) => {
     .getByRole("button", { name: "Absent", exact: true })
     .click();
   await page.getByRole("button", { name: "Save attendance" }).click();
-  const todayAttendance = page.getByRole("row", { name: /\d+ \w+ \d{4} 4 2 View record Edit record/ });
-  await expect(todayAttendance).toBeVisible();
+  const todayAttendance = page.getByRole("row").filter({ has: page.getByRole("cell", { name: displayDate(today()), exact: true }) });
+  await expect(todayAttendance.getByRole("cell").nth(2)).toHaveText("4");
+  await expect(todayAttendance.getByRole("cell").nth(3)).toHaveText("2");
   await page.reload();
-  await expect(todayAttendance).toBeVisible();
+  await expect(todayAttendance.getByRole("cell").nth(2)).toHaveText("4");
+  await expect(todayAttendance.getByRole("cell").nth(3)).toHaveText("2");
   await navigate(page, "/labour");
   await page
     .getByRole("button", { name: "Record labour count", exact: true })
@@ -172,12 +170,11 @@ test("bulk attendance, labour uniqueness and workforce", async ({ page }) => {
   await expect(
     page.getByRole("alert").filter({ hasText: "already exists" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await navigate(page, "/dashboard");
-  const workforce = page.getByRole("region", { name: "Workforce" });
-  await expect(workforce.getByText("Employees present", { exact: true }).first().locator("..").locator("strong")).toHaveText("4");
-  await expect(workforce.getByText("Employees absent", { exact: true }).first().locator("..").locator("strong")).toHaveText("2");
-  await expect(workforce.getByText("Labourers", { exact: true }).first().locator("..").locator("strong")).toHaveText("63");
+  await page.goto("/dashboard");
+  const workforce = page.getByRole("region", { name: "Workforce attendance", exact: true });
+  await expect(workforce.getByRole("link", { name: "Employees present: 4" })).toBeVisible();
+  await expect(workforce.getByRole("link", { name: "Employees absent: 2" })).toBeVisible();
+  await expect(workforce.getByRole("link", { name: "Labourers: 63" })).toBeVisible();
 });
 test("project isolation, backup round-trip, reset persistence, and sample reload", async ({
   page,
@@ -191,10 +188,12 @@ test("project isolation, backup round-trip, reset persistence, and sample reload
   await page.getByRole("button", { name: "Save record", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("combobox", { name: "Current project" }).first().selectOption({ label: "Second site — Pune" });
-  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
-  await expect(page.locator(".stat").first().locator("strong")).toHaveText(
-    "—",
-  );
+  await navigate(page, "/diesel");
+  await expect(page.getByRole("heading", { name: "No entries yet." })).toBeVisible();
+  await page.getByRole("combobox", { name: "Current project" }).selectOption("project-demo");
+  await expect(page.locator(".diesel-record-table tbody tr").first()).toContainText("Excavator 01");
+  await page.getByRole("combobox", { name: "Current project" }).selectOption({ label: "Second site — Pune" });
+  await expect(page.getByRole("heading", { name: "No entries yet." })).toBeVisible();
   await navigate(page, "/data");
   const downloadPromise = page.waitForEvent("download");
   await page
@@ -251,7 +250,7 @@ test("all pages and mobile entry fit the viewport", async ({ page }) => {
   await page.getByRole("button", { name: "Expand Machinery" }).click();
   await page.getByRole("link", { name: "Diesel Log", exact: true }).click();
   await page
-    .getByRole("button", { name: "Add Diesel Entry", exact: true })
+    .getByRole("button", { name: "Record diesel", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(
@@ -286,17 +285,17 @@ test("machinery and employee registry CRUD on a newly created demo site", async 
     .first()
     .click();
   await form(page, { "Machine name": "Test Excavator", "Machine type": "Excavator" });
-  await page.getByRole("button", { name: "Save record", exact: true }).click();
+  await page.getByRole("button", { name: "Save machine", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "View Test Excavator" }).click();
-  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Edit machine" }).click();
+  await page.getByRole("dialog", { name: "Test Excavator" }).getByRole("button", { name: "Edit record" }).click();
   await form(page, { "Machine name": "Edited Excavator" });
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator("tbody")).toContainText("Edited Excavator");
   await page.getByRole("button", { name: "View Edited Excavator" }).click();
-  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Delete machine" }).click();
-  await confirm(page);
+  await page.getByRole("dialog", { name: "Edited Excavator" }).getByRole("button", { name: "Delete record" }).click();
+  await confirm(page, "Delete record");
   await expect(page.locator(".empty")).toBeVisible();
   await navigate(page, "/employees");
   await page
@@ -314,15 +313,18 @@ test("machinery and employee registry CRUD on a newly created demo site", async 
   await employee.getByRole("button", { name: "Edit record" }).click();
   await form(page, { Designation: "Senior Quality Specialist" });
   await page.getByRole("button", { name: "Save changes" }).click();
-  await employee.locator(".record-view-actions").getByRole("button", { name: "Close" }).click();
+  await expect(employee).toContainText("Senior Quality Specialist");
+  await employee.getByRole("button", { name: "Close", exact: true }).last().click();
+  await expect(page.locator("tbody")).toContainText("Senior Quality Specialist");
   await navigate(page, "/attendance");
   await page.getByRole("button", { name: "Mark attendance", exact: true }).first().click();
   await page.getByRole("button", { name: "Mark all present" }).click();
   await page.getByRole("button", { name: "Save attendance" }).click();
+  await expect(page.getByText(/Attendance saved/)).toBeVisible();
   await navigate(page, "/employees");
   await page.getByRole("button", { name: "View Test Engineer" }).click();
   await employee.getByRole("button", { name: "Delete record" }).click();
-  await confirm(page);
+  await confirm(page, "Delete record");
   await expect(page.getByRole("alertdialog")).toContainText("This employee has attendance history. Mark the employee inactive to keep those records.");
   await navigate(page, "/attendance");
   await setReportingPreset(page, "All time");

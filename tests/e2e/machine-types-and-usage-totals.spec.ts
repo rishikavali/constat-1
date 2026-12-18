@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import { shiftDay, today } from "../../src/lib/format";
+import { displayDate, shiftDay, today } from "../../src/lib/format";
 import type { Database } from "../../src/lib/models";
 
 const date = today();
@@ -88,8 +88,9 @@ test("machine types and saved usage units stay readable across registers, summar
   await expect(onSite.locator(".dashboard-machine-table")).toContainText("0 h");
   await expect(onSite.locator(".dashboard-machine-table")).not.toContainText("120 km");
   await onSite.getByRole("button", { name: "Previous day" }).click();
-  await expect(onSite.locator(".dashboard-machine-table")).toContainText("120 km");
-  await expect(onSite.locator(".dashboard-machine-table")).toContainText("Retired site rig");
+  const previousDay = page.getByRole("region", { name: `On site · ${displayDate(yesterday)}`, exact: true });
+  await expect(previousDay.locator(".dashboard-machine-table")).toContainText("120 km");
+  await expect(previousDay.locator(".dashboard-machine-table")).toContainText("Retired site rig");
   const standing = page.locator("#site-standing");
   await expect(standing.locator(".dashboard-machine-table").getByRole("row").filter({ hasText: "Long-reach tracked loader" }))
     .toContainText(/10 h\s*120 km/);
@@ -135,6 +136,7 @@ test("machine type search, details, forms and report exports use the linked mach
     await form.getByRole("combobox", { name: "Machine" }).selectOption("machine-1");
     await expect(form.getByText("Machine type: Long-reach tracked loader")).toBeVisible();
     await form.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page.getByRole("alertdialog", { name: "Unsaved changes" }).getByRole("button", { name: "Discard changes" }).click();
     if (reportId === "daily-machinery-usage") {
       await page.getByRole("button", { name: "Daily batch", exact: true }).click();
       const batch = page.getByRole("dialog", { name: "Record daily machinery usage" });

@@ -55,6 +55,19 @@ export async function openWorkEntry(page: Page, item: string) {
   return form;
 }
 
+export async function addWorkItem(page: Page, name: string, unit: string, custom = false) {
+  await page.getByRole("tab", { name: "Work items", exact: true }).click();
+  await page.getByRole("button", { name: "Add work item", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "Add work item", exact: true });
+  await form.getByRole("textbox", { name: /Work item name/ }).fill(name);
+  await form.getByRole("combobox", { name: /^Unit/ }).selectOption(custom ? "custom" : unit);
+  if (custom) await form.getByRole("textbox", { name: /Custom unit/ }).fill(unit);
+  await form.getByRole("button", { name: "Add work item", exact: true }).click();
+  await expect(form).toBeHidden();
+  await expect(page.getByRole("button", { name: `Edit ${name}`, exact: true })).toHaveCount(1);
+  await page.getByRole("tab", { name: "Entries", exact: true }).click();
+}
+
 export function trackingPermissionControl(scope: Page | Locator, label: string) {
   const name = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return scope.getByRole("button", { name: new RegExp("^" + name + " access, ") });

@@ -1,8 +1,9 @@
 import path from "node:path";
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/supabase/database.types";
-import { login } from "./helpers";
+import { addWorkItem, login, openWorkEntry } from "./helpers";
 import { createLegacyLocalProject } from "./legacy-project-fixture";
 import { createLocalOwnerFixture } from "./local-owner-fixture";
 
@@ -49,6 +50,9 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   test.setTimeout(240000);
   page.setDefaultTimeout(10000);
   assertDisposableLocalEnvironment();
+  const admin = createClient<Database>(localSupabaseUrl, localServiceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
   const ownerEmail = `operations-owner-${suffix}@example.test`;
   const employeeEmail = `operations-employee-${suffix}@example.test`;
@@ -82,6 +86,10 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
     password,
     suffix,
   );
+  const ownerClient = createClient<Database>(localSupabaseUrl, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  expect((await ownerClient.auth.signInWithPassword({ email: ownerEmail, password })).error).toBeNull();
   const northProjectId = await createProject(page, northName, "North site");
 
   await page.goto("/machinery");
@@ -112,105 +120,117 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await dialog.getByRole("button", { name: "Save record" }).click();
   await expect(page.locator("tbody")).toContainText("42");
 
-  await page.goto("/custom-tracking");
-  await page.getByRole("button", { name: "Add work item" }).click();
-  dialog = page.getByRole("dialog", { name: "Add work item" });
-  await dialog.getByLabel("Description of work").fill(`Water used ${suffix}`);
-  await dialog.getByLabel("Unit").selectOption("custom");
-  await dialog.getByLabel("Custom unit").fill("L");
-  await dialog.getByRole("button", { name: "Add work item" }).click();
   await page.goto("/work-log");
-  await page.locator(".work-sheet-table").getByRole("link", { name: `Water used ${suffix}` }).click();
-  await expect(page).toHaveURL(/\/custom-tracking\/[0-9a-f-]+$/);
-  const waterMetricId = new URL(page.url()).pathname.split("/").at(-1)!;
-  await page.getByRole("button", { name: "Add entry" }).first().click();
-  dialog = page.getByRole("dialog", { name: `Add Water used ${suffix} entry` });
-  await dialog.getByLabel("Quantity executed (L)").fill("225");
-  await dialog.getByRole("button", { name: "Save entry" }).click();
-  await expect(page.getByText("225 L").first()).toBeVisible();
+  const water = `Water used ${suffix}`;
+  const concrete = `Concrete ${suffix}`;
+  for (const [item, unit, quantity] of [[water, "L", "225"], [concrete, "m³", "8.5"]]) {
+    await addWorkItem(page, item, unit, unit === "L");
+    dialog = await openWorkEntry(page, item);
+    await dialog.getByLabel(`Quantity executed (${unit})`).fill(quantity);
+    await dialog.getByRole("button", { name: "Save entry" }).click();
+    const row = page.getByRole("row", { name: new RegExp(item) });
+    await expect(row.getByRole("cell", { name: quantity, exact: true })).toBeVisible();
+    await expect(row.getByRole("cell", { name: unit, exact: true })).toBeVisible();
+  }
+  await page.goto("/work-activities");
+  const waterLink = page.getByRole("region", { name: "Work Sheet", exact: true }).getByRole("link", { name: water, exact: true });
+  const waterMetricId = new URL((await waterLink.getAttribute("href"))!, page.url()).searchParams.get("item");
+  expect(waterMetricId).toMatch(/^[0-9a-f-]+$/);
 
-  await page.goto("/materials");
-  dialog = await openAdd(page, "Add Material Transaction");
-  await dialog.getByLabel("Material").selectOption("Cement");
-  await dialog.getByLabel("Transaction type").selectOption("Received");
-  await dialog.getByLabel(/Quantity/).fill("20");
-  await dialog.getByRole("button", { name: "Save record" }).click();
-  dialog = await openAdd(page, "Add Material Transaction");
-  await dialog.getByLabel("Material").selectOption("Cement");
-  await dialog.getByLabel("Transaction type").selectOption("Consumed");
-  await dialog.getByLabel(/Quantity/).fill("5");
-  await dialog.getByRole("button", { name: "Save record" }).click();
-  await page.goto("/inventory");
-  await expect(page.locator("tbody tr").filter({ hasText: "Cement" })).toContainText(
-    "15",
-  );
-
-  await page.goto("/custom-tracking");
-  await page.getByRole("button", { name: "Add work item" }).click();
-  dialog = page.getByRole("dialog", { name: "Add work item" });
-  await dialog.getByLabel("Description of work").fill(`Concrete ${suffix}`);
-  await dialog.getByLabel("Unit").selectOption("m³");
-  await dialog.getByRole("button", { name: "Add work item" }).click();
-  await page.goto("/work-log");
-  await page.locator(".work-sheet-table").getByRole("link", { name: `Concrete ${suffix}` }).click();
-  await page.getByRole("button", { name: "Add entry" }).first().click();
-  dialog = page.getByRole("dialog", { name: `Add Concrete ${suffix} entry` });
-  await dialog.getByLabel("Quantity executed (m³)").fill("8.5");
-  await dialog.getByRole("button", { name: "Save entry" }).click();
-  await expect(page.getByText("8.5 m³").first()).toBeVisible();
+  await page.goto("/tracking-groups/Materials");
+  dialog = await openAdd(page, "Add material");
+  await dialog.getByLabel("Material name").fill("QA Cement");
+  await dialog.getByRole("combobox", { name: /^Unit/ }).selectOption("tonnes");
+  await dialog.getByRole("button", { name: "Add material", exact: true }).click();
+  await page.getByRole("region", { name: "QA Cement", exact: true }).getByRole("link", { name: "QA Cement", exact: true }).click();
+  for (const [direction, quantity] of [["Received", "20"], ["Consumed", "5"]]) {
+    dialog = await openAdd(page, "Add entry");
+    await dialog.getByLabel("Transaction type").selectOption(direction);
+    await dialog.getByLabel(/Quantity/).fill(quantity);
+    await dialog.getByRole("button", { name: "Save record" }).click();
+    await expect(dialog).toBeHidden();
+  }
+  await page.goto("/dashboard");
+  await expect(page.getByRole("region", { name: "Material inventory", exact: true })
+    .getByRole("row", { name: /QA Cement/ }).getByRole("cell").nth(3)).toHaveText("15");
 
   await page.goto("/stores");
-  await page.getByRole("tab", { name: "Inventory" }).click();
-  dialog = await openAdd(page, "Add Store Item");
-  await dialog.getByLabel("Item name").fill(`Concrete vibrator ${suffix}`);
-  await dialog.getByLabel("Total owned quantity").fill("2");
-  await dialog.getByLabel("Unit").fill("Nos");
-  await dialog.getByRole("button", { name: "Save record" }).click();
-  await page.getByRole("tab", { name: "Daily usage" }).click();
-  dialog = await openAdd(page, "Add Store Usage");
-  await dialog.getByLabel("Store item").selectOption({ index: 1 });
-  await dialog.getByLabel("Used today?").selectOption("Yes");
-  await dialog.getByLabel("Quantity used").fill("1");
-  await dialog.getByRole("button", { name: "Save record" }).click();
-  await expect(page.locator("tbody")).toContainText("Yes");
+  dialog = await openAdd(page, "Add item");
+  const vibrator = `Concrete vibrator ${suffix}`;
+  await dialog.getByLabel("Item name").fill(vibrator);
+  await dialog.getByRole("button", { name: "Add item", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("tab", { name: "Usage", exact: true }).click();
+  dialog = await openAdd(page, "Record usage");
+  await dialog.getByRole("combobox", { name: /^Item/ }).selectOption({ label: vibrator });
+  await dialog.getByRole("combobox", { name: /^Usage/ }).selectOption("Yes");
+  await dialog.getByRole("button", { name: "Save usage" }).click();
+  await expect(page.getByRole("row", { name: new RegExp(vibrator) })).toContainText("Used");
 
   await page.goto("/accounts");
   dialog = await openAdd(page, "Record expense");
   await dialog.getByLabel("Description").fill(`Site purchase ${suffix}`);
   await dialog.getByLabel("Amount (₹)").fill("1200");
   await expect(dialog.getByRole("button", { name: "Save expense" })).toBeDisabled();
-  await dialog.getByLabel("Bill photo").setInputFiles(photoFixture);
+  await dialog.getByLabel("Bill photo or PDF", { exact: true }).setInputFiles(photoFixture);
   await dialog.getByRole("button", { name: "Save expense" }).click();
   await page.getByRole("button", { name: "View expense SITE-0001" }).click();
   await expect(page.getByRole("dialog")).toContainText("SITE-0001");
-  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  const expense = page.getByRole("dialog", { name: /^Expense ·/ });
+  await expense.getByRole("button", { name: "Open expense bill" }).click();
+  const receipt = page.getByRole("dialog", { name: "Expense bill" });
+  await expect(receipt.getByAltText("Expense bill")).toBeVisible();
+  await receipt.getByRole("button", { name: "Close", exact: true }).last().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).last().click();
 
   await page.goto("/diesel");
-  dialog = await openAdd(page, "Add Diesel Entry");
+  dialog = await openAdd(page, "Record diesel");
   await dialog.getByLabel("Machine").selectOption({ index: 1 });
-  await dialog.getByLabel("Diesel filled (L)").fill("25");
-  await dialog.getByLabel("Cost per litre (₹)").fill("92");
+  await dialog.getByLabel("Quantity (L)").fill("25");
+  await dialog.getByLabel("Rate (₹/L)").fill("92");
   await dialog.getByLabel("Meter reading").fill("1300");
-  await dialog.getByLabel("Meter photo").setInputFiles(photoFixture);
-  await dialog.getByLabel("Diesel bill photo").setInputFiles(photoFixture);
-  await expect(dialog.getByText(/Processing photo/)).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Save record" }).click();
-  const dieselLogTable = page.locator("tbody").first();
-  await expect(dieselLogTable).toContainText("25 L");
-  await expect(dieselLogTable.locator(".photo-button img").first()).toBeVisible();
+  await expect(dialog.locator('input[type="file"]')).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Save diesel" }).click();
+  const diesel = page.getByRole("row").filter({ hasText: "25 L" });
+  await expect(diesel).toContainText("₹2,300");
+  const image = await readFile(photoFixture);
+  const savedDiesel = await admin.from("diesel_logs").select("id,organization_id").eq("project_id", northProjectId).single();
+  expect(savedDiesel.error).toBeNull();
+  // Older clients populated these objects. Use the authenticated uploader
+  // so the fixture still passes the production media ownership rules.
+  const media = ownerClient.storage.from("constat-private-media");
+  const dieselPath = `${savedDiesel.data!.organization_id}/${northProjectId}/diesel/${savedDiesel.data!.id}`;
+  const meterPhoto = `${dieselPath}/meter.jpg`;
+  const billPhoto = `${dieselPath}/bill.jpg`;
+  for (const object of [meterPhoto, billPhoto])
+    expect((await media.upload(object, image, { contentType: "image/jpeg" })).error).toBeNull();
+  expect((await ownerClient.from("diesel_logs").update({ meter_photo: meterPhoto, bill_photo: billPhoto })
+    .eq("project_id", northProjectId).eq("id", savedDiesel.data!.id)).error).toBeNull();
+  await page.reload();
+  await diesel.getByRole("button", { name: /^View diesel entry/ }).click();
+  dialog = page.getByRole("dialog", { name: /^Diesel entry ·/ });
+  await expect(dialog.getByAltText("Saved meter photo")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Open diesel bill" })).toBeVisible();
 
   await page.goto("/issues");
-  dialog = await openAdd(page, "Add Site Issue");
-  await dialog.getByLabel("Issue type").selectOption("Machinery Breakdown");
-  await dialog.getByLabel("Title").fill(`Hydraulic hose ${suffix}`);
-  await dialog.getByLabel("Description").fill("Leak inspected");
-  await dialog.getByLabel("Severity").selectOption("High");
-  await dialog.getByLabel("Status").selectOption("Open");
-  await dialog.getByLabel("Related machine").selectOption({ index: 1 });
-  await dialog.getByLabel("Photo").setInputFiles(photoFixture);
-  await expect(dialog.getByText(/Processing photo/)).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Save record" }).click();
-  await expect(page.locator("tbody")).toContainText(`Hydraulic hose ${suffix}`);
+  dialog = await openAdd(page, "Report issue");
+  const issue = `Hydraulic hose ${suffix}`;
+  await dialog.getByRole("textbox", { name: /^Issue/ }).fill(issue);
+  await dialog.getByLabel("Details").fill("Leak inspected");
+  await dialog.getByRole("button", { name: "Report issue", exact: true }).click();
+  const issueRow = page.getByRole("row", { name: new RegExp(issue) });
+  await expect(issueRow).toBeVisible();
+  const savedIssue = await admin.from("site_issues").select("id,organization_id")
+    .eq("project_id", northProjectId).eq("title", issue).single();
+  expect(savedIssue.error).toBeNull();
+  const issuePhoto = `${savedIssue.data!.organization_id}/${northProjectId}/issues/${savedIssue.data!.id}/inspection.jpg`;
+  expect((await media.upload(issuePhoto, image, { contentType: "image/jpeg" })).error).toBeNull();
+  expect((await ownerClient.from("site_issues").update({ photo: issuePhoto })
+    .eq("project_id", northProjectId).eq("id", savedIssue.data!.id)).error).toBeNull();
+  await page.reload();
+  await issueRow.getByRole("button", { name: /^View / }).click();
+  await expect(page.getByRole("dialog")).toContainText("Leak inspected");
+  await expect(page.getByRole("dialog").getByAltText(`Attachment for ${issue}`)).toBeVisible();
 
   const localDump = await page.evaluate(() => Object.values(localStorage).join("\n"));
   expect(localDump).not.toContain(uniqueEmployee);
@@ -218,10 +238,10 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
 
   await page.goto("/dashboard");
   const coreTotals = page.getByRole("region", { name: "Workforce and diesel totals" });
-  await expect(coreTotals.getByRole("link", { name: /Diesel filled/ })).toContainText("25");
-  await expect(coreTotals.getByRole("link", { name: /Employees present/ })).toContainText("1");
-  await expect(coreTotals.getByRole("link", { name: /Labourers/ })).toContainText("42");
-  await expect(page.getByRole("region", { name: "Work executed in period" })).toContainText(`Water used ${suffix}`);
+  await expect(coreTotals.getByRole("region", { name: "Diesel filled", exact: true })).toContainText("25");
+  await expect(coreTotals.getByRole("region", { name: "Employees present", exact: true })).toContainText("1");
+  await expect(coreTotals.getByRole("region", { name: "Labourers", exact: true })).toContainText("42");
+  await expect(page.getByRole("region", { name: "Total work done" })).toContainText(`Water used ${suffix}`);
   await expect(page.getByRole("region", { name: "Recorded site expenses" })).toContainText("₹1,200");
 
   let failWorkforce = true;
@@ -238,10 +258,10 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   });
   await page.reload();
   await expect(page.getByText(/Workforce could not be loaded/).first()).toBeVisible();
-  await expect(coreTotals.getByRole("link", { name: /Employees present/ })).toHaveCount(0);
+  await expect(coreTotals.getByRole("region", { name: "Employees present", exact: true })).toHaveCount(0);
   failWorkforce = false;
   await page.getByRole("button", { name: "Retry Workforce" }).click();
-  await expect(coreTotals.getByRole("link", { name: /Employees present/ })).toContainText("1");
+  await expect(coreTotals.getByRole("region", { name: "Employees present", exact: true })).toContainText("1");
   await page.unroute("**/rest/v1/technical_employees*");
 
   const southProjectId = await createProject(page, southName, "South site");
@@ -257,10 +277,13 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
     if (route.request().method() === "GET") await machinerySwitchGate;
     await route.continue();
   });
-  await page.getByRole("combobox", { name: "Current project" }).first().selectOption(southProjectId);
-  await expect(page.getByText("Loading machinery…")).toBeVisible();
-  await expect(page.getByText(`Excavator ${suffix}`)).toHaveCount(0);
-  releaseMachinerySwitch?.();
+  try {
+    await page.getByRole("combobox", { name: "Current project" }).first().selectOption(southProjectId);
+    await expect(page.getByText("Loading machinery…")).toBeVisible();
+    await expect(page.getByText(`Excavator ${suffix}`)).toHaveCount(0);
+  } finally {
+    releaseMachinerySwitch?.();
+  }
   await expect(page.getByText("No entries yet.")).toBeVisible();
   await page.unroute("**/rest/v1/machines*");
   await page.getByRole("combobox", { name: "Current project" }).first().selectOption(northProjectId);
@@ -274,11 +297,14 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
     if (route.request().method() === "GET") await switchGate;
     await route.continue();
   });
-  await page.getByRole("combobox", { name: "Current project" }).first().selectOption(southProjectId);
-  await expect(page.getByText("Loading workforce…")).toBeVisible();
-  await expect(page.getByText(uniqueEmployee)).toHaveCount(0);
-  releaseSwitch?.();
-  await expect(page.getByText("No entries yet.")).toBeVisible();
+  try {
+    await page.getByRole("combobox", { name: "Current project" }).first().selectOption(southProjectId);
+    await expect(page.getByText("Loading workforce…")).toBeVisible();
+    await expect(page.getByText(uniqueEmployee)).toHaveCount(0);
+  } finally {
+    releaseSwitch?.();
+  }
+  await expect(page.getByRole("heading", { name: "No employees in this category yet.", exact: true })).toHaveCount(2);
   await page.unroute("**/rest/v1/technical_employees*");
   await page.getByRole("combobox", { name: "Current project" }).first().selectOption(northProjectId);
   await expect(page.locator("tbody")).toContainText(uniqueEmployee);
@@ -286,13 +312,10 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await expect(page.locator("tbody")).toContainText(uniqueEmployee);
 
   await page.goto("/data");
-  await expect(page).toHaveURL(/\/help\/about-your-data$/);
-  await expect(page.getByRole("heading", { name: "About your data" })).toBeVisible();
+  await expect(page).toHaveURL(/\/data$/);
+  await expect(page.getByRole("heading", { name: "Reports", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Export All Data" })).toHaveCount(0);
 
-  const admin = createClient<Database>(localSupabaseUrl, localServiceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
   const project = await admin
     .from("projects")
     .select("organization_id")
@@ -329,10 +352,6 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
       })
     ).error,
   ).toBeNull();
-  const ownerClient = createClient<Database>(localSupabaseUrl, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  expect((await ownerClient.auth.signInWithPassword({ email: ownerEmail, password })).error).toBeNull();
   expect((await ownerClient.from("project_memberships").insert({
     organization_id: organizationId!, project_id: northProjectId, profile_id: employeeId!, status: "active",
     tracking_view_metric_ids: ["labour", `custom:${waterMetricId}`], tracking_metric_ids: ["labour"],
@@ -341,19 +360,19 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await page.getByRole("button", { name: "Open account menu" }).click();
   await page.getByRole("button", { name: "Logout", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
-  await login(page, employeeEmail, password);
+  await login(page, employeeEmail, password, "/on-site");
   await page.goto("/employees");
   await expect(page.getByRole("heading", { name: "Tracking metric unavailable" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Add (non-)?technical employee$/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Edit record" })).toHaveCount(0);
   await page.goto("/labour");
-  await page.getByRole("button", { name: /Actions for labour count \/ day/ }).click();
-  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await page.getByRole("button", { name: /^View labour/i }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Edit record" }).click();
   dialog = page.getByRole("dialog");
   await dialog.getByLabel("Zone 1 labourers").fill("43");
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(page.locator("tbody")).toContainText("43");
-  await page.goto(`/custom-tracking/${waterMetricId}`);
+  await page.goto(`/work-log?item=${waterMetricId}&period=All+time`);
   await expect(page.locator("tbody")).toContainText("225");
   await expect(page.getByRole("button", { name: "Add entry" })).toHaveCount(0);
   await page.goto("/issues");
@@ -363,15 +382,9 @@ test("remaining Phase 5 operations are cloud-backed, isolated, recoverable and r
   await expect(page).toHaveURL(/\/login$/);
   await login(page, ownerEmail, password);
   await page.goto("/issues");
-  const issueRow = page
-    .locator("tbody tr")
-    .filter({ hasText: `Hydraulic hose ${suffix}` });
-  await issueRow.getByRole("button", { name: /^Actions for issue/ }).click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Confirm", exact: true })
-    .click();
+  await issueRow.getByRole("button", { name: /^View / }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete record" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete record", exact: true }).click();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(issueRow).toHaveCount(0);
 

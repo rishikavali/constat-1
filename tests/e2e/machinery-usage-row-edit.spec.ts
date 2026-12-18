@@ -1,16 +1,27 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import type { Database } from "../../src/lib/models";
+
+async function clearDemoUsage(page: Page) {
+  await page.evaluate(() => {
+    const key = "constat.database.v1";
+    const db: Database = JSON.parse(localStorage.getItem(key)!);
+    db.defaultTrackingEntries = db.defaultTrackingEntries.filter(row => row.metricId !== "daily-machinery-usage");
+    localStorage.setItem(key, JSON.stringify(db));
+  });
+}
 
 test("two machines can be recorded on one date and editing one preserves the other", async ({ page }) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+  await clearDemoUsage(page);
   await page.goto("/daily-machinery-usage");
 
   for (const [name, opening, closing] of [["Excavator 01", "1240", "1248"], ["Concrete Mixer 01", "680", "686"]]) {
     await page.getByRole("button", { name: /Record usage/ }).click();
     const dialog = page.getByRole("dialog", { name: "Record usage" });
     await dialog.getByRole("combobox", { name: "Machine" }).selectOption({ label: name });
-    await dialog.getByRole("combobox", { name: "Meter unit" }).selectOption("Hours");
+    await expect(dialog.getByRole("spinbutton", { name: "Opening meter (h)" })).toBeVisible();
     await dialog.getByRole("spinbutton", { name: /Opening meter/ }).fill(opening);
     await dialog.getByRole("spinbutton", { name: /Closing meter/ }).fill(closing);
     await expect(dialog.locator(".machinery-form-result output")).toHaveText(`${Number(closing) - Number(opening)} h`);
@@ -46,13 +57,23 @@ test("negative usage is rejected and unknown units require an explicit choice", 
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/machinery");
+  await page.getByRole("button", { name: "Add machine", exact: true }).click();
+  const machine = page.getByRole("dialog", { name: "Add machine", exact: true });
+  await machine.getByLabel("Machine name").fill("QA machine with unknown unit");
+  await machine.getByLabel("Machine type").fill("Pump");
+  await machine.getByRole("button", { name: "Save machine" }).click();
+  await expect(machine).toBeHidden();
   await page.goto("/daily-machinery-usage");
   await page.getByRole("button", { name: /Record usage/ }).click();
   const dialog = page.getByRole("dialog", { name: "Record usage" });
-  await dialog.getByRole("combobox", { name: "Machine" }).selectOption({ label: "Excavator 01" });
+  await dialog.getByRole("combobox", { name: "Machine" }).selectOption({ label: "QA machine with unknown unit" });
   await expect(dialog.getByRole("combobox", { name: "Meter unit" })).toBeVisible();
-  await dialog.getByRole("combobox", { name: "Meter unit" }).selectOption("Hours");
   await dialog.getByRole("spinbutton", { name: /Opening meter/ }).fill("58");
+  await dialog.getByRole("spinbutton", { name: /Closing meter/ }).fill("59");
+  await dialog.getByRole("button", { name: "Save usage" }).click();
+  await expect(dialog.getByRole("alert").filter({ hasText: /Choose Hours or Kilometres/ })).toBeVisible();
+  await dialog.getByRole("combobox", { name: "Meter unit" }).selectOption("Hours");
   await dialog.getByRole("spinbutton", { name: /Closing meter/ }).fill("56");
   await expect(dialog.getByText(/Closing meter must be greater/)).toBeVisible();
   await expect(dialog.locator(".machinery-form-result output")).toHaveText("—");
@@ -174,6 +195,7 @@ test("a mobile usage row deletes only its own saved record and updates the summa
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.evaluate(() => localStorage.setItem("constat.appearance.v1", "dark"));
+  await clearDemoUsage(page);
   await page.goto("/daily-machinery-usage");
   let day = "";
   for (const [machine, closing] of [["Excavator 01", "10"], ["Concrete Mixer 01", "12"]]) {
@@ -210,7 +232,7 @@ test("a mobile usage row deletes only its own saved record and updates the summa
   await page.reload();
   await expect(register.locator("tbody tr")).toHaveCount(1);
   await page.goto("/tracking-groups/Machinery");
-  const summary = page.getByRole("region", { name: "Machinery Usage" });
+  const summary = page.getByRole("region", { name: "Machinery Usage", exact: true });
   await expect(summary).toContainText("7 h");
   await expect(summary).not.toContainText("Excavator 01");
 });

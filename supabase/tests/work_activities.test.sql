@@ -1,6 +1,7 @@
 -- Focused activity regression. All fixture identities, grants, settings and
 -- records are transaction-local and roll back together, including on error.
-begin;
+-- Compare the same snapshot so concurrent fixtures cannot change the fingerprints.
+begin isolation level repeatable read;
 \ir fixtures/current-tracking-editor.psql
 \ir fixtures/paid-workspaces.psql
 create function pg_temp.assert(ok boolean, message text) returns void language plpgsql as $$ begin

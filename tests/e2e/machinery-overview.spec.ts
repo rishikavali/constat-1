@@ -62,7 +62,7 @@ test("Machinery overview shows dated diesel and site machines with their recorde
   await page.screenshot({ path: "/private/tmp/constat-machines-desktop.png", fullPage: true });
 
   await page.goto("/daily-machinery-usage");
-  await expect(page.getByText("No machinery usage yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No entries yet." })).toBeVisible();
   for (const [name, opening, closing, unit] of [
     ["Excavator 01", "1240", "1240", "Hours"],
     ["Concrete Mixer 01", "680", "698.5", "Hours"],
@@ -138,7 +138,7 @@ test("Machinery overview shows dated diesel and site machines with their recorde
   await page.reload();
   await expect(table.getByRole("row").filter({ hasText: "QA water pump" })).toBeVisible();
   await page.getByRole("link", { name: "Diesel Log", exact: true }).click();
-  await expect(page).toHaveURL(/\/diesel\?period=7\+days$/);
+  await expect(page).toHaveURL(/\/diesel\?period=7\+days(?:&reportSite=project-demo)?$/);
   await expect(page.getByRole("button", { name: /Diesel Log date range: 7 days/ })).toBeVisible();
   await expect(page.locator(".diesel-record-table thead th")).toHaveText([
     "Sl. No.", "Date", "Machine", "Machine type", "Quantity", "Amount",
@@ -148,10 +148,10 @@ test("Machinery overview shows dated diesel and site machines with their recorde
   const excavatorId = await page.evaluate(() => JSON.parse(localStorage.getItem("constat.database.v1")!).machines.find((machine: { name: string }) => machine.name === "Excavator 01").id);
   await page.goBack();
   await diesel.getByRole("link", { name: "Excavator 01", exact: true }).click();
-  await expect(page).toHaveURL(`/diesel?machineId=${excavatorId}&period=7+days`);
+  await expect(page).toHaveURL(`/diesel?machineId=${excavatorId}&period=7+days&reportSite=project-demo`);
   await expect(page.locator(".diesel-record-table tbody tr")).toHaveCount(7);
   await page.getByRole("button", { name: "Clear machine filter" }).click();
-  await expect(page).toHaveURL(/\/diesel\?period=7\+days$/);
+  await expect(page).toHaveURL(/\/diesel\?period=7\+days(?:&reportSite=project-demo)?$/);
   await expect(page.getByRole("button", { name: "Clear machine filter" })).toHaveCount(0);
   await expect(page.locator(".diesel-record-table tbody")).toContainText("Concrete Mixer 01");
   await page.locator(".diesel-record-table tbody tr").first().getByRole("button", { name: /View/ }).click();
@@ -162,11 +162,11 @@ test("Machinery overview shows dated diesel and site machines with their recorde
   await page.screenshot({ path: "/private/tmp/constat-diesel-log-desktop.png", fullPage: true });
   await page.goto("/tracking-groups/Machinery");
   await page.getByRole("link", { name: "Machinery Usage", exact: true }).click();
-  await expect(page).toHaveURL(/\/daily-machinery-usage\?period=7\+days$/);
+  await expect(page).toHaveURL(/\/daily-machinery-usage\?period=7\+days&reportSite=project-demo$/);
   expect(await registerTypography(page)).toEqual(machinesTypography);
   await page.goBack();
   await table.getByRole("link", { name: "QA tipper", exact: true }).click();
-  await expect(page).toHaveURL(`/daily-machinery-usage?machineId=${tipperId}&period=7+days`);
+  await expect(page).toHaveURL(`/daily-machinery-usage?machineId=${tipperId}&period=7+days&reportSite=project-demo`);
   await expect(page.locator(".machinery-usage-records-table tbody tr")).toHaveCount(1);
 
   await page.goto("/tracking-groups/Machinery");

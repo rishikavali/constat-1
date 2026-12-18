@@ -210,12 +210,12 @@ function MachineUsageReadOnly({ projectId, date, recordId, machineFor, machineTy
   const showActions = rows.some(row => row.saved && showDelete?.(row.saved));
   return <><div className="machinery-usage-scroll"><table className="workspace-table machinery-usage-table"><thead><tr>
     <th>Machine</th><th>{machineTypeField.title}</th><th>Status</th><th className="numeric-column">Usage</th><th>Method / readings</th><th>Remarks</th>
-    {showActions && <th scope="col">Actions</th>}
+    {showActions && <th scope="col" className="table-action-column">Actions</th>}
   </tr></thead><tbody>{rows.map(row => <tr key={row.machineId}><td><MachineIdentity machine={machineFor(row.machineId)} recordedName={row.machineName} /></td><td>{machineType(row.machineId)}</td>
     <td>{row.saved ? <Badge>{row.status}</Badge> : row.status}</td>
     <td className="numeric-column">{row.saved ? usageText(row.saved) : "—"}</td>
     <td>{method(row)}{row.saved && <RecordedMeterNote configured={machineFor(row.machineId)?.meterUnit} recorded={savedMachineryUsageUnit(row.saved)} />}
-      <SavedMeterDetails row={row} projectId={projectId} date={date} /></td><td>{row.remarks || "—"}</td>{showActions && <td>{deleteAction(row)}</td>}</tr>)}</tbody></table></div>
+      <SavedMeterDetails row={row} projectId={projectId} date={date} /></td><td>{row.remarks || "—"}</td>{showActions && <td className="table-action-column">{deleteAction(row)}</td>}</tr>)}</tbody></table></div>
     <div className="machinery-usage-view-cards">{rows.map(row => <div className="machinery-usage-view-card" key={row.machineId}>
       <strong><MachineIdentity machine={machineFor(row.machineId)} recordedName={row.machineName} /></strong><small className="machine-type-caption">{machineTypeField.title}: {machineType(row.machineId)}</small>
       <span>{row.saved ? <Badge>{row.status}</Badge> : row.status}{row.saved && row.status === "Used" ? ` · ${usageText(row.saved)}` : ""}</span>
