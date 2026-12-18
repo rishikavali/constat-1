@@ -46,6 +46,19 @@ const usageText = (row: VersionedTrackingEntry) => {
   return usage ? `${number(usage.quantity, 6)} ${unitLabel(usage.unit) || "—"}` : row.values.status === "Used" ? "—" : row.values.status;
 };
 
+function useMachineryUsageRecords(projectId: string) {
+  const { db } = useStore();
+  return useMemo(() => {
+    const entries = machineryUsageEntries(db, projectId);
+    const days = new Map<string, DaySheet>();
+    for (const row of entries) {
+      const existing = days.get(row.date);
+      days.set(row.date, { id: row.date, date: row.date, rows: [...(existing?.rows ?? []), row] });
+    }
+    return { entries, sheets: [...days.values()].sort((a, b) => b.date.localeCompare(a.date)) };
+  }, [db, projectId]);
+}
+
 export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   const { db, role, readOnly, trackingMetricIds, deleteOperationalRecord } = useStore();
   const searchParams = useSearchParams();
@@ -68,15 +81,7 @@ export function DailyMachineryUsagePage({ projectId }: { projectId: string }) {
   const [deleting, setDeleting] = useState<VersionedTrackingEntry | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState("");
-  const entries = useMemo(() => machineryUsageEntries(db, projectId), [db, projectId]);
-  const sheets = useMemo(() => {
-    const days = new Map<string, DaySheet>();
-    for (const row of entries) {
-      const existing = days.get(row.date);
-      days.set(row.date, { id: row.date, date: row.date, rows: [...(existing?.rows ?? []), row] });
-    }
-    return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
-  }, [entries]);
+  const { entries, sheets } = useMachineryUsageRecords(projectId);
   const selectedSheet = detailId && (!minimumDate || detailId >= minimumDate)
     ? sheets.find(sheet => sheet.date === detailId) : undefined;
   const view = selectedSheet && (!linkedEntryId || selectedSheet.rows.some(row => row.id === linkedEntryId))
@@ -291,10 +296,22 @@ function changeMeterPhoto(photos: MeterPhotos | undefined, slot: MeterPhotoSlot,
   return next;
 }
 
-function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheets, fleet, machineType, onClose, onOpenExisting }: {
+export function MachineUsageRecordingDialog({ projectId, date, onClose, onSaved, onOpenExisting }: {
+  projectId: string; date: string; onClose: () => void; onSaved: () => void;
+  onOpenExisting: (sheet: DaySheet) => void;
+}) {
+  const { sheets } = useMachineryUsageRecords(projectId);
+  const fleet = useDailyMachineryFleet(projectId);
+  const machines = useSiteMachineRecords(projectId);
+  return <MachineUsageForm projectId={projectId} initialDate={date} sheets={sheets} fleet={fleet}
+    machineType={id => machineRegisterValue(machines.get(id)?.values, "type")}
+    onClose={onClose} onSaved={onSaved} onOpenExisting={onOpenExisting} />;
+}
+
+function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheets, fleet, machineType, onClose, onSaved, onOpenExisting }: {
   projectId: string; sheet?: DaySheet; focusMachineId?: string; initialDate?: string; sheets: DaySheet[]; fleet: ReturnType<typeof useDailyMachineryFleet>;
   machineType: (id: string) => string;
-  onClose: () => void; onOpenExisting: (sheet: DaySheet) => void;
+  onClose: () => void; onSaved?: () => void; onOpenExisting: (sheet: DaySheet) => void;
 }) {
   const { db, mode, saveOperationalRecord, refreshCloudDomain } = useStore();
   const history = useMachineryHistory(projectId);
@@ -353,8 +370,8 @@ function MachineUsageForm({ projectId, sheet, focusMachineId, initialDate, sheet
       setSaving(true);
       await saveOperationalRecord("defaultTrackingEntries", record);
       toast.success("Machinery usage saved.");
-      onClose();
-      if (mode === "supabase") refreshCloudDomain("customTracking");
+      (onSaved ?? onClose)();
+      if (mode === "supabase" && !onSaved) refreshCloudDomain("customTracking");
     } catch (cause) {
       setError(cause instanceof Error ? cause : new Error("Could not save usage."));
       if (cause instanceof FieldValidationError) focusInvalidField(form);

@@ -30,7 +30,7 @@ import { BrowserStorage, Repository, STORAGE_KEY } from "@/lib/repository";
 import type { Collection, Database, RecordFor } from "@/lib/models";
 import { createDemoSeed, createSeed, samplePhoto } from "@/lib/seed";
 import { createClient } from "@/lib/supabase/client";
-import { clearCloudAttendanceDay, saveCloudAttendanceDay, type AttendanceMarkInput, type AttendanceSubmission } from "@/lib/supabase/attendance-day";
+import { clearCloudAttendanceDay, readAttendanceDay, saveCloudAttendanceDay, type AttendanceMarkInput, type AttendanceSubmission } from "@/lib/supabase/attendance-day";
 import { readAllRows } from "@/lib/supabase/read-all";
 import {
   authUserFromResult,
@@ -147,6 +147,7 @@ type ContextValue = {
   refreshDailyWork: () => void;
   cloudDomains: Record<CloudDomain, CloudDomainState>;
   refreshCloudDomain: (domain: CloudDomain) => void;
+  prepareDailyRecording: (projectId: string, metric: DailyRecordingMetric) => () => void;
   saveOperationalRecord: <K extends Collection>(
     collection: K,
     record: RecordFor<K>,
@@ -177,9 +178,12 @@ type ContextValue = {
     date: string,
     entries: AttendanceMarkInput[],
     submission?: AttendanceSubmission,
+    refreshInPlace?: boolean,
   ) => Promise<void>;
-  clearAttendanceDay: (projectId: string, date: string, submission?: AttendanceSubmission) => Promise<void>;
+  clearAttendanceDay: (projectId: string, date: string, submission?: AttendanceSubmission, refreshInPlace?: boolean) => Promise<void>;
 };
+
+export type DailyRecordingMetric = "attendance" | "labour" | "daily-machinery-usage" | "daily-work-notes";
 
 type CloudDailyWorkState = {
   organizationId: string;
@@ -196,6 +200,7 @@ export type CloudDomainState = {
   data: CloudDomainData;
   loading: boolean;
   error: string;
+  recordingMetric?: DailyRecordingMetric;
 };
 
 const cloudDomainNames: CloudDomain[] = [
@@ -291,6 +296,15 @@ export function StoreProvider({
     useState<CloudDailyWorkState>(emptyCloudDailyWork);
   const [dailyWorkReloadToken, setDailyWorkReloadToken] = useState(0);
   const [cloudDomains, setCloudDomains] = useState(emptyCloudDomains);
+  const [dailyRecording, setDailyRecording] = useState<{
+    userId: string | undefined; projectId: string; metric: DailyRecordingMetric;
+  } | null>(null);
+  const actorId = workspace.authUser?.id;
+  const prepareDailyRecording = useCallback((projectId: string, metric: DailyRecordingMetric) => {
+    const scope = { userId: actorId, projectId, metric };
+    setDailyRecording(scope);
+    return () => setDailyRecording(current => current === scope ? null : current);
+  }, [actorId]);
   const [cloudDomainReloads, setCloudDomainReloads] = useState<
     Record<CloudDomain, number>
   >(
@@ -321,6 +335,10 @@ export function StoreProvider({
     : membership?.role === "super_admin" || mode === "demo" ? "allowed" : "denied";
   const restrictedDailyData = pathname === "/on-site" || pathname === "/login" || pathname === workspaceEntry ||
     (summaryRoute && summaryAccess !== "allowed");
+  const recordingMetric = pathname === "/on-site" && dailyRecording?.projectId === selection.projectId &&
+    dailyRecording.userId === workspace.authUser?.id ? dailyRecording.metric : undefined;
+  const workforceRecording = recordingMetric === "attendance" || recordingMetric === "labour" ? recordingMetric : undefined;
+  const trackingRecording = recordingMetric === "attendance" ? undefined : recordingMetric;
   useEffect(() => {
     if (!summaryKey) return;
     let current = true;
@@ -1124,7 +1142,7 @@ export function StoreProvider({
   }
 
   const loadCloudDomain = useCallback(
-    async (domain: CloudDomain, metadataOnly: boolean) => {
+    async (domain: CloudDomain, metadataOnly: boolean, recordingMetric?: DailyRecordingMetric) => {
       const organizationId = selectionRef.current.companyId;
       const projectId = selectionRef.current.projectId;
       const requestId = ++cloudDomainRequestsRef.current[domain];
@@ -1139,7 +1157,7 @@ export function StoreProvider({
 
       setCloudDomains((current) => ({
         ...current,
-        [domain]: emptyCloudDomain(organizationId, projectId, true),
+        [domain]: { ...emptyCloudDomain(organizationId, projectId, true), recordingMetric },
       }));
 
       const requestIsCurrent = () =>
@@ -1153,6 +1171,7 @@ export function StoreProvider({
           [domain]: {
             organizationId,
             projectId,
+            recordingMetric,
             ...cloudLoadFailure(error),
           },
         }));
@@ -1172,19 +1191,19 @@ export function StoreProvider({
           data = { machines: (result.data ?? []).map(machineFromRow) };
         } else if (domain === "workforce") {
           const [employees, attendance, labour] = await Promise.all([
-            readAllRows((from, to) => supabase
+            recordingMetric === "labour" ? Promise.resolve({ data: [], error: null }) : readAllRows((from, to) => supabase
               .from("technical_employees")
               .select("*", { count: "exact" })
               .eq("organization_id", organizationId)
               .eq("project_id", projectId)
               .order("name").order("id").range(from, to)),
-            readAllRows((from, to) => supabase
+            recordingMetric === "labour" ? Promise.resolve({ data: [], error: null }) : readAllRows((from, to) => supabase
               .from("technical_attendance")
               .select("*", { count: "exact" })
               .eq("organization_id", organizationId)
               .eq("project_id", projectId)
               .order("record_date", { ascending: false }).order("id").range(from, to)),
-            readAllRows((from, to) => supabase
+            recordingMetric === "attendance" ? Promise.resolve({ data: [], error: null }) : readAllRows((from, to) => supabase
               .from("labour_attendance")
               .select("*", { count: "exact" })
               .eq("organization_id", organizationId)
@@ -1198,7 +1217,8 @@ export function StoreProvider({
             labour: (labour.data ?? []).map(labourFromRow),
           };
         } else if (domain === "customTracking") {
-          const readRates = !metadataOnly && workspaceWorkValueAccess(workspaceRef.current, organizationId, projectId);
+          const readRates = !metadataOnly && !recordingMetric &&
+            workspaceWorkValueAccess(workspaceRef.current, organizationId, projectId);
           const [definitions, entries, trackingWorkspace, versionedEntries, rateEvents] =
             await Promise.all([
               readAllRows((from, to) => supabase
@@ -1207,7 +1227,7 @@ export function StoreProvider({
                 .eq("organization_id", organizationId)
                 .eq("project_id", projectId)
                 .order("name").order("id").range(from, to)),
-              metadataOnly ? Promise.resolve({ data: [], error: null }) : readAllRows((from, to) => supabase
+              metadataOnly || recordingMetric ? Promise.resolve({ data: [], error: null }) : readAllRows((from, to) => supabase
                 .from("custom_tracking_entries")
                 .select("*", { count: "exact" })
                 .eq("organization_id", organizationId)
@@ -1218,12 +1238,12 @@ export function StoreProvider({
                 .select("*", { count: "exact" })
                 .eq("organization_id", organizationId)
                 .eq("project_id", projectId).order("id").range(from, to)),
-              metadataOnly ? Promise.resolve({ data: [], error: null }) : readAllRows((from, to) => supabase
-                .from("default_tracking_entries")
-                .select("*", { count: "exact" })
-                .eq("organization_id", organizationId)
-                .eq("project_id", projectId)
-                .order("record_date", { ascending: false }).order("id").range(from, to)),
+              metadataOnly ? Promise.resolve({ data: [], error: null }) : readAllRows((from, to) => {
+                const entries = supabase.from("default_tracking_entries").select("*", { count: "exact" })
+                  .eq("organization_id", organizationId).eq("project_id", projectId);
+                return (recordingMetric ? entries.eq("metric_id", recordingMetric) : entries)
+                  .order("record_date", { ascending: false }).order("id").range(from, to);
+              }),
               readRates ? readAllRows((from, to) => supabase
                 .from("work_item_rate_events")
                 .select("*", { count: "exact" })
@@ -1338,12 +1358,13 @@ export function StoreProvider({
           [domain]: {
             organizationId,
             projectId,
+            recordingMetric,
             data,
             loading: false,
             error: "",
           },
         }));
-        if (!metadataOnly && (domain === "costs" || domain === "issues" || domain === "customTracking"))
+        if (!metadataOnly && !recordingMetric && (domain === "costs" || domain === "issues" || domain === "customTracking"))
           void retryPendingMediaCleanup(
             supabase,
             organizationId,
@@ -1360,11 +1381,11 @@ export function StoreProvider({
     void loadCloudDomain("machinery", restrictedDailyData);
   }, [cloudDomainReloads.machinery, loadCloudDomain, mode, selection, restrictedDailyData]);
   useEffect(() => {
-    void loadCloudDomain("workforce", restrictedDailyData);
-  }, [cloudDomainReloads.workforce, loadCloudDomain, mode, selection, restrictedDailyData]);
+    void loadCloudDomain("workforce", restrictedDailyData && !workforceRecording, workforceRecording);
+  }, [cloudDomainReloads.workforce, loadCloudDomain, mode, selection, restrictedDailyData, workforceRecording]);
   useEffect(() => {
-    void loadCloudDomain("customTracking", restrictedDailyData);
-  }, [cloudDomainReloads.customTracking, loadCloudDomain, mode, selection, restrictedDailyData]);
+    void loadCloudDomain("customTracking", restrictedDailyData && !trackingRecording, trackingRecording);
+  }, [cloudDomainReloads.customTracking, loadCloudDomain, mode, selection, restrictedDailyData, trackingRecording]);
   useEffect(() => {
     void loadCloudDomain("materials", restrictedDailyData);
   }, [cloudDomainReloads.materials, loadCloudDomain, mode, selection, restrictedDailyData]);
@@ -1880,11 +1901,30 @@ export function StoreProvider({
     }
   }
 
+  async function refreshAttendanceInPlace(projectId: string, date: string) {
+    // On site refreshes its card from the scoped report endpoint after saving.
+    if (restrictedDailyData) return;
+    const currentSelection = selectionRef.current;
+    try {
+      const { entries } = await readAttendanceDay(supabase, projectId, date);
+      if (selectionRef.current !== currentSelection) return;
+      setCloudDomains(current => {
+        const workforce = current.workforce;
+        if (workforce.projectId !== projectId || workforce.organizationId !== currentSelection.companyId) return current;
+        const otherDays = (workforce.data.attendance ?? []).filter(row => row.date !== date);
+        return { ...current, workforce: { ...workforce, data: { ...workforce.data, attendance: [...otherDays, ...entries] } } };
+      });
+    } catch {
+      if (selectionRef.current === currentSelection) refreshCloudDomain("workforce");
+    }
+  }
+
   async function saveAttendanceDay(
     projectId: string,
     date: string,
     entries: AttendanceMarkInput[],
     submission?: AttendanceSubmission,
+    refreshInPlace = false,
   ) {
     if (modeRef.current === "demo") {
       repo.saveAttendance(projectId, date, entries);
@@ -1893,10 +1933,13 @@ export function StoreProvider({
     if (!submission || selectionRef.current.projectId !== projectId)
       throw new Error("Open the attendance day for your selected site before saving.");
     await saveCloudAttendanceDay(supabase, projectId, date, entries, submission);
-    if (selectionRef.current.projectId === projectId) refreshCloudDomain("workforce");
+    if (selectionRef.current.projectId === projectId) {
+      if (refreshInPlace) await refreshAttendanceInPlace(projectId, date);
+      else refreshCloudDomain("workforce");
+    }
   }
 
-  async function clearAttendanceDay(projectId: string, date: string, submission?: AttendanceSubmission) {
+  async function clearAttendanceDay(projectId: string, date: string, submission?: AttendanceSubmission, refreshInPlace = false) {
     if (modeRef.current === "demo") {
       repo.clearAttendance(projectId, date);
       return;
@@ -1904,7 +1947,10 @@ export function StoreProvider({
     if (!submission || selectionRef.current.projectId !== projectId)
       throw new Error("Open the attendance day for your selected site before clearing it.");
     await clearCloudAttendanceDay(supabase, projectId, date, submission);
-    if (selectionRef.current.projectId === projectId) refreshCloudDomain("workforce");
+    if (selectionRef.current.projectId === projectId) {
+      if (refreshInPlace) await refreshAttendanceInPlace(projectId, date);
+      else refreshCloudDomain("workforce");
+    }
   }
 
   return (
@@ -1948,6 +1994,7 @@ export function StoreProvider({
         refreshSiteData,
         cloudDomains,
         refreshCloudDomain,
+        prepareDailyRecording,
         saveOperationalRecord,
         saveTrackingMetric,
         setWorkItemRate,

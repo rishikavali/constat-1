@@ -605,6 +605,12 @@ export function hasVersionedDependencies(
   );
 }
 
+export function usesVersionedTracking(db: Database, site: string, id: DefaultMetricId) {
+  return flexibleTemplate(defaultMetricConfiguration(db, site, id)) ||
+    db.defaultTrackingEntries.some(entry => entry.projectId === site && entry.metricId === id) ||
+    hasVersionedDependencies(db, site, id);
+}
+
 export function recordedMaterialStock(
   db: Database,
   site: string,

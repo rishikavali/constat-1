@@ -107,10 +107,10 @@ test("Dashboard workforce shortcuts keep the selected site's day and permissions
   const report = page.locator(".dashboard-daily-report--overview");
   const reportDate = report.locator('input[aria-label="Choose report date"]');
   const workforce = report.getByRole("region", { name: "Workforce attendance", exact: true });
-  const labour = workforce.getByRole("link", { name: "Record labour count", exact: true });
+  const labour = workforce.getByRole("button", { name: "Record labour count", exact: true });
   const reportPath = dashboardReportHref(siteId, day);
   await page.goto(reportPath);
-  await expect(labour).toHaveAttribute("href", dailyRecordHref("/labour", siteId, day, { record: "new", reportReturn: "dashboard" }));
+  await expect(labour).toHaveAttribute("aria-haspopup", "dialog");
   await expect(workforce.getByLabel("No labour count recorded")).toHaveText("—");
   await report.screenshot({ path: info.outputPath("workforce-before-1440.png") });
   await labour.click();
@@ -236,7 +236,7 @@ test("Dashboard workforce shortcuts keep the selected site's day and permissions
     await staffPage.goto(dashboardReportHref(siteId, today));
     const staffWorkforce = staffPage.getByRole("region", { name: "Workforce attendance", exact: true });
     await expect(staffWorkforce.getByLabel("No labour count recorded")).toHaveText("—");
-    await expect(staffWorkforce.getByRole("link", { name: "Record labour count", exact: true })).toHaveCount(0);
+    await expect(staffWorkforce.getByRole("button", { name: "Record labour count", exact: true })).toHaveCount(0);
     await staffWorkforce.getByRole("link", { name: "Employees present: 1", exact: true }).getByText("Employees present", { exact: true }).tap();
     await staffPage.getByRole("button", { name: "View attendance for QA surveyor", exact: true }).click();
     await expect(staffPage.getByRole("dialog").getByText("Saved surveyor note", { exact: true })).toBeVisible();
@@ -244,11 +244,152 @@ test("Dashboard workforce shortcuts keep the selected site's day and permissions
     expect((await owner.from("project_memberships").update({ tracking_metric_ids: ["labour"] })
       .eq("profile_id", staff.data.user!.id).eq("project_id", siteId)).error).toBeNull();
     await staffPage.goto(dashboardReportHref(siteId, today));
-    await expect(staffWorkforce.getByRole("link", { name: "Record labour count", exact: true })).toBeVisible();
+    await expect(staffWorkforce.getByRole("button", { name: "Record labour count", exact: true })).toBeVisible();
     await staffPage.goto(dashboardReportHref(siteId, shiftDay(today, -3)));
     await expect(staffWorkforce.getByLabel("No labour count recorded")).toHaveText("—");
-    await expect(staffWorkforce.getByRole("link", { name: "Record labour count", exact: true })).toHaveCount(0);
+    await expect(staffWorkforce.getByRole("button", { name: "Record labour count", exact: true })).toHaveCount(0);
   } finally {
     await context.close();
+  }
+});
+
+test("Dashboard recording shortcuts save in place and keep the originating view", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1100, height: 620 });
+  const { email, password, organizationId, siteId } = await createLocalOwnerFixture(page, "In-place shortcut QA");
+  const owner = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } });
+  expect((await owner.auth.signInWithPassword({ email, password })).error).toBeNull();
+  const scope = { organization_id: organizationId, project_id: siteId };
+  expect((await owner.from("technical_employees").insert({ ...scope, name: "Shortcut surveyor", designation: "Engineer" })).error).toBeNull();
+  expect((await owner.from("machines").insert({ ...scope, name: "Shortcut crane", type: "Crane", meter_unit: "Hours" })).error).toBeNull();
+  const day = shiftDay(businessDay(), -1);
+  await page.goto(dashboardReportHref(siteId, day));
+  const standingPeriod = page.getByRole("button", { name: /^Site standing date range:/i });
+  await standingPeriod.click();
+  await page.getByRole("menuitem", { name: "7 days", exact: true }).click();
+  const period = await standingPeriod.getAttribute("aria-label");
+  const card = page.getByRole("region", { name: `On site · ${displayDate(day)}`, exact: true });
+  const location = page.url();
+  const navigation = await page.evaluate(() => performance.timeOrigin);
+  const open = async (label: string) => {
+    const shortcut = card.getByRole("button", { name: label, exact: true });
+    await shortcut.scrollIntoViewIfNeeded();
+    const scroll = await page.evaluate(() => window.scrollY);
+    await shortcut.click();
+    await expect(page).toHaveURL(location);
+    const dialog = page.getByRole("dialog").filter({ has: page.locator(".modal-heading") });
+    await expect(dialog.locator('input[type="date"]')).toHaveValue(day);
+    return { dialog, scroll, shortcut };
+  };
+  const verifyView = async (scroll: number) => {
+    await expect(page).toHaveURL(location);
+    await expect(card.getByLabel("Choose report date")).toHaveValue(day);
+    await expect(page.getByRole("combobox", { name: "Current project" })).toHaveValue(siteId);
+    await expect(standingPeriod).toHaveAttribute("aria-label", period!);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(navigation);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scroll);
+  };
+
+  const attendance = await open("Mark attendance");
+  await attendance.dialog.getByRole("group", { name: "Attendance for Shortcut surveyor" }).getByRole("button", { name: "Present" }).click();
+  await attendance.dialog.getByRole("button", { name: "Save attendance", exact: true }).click();
+  await expect(attendance.dialog).toBeHidden();
+  await expect(card.getByRole("link", { name: "Employees present: 1" })).toBeVisible();
+  await verifyView(attendance.scroll);
+
+  const labour = await open("Record labour count");
+  await labour.dialog.getByLabel("Zone 1 description").fill("Shortcut crew");
+  await labour.dialog.getByLabel("Zone 1 labourers").fill("7");
+  await labour.dialog.getByRole("button", { name: "Save record" }).click();
+  await expect(labour.dialog).toBeHidden();
+  await expect(card.getByRole("link", { name: "Labourers: 7" })).toBeVisible();
+  await verifyView(labour.scroll);
+
+  const machinery = await open("Record usage");
+  await machinery.dialog.getByRole("combobox", { name: /^Machine/ }).selectOption({ label: "Shortcut crane" });
+  await machinery.dialog.getByRole("spinbutton", { name: /^Opening meter/ }).fill("10");
+  await machinery.dialog.getByRole("spinbutton", { name: /^Closing meter/ }).fill("12");
+  await machinery.dialog.getByRole("button", { name: "Save usage" }).click();
+  await expect(machinery.dialog).toBeHidden();
+  await expect(card.getByRole("link", { name: "View usage sheet", exact: true })).toBeVisible();
+  await expect(card.getByRole("row").filter({ hasText: "Shortcut crane" })).toContainText("2");
+  await verifyView(machinery.scroll);
+
+  const cancelled = await open("Add diary note");
+  await cancelled.dialog.getByRole("textbox", { name: "Work 1" }).fill("Discard this draft");
+  await cancelled.dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  const discard = page.getByRole("alertdialog");
+  await expect(discard).toBeVisible();
+  await discard.getByRole("button", { name: "Keep editing" }).click();
+  await expect(discard).toBeHidden();
+  await expect(cancelled.dialog.getByRole("textbox", { name: "Work 1" })).toHaveValue("Discard this draft");
+  await cancelled.dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await discard.getByRole("button", { name: "Discard changes" }).click();
+  await expect(cancelled.dialog).toBeHidden();
+  await expect(cancelled.shortcut).toBeFocused();
+  await verifyView(cancelled.scroll);
+
+  const diary = await open("Add diary note");
+  const work = diary.dialog.getByRole("textbox", { name: "Work 1" });
+  await expect(work).toBeEmpty();
+  await work.fill("Synthetic shortcut diary entry");
+  const entries = "**/rest/v1/default_tracking_entries*";
+  await page.route(entries, route => route.request().method() === "POST"
+    ? route.fulfill({ status: 500, json: { message: "Simulated diary save failure" } }) : route.continue());
+  await diary.dialog.getByRole("button", { name: "Save record" }).click();
+  await expect(diary.dialog.getByRole("alert")).toContainText("Simulated diary save failure");
+  await expect(work).toHaveValue("Synthetic shortcut diary entry");
+  await expect(page).toHaveURL(location);
+  await page.unroute(entries);
+  await diary.dialog.getByRole("button", { name: "Save record" }).click();
+  await expect(diary.dialog).toBeHidden();
+  await expect(card.getByText("Synthetic shortcut diary entry")).toBeVisible();
+  await verifyView(diary.scroll);
+
+  for (const [link, path, saved] of [
+    ["View attendance", "/attendance", "Shortcut surveyor"],
+    ["Labourers: 7", "/labour", "Shortcut crew"],
+    ["View usage sheet", "/daily-machinery-usage", "Shortcut crane"],
+    ["View diary entry", "/daily-work-notes", "Synthetic shortcut diary entry"],
+  ]) {
+    await card.getByRole("link", { name: link, exact: true }).click();
+    await expect(page).toHaveURL(url => url.pathname === path);
+    const detail = path === "/attendance" ? page.locator(".attendance-day-view") : page.getByRole("dialog");
+    await expect(detail).toContainText(saved);
+    await page.goto(location);
+  }
+
+  const today = businessDay();
+  const standaloneUrl = dashboardReportHref(siteId, today, "/on-site");
+  await page.goto(standaloneUrl);
+  const onSite = page.getByRole("region", { name: "On site", exact: true });
+  await onSite.getByRole("button", { name: "Record labour count", exact: true }).click();
+  const onSiteLabour = page.getByRole("dialog", { name: /Labour Count/ });
+  await expect(onSiteLabour.locator('input[type="date"]')).toHaveValue(today);
+  await onSiteLabour.getByLabel("Zone 1 description").fill("Standalone crew");
+  await onSiteLabour.getByLabel("Zone 1 labourers").fill("4");
+  await onSiteLabour.getByRole("button", { name: "Save record" }).click();
+  await expect(onSite.getByRole("link", { name: "Labourers: 4" })).toBeVisible();
+  await onSite.getByRole("button", { name: "Add diary note", exact: true }).click();
+  const onSiteDiary = page.getByRole("dialog", { name: "Add Work Diary" });
+  await onSiteDiary.getByRole("textbox", { name: "Work 1" }).fill("Standalone diary test");
+  await onSiteDiary.getByRole("button", { name: "Save record" }).click();
+  await expect(onSite.getByText("Standalone diary test")).toBeVisible();
+  await expect(page).toHaveURL(standaloneUrl);
+
+  await page.goto("/my-sites");
+  await page.getByRole("button", { name: "Manage site: In-place shortcut QA sample site" }).click();
+  await page.getByRole("menuitem", { name: "Complete site" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Complete site" }).click();
+  await page.getByRole("tab", { name: "Completed 1" }).click();
+  await page.getByRole("link", { name: "View history" }).click();
+  const emptyDay = shiftDay(day, -1);
+  await expect(page).toHaveURL(/\/dashboard(?:\?|$)/);
+  await page.getByLabel("Choose report date").fill(emptyDay);
+  const history = page.getByRole("region", { name: `On site · ${displayDate(emptyDay)}`, exact: true });
+  await expect(history.getByText("No machinery usage recorded for this day.")).toBeVisible();
+  for (const name of ["Mark attendance", "Record labour count", "Record usage", "Add diary note"]) {
+    await expect(history.getByRole("button", { name, exact: true })).toHaveCount(0);
   }
 });

@@ -192,11 +192,13 @@ test("missing daily sections open the correct dated entry forms", async ({ page 
     const work = action === "Record work";
     await page.goto(work ? `/on-site?${selection}` : `/dashboard?tab=daily-report&${selection}`);
     const section = work ? `Work executed on ${displayDate(date)}` : `On site · ${displayDate(date)}`;
-    await page.getByRole("region", { name: section, exact: true }).getByRole("link", { name: action, exact: true }).click();
+    const originalUrl = page.url();
+    await page.getByRole("region", { name: section, exact: true }).getByRole(work ? "link" : "button", { name: action, exact: true }).click();
     const dialog = page.getByRole("dialog", { name: title, exact: true });
     await expect(dialog.getByRole("textbox", { name: new RegExp(`^${label}`) })).toHaveValue(displayDate(date));
     await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
     await expect(dialog).toBeHidden();
+    if (!work) await expect(page).toHaveURL(originalUrl);
   }
 });
 

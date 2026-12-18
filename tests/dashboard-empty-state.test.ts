@@ -218,8 +218,7 @@ describe("dashboard record-aware empty states", () => {
     expect(text(workforce(earlier))).toContain("Employees present—Employees absent—Labourers0Attendance not marked.");
     expect(workforce(earlier)).toContain('aria-label="Labourers: 0"');
     expect(workforce(noEntry)).toContain('aria-label="No labour count recorded">—</strong>');
-    expect(workforce(noEntry)).toContain("Record labour count");
-    expect(workforce(noEntry)).toContain(`record=new&amp;reportReturn=dashboard&amp;reportSite=${site}&amp;reportDate=${noEntry}`);
+    expect(workforce(noEntry)).toMatch(/<button[^>]*aria-haspopup="dialog">Record labour count<\/button>/);
     expect(text(workforce(currentDay, secondSite))).toContain("Employees present—Employees absent—Labourers9Attendance not marked.");
 
     store.trackingViewMetricIds = ["attendance"];
@@ -263,8 +262,7 @@ describe("dashboard record-aware empty states", () => {
     expect(card(unusedDay)).toContain("0 machines marked used.");
     expect(card(unusedDay)).toContain(`viewDate=${unusedDay}`);
     expect(card(emptyDay)).toContain("No machinery usage recorded for this day.");
-    expect(card(emptyDay)).toMatch(/class="daily-report-section-heading"><h2 id="daily-report-machinery"[^>]*>[\s\S]*?Machinery Usage[\s\S]*?<\/h2><a[^>]*>Record usage/);
-    expect(card(emptyDay)).toContain(`record=new&amp;reportSite=${site}&amp;reportDate=${emptyDay}`);
+    expect(card(emptyDay)).toMatch(/class="daily-report-section-heading"><h2 id="daily-report-machinery"[^>]*>[\s\S]*?Machinery Usage[\s\S]*?<\/h2><button[^>]*aria-haspopup="dialog">Record usage<\/button>/);
     expect(card(emptyDay)).not.toContain("View usage sheet");
     expect(card(usedDay, otherSite)).toMatch(/QA Loader[\s\S]*>14<.*>km</);
 
