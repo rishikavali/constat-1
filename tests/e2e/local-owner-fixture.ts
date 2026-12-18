@@ -1,12 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-
-function localDatabaseContainer(api: URL) {
-  if (api.port === "55321") return "supabase_db_constat-access-qa";
-  if (api.port === "54321") return "supabase_db_constat-1";
-  throw new Error("Use a designated local ConStat database.");
-}
+import { localDatabaseContainer, requireDisposableLocalTarget } from "./disposable-local-target";
 
 /** Simulate an existing free site created before paid-start enforcement.
  * The current schema intentionally clears start_date on every new insert. */
@@ -25,12 +20,8 @@ export function seedLocalLegacyStartDate(siteId: string, startDate = "2026-01-01
 export async function createLocalOwnerFixture(page: Page, label: string, credentials?: { email: string; password: string }, legacyMaterials = true) {
   const api = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
   const app = new URL(process.env.PLAYWRIGHT_TEST_BASE_URL ?? "http://localhost:3000");
-  if (api.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(api.hostname) ||
-    app.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(app.hostname) ||
-    app.port !== (api.port === "55321" ? "3013" : "3000") ||
-    !process.env.SUPABASE_SERVICE_ROLE_KEY) throw new Error("Disposable local app and Supabase required.");
-  localDatabaseContainer(api);
-  const admin = createClient(api.origin, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  requireDisposableLocalTarget(api, app);
+  const admin = createClient(api.origin, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
   const suffix = crypto.randomUUID();
   const email = credentials?.email ?? `qa-${suffix}@example.test`;
   const password = credentials?.password ?? `Local-${suffix}-Test1!`;

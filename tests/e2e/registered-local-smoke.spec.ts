@@ -2,14 +2,13 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/supabase/database.types";
+import { requireDisposableLocalTarget } from "./disposable-local-target";
 
 test("registered machine records persist, stay site-scoped, and enforce employee read-only access", async ({ page, browser, baseURL }) => {
   const api = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
   const app = new URL(baseURL ?? "");
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (api.origin !== "http://127.0.0.1:54321" ||
-      !["localhost", "127.0.0.1"].includes(app.hostname) || app.port !== "3000" ||
-      !serviceKey) throw new Error("Registered smoke test requires the disposable local stack on port 3000.");
+  requireDisposableLocalTarget(api, app);
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
   const admin = createClient<Database>(api.origin, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },

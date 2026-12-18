@@ -179,7 +179,7 @@ test("a mobile usage row deletes only its own saved record and updates the summa
   for (const [machine, closing] of [["Excavator 01", "10"], ["Concrete Mixer 01", "12"]]) {
     await page.getByRole("button", { name: "Record usage", exact: true }).click();
     const form = page.getByRole("dialog", { name: "Record usage" });
-    day = await form.getByLabel("Date").inputValue();
+    day = await form.getByLabel("Choose date", { exact: true }).inputValue();
     await form.getByRole("combobox", { name: "Machine" }).selectOption({ label: machine });
     const unit = form.getByRole("combobox", { name: "Meter unit" });
     if (await unit.count()) await unit.selectOption("Hours");

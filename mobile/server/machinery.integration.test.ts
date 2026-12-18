@@ -216,13 +216,14 @@ test("Machinery Usage and Diesel Log use the website's site data and permissions
     assert.equal(reopened.definition.fields.find(field => field.id === fieldId)?.name, "Fuel slip");
     assert.equal((await form(north, diesel)).definition.fields.find(field => field.id === fieldId)?.name, "Vendor fuel slip");
     assert.equal((await put(north, diesel, input(reopened, { litres: "58" }), employee, false, shiftDay(date, -1))).status, 403);
-    const corrected = input(reopened, { litres: "58" });
+    const corrected = input(reopened, { litres: "58", meterReading: "132.0000005" });
     await assert.rejects(put(north, diesel, corrected, employee, true), /fetch failed/);
     assert.equal((await put(north, diesel, corrected)).status, 200);
     assert.equal((await put(north, diesel, input(reopened, { litres: "59" }))).status, 409);
     const final = await form(north, diesel, fuelId);
     assert.equal(final.record?.amount, 5974);
     assert.equal(final.record?.quantity, 58);
+    assert.equal(final.values.meterReading, "132.000001");
     assert.equal(final.savedUnit, "Hours");
     assert.equal(final.values.notes, "Local machinery QA");
     assert.deepEqual(final.attachments, reopened.attachments);

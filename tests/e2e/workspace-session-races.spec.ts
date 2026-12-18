@@ -2,25 +2,10 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/supabase/database.types";
+import { requireDisposableLocalTarget } from "./disposable-local-target";
 
 const apiUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
-
-function requireDisposableLocalTarget(baseURL: string | undefined) {
-  const api = new URL(apiUrl);
-  const app = new URL(baseURL ?? "");
-  const localAppPort = api.port === "55321" ? "3013" : api.port === "54321" ? "3000" : "";
-  if (
-    api.protocol !== "http:" ||
-    !["localhost", "127.0.0.1"].includes(api.hostname) ||
-    !localAppPort ||
-    app.protocol !== "http:" ||
-    !["localhost", "127.0.0.1"].includes(app.hostname) ||
-    app.port !== localAppPort ||
-    !serviceKey
-  )
-    throw new Error("Session-race tests require the disposable local stack.");
-}
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -122,7 +107,7 @@ test("a loaded account's delayed retry cannot restore it after sign-out", async 
   page,
   baseURL,
 }) => {
-  requireDisposableLocalTarget(baseURL);
+  requireDisposableLocalTarget(new URL(apiUrl), new URL(baseURL ?? ""));
   const account = await createOwner("Signout race");
   await signIn(page, account);
   let failOnce = true;
@@ -162,7 +147,7 @@ test("an old account's delayed read cannot replace a new account", async ({
   page,
   baseURL,
 }) => {
-  requireDisposableLocalTarget(baseURL);
+  requireDisposableLocalTarget(new URL(apiUrl), new URL(baseURL ?? ""));
   const first = await createOwner("First account");
   const second = await createOwner("Second account");
   await signIn(page, first);
@@ -187,7 +172,7 @@ test("the latest failed retry survives an older successful response and remains 
   page,
   baseURL,
 }) => {
-  requireDisposableLocalTarget(baseURL);
+  requireDisposableLocalTarget(new URL(apiUrl), new URL(baseURL ?? ""));
   const account = await createOwner("Retry race");
   await signIn(page, account);
   let reads = 0;
@@ -235,7 +220,7 @@ test("a current session-verification failure blocks access until a successful re
   page,
   baseURL,
 }) => {
-  requireDisposableLocalTarget(baseURL);
+  requireDisposableLocalTarget(new URL(apiUrl), new URL(baseURL ?? ""));
   const account = await createOwner("Verification retry");
   await signIn(page, account);
   let verificationReads = 0;
@@ -263,7 +248,7 @@ test("sign-out cancels the initial workspace read before it resolves", async ({
   page,
   baseURL,
 }) => {
-  requireDisposableLocalTarget(baseURL);
+  requireDisposableLocalTarget(new URL(apiUrl), new URL(baseURL ?? ""));
   const account = await createOwner("Initial race");
   await signIn(page, account);
   const otherTab = await page.context().newPage();
