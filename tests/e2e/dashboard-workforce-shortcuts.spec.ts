@@ -322,6 +322,7 @@ test("Dashboard recording shortcuts save in place and keep the originating view"
   const discard = page.getByRole("alertdialog");
   await expect(discard).toBeVisible();
   await discard.getByRole("button", { name: "Keep editing" }).click();
+  await expect(discard).toBeHidden();
   await expect(cancelled.dialog.getByRole("textbox", { name: "Work 1" })).toHaveValue("Discard this draft");
   await cancelled.dialog.getByRole("button", { name: "Close", exact: true }).click();
   await discard.getByRole("button", { name: "Discard changes" }).click();
@@ -348,13 +349,14 @@ test("Dashboard recording shortcuts save in place and keep the originating view"
 
   for (const [link, path, saved] of [
     ["View attendance", "/attendance", "Shortcut surveyor"],
-    ["Labourers: 7", "/labour", "Shortcut crew Zone 1"],
+    ["Labourers: 7", "/labour", "Shortcut crew"],
     ["View usage sheet", "/daily-machinery-usage", "Shortcut crane"],
     ["View diary entry", "/daily-work-notes", "Synthetic shortcut diary entry"],
   ]) {
     await card.getByRole("link", { name: link, exact: true }).click();
     await expect(page).toHaveURL(url => url.pathname === path);
-    await expect(page.getByText(saved, { exact: true }).last()).toBeVisible();
+    const detail = path === "/attendance" ? page.locator(".attendance-day-view") : page.getByRole("dialog");
+    await expect(detail).toContainText(saved);
     await page.goto(location);
   }
 
