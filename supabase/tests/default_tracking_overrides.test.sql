@@ -1,12 +1,13 @@
 -- All fixtures, settings and authorization changes roll back, including on failure.
 -- No payments, subscriptions or persistent sites/accounts are created.
 begin;
+\ir fixtures/paid-workspaces.psql
 -- The rollback fixture represents legacy records created before retirement.
 alter table public.work_logs disable trigger b_block_earlier_daily_work_insert;
 select set_config('constat.test_site',p.id::text,true),set_config('constat.test_org',p.organization_id::text,true),
  set_config('constat.test_owner',p.created_by::text,true),
  set_config('request.jwt.claims',jsonb_build_object('sub',p.created_by,'role','authenticated')::text,true)
-from public.projects p where p.name='Staging isolation A — 2026-09-30';
+from public.projects p where p.name='Local QA primary site';
 -- An isolated approved employee identity, only inside this rollback transaction.
 do $$
 declare actor uuid:=gen_random_uuid();diesel_id uuid:=gen_random_uuid();site uuid:=current_setting('constat.test_site')::uuid;org uuid:=current_setting('constat.test_org')::uuid;owner_id uuid:=current_setting('constat.test_owner')::uuid;
@@ -28,7 +29,7 @@ do $$
 declare
  site uuid:=current_setting('constat.test_site')::uuid;org uuid:=current_setting('constat.test_org')::uuid;
  owner_id uuid:=current_setting('constat.test_owner')::uuid;employee_actor uuid:=current_setting('constat.test_employee')::uuid;
- catalog jsonb:=private.default_tracking_catalog();w public.project_tracking_workspaces;configs jsonb:='[]';config jsonb;p jsonb;
+ catalog jsonb:=private.default_tracking_catalog()-array['work-log','daily-work-notes','daily-machinery-usage'];w public.project_tracking_workspaces;configs jsonb:='[]';config jsonb;p jsonb;
  metric text;group_id text;groups jsonb:='[]';spec jsonb;extra jsonb;values jsonb;changed jsonb;
  machine uuid:=gen_random_uuid();diesel_id uuid:=current_setting('constat.test_diesel')::uuid;technical uuid;nontechnical uuid;item uuid;activity uuid;category uuid;row_id uuid;receipt uuid;
  day date:=(now() at time zone 'Asia/Kolkata')::date;sheet jsonb;ids_before uuid[];ids_after uuid[];
@@ -37,10 +38,26 @@ begin
  insert into public.project_tracking_workspaces(id,organization_id,project_id) values(site,org,site) on conflict(id) do nothing;
  select * into w from public.project_tracking_workspaces where id=site;
  workspace_groups:=w.tracking_groups;custom_placements:=w.custom_items;
- -- Set up isolated records before adding any required extra fields.
+ extra:='[{"id":"extra_number","name":"Additional number","dataType":"number","unit":"m","required":false,"showOnDashboard":true},{"id":"extra_text","name":"Additional text","dataType":"text","unit":"","required":false,"showOnDashboard":false},{"id":"extra_yes","name":"Additional yes/no","dataType":"yes_no","unit":"","required":false,"showOnDashboard":false},{"id":"extra_date","name":"Additional date","dataType":"date","unit":"","required":false,"showOnDashboard":false}]';
+ foreach group_id in array array['Machinery','Attendance','Materials','Accounts','Daily Work','Site Operations'] loop
+  groups:=groups||jsonb_build_array(jsonb_build_object('id',group_id,'name','Configured '||group_id,'description','Group guidance'));
+ end loop;
+ for metric,spec in select key,value from jsonb_each(catalog) loop
+  group_id:=case when metric in ('machinery','diesel') then 'Machinery' when metric in ('employees','non-technical-employees','attendance','labour') then 'Attendance'
+   when metric in ('steel','cement','fine-aggregate','coarse-aggregate') then 'Materials' when metric='work' then 'Daily Work' when metric='accounts' then 'Accounts' else 'Site Operations' end;
+  if metric='cement' then group_id:='override-fixture';end if;
+  if metric='diesel' then group_id:='Site Operations';end if;
+  configs:=configs||jsonb_build_array(jsonb_build_object('id',metric,'name','Configured '||metric,'description','Metric guidance','group',group_id,'parameters',(spec->'parameters')||extra));
+ end loop;
+ update public.project_tracking_workspaces set tracking_groups=w.tracking_groups||'[{"id":"override-fixture","name":"Override fixture","description":"Fixture group"}]',default_group_overrides=groups,default_metric_overrides=configs where id=site;
+ if (select custom_items from public.project_tracking_workspaces where id=site)<>custom_placements then raise exception 'Custom placements changed';end if;
+ if (select tracking_groups from public.project_tracking_workspaces where id=site)<>workspace_groups||'[{"id":"override-fixture","name":"Override fixture","description":"Fixture group"}]' then raise exception 'Custom groups changed';end if;
+ if (select defaults_version from public.project_tracking_workspaces where id=site)<>2 then raise exception 'Stable defaults version changed';end if;
+ if (select count(*) from jsonb_array_elements((select default_metric_overrides from public.project_tracking_workspaces where id=site)))<>(select count(*) from jsonb_object_keys(catalog)) then raise exception 'A default metric was not configured';end if;
+ -- Create the original rows with the optional extra fields in their saved definitions.
  insert into public.machines(id,organization_id,project_id,name,type) values(machine,org,site,'Rollback machinery','excavator');
- insert into public.diesel_logs(id,organization_id,project_id,machine_id,record_date,litres,cost_per_litre,meter_reading,meter_photo,bill_photo)
- values(diesel_id,org,site,machine,day,1,90,100,
+ insert into public.diesel_logs(id,organization_id,project_id,machine_id,record_date,litres,cost_per_litre,total_amount,meter_reading,meter_photo,bill_photo)
+ values(diesel_id,org,site,machine,day,1,90,90,100,
    org::text||'/'||site::text||'/diesel/'||diesel_id::text||'/meter.jpg',
    org::text||'/'||site::text||'/diesel/'||diesel_id::text||'/bill.jpg');
  insert into public.technical_employees(organization_id,project_id,name,designation,employee_type) values(org,site,'Rollback technical','Engineer','technical') returning id into technical;
@@ -67,22 +84,6 @@ begin
    org::text||'/'||site::text||'/accounts/'||current_setting('constat.test_expense')||'/bill.jpg');
  insert into public.account_entries(organization_id,project_id,record_date,entry_type,category_id,description,amount,payment_mode,party) values(org,site,day,'receipt',category,'Historical receipt',2000,'cash','Fixture') returning id into receipt;
  insert into public.site_issues(organization_id,project_id,record_date,type,title,description,severity,status) values(org,site,day,'other','Rollback report','Fixture report','high','open');
- extra:='[{"id":"extra_number","name":"Additional number","dataType":"number","unit":"m","required":false,"showOnDashboard":true},{"id":"extra_text","name":"Additional text","dataType":"text","unit":"","required":false,"showOnDashboard":false},{"id":"extra_yes","name":"Additional yes/no","dataType":"yes_no","unit":"","required":false,"showOnDashboard":false},{"id":"extra_date","name":"Additional date","dataType":"date","unit":"","required":false,"showOnDashboard":false}]';
- foreach group_id in array array['Machinery','Attendance','Materials','Accounts','Daily Work','Site Operations'] loop
-  groups:=groups||jsonb_build_array(jsonb_build_object('id',group_id,'name','Configured '||group_id,'description','Group guidance'));
- end loop;
- for metric,spec in select key,value from jsonb_each(catalog) loop
-  group_id:=case when metric in ('machinery','diesel') then 'Machinery' when metric in ('employees','non-technical-employees','attendance','labour') then 'Attendance'
-   when metric in ('steel','cement','fine-aggregate','coarse-aggregate') then 'Materials' when metric='work' then 'Daily Work' when metric='accounts' then 'Accounts' else 'Site Operations' end;
-  if metric='cement' then group_id:='override-fixture';end if;
-  if metric='diesel' then group_id:='Site Operations';end if;
-  configs:=configs||jsonb_build_array(jsonb_build_object('id',metric,'name','Configured '||metric,'description','Metric guidance','group',group_id,'parameters',(spec->'parameters')||extra));
- end loop;
- update public.project_tracking_workspaces set tracking_groups=w.tracking_groups||'[{"id":"override-fixture","name":"Override fixture","description":"Fixture group"}]',default_group_overrides=groups,default_metric_overrides=configs where id=site;
- if (select custom_items from public.project_tracking_workspaces where id=site)<>custom_placements then raise exception 'Custom placements changed';end if;
- if (select tracking_groups from public.project_tracking_workspaces where id=site)<>workspace_groups||'[{"id":"override-fixture","name":"Override fixture","description":"Fixture group"}]' then raise exception 'Custom groups changed';end if;
- if (select defaults_version from public.project_tracking_workspaces where id=site)<>2 then raise exception 'Stable defaults version changed';end if;
- if (select count(*) from jsonb_array_elements((select default_metric_overrides from public.project_tracking_workspaces where id=site)))<>14 then raise exception 'A default metric was not configured';end if;
  -- Populate all four extra types on only fixture records; zero is a recorded number.
  values:=jsonb_build_object('extra_number','0','extra_text','Fixture text','extra_yes','Yes','extra_date',day::text);
  update public.machines set tracking_values=values where id=machine;
@@ -111,15 +112,27 @@ begin
   if not exists(select 1 from private.default_tracking_record_values(site,metric) v where v->>'extra_number'='0' and v->>'extra_yes'='Yes' and v->>'extra_date'=day::text) then
    raise exception 'Typed values were not retained for %',metric;end if;
  end loop;
- -- Unknown, mistyped and reinterpretation attempts must fail.
+ -- Unknown and mistyped values must fail. Later unit changes must retain the values and units on existing rows.
  begin update public.labour_attendance set tracking_values='{"extra_number":"not a number"}' where id=current_setting('constat.test_labour')::uuid;raise exception 'Invalid number accepted';exception when check_violation then null;end;
  begin update public.labour_attendance set tracking_values='{"extra_date":"2026-02-30"}' where id=current_setting('constat.test_labour')::uuid;raise exception 'Invalid date accepted';exception when check_violation then null;end;
  begin update public.labour_attendance set tracking_values='{"extra_yes":"Maybe"}' where id=current_setting('constat.test_labour')::uuid;raise exception 'Invalid yes/no accepted';exception when check_violation then null;end;
  begin update public.labour_attendance set tracking_values='{"unknown":"Value"}' where id=current_setting('constat.test_labour')::uuid;raise exception 'Unknown field accepted';exception when check_violation then null;end;
  select jsonb_agg(case when c->>'id'='steel' then jsonb_set(c,'{parameters}',(select jsonb_agg(case when p->>'id'='quantity' then p||'{"unit":"kg"}' else p end) from jsonb_array_elements(c->'parameters') p)) else c end) into configs from jsonb_array_elements(changed) c;
- begin update public.project_tracking_workspaces set default_metric_overrides=configs where id=site;raise exception 'Core material unit was changed';exception when check_violation then null;end;
+ update public.project_tracking_workspaces set default_metric_overrides=configs where id=site;
+ if private.default_template_snapshot(site,'steel')->'parameters' is null or not exists(
+   select 1 from public.material_transactions receipt
+   cross join lateral jsonb_array_elements(receipt.tracking_definition->'parameters') field
+   where receipt.project_id=site and receipt.material='steel' and receipt.transaction_type='received'
+     and field->>'id'='quantity' and field->>'unit'='tonnes'
+ ) then raise exception 'Saved steel receipt units were reinterpreted';end if;
  select jsonb_agg(case when c->>'id'='labour' then jsonb_set(c,'{parameters}',(select jsonb_agg(case when p->>'id'='extra_number' then p||'{"unit":"kg"}' else p end) from jsonb_array_elements(c->'parameters') p)) else c end) into configs from jsonb_array_elements(changed) c;
- begin update public.project_tracking_workspaces set default_metric_overrides=configs where id=site;raise exception 'Recorded additional unit was changed';exception when check_violation then null;end;
+ update public.project_tracking_workspaces set default_metric_overrides=configs where id=site;
+ if not exists(
+   select 1 from public.labour_attendance labour
+   cross join lateral jsonb_array_elements(labour.tracking_definition->'parameters') field
+   where labour.id=current_setting('constat.test_labour')::uuid and labour.tracking_values->>'extra_number'='0'
+     and field->>'id'='extra_number' and field->>'unit'='m'
+ ) then raise exception 'Saved additional fields were reinterpreted';end if;
  -- Deletion previews follow effective placement. Do not actually delete any records.
  update public.project_tracking_workspaces set hidden_groups=array['Materials','override-fixture'] where id=site;
  plan:=private.tracking_deletion_plan(site,'group','Materials');
@@ -133,7 +146,7 @@ begin
  if not exists(select 1 from public.material_transactions where project_id=site and supplier='Historical supplier' and reference='Historical challan' and vehicle='Historical vehicle') then raise exception 'Receipt metadata was erased';end if;
  -- An approved employee can read their selected site's configuration but cannot write it.
  perform set_config('request.jwt.claims',jsonb_build_object('sub',employee_actor,'role','authenticated')::text,true);
- if not exists(select 1 from public.project_tracking_workspaces where id=site and jsonb_array_length(default_metric_overrides)=14) then raise exception 'Employee cannot read configured form fields';end if;
+ if not exists(select 1 from public.project_tracking_workspaces where id=site and jsonb_array_length(default_metric_overrides)=(select count(*) from jsonb_object_keys(catalog))) then raise exception 'Employee cannot read configured form fields';end if;
  begin insert into public.project_tracking_workspaces(id,organization_id,project_id) values(site,org,site) on conflict(id) do update set default_group_overrides='[]';raise exception 'Employee can configure defaults';exception when insufficient_privilege then null;end;
  if exists(select 1 from public.project_tracking_workspaces where project_id<>site) then raise exception 'Employee sees another site configuration';end if;
  -- Unrelated identity cannot read or configure this site.
@@ -144,4 +157,4 @@ end $$;
 reset role;
 alter table public.work_logs enable trigger b_block_earlier_daily_work_insert;
 rollback;
-select true as passed,'All six groups and fourteen metrics, typed values, preserved IDs/units/history, combined attendance, zero counts, required-new-only fields, effective deletion placement and role/site isolation; all writes rolled back' as coverage;
+select true as passed,'All six groups and current default metrics, typed values, preserved IDs/units/history, combined attendance, zero counts, required-new-only fields, effective deletion placement and role/site isolation; all writes rolled back' as coverage;

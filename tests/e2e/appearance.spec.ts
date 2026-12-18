@@ -316,6 +316,8 @@ test("Dashboard and My Sites fit mobile in both explicit appearances", async ({ 
     await expect(sidebar.getByRole("button", { name: "Share feedback" })).toBeVisible();
     await expect(sidebar.getByRole("link", { name: "Help" })).toBeVisible();
     await expect(sidebar.locator(".sidebar-collapse-row, .sidebar-collapse")).toHaveCount(0);
+    const settings = sidebar.getByRole("button", { name: "Settings", exact: true });
+    if (await settings.getAttribute("aria-expanded") === "false") await settings.click();
     const selectedSite = sidebar.getByRole("link", { name: "My Sites", exact: true });
     await expect(selectedSite).toHaveAttribute("aria-current", "page");
     await expect(selectedSite).toHaveCSS("background-color", appearance === "Light" ? "rgb(0, 0, 0)" : "rgb(42, 43, 46)");
@@ -378,7 +380,8 @@ test("one sidebar group expands at a time while Tracking setup remains a readabl
   await page.getByRole("button", { name: "Create group" }).click();
   const groups = page.locator(".tracking-directory-group");
   await expect(page.getByRole("heading", { name: "Sidebar Preview Group" })).toBeVisible();
-  await expect(groups.first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const theme = await page.locator("html").getAttribute("data-theme");
+  await expect(groups.first()).toHaveCSS("background-color", theme === "dark" ? "rgb(21, 22, 24)" : "rgb(255, 255, 255)");
   const desktopGroupBoxes = await Promise.all([groups.nth(0).boundingBox(), groups.nth(1).boundingBox()]);
   expect(desktopGroupBoxes[0] && desktopGroupBoxes[1] && Math.abs(desktopGroupBoxes[0].y - desktopGroupBoxes[1].y)).toBeLessThan(2);
 
@@ -418,7 +421,7 @@ test("one sidebar group expands at a time while Tracking setup remains a readabl
 
   await sidebar.getByRole("button", { name: "Appearance" }).click();
   await page.getByRole("radio", { name: "Dark" }).click();
-  await expect(groups.first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(groups.first()).toHaveCSS("background-color", "rgb(21, 22, 24)");
   await expect(groups.first().locator(".tracking-directory-group-heading")).toHaveCSS("border-bottom-style", "solid");
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -430,7 +433,7 @@ test("one sidebar group expands at a time while Tracking setup remains a readabl
       await page.getByRole("radio", { name: "Light" }).click();
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await expect(groups.first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(groups.first()).toHaveCSS("background-color", appearance === "Dark" ? "rgb(21, 22, 24)" : "rgb(255, 255, 255)");
     await page.getByRole("button", { name: "Open navigation", exact: true }).click();
     await expect(expanded).toHaveCount(appearance === "Dark" ? 0 : 1);
     await toggle("Settings").click();

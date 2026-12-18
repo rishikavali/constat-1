@@ -35,7 +35,9 @@ select jsonb_build_array(jsonb_build_object('id','labour','name','Labour Count /
 set role authenticated;
 select public.save_tracking_metric(:'site_a',:'metric','Isolated metric','',:'params','Materials','active','create',null,null);
 select pg_temp.assert((select name='Isolated metric' from public.custom_tracking_definitions where id=:'metric'),'normal create');
-update public.project_memberships set tracking_metric_ids=array['custom:'||:'metric'] where project_id=:'site_a' and profile_id=:'employee';
+update public.project_memberships
+ set tracking_metric_ids=array['custom:'||:'metric'], tracking_view_metric_ids=array['custom:'||:'metric']
+ where project_id=:'site_a' and profile_id=:'employee';
 select updated_at as metric_revision from public.custom_tracking_definitions where id=:'metric' \gset
 select updated_at as workspace_revision from public.project_tracking_workspaces where id=:'site_a' \gset
 select public.save_tracking_metric(:'site_a',:'metric','First editor saved','',:'params','Accounts','active','edit',:'metric_revision',:'workspace_revision');
@@ -91,4 +93,8 @@ select set_config('request.jwt.claims',jsonb_build_object('sub',:'owner_a','role
 select pg_temp.assert(not exists(select 1 from public.project_tracking_workspaces where id=:'site_a2'),'other same-company site remains unchanged');
 select pg_temp.rejects(format('select public.save_tracking_metric(%L,%L,%L,%L,%L,%L,%L,%L,null,null)',:'site_a2',gen_random_uuid(),'Cross site group','',:'params',:'group_a','active','create'),'23514','foreign site group placement denied');
 reset role;
-select pg_temp.assert((select count(*)=0 from public.razorpay_test_subscriptions),'no test subscriptions or payment evidence created');
+select pg_temp.assert(
+  not exists(select 1 from public.razorpay_test_subscriptions where organization_id in (:'org_a',:'org_b'))
+  and not exists(select 1 from public.company_billing_verified_events where organization_id in (:'org_a',:'org_b')),
+  'configuration requests create no subscriptions or payment evidence for either test company'
+);

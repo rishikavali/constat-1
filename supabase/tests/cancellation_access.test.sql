@@ -2,10 +2,12 @@
 -- including on failure. Provider status/time scenarios exist only in pg_temp.
 -- No payment, refund, subscription or customer assignment is changed.
 begin;
+\ir fixtures/current-tracking-editor.psql
+\ir fixtures/paid-workspaces.psql
 create function pg_temp.assert(ok boolean,message text) returns void language plpgsql as $$
 begin if ok is distinct from true then raise exception 'FAIL: %',message; end if; end $$;
 select set_config('fixture.site',id::text,true),set_config('fixture.org',organization_id::text,true),set_config('fixture.owner',created_by::text,true)
- from public.projects where name='Staging isolation A — 2026-09-30';
+ from public.projects where name='Local QA primary site';
 select pg_temp.assert(private.payment_mode()='test' and private.billing_project_covered(current_setting('fixture.site')::uuid),'isolated paid Test Mode fixture required');
 create temp table cancellation_test_subscription_sites as select * from public.razorpay_test_subscription_sites where project_id=current_setting('fixture.site')::uuid;
 create temp table cancellation_test_entitlement_periods as select e.* from public.razorpay_test_entitlement_periods e
@@ -48,7 +50,7 @@ do $$ declare site uuid:=current_setting('fixture.site')::uuid;org uuid:=current
  perform set_config('fixture.entry',entry::text,true);
  update public.labour_attendance set labour_count=1 where id=entry;
  perform pg_temp.assert(found,'native tracking edit succeeds');
- perform public.save_tracking_metric(site,metric,'Rollback cancelled activity','','[{"id":"qty","name":"Quantity","dataType":"number","unit":"m3","required":true,"showOnDashboard":true}]','Daily Work');
+ perform pg_temp.save_metric(site,metric,'Rollback cancelled activity','','[{"id":"qty","name":"Quantity","dataType":"number","unit":"m3","required":true,"showOnDashboard":true}]','Daily Work');
  insert into public.custom_tracking_entries(project_id,organization_id,definition_id,record_date,parameter_values)
  values(site,org,metric,day,'{"qty":"0"}') returning id into entry;
  perform set_config('fixture.custom',entry::text,true);
@@ -56,8 +58,8 @@ do $$ declare site uuid:=current_setting('fixture.site')::uuid;org uuid:=current
  values('constat-private-media',org||'/'||site||'/issues/'||entry||'/photo.jpg',auth.uid()::text);
  update public.custom_tracking_entries set parameter_values='{"qty":"2"}' where id=entry;
  perform pg_temp.assert(found,'custom activity edit succeeds');
- insert into public.project_memberships(organization_id,project_id,profile_id,status,granted_by)
- values(org,site,current_setting('fixture.user')::uuid,'active',auth.uid());
+ insert into public.project_memberships(organization_id,project_id,profile_id,status,granted_by,tracking_view_metric_ids)
+ values(org,site,current_setting('fixture.user')::uuid,'active',auth.uid(),array['labour']);
  perform pg_temp.assert(exists(select 1 from public.project_memberships where project_id=site and profile_id=current_setting('fixture.user')::uuid
    and cardinality(tracking_metric_ids)=0),'Project access saves without granting tracking access');
  perform pg_temp.assert(public.project_renewal_status(site)->>'periodEnd'=current_setting('fixture.expiry'),'all operations preserve exact original expiry');

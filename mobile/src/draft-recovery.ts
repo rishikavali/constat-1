@@ -1,3 +1,4 @@
+import { dieselStorageNumber } from "../../shared/machinery-calculations";
 import type { AttendanceDay, EntryForm, MachineryForm } from "../shared/contracts";
 import { MobileApi, RequestError } from "./client";
 import { attendanceStamp, savedAttendanceMatches, templateStamp, type AttendanceDraft, type EntryDraft } from "./draft-model";
@@ -47,12 +48,17 @@ async function matchesSubmission(api: MobileApi, draft: EntryDraft, record: Entr
   // Work Sheet corrections expose the original raw quantity and notes in details.
   const saved = { ...Object.fromEntries(record.details.map(({ field, value }) => [field.id, value])), ...record.values };
   const fields = new Map(record.definition.fields.map(field => [field.id, field]));
+  const legacyDiesel = "legacyDiesel" in record && record.legacyDiesel;
   if (!Object.entries(draft.values).every(([key, value]) => {
     const fromServer = saved[key] ?? "";
     const field = fields.get(key);
     if (value === fromServer) return true;
     if (!value.trim() || !fromServer.trim()) return value.trim() === fromServer.trim();
-    return field?.dataType === "number" ? Number.isFinite(Number(value)) && Number(value) === Number(fromServer) : value.trim() === fromServer;
+    if (field?.dataType !== "number") return value.trim() === fromServer;
+    const amount = Number(value);
+    if (!Number.isFinite(amount)) return false;
+    const usesStoredPrecision = legacyDiesel && ["litres", "costPerLitre", "meterReading"].includes(key) && amount >= 0;
+    return (usesStoredPrecision ? dieselStorageNumber(amount) : amount) === Number(fromServer);
   })) return false;
   if (draft.labourZones && (!("labourZones" in record) ||
       JSON.stringify(draft.labourZones) !== JSON.stringify(record.labourZones))) return false;

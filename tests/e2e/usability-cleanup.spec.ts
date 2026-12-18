@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { displayDate, shiftDay, today } from "../../src/lib/format";
-import { setReportingPreset } from "./helpers";
+import { login, openWorkEntry, setReportingPreset, setTrackingPermission } from "./helpers";
 
 async function openDemo(page: Page, role: "Super Admin" | "Employee" = "Super Admin") {
   await page.goto("/demo-login");
@@ -55,7 +55,16 @@ test("an individual attendance correction and deletion leave the rest of the day
 });
 
 test("an employee with attendance view access cannot edit or delete the individual mark", async ({ page }) => {
-  await openDemo(page, "Employee");
+  await openDemo(page);
+  await page.goto("/users");
+  await page.getByRole("tab", { name: "Employees", exact: true }).click();
+  await page.getByRole("button", { name: "Tracking access", exact: true }).click();
+  const access = page.getByRole("dialog", { name: "Tracking access" });
+  await access.getByRole("button", { name: /Workforce/ }).click();
+  await setTrackingPermission(access, "Daily Attendance", "View only");
+  await access.getByRole("button", { name: "Save tracking access" }).click();
+  await expect(access).toBeHidden();
+  await login(page, "siteemployee");
   await page.goto("/attendance?employeeId=employee-0&period=Today");
   await page.getByRole("button", { name: /View attendance for Ravi Kumar/ }).first().click();
   const detail = page.getByRole("dialog", { name: /Ravi Kumar ·/ });
@@ -121,17 +130,17 @@ test("Work Sheet item management and readable dates work on a narrow screen", as
   await openDemo(page);
   await page.goto("/work-log?period=Today");
   const toolbar = page.locator(".register-toolbar");
-  await expect(toolbar.getByRole("button", { name: "Manage work items" })).toBeVisible();
+  const items = toolbar.getByRole("tab", { name: "Work items", exact: true });
+  await expect(items).toBeVisible();
   await expect(toolbar.getByRole("button", { name: "Add entry" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add work item", exact: true })).toHaveCount(0);
-  await toolbar.getByRole("button", { name: "Manage work items" }).click();
-  const manager = page.getByRole("dialog", { name: "Manage work items" });
-  await manager.getByRole("button", { name: "Add work item" }).click();
+  await items.click();
+  await toolbar.getByRole("button", { name: "Add work item" }).click();
   const add = page.getByRole("dialog", { name: "Add work item" });
   await expect(add).toBeVisible();
   await add.getByRole("button", { name: "Cancel", exact: true }).click();
-  await toolbar.getByRole("button", { name: "Add entry" }).click();
-  const record = page.getByRole("dialog", { name: "Add Earth Work entry" });
+  await toolbar.getByRole("tab", { name: "Entries", exact: true }).click();
+  const record = await openWorkEntry(page, "Earth Work");
   const date = record.getByRole("textbox", { name: /^Date/ });
   await expect(date).toHaveValue(displayDate(today()));
   await date.fill("11/22/2026");

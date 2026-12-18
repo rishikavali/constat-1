@@ -1,10 +1,11 @@
--- Only the existing disposable staging fixture; every change rolls back.
+-- Synthetic local workspace and fixtures roll back together.
 begin;
+\ir fixtures/current-tracking-editor.psql
+\ir fixtures/paid-workspaces.psql
 select set_config('constat.test_site',p.id::text,true),
        set_config('constat.test_org',p.organization_id::text,true),
        set_config('request.jwt.claims',jsonb_build_object('sub',p.created_by,'role','authenticated')::text,true)
-from public.projects p where p.id='91499a0b-1f64-4483-9155-4947930bc13a'
-  and p.name='Staging isolation A — 2026-09-30';
+from public.projects p where p.name='Local QA primary site';
 set local role authenticated;
 do $$
 declare
@@ -13,6 +14,7 @@ declare
   config jsonb; original jsonb; extra jsonb; vals jsonb; saved jsonb;
   old_id uuid; new_id uuid; metric uuid:=gen_random_uuid();
   day date:=(now() at time zone 'Asia/Kolkata')::date;
+  versioned_day date;
 begin
   insert into public.project_tracking_workspaces(id,organization_id,project_id)
   values(site,org,site) on conflict(id) do nothing;
@@ -40,8 +42,9 @@ begin
   config:=private.default_template_snapshot(site,'labour');
   if jsonb_array_length(config->'parameters')<>50 then raise exception '50 fields not retained';end if;
   select jsonb_object_agg('extra-'||i,'0') into vals from generate_series(1,47) i;
+  versioned_day:=day-1;
   insert into public.default_tracking_entries(organization_id,project_id,metric_id,definition,field_values,record_date)
-    values(org,site,'labour',config,vals||jsonb_build_object('date',day::text,'count','0','notes','All 50'),day)
+    values(org,site,'labour',config,vals||jsonb_build_object('date',versioned_day::text,'count','0','notes','All 50'),versioned_day)
     returning id into new_id;
   if (select count(*) from public.default_tracking_entries e,jsonb_each(e.field_values) where e.id=new_id)<>50 then
     raise exception 'Versioned field values truncated';end if;
@@ -54,9 +57,9 @@ begin
     raise exception 'Template accepted 51 fields';
   exception when check_violation then null;end;
   select jsonb_agg(p order by n) into extra from jsonb_array_elements(extra) with ordinality x(p,n) where n<=20;
-  perform public.save_tracking_metric(site,metric,'Field limit rollback fixture','',extra,'Materials');
+  perform pg_temp.save_metric(site,metric,'Field limit rollback fixture','',extra,'Materials');
   begin
-    perform public.save_tracking_metric(site,metric,'Field limit rollback fixture','',
+    perform pg_temp.save_metric(site,metric,'Field limit rollback fixture','',
       extra||jsonb_build_array((extra->0)||'{"id":"over-limit","name":"Over limit"}'),'Materials');
     raise exception 'Custom metric accepted 21 fields';
   exception when check_violation then null;end;

@@ -1,4 +1,5 @@
 begin;
+\ir fixtures/current-tracking-editor.psql
 
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
@@ -92,9 +93,9 @@ select lives_ok($q$insert into public.project_tracking_workspaces(id,organizatio
  ('53000000-0000-0000-0000-000000000001','52000000-0000-0000-0000-000000000001','53000000-0000-0000-0000-000000000001',
  '[{"id":"blasting-group","name":"Blasting","description":"Site blasting"}]')$q$,'Owner creates a group without any metric');
 select is((select jsonb_array_length(custom_items) from public.project_tracking_workspaces),0,'Empty group does not create a metric');
-select lives_ok($q$select public.save_tracking_metric('53000000-0000-0000-0000-000000000001','54000000-0000-0000-0000-000000000001',
+select lives_ok($q$select pg_temp.save_metric('53000000-0000-0000-0000-000000000001','54000000-0000-0000-0000-000000000001',
  'Drilling','','[{"id":"holes","name":"Holes drilled","dataType":"number","unit":"holes","required":true,"showOnDashboard":true}]','blasting-group')$q$,'Drilling joins Blasting group');
-select lives_ok($q$select public.save_tracking_metric('53000000-0000-0000-0000-000000000001','54000000-0000-0000-0000-000000000002',
+select lives_ok($q$select pg_temp.save_metric('53000000-0000-0000-0000-000000000001','54000000-0000-0000-0000-000000000002',
  'Explosives','','[{"id":"kg","name":"Explosive quantity","dataType":"number","unit":"kg","required":true,"showOnDashboard":true}]','blasting-group')$q$,'Explosives joins the same group');
 select is((select jsonb_array_length(tracking_groups) from public.project_tracking_workspaces),1,'Two metrics do not create duplicate groups');
 select is((select jsonb_array_length(custom_items) from public.project_tracking_workspaces),2,'Both metrics have sidebar links');
@@ -110,15 +111,15 @@ select throws_ok($q$update public.project_tracking_workspaces set tracking_group
  '23514','Choose a unique tracking group name and ID.','Duplicate group names rejected');
 select throws_ok($q$update public.project_tracking_workspaces set tracking_groups=tracking_groups || '[{"id":"another","name":"Machinery"}]'$q$,
  '23514','Choose a unique tracking group name and ID.','Default group names remain unambiguous');
-select throws_ok($q$select public.save_tracking_metric('53000000-0000-0000-0000-000000000002','54000000-0000-0000-0000-000000000003',
+select throws_ok($q$select pg_temp.save_metric('53000000-0000-0000-0000-000000000002','54000000-0000-0000-0000-000000000003',
  'Other','','[{"id":"n","name":"Number","dataType":"number","unit":"","required":true,"showOnDashboard":false}]','blasting-group')$q$,
  '23514','Choose a tracking group belonging to this site.','Group IDs cannot be used on another site');
 select is((select count(*)::integer from public.custom_tracking_definitions),2,'Rejected placement creates no definition');
-select lives_ok($q$select public.save_tracking_metric('53000000-0000-0000-0000-000000000001','54000000-0000-0000-0000-000000000003',
+select lives_ok($q$select pg_temp.save_metric('53000000-0000-0000-0000-000000000001','54000000-0000-0000-0000-000000000003',
  'Pump hours','','[{"id":"n","name":"Hours","dataType":"number","unit":"hours","required":true,"showOnDashboard":false}]','Machinery')$q$,'Default group still accepts metrics');
 select is((select custom_items->2->>'group' from public.project_tracking_workspaces),'Machinery','Default placement remains unchanged');
 select set_config('request.jwt.claim.sub','51000000-0000-0000-0000-000000000003',true);
-select throws_ok($q$select public.save_tracking_metric('53000000-0000-0000-0000-000000000001','54000000-0000-0000-0000-000000000004',
+select throws_ok($q$select pg_temp.save_metric('53000000-0000-0000-0000-000000000001','54000000-0000-0000-0000-000000000004',
  'Employee metric','','[{"id":"n","name":"Number","dataType":"number","unit":"","required":true,"showOnDashboard":false}]','blasting-group')$q$,
  '42501','Only an approved Super Admin can configure tracking metrics.','Employees cannot configure grouped metrics');
 select is((select count(*)::integer from public.project_tracking_workspaces),1,'Employee can view only the assigned site');
@@ -126,6 +127,6 @@ select throws_ok($q$insert into public.project_tracking_workspaces(id,organizati
  ('53000000-0000-0000-0000-000000000002','52000000-0000-0000-0000-000000000001','53000000-0000-0000-0000-000000000002')$q$,
  '42501',null,'Employee cannot create groups for another site');
 reset role;
-select ok(not has_function_privilege('anon','public.save_tracking_metric(uuid,uuid,text,text,jsonb,text,public.active_status)','EXECUTE'),'No anonymous metric configuration');
+select ok(not has_function_privilege('anon','public.save_tracking_metric(uuid,uuid,text,text,jsonb,text,public.active_status,text,timestamp with time zone,timestamp with time zone)','EXECUTE'),'No anonymous metric configuration');
 select * from finish();
 rollback;

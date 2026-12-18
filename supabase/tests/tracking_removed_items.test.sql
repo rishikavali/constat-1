@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(35);
+select plan(36);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -98,17 +98,20 @@ insert into public.custom_tracking_entries(organization_id,project_id,definition
  ('52000000-0000-0000-0000-000000000002','53000000-0000-0000-0000-000000000003','54000000-0000-0000-0000-000000000004',current_date,9);
 insert into public.project_tracking_workspaces(id,organization_id,project_id,tracking_groups,custom_items) values
  ('53000000-0000-0000-0000-000000000001','52000000-0000-0000-0000-000000000001','53000000-0000-0000-0000-000000000001','[{"id":"blasting","name":"Blasting"}]','[{"definitionId":"54000000-0000-0000-0000-000000000001","group":"blasting"},{"definitionId":"54000000-0000-0000-0000-000000000002","group":"blasting"}]');
+update public.projects set legacy_material_defaults=true where id in (
+ '53000000-0000-0000-0000-000000000001','53000000-0000-0000-0000-000000000002');
 insert into public.machines(id,organization_id,project_id,name,type) values
  ('55000000-0000-0000-0000-000000000001','52000000-0000-0000-0000-000000000001','53000000-0000-0000-0000-000000000001','Fixture digger','excavator'),
  ('55000000-0000-0000-0000-000000000002','52000000-0000-0000-0000-000000000001','53000000-0000-0000-0000-000000000002','Other site digger','excavator');
 select set_config('request.jwt.claim.sub','51000000-0000-0000-0000-000000000001',true);
 insert into storage.objects(bucket_id,name,owner_id) values('constat-private-media','52000000-0000-0000-0000-000000000001/53000000-0000-0000-0000-000000000001/diesel/56000000-0000-0000-0000-000000000001/meter.jpg','51000000-0000-0000-0000-000000000001');
-insert into public.diesel_logs(id,organization_id,project_id,machine_id,record_date,litres,cost_per_litre,meter_reading,meter_photo,legacy_missing_bill) values
- ('56000000-0000-0000-0000-000000000001','52000000-0000-0000-0000-000000000001','53000000-0000-0000-0000-000000000001','55000000-0000-0000-0000-000000000001',current_date,1,90,0,'52000000-0000-0000-0000-000000000001/53000000-0000-0000-0000-000000000001/diesel/56000000-0000-0000-0000-000000000001/meter.jpg',true);
+insert into public.diesel_logs(id,organization_id,project_id,machine_id,record_date,litres,cost_per_litre,total_amount,meter_reading,meter_photo,legacy_missing_bill) values
+ ('56000000-0000-0000-0000-000000000001','52000000-0000-0000-0000-000000000001','53000000-0000-0000-0000-000000000001','55000000-0000-0000-0000-000000000001',current_date,1,90,90,0,'52000000-0000-0000-0000-000000000001/53000000-0000-0000-0000-000000000001/diesel/56000000-0000-0000-0000-000000000001/meter.jpg',true);
 insert into public.site_issues(organization_id,project_id,record_date,type,title,description,severity,status,machine_id) values
  ('52000000-0000-0000-0000-000000000001','53000000-0000-0000-0000-000000000001',current_date,'machinery_breakdown','Keep this report','Fixture issue description','low','open','55000000-0000-0000-0000-000000000001');
 insert into public.material_transactions(organization_id,project_id,material,transaction_type,quantity,record_date) values
  ('52000000-0000-0000-0000-000000000001','53000000-0000-0000-0000-000000000001','steel','received',100,current_date),
+ ('52000000-0000-0000-0000-000000000001','53000000-0000-0000-0000-000000000001','cement','received',40,current_date),
  ('52000000-0000-0000-0000-000000000001','53000000-0000-0000-0000-000000000002','steel','received',100,current_date);
 insert into public.material_transactions(organization_id,project_id,material,transaction_type,quantity,record_date,consumption_area) values
  ('52000000-0000-0000-0000-000000000001','53000000-0000-0000-0000-000000000001','steel','consumed',20,current_date,'foundation');
@@ -141,10 +144,10 @@ select ok((select 'Machinery'=any(deleted_groups) from public.project_tracking_w
 update public.project_tracking_workspaces set hidden_items=hidden_items || array['inventory','steel'] where id='53000000-0000-0000-0000-000000000001';
 select is((public.preview_tracking_deletion('53000000-0000-0000-0000-000000000001','metric','inventory')->>'recordCount')::int,0,'inventory is derived and has no separate records');
 select lives_ok($$select public.permanently_delete_tracking('53000000-0000-0000-0000-000000000001','metric','inventory',public.preview_tracking_deletion('53000000-0000-0000-0000-000000000001','metric','inventory')->>'signature',true)$$,'inventory template can be purged without source loss');
-select is((select count(*) from public.material_transactions where project_id='53000000-0000-0000-0000-000000000001'),2::bigint,'inventory deletion preserves source transactions');
-select lives_ok($$select public.permanently_delete_tracking('53000000-0000-0000-0000-000000000001','metric','steel',public.preview_tracking_deletion('53000000-0000-0000-0000-000000000001','metric','steel')->>'signature',true)$$,'steel deletion removes only consumption');
-select is((select count(*) from public.material_transactions where project_id='53000000-0000-0000-0000-000000000001'),1::bigint,'steel receipts preserved');
-insert into public.material_transactions(organization_id,project_id,material,transaction_type,quantity,record_date,consumption_area) values ('52000000-0000-0000-0000-000000000001','53000000-0000-0000-0000-000000000001','steel','consumed',10,current_date,'foundation');
+select is((select count(*) from public.material_transactions where project_id='53000000-0000-0000-0000-000000000001'),3::bigint,'inventory deletion preserves source transactions');
+select lives_ok($$select public.permanently_delete_tracking('53000000-0000-0000-0000-000000000001','metric','steel',public.preview_tracking_deletion('53000000-0000-0000-0000-000000000001','metric','steel')->>'signature',true)$$,'steel deletion removes its receipts and consumption');
+select is((select count(*) from public.material_transactions where project_id='53000000-0000-0000-0000-000000000001' and material='steel'),0::bigint,'no steel transactions remain on the selected site');
+select is((select quantity from public.material_transactions where project_id='53000000-0000-0000-0000-000000000001' and material='cement' and transaction_type='received'),40::numeric,'cement receipts remain unchanged');
 update public.project_tracking_workspaces set hidden_groups=hidden_groups || array['Materials'] where id='53000000-0000-0000-0000-000000000001';
 select lives_ok($$select public.permanently_delete_tracking('53000000-0000-0000-0000-000000000001','group','Materials',public.preview_tracking_deletion('53000000-0000-0000-0000-000000000001','group','Materials')->>'signature',true)$$,'entire materials group erases remaining source transactions');
 select is((select count(*) from public.material_transactions where project_id='53000000-0000-0000-0000-000000000002'),1::bigint,'other site materials unchanged');

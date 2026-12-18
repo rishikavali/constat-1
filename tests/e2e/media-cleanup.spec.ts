@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/supabase/database.types";
+import { localDatabaseContainer } from "./disposable-local-target";
 
 test("private Storage cleanup follows record detachment and uploader ownership", async ({
   page,
@@ -9,14 +10,8 @@ test("private Storage cleanup follows record detachment and uploader ownership",
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
-  const api = new URL(url);
-  if (
-    api.protocol !== "http:" ||
-    !["127.0.0.1", "localhost"].includes(api.hostname) ||
-    api.port !== "54321" ||
-    !publishableKey ||
-    !serviceKey
-  )
+  localDatabaseContainer(new URL(url));
+  if (!publishableKey || !serviceKey)
     throw new Error("Private-media checks require disposable local Supabase.");
 
   await page.goto("about:blank");

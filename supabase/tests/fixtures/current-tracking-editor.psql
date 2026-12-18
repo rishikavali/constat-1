@@ -1,0 +1,15 @@
+-- Historical tracking tests use the current revision-checked editor. Reads and
+-- writes run as the actor selected by the test, with the production RLS in force.
+create function pg_temp.save_metric(site uuid, metric uuid, title text, description text,
+  parameters jsonb, sidebar text, status public.active_status default 'active')
+returns jsonb language sql as $$
+  select public.save_tracking_metric(
+    $1, $2, $3, $4, $5, $6, $7,
+    case when definition.id is null then 'create' else 'edit' end,
+    definition.updated_at, workspace.updated_at
+  )
+    from (values ($1, $2)) as requested(project_id, definition_id)
+    left join public.custom_tracking_definitions definition
+      on definition.id=requested.definition_id
+    left join public.project_tracking_workspaces workspace on workspace.id=requested.project_id;
+$$;

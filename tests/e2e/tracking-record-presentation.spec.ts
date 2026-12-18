@@ -2,6 +2,7 @@ import { setReportingPreset } from "./helpers";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import type { Database } from "../../src/lib/models";
+import { displayDate, shiftDay, today } from "../../src/lib/format";
 
 const cementCatalog = JSON.parse(readFileSync("src/lib/default-tracking-catalog.json", "utf8")).cement;
 
@@ -125,14 +126,23 @@ test("Machine, Employee and Labour dialogs keep their actual inputs and validati
     await dialog.getByRole("button", { name: "Close" }).click();
   }
 
-  await page.goto("/labour");
+  const date = shiftDay(today(), -10);
+  await page.goto("/labour?period=All+time");
   await page.getByRole("button", { name: "Record labour count" }).first().click();
   dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("textbox", { name: "Date", exact: true })).toBeVisible();
   await expect(dialog.getByLabel("Zone 1 labourers")).toBeVisible();
   await expect(dialog.getByRole("textbox", { name: "Notes" })).toBeVisible();
+  await dialog.getByRole("textbox", { name: "Date", exact: true }).fill(displayDate(date));
+  await dialog.getByLabel("Zone 1 description").fill("Main crew");
+  await dialog.getByLabel("Zone 1 labourers").fill("-1");
   await dialog.getByRole("button", { name: "Save record" }).click();
-  await expect(dialog.getByRole("alert").first()).toBeVisible();
+  await expect(dialog.getByRole("alert")).toContainText("Enter a whole number from 0 to 100,000 for zone 1.");
+  await dialog.getByLabel("Zone 1 labourers").fill("7");
+  await dialog.getByRole("button", { name: "Save record" }).click();
+  await expect(dialog).toBeHidden();
+  const saved = page.getByRole("row").filter({ hasText: displayDate(date) });
+  await expect(saved.getByRole("cell", { name: "7", exact: true })).toBeVisible();
 });
 
 test("configured material history keeps units separate and hides receipt fields for Consumed", async ({ page }) => {

@@ -1,11 +1,11 @@
 import { test, expect } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
+import { requireDisposableLocalTarget } from "./disposable-local-target";
 
 test("Add Site stays locked until settlement, refreshes payment, and renews only after expiry", async ({ page }) => {
   const url = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
-  if (url.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(url.hostname)) throw new Error("Disposable local API required");
-  if (!/^http:\/\/(localhost|127\.0\.0\.1):300[01]$/.test(process.env.PLAYWRIGHT_TEST_BASE_URL ?? "http://localhost:3000")) throw new Error("Isolated local server required");
+  requireDisposableLocalTarget(url, new URL(process.env.PLAYWRIGHT_TEST_BASE_URL ?? "http://localhost:3000"), ["3000", "3001"]);
   const db = createClient(url.origin, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
   const suffix = Date.now().toString();
   const errors: string[] = [];

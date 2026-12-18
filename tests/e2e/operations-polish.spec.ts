@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 test("Site issues reports, filters, edits, and resolves without a photo field", async ({ page }) => {
   await page.goto("/issues");
   await expect(page.getByRole("heading", { name: "Site issues" })).toBeVisible();
-  await expect(page.locator(".site-issues-table thead th")).toHaveText(["Sl. No.", "Date", "Issue", "Status"]);
+  await expect(page.locator(".site-issues-table thead th")).toHaveText(["Sl. No.", "Date", "Issue", "Assigned to", "Due date", "Status"]);
   await expect(page.getByRole("tab", { name: /Open/ })).toContainText("1");
   await page.screenshot({ path: "/private/tmp/constat-site-issues-list.png", fullPage: true });
   await page.getByRole("tab", { name: /Open/ }).click();
@@ -29,7 +29,7 @@ test("Site issues reports, filters, edits, and resolves without a photo field", 
   await row.getByRole("button", { name: "View Loose handrail" }).click();
   const details = page.getByRole("dialog", { name: "Loose handrail" });
   await page.screenshot({ path: "/private/tmp/constat-site-issues-detail.png" });
-  await details.getByRole("button", { name: "Edit" }).click();
+  await details.getByRole("button", { name: "Edit record" }).click();
   await page.getByRole("dialog", { name: "Edit issue" }).getByLabel("Details").fill("East stairwell");
   await page.getByRole("dialog", { name: "Edit issue" }).getByRole("button", { name: "Save changes" }).click();
   await row.getByRole("button", { name: "View Loose handrail" }).click();

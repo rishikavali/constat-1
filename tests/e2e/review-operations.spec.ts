@@ -1,8 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { displayDate, shiftDay, today } from "../../src/lib/format";
 import type { Database } from "../../src/lib/models";
+import type { Database as SupabaseDatabase } from "../../src/lib/supabase/database.types";
+import { login } from "./helpers";
+import { createLocalOwnerFixture } from "./local-owner-fixture";
 
 async function demo(page: Page, role: "Super Admin" | "Employee" = "Super Admin") {
   await page.goto("/demo-login");
@@ -106,13 +110,61 @@ test("record attachments have a keyboard-close viewer with zoom, fit and downloa
   await expect(thumbnail).toBeFocused();
 });
 
-test("daily report PDF uses the chosen site day and permitted sections", async ({ page }) => {
+test("daily report PDF uses the chosen site day and permitted sections", async ({ page, browser }) => {
   await demo(page, "Employee");
   await expect(page.getByRole("button", { name: "Daily report PDF" })).toHaveCount(0);
   await page.goto("/data");
-  await expect(page.getByRole("combobox", { name: "Report", exact: true })).toHaveValue("daily");
   await expect(page.getByRole("button", { name: "Export All Data" })).toHaveCount(0);
+  await expect(page.locator('select option[value="daily"]')).toHaveCount(0);
+
+  const ownerContext = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  const { admin, organizationId, siteId, email, password } = await createLocalOwnerFixture(await ownerContext.newPage(), "Daily PDF QA");
+  const owner = createClient<SupabaseDatabase>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } });
+  expect((await owner.auth.signInWithPassword({ email, password })).error).toBeNull();
   const chosenDay = shiftDay(today(), -1);
+  const itemId = crypto.randomUUID();
+  expect((await owner.rpc("create_work_item_with_rate", {
+    target_project_id: siteId, metric_id: itemId, metric_name: "PDF QA excavation", metric_description: "",
+    metric_parameters: [
+      { id: "work_sheet_quantity", name: "Quantity executed", dataType: "number", unit: "m³", required: true, showOnDashboard: false },
+      { id: "work_sheet_remarks", name: "Remarks", dataType: "text", unit: "", required: false, showOnDashboard: false },
+      { id: "work_sheet_removed", name: "Removed", dataType: "yes_no", unit: "", required: false, showOnDashboard: false },
+    ],
+    sidebar_group: "Daily Work", metric_status: "active", save_mode: "create",
+    expected_updated_at: null, expected_workspace_updated_at: null, metric_role: "activity", rate_unit: "m³", rate_amount: 125,
+  })).error).toBeNull();
+  expect((await owner.from("custom_tracking_entries").insert({
+    organization_id: organizationId, project_id: siteId, definition_id: itemId, record_date: chosenDay,
+    parameter_values: { work_sheet_quantity: "9" },
+  })).error).toBeNull();
+
+  const staffId = crypto.randomUUID();
+  const staffEmail = `daily-pdf-${staffId}@example.test`;
+  expect((await admin.from("employee_invitations").insert({
+    organization_id: organizationId, invitee_email: staffEmail, expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+  })).error).toBeNull();
+  const staff = await admin.auth.admin.createUser({
+    email: staffEmail, password, email_confirm: true,
+    user_metadata: { full_name: "Daily PDF QA employee", username: `pdf_${staffId.replaceAll("-", "")}` },
+  });
+  expect(staff.error).toBeNull();
+  const profileId = staff.data.user!.id;
+  expect((await admin.from("organization_memberships").insert({
+    organization_id: organizationId, profile_id: profileId, role: "employee", status: "approved",
+    approved_at: new Date().toISOString(), can_view_summaries: true,
+  })).error).toBeNull();
+  expect((await owner.from("project_memberships").insert({
+    organization_id: organizationId, project_id: siteId, profile_id: profileId, status: "active", view_work_values: false,
+    tracking_view_metric_ids: ["attendance", "labour", `custom:${itemId}`, "daily-machinery-usage", "daily-work-notes"],
+    tracking_metric_ids: [],
+  })).error).toBeNull();
+  await ownerContext.close();
+
+  await login(page, staffEmail, password);
+  await page.goto("/data");
+  await page.getByRole("combobox", { name: "Report", exact: true }).selectOption("daily");
+  await expect(page.getByRole("button", { name: "Export All Data" })).toHaveCount(0);
   await page.getByRole("textbox", { name: "Report date", exact: true }).fill(displayDate(chosenDay));
   await expect(page.getByRole("region", { name: "Report preview" })).toContainText(displayDate(chosenDay));
   const report = page.waitForEvent("popup");
@@ -122,6 +174,7 @@ test("daily report PDF uses the chosen site day and permitted sections", async (
   await expect(printable.locator("body")).toContainText(displayDate(chosenDay));
   for (const title of ["Employee attendance", "Labour", "Work executed", "Machinery usage", "Work Diary"])
     await expect(printable.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  await expect(printable.getByRole("row", { name: "PDF QA excavation 9 m³" })).toBeVisible();
   await expect(printable.locator("body")).not.toContainText(/₹|Rate|Total value/);
   await printable.close();
 });
@@ -129,15 +182,17 @@ test("daily report PDF uses the chosen site day and permitted sections", async (
 test("missing daily sections open the correct dated entry forms", async ({ page }) => {
   await demo(page);
   const date = shiftDay(today(), -9);
-  const path = `/dashboard?tab=daily-report&reportSite=project-demo&reportDate=${date}`;
+  const selection = `reportSite=project-demo&reportDate=${date}`;
   for (const [action, title, label] of [
     ["Mark attendance", "Mark attendance", "Attendance date"],
     ["Record work", "Record daily work quantities", "Date"],
     ["Record usage", "Record usage", "Date"],
     ["Add diary note", "Add Work Diary", "Date"],
   ]) {
-    await page.goto(path);
-    await page.getByRole("region", { name: `On site · ${displayDate(date)}`, exact: true }).getByRole("link", { name: action, exact: true }).click();
+    const work = action === "Record work";
+    await page.goto(work ? `/on-site?${selection}` : `/dashboard?tab=daily-report&${selection}`);
+    const section = work ? `Work executed on ${displayDate(date)}` : `On site · ${displayDate(date)}`;
+    await page.getByRole("region", { name: section, exact: true }).getByRole("link", { name: action, exact: true }).click();
     const dialog = page.getByRole("dialog", { name: title, exact: true });
     await expect(dialog.getByRole("textbox", { name: new RegExp(`^${label}`) })).toHaveValue(displayDate(date));
     await dialog.getByRole("button", { name: "Close", exact: true }).first().click();

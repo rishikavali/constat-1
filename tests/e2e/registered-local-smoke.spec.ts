@@ -2,14 +2,13 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/supabase/database.types";
+import { requireDisposableLocalTarget } from "./disposable-local-target";
 
 test("registered machine records persist, stay site-scoped, and enforce employee read-only access", async ({ page, browser, baseURL }) => {
   const api = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
   const app = new URL(baseURL ?? "");
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (api.origin !== "http://127.0.0.1:54321" ||
-      !["localhost", "127.0.0.1"].includes(app.hostname) || app.port !== "3000" ||
-      !serviceKey) throw new Error("Registered smoke test requires the disposable local stack on port 3000.");
+  requireDisposableLocalTarget(api, app);
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
   const admin = createClient<Database>(api.origin, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -61,7 +60,7 @@ test("registered machine records persist, stay site-scoped, and enforce employee
   const row = page.getByRole("row", { name: /QA Excavator/ });
   await row.getByRole("button", { name: "View QA Excavator" }).click();
   await expect(page.getByRole("dialog")).toContainText("QA Excavator");
-  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Edit machine" }).click();
+  await page.getByRole("dialog", { name: "QA Excavator" }).getByRole("button", { name: "Edit record" }).click();
   await page.getByRole("dialog").getByLabel("Machine name").fill("QA Excavator Updated");
   await page.getByRole("dialog").getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("row", { name: /QA Excavator Updated/ })).toBeVisible();
@@ -135,8 +134,8 @@ test("registered machine records persist, stay site-scoped, and enforce employee
 
   const updatedRow = page.getByRole("row", { name: /QA Excavator Updated/ });
   await updatedRow.getByRole("button", { name: "View QA Excavator Updated" }).click();
-  await page.getByRole("dialog", { name: "Record details" }).getByRole("button", { name: "Delete machine" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Confirm" }).click();
+  await page.getByRole("dialog", { name: "QA Excavator Updated" }).getByRole("button", { name: "Delete record" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete record" }).click();
   await expect(page.getByRole("row", { name: /QA Excavator Updated/ })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("row", { name: /QA Excavator Updated/ })).toHaveCount(0);

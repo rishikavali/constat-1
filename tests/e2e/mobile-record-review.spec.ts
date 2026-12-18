@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("mobile record pages open at their header and Diesel average spans the second row", async ({ page }) => {
+test("mobile record pages open at their header and Diesel rows and the saved rate stay readable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
@@ -30,9 +30,17 @@ test("mobile record pages open at their header and Diesel average spans the seco
   await page.getByRole("link", { name: "Diesel Log", exact: true }).click();
   await expect(page).toHaveURL(/\/diesel$/);
   await expect.poll(topVisible).toBe(true);
-  await expect.poll(() => page.locator(".compact-record-stats").evaluate((grid) => {
-    const container = grid.getBoundingClientRect();
-    const average = grid.lastElementChild!.getBoundingClientRect();
-    return Math.abs(average.left - container.left) < 1 && Math.abs(average.right - container.right) < 1;
-  })).toBe(true);
+  const table = page.getByRole("region", { name: "Records table", exact: true });
+  await expect(table.getByRole("columnheader")).toHaveText(["Sl. No.", "Date", "Machine", "Machine type", "Quantity", "Amount"]);
+  const row = table.locator("tbody tr").first();
+  const firstEntry = row.getByRole("button", { name: /^View diesel entry/ });
+  await expect(row.getByRole("cell").last()).toContainText(/₹/);
+  await firstEntry.click();
+  const details = page.getByRole("dialog", { name: /^Diesel entry ·/ });
+  await expect(details).toContainText("Rate per litre");
+  await expect(details).toContainText(/₹[\d.,]+\/L/);
+  const bounds = (await details.boundingBox())!;
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

@@ -1,10 +1,11 @@
 -- Disposable fixture only. Every record/configuration change rolls back, even on failure.
 begin;
+\ir fixtures/paid-workspaces.psql
 create function pg_temp.assert(ok boolean, message text) returns void language plpgsql as $$
 begin if ok is distinct from true then raise exception 'FAIL: %',message; end if; end $$;
 select set_config('qa.site',p.id::text,true),set_config('qa.org',p.organization_id::text,true),set_config('qa.actor',p.created_by::text,true),
  set_config('request.jwt.claims',jsonb_build_object('sub',p.created_by,'role','authenticated')::text,true)
-from public.projects p where name='Staging isolation A — 2026-09-30';
+from public.projects p where name='Local QA primary site';
 select pg_temp.assert(current_setting('qa.site',true) is not null,'disposable fixture required');
 create temp table qa_preservation as select
  (select md5(string_agg(to_jsonb(e)::text,',' order by payment_id)) from public.razorpay_test_entitlement_periods e) periods,

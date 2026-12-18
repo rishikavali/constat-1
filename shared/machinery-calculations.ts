@@ -17,13 +17,28 @@ export function meterUsageGap(openingText: string, previousClosing: number | und
   return difference > 0 ? { kind: "unreported" as const, quantity: micros / 1_000_000 } : { kind: "check" as const };
 }
 
+const dieselScale = 1_000_000n;
+
+// PostgreSQL rounds the decimal sent in JSON to six places before its trigger runs.
+function dieselMicros(value: number) {
+  const [decimal, exponent = "0"] = value.toString().split("e");
+  const [whole, fraction = ""] = decimal.split(".");
+  const coefficient = BigInt(whole + fraction);
+  const shift = 6 + Number(exponent) - fraction.length;
+  if (shift >= 0) return coefficient * 10n ** BigInt(shift);
+  const divisor = 10n ** BigInt(-shift);
+  return (coefficient + divisor / 2n) / divisor;
+}
+
+export function dieselStorageNumber(value: number) {
+  return Number(`${dieselMicros(value)}e-6`);
+}
+
 /** New fills use a litre rate. Round using the stored precisions. */
 export function calculatedDieselAmount(litres: number, rate: number): number | null {
   if (!Number.isFinite(litres) || litres <= 0 || litres > 1e9 || !Number.isFinite(rate) || rate < 0 || rate > 1e9) return null;
-  const scale = 1_000_000n;
-  const litreMicros = BigInt(Math.round(litres * Number(scale)));
-  const rateMicros = BigInt(Math.round(rate * Number(scale)));
-  const cents = (litreMicros * rateMicros * 100n + scale * scale / 2n) / (scale * scale);
+  const scaleSquared = dieselScale * dieselScale;
+  const cents = (dieselMicros(litres) * dieselMicros(rate) * 100n + scaleSquared / 2n) / scaleSquared;
   return Number(cents) / 100;
 }
 

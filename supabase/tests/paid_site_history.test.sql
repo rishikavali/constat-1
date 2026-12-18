@@ -1,6 +1,8 @@
 -- Dedicated connection / one request; all fixtures, function mocks and changes
 -- roll back. Mock ledgers live ONLY in pg_temp: no real billing records change.
 begin;
+\ir fixtures/current-tracking-editor.psql
+\ir fixtures/paid-workspaces.psql
 create function pg_temp.assert(ok boolean,message text) returns void language plpgsql as $$
 begin if ok is distinct from true then raise exception 'FAIL: %',message; end if; end $$;
 create function pg_temp.denied(statement text) returns void language plpgsql as $$ begin
@@ -8,9 +10,9 @@ create function pg_temp.denied(statement text) returns void language plpgsql as 
  raise exception 'FAIL: unauthorized statement succeeded: %',statement;
 end $$;
 select set_config('fixture.site',id::text,true),set_config('fixture.org',organization_id::text,true),set_config('fixture.owner',created_by::text,true)
- from public.projects where name='Staging isolation A — 2026-09-30';
+ from public.projects where name='Local QA primary site';
 select set_config('fixture.other',id::text,true),set_config('fixture.other_owner',created_by::text,true)
- from public.projects where name='Staging isolation B — 2026-09-30';
+ from public.projects where name='Local QA other company site';
 select pg_temp.assert(private.payment_mode()='test' and current_setting('fixture.site',true) is not null,'Test Mode isolated fixture required');
 select pg_temp.assert(private.billing_project_covered(current_setting('fixture.site')::uuid),'fixture currently paid');
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('fixture.owner'),'role','authenticated')::text,true);
@@ -24,7 +26,7 @@ do $$ declare site uuid:=current_setting('fixture.site')::uuid; org uuid:=curren
  update public.technical_employees set name='Rollback edited engineer' where id=employee;
  insert into public.labour_attendance(project_id,organization_id,record_date,labour_count) values(site,org,day,0) returning id into entry;
  perform set_config('fixture.labour',entry::text,true);
- perform public.save_tracking_metric(site,metric,'Rollback work activity','','[{"id":"qty","name":"Quantity","dataType":"number","unit":"m3","required":true,"showOnDashboard":true}]','Daily Work');
+ perform pg_temp.save_metric(site,metric,'Rollback work activity','','[{"id":"qty","name":"Quantity","dataType":"number","unit":"m3","required":true,"showOnDashboard":true}]','Daily Work');
  insert into public.custom_tracking_entries(project_id,organization_id,definition_id,record_date,parameter_values)
  values(site,org,metric,day,'{"qty":"0"}') returning id into entry;
  perform set_config('fixture.custom',entry::text,true);

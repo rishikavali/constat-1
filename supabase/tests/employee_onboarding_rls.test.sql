@@ -245,7 +245,7 @@ select throws_ok(
 );
 select throws_ok(
   $$select public.create_organization_with_owner('Unauthorized company')$$,
-  '23505', 'This account already belongs to a company.',
+  '42501', 'permission denied for function create_organization_with_owner',
   'a pending Employee cannot create a second owner company'
 );
 reset role;

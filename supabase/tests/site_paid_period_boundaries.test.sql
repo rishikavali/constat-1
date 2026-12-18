@@ -16,6 +16,7 @@ $$;
 create temporary table original_billing_functions as
 select oid,pg_get_functiondef(oid) as definition from pg_proc where oid in (
  'private.billing_project_covered(uuid)'::regprocedure,
+ 'private.site_has_paid_history(uuid)'::regprocedure,
  'public.project_test_entitlement_status(uuid)'::regprocedure,
  'public.settle_razorpay_test_charge(text,jsonb,timestamptz)'::regprocedure,
  'public.replace_razorpay_test_subscription(uuid,uuid,jsonb,timestamptz)'::regprocedure
@@ -43,8 +44,6 @@ insert into projects(id,organization_id,name,site_name,location,start_date,requi
  select pg_temp.site(n),'d2000000-0000-4000-8000-000000000001','Boundary '||n,'Local','Local',current_date,n<>5 from generate_series(1,5)n;
 insert into project_memberships(organization_id,project_id,profile_id,status)
  select 'd2000000-0000-4000-8000-000000000001',pg_temp.site(n),'d1000000-0000-4000-8000-000000000002','active' from generate_series(1,5)n;
-insert into site_issues(organization_id,project_id,record_date,type,title,description,severity,status)
- select 'd2000000-0000-4000-8000-000000000001',pg_temp.site(n),current_date,'other','Preserved boundary record','Synthetic local fixture','low','open' from generate_series(1,5)n;
 select public.reserve_razorpay_site_subscription('d2000000-0000-4000-8000-000000000001','d1000000-0000-4000-8000-000000000001','plan_Boundary',pg_temp.site(n)) from generate_series(1,4)n;
 create temporary table boundary_links as select id,project_ids[1] as project_id from razorpay_test_subscriptions where organization_id='d2000000-0000-4000-8000-000000000001';
 grant select on boundary_links to authenticated,service_role;
@@ -78,6 +77,11 @@ select is(public.settle_razorpay_test_charge('pay_BoundaryRenewal',pg_temp.facts
 select ok(public.request_razorpay_test_cancellation(id,'d1000000-0000-4000-8000-000000000001'),'scheduled cancellation accepted locally') from boundary_links where project_id=pg_temp.site(3);
 select public.finish_razorpay_test_cancellation(id,true) from boundary_links where project_id=pg_temp.site(3);
 reset role;
+select set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000001',true);
+update public.project_memberships set tracking_metric_ids=array['issues'],tracking_view_metric_ids=array['issues']
+ where organization_id='d2000000-0000-4000-8000-000000000001';
+insert into site_issues(organization_id,project_id,record_date,type,title,description,severity,status)
+ select 'd2000000-0000-4000-8000-000000000001',pg_temp.site(n),current_date,'other','Preserved boundary record','Synthetic local fixture','low','open' from generate_series(1,5)n;
 select is((select subscription_status from razorpay_test_entitlement_periods where payment_id='pay_Boundary3'),'active','scheduled cancellation keeps the current paid subscription active');
 
 -- Security INVOKER: these assertions exercise the real authenticated table
@@ -85,16 +89,16 @@ select is((select subscription_status from razorpay_test_entitlement_periods whe
 create function pg_temp.assert_access(n integer, allowed boolean, label text) returns setof text language plpgsql as $$
 declare expected_status text; statement text;
 begin
- expected_status := case when n=5 then 'legacy' when allowed then 'covered' else 'expired' end;
+ expected_status := case when n=5 then 'legacy' when allowed then 'covered' else 'history' end;
  return next extensions.is(public.project_billing_access_status(pg_temp.site(n)),expected_status,label||': access RPC');
- return next extensions.is((select count(*) from public.site_issues where project_id=pg_temp.site(n) and title='Preserved boundary record'),case when allowed then 1 else 0 end::bigint,label||': actual RLS read');
+ return next extensions.is((select count(*) from public.site_issues where project_id=pg_temp.site(n) and title='Preserved boundary record'),1::bigint,label||': actual historical RLS read');
  statement := format('insert into public.site_issues(organization_id,project_id,record_date,type,title,description,severity,status) values(%L,%L,current_date,%L,%L,%L,%L,%L)',
  'd2000000-0000-4000-8000-000000000001',pg_temp.site(n),'other','Boundary write','Local only','low','open');
  if allowed then
    return next extensions.lives_ok(statement,label||': actual RLS insert permitted');
    delete from public.site_issues where project_id=pg_temp.site(n) and title='Boundary write';
  else
-   return next extensions.throws_ok(statement,'42501','new row violates row-level security policy for table "site_issues"',label||': actual RLS insert denied');
+   return next extensions.throws_ok(statement,'42501','This site is read-only. Renew verified paid access to resume tracking.',label||': actual RLS insert denied');
  end if;
  if n<>5 then
    return next extensions.is((public.project_test_entitlement_status(pg_temp.site(n))->>'effective_slots')::int,case when allowed then 1 else 0 end,label||': effective slot count');

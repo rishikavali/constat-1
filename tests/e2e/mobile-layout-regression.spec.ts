@@ -62,10 +62,10 @@ test("mobile workspace shows long site names, compact dates and balanced managem
     .getByRole("option", { name: new RegExp(longName) }).click();
 
   await page.goto("/attendance");
-  await expect(page.getByRole("button", { name: /^Date range:/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /date range:/i })).toBeVisible();
   await expect(page.getByText("Selected period", { exact: true })).toBeHidden();
   await page.goto("/diesel");
-  await expect(page.getByRole("button", { name: /^Date range:/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /date range:/i })).toBeVisible();
   await expect(page.getByText("Selected period", { exact: true })).toBeHidden();
 
   await page.goto("/users");

@@ -1,24 +1,27 @@
 -- Rollback-only database tests. Provider responses are mocks, never API calls.
 -- Run the entire file in one connection; an exception aborts and rolls back.
 begin;
+\ir fixtures/paid-workspaces.psql
+\ir fixtures/paid-renewal.psql
 create function pg_temp.assert(ok boolean, message text) returns void language plpgsql as $$
 begin if ok is distinct from true then raise exception 'FAIL: %',message; end if; end $$;
 select pg_temp.assert(private.payment_mode()='test','Test Mode only');
 select set_config('qa.site',p.id::text,true),set_config('qa.org',p.organization_id::text,true),set_config('qa.actor',p.created_by::text,true)
-from public.projects p where id='1ca4fb88-0fd7-4855-89d2-5c0b1e72c94f' and name='Recurring failure QA — 2026-10-17';
+from public.projects p where p.name='Local QA primary site';
 select pg_temp.assert(current_setting('qa.site',true) is not null,'disposable fixture required');
+select pg_temp.add_test_renewal(current_setting('qa.site')::uuid);
 create temp table qa_before as select
  (select md5(string_agg(to_jsonb(e)::text,',' order by payment_id)) from public.razorpay_test_entitlement_periods e) periods,
  (select md5(string_agg(to_jsonb(s)::text,',' order by id)) from public.razorpay_test_subscriptions s) subscriptions,
  (select md5(string_agg(to_jsonb(s)::text,',' order by link_id)) from public.razorpay_test_subscription_management s) cancellations,
- (select to_jsonb(p) from public.projects p where p.name='Staging paid-site test 2026-09-29') refunded_site;
+ (select to_jsonb(p) from public.projects p where p.name='Local QA other company site') refunded_site;
 create function pg_temp.facts() returns jsonb language sql security definer set search_path='' as $$
  select jsonb_build_object('subscription',s.subscription_id,'link',s.id,'mode','test','status','active',
  'start',e.period_start,'end',e.period_end,'charge',e.period_end,'paidCount',2,'checked',now())
  from public.razorpay_test_subscriptions s join public.razorpay_test_entitlement_periods e on e.link_id=s.id
  where current_setting('qa.site')::uuid=any(s.project_ids) and s.superseded_at is null and e.period_start>now() and e.period_end>now() and e.refund_review_at is null limit 1;
 $$;
-select pg_temp.assert(pg_temp.facts() is not null,'real additional prepaid provider period required');
+select pg_temp.assert(pg_temp.facts() is not null,'second verified synthetic period required');
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.actor'),'role','authenticated')::text,true);
 set local role authenticated;
 do $$ begin
@@ -31,7 +34,7 @@ reset role;
 set local role service_role;
 do $$ declare h public.site_subscription_holds%rowtype; s uuid:=current_setting('qa.site')::uuid; a uuid:=current_setting('qa.actor')::uuid; begin
  begin
-   perform public.begin_site_subscription_hold(s,(select created_by from public.projects where name='Staging isolation B — 2026-09-30'),'complete',pg_temp.facts());
+   perform public.begin_site_subscription_hold(s,(select created_by from public.projects where name='Local QA other company site'),'complete',pg_temp.facts());
    raise exception 'FAIL: cross-company actor';
  exception when insufficient_privilege then null; end;
  begin

@@ -21,10 +21,15 @@ test("demo role cards sign in both roles without exposing credentials on normal 
 
   for (const account of demoAccounts) {
     await page.getByRole("button", { name: `Explore as ${account.role === "super_admin" ? "Super Admin" : "Employee"}` }).click();
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { name: "Site standing" })).toBeVisible();
-    const billingResponse = await page.request.post("/api/razorpay/live-subscription", { data: {} });
-    expect(billingResponse.status()).toBe(403);
+    const admin = account.role === "super_admin";
+    await expect(page).toHaveURL(admin ? /\/dashboard$/ : /\/on-site$/);
+    await expect(page.getByRole("heading", { name: admin ? "Site standing" : "On site", exact: true })).toBeVisible();
+    // Use the same browser cookie path as the workspace navigation on HTTP loopback.
+    const billingResponse = await page.evaluate(async () => {
+      const response = await fetch("/api/razorpay/live-subscription", { method: "POST", redirect: "manual" });
+      return { status: response.status, body: await response.json() };
+    });
+    expect(billingResponse).toEqual({ status: 403, body: { error: "Billing is unavailable in the demo." } });
     await page.getByRole("button", { name: "Open account menu" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Logout", exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);

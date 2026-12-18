@@ -22,7 +22,6 @@ insert into projects(id,organization_id,name,site_name,location,start_date,requi
  ('fa300000-0000-4000-8000-000000000002','fa200000-0000-4000-8000-000000000001','Existing free fixture','Free','Local',current_date,false);
 insert into project_memberships(organization_id,project_id,profile_id,status) values
  ('fa200000-0000-4000-8000-000000000001','fa300000-0000-4000-8000-000000000001','fa100000-0000-4000-8000-000000000002','active');
-insert into work_activities(organization_id,project_id,name) values('fa200000-0000-4000-8000-000000000001','fa300000-0000-4000-8000-000000000001','Preserved live fixture work');
 select ok(relrowsecurity,relname||' RLS enabled') from pg_class where relnamespace='public'::regnamespace and relname like 'razorpay_live_%' and relkind='r';
 select ok(not has_table_privilege(r,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'),r||' denied on '||c.relname)
  from pg_class c cross join unnest(array['anon','authenticated'])r where c.relnamespace='public'::regnamespace and c.relname like 'razorpay_live_%' and c.relkind='r';
@@ -31,7 +30,7 @@ select ok(has_table_privilege('service_role',oid,'SELECT') and not has_table_pri
 select ok(not has_table_privilege('service_role','private.billing_deployment_mode','SELECT,INSERT,UPDATE,DELETE'),'service role cannot change deployment mode');
 select set_config('request.jwt.claim.sub','fa100000-0000-4000-8000-000000000002',true);
 set local role authenticated;
-select is((select count(*) from work_activities where project_id='fa300000-0000-4000-8000-000000000001'),0::bigint,'employee sees no unpaid operational rows');
+select is((select count(*) from labour_attendance where project_id='fa300000-0000-4000-8000-000000000001'),0::bigint,'employee sees no unpaid operational rows');
 select throws_ok($$select public.reserve_razorpay_live_site_subscription('fa200000-0000-4000-8000-000000000001','fa100000-0000-4000-8000-000000000001','plan_LiveFixture','fa300000-0000-4000-8000-000000000001')$$,'42501','permission denied for function reserve_razorpay_live_site_subscription','browser cannot reserve trusted provider binding');
 reset role;
 set local role service_role;
@@ -57,13 +56,19 @@ select is((select count(*) from razorpay_live_api_recoveries where link_id=:'liv
 select is(public.recover_razorpay_live_charge(:'live_link',pg_temp.live_initial(:'live_link'),now()),'settled','captured exact invoice settles');
 select is(public.recover_razorpay_live_charge(:'live_link',pg_temp.live_initial(:'live_link'),now()),'already_settled','duplicate is idempotent');
 reset role;
+select set_config('request.jwt.claim.sub','fa100000-0000-4000-8000-000000000001',true);
+insert into labour_attendance(organization_id,project_id,record_date,labour_count)
+ values('fa200000-0000-4000-8000-000000000001','fa300000-0000-4000-8000-000000000001',current_date,0);
+update public.project_memberships
+ set tracking_view_metric_ids=array['labour']
+ where project_id='fa300000-0000-4000-8000-000000000001';
 select ok(private.billing_project_covered('fa300000-0000-4000-8000-000000000001'),'real database gate grants exact paid site');
 select ok(private.billing_project_covered('fa300000-0000-4000-8000-000000000002'),'free site remains accessible');
 select set_config('request.jwt.claim.sub','fa100000-0000-4000-8000-000000000002',true);
 set local role authenticated;
-select is((select count(*) from work_activities where project_id='fa300000-0000-4000-8000-000000000001'),1::bigint,'assigned employee sees paid operations');
+select is((select count(*) from labour_attendance where project_id='fa300000-0000-4000-8000-000000000001'),1::bigint,'assigned employee sees paid operations');
 select set_config('request.jwt.claim.sub','fa100000-0000-4000-8000-000000000003',true);
-select is((select count(*) from work_activities where project_id='fa300000-0000-4000-8000-000000000001'),0::bigint,'other company still cannot read paid operations');
+select is((select count(*) from labour_attendance where project_id='fa300000-0000-4000-8000-000000000001'),0::bigint,'other company still cannot read paid operations');
 reset role;
 set local role service_role;
 select is(public.recover_razorpay_live_charge(:'live_link',jsonb_set(pg_temp.live_initial(:'live_link'),'{subscription_status}','"halted"'),now()),'already_settled','halted status creates no extension');

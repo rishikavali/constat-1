@@ -23,10 +23,10 @@ test("a company Admin can save independent pending sites without payment or acti
 
   await page.goto("/pricing");
   await expect(page.getByText("₹2,999", { exact: true })).toBeVisible();
-  await expect(page.getByText("Every active site is ₹2,999 per month", { exact: false })).toBeVisible();
-  await expect(page.getByText("A new site starts its own ₹2,999 monthly subscription", { exact: false })).toBeVisible();
+  await expect(page.getByText("per site/month", { exact: false })).toBeVisible();
+  await expect(page.getByText("Each site has its own monthly subscription and renewal date.", { exact: false })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Yearly" })).toHaveCount(0);
-  await expect(page.getByText("Live billing is not enabled", { exact: false })).toBeVisible();
+  await expect(page.getByText("Staging checkout · Test payments only")).toBeVisible();
 
   await createLocalOwnerFixture(page, "Local Billing Test");
   await page.goto("/my-sites");

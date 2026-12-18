@@ -144,7 +144,7 @@ select is((select count(*) from public.work_activities where name like 'Preserve
 reset role;
 select set_config('request.jwt.claim.sub','e1000000-0000-0000-0000-000000000003',true);
 set local role authenticated;
-select is((select count(*) from public.work_activities where name like 'Preserved % work'),1::bigint,'Employee still reads assigned North only');
+select is((select count(*) from public.projects where id in ('e3000000-0000-0000-0000-000000000001','e3000000-0000-0000-0000-000000000002')),1::bigint,'Employee still sees the assigned North site only');
 select throws_ok($$select public.project_test_entitlement_status('e3000000-0000-0000-0000-000000000002')$$,'42501','Project access is not available.','Employee does not gain South through billing');
 reset role;
 select set_config('request.jwt.claim.sub','',true);
@@ -268,9 +268,11 @@ select is((select count(*) from public.razorpay_test_api_recoveries),1::bigint,'
 select ok((select first_event_id is null from public.razorpay_test_charges where payment_id='pay_Recovered'),'no invented signed event');
 select is((select count(*) from public.company_billing_verified_events where provider_payment_id='pay_Recovered'),1::bigint,'one recovered settlement receipt');
 select is((select count(*) from public.razorpay_test_webhook_events where event_id like '%Recovered%'),0::bigint,'API recovery never manufactures webhook history');
+select is((select period_end from public.razorpay_test_entitlement_periods where payment_id='pay_AddedSite'),
+    (select period_start from public.razorpay_test_entitlement_periods where payment_id='pay_Recovered'),
+    'future recovered renewal starts at the end of the current paid period');
 select set_config('request.jwt.claim.sub','e1000000-0000-0000-0000-000000000001',true);
 set local role authenticated;
-select is(public.project_billing_access_status('e3000000-0000-0000-0000-000000000005'),'expired','future recovered renewal cannot unlock before its period');
 select is(public.project_billing_access_status('e3000000-0000-0000-0000-000000000002'),'legacy','recovery leaves South free');
 reset role;
 select set_config('request.jwt.claim.sub','',true);

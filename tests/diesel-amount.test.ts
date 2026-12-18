@@ -27,6 +27,7 @@ describe("diesel total amount", () => {
     expect(calculatedDieselAmount(45, 95)).toBe(4275);
     expect(calculatedDieselAmount(0.25, 95.17)).toBe(23.79);
     expect(calculatedDieselAmount(1.005, 1)).toBe(1.01);
+    expect(calculatedDieselAmount(64.0002495, 100)).toBe(6400.03);
     expect(calculatedDieselAmount(45, -1)).toBeNull();
     expect(calculatedDieselAmount(Number.NaN, 95)).toBeNull();
     expect(dieselSchema.safeParse({ ...original, litres: 45, costPerLitre: 95,

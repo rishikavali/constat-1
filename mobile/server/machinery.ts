@@ -23,6 +23,7 @@ import { attachmentInput, attachmentMetadata, deleteUnreferencedAttachments, pre
 import { machineChoices, type FleetMachine, type MachineryMetric } from "./machine-choices";
 import { fieldDefinition, readTracking, writable, type Client, type SiteContext } from "./workspace";
 import { meterPhotoLabels, meterPhotoSlots, type MeterPhotos } from "../../shared/machinery-meter-photos";
+import { dieselStorageNumber } from "../../shared/machinery-calculations";
 
 type DieselRow = Database["public"]["Tables"]["diesel_logs"]["Row"];
 type Stored = ({ source: "versioned"; row: VersionedTrackingEntry } | { source: "legacy"; row: DieselRow }) & { revision: string };
@@ -407,7 +408,7 @@ export async function saveMachinery(client: Client, context: SiteContext, metric
         return Object.entries(value as Record<string, string>).every(([key, value]) => value === (extras[key] ?? ""));
       }
       return ["litres", "cost_per_litre", "meter_reading"].includes(key) && typeof value === "number"
-        ? stored === Number(value.toFixed(6)) : stored === value;
+        ? stored === dieselStorageNumber(value) : stored === value;
     });
   }
   if (matches(saved)) return { id, date };
