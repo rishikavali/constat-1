@@ -41,8 +41,8 @@ export function workItemRatesForSite(events: readonly WorkItemRateEvent[], proje
 export type PricedWorkTotal = { unit: string; quantity: number; rate: number | null; value: number | null };
 
 export function workItemPricedTotalsForRange(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[],
-  rateFor: ReturnType<typeof workItemRatesForSite>, from: string, to: string): PricedWorkTotal[] {
-  return workItemTotalsForRange(definition, entries, from, to).map(line => {
+  rateFor: ReturnType<typeof workItemRatesForSite>, from: string, to: string, onQuantity?: QuantityObserver): PricedWorkTotal[] {
+  return workItemTotalsForRange(definition, entries, from, to, onQuantity).map(line => {
     const rate = rateFor(definition.id, line.unit) ?? null;
     return { ...line, rate, value: rate === null ? null : line.quantity * rate };
   });
@@ -66,7 +66,10 @@ export function validateWorkItemQuantity(definition: CustomTrackingConfiguration
     throw new Error(WORK_QUANTITY_NONNEGATIVE_MESSAGE);
 }
 
-function totalsForDates(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[], from: string, to: string) {
+type QuantityObserver = (unit: string, quantity: string) => void;
+
+function totalsForDates(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[], from: string, to: string,
+  onQuantity?: QuantityObserver) {
   const totals = new Map<string, number>();
   let records = 0;
   for (const entry of entries) {
@@ -78,6 +81,7 @@ function totalsForDates(definition: CustomTrackingDefinition, entries: CustomTra
     const field = entry.definition && metricParameters(entry.definition).find(item => item.id === WORK_QUANTITY);
     // Old records without a snapshot cannot safely inherit a changed unit.
     if (!field || quantity === undefined || quantity.trim() === "" || !Number.isFinite(Number(quantity))) continue;
+    onQuantity?.(field.unit, quantity);
     records += 1;
     totals.set(field.unit, (totals.get(field.unit) ?? 0) + Number(quantity));
   }
@@ -88,8 +92,9 @@ export function workItemTotals(definition: CustomTrackingDefinition, entries: Cu
   return totalsForDates(definition, entries, date ?? "", date ?? "").totals;
 }
 
-export function workItemTotalsForRange(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[], from: string, to: string) {
-  return totalsForDates(definition, entries, from, to).totals;
+export function workItemTotalsForRange(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[], from: string, to: string,
+  onQuantity?: QuantityObserver) {
+  return totalsForDates(definition, entries, from, to, onQuantity).totals;
 }
 
 export function workItemSummaryForRange(definition: CustomTrackingDefinition, entries: CustomTrackingEntry[], from: string, to: string) {

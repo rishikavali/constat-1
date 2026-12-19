@@ -1,7 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createSeed } from "@/lib/seed";
+import { createDemoSeed, createSeed } from "@/lib/seed";
+import { DEMO_EARTH_WORK_ID } from "@/lib/demo-sample";
 import { defaultMetricConfiguration } from "@/lib/default-tracking";
 import { WorkSheetPage } from "@/components/work-sheet";
 import { WorkValueTable } from "@/components/work-value-table";
@@ -32,6 +33,48 @@ describe("Work Sheet active and historical presentation", () => {
     state.db = createSeed("data:image/png;base64,test");
     state.trackingViewMetricIds = null;
     state.trackingMetricIds = null;
+  });
+
+  it("keeps recorded precision in Work Sheet rows and trims insignificant zeros", () => {
+    state.db = createDemoSeed("data:image/png;base64,test");
+    const rows = state.db.customTrackingEntries.filter(entry => entry.definitionId === DEMO_EARTH_WORK_ID);
+    ["3.4060", "56.000", "0.0000007"].forEach((value, index) => {
+      rows[index].values![WORK_QUANTITY] = value;
+    });
+    const html = render();
+    for (const quantity of ["3.406", "56", "0.0000007"]) expect(html).toContain(`<strong>${quantity}</strong>`);
+  });
+
+  it.each([
+    { quantities: ["3.406", "3.500"], displayed: "6.906", value: "₹5,66,292" },
+    { quantities: ["0.1", "0.2"], displayed: "0.3", value: "₹24,600" },
+    { quantities: ["55.025", "0.975"], displayed: "56", value: "₹45,92,000" },
+    { quantities: ["0.0000001", "0.0000002"], displayed: "0.0000003", value: "₹0.02" },
+  ])("shows $displayed in both summary layouts with or without rate access", ({ quantities, displayed, value }) => {
+    const db = createDemoSeed("data:image/png;base64,test");
+    const definition = db.customTrackingDefinitions.find(item => item.id === DEMO_EARTH_WORK_ID)!;
+    definition.name = "Steel";
+    definition.parameters!.find(field => field.id === WORK_QUANTITY)!.unit = "tonnes";
+    const source = db.customTrackingEntries.find(entry => entry.definitionId === definition.id)!;
+    const entries = quantities.map((quantity, index) => ({
+      ...source, id: String(index), definition: customMetricSnapshot(definition),
+      values: { ...source.values, [WORK_QUANTITY]: quantity },
+    }));
+    const rateEvents = [{ id: "rate", projectId: site, definitionId: definition.id, unit: "tonnes",
+      rate: 82000, effectiveAt: source.createdAt }];
+    const items = [{ id: definition.id, label: definition.name, href: "/work-log", definition }];
+    for (const dashboardSummary of [true, false]) {
+      for (const canViewValues of [true, false]) {
+        const html = renderToStaticMarkup(createElement(WorkValueTable, {
+          items, entries, rateEvents, dashboardSummary, canViewValues, canEditRates: false,
+        }));
+        expect(html).toContain(`<strong>${displayed}</strong>`);
+        expect(html).toContain(`<dd>${displayed}</dd>`);
+        expect(html).toContain("tonnes");
+        if (canViewValues) expect(html).toContain(value);
+        else expect(html).not.toContain("₹");
+      }
+    }
   });
 
   it("shows the empty active sheet while keeping permitted earlier sheets accessible", () => {

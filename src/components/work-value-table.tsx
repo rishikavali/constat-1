@@ -3,7 +3,8 @@
 import Link from "next/link";
 import type { MouseEvent } from "react";
 import { type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/custom-tracking";
-import { money, number } from "@/lib/format";
+import { money } from "@/lib/format";
+import { formatWorkQuantity, workQuantityDecimals } from "@/lib/work-quantity-display";
 import { workItemPricedTotalsForRange, workItemRatesForSite, workItemTotalsForRange, workItemUnit,
   type WorkItemRateEvent } from "@/lib/work-sheet";
 import { SummaryRecordLink } from "./summary-register-link";
@@ -24,13 +25,18 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
 }) {
   const rateFor = workItemRatesForSite(canViewValues ? rateEvents : [], items[0]?.definition.projectId ?? "");
   const rows = items.map(item => {
-    const priced = canViewValues ? workItemPricedTotalsForRange(item.definition, entries, rateFor, from, to) : [];
-    const plain = !canViewValues ? workItemTotalsForRange(item.definition, entries, from, to) : [];
+    // Limit floating-point tails to the precision of the records included in each unit's sum.
+    const decimals = new Map<string, number>();
+    const notePrecision = (unit: string, raw: string) => {
+      decimals.set(unit, Math.max(decimals.get(unit) ?? 0, workQuantityDecimals(raw)));
+    };
+    const priced = canViewValues ? workItemPricedTotalsForRange(item.definition, entries, rateFor, from, to, notePrecision) : [];
+    const plain = !canViewValues ? workItemTotalsForRange(item.definition, entries, from, to, notePrecision) : [];
     const unit = workItemUnit(item.definition);
     const lines: Line[] = canViewValues
       ? priced.length ? priced : [{ unit, quantity: null, rate: rateFor(item.definition.id, unit) ?? null, value: null }]
       : plain.length ? plain.map(row => ({ ...row, rate: null, value: null })) : [{ unit, quantity: null, rate: null, value: null }];
-    return { item, lines };
+    return { item, lines: lines.map(line => ({ ...line, displayQuantity: formatWorkQuantity(line.quantity, decimals.get(line.unit)) })) };
   });
   const allLines = rows.flatMap(row => row.lines);
   const pricedLines = allLines.filter(line => line.value !== null);
@@ -57,7 +63,7 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
         {lines.map((line, lineIndex) => <tr key={`${line.unit}:${line.rate}:${lineIndex}`} data-table-continuation={lineIndex > 0 ? "" : undefined}>
         {lineIndex === 0 && <><td className="work-serial" data-table-column="serial" rowSpan={lines.length}>{itemIndex + 1}</td>
           <td className="work-name" rowSpan={lines.length}>{itemName(item)}</td></>}
-        <td className="work-numeric"><strong>{line.quantity === null ? "—" : number(line.quantity)}</strong></td>
+        <td className="work-numeric"><strong>{line.displayQuantity}</strong></td>
         <td className="work-unit">{line.unit || "—"}</td>
         {canViewValues && <><td className="work-numeric">{rateCell(item, line)}</td>
           <td className="work-numeric"><strong>{line.value === null ? "—" : money(line.value)}</strong></td></>}
@@ -68,7 +74,7 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
     <div className="work-value-mobile">{rows.map(({ item, lines }, itemIndex) => <section key={item.id} className="work-value-mobile-item">
       <div className="work-value-mobile-title"><span>{itemIndex + 1}.</span>{itemName(item)}</div>
       {lines.map((line, index) => <dl key={`${line.unit}:${line.rate}:${index}`} className="work-value-mobile-line">
-        <div><dt>{quantityHeading}</dt><dd>{line.quantity === null ? "—" : number(line.quantity)}</dd></div>
+        <div><dt>{quantityHeading}</dt><dd>{line.displayQuantity}</dd></div>
         <div><dt>Unit</dt><dd>{line.unit || "—"}</dd></div>
         {canViewValues && <><div><dt>Rate (₹/unit)</dt><dd>{rateCell(item, line)}</dd></div>
           <div><dt>Value (₹)</dt><dd>{line.value === null ? "—" : money(line.value)}</dd></div></>}
