@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { MouseEvent } from "react";
+import { useId, useState, type MouseEvent } from "react";
 import { type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/custom-tracking";
 import { money } from "@/lib/format";
 import { formatWorkQuantity, workQuantityDecimals } from "@/lib/work-quantity-display";
@@ -23,6 +23,8 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
   onOpenItem?: (id: string) => void; compactWorkSheet?: boolean;
   linkRows?: boolean;
 }) {
+  const [showEmpty, setShowEmpty] = useState(false);
+  const tableId = useId();
   const rateFor = workItemRatesForSite(canViewValues ? rateEvents : [], items[0]?.definition.projectId ?? "");
   const rows = items.map(item => {
     // Limit floating-point tails to the precision of the records included in each unit's sum.
@@ -42,6 +44,9 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
   const pricedLines = allLines.filter(line => line.value !== null);
   const total = pricedLines.reduce((sum, line) => sum + (line.value ?? 0), 0);
   const missingCount = rows.filter(row => row.lines.some(line => line.rate === null && (!dashboardSummary || line.quantity !== null))).length;
+  const recordedRows = dashboardSummary ? rows.filter(row => row.lines.some(line => line.quantity !== null)) : rows;
+  const emptyCount = rows.length - recordedRows.length;
+  const visibleRows = showEmpty ? rows : recordedRows;
   const rateCell = (item: Item, line: Line) => line.rate !== null ? money(line.rate) :
     canEditRates ? <Link className="work-rate-link" href={`${item.href}${item.href.includes("?") ? "&" : "?"}rate=1&unit=${encodeURIComponent(line.unit)}`}>Set rate</Link> : "—";
   const itemName = (item: Item) => onOpenItem
@@ -51,14 +56,15 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
 
   const scrollableSummary = dashboardSummary && canViewValues;
   return <div className={`work-value-presentation${canViewValues ? " is-priced" : ""}${dashboardSummary ? " dashboard-work-value-summary" : ""}`}>
-    <div className="table-scroll work-value-table" tabIndex={scrollableSummary ? 0 : undefined}
+    {dashboardSummary && !visibleRows.length ? <p id={tableId} className="hint">No work recorded for this period</p> :
+    <div id={tableId} className="table-scroll work-value-table" tabIndex={scrollableSummary ? 0 : undefined}
       role={scrollableSummary ? "region" : undefined} aria-label={scrollableSummary ? "Work done rates and values" : undefined}>
       <table className="workspace-table">
       <colgroup><col className="work-col-serial" /><col className="work-col-name" /><col className="work-col-quantity" />
         <col className="work-col-unit" />{canViewValues && <><col className="work-col-rate" /><col className="work-col-value" /></>}</colgroup>
       <thead><tr><th scope="col">Sl. No.</th><th scope="col">Work item</th><th className="work-numeric" scope="col">{quantityHeading}</th>
         <th scope="col">Unit</th>{canViewValues && <><th className="work-numeric" scope="col">Rate (₹/unit)</th><th className="work-numeric" scope="col">Value (₹)</th></>}</tr></thead>
-      {rows.map(({ item, lines }, itemIndex) => <tbody key={item.id} className={linkRows ? "summary-linked-rows" : undefined}
+      {visibleRows.map(({ item, lines }, itemIndex) => <tbody key={item.id} className={linkRows ? "summary-linked-rows" : undefined}
         onClick={linkRows ? openWorkItemRow : undefined}>
         {lines.map((line, lineIndex) => <tr key={`${line.unit}:${line.rate}:${lineIndex}`} data-table-continuation={lineIndex > 0 ? "" : undefined}>
         {lineIndex === 0 && <><td className="work-serial" data-table-column="serial" rowSpan={lines.length}>{itemIndex + 1}</td>
@@ -70,8 +76,8 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
       </tr>)}</tbody>)}
       {canViewValues && !dashboardSummary && !compactWorkSheet && <tfoot><tr><th colSpan={5} scope="row">Total value of work recorded</th>
         <td className="work-numeric"><strong>{pricedLines.length ? money(total) : "—"}</strong></td></tr></tfoot>}
-    </table></div>
-    <div className="work-value-mobile">{rows.map(({ item, lines }, itemIndex) => <section key={item.id} className="work-value-mobile-item">
+    </table></div>}
+    <div className="work-value-mobile">{visibleRows.map(({ item, lines }, itemIndex) => <section key={item.id} className="work-value-mobile-item">
       <div className="work-value-mobile-title"><span>{itemIndex + 1}.</span>{itemName(item)}</div>
       {lines.map((line, index) => <dl key={`${line.unit}:${line.rate}:${index}`} className="work-value-mobile-line">
         <div><dt>{quantityHeading}</dt><dd>{line.displayQuantity}</dd></div>
@@ -80,8 +86,12 @@ export function WorkValueTable({ items, entries, rateEvents, from = "", to = "",
           <div><dt>Value (₹)</dt><dd>{line.value === null ? "—" : money(line.value)}</dd></div></>}
       </dl>)}
     </section>)}</div>
-    {canViewValues && dashboardSummary && <div className="dashboard-work-value-footer"><span>Total value of work recorded</span><strong>{pricedLines.length ? money(total) : "—"}</strong></div>}
+    {canViewValues && dashboardSummary && visibleRows.length > 0 && <div className="dashboard-work-value-footer"><span>Total value of work recorded</span><strong>{pricedLines.length ? money(total) : "—"}</strong></div>}
     {canViewValues && !dashboardSummary && <div className={compactWorkSheet ? "work-sheet-value-footer" : "work-value-mobile-footer"}><span>Total value of work recorded</span><strong>{pricedLines.length ? money(total) : "—"}</strong></div>}
     {canViewValues && missingCount > 0 && <p className="work-value-note">{dashboardSummary && pricedLines.length > 0 ? "Partial total · " : ""}{missingCount} work {missingCount === 1 ? "item has" : "items have"} no rate.</p>}
+    {emptyCount > 0 && <button type="button" className="summary-compact-action" aria-controls={tableId}
+      aria-expanded={showEmpty} onClick={() => setShowEmpty(open => !open)}>
+      {showEmpty ? "Hide" : "Show"} {emptyCount} {emptyCount === 1 ? "item" : "items"} with no entries
+    </button>}
   </div>;
 }

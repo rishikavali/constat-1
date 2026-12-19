@@ -94,7 +94,8 @@ export function DashboardStandingResults({
     {(selectedWorkItems.length > 0 || (workItems.length === 0 && canViewWorkSheet && visibleTotalIds.size > 0)) && <SummarySection id="dashboard-work-executed-title"
       label={period.preset === "All time" ? "Total work done" : "Work done in selected period"} href={canViewWorkSheet ? reportHref("/work-log") : undefined}>
       {customStatus !== "ready" ? <DomainFeedback domain="customTracking" label="Work items" status={customStatus} /> : selectedWorkItems.length ?
-        <WorkValueTable items={selectedWorkItems.map(item => ({ ...item, href: reportHref(item.href) }))} entries={db.customTrackingEntries} rateEvents={db.workItemRateEvents}
+        <WorkValueTable key={`${period.preset}:${from}:${to}`}
+          items={selectedWorkItems.map(item => ({ ...item, href: reportHref(item.href) }))} entries={db.customTrackingEntries} rateEvents={db.workItemRateEvents}
           from={from} to={to} canViewValues={canViewWorkValues} canEditRates={false} dashboardSummary linkRows />
         : <p className="hint">No work items yet.</p>}
     </SummarySection>}

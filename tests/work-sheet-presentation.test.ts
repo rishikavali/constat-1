@@ -187,8 +187,11 @@ describe("Work Sheet active and historical presentation", () => {
     expect(dashboard).toContain("₹700");
     expect(dashboard).toContain("Partial total");
     expect(dashboard).not.toContain("Set rate");
+    expect(dashboard).not.toContain("with no entries");
     const otherPeriod = renderToStaticMarkup(createElement(WorkValueTable, { ...dashboardProps, from: "2026-11-09", to: "2026-11-09", canViewValues: true }));
-    expect(otherPeriod).toContain('<td class="work-numeric">₹100</td><td class="work-numeric"><strong>—</strong></td>');
+    expect(otherPeriod).toContain("No work recorded for this period");
+    expect(otherPeriod).toContain("Show 4 items with no entries");
+    expect(otherPeriod).not.toContain("<table");
     expect(otherPeriod).not.toContain("₹700");
     expect(otherPeriod).not.toContain("Partial total");
     const employeeDashboard = renderToStaticMarkup(createElement(WorkValueTable, { ...dashboardProps, canViewValues: false }));
@@ -198,5 +201,31 @@ describe("Work Sheet active and historical presentation", () => {
     expect(employeeDashboard).not.toContain("Total value of work recorded");
     expect(employeeDashboard).not.toContain("Partial total");
     expect(employeeDashboard).not.toContain("Set rate");
+  });
+
+  it.each([true, false])("collapses only empty Dashboard items with rate access %s", canViewValues => {
+    const db = createDemoSeed("data:image/png;base64,test");
+    const work = db.customTrackingDefinitions.find(item => item.id === DEMO_EARTH_WORK_ID)!;
+    const source = db.customTrackingEntries.find(entry => entry.definitionId === work.id)!;
+    const items = [work, { ...work, id: "empty", name: "Paving" }, { ...work, id: "zero", name: "Backfill" }]
+      .map(definition => ({ id: definition.id, definition, label: definition.name, href: `/work-log?item=${definition.id}` }));
+    const props = {
+      items, rateEvents: db.workItemRateEvents, canViewValues, canEditRates: false, from: source.date, to: source.date,
+      entries: [source,
+        { ...source, id: "removed", definitionId: "empty", values: { ...source.values, [WORK_REMOVED]: "Yes" } },
+        { ...source, id: "elsewhere", definitionId: "empty", projectId: "other-site" },
+        { ...source, id: "zero", definitionId: "zero", values: { ...source.values, [WORK_QUANTITY]: "0" } }],
+    };
+    const dashboard = renderToStaticMarkup(createElement(WorkValueTable, { ...props, dashboardSummary: true }));
+    expect(dashboard).toContain("Earth Work");
+    expect(dashboard).toContain("Backfill");
+    expect(dashboard).toContain("<strong>0</strong>");
+    expect(dashboard).not.toContain("Paving");
+    expect(dashboard).toContain("Show 1 item with no entries");
+    expect(dashboard).toContain('aria-expanded="false"');
+    expect(dashboard.includes("₹")).toBe(canViewValues);
+    const log = renderToStaticMarkup(createElement(WorkValueTable, props));
+    expect(log).toContain("Paving");
+    expect(log).not.toContain("with no entries");
   });
 });
