@@ -116,8 +116,10 @@ describe("dashboard record-aware empty states", () => {
     standingSelection = null;
     const html = render();
     expect(html).not.toContain('role="tablist"');
-    expect(html.indexOf('id="site-setup"')).toBeGreaterThan(-1);
-    expect(html.indexOf('id="site-setup"')).toBeLessThan(html.indexOf('id="today-on-site-title"'));
+    expect(html.indexOf('class="site-setup-shortcut"')).toBeGreaterThan(-1);
+    expect(html.indexOf('class="site-setup-shortcut"')).toBeLessThan(html.indexOf('id="today-on-site-title"'));
+    expect(html).toContain("0 of 4 steps complete");
+    expect(html).not.toContain('id="site-setup"');
     expect(html.indexOf('id="today-on-site-title"')).toBeLessThan(html.indexOf("Site standing"));
     expect(html).toContain('<h1 id="today-on-site-title">Today on site</h1>');
     expect(html).toContain('class="group-summary-card dashboard-daily-report dashboard-daily-report--overview"');
@@ -125,14 +127,17 @@ describe("dashboard record-aware empty states", () => {
     expect(html).toContain(displayDate(store.db.projects[0].startDate));
     expect(html).toContain(displayDate(today()));
   });
-  it("only shows completed setup for an explicit visit to that site's checklist", () => {
+  it("offers the shortcut after completion and keeps every completed step actionable for that site", () => {
     store.db = createSeed(photo);
     store.db.trackingWorkspaces = [{ ...siteTrackingWorkspace(store.db, site),
       hiddenItems: ["daily-machinery-usage", "diesel", "work-log", "stores"] }];
     store.users = [{ id: "employee", role: "employee", status: "approved" }];
     store.memberships = [{ projectId: site, userId: "employee", status: "active", trackingMetricIds: ["attendance"] }];
 
-    expect(render()).not.toContain('id="site-setup"');
+    const collapsed = render();
+    expect(collapsed).toContain("Site setup");
+    expect(collapsed).toContain("4 of 4 steps complete");
+    expect(collapsed).not.toContain('id="site-setup"');
     location.query = "siteSetup=another-site";
     expect(render()).not.toContain('id="site-setup"');
     location.query = `siteSetup=${site}`;
@@ -140,6 +145,21 @@ describe("dashboard record-aware empty states", () => {
     expect(checklist).toContain("Site setup complete");
     expect(checklist).toContain("4 of 4 steps complete");
     expect(checklist).toContain('<ol class="site-setup-steps">');
+    expect(checklist).toContain('href="/users?reportSite=project-demo"');
+    expect(checklist.match(/href="\/custom-tracking\?reportSite=project-demo"/g)).toHaveLength(2);
+    expect(checklist).toContain('href="/on-site?reportSite=project-demo"');
+  });
+  it("withholds the shortcut and explicit checklist from staff and restricted or completed sites", () => {
+    location.query = `siteSetup=${site}`;
+    const restricted = () => expect(render()).not.toMatch(/site-setup-shortcut|id="site-setup"/);
+    store.role = "Employee";
+    restricted();
+    store.role = "Super Admin";
+    store.readOnly = true;
+    restricted();
+    store.readOnly = false;
+    store.db.projects[0].status = "Completed";
+    restricted();
   });
   it("keeps a linked daily date independent of a saved Site standing preset", () => {
     location.query = "tab=daily-report&reportSite=project-demo&reportDate=2026-11-09";

@@ -19,7 +19,7 @@ export function siteSetupProgress(db: Database, projectId: string, employeeGrant
     return db.customTrackingDefinitions.some(definition =>
       definition.projectId === projectId && definition.id === id.slice(7) && definition.status === "Active");
   }));
-  const missingLists = [
+  const itemLists = [
     {
       needed: !siteUsesLegacyMaterials(db, projectId) &&
         workspaceTrackingGroups(siteTrackingWorkspace(db, projectId)).some(group => group.id === "Materials" && !group.hidden),
@@ -45,7 +45,7 @@ export function siteSetupProgress(db: Database, projectId: string, employeeGrant
       label: "Stores inventory",
       href: "/stores?tab=items",
     },
-  ].filter(list => list.needed && !list.ready);
+  ].filter(list => list.needed);
 
   const employeesReady = employeeGrants.some(({ viewIds, editIds }) => {
     const view = expandWorkSheetGrant(viewIds, db, projectId);
@@ -66,7 +66,8 @@ export function siteSetupProgress(db: Database, projectId: string, employeeGrant
   return {
     employeesReady,
     trackingConfigured: hasSiteRow(db.trackingWorkspaces),
-    missingLists,
+    itemLists,
+    missingLists: itemLists.filter(list => !list.ready),
     firstEntrySaved,
   };
 }

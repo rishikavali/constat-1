@@ -60,9 +60,11 @@ function LocalMySites({ companyId }: { companyId: string }) {
           const project = visibleSites.find(p => p.id === site.id)!;
           return <>
             <td className="site-status-cell"><Badge>{project.status === "Completed" ? "Completed — read-only" : "Active"}</Badge></td>
-            <td className="site-actions-cell">{isAdmin ? <div className="site-row-actions"><SiteActionMenu name={project.name}>
-              <Button role="menuitem" type="button" variant="secondary" onClick={() => setEditing(project)}>Edit site</Button>
+            <td className="site-actions-cell">{isAdmin ? <div className="site-row-actions">
               {project.status === "Active" && <SiteSetupAction companyId={project.companyId} projectId={project.id} />}
+              <SiteActionMenu name={project.name}>
+              <Button role="menuitem" type="button" variant="secondary" onClick={() => setEditing(project)}>Edit site</Button>
+              {project.status === "Active" && <SiteSetupAction menuItem companyId={project.companyId} projectId={project.id} />}
               <Button role="menuitem" type="button" variant="secondary" onClick={() => setSiteAction({site:project,action:project.status === "Completed" ? "reopen" : "complete"})}>{project.status === "Completed" ? "Reopen site" : "Complete site"}</Button>
               <hr role="separator" />
               <Button role="menuitem" type="button" variant="secondary" onClick={() => setSiteAction({site:project,action:"delete"})}>Delete site</Button>

@@ -41,6 +41,7 @@ describe("site setup progress", () => {
     db.attendance = [{ ...record, id: "south-attendance", projectId: "south", employeeId: "worker", status: "Present", notes: "" }];
     const progress = siteSetupProgress(db, projectId, []);
     expect(progress.missingLists.map(list => list.label)).toEqual(["Work items", "Stores inventory"]);
+    expect(progress.itemLists.map(list => list.label)).toEqual(["Machines", "Work items", "Stores inventory"]);
     expect(progress.firstEntrySaved).toBe(false);
     db.attendance.push({ ...record, id: "north-attendance", employeeId: "worker", status: "Present", notes: "" });
     expect(siteSetupProgress(db, projectId, []).firstEntrySaved).toBe(true);

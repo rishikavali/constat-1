@@ -199,6 +199,7 @@ describe("consolidated My Sites", () => {
   it("finds completed subscriptions without surfacing other companies or employee billing controls", () => {
     route.subscription = "finished";
     expect(render()).toContain('id="subscription-finished"');
+    expect(render()).not.toContain("Site setup");
     route.subscription = "unrelated";
     expect(render()).not.toContain("Site unrelated");
     store.role = "Employee";
@@ -223,7 +224,7 @@ describe("consolidated My Sites", () => {
     expect(html).toContain("Site other");
     expect(html).toContain("Completed");
     expect(html).not.toMatch(
-      /Add Site|Edit site|Complete site|Renew site|Manage subscription|Site subscriptions|<th>Completion<\/th>|Open site|Selected/,
+      /Add Site|Edit site|Complete site|Renew site|Manage subscription|Site subscriptions|Site setup|View checklist|<th>Completion<\/th>|Open site|Selected/,
     );
     expect(completionRows).toEqual([]);
   });
@@ -260,6 +261,8 @@ describe("consolidated My Sites", () => {
     const html = render();
     expect(html).toContain("Add Site");
     expect(html).toContain("Manage site");
+    expect(html).toContain("Site setup");
+    expect(html).toContain("View checklist");
     expect(html).toContain("Edit site");
     expect(html).toContain("Complete site");
     expect(html).toContain("Current site");

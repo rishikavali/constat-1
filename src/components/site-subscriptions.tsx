@@ -20,7 +20,10 @@ import { renewalState, replacementRestriction, prepaidCoverageMessage, stalledRe
 type State = { status: string; effective_slots: number; period_end: string | null; subscription_status: string | null; requires_payment: boolean };
 type Management = SubscriptionDetails;
 
-export function SiteSubscription({ organizationId, project, actions, onPaid, tableCells = false, statusNote }: { organizationId: string; project: { id: string; name: string }; actions?: ReactNode; onPaid?: (projectId: string) => void; tableCells?: boolean; statusNote?: ReactNode }) {
+export function SiteSubscription({ organizationId, project, actions, setupAction, onPaid, tableCells = false, statusNote }: {
+  organizationId: string; project: { id: string; name: string }; actions?: ReactNode; setupAction?: ReactNode;
+  onPaid?: (projectId: string) => void; tableCells?: boolean; statusNote?: ReactNode;
+}) {
   const { supabase } = useStore();
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -149,6 +152,7 @@ export function SiteSubscription({ organizationId, project, actions, onPaid, tab
         onClick={() => { setOpen(true); setMessage(""); void provider.refresh(); }}>Review renewal</Button>}
       <SiteReadOnlyContext.Provider value={deleting || !state || !!error || state.requires_payment &&
         !(state.status === "paid" && !!state.period_end && Date.parse(state.period_end) > checkedAt)}>
+        {access?.canTrack && setupAction}
         <SiteActionMenu name={project.name}>
           <Button role="menuitem" type="button" variant="secondary" aria-haspopup="dialog" disabled={busy || !state || !!error || deleting} onClick={() => { setOpen(true); setMessage(""); void provider.refresh(); }}>Manage subscription</Button>
           {deleting ? <p className="muted">Deletion pending. Retry below.</p> : actions}

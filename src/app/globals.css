@@ -2330,7 +2330,15 @@ td.table-action-column .entry-window-notice {
   font-weight: 600;
 }
 .dashboard-page { --dashboard-line: var(--border-strong); }
-.dashboard-site-setup { margin-bottom: var(--summary-gap); scroll-margin-top: 16px; }
+.dashboard-site-setup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 10px; }
+.dashboard-site-setup > :is(.panel, .info-note) { flex: 0 0 100%; min-width: 0; }
+.site-setup-shortcut, .site-setup-step-copy h3 :is(a, button) {
+  display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none;
+  color: var(--foreground); font: inherit; text-align: left;
+}
+.site-setup-shortcut { min-height: 32px; font-size: .8125rem; font-weight: 600; }
+.site-setup-shortcut:hover, .site-setup-step-copy h3 :is(a, button):hover { text-decoration: underline; }
+.site-setup-step-copy h3 svg { flex: none; }
 .site-setup-card { padding: 0 16px; }
 .site-setup-header, .site-setup-heading { display: flex; align-items: center; gap: 10px; }
 .site-setup-header { min-height: 54px; padding-block: 8px; justify-content: space-between; flex-wrap: wrap; }
@@ -2352,13 +2360,11 @@ td.table-action-column .entry-window-notice {
 .site-setup-step-copy { overflow-wrap: anywhere; }
 .site-setup-step-copy h3 { font-size: .875rem; line-height: 1.25rem; font-weight: 600; }
 .site-setup-step-copy p { font-size: .8125rem; line-height: 1.125rem; font-weight: 400; }
-.site-setup-step-action { justify-self: end; }
-.site-setup-step-action > .site-setup-status { margin-inline-end: 8px; }
 .site-setup-card .btn { min-height: 32px; max-width: 100%; padding: 5px 10px; white-space: normal; text-align: center; font-size: .75rem; font-weight: 600; }
 @media (max-width: 570px) {
   .site-setup-card { padding-inline: 12px; }
   .site-setup-steps li { grid-template-columns: auto minmax(0, 1fr); }
-  .site-setup-step-action { grid-column: 2; }
+  .site-setup-steps li > :is(.site-setup-status, .btn) { grid-column: 2; justify-self: start; }
 }
 .dashboard-daily-report { margin-bottom: var(--summary-gap); }
 .daily-report-header { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--dashboard-line); }

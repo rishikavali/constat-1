@@ -1,26 +1,30 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Check, ChevronRight, ClipboardCheck } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ChevronUp, ClipboardCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useContext } from "react";
 import { withRegisterSite } from "@/lib/register-links";
 import { siteSetupProgress } from "@/lib/site-setup";
 import { CloudDomainGate } from "./cloud-domain";
+import { replaceRegisterQuery } from "./register-navigation";
 import { SiteReadOnlyContext } from "./site-read-only";
 import { useStore } from "./store";
 import { Button } from "./ui";
 import { AddMaterialButton } from "./add-material";
 
-export function SiteSetupAction({ companyId, projectId }: { companyId: string; projectId: string }) {
+export function SiteSetupAction({ companyId, projectId, menuItem = false }: {
+  companyId: string; projectId: string; menuItem?: boolean;
+}) {
   const readOnly = useContext(SiteReadOnlyContext);
   const { selectWorkspace } = useStore();
   const router = useRouter();
-  return <Button role="menuitem" type="button" variant="secondary" disabled={readOnly} onClick={() => {
+  if (!menuItem && readOnly) return null;
+  return <Button role={menuItem ? "menuitem" : undefined} type="button" variant="secondary" disabled={readOnly} onClick={() => {
     selectWorkspace(companyId, projectId);
     router.push(`/dashboard?siteSetup=${encodeURIComponent(projectId)}`);
-  }}>View checklist</Button>;
+  }}>{menuItem ? "View checklist" : "Site setup"}</Button>;
 }
 
 export function DashboardSiteSetup({ projectId }: { projectId: string }) {
@@ -29,10 +33,20 @@ export function DashboardSiteSetup({ projectId }: { projectId: string }) {
   const site = db.projects.find(project => project.id === projectId);
   if (role !== "Super Admin" || readOnly || site?.status !== "Active") return null;
 
-  return <CloudDomainGate domains={["customTracking", "machinery", "workforce", "materials", "costs", "issues"]}
-    showFeedback={explicitVisit}>
-    <SiteSetupForSite projectId={projectId} explicitVisit={explicitVisit} />
-  </CloudDomainGate>;
+  const Chevron = explicitVisit ? ChevronUp : ChevronDown;
+  return <div className="dashboard-site-setup">
+    <button type="button" className="site-setup-shortcut" aria-expanded={explicitVisit}
+      onClick={() => replaceRegisterQuery(params => {
+        if (explicitVisit) params.delete("siteSetup");
+        else params.set("siteSetup", projectId);
+      })}>
+      <ClipboardCheck size={15} aria-hidden="true" /> Site setup <Chevron size={14} aria-hidden="true" />
+    </button>
+    <CloudDomainGate domains={["customTracking", "machinery", "workforce", "materials", "costs", "issues"]}
+      showFeedback={explicitVisit}>
+      <SiteSetupForSite projectId={projectId} explicitVisit={explicitVisit} />
+    </CloudDomainGate>
+  </div>;
 }
 
 function SiteSetupForSite({ projectId, explicitVisit }: { projectId: string; explicitVisit: boolean }) {
@@ -69,38 +83,40 @@ function SiteSetupChecklist({ projectId, progress, explicitVisit }: {
   progress: ReturnType<typeof siteSetupProgress>;
   explicitVisit: boolean;
 }) {
+  const lists = progress.missingLists.length ? progress.missingLists : progress.itemLists;
   const steps = [
     {
       title: "Add your team",
       description: "Assign an employee and give them access to the registers they’ll use.",
       done: progress.employeesReady,
-      action: <Link href={withRegisterSite("/users", projectId)} className="btn btn-primary">Manage team</Link>,
+      href: "/users",
     },
     {
       title: "Choose what to track",
       description: progress.trackingConfigured ? "The registers for this site are configured." : "Review the enabled registers in Tracking setup.",
       done: progress.trackingConfigured,
-      action: <Link href={withRegisterSite("/custom-tracking", projectId)} className="btn btn-secondary">Tracking setup</Link>,
+      href: "/custom-tracking",
     },
     {
       title: "Add items for your registers",
       description: "Add the materials, machines, work items, or Stores items your team will use.",
       done: !progress.missingLists.length,
-      action: <SetupItemsAction lists={progress.missingLists} projectId={projectId} />,
+      href: lists.length > 1 ? null : lists[0]?.href ?? "/custom-tracking",
+      addMaterial: progress.missingLists.length === 1 && lists[0].label === "Materials",
     },
     {
       title: "Record your first entry",
-      description: progress.firstEntrySaved ? "The first entry is saved for this site." : "Ask an employee to save a record on mobile.",
+      description: progress.firstEntrySaved ? "The first entry is saved for this site." : "Open On site to record the day’s activity.",
       done: progress.firstEntrySaved,
-      action: <span className="site-setup-status">Awaiting entry</span>,
+      href: "/on-site",
     },
   ];
   const count = steps.filter(step => step.done).length;
   const complete = count === steps.length;
-  if (complete && !explicitVisit) return null;
   const countLabel = `${count} of ${steps.length} steps complete`;
+  if (!explicitVisit) return <span className="site-setup-status">{countLabel}</span>;
 
-  return <section id="site-setup" className={`panel dashboard-site-setup site-setup-card${complete ? " is-complete" : ""}`} aria-labelledby="site-setup-title">
+  return <section id="site-setup" className={`panel site-setup-card${complete ? " is-complete" : ""}`} aria-labelledby="site-setup-title">
     <header className="site-setup-header">
       <div className="site-setup-heading">
         <span className="site-setup-icon" aria-hidden="true">{complete ? <Check size={14} /> : <ClipboardCheck size={16} />}</span>
@@ -115,29 +131,30 @@ function SiteSetupChecklist({ projectId, progress, explicitVisit }: {
       </div>
     </header>
     <ol className="site-setup-steps">
-      {steps.map(({ title, description, done, action }, index) => <li key={title}>
+      {steps.map(({ title, description, done, href, addMaterial }, index) => <li key={title}>
         <span className={`site-setup-step-icon${done ? " is-done" : ""}`} aria-hidden="true">
           {done ? <Check size={12} /> : index + 1}
         </span>
-        <div className="site-setup-step-copy"><h3>{title}</h3><p>{description}</p></div>
-        <div className="site-setup-step-action">{done ? <span className="site-setup-status">Done</span> : action}</div>
+        <div className="site-setup-step-copy">
+          <h3>{href ? <Link href={withRegisterSite(href, projectId)}>{title} <ChevronRight size={14} aria-hidden="true" /></Link>
+            : <SetupItemsMenu title={title} lists={lists} projectId={projectId} />}</h3>
+          <p>{description}</p>
+        </div>
+        {done && <span className="site-setup-status">Done</span>}
+        {addMaterial && <AddMaterialButton projectId={projectId} />}
       </li>)}
     </ol>
   </section>;
 }
 
-function SetupItemsAction({ lists, projectId }: {
+function SetupItemsMenu({ title, lists, projectId }: {
+  title: string;
   lists: ReturnType<typeof siteSetupProgress>["missingLists"];
   projectId: string;
 }) {
-  if (!lists.length) return null;
-  if (lists.length === 1 && lists[0].label === "Materials") return <AddMaterialButton projectId={projectId} />;
-  if (lists.length === 1) return <Link className="btn btn-secondary" href={withRegisterSite(lists[0].href, projectId)}>
-    Add items <ChevronRight size={12} aria-hidden="true" />
-  </Link>;
   return <DropdownMenu.Root modal={false}>
-    <DropdownMenu.Trigger asChild>
-      <Button type="button" variant="secondary">Add items <ChevronRight size={12} aria-hidden="true" /></Button>
+    <DropdownMenu.Trigger>
+      {title} <ChevronDown size={14} aria-hidden="true" />
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
       <DropdownMenu.Content className="compact-record-menu" align="end" sideOffset={6}>

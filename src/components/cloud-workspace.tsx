@@ -226,8 +226,9 @@ export function CloudMySites() {
               toast.success("Payment verified. Your site is ready for tracking.");
             }}
             statusNote={holds[project.id] === "pausing" && <p role="alert">Read-only. Billing pause is not yet confirmed; retry completion.</p>}
+            setupAction={project.status === "active" && <SiteSetupAction companyId={project.organization_id} projectId={project.id} />}
             actions={<><EditSiteButton project={project} />
-              {project.status === "active" && <SiteSetupAction companyId={project.organization_id} projectId={project.id} />}
+              {project.status === "active" && <SiteSetupAction menuItem companyId={project.organization_id} projectId={project.id} />}
               {project.status === "completed" ? holds[project.id] === "pausing" ? <CompleteSiteButton project={project} label="Retry completion" /> : <RenewSiteButton project={project} /> : <CompleteSiteButton project={project} />}</>}
           /> : <><td className="site-status-cell"><Badge>{project.status === "completed" ? "Completed — read-only" : "Assigned"}</Badge></td><td className="site-actions-cell">{project.status === "completed" ? <Link href={workspaceHome(canViewSummaries)} onClick={() => selectWorkspace(project.organization_id, project.id)}>View history</Link> : <span className="muted">—</span>}</td></>;
         }}
