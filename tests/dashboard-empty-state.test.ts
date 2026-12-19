@@ -61,9 +61,9 @@ import { ReportingPeriodProvider } from "../src/components/reporting-period";
 const site = "project-demo";
 const photo = "data:image/png;base64,test";
 let standingSelection: string | null = '{"preset":"Today"}';
-function render(projectId = site) {
+function render(projectId = site, storage: Record<string, string> = {}) {
   vi.stubGlobal("window", {
-    localStorage: { getItem: (key: string) => key.includes("dashboard-standing-period") ? standingSelection : null },
+    localStorage: { getItem: (key: string) => key.includes("dashboard-standing-period") ? standingSelection : storage[key] ?? null },
     sessionStorage: { getItem: () => null },
   });
   try {
@@ -89,6 +89,7 @@ beforeEach(() => {
   };
   store.mode = "demo";
   store.role = "Super Admin";
+  store.user.id = "admin";
   store.readOnly = false;
   store.memberships = [];
   store.users = [];
@@ -128,7 +129,7 @@ describe("dashboard record-aware empty states", () => {
     expect(html.indexOf('class="site-setup-shortcut"')).toBeGreaterThan(-1);
     expect(html.indexOf('class="site-setup-shortcut"')).toBeLessThan(html.indexOf('id="today-on-site-title"'));
     expect(html).toContain("0 of 4 steps complete");
-    expect(html).not.toContain('id="site-setup"');
+    expect(html).toContain('id="site-setup"');
     expect(html.indexOf('id="today-on-site-title"')).toBeLessThan(html.indexOf("Site standing"));
     expect(html).toContain('<h1 id="today-on-site-title">Today on site</h1>');
     expect(html).toContain('class="group-summary-card dashboard-daily-report dashboard-daily-report--overview"');
@@ -136,19 +137,43 @@ describe("dashboard record-aware empty states", () => {
     expect(html).toContain(displayDate(store.db.projects[0].startDate));
     expect(html).toContain(displayDate(today()));
   });
-  it("offers the shortcut after completion and keeps every completed step actionable for that site", () => {
+  it.each([1, 2, 3])("shows compact progress at %i steps and ignores saved choices on read-only sites", count => {
+    store.db.trackingWorkspaces = [siteTrackingWorkspace(store.db, site)];
+    if (count >= 2) store.db.labour = createSeed(photo).labour;
+    if (count === 3) {
+      store.users = [{ id: "employee", role: "employee", status: "approved" }];
+      store.memberships = [{ projectId: site, userId: "employee", status: "active", trackingMetricIds: ["attendance"] }];
+    }
+    const html = render();
+    expect(html).toContain(`${count} of 4 steps complete`);
+    expect(html).toContain('class="site-setup-shortcut" aria-expanded="false"');
+    expect(html).not.toContain('id="site-setup"');
+
+    const saved = { [`constat.dashboard-site-setup.v1.demo.admin.${site}`]: "expanded" };
+    expect(render(site, saved)).toContain('id="site-setup"');
+    store.readOnly = true;
+    expect(render(site, saved)).not.toContain("dashboard-site-setup");
+  });
+  it("keeps manual choices separate for each signed-in user and lets My Sites open a collapsed checklist", () => {
+    const saved = { [`constat.dashboard-site-setup.v1.demo.admin.${site}`]: "collapsed" };
+    expect(render(site, saved)).not.toContain('id="site-setup"');
+    location.query = `siteSetup=${site}`;
+    expect(render(site, saved)).toContain('id="site-setup"');
+    location.query = "";
+    store.user.id = "another-admin";
+    expect(render(site, saved)).toContain('id="site-setup"');
+  });
+  it("hides completed setup even with a saved choice and keeps every step actionable from My Sites", () => {
     store.db = createSeed(photo);
     store.db.trackingWorkspaces = [{ ...siteTrackingWorkspace(store.db, site),
       hiddenItems: ["daily-machinery-usage", "diesel", "work-log", "stores"] }];
     store.users = [{ id: "employee", role: "employee", status: "approved" }];
     store.memberships = [{ projectId: site, userId: "employee", status: "active", trackingMetricIds: ["attendance"] }];
 
-    const collapsed = render();
-    expect(collapsed).toContain("Site setup");
-    expect(collapsed).toContain("4 of 4 steps complete");
-    expect(collapsed).not.toContain('id="site-setup"');
+    expect(render()).not.toContain("dashboard-site-setup");
+    expect(render(site, { [`constat.dashboard-site-setup.v1.demo.admin.${site}`]: "expanded" })).not.toContain("dashboard-site-setup");
     location.query = "siteSetup=another-site";
-    expect(render()).not.toContain('id="site-setup"');
+    expect(render()).not.toContain("dashboard-site-setup");
     location.query = `siteSetup=${site}`;
     const checklist = render();
     expect(checklist).toContain("Site setup complete");
@@ -157,11 +182,15 @@ describe("dashboard record-aware empty states", () => {
     expect(checklist).toContain('href="/users?reportSite=project-demo"');
     expect(checklist.match(/href="\/custom-tracking\?reportSite=project-demo"/g)).toHaveLength(2);
     expect(checklist).toContain('href="/on-site?reportSite=project-demo"');
+    store.readOnly = true;
+    expect(render()).not.toContain("dashboard-site-setup");
   });
   it("withholds the shortcut and explicit checklist from staff and restricted or completed sites", () => {
     location.query = `siteSetup=${site}`;
     const restricted = () => expect(render()).not.toMatch(/site-setup-shortcut|id="site-setup"/);
     store.role = "Employee";
+    restricted();
+    store.role = "Co-admin";
     restricted();
     store.role = "Super Admin";
     store.readOnly = true;

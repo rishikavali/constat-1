@@ -93,7 +93,7 @@ test("a new site adds its first material during setup and shows it in both inven
   await expect(inventory.getByRole("table")).toHaveCount(0);
   const checklist = page.getByRole("region", { name: "Set up this site" });
   const shortcut = page.getByRole("button", { name: "Site setup", exact: true });
-  await shortcut.click();
+  await expect(shortcut).toHaveAttribute("aria-expanded", "true");
   await checklist.getByRole("button", { name: "Add items" }).click();
   await page.getByRole("menuitem", { name: "Materials" }).click();
   await expect(page).toHaveURL(/\/tracking-groups\/Materials\?/);
@@ -101,7 +101,7 @@ test("a new site adds its first material during setup and shows it in both inven
   await page.screenshot({ path: info.outputPath("materials-empty.png"), fullPage: true });
 
   await page.goto("/dashboard");
-  await shortcut.click();
+  await expect(shortcut).toHaveAttribute("aria-expanded", "true");
   await checklist.getByRole("link", { name: "Choose what to track", exact: true }).click();
   const setup = page.getByRole("region", { name: "Tracking setup", exact: true });
   const materials = setup.getByRole("region", { name: "Materials", exact: true });
@@ -174,6 +174,7 @@ test("a new site adds its first material during setup and shows it in both inven
   expect(pathname(dashboardRegister)).toBe(pathname(register));
   await inventory.screenshot({ path: info.outputPath("dashboard-material-inventory.png") });
 
+  await expect(shortcut).toHaveAttribute("aria-expanded", "false");
   await shortcut.click();
   await checklist.getByRole("button", { name: "Add items" }).click();
   await expect(page.getByRole("menuitem", { name: "Materials", exact: true })).toHaveCount(0);

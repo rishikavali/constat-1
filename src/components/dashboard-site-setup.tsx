@@ -4,7 +4,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronDown, ChevronRight, ChevronUp, ClipboardCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import { withRegisterSite } from "@/lib/register-links";
 import { siteSetupProgress } from "@/lib/site-setup";
 import { CloudDomainGate } from "./cloud-domain";
@@ -33,24 +33,14 @@ export function DashboardSiteSetup({ projectId }: { projectId: string }) {
   const site = db.projects.find(project => project.id === projectId);
   if (role !== "Super Admin" || readOnly || site?.status !== "Active") return null;
 
-  const Chevron = explicitVisit ? ChevronUp : ChevronDown;
-  return <div className="dashboard-site-setup">
-    <button type="button" className="site-setup-shortcut" aria-expanded={explicitVisit}
-      onClick={() => replaceRegisterQuery(params => {
-        if (explicitVisit) params.delete("siteSetup");
-        else params.set("siteSetup", projectId);
-      })}>
-      <ClipboardCheck size={15} aria-hidden="true" /> Site setup <Chevron size={14} aria-hidden="true" />
-    </button>
-    <CloudDomainGate domains={["customTracking", "machinery", "workforce", "materials", "costs", "issues"]}
-      showFeedback={explicitVisit}>
-      <SiteSetupForSite projectId={projectId} explicitVisit={explicitVisit} />
-    </CloudDomainGate>
-  </div>;
+  return <CloudDomainGate domains={["customTracking", "machinery", "workforce", "materials", "costs", "issues"]}
+    showFeedback={explicitVisit}>
+    <SiteSetupForSite projectId={projectId} explicitVisit={explicitVisit} />
+  </CloudDomainGate>;
 }
 
 function SiteSetupForSite({ projectId, explicitVisit }: { projectId: string; explicitVisit: boolean }) {
-  const { mode, db, workspace, selection, users, memberships, cloudDailyWork, refreshDailyWork } = useStore();
+  const { mode, db, workspace, selection, user, users, memberships, cloudDailyWork, refreshDailyWork } = useStore();
   if (mode === "supabase" && (cloudDailyWork.projectId !== projectId || cloudDailyWork.organizationId !== selection.companyId || cloudDailyWork.loading)) {
     return explicitVisit ? <p className="hint" role="status">Checking site setup…</p> : null;
   }
@@ -75,14 +65,24 @@ function SiteSetupForSite({ projectId, explicitVisit }: { projectId: string; exp
         viewIds: assignment.trackingViewMetricIds ?? assignment.trackingMetricIds ?? [],
         editIds: assignment.trackingMetricIds ?? [],
       }));
-  return <SiteSetupChecklist projectId={projectId} progress={siteSetupProgress(db, projectId, grants)} explicitVisit={explicitVisit} />;
+  const storageKey = user?.id ? `constat.dashboard-site-setup.v1.${mode}.${user.id}.${projectId}` : null;
+  return <SiteSetupChecklist key={storageKey} storageKey={storageKey} projectId={projectId}
+    progress={siteSetupProgress(db, projectId, grants)} explicitVisit={explicitVisit} />;
 }
 
-function SiteSetupChecklist({ projectId, progress, explicitVisit }: {
+function SiteSetupChecklist({ projectId, progress, explicitVisit, storageKey }: {
   projectId: string;
   progress: ReturnType<typeof siteSetupProgress>;
   explicitVisit: boolean;
+  storageKey: string | null;
 }) {
+  const [manualExpanded, setManualExpanded] = useState<boolean | null>(() => {
+    if (!storageKey || typeof window === "undefined") return null;
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      return saved === "expanded" ? true : saved === "collapsed" ? false : null;
+    } catch { return null; }
+  });
   const lists = progress.missingLists.length ? progress.missingLists : progress.itemLists;
   const steps = [
     {
@@ -114,9 +114,21 @@ function SiteSetupChecklist({ projectId, progress, explicitVisit }: {
   const count = steps.filter(step => step.done).length;
   const complete = count === steps.length;
   const countLabel = `${count} of ${steps.length} steps complete`;
-  if (!explicitVisit) return <span className="site-setup-status">{countLabel}</span>;
+  // My Sites can open even a completed checklist without changing Dashboard defaults.
+  if (complete && !explicitVisit) return null;
+  const expanded = explicitVisit || (manualExpanded ?? count === 0);
+  const Chevron = expanded ? ChevronUp : ChevronDown;
+  function toggle() {
+    if (explicitVisit) replaceRegisterQuery(params => params.delete("siteSetup"));
+    if (complete) return;
+    setManualExpanded(!expanded);
+    if (storageKey) {
+      try { window.localStorage.setItem(storageKey, expanded ? "collapsed" : "expanded"); }
+      catch { /* Keep the choice for this visit if browser storage is unavailable. */ }
+    }
+  }
 
-  return <section id="site-setup" className={`panel site-setup-card${complete ? " is-complete" : ""}`} aria-labelledby="site-setup-title">
+  const details = expanded ? <section id="site-setup" className={`panel site-setup-card${complete ? " is-complete" : ""}`} aria-labelledby="site-setup-title">
     <header className="site-setup-header">
       <div className="site-setup-heading">
         <span className="site-setup-icon" aria-hidden="true">{complete ? <Check size={14} /> : <ClipboardCheck size={16} />}</span>
@@ -144,7 +156,14 @@ function SiteSetupChecklist({ projectId, progress, explicitVisit }: {
         {addMaterial && <AddMaterialButton projectId={projectId} />}
       </li>)}
     </ol>
-  </section>;
+  </section> : <span className="site-setup-status">{countLabel}</span>;
+
+  return <div className="dashboard-site-setup">
+    <button type="button" className="site-setup-shortcut" aria-expanded={expanded} onClick={toggle}>
+      <ClipboardCheck size={15} aria-hidden="true" /> Site setup <Chevron size={14} aria-hidden="true" />
+    </button>
+    {details}
+  </div>;
 }
 
 function SetupItemsMenu({ title, lists, projectId }: {

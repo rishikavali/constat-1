@@ -7,12 +7,14 @@ test("Dashboard and My Sites open the right setup checklist and all four steps k
   const shortcut = page.getByRole("button", { name: "Site setup", exact: true });
   const checklist = page.getByRole("region", { name: "Set up this site" });
   await expect(picker).toHaveValue(siteId);
-  await expect(shortcut).toHaveAttribute("aria-expanded", "false");
-  await shortcut.click();
-  await expect(page).toHaveURL(url => url.searchParams.get("siteSetup") === siteId);
+  await expect(shortcut).toHaveAttribute("aria-expanded", "true");
+  await expect(checklist.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
   await expect(checklist.getByRole("link", { name: "Add your team" })).toHaveAttribute("href", `/users?reportSite=${siteId}`);
   await shortcut.click();
   await expect(checklist).toBeHidden();
+  await page.reload();
+  await expect(shortcut).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByText("0 of 4 steps complete", { exact: true })).toBeVisible();
 
   const { data: other, error } = await admin.from("projects").insert({
     organization_id: organizationId, name: "Setup South", site_name: "Setup South",
@@ -47,7 +49,10 @@ test("Dashboard and My Sites open the right setup checklist and all four steps k
   await revisit();
   await checklist.getByRole("link", { name: "Choose what to track" }).click();
   await checkDestination("/custom-tracking");
-  await expect(page.getByRole("region", { name: "Tracking setup" }).getByText("Setup South")).toBeVisible();
+  const tracking = page.getByRole("region", { name: "Tracking setup" });
+  await expect(tracking.getByText("Setup South")).toBeVisible();
+  await tracking.getByRole("button", { name: "Confirm tracking setup" }).click();
+  await expect(tracking.getByText("Tracking setup confirmed.")).toBeVisible();
   await revisit();
   await checklist.getByRole("button", { name: "Add items for your registers" }).click();
   await expect(page.getByRole("menuitem", { name: "Machines" })).toHaveAttribute("href", `/machinery?reportSite=${south}`);
@@ -64,9 +69,32 @@ test("Dashboard and My Sites open the right setup checklist and all four steps k
   await expect(shortcut).toHaveAttribute("aria-expanded", "false");
   await expect(checklist).toBeHidden();
   await expect(page).toHaveURL(url => !url.searchParams.has("siteSetup"));
+
+  await picker.selectOption(south);
+  const bar = page.locator(".dashboard-site-setup");
+  await expect(bar).toContainText("1 of 4 steps complete");
+  await expect(shortcut).toHaveAttribute("aria-expanded", "false");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(bar.getByText("1 of 4 steps complete")).toBeVisible();
+    expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(44);
+    await bar.screenshot({ path: info.outputPath(`setup-compact-${width}.png`) });
+  }
+  await shortcut.click();
+  await expect(checklist).toBeVisible();
+  await expect(page).toHaveURL(url => !url.searchParams.has("siteSetup"));
+  await page.reload();
+  await expect(checklist.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await picker.selectOption(siteId);
+  await expect(bar).toContainText("0 of 4 steps complete");
+  await expect(shortcut).toHaveAttribute("aria-expanded", "false");
+  await picker.selectOption(south);
+  await expect(checklist.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
+  await expect(shortcut).toHaveAttribute("aria-expanded", "true");
 });
 
-test("completed setup remains compact and revisitable on desktop and narrow screens", async ({ page }, info) => {
+test("completed setup is hidden on Dashboard and revisitable from My Sites on desktop and narrow screens", async ({ page }, info) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -74,12 +102,13 @@ test("completed setup remains compact and revisitable on desktop and narrow scre
   const checklist = page.getByRole("region", { name: "Site setup complete" });
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(page.getByText("4 of 4 steps complete", { exact: true })).toBeVisible();
-    await expect(checklist).toBeHidden();
     const bar = page.locator(".dashboard-site-setup");
-    expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(44);
-    await bar.screenshot({ path: info.outputPath(`setup-compact-${width}.png`) });
+    await expect(page.getByRole("heading", { name: "Site standing" })).toBeVisible();
+    await expect(bar).toHaveCount(0);
+    await page.goto("/my-sites");
     await shortcut.click();
+    await expect(page).toHaveURL(url => url.searchParams.get("siteSetup") === "project-demo");
+    await expect(checklist.getByText("4 of 4 steps complete", { exact: true })).toBeVisible();
     await expect(checklist.getByRole("link")).toHaveCount(3);
     await expect(checklist.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "4");
     await expect(checklist.getByText("Done", { exact: true })).toHaveCount(4);
@@ -88,10 +117,8 @@ test("completed setup remains compact and revisitable on desktop and narrow scre
     await expect(page.getByRole("menuitem", { name: "Work items" })).toHaveAttribute("href", /tab=items&reportSite=project-demo/);
     await page.keyboard.press("Escape");
     await shortcut.click();
-    await expect(checklist).toBeHidden();
+    await expect(page).toHaveURL(url => !url.searchParams.has("siteSetup"));
+    await expect(bar).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
-  await page.goto("/my-sites");
-  await shortcut.click();
-  await expect(checklist).toBeVisible();
 });
