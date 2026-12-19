@@ -356,7 +356,10 @@ test("Dashboard recording shortcuts save in place and keep the originating view"
   const navigation = await page.evaluate(() => performance.timeOrigin);
   const open = async (label: string) => {
     const shortcut = card.getByRole("button", { name: label, exact: true });
-    await shortcut.scrollIntoViewIfNeeded();
+    // A shortcut can be in the viewport but behind the pinned Workspace bar.
+    // Measure the position from which it is actually clickable.
+    await shortcut.evaluate(button => button.scrollIntoView({ block: "center", behavior: "instant" }));
+    await shortcut.click({ trial: true });
     const scroll = await page.evaluate(() => window.scrollY);
     await shortcut.click();
     await expect(page).toHaveURL(location);
@@ -374,6 +377,7 @@ test("Dashboard recording shortcuts save in place and keep the originating view"
   };
 
   const attendance = await open("Mark attendance");
+  expect(attendance.scroll).toBeGreaterThan(0);
   await attendance.dialog.getByRole("group", { name: "Attendance for Shortcut surveyor" }).getByRole("button", { name: "Present" }).click();
   await attendance.dialog.getByRole("button", { name: "Save attendance", exact: true }).click();
   await expect(attendance.dialog).toBeHidden();
