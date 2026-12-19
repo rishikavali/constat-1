@@ -1,7 +1,9 @@
 "use client";
 
+import type { LinkProps } from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { dailyRecordHref, dashboardReportHref } from "@/lib/daily-report-navigation";
 import { useStore } from "./store";
 
 type RegisterSnapshot = {
@@ -50,6 +52,53 @@ export function replaceRegisterQuery(update: (params: URLSearchParams) => void) 
   const url = new URL(window.location.href);
   update(url.searchParams);
   replaceRegisterLocation(url);
+}
+
+function useDashboardAttendanceScope(projectId: string, date: string) {
+  const { mode, user } = useStore();
+  return `${mode}:${user?.id ?? ""}:${projectId}:/dashboard:${date}`;
+}
+
+export function useAttendanceDayLink(projectId: string, date: string, dashboard: boolean) {
+  const scope = useDashboardAttendanceScope(projectId, date);
+  useLayoutEffect(() => {
+    const scroll = dashboard && snapshot(scope)?.scroll;
+    if (scroll) window.scrollTo({ top: scroll.top, behavior: "instant" });
+  }, [dashboard, scope]);
+
+  return (status?: "Present" | "Absent"): Pick<LinkProps, "href" | "onNavigate"> => {
+    const href = dailyRecordHref("/attendance", projectId, date, {
+      viewDate: date,
+      ...(status && { attendanceStatus: status }),
+      ...(dashboard && { reportReturn: "dashboard" }),
+    });
+    if (!dashboard) return { href };
+    return {
+      href,
+      onNavigate(event) {
+        event.preventDefault();
+        remember(scope, { scroll: { top: window.scrollY, tableLeft: 0 } });
+        window.history.pushState({ constatDetail: { scope, param: "viewDate" } }, "", href);
+      },
+    };
+  };
+}
+
+export function useAttendanceDashboardReturn(projectId: string, date: string | null) {
+  const scope = useDashboardAttendanceScope(projectId, date ?? "");
+  const returning = useRef(false);
+  if (!date) return;
+  return () => {
+    // Only go back when this tab opened the day from the matching Dashboard.
+    const origin = (window.history.state as RegisterHistory | null)?.constatDetail;
+    if (origin?.scope === scope && origin.param === "viewDate") {
+      if (returning.current) return;
+      returning.current = true;
+      window.history.back();
+    } else {
+      window.history.replaceState(null, "", dashboardReportHref(projectId, date));
+    }
+  };
 }
 
 export function useRegisterNavigation(projectId: string, detailParam = "entry", related: readonly string[] = []) {

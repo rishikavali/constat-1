@@ -18,6 +18,7 @@ import type { CloudDomain } from "@/lib/supabase/operations";
 import { DiaryPhotoGallery } from "./diary-photo-gallery";
 import { useReportingPeriod } from "./reporting-period";
 import { DailyReportRecording } from "./daily-report-recording";
+import { useAttendanceDayLink } from "./register-navigation";
 import { useStore, type DailyRecordingMetric } from "./store";
 import { SummaryMeasure } from "./summary-register-link";
 import { Button, IconTile, PageHeading } from "./ui";
@@ -109,10 +110,9 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
         event.currentTarget.focus({ preventScroll: true });
         setRecording({ metric, projectId, date });
       }}>{label}</button>;
-  const attendanceHref = (status?: "Present" | "Absent") => dailyRecordHref("/attendance", projectId, date,
-    status ? { viewDate: date, attendanceStatus: status } : { viewDate: date });
+  const attendanceLink = useAttendanceDayLink(projectId, date, showRegisterActivity);
   const labourHref = dailyRecordHref("/labour", projectId, date, { viewDate: date });
-  const workforceRow = (label: string, count: number | undefined, href: string, missing: string, linkSaved = showRegisterActivity) => {
+  const workforceRow = (label: string, count: number | undefined, link: ReturnType<typeof attendanceLink>, missing: string, linkSaved = showRegisterActivity) => {
     const value = count === undefined ? "—" : number(count);
     const missingLabel = count === undefined ? missing : undefined;
     const total = showRegisterActivity
@@ -120,7 +120,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
       : <strong aria-label={missingLabel}>{value}</strong>;
     if (linkSaved && count !== undefined) {
       const chevron = <ChevronRight size={14} aria-hidden="true" />;
-      return <Link className="daily-report-workforce-row daily-report-workforce-link" href={href} aria-label={`${label}: ${value}`}>
+      return <Link className="daily-report-workforce-row daily-report-workforce-link" {...link} aria-label={`${label}: ${value}`}>
         <span>{label}</span>
         {showRegisterActivity ? <>{total}{chevron}</> : <span className="daily-report-workforce-value">{total}{chevron}</span>}
       </Link>;
@@ -134,7 +134,7 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
   const workWritable = visibleWorkItems(db, projectId, viewMetricIds).some(item => canRecord(item.id));
 
   const attendanceAction = showAttendance && workforceStatus === "ready" && (report.attendance
-    ? <Link className="daily-report-text-link" href={attendanceHref()}>
+    ? <Link className="daily-report-text-link" {...attendanceLink()}>
       View attendance <ChevronRight size={14} aria-hidden="true" /></Link>
     : canRecord("attendance") && recordButton("attendance", "Mark attendance"));
   const labourAction = showLabour && workforceStatus === "ready" && (report.labour !== null
@@ -174,9 +174,9 @@ export function DashboardDailyReport({ projectId, date, onDateChange, visibleTot
         <div className="daily-report-workforce-actions">{attendanceAction}{labourAction}</div>}
     </div>
     {workforceStatus === "ready" && <div className="daily-report-workforce-grid">
-      {showPresent && workforceRow("Employees present", report.attendance?.present, attendanceHref("Present"), "No attendance recorded")}
-      {showAbsent && workforceRow("Employees absent", report.attendance?.absent, attendanceHref("Absent"), "No attendance recorded")}
-      {showLabour && workforceRow("Labourers", report.labour ?? undefined, labourHref, "No labour count recorded", true)}
+      {showPresent && workforceRow("Employees present", report.attendance?.present, attendanceLink("Present"), "No attendance recorded")}
+      {showAbsent && workforceRow("Employees absent", report.attendance?.absent, attendanceLink("Absent"), "No attendance recorded")}
+      {showLabour && workforceRow("Labourers", report.labour ?? undefined, { href: labourHref }, "No labour count recorded", true)}
     </div>}
     {workforceStatus !== "ready" ? domainMessage("workforce", workforceStatus, "Workforce") : <>
       {showRegisterActivity && workforceNote && <p className="hint daily-report-workforce-note">{workforceNote}</p>}

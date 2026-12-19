@@ -5,7 +5,55 @@ import trackingCatalog from "../../src/lib/default-tracking-catalog.json" with {
 import { businessDay } from "../../src/lib/entry-edit-window";
 import { displayDate, shiftDay } from "../../src/lib/format";
 import type { Database } from "../../src/lib/supabase/database.types";
+import { login, setReportingPreset } from "./helpers";
 import { createLocalOwnerFixture, seedLocalLegacyStartDate } from "./local-owner-fixture";
+
+test("saved attendance returns to the originating Dashboard or register", async ({ page }, info) => {
+  expect(new URL(info.project.use.baseURL!).hostname).toMatch(/^(localhost|127\.0\.0\.1)$/);
+  await login(page);
+  const site = page.getByRole("combobox", { name: "Current project" });
+  const siteId = await site.inputValue();
+  const card = page.locator(".dashboard-daily-report--overview");
+  const picker = card.getByLabel("Choose report date");
+  const day = shiftDay(await picker.inputValue(), -2);
+  await picker.fill(day);
+  await setReportingPreset(page, "30 days");
+  const period = page.getByRole("button", { name: /^Site standing date range:/ });
+  await expect(period).toHaveText(/^Last 30 days/);
+  const periodLabel = await period.innerText();
+  const dashboard = page.url();
+
+  for (const [link, status, exit] of [
+    [/^View attendance$/, null, "Close"],
+    [/^Employees present:/, "Present", "Back to Dashboard"],
+    [/^Employees absent:/, "Absent", "Close"],
+  ] as const) {
+    const shortcut = card.getByRole("link", { name: link });
+    await shortcut.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 120));
+    const scroll = await page.evaluate(() => window.scrollY);
+    expect(scroll).toBeGreaterThan(0);
+    await shortcut.click();
+    await expect(page.locator(".attendance-day-view h2")).toHaveText(displayDate(day));
+    if (status) await expect(page.locator(".attendance-employee-filter")).toContainText(`Attendance: ${status}`);
+    if (status === "Absent") await page.getByRole("button", { name: "Show full attendance" }).click();
+    await page.getByRole("button", { name: exit, exact: true }).click();
+    await expect(page).toHaveURL(dashboard);
+    await expect(site).toHaveValue(siteId);
+    await expect(picker).toHaveValue(day);
+    await expect(period).toHaveText(periodLabel);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scroll);
+  }
+
+  await page.goto("/attendance");
+  await setReportingPreset(page, "7 days");
+  const row = page.locator(".attendance-days-table tbody tr").filter({ hasText: displayDate(day) });
+  await expect(row).toBeVisible();
+  await row.getByRole("button", { name: "View record" }).click();
+  await expect(page.getByRole("button", { name: "Back to records" })).toBeVisible();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page).toHaveURL(/\/attendance$/);
+  await expect(row).toBeVisible();
+});
 
 async function verifyFilteredAttendanceAlignment(page: Page, status: "Present" | "Absent", info: TestInfo) {
   const card = page.locator(".attendance-day-view");

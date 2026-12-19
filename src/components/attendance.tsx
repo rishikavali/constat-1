@@ -28,7 +28,7 @@ import { RecordViewActions } from "./record-view-actions";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
 import { useReportEntryLink } from "./report-entry-link";
-import { replaceRegisterQuery, useRegisterNavigation } from "./register-navigation";
+import { replaceRegisterQuery, useAttendanceDashboardReturn, useRegisterNavigation } from "./register-navigation";
 import { reportLinkedDate } from "@/lib/daily-report-navigation";
 type AttendanceTablePerson = Pick<AttendancePerson, "id" | "name" | "designation" | "employeeType"> & { unavailable?: boolean };
 
@@ -75,9 +75,12 @@ export function AttendancePage({ projectId }: { projectId: string }) {
   const searchParams = useSearchParams();
   const employeeId = searchParams.get("employeeId") ?? "";
   const request = useReportEntryLink(projectId);
-  const { search, setSearch, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId, "viewDate", ["attendanceStatus"]);
+  const { search, setSearch, detailId, openDetail, closeDetail, scope } = useRegisterNavigation(projectId, "viewDate", ["attendanceStatus", "reportReturn"]);
+  const linkedDay = !employeeId && detailId && detailId === reportLinkedDate(searchParams, projectId) ? detailId : null;
+  const backToDashboard = useAttendanceDashboardReturn(projectId, searchParams.get("reportReturn") === "dashboard" ? linkedDay : null);
+  const closeDay = backToDashboard ?? closeDetail;
   const requestedStatus = searchParams.get("attendanceStatus");
-  const attendanceStatus = !employeeId && detailId && detailId === reportLinkedDate(searchParams, projectId) &&
+  const attendanceStatus = linkedDay &&
     (requestedStatus === "Present" || requestedStatus === "Absent") ? requestedStatus : null;
   const [inspecting, setInspecting] = useState<{ person: AttendanceTablePerson; date: string } | null>(null);
   const [markDate, setDate] = useState(request.date ?? businessDay());
@@ -135,7 +138,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
         title="Daily Attendance"
         description="Review and mark attendance for your site team."
         action={mode === "view" ? <div className="attendance-page-actions">
-          <Button variant="secondary" onClick={closeDetail}><ArrowLeft size={16} />Back to records</Button>
+          <Button variant="secondary" onClick={closeDay}><ArrowLeft size={16} />{backToDashboard ? "Back to Dashboard" : "Back to records"}</Button>
         </div> : undefined}
       />}
       {employeeId && <div className="attendance-employee-filter">
@@ -148,7 +151,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
           }}>Clear filter</Link>
       </div>}
       {detailId && !selectedDay && !rosterLoading && <p className="info-note" role="status">
-        This attendance record is unavailable. <button className="text-link" type="button" onClick={closeDetail}>Dismiss</button>
+        This attendance record is unavailable. <button className="text-link" type="button" onClick={closeDay}>Dismiss</button>
       </p>}
       <div hidden={mode !== "list"}>
         <Table
@@ -186,7 +189,7 @@ export function AttendancePage({ projectId }: { projectId: string }) {
           entries={attendanceStatus ? selected.filter(entry => entry.status === attendanceStatus) : selected} people={people}
           rosterKnown={!attendanceStatus && fullRoster && date === businessDay()} statusFilter={attendanceStatus}
           onView={attendanceStatus ? person => setInspecting({ person, date }) : undefined} />
-        <RecordViewActions record={{ date }} onClose={closeDetail}
+        <RecordViewActions record={{ date }} onClose={closeDay}
           onEdit={canEdit ? () => openMark(date) : undefined} />
       </>)}
       {mode === "view" && attendanceStatus && inspecting?.date === date && <IndividualAttendanceRecord
