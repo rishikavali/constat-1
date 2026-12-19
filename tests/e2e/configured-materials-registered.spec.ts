@@ -2,6 +2,87 @@ import { expect, test } from "@playwright/test";
 import { reportingDateTrigger, setReportingPreset } from "./helpers";
 import { createLocalOwnerFixture, seedLocalLegacyStartDate } from "./local-owner-fixture";
 
+test("Material Log starts empty and records two user-added materials with their own units", async ({ page }) => {
+  const { admin, organizationId, ownerId, siteId } = await createLocalOwnerFixture(page, "Material Log QA", undefined, false);
+  await page.goto("/materials");
+  const filter = page.getByRole("combobox", { name: "Filter material" });
+  const add = page.getByRole("button", { name: "Add Material Transaction", exact: true });
+  const dialog = page.getByRole("dialog");
+  const rows = page.locator(".material-record-table tbody tr");
+  await expect(page.getByRole("heading", { name: "No materials configured" })).toBeVisible();
+  await expect(add).toHaveCount(0);
+  await expect(filter).toHaveCount(0);
+
+  const materials = [
+    { name: "25mm Steel", unit: "rods", quantity: "60" },
+    { name: "Mortar mix", unit: "bags", quantity: "10.25" },
+  ];
+  for (const [index, { name, unit }] of materials.entries()) {
+    if (index > 0) await page.goto("/tracking-groups/Materials");
+    await page.getByRole("button", { name: "Add material", exact: true }).click();
+    await dialog.getByRole("textbox", { name: /Material name/ }).fill(name);
+    await dialog.getByRole("combobox").click();
+    await dialog.getByRole("listbox").getByRole("option", { name: unit === "rods" ? "Add custom unit…" : unit, exact: true }).click();
+    if (unit === "rods") await dialog.getByRole("textbox", { name: /Custom unit/ }).fill(unit);
+    await dialog.getByRole("button", { name: "Add material", exact: true }).click();
+    await expect(dialog).toBeHidden();
+  }
+
+  await page.goto("/materials?period=All+time");
+  await expect(filter.locator("option")).toHaveText(["All materials", "25mm Steel", "Mortar mix"]);
+  for (const { name, unit, quantity } of materials) {
+    await add.first().click();
+    const picker = dialog.getByRole("combobox", { name: /^Material/ });
+    await expect(picker.locator("option")).toHaveText(["Choose a material", "25mm Steel", "Mortar mix"]);
+    await picker.click();
+    await dialog.getByRole("listbox").getByRole("option", { name, exact: true }).click();
+    await expect(dialog.getByRole("heading", { name: `Add ${name}` })).toBeVisible();
+    await dialog.getByLabel(`Quantity (${unit})`).fill(quantity);
+    await dialog.getByLabel("Supplier").fill(`Source for ${name}`);
+    await dialog.getByRole("button", { name: "Save record" }).click();
+    await expect(dialog).toBeHidden();
+    const row = rows.filter({ hasText: name });
+    await expect(row).toContainText("Received");
+    await expect(row.getByRole("cell", { name: quantity, exact: true })).toBeVisible();
+    await expect(row.getByRole("cell", { name: unit, exact: true })).toBeVisible();
+  }
+  await page.reload();
+  await expect(rows).toHaveCount(2);
+  await filter.selectOption({ label: "25mm Steel" });
+  await expect(rows).toHaveCount(1);
+  await rows.getByRole("button", { name: /View 25mm Steel/ }).click();
+  await expect(dialog).toContainText("Source for 25mm Steel");
+  await expect(dialog.locator(".material-record-quantity")).toContainText(/60\s*rods/);
+  await dialog.getByRole("button", { name: "Edit record" }).click();
+  await dialog.getByLabel("Quantity (rods)").fill("61");
+  await dialog.getByRole("button", { name: "Save record" }).click();
+  await expect(rows).toContainText("61");
+  await filter.selectOption({ label: "All materials" });
+  await expect(rows).toHaveCount(2);
+  await page.goto("/inventory");
+  const inventory = page.locator("main tbody tr");
+  await expect(inventory).toHaveCount(2);
+  await expect(inventory.filter({ hasText: "25mm Steel" }).getByRole("cell").nth(3)).toHaveText("61");
+  await expect(inventory.filter({ hasText: "Mortar mix" }).getByRole("cell").nth(3)).toHaveText("10.25");
+
+  // Before a new site has a verified start date its setup must still be reachable.
+  const other = await admin.from("projects").insert({
+    organization_id: organizationId, name: "Empty log", site_name: "Empty log", location: "Local",
+    requires_payment: false, created_by: ownerId,
+  }).select("id, start_date").single();
+  expect(other.error).toBeNull();
+  expect(other.data?.start_date).toBeNull();
+  await page.goto("/materials");
+  const site = page.getByRole("combobox", { name: "Current project" });
+  await site.selectOption(other.data!.id);
+  await expect(page.getByRole("heading", { name: "No materials configured" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add material", exact: true })).toBeVisible();
+  await expect(rows).toHaveCount(0);
+  await expect(add).toHaveCount(0);
+  await site.selectOption(siteId);
+  await expect(rows).toHaveCount(2);
+});
+
 test("a new site adds its first material during setup and shows it in both inventories", async ({ page }, info) => {
   const { admin, organizationId, ownerId, siteId } = await createLocalOwnerFixture(page, "Configured materials QA", undefined, false);
   const project = await admin.from("projects").select("legacy_material_defaults").eq("id", siteId).single();

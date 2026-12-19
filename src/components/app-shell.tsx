@@ -39,6 +39,7 @@ import { RegisterActivityBackLink } from "./dashboard-register-activity";
 import { OnSitePage } from "./on-site-page";
 import { DashboardTotalsPage } from "./dashboard-totals-page";
 import { RecordsPage } from "./records";
+import { MaterialLogPage } from "./material-log";
 import { EmployeesPage } from "./employees";
 import { AttendancePage } from "./attendance";
 import { DataManagement } from "./management";
@@ -605,8 +606,8 @@ export function AppShell() {
           : <OperationsModule module="concrete" {...props} />}
       </CloudDomainGate>
     ) : pathname === "/materials" ? (
-      <CloudDomainGate domains={["materials"]}>
-        <RecordsPage kind="transactions" {...props} />
+      <CloudDomainGate domains={["materials", "customTracking"]}>
+        <MaterialLogPage key={projectId} {...props} />
       </CloudDomainGate>
     ) : (
       <Empty
@@ -637,7 +638,9 @@ export function AppShell() {
   // Overview headers remain available while their period boundary loads. Their
   // summary sections gate themselves so no provisional dates reach statistics.
   const overviewPage = pathname === "/dashboard" || pathname.startsWith("/tracking-groups/");
-  const reportingContent = !overviewPage && pathname !== "/stores" ? <ReportingPeriodGate>{content}</ReportingPeriodGate> : content;
+  // Material setup, like the Stores item list, does not need a reporting period.
+  const reportingContent = !overviewPage && pathname !== "/stores" && pathname !== "/materials"
+    ? <ReportingPeriodGate>{content}</ReportingPeriodGate> : content;
   const periodContent = reportingPage ? <Suspense fallback={<p className="hint" role="status">Opening records…</p>}>
     <LinkedReportingPeriodProvider>
       {!overviewPage && canViewSummaries && <RegisterActivityBackLink projectId={projectId} />}

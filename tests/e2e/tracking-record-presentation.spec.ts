@@ -62,6 +62,46 @@ test("built-in material stock follows the register view grant", async ({ page })
   await expect(stock).toHaveCount(0);
 });
 
+test("Material Log scopes its rows, detail links and picker to separate view and edit grants", async ({ page }) => {
+  await login(page, "siteemployee");
+  const hiddenId = await page.evaluate(() => {
+    const key = "constat.accounts.v1";
+    const accounts: AuthDatabase = JSON.parse(localStorage.getItem(key)!);
+    const member = accounts.memberships.find(row => row.userId === "user-demo-employee")!;
+    member.trackingViewMetricIds = ["steel", "cement"];
+    member.trackingMetricIds = ["steel"];
+    localStorage.setItem(key, JSON.stringify(accounts));
+    const db: Database = JSON.parse(localStorage.getItem("constat.database.v1")!);
+    return db.transactions.find(row => row.material === "Fine Aggregate")!.id;
+  });
+  await page.goto(`/materials?period=All+time&entry=${hiddenId}`);
+  const dialog = page.getByRole("dialog");
+  await expect(page.getByText("This record is unavailable.", { exact: false })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "Dismiss", exact: true }).click();
+  const filter = page.getByRole("combobox", { name: "Filter material" });
+  await expect(filter.locator("option")).toHaveText(["All materials", "Steel", "Cement"]);
+  const rows = page.locator(".material-record-table tbody tr");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.filter({ hasText: "Aggregate" })).toHaveCount(0);
+  await rows.filter({ hasText: "Cement" }).first().getByRole("button", { name: /^View / }).click();
+  await expect(dialog).toContainText("Cement");
+  await expect(dialog.getByRole("button", { name: /Edit record|Delete record/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Add Material Transaction" }).click();
+  await expect(dialog.getByRole("combobox").locator("option")).toHaveText(["Choose a material", "Steel"]);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await page.evaluate(() => {
+    const key = "constat.accounts.v1";
+    const accounts: AuthDatabase = JSON.parse(localStorage.getItem(key)!);
+    accounts.memberships.find(row => row.userId === "user-demo-employee")!.trackingMetricIds = [];
+    localStorage.setItem(key, JSON.stringify(accounts));
+  });
+  await page.reload();
+  await expect(rows).toHaveCount(4);
+  await expect(page.getByRole("button", { name: /Add Material Transaction|Add material/i })).toHaveCount(0);
+});
+
 test("material registers show both transaction types and number paginated results", async ({ page }) => {
   await demo(page);
   await page.evaluate(() => {
@@ -234,6 +274,23 @@ test("configured material history keeps units separate and hides receipt fields 
   await expect(dialog.getByRole("textbox", { name: "Supplier" })).toHaveCount(0);
   await expect(dialog.getByRole("textbox", { name: "Vehicle number" })).toHaveCount(0);
   await expect(dialog.getByRole("textbox", { name: "Notes" })).toBeVisible();
+
+  await page.goto("/materials?period=All+time&material=Cement");
+  const rows = page.locator(".material-record-table tbody tr");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.filter({ hasText: "Binder stock" })).toHaveCount(4);
+  await expect(rows.filter({ hasText: "bags" })).toHaveCount(3);
+  await expect(rows.filter({ hasText: "kg" })).toHaveCount(1);
+  await rows.filter({ hasText: "Consumed" }).getByRole("button").click();
+  await expect(dialog.locator(".material-record-quantity")).toContainText("bags");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await rows.filter({ hasText: "kg" }).getByRole("button").click();
+  await expect(dialog.locator(".material-record-quantity")).toContainText(/10\s*kg/);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Add Material Transaction" }).click();
+  await dialog.getByRole("combobox", { name: /^Material/ }).selectOption({ label: "Binder stock" });
+  await expect(dialog.getByLabel("Quantity (kg)")).toBeVisible();
 });
 
 test("material forms retain Received and Consumed fields with compact desktop rows", async ({ page }) => {

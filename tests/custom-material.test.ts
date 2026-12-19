@@ -3,6 +3,7 @@ import { createSeed } from "@/lib/seed";
 import { Repository } from "@/lib/repository";
 import { customMetricSnapshot, type CustomTrackingDefinition, type CustomTrackingEntry } from "@/lib/custom-tracking";
 import { customMaterialStock, isCustomMaterial, siteMaterials } from "@/lib/custom-material";
+import { materialLogRows } from "@/lib/material-log";
 import { siteTrackingWorkspace } from "@/lib/tracking-workspace";
 import { siteMaterialInventory } from "@/lib/versioned-tracking";
 import { siteSetupProgress } from "@/lib/site-setup";
@@ -30,6 +31,29 @@ const entry = (id: string, type: string, quantity: string, date: string): Custom
 });
 
 describe("site-created material tracking", () => {
+  it("combines only visible material history with original units, excluding archived and projected duplicates", () => {
+    const db = createSeed("");
+    const metric = `custom:${material.id}`;
+    db.trackingWorkspaces.push({ ...siteTrackingWorkspace(db, site), customItems: [{ definitionId: material.id, group: "Materials" }] });
+    db.customTrackingDefinitions.push({ ...material, name: "25mm Steel", parameters: material.parameters!.map(field =>
+      field.id === "quantity" ? { ...field, unit: "rods" } : field) });
+    db.customTrackingEntries.push(
+      entry("old", "Received", "12", "2026-11-11"),
+      { ...entry("archived", "Consumed", "1", "2026-11-13"), archivedAt: stamp },
+      { ...entry("foreign", "Received", "19", "2026-11-14"), projectId: "another-site" },
+    );
+    const steel = db.transactions.find(row => row.material === "Steel")!;
+    db.transactions.push({ ...steel, id: "projected", versionedEntryId: "projected" });
+    const log = (ids: string[]) => materialLogRows(db, site, siteMaterials(db, site, ids, { includeInactive: true }));
+    expect(log(["steel", metric])).toHaveLength(3);
+    expect(log(["steel"]).every(row => row.material.item.id === "steel")).toBe(true);
+    expect(log([metric])).toMatchObject([{ id: "old", unit: "running ft", material: { item: { label: "25mm Steel" } } }]);
+    db.customTrackingDefinitions.find(row => row.id === material.id)!.status = "Inactive";
+    expect(siteMaterials(db, site, [metric])).toEqual([]);
+    expect(log([metric])).toMatchObject([{ id: "old", unit: "running ft" }]);
+    expect(log([])).toEqual([]);
+  });
+
   it("requires an active material for new sites with Materials enabled and respects grants and saved units", () => {
     const db = createSeed("");
     const fresh = "new-site";

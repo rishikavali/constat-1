@@ -529,8 +529,9 @@ export function TrackingEntryGate({
   const { db, selection, trackingMetricIds, trackingViewMetricIds, canViewSummaries } = useStore();
   const viewIds = trackingViewMetricIds ?? trackingMetricIds;
   const inherited = useContext(SiteReadOnlyContext);
-  const metric = pathTrackingMetric(path);
-  const unconfiguredMaterial = metric !== null && (isLegacyMaterial(metric) || metric === "materials") &&
+  // Material Log checks each visible register's own grants, including on sites without legacy defaults.
+  const metric = path === "/materials" ? null : pathTrackingMetric(path);
+  const unconfiguredMaterial = metric !== null && isLegacyMaterial(metric) &&
     !siteUsesLegacyMaterials(db, selection.projectId);
   const storePage = path === "/stores";
   const workSheet = path === "/work-log";

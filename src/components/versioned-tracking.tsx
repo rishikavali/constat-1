@@ -253,19 +253,7 @@ export function VersionedTrackingPage({
           className={isMaterialMetric(id) ? "material-detail-modal" : undefined}
           onClose={closeRecord}
         >
-          {isMaterialMetric(id) ? <MaterialRecordDetails
-            date={view.values.date || view.date}
-            type={view.values.type ?? ""}
-            quantity={view.values.quantity ?? ""}
-            unit={view.definition.parameters.find((field) => field.id === "quantity")?.unit ?? ""}
-            supplier={view.values.supplier}
-            reference={view.values.reference}
-            notes={view.values.notes}
-            additional={view.definition.parameters.filter((field) => !["date", "type", "quantity", "supplier", "reference", "notes"].includes(field.id) && view.values[field.id]?.trim()).map((field) => ({
-              label: field.name,
-              value: defaultTrackingValue(view.values[field.id], field.dataType, field.unit ?? ""),
-            }))}
-          /> : <dl className="details">
+          {isMaterialMetric(id) ? <VersionedMaterialDetails entry={view} /> : <dl className="details">
             {id === "diesel" && <>
               <div><dt>Machine</dt><dd><strong>{machineFor(view)?.name || "Historical machine"}</strong></dd></div>
               <div><dt>{machineTypeField.title}</dt><dd>{machineRegisterValue(machineFor(view), "type")}</dd></div>
@@ -303,6 +291,16 @@ export function VersionedTrackingPage({
     </div>
   );
 }
+export function VersionedMaterialDetails({ entry }: { entry: VersionedTrackingEntry }) {
+  const { values, definition } = entry;
+  return <MaterialRecordDetails date={values.date || entry.date} type={values.type ?? ""} quantity={values.quantity ?? ""}
+    unit={definition.parameters.find(field => field.id === "quantity")?.unit ?? ""}
+    supplier={values.supplier} reference={values.reference} notes={values.notes}
+    additional={definition.parameters.filter(field =>
+      !["date", "type", "quantity", "supplier", "reference", "notes"].includes(field.id) && values[field.id]?.trim())
+      .map(field => ({ label: field.name, value: defaultTrackingValue(values[field.id], field.dataType, field.unit ?? "") }))} />;
+}
+
 export function VersionedEntryForm({
   id,
   projectId,

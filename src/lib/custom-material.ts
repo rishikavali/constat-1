@@ -16,13 +16,14 @@ export function isCustomMaterial(db: Database, definition: CustomTrackingDefinit
     fields.some(field => field.id === "notes" && field.dataType === "text");
 }
 
-type SiteMaterial = {
+export type SiteMaterial = {
   item: ReturnType<typeof workspaceTrackingItems>[number];
   unit: string;
 } & ({ legacyId: typeof legacyMaterialIds[number]; definition?: never } |
   { definition: CustomTrackingDefinition; legacyId?: never });
 
-export function siteMaterials(db: Database, projectId: string, viewIds: readonly string[] | null): SiteMaterial[] {
+export function siteMaterials(db: Database, projectId: string, viewIds: readonly string[] | null,
+  options: { includeInactive?: boolean } = {}): SiteMaterial[] {
   const definitions = new Map(db.customTrackingDefinitions.filter(row => row.projectId === projectId).map(row => [`custom:${row.id}`, row]));
   return permittedTrackingItems(workspaceTrackingItems(db, projectId), viewIds).flatMap((item): SiteMaterial[] => {
     if (item.group !== "Materials") return [];
@@ -34,7 +35,7 @@ export function siteMaterials(db: Database, projectId: string, viewIds: readonly
     }
     const definition = definitions.get(item.id);
     const quantity = definition?.parameters?.find(field => field.id === "quantity" && field.dataType === "number");
-    return definition?.status === "Active" && quantity && isCustomMaterial(db, definition)
+    return definition && (definition.status === "Active" || options.includeInactive) && quantity && isCustomMaterial(db, definition)
       ? [{ item, unit: quantity.unit, definition }] : [];
   });
 }

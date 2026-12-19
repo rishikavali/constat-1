@@ -104,6 +104,7 @@ test("material create, edit, negative-stock validation, delete and inventory", a
   await page
     .getByRole("button", { name: "Add Material Transaction", exact: true })
     .click();
+  await page.getByRole("dialog").getByLabel("Material", { exact: false }).selectOption("Steel");
   await page
     .getByRole("dialog")
     .getByLabel("Transaction type")

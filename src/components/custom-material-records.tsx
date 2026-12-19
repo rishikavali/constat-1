@@ -63,20 +63,26 @@ export function CustomMaterialRecordsPage({ definition }: { definition: CustomTr
       entry={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     {view && <Modal open title={`${view.definition?.name ?? definition.name} entry`} description="Saved material details."
       className="material-detail-modal" onClose={() => setView(null)}>
-      <MaterialRecordDetails date={view.date} type={entryParameterValues(view).type ?? ""}
-        quantity={entryParameterValues(view).quantity ?? ""} unit={materialEntryUnit(view, definition)}
-        supplier={entryParameterValues(view).supplier} reference={entryParameterValues(view).reference}
-        notes={entryParameterValues(view).notes}
-        additional={(view.definition?.parameters ?? definition.parameters ?? [])
-          .filter(field => !["type", "quantity", "supplier", "reference", "notes"].includes(field.id) && entryParameterValues(view)[field.id]?.trim())
-          .map(field => ({ label: recordedFieldLabel(field), value: entryParameterValues(view)[field.id] }))} />
+      <CustomMaterialDetails entry={view} definition={definition} />
       <RecordViewActions record={view} onClose={() => setView(null)}
         onEdit={writable ? () => { setEditing(view); setView(null); } : undefined} />
     </Modal>}
   </>;
 }
 
-function CustomMaterialEntryForm({ definition, entry, onClose }: {
+export function CustomMaterialDetails({ entry, definition }: {
+  entry: CustomTrackingEntry; definition: CustomTrackingDefinition;
+}) {
+  const values = entryParameterValues(entry);
+  return <MaterialRecordDetails date={entry.date} type={values.type ?? ""}
+    quantity={values.quantity ?? ""} unit={materialEntryUnit(entry, definition)}
+    supplier={values.supplier} reference={values.reference} notes={values.notes}
+    additional={(entry.definition?.parameters ?? definition.parameters ?? [])
+      .filter(field => !["type", "quantity", "supplier", "reference", "notes"].includes(field.id) && values[field.id]?.trim())
+      .map(field => ({ label: recordedFieldLabel(field), value: values[field.id] }))} />;
+}
+
+export function CustomMaterialEntryForm({ definition, entry, onClose }: {
   definition: CustomTrackingDefinition; entry?: CustomTrackingEntry; onClose: () => void;
 }) {
   const { db, saveOperationalRecord } = useStore();

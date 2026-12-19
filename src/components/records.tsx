@@ -12,7 +12,6 @@ import {
   TechnicalEmployee,
   LabourAttendance,
   MaterialTransaction,
-  materials,
   units,
   employeeTypeOf,
   type MaterialType,
@@ -105,6 +104,9 @@ export function RecordDetails({
   if ("material" in row) {
     const materialRow = row as MaterialTransaction;
     const savedDefinition = display ? recordDefinition(materialRow, display.config) : undefined;
+    const unit = materialRow.trackingDefinition
+      ? savedDefinition?.parameters.find(field => field.id === "quantity")?.unit ?? units[materialRow.material]
+      : units[materialRow.material];
     const parameters = savedDefinition ? defaultExtraParameters(savedDefinition) : [];
     const byId = new Map(parameters.map((field) => [field.id, field]));
     const additional = [
@@ -116,7 +118,7 @@ export function RecordDetails({
       }),
     ];
     return <RecordDefinitionBoundary record={materialRow}><Modal open onClose={onClose} title={`${materialRow.material} entry`} description="Saved material details." className="material-detail-modal">
-      <MaterialRecordDetails date={materialRow.date} type={materialRow.type} quantity={materialRow.quantity} unit={savedDefinition?.parameters.find((field) => field.id === "quantity")?.unit || units[materialRow.material]}
+      <MaterialRecordDetails date={materialRow.date} type={materialRow.type} quantity={materialRow.quantity} unit={unit}
         supplier={materialRow.supplier} reference={materialRow.reference} notes={materialRow.notes} additional={additional} />
       {actions}
     </Modal></RecordDefinitionBoundary>;
@@ -193,11 +195,6 @@ export function RecordsPage({
   useEffect(() => { if ((kind === "diesel" || kind === "machines") && !searchParams.get("period") && period.preset === "Today") setPeriod({ preset: "All time" }); }, [kind, period.preset, searchParams, setPeriod]);
   const machine = kind === "diesel" ? searchParams.get("machineId") ?? "" : "";
   const clearMachine = () => replaceRegisterQuery(params => params.delete("machineId"));
-  const material = kind === "transactions" && !materialType ? searchParams.get("material") ?? "" : "";
-  const setMaterial = (next: string) => replaceRegisterQuery(params => {
-    if (next) params.set("material", next);
-    else params.delete("material");
-  });
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [title, description, singular] = materialType
     ? [
@@ -230,7 +227,7 @@ export function RecordsPage({
   const closeRecord = labourViewDate ? () => replaceRegisterQuery(params => params.delete("viewDate")) : closeDetail;
   const view = scopedRows.find(row => (detailId ? row.id === detailId : labourViewDate && "date" in row && row.date === labourViewDate) &&
     (!minimumDate || !("date" in row) || row.date >= minimumDate));
-  const filters = `${search}:${from}:${to}:${machine}:${area}:${material}`;
+  const filters = `${search}:${from}:${to}:${machine}:${area}`;
   const periodRows = scopedRows.filter((r) => kind === "machines"
     ? machineAddedInRange(r.createdAt, from, to)
     : !("date" in r) || inRange(r.date, from, to));
@@ -258,7 +255,6 @@ export function RecordsPage({
           .some(value => value?.toLowerCase().includes(search.toLowerCase()))),
     )
     .filter((r) => !machine || ("machineId" in r && r.machineId === machine))
-    .filter((r) => !material || ("material" in r && r.material === material))
     .sort((a, b) => {
       const byDate = ("date" in b ? b.date : b.createdAt).localeCompare("date" in a ? a.date : a.createdAt);
       return byDate || (kind === "diesel" ? b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id) : 0);
@@ -337,8 +333,7 @@ export function RecordsPage({
         search={<SearchInput value={search} onChange={setSearch}
           placeholder={kind === "diesel" || kind === "labour" ? "Search records…" : `Search ${title.toLowerCase()}…`} />}
         action={addAction}
-        searchAside={kind === "transactions" && <>
-        {steelOnly && (
+        searchAside={steelOnly && (
           <SmartSelect
             aria-label="Filter consumption area"
             value={area}
@@ -349,20 +344,7 @@ export function RecordsPage({
               <option key={a}>{a}</option>
             ))}
           </SmartSelect>
-        )}
-        {!steelOnly && !materialType && (
-          <SmartSelect
-            aria-label="Filter material"
-            value={material}
-            onChange={(e) => setMaterial(e.target.value)}
-          >
-            <option value="">All materials</option>
-            {materials.map((m) => (
-              <option key={m}>{m}</option>
-            ))}
-          </SmartSelect>
-        )}
-        </>} />
+        )} />
       {steelOnly && <ConsumptionSummary projectId={projectId} from={from} to={to} area={area} />}
       {kind === "diesel" && machine && <div className="machinery-register-filter" role="status">
         <span>Machine: <strong>{machineFor(machine)?.name || (scopedRows.some(row => "machineId" in row && row.machineId === machine)
@@ -387,7 +369,7 @@ export function RecordsPage({
           totalCount: viewableRecordCount(scopedRows, minimumDate),
           periodCount: periodRows.length,
           history: { scope, filters },
-          onClear: () => { setSearch(""); setArea(""); if (machine) clearMachine(); if (material) setMaterial(""); },
+          onClear: () => { setSearch(""); setArea(""); if (machine) clearMachine(); },
           onChangePeriod: openReportingPeriodSelector,
         }}
         columns={columns}
