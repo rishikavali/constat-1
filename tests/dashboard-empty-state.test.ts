@@ -171,6 +171,23 @@ describe("dashboard record-aware empty states", () => {
     expect(html).not.toContain('role="tablist"');
     expect(text(html)).toContain("Site standing");
   });
+  it("shows the applied Site standing dates once when the site starts partway through the selection", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2027-01-03T06:30:00Z"));
+      store.db.projects[0].startDate = "2026-12-31";
+      const trigger = () => text(render().match(/<button [^>]*aria-label="Site standing date range:[^>]*>(.*?)<\/button>/)?.[1] ?? "");
+      standingSelection = JSON.stringify({ preset: "7 days" });
+      expect(trigger()).toBe("Last 7 days · 31 Dec 2026 – 3 Jan 2027");
+      standingSelection = JSON.stringify({ preset: "Custom", from: "2026-12-20", to: "2027-01-02" });
+      expect(trigger()).toBe("31 Dec 2026 – 2 Jan 2027");
+      store.db.projects[0].startDate = "2027-01-03";
+      standingSelection = JSON.stringify({ preset: "30 days" });
+      expect(trigger()).toBe("Last 30 days · 3 Jan 2027");
+      standingSelection = null;
+      expect(trigger()).toBe("All time");
+    } finally { vi.useRealTimers(); }
+  });
   it("uses a saved creation date for an older demo site without a start date", () => {
     standingSelection = null;
     store.db.projects[0].startDate = "";

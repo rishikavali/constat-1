@@ -2604,6 +2604,14 @@ button.daily-report-text-link { padding: 0; border: 0; background: none; }
 .dashboard-standing-filter-trigger[data-state="open"] { border-color: var(--border-strong); }
 .dashboard-standing-filter-trigger:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .dashboard-standing-filter-trigger > svg { flex: 0 0 auto; }
+@media (max-width: 700px) {
+  .app-shell main .dashboard-standing-header:has(.dashboard-standing-dates) > .page-heading {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+  }
+  .dashboard-standing-header.register-header .register-date-control:has(.dashboard-standing-dates) {
+    width: auto; max-width: 100%; margin-inline-start: 0;
+  }
+}
 .dashboard-standing-range-menu { z-index: 100; width: min(250px, calc(100vw - 16px)); padding: 6px; border: 1px solid var(--dashboard-line); border-radius: 10px; background: var(--surface); color: var(--foreground); box-shadow: 0 8px 22px #0002; }
 .dashboard-standing-range-option { display: flex; align-items: center; justify-content: space-between; min-height: 39px; padding: 7px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; outline: 0; }
 .dashboard-standing-range-option[data-highlighted] { background: var(--surface-pale); }

@@ -1,6 +1,44 @@
 import { expect, test } from "@playwright/test";
 import { displayDate, shiftDay, today } from "../../src/lib/format";
 
+test("Site standing labels its applied dates independently of the On site day", async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date("2026-12-19T06:30:00Z"));
+  await page.goto("/demo-login");
+  await page.getByRole("button", { name: "Explore as Super Admin" }).click();
+  const header = page.locator(".dashboard-standing-header");
+  const standing = header.getByRole("button", { name: /^Site standing date range:/ });
+  const onSite = page.locator(".dashboard-daily-report");
+  const drillDown = page.locator(".dashboard-standing-results").getByRole("link", { name: "Employees present" });
+  await expect(standing).toHaveText("All time");
+  for (const [preset, from, dates] of [
+    ["7 days", "2026-12-13", "13–19 Dec 2026"],
+    ["30 days", "2026-11-20", "20 Nov – 19 Dec 2026"],
+  ]) {
+    await standing.click();
+    await page.getByRole("menuitem", { name: preset, exact: true }).click();
+    await expect(standing).toHaveText(`Last ${preset} · ${dates}`);
+    const link = await drillDown.getAttribute("href");
+    const params = new URL(link!, page.url()).searchParams;
+    expect(params.get("rangeFrom")).toBe(from);
+    expect(params.get("rangeTo")).toBe("2026-12-19");
+    await onSite.getByRole("button", { name: "Previous day" }).click();
+    await expect(onSite.getByLabel("Choose report date")).toHaveValue(preset === "7 days" ? "2026-12-18" : "2026-12-17");
+    await expect(standing).toHaveText(`Last ${preset} · ${dates}`);
+    await expect(drillDown).toHaveAttribute("href", link!);
+    for (const width of [1440, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await header.evaluate(el => {
+        const title = el.querySelector("h1")!.getBoundingClientRect();
+        const trigger = el.querySelector("button")!;
+        const box = trigger.getBoundingClientRect();
+        return (box.left >= title.right || box.top >= title.bottom) && trigger.scrollWidth <= trigger.clientWidth &&
+          box.right <= el.getBoundingClientRect().right + 1 && el.scrollWidth <= el.clientWidth;
+      })).toBe(true);
+      await header.screenshot({ path: info.outputPath(`standing-${preset.split(" ")[0]}-${width}.png`) });
+    }
+  }
+});
+
 test("Dashboard keeps its date controls aligned and independent in both themes", async ({ page }, info) => {
   await page.goto("/demo-login");
   await page.getByRole("button", { name: "Explore as Super Admin" }).click();
@@ -67,7 +105,7 @@ test("Dashboard keeps its date controls aligned and independent in both themes",
   await pickRange(longDate, longRangeEnd);
   await expect(dailyDate).toHaveValue(current);
   const appliedRange = `${displayDate(longDate)} – ${displayDate(longRangeEnd)}`;
-  await expect(standing).toContainText(appliedRange);
+  await expect(standing).toHaveText(appliedRange);
   await dailyDate.fill(longDate);
   await expect(dailyDate).toHaveValue(longDate);
   await expect(heading).toHaveText("On site");
@@ -143,6 +181,7 @@ test("Dashboard keeps its date controls aligned and independent in both themes",
 
   await standing.click();
   await page.getByRole("menuitem", { name: "All time", exact: true }).click();
+  await expect(standing).toHaveText("All time");
   await expect(dashboard.getByRole("heading", { name: "Total work done", exact: true })).toBeVisible();
   await expect(work.getByRole("cell", { name: "39.5", exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });

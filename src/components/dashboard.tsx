@@ -86,7 +86,7 @@ function DashboardOverview({ projectId, options, visibleTotalIds }: {
     <div className="dashboard-overview" id="site-standing">
       <header className="register-header dashboard-standing-header">
         <PageHeading title="Site standing" hideIcon action={reporting.ready &&
-          <div className="register-date-control"><DashboardStandingDateRange /></div>} />
+          <div className="register-date-control"><DashboardStandingDateRange showAppliedDates /></div>} />
       </header>
       <ReportingPeriodGate><DashboardStandingResults projectId={projectId} options={options} visibleTotalIds={visibleTotalIds} /></ReportingPeriodGate>
     </div>

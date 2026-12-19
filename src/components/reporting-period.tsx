@@ -137,26 +137,32 @@ function compactAppliedRange(from: string, to: string) {
   return `${start} – ${displayDate(to)}`;
 }
 
-export function ReportingDateRange({ label, includeToday = true, selection }: {
+export function ReportingDateRange({ label, includeToday = true, selection, showAppliedDates = false }: {
   label?: string;
   includeToday?: boolean;
   selection?: Pick<ReportingContextValue, "period" | "setPeriod">;
+  showAppliedDates?: boolean;
 } = {}) {
   const shared = useReportingPeriod();
   const period = selection ? {
     ...shared, ...selection, ...reportingRange(selection.period, shared.now, shared.minimumDate),
   } : shared;
   const selected = selectedReportingRange(period.period, period);
-  const isCustom = period.period.preset === "Custom";
+  const { preset } = period.period;
+  const isCustom = preset === "Custom";
+  // Keep the original selection for editing, even if the site start clips the totals.
+  const { from, to } = showAppliedDates && !period.outsideBoundary ? period : selected;
   const [initialRange, setInitialRange] = useState<{ from: string; to: string } | null>(null);
   const openingCustom = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const name = label ? `${label} date range` : "Date range";
-  const fullRange = selected.from && selected.to
-    ? selected.from === selected.to ? displayDate(selected.from) : `${displayDate(selected.from)} – ${displayDate(selected.to)}`
-    : selected.from ? `Since ${displayDate(selected.from)}` : "All recorded dates";
-  const triggerText = isCustom && selected.from && selected.to
-    ? compactAppliedRange(selected.from, selected.to) : period.period.preset;
+  const fullRange = from && to
+    ? from === to ? displayDate(from) : `${displayDate(from)} – ${displayDate(to)}`
+    : from ? `Since ${displayDate(from)}` : "All recorded dates";
+  const presetDates = showAppliedDates && !isCustom && preset !== "All time" && from && to
+    ? compactAppliedRange(from, to) : null;
+  const triggerText = isCustom && from && to ? compactAppliedRange(from, to)
+    : presetDates && (preset === "7 days" || preset === "30 days") ? `Last ${preset}` : preset;
   const openCustom = () => {
     const initial = isCustom && selected.from && selected.to
       ? selected : dashboardPresetRange("Custom", period.minimumDate, period.now);
@@ -171,9 +177,9 @@ export function ReportingDateRange({ label, includeToday = true, selection }: {
   return <div className="dashboard-standing-period">
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger ref={trigger} className="dashboard-standing-filter-trigger"
-        disabled={!period.ready} aria-label={`${name}: ${period.period.preset}, ${fullRange}`}>
+        disabled={!period.ready} aria-label={`${name}: ${preset}, ${fullRange}`}>
         <CalendarDays size={16} aria-hidden="true" />
-        <span>{triggerText}</span>
+        <span>{triggerText}{presetDates && <span className="muted dashboard-standing-dates"> · {presetDates}</span>}</span>
         <ChevronDown size={15} aria-hidden="true" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -196,6 +202,6 @@ export function ReportingDateRange({ label, includeToday = true, selection }: {
   </div>;
 }
 
-export function DashboardStandingDateRange({ label = "Site standing" }: { label?: string }) {
-  return <ReportingDateRange label={label} includeToday={false} />;
+export function DashboardStandingDateRange({ label = "Site standing", showAppliedDates }: { label?: string; showAppliedDates?: boolean }) {
+  return <ReportingDateRange label={label} includeToday={false} showAppliedDates={showAppliedDates} />;
 }
