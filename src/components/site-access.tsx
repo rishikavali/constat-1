@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useTabMotion } from "./interaction-motion";
 import { TrackingAccessEditor } from "./tracking-access";
+import { SiteAccessSummary } from "./site-access-summary";
 import Link from "next/link";
 import { toast } from "sonner";
 import { useStore } from "./store";
@@ -206,6 +207,10 @@ function LocalUserManagement() {
         m.status === "active" &&
         db.projects.some((p) => p.id === m.projectId),
     );
+  const assignments = view?.status === "approved" ? accessible(view.id).flatMap(assignment => {
+    const project = db.projects.find(p => p.id === assignment.projectId && p.companyId === companyId);
+    return project ? [{ project, assignment }] : [];
+  }) : [];
   return (
     <>
       {trackingAccess && <TrackingAccessEditor key={`${companyId}:${trackingAccess.profileId}`} {...trackingAccess}
@@ -454,29 +459,48 @@ function LocalUserManagement() {
           </div>
         </form>
       </Modal>
-      <Modal
-        open={!!view}
+      {view && <Modal
+        open
         onClose={() => setView(null)}
-        title={view?.fullName ?? "Employee"}
+        title={view.fullName}
         description="Employee account details"
       >
         <dl className="user-details">
           <dt>Username</dt>
-          <dd>{view?.username}</dd>
+          <dd>{view.username}</dd>
           <dt>Email</dt>
-          <dd>{view?.email}</dd>
+          <dd>{view.email}</dd>
           <dt>Status</dt>
-          <dd>{view && <Badge>{view.status}</Badge>}</dd>
+          <dd><Badge>{view.status}</Badge></dd>
           <dt>Requested</dt>
-          <dd>{view && date(view.createdAt)}</dd>
+          <dd>{date(view.createdAt)}</dd>
           <dt>Approved</dt>
-          <dd>{view?.approvedAt ? date(view.approvedAt) : "Not approved"}</dd>
+          <dd>{view.approvedAt ? date(view.approvedAt) : "Not approved"}</dd>
           <dt>Approved by</dt>
           <dd>
-            {users.find((u) => u.id === view?.approvedBy)?.fullName ?? "—"}
+            {users.find((u) => u.id === view.approvedBy)?.fullName ?? "—"}
           </dd>
+          {view.status === "approved" && <>
+            <dt>Assigned sites</dt>
+            <dd className="assigned-sites">
+              {assignments.length === 0 && "No sites assigned"}
+              {assignments.map(({ project, assignment }) => (
+                <div key={project.id}>
+                  <strong>{project.name}</strong>
+                  <SiteAccessSummary db={db} projectId={project.id}
+                    siteAccess={project.status === "Completed" ? "readOnly" : "writable"}
+                    grants={{
+                      editIds: assignment.trackingMetricIds ?? [],
+                      viewIds: assignment.trackingViewMetricIds ?? assignment.trackingMetricIds ?? [],
+                    }}
+                    workValues={false}
+                  />
+                </div>
+              ))}
+            </dd>
+          </>}
         </dl>
-      </Modal>
+      </Modal>}
       <Confirm
         open={!!confirm}
         onClose={() => setConfirm(null)}

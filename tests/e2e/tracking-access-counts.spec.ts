@@ -1,5 +1,61 @@
 import { expect, test } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
 import { setTrackingPermission, trackingPermissionControl } from "./helpers";
+import { createLocalOwnerFixture } from "./local-owner-fixture";
+
+test("Project access reflects saved Co-admin grants and register changes without a reload", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { admin, email, password, organizationId, siteId } = await createLocalOwnerFixture(page, "Site access QA");
+  const owner = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } });
+  expect((await owner.auth.signInWithPassword({ email, password })).error).toBeNull();
+  const staffId = crypto.randomUUID();
+  const staffEmail = `staff-${staffId}@example.test`;
+  expect((await admin.from("employee_invitations").insert({
+    organization_id: organizationId, invitee_email: staffEmail, expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+  })).error).toBeNull();
+  const staff = await admin.auth.admin.createUser({
+    email: staffEmail, password, email_confirm: true,
+    user_metadata: { full_name: "QA Co-admin", username: `qa_${staffId.replaceAll("-", "")}` },
+  });
+  expect(staff.error).toBeNull();
+  const scope = { organization_id: organizationId, profile_id: staff.data.user!.id };
+  expect((await admin.from("organization_memberships").insert({
+    ...scope, role: "employee", status: "approved", approved_at: new Date().toISOString(), can_view_summaries: true,
+  })).error).toBeNull();
+  expect((await owner.from("project_memberships").insert({
+    ...scope, project_id: siteId, status: "active", view_work_values: false,
+    tracking_view_metric_ids: ["attendance", "labour", "work-sheet-all"], tracking_metric_ids: ["labour"],
+  })).error).toBeNull();
+  await page.goto("/users");
+  const row = page.getByRole("row").filter({ hasText: "QA Co-admin" });
+  const checkSummary = async (counts: string, visibility: "visible" | "hidden") => {
+    await row.getByRole("button", { name: "Project access", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Project access" });
+    const site = dialog.getByRole("checkbox", { name: "Site access QA sample site", exact: true });
+    await expect(site).toBeChecked();
+    await expect(dialog.getByText(counts, { exact: true })).toBeVisible();
+    await expect(dialog.getByText(`Work rates and values ${visibility}`, { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Save project access" })).toBeDisabled();
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+  };
+  await checkSummary("1 register editable · 2 view-only", "hidden");
+  for (const enabled of [true, false]) {
+    await row.getByRole("button", { name: "Tracking access", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Tracking access" });
+    await dialog.getByText("More permissions", { exact: true }).click();
+    await dialog.getByRole("checkbox", { name: "View work rates and values" }).setChecked(enabled);
+    await dialog.getByRole("button", { name: /Workforce.*metrics/ }).click();
+    await setTrackingPermission(dialog, "Daily Attendance", enabled ? "View & edit" : "View only");
+    await dialog.getByRole("button", { name: "Save tracking access" }).click();
+    await expect(dialog).toBeHidden();
+    if (!enabled) await page.setViewportSize({ width: 390, height: 844 });
+    await checkSummary(enabled ? "2 registers editable · 1 view-only" : "1 register editable · 2 view-only",
+      enabled ? "visible" : "hidden");
+  }
+});
 
 test("one Employees control cycles from Mixed and preserves independent metric grants", async ({ page }) => {
   await page.goto("/demo-login");
@@ -17,6 +73,15 @@ test("one Employees control cycles from Mixed and preserves independent metric g
   });
   await page.goto("/users");
   await page.getByRole("tab", { name: "Employees" }).click();
+  const checkDetails = async (counts: string) => {
+    await page.getByRole("button", { name: "View", exact: true }).click();
+    const details = page.getByRole("dialog");
+    await expect(details.getByText(counts, { exact: true })).toBeVisible();
+    await expect(details.getByText("Work rates and values hidden", { exact: true })).toBeVisible();
+    await details.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(details).toBeHidden();
+  };
+  await checkDetails("1 register editable · 1 view-only");
   const open = page.getByRole("button", { name: "Tracking access", exact: true });
   await open.click();
   const dialog = page.getByRole("dialog", { name: "Tracking access", exact: true });
@@ -62,6 +127,7 @@ test("one Employees control cycles from Mixed and preserves independent metric g
   await expect(dialog.getByText("Unsaved changes", { exact: true })).toBeVisible();
   await save.click();
   await expect(dialog).not.toBeVisible();
+  await checkDetails("3 registers editable · 2 view-only");
   const storedGrants = await page.evaluate(() => {
     const accounts = JSON.parse(localStorage.getItem("constat.accounts.v1")!);
     const assignment = accounts.memberships.find((row: { userId: string }) => row.userId === "user-demo-employee");

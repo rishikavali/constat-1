@@ -3238,6 +3238,9 @@ body:has(.tracking-access-modal) [data-sonner-toast].tracking-access-saved-toast
 .project-access-options { display: grid; gap: 12px; margin-block: 18px; }
 .project-access-options label { display: flex; align-items: flex-start; gap: 10px; overflow-wrap: anywhere; }
 .project-access-options input { flex-shrink: 0; min-height: 0; padding: 0; margin-top: 3px; }
+.site-access-summary { display: grid; gap: 2px; margin-top: 3px; font-size: 12px; line-height: 1.45; color: var(--text-subtle); }
+.project-access-options .site-access-summary { margin-inline-start: 24px; }
+.user-details .assigned-sites { display: grid; gap: 12px; }
 
 /* My Sites keeps the server-backed status and existing actions in aligned rows. */
 .my-sites-page .page-heading { margin-bottom: 18px; }

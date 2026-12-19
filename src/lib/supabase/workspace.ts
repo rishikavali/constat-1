@@ -39,7 +39,11 @@ export function workspaceSummaryAccess(workspace: CloudWorkspace, organizationId
 }
 
 export function workspaceWorkValueAccess(workspace: CloudWorkspace, organizationId: string, projectId: string) {
-  const profileId = workspace.authUser?.id;
+  return profileWorkValueAccess(workspace, organizationId, projectId, workspace.authUser?.id);
+}
+
+export function profileWorkValueAccess(workspace: CloudWorkspace, organizationId: string, projectId: string, profileId: string | undefined) {
+  if (!profileId) return false;
   const membership = workspace.organizationMemberships.find(row =>
     row.organization_id === organizationId && row.profile_id === profileId && row.status === "approved");
   return membership?.role === "super_admin" || (membership?.role === "employee" && membership.can_view_summaries &&
