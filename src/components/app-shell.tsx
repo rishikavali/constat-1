@@ -33,7 +33,7 @@ import {
   Settings2,
 } from "lucide-react";
 import { useStore } from "./store";
-import { clearSiteRecordContext } from "@/lib/register-links";
+import { clearSiteRecordContext, labourRegisterLabel } from "@/lib/register-links";
 import { Dashboard, InventoryPage } from "./dashboard";
 import { RegisterActivityBackLink } from "./dashboard-register-activity";
 import { OnSitePage } from "./on-site-page";
@@ -71,7 +71,7 @@ import {
 } from "@/lib/project-selection";
 import { trackingItems } from "@/lib/tracking-workspace";
 import { VersionedTrackingPage } from "./versioned-tracking";
-import { TrackingDisplayProvider } from "./tracking-display";
+import { registerDisplayLabel, TrackingDisplayProvider } from "./tracking-display";
 import { LinkedReportingPeriodProvider, ReportingPeriodProvider, ReportingPeriodGate } from "./reporting-period";
 import { SidebarUtilities } from "./sidebar-utilities";
 import { HelpPage } from "./help-page";
@@ -103,7 +103,7 @@ const groups = [
     items: [
       { href: "/employees", label: "Employees", icon: Users },
       { href: "/attendance", label: "Daily Attendance", icon: ClipboardCheck },
-      { href: "/labour", label: "Labour Count / Day", icon: HardHat },
+      { href: "/labour", label: labourRegisterLabel, icon: HardHat },
     ],
   },
   {
@@ -382,7 +382,7 @@ export function AppShell() {
         href: canViewSummaries ? group.href : undefined,
         items: group.items.map((item) => ({
             href: item.href,
-            label: item.label,
+            label: registerDisplayLabel(item.id, item.label),
             icon:
               groups
                 .flatMap((original) => original.items)

@@ -1,4 +1,29 @@
 import { expect, test } from "@playwright/test";
+import { login } from "./helpers";
+
+test("Workforce and sidebar search open the same Daily labour count register", async ({ page }) => {
+  await login(page);
+  const name = "Daily labour count";
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  const link = navigation.getByRole("link", { name, exact: true });
+  const openRegister = async () => {
+    await expect(link).toHaveAttribute("href", "/labour");
+    await link.click();
+    await expect(page).toHaveURL(/\/labour$/);
+    await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
+    await expect(page.locator(".breadcrumb strong.desktop-breadcrumb")).toHaveText(name);
+    await expect(page.locator(".register-toolbar").getByRole("button", { name: "Record labour count", exact: true })).toBeVisible();
+  };
+
+  await navigation.getByRole("button", { name: "Expand Workforce" }).click();
+  await openRegister();
+  await navigation.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await navigation.getByRole("searchbox", { name: "Search tracking groups and metrics" }).fill(name);
+  await navigation.getByRole("button", { name: "Expand Workforce" }).click();
+  await expect(navigation.getByRole("link", { name: "Daily Attendance", exact: true })).toHaveCount(0);
+  await openRegister();
+});
 
 test("group names navigate without opening children on desktop and mobile", async ({ page }) => {
   await page.goto("/demo-login");

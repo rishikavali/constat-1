@@ -33,6 +33,7 @@ import { canWrite } from "@/lib/permissions";
 import { ConsumptionSummary } from "./consumption-summary";
 import { openReportingPeriodSelector, useReportingPeriod } from "./reporting-period";
 import { viewableRecordCount } from "@/lib/record-list-state";
+import { labourRegisterLabel } from "@/lib/register-links";
 import { RecordAttachment } from "./record-attachment";
 import { RecordViewActions } from "./record-view-actions";
 import { RegisterHeader, RegisterToolbar } from "./overview-header";
@@ -66,7 +67,7 @@ const titles: Record<Kind, [string, string, string]> = {
     "Diesel Entry",
   ],
   labour: [
-    "Labour Count / Day",
+    labourRegisterLabel,
     "Record the daily number of labourers on site.",
     "Labour Count / Day",
   ],

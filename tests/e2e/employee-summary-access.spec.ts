@@ -139,7 +139,7 @@ test("registered Employees use the selected day's permitted data and only a Supe
     const viewLabour = card.getByRole("link", { name: "View labour records" });
     await expect(viewLabour).toHaveAttribute("href", new RegExp(`reportSite=${siteId}&reportDate=${yesterday}$`));
     await viewLabour.tap();
-    await expect(staff.getByRole("heading", { name: "Labour Count / Day" })).toBeVisible();
+    await expect(staff.getByRole("heading", { name: "Daily labour count" })).toBeVisible();
     await expect(staff.getByRole("button", { name: "Record labour count" })).toBeVisible();
     await expect(staff.getByText("Separate day", { exact: true })).toBeVisible();
     await expect(staff.getByText("Site-specific number", { exact: true })).toHaveCount(0);
@@ -148,11 +148,11 @@ test("registered Employees use the selected day's permitted data and only a Supe
     await expect(navigation.getByRole("link", { name: "On site", exact: true })).toBeVisible();
     await expect(navigation.getByRole("link", { name: "Dashboard", exact: true })).toHaveCount(0);
     await navigation.getByRole("button", { name: "Workforce", exact: true }).tap();
-    await expect(navigation.getByRole("link", { name: "Labour Count / Day", exact: true })).toBeVisible();
+    await expect(navigation.getByRole("link", { name: "Daily labour count", exact: true })).toBeVisible();
     await expect(staff).toHaveURL(/\/labour\?/);
     const sidebarSearch = navigation.getByRole("searchbox", { name: "Search tracking groups and metrics" });
     await sidebarSearch.fill("Labour");
-    await expect(navigation.getByRole("link", { name: "Labour Count / Day", exact: true })).toHaveAttribute("href", "/labour");
+    await expect(navigation.getByRole("link", { name: "Daily labour count", exact: true })).toHaveAttribute("href", "/labour");
     await expect(navigation.getByRole("link", { name: "Workforce", exact: true })).toHaveCount(0);
     const reportsLink = navigation.getByRole("link", { name: "Reports", exact: true });
     await sidebarSearch.fill("report");

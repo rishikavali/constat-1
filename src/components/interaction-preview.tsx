@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import styles from "@/app/interaction-preview/preview.module.css";
+import { labourRegisterLabel } from "@/lib/register-links";
 
 gsap.registerPlugin(useGSAP);
 
@@ -36,7 +37,7 @@ function useMedia(query: string) {
 }
 
 const groups = [
-  { id: "workforce", name: "Workforce", items: ["Daily Attendance", "Labour Count / Day"] },
+  { id: "workforce", name: "Workforce", items: ["Daily Attendance", labourRegisterLabel] },
   { id: "materials", name: "Materials", items: ["Materials Received", "Materials Consumed"] },
 ] as const;
 const tabs = ["Overview", "Activity", "People"] as const;

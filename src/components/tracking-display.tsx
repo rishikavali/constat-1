@@ -17,6 +17,13 @@ import {
 } from "@/lib/tracking-workspace";
 import { recordDefinition } from "@/lib/versioned-tracking";
 import { displayDate, number } from "@/lib/format";
+import { labourRegisterLabel } from "@/lib/register-links";
+
+// Keep the stored tracking name and site-specific titles intact.
+const labourMetric = trackingItems.find(item => item.id === "labour")!;
+export function registerDisplayLabel(id: string | undefined, label: string) {
+  return id === labourMetric.id && label === labourMetric.label ? labourRegisterLabel : label;
+}
 
 type Display = {
   config: DefaultMetricOverride;

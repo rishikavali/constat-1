@@ -1,3 +1,5 @@
+import { labourRegisterLabel } from "./register-links";
+
 export type HelpCategory = "Getting started" | "People and access" | "Daily tracking" | "Sites and billing";
 export type HelpArticle = {
   slug: string;
@@ -103,10 +105,10 @@ export const helpArticles: HelpArticle[] = [
     steps: [
       "Open Workforce to view Technical or Non-Technical Employees and maintain the roster when you have edit access.",
       "Use Daily Attendance to record who was present on a workday.",
-      "Use Labour Count / Day for daily labour totals. Check the selected date before saving.",
+      `Use ${labourRegisterLabel} for daily labour totals. Check the selected date before saving.`,
       "The Dashboard shows recorded attendance and labour activity for the selected period.",
     ],
-    links: [{ label: "Technical Employees", href: "/employees" }, { label: "Daily Attendance", href: "/attendance" }, { label: "Labour Count / Day", href: "/labour" }],
+    links: [{ label: "Technical Employees", href: "/employees" }, { label: "Daily Attendance", href: "/attendance" }, { label: labourRegisterLabel, href: "/labour" }],
   },
   {
     slug: "materials-and-stock",

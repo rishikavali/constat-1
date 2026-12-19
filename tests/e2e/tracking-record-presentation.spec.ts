@@ -58,7 +58,7 @@ test("mobile tracking directories expose records and actions without clipping", 
   for (const [path, heading] of [
     ["/machinery", "Machines"],
     ["/employees", "Employees"],
-    ["/labour", "Labour Count / Day"],
+    ["/labour", "Daily labour count"],
     ["/fine-aggregate", "Fine Aggregate"],
   ]) {
     await page.goto(path);
@@ -233,7 +233,7 @@ test("a record page opens with its header and site context after scrolled naviga
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
   await page.getByRole("button", { name: "Open navigation" }).click();
   await page.getByRole("button", { name: "Expand Workforce" }).click();
-  await page.getByRole("link", { name: "Labour Count / Day" }).click();
+  await page.getByRole("link", { name: "Daily labour count" }).click();
   await expect(page).toHaveURL(/\/labour$/);
   await expect.poll(() => page.evaluate(() => {
     const heading = document.querySelector("h1")?.getBoundingClientRect();

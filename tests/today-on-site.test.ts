@@ -59,7 +59,7 @@ describe("Today on site", () => {
     const html = render(db);
     expect(text(html)).toContain("All caught up for today");
     expect(text(html).match(/Recorded today/g)).toHaveLength(1);
-    expect(html).toContain('aria-label="Review Labour Count / Day"');
+    expect(html).toContain('aria-label="Review Daily labour count"');
     expect(html).not.toContain('class="today-on-site-items"');
     expect(text(html).match(/No entry today/g)).toHaveLength(3);
     expect(text(html)).not.toMatch(/overdue|incomplete|missing/i);
@@ -68,10 +68,11 @@ describe("Today on site", () => {
     const db = unused();
     db.attendance = [{ ...seed().attendance[0], date }];
     const html = render(db);
-    expect(html.indexOf('aria-label="Open Labour Count / Day"')).toBeLessThan(
+    expect(html).toContain('aria-label="Open Daily labour count"');
+    expect(html.indexOf('aria-label="Open Daily labour count"')).toBeLessThan(
       html.indexOf('aria-label="Review Daily Attendance"'),
     );
-    expect(html.indexOf('aria-label="Open Labour Count / Day"')).toBeLessThan(
+    expect(html.indexOf('aria-label="Open Daily labour count"')).toBeLessThan(
       html.indexOf('aria-label="Optional site entries"'),
     );
     expect(text(html)).not.toContain("All caught up");

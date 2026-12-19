@@ -3,6 +3,7 @@ import type { Database } from "./models";
 import { severities } from "./operations-models";
 import { workspaceTrackingItems, siteTrackingWorkspace } from "./tracking-workspace";
 import { defaultMetricLabel, materialMetricIds, type DefaultMetricId } from "./default-tracking";
+import { labourRegisterLabel } from "./register-links";
 
 export type TodaySource =
   | "workforce"
@@ -25,7 +26,7 @@ const entryScreens = [
   },
   {
     id: "labour",
-    label: "Labour Count / Day",
+    label: labourRegisterLabel,
     href: "/labour",
     collection: "labour",
     source: "workforce",

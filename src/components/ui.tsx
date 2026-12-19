@@ -8,7 +8,7 @@ import { Children, Fragment, cloneElement, createContext, isValidElement, useCon
 import type { RefObject } from "react";
 import { flushSync } from "react-dom";
 import { clsx } from "clsx";
-import { useTrackingDisplay, trackingFieldLabel, defaultRecordSupports, TrackingRecordValues, renameTrackingText } from "./tracking-display";
+import { useTrackingDisplay, trackingFieldLabel, defaultRecordSupports, TrackingRecordValues, registerDisplayLabel, renameTrackingText } from "./tracking-display";
 import { defaultExtraParameters } from "@/lib/default-tracking";
 import { EmptyIllustration, type EmptyIllustrationKind } from "./empty-illustration";
 import { interactionEase, useReducedMotion } from "./interaction-motion";
@@ -354,7 +354,8 @@ export function PageHeading({
   hideIcon?: boolean;
 }) {
   const display=useTrackingDisplay();
-  const heading = <h1 id={headingId}>{display?.overridden ? display.config.name : title}</h1>;
+  const headingTitle = display?.overridden ? display.config.name : title;
+  const heading = <h1 id={headingId}>{registerDisplayLabel(display?.config.id, headingTitle)}</h1>;
   const subtitle = display?.overridden ? display.config.description || description : description;
   return (
     <div className={`page-heading${hideIcon ? " page-heading-no-icon" : ""}`}>

@@ -1,3 +1,5 @@
+export const labourRegisterLabel = "Daily labour count";
+
 export function withRegisterSite(href: string, projectId: string) {
   if (!projectId) return href;
   const url = new URL(href, "https://constat.invalid");

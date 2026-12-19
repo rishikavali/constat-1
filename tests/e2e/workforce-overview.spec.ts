@@ -113,7 +113,7 @@ for (const width of [1440, 390]) {
     await page.goBack();
     await labour.getByRole("link", { name: "Labour", exact: true }).click();
     await expect(page).toHaveURL(`/labour?${period}${reportSite}`);
-    await expect(page.getByRole("heading", { level: 1, name: "Labour Count / Day" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Daily labour count" })).toBeVisible();
     await page.goBack();
 
     await chooseCustomPeriod(page, today(), today());
