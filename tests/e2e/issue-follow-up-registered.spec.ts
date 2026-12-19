@@ -2,8 +2,71 @@ import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/supabase/database.types";
 import { displayDate, shiftDay, today } from "../../src/lib/format";
-import { setReportingPreset } from "./helpers";
+import { login, setReportingPreset } from "./helpers";
 import { createLocalOwnerFixture } from "./local-owner-fixture";
+
+test("duplicate issue assignees show visible usernames and save the chosen ID", async ({ page, browser }) => {
+  const { admin, email, password, organizationId, siteId } = await createLocalOwnerFixture(page, "Issue owner");
+  const owner = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } });
+  expect((await owner.auth.signInWithPassword({ email, password })).error).toBeNull();
+
+  const people = [];
+  for (const team of ["north", "south"]) {
+    const username = `${team}_${crypto.randomUUID().slice(0, 8)}`;
+    const staffEmail = `${username}@example.test`;
+    expect((await admin.from("employee_invitations").insert({
+      organization_id: organizationId, invitee_email: staffEmail, expires_at: new Date(Date.now() + 86400000).toISOString(),
+    })).error).toBeNull();
+    const staff = await admin.auth.admin.createUser({ email: staffEmail, password, email_confirm: true,
+      user_metadata: { full_name: "Sam Rao", username } });
+    expect(staff.error).toBeNull();
+    const id = staff.data.user!.id;
+    expect((await admin.from("organization_memberships").insert({
+      organization_id: organizationId, profile_id: id, role: "employee", status: "approved", approved_at: new Date().toISOString(),
+    })).error).toBeNull();
+    expect((await owner.from("project_memberships").insert({
+      organization_id: organizationId, project_id: siteId, profile_id: id, status: "active",
+      tracking_view_metric_ids: ["issues"], tracking_metric_ids: team === "north" ? ["issues"] : [],
+    })).error).toBeNull();
+    people.push({ id, email: staffEmail, label: `Sam Rao · @${username}` });
+  }
+
+  await page.goto("/issues?period=All+time");
+  for (const [index, person] of people.entries()) {
+    await page.setViewportSize({ width: index === 0 ? 1440 : 390, height: 900 });
+    await page.getByRole("button", { name: "Report issue", exact: true }).first().click();
+    const form = page.getByRole("dialog", { name: "Report issue" });
+    const title = `Gate repair ${index + 1}`;
+    await form.getByRole("textbox", { name: /^Issue/ }).fill(title);
+    const picker = form.getByRole("combobox", { name: "Assigned to" });
+    await picker.click();
+    const menu = form.getByRole("listbox");
+    await expect(menu.getByRole("option")).toHaveCount(4);
+    await expect(menu.getByRole("option", { name: "Issue owner", exact: true })).toBeVisible();
+    const choice = menu.getByRole("option", { name: person.label, exact: true });
+    await expect(choice).toBeVisible();
+    await choice.click();
+    await expect(picker).toHaveValue(person.id);
+    await expect(picker.locator("option:checked")).toHaveText(person.label);
+    await form.getByRole("button", { name: "Report issue", exact: true }).click();
+    await expect(form).toBeHidden();
+    const saved = await owner.from("site_issues").select("assigned_to, assigned_to_name").eq("project_id", siteId).eq("title", title).single();
+    expect(saved.data).toEqual({ assigned_to: person.id, assigned_to_name: "Sam Rao" });
+  }
+
+  const employee = await browser.newPage({ baseURL: new URL(page.url()).origin });
+  try {
+    await login(employee, people[0].email, password, "/on-site");
+    await employee.goto("/issues");
+    await employee.getByRole("button", { name: "Report issue", exact: true }).first().click();
+    const picker = employee.getByRole("combobox", { name: "Assigned to" });
+    await expect(picker.locator(`option[value="${people[0].id}"]`)).toHaveText(people[0].label);
+    await expect(picker.locator(`option[value="${people[1].id}"]`)).toHaveText(`Sam Rao · ID ${people[1].id.slice(0, 8)}`);
+  } finally {
+    await employee.close();
+  }
+});
 
 test("registered issue assignment is site-scoped and resolving captures the authenticated actor", async ({ page, browser }) => {
   const owner = await createLocalOwnerFixture(page, "Issue follow-up QA");

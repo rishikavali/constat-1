@@ -231,7 +231,7 @@ function IssueForm({ record, projectId, prefill, onClose }: {
           <option value="">Unassigned</option>
           {assignedTo && !assignees.rows.some(option => option.id === assignedTo) &&
             <option value={assignedTo}>{record?.assignedToName || "Saved assignee"}</option>}
-          {assignees.rows.map(option => <option value={option.id} key={option.id}>{option.name}</option>)}
+          {assignees.rows.map(option => <option value={option.id} key={option.id}>{option.label}</option>)}
         </SmartSelect>
       </Field>
       {assignees.loading && <p className="hint" role="status">Loading eligible users…</p>}
@@ -245,8 +245,29 @@ function IssueForm({ record, projectId, prefill, onClose }: {
   </Modal>;
 }
 
+function assigneeOptions(people: { id: string; name: string; username?: string }[]) {
+  const nameKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+  const groups = new Map<string, string[]>();
+  for (const { id, name } of people) {
+    const key = nameKey(name);
+    const group = groups.get(key);
+    if (group) group.push(id);
+    else groups.set(key, [id]);
+  }
+  return people.map(({ id, name, username }) => {
+    const matches = groups.get(nameKey(name))!;
+    if (matches.length === 1) return { id, name, label: name };
+    if (username) return { id, name, label: `${name} · @${username}` };
+
+    // The picker already has the ID even when the viewer can't read this person's profile.
+    let length = 8;
+    while (length < id.length && matches.some(other => other !== id && other.startsWith(id.slice(0, length)))) length++;
+    return { id, name, label: `${name} · ID ${id.slice(0, length)}` };
+  });
+}
+
 function useIssueAssignees(projectId: string) {
-  const { mode, users, memberships, supabase, selection } = useStore();
+  const { mode, users, memberships, supabase, selection, workspace } = useStore();
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; rows: { id: string; name: string }[]; error: string }>();
   const key = `${selection.companyId}:${projectId}:${attempt}`;
@@ -268,11 +289,15 @@ function useIssueAssignees(projectId: string) {
     const eligible = memberships.filter(member => member.projectId === projectId && member.status === "active" &&
       (member.trackingViewMetricIds ?? member.trackingMetricIds)?.includes("issues"));
     const rows = users.filter(user => user.status === "approved" && (user.role === "super_admin" ||
-      eligible.some(member => member.userId === user.id))).map(user => ({ id: user.id, name: user.fullName }));
-    return { rows, loading: false, error: "", retry: () => {} };
+      eligible.some(member => member.userId === user.id))).map(user => ({ id: user.id, name: user.fullName, username: user.username }));
+    return { rows: assigneeOptions(rows), loading: false, error: "", retry: () => {} };
   }
   const current = loaded?.key === key ? loaded : undefined;
-  return { rows: current?.rows ?? [], loading: !current, error: current?.error ?? "",
+  const usernames = new Map(workspace.organizationMemberships
+    .filter(member => member.organization_id === selection.companyId && member.status === "approved")
+    .map(member => [member.profile_id, member.profile?.username]));
+  const rows = assigneeOptions((current?.rows ?? []).map(person => ({ ...person, username: usernames.get(person.id) })));
+  return { rows, loading: !current, error: current?.error ?? "",
     retry: () => setAttempt(value => value + 1) };
 }
 
