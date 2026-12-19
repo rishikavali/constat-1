@@ -2,14 +2,17 @@ import { expect, test } from "@playwright/test";
 import { displayDate, shiftDay, today } from "../../src/lib/format";
 import { login, setReportingPreset } from "./helpers";
 
-for (const [width, height] of [[1440, 900], [390, 844]]) {
-  test(`Site standing keeps the site and date control above expenses and inventory at ${width}px`, async ({ page }, info) => {
+for (const [width, height] of [[1440, 900], [390, 844], [320, 720]]) {
+  test(`Site standing docks below the workspace through expenses and inventory at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     await page.clock.setFixedTime(new Date("2026-12-19T06:30:00Z"));
     await login(page);
     const section = page.locator("#site-standing");
     const header = section.locator(".dashboard-standing-header");
     const site = header.getByText("Residential Tower — Hyderabad, Telangana", { exact: true });
+    const workspace = page.locator(".topbar");
+    const selectedSite = page.locator(".desktop-project-selector .smart-select-display:visible, .project-bar .smart-select-display:visible");
+    const title = header.getByRole("heading", { name: "Site standing" });
     const period = header.getByRole("button", { name: /^Site standing date range:/ });
     const onSite = page.locator(".dashboard-daily-report");
     const day = onSite.getByLabel("Choose report date");
@@ -17,23 +20,64 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     const inventory = section.getByRole("link", { name: "Material inventory" });
     await expect(header).toHaveCount(1);
     await expect(site).toBeVisible();
+    await expect(selectedSite).toHaveText("Residential Tower — Hyderabad, Telangana");
+    const toolbarBottom = await page.locator(".topbar, .project-bar").evaluateAll(bars =>
+      Math.max(...bars.map(bar => bar.getBoundingClientRect().bottom)));
+    const checkDock = async () => {
+      await expect(site).toBeHidden();
+      await expect(selectedSite).toBeInViewport({ ratio: 1 });
+      await expect(title).toBeInViewport({ ratio: 1 });
+      await expect(period).toBeInViewport({ ratio: 1 });
+      const bar = (await workspace.boundingBox())!;
+      const rect = (await header.boundingBox())!;
+      expect(bar.y).toBe(0);
+      expect(Math.abs(rect.y - toolbarBottom)).toBeLessThan(1);
+      expect(Math.abs(rect.x - bar.x)).toBeLessThan(1);
+      expect(Math.abs(rect.width - bar.width)).toBeLessThan(1);
+      await expect(header).toHaveCSS("background-color", await workspace.evaluate(el => getComputedStyle(el).backgroundColor));
+      expect(await header.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      return rect;
+    };
     await onSite.getByRole("button", { name: "Previous day" }).click();
     await expect(day).toHaveValue("2026-12-18");
+    await expect(period).toHaveText("All time");
+    const scrollTo = (y: number) => page.evaluate(top => window.scrollTo(0, top), y);
+    await scrollTo(0);
+    const initial = (await header.boundingBox())!;
+    const card = (await onSite.boundingBox())!;
+    expect(initial.y).toBeGreaterThanOrEqual(card.y + card.height);
+    const resultsTop = () => section.locator(".dashboard-standing-results").evaluate(el => el.getBoundingClientRect().top + window.scrollY);
+    const initialResults = await resultsTop();
+    const seam = Math.ceil(initial.y - toolbarBottom);
+    await page.screenshot({ path: info.outputPath(`dashboard-top-${width}.png`) });
+    await scrollTo(seam - 8);
+    await expect(site).toBeVisible();
+    expect(Math.abs((await header.boundingBox())!.y - initial.y + seam - 8)).toBeLessThan(1);
+    await scrollTo(seam);
+    await checkDock();
+    expect(Math.abs(await resultsTop() - initialResults)).toBeLessThan(1);
+    await page.screenshot({ path: info.outputPath(`docked-${width}.png`) });
+    await scrollTo(seam - 8);
+    await expect(site).toBeVisible();
+    expect(Math.abs(await resultsTop() - initialResults)).toBeLessThan(1);
+    await scrollTo(seam + 100);
+    await checkDock();
     await setReportingPreset(page, "7 days");
+    await expect(day).toHaveValue("2026-12-18");
+    const dockedPeriod = (await period.boundingBox())!;
+    await scrollTo(0);
+    await expect(site).toBeVisible();
+    const inlinePeriod = (await period.boundingBox())!;
+    expect(Math.abs(inlinePeriod.x - dockedPeriod.x)).toBeLessThan(1);
+    expect(Math.abs(inlinePeriod.x + inlinePeriod.width - card.x - card.width)).toBeLessThan(1);
     const stockLink = await inventory.getAttribute("href");
     for (const link of [expenses, inventory]) {
       await link.evaluate(node => node.scrollIntoView({ block: "center" }));
       await expect(link).toBeInViewport();
-      await expect(site).toBeInViewport({ ratio: 1 });
-      await expect(period).toBeInViewport({ ratio: 1 });
+      const rect = await checkDock();
       await expect(period).toHaveText("Last 7 days · 13–19 Dec 2026");
-      const rect = (await header.boundingBox())!;
       expect((await section.boundingBox())!.y).toBeLessThan(0);
       expect((await link.boundingBox())!.y).toBeGreaterThan(rect.y + rect.height);
-      const toolbarBottom = await page.locator(".topbar, .project-bar").evaluateAll(bars =>
-        Math.max(0, ...bars.map(bar => bar.getBoundingClientRect().bottom)));
-      expect(Math.abs(rect.y - toolbarBottom)).toBeLessThan(1);
-      expect(await header.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     }
     await page.screenshot({ path: info.outputPath(`inventory-${width}.png`) });
     await setReportingPreset(page, "30 days");
@@ -48,15 +92,19 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     await expect(period).toHaveText("14–16 Dec 2026");
     await expect(period).toBeFocused();
     await expect(day).toHaveValue("2026-12-18");
-    await expect(site).toBeInViewport({ ratio: 1 });
-    await page.evaluate(() => window.scrollTo(0, 0));
-    expect((await header.boundingBox())!.y).toBeGreaterThan((await onSite.boundingBox())!.y);
+    await checkDock();
+    await scrollTo(0);
+    await expect(site).toBeVisible();
+    expect(Math.abs((await header.boundingBox())!.y - initial.y)).toBeLessThan(1);
     await onSite.getByRole("button", { name: "Add diary note" }).click();
     const diary = page.getByRole("dialog", { name: "Add Work Diary" });
     await expect(diary.locator('input[type="date"]')).toHaveValue("2026-12-18");
     await diary.getByRole("button", { name: "Cancel" }).click();
     await expect(diary).toBeHidden();
     await expect(period).toHaveText("14–16 Dec 2026");
+    await page.goto("/on-site");
+    await expect(onSite).toBeVisible();
+    await expect(workspace).toHaveCSS("position", "static");
   });
 }
 

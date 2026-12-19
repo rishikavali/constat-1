@@ -2598,21 +2598,36 @@ button.daily-report-text-link { padding: 0; border: 0; background: none; }
   .dashboard-daily-report--overview .daily-report-today { min-width: 56px; }
   .dashboard-daily-report--overview .diary-photo-grid--compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* The workspace bars scroll with the page. Only the standing header stays in its section. */
+/* Limit the sticky workspace to Dashboard. On site shares the daily card. */
+.main-shell:has(#site-standing) > .topbar { position: sticky; top: 0; z-index: 5; }
+.main-shell:has(#site-standing) > .project-bar {
+  position: sticky;
+  top: var(--dashboard-topbar-height);
+  z-index: 4;
+}
+#site-standing { scroll-margin-block-start: var(--dashboard-workspace-height); }
 .dashboard-standing-header {
   position: sticky;
-  top: 0;
+  top: var(--dashboard-workspace-height);
   z-index: 3;
   margin-block: -8px 10px;
   padding-block: 8px;
-  background: var(--surface-pale);
-  border-bottom: 1px solid var(--dashboard-line);
+  border-bottom: 1px solid transparent;
 }
+.dashboard-standing-header[data-docked] {
+  --standing-inset: calc((var(--dashboard-workspace-width) - 100%) / 2);
+  margin-inline: calc(-1 * var(--standing-inset));
+  padding-inline: var(--standing-inset);
+  background: var(--background);
+  border-color: var(--border);
+}
+/* Retain the site's grid space so docking never shifts the results below it. */
+.dashboard-standing-header[data-docked] .dashboard-standing-site { visibility: hidden; }
 .app-shell main .register-header.dashboard-standing-header > .page-heading {
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
 .dashboard-standing-site { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
-.dashboard-standing-results :is(a, button, [tabindex]) { scroll-margin-block-start: 4rem; }
+.dashboard-standing-results :is(a, button, [tabindex]) { scroll-margin-block-start: calc(var(--dashboard-workspace-height) + 4rem); }
 .dashboard-standing-filter-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; padding: 7px 11px; border: 1px solid transparent; border-radius: 10px; background: var(--surface-pale); color: var(--foreground); white-space: nowrap; font-size: 13px; font-weight: 600; cursor: pointer; }
 .dashboard-standing-filter-trigger > svg:first-child { color: var(--muted); }
 .dashboard-standing-filter-trigger[data-state="open"] { border-color: var(--border-strong); }
@@ -2629,9 +2644,9 @@ button.daily-report-text-link { padding: 0; border: 0; background: none; }
   }
   .dashboard-standing-header:has(.dashboard-standing-dates) .dashboard-standing-site { grid-area: auto; }
   .dashboard-standing-header.register-header .register-date-control:has(.dashboard-standing-dates) {
-    grid-column: 1 / -1; justify-self: start; width: auto; max-width: 100%; margin-inline-start: 0;
+    grid-column: 1 / -1; justify-self: end; width: auto; max-width: 100%; margin-inline-start: 0;
   }
-  .dashboard-standing-results :is(a, button, [tabindex]) { scroll-margin-block-start: 7rem; }
+  .dashboard-standing-results :is(a, button, [tabindex]) { scroll-margin-block-start: calc(var(--dashboard-workspace-height) + 7rem); }
 }
 .dashboard-standing-range-menu { z-index: 100; width: min(250px, calc(100vw - 16px)); padding: 6px; border: 1px solid var(--dashboard-line); border-radius: 10px; background: var(--surface); color: var(--foreground); box-shadow: 0 8px 22px #0002; }
 .dashboard-standing-range-option { display: flex; align-items: center; justify-content: space-between; min-height: 39px; padding: 7px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; outline: 0; }

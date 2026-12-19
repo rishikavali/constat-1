@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Suspense, useMemo } from "react";
+import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import { Plus, Package } from "lucide-react";
 import { useStore } from "./store";
 import { DashboardStandingDateRange, DashboardStandingPeriodProvider, ReportingPeriodGate, useReportingPeriod } from "./reporting-period";
@@ -77,6 +77,46 @@ function DashboardSections({ projectId }: { projectId: string }) {
     </DashboardStandingPeriodProvider>
   </div>;
 }
+function useStandingHeader() {
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const header = ref.current;
+    const shell = header?.closest<HTMLElement>(".main-shell");
+    const topbar = shell?.querySelector<HTMLElement>(":scope > .topbar");
+    const projects = shell?.querySelector<HTMLElement>(":scope > .project-bar");
+    if (!header || !shell || !topbar || !projects) return;
+
+    // CSS handles sticky positioning. Only change the presentation at the seam.
+    let offset = 0;
+    const updateDock = () => {
+      header.toggleAttribute("data-docked", header.getBoundingClientRect().top <= offset + 0.5);
+    };
+    const measure = () => {
+      const { width, height } = topbar.getBoundingClientRect();
+      // The selector moves to its own, potentially wrapping row on smaller screens.
+      offset = height + projects.getBoundingClientRect().height;
+      shell.style.setProperty("--dashboard-topbar-height", `${height}px`);
+      shell.style.setProperty("--dashboard-workspace-height", `${offset}px`);
+      shell.style.setProperty("--dashboard-workspace-width", `${width}px`);
+      updateDock();
+    };
+    measure();
+    const resize = new ResizeObserver(measure);
+    resize.observe(topbar);
+    resize.observe(projects);
+    resize.observe(header.closest(".dashboard-page")!);
+    window.addEventListener("scroll", updateDock, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", updateDock);
+      resize.disconnect();
+      shell.style.removeProperty("--dashboard-topbar-height");
+      shell.style.removeProperty("--dashboard-workspace-height");
+      shell.style.removeProperty("--dashboard-workspace-width");
+    };
+  }, []);
+  return ref;
+}
+
 function DashboardOverview({ projectId, siteLabel, options, visibleTotalIds }: {
   projectId: string;
   siteLabel: string;
@@ -84,9 +124,10 @@ function DashboardOverview({ projectId, siteLabel, options, visibleTotalIds }: {
   visibleTotalIds: Set<string>;
 }) {
   const reporting = useReportingPeriod();
+  const header = useStandingHeader();
   return (
     <div className="dashboard-overview" id="site-standing">
-      <header className="register-header dashboard-standing-header">
+      <header ref={header} className="register-header dashboard-standing-header">
         <PageHeading title="Site standing" hideIcon action={<>
           <span className="dashboard-standing-site muted">{siteLabel}</span>
           {reporting.ready && <div className="register-date-control"><DashboardStandingDateRange showAppliedDates /></div>}
